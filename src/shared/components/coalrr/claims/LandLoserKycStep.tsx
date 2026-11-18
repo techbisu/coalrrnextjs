@@ -86,6 +86,7 @@ export function LandLoserKycStep({
         toast.success(`Existing Land Loser profile detected: ${data.profile.full_name}`)
       } else {
         setDetectedProfile(null)
+        onProfileDetected({ panNumber: validation.cleanValue })
       }
 
       setOtpVerified(true)
@@ -94,6 +95,7 @@ export function LandLoserKycStep({
       })
     } catch {
       setOtpVerified(true)
+      onProfileDetected({ panNumber: validation.cleanValue })
       toast.success('PAN Validated & Identity Locked', {
         description: `PAN (${validation.cleanValue}) accepted. Claim form unlocked below.`,
       })
@@ -102,6 +104,7 @@ export function LandLoserKycStep({
     }
   }
 
+  const isPanLocked = Boolean(otpVerified && identifier && (citizenProfile?.pan_number || detectedProfile || claimantName))
   const maskedPan = identifier
     ? `${identifier.slice(0, 5)}XXXX${identifier.slice(-1)}`
     : ''
@@ -150,16 +153,16 @@ export function LandLoserKycStep({
               type="text"
               maxLength={10}
               placeholder="e.g. ABCDE1234F"
-              value={showPan ? identifier : (otpVerified && identifier ? maskedPan : identifier)}
+              value={showPan ? identifier : (isPanLocked ? maskedPan : identifier)}
               onChange={(e) => handleIdentifierChange(e.target.value)}
-              disabled={(otpVerified && Boolean(identifier)) || checking}
+              disabled={isPanLocked || checking}
               aria-invalid={Boolean(identifierError)}
               aria-describedby={identifierError ? 'identifier-error' : undefined}
               className={`font-mono text-base uppercase tracking-wider ${
                 identifierError ? 'border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0' : ''
               }`}
             />
-            {otpVerified && identifier && (
+            {isPanLocked ? (
               <Button
                 type="button"
                 variant="outline"
@@ -171,12 +174,11 @@ export function LandLoserKycStep({
                 {showPan ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 {showPan ? 'Mask' : 'Show'}
               </Button>
-            )}
-            {!otpVerified && (
+            ) : (
               <Button
                 type="button"
                 onClick={handleValidatePan}
-                disabled={checking || !identifier.trim()}
+                disabled={checking || identifier.length < 10}
                 className="bg-emerald-600 hover:bg-emerald-700 shrink-0 font-medium"
               >
                 {checking ? 'Validating PAN...' : 'Validate PAN'}

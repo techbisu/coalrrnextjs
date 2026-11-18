@@ -56,8 +56,10 @@ export async function GET(req: NextRequest) {
     }
 
     if (query) {
+      const cleanPlotQuery = query.replace(/[^0-9a-zA-Z]/g, '')
       const queryFilters: any[] = [
         { plot_no: { contains: query, mode: 'insensitive' } },
+        ...(cleanPlotQuery && cleanPlotQuery !== query ? [{ plot_no: { contains: cleanPlotQuery, mode: 'insensitive' } }] : []),
         { jl_no: { contains: query, mode: 'insensitive' } },
         { mouza: { mouza_en: { contains: query, mode: 'insensitive' } } },
         { acq_proposal: { deed_reg_no: { contains: query, mode: 'insensitive' } } },

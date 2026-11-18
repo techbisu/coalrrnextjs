@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
       // Create session token for registered citizen then apply cookies on response
       const sess = await createCitizenSessionToken(account.id)
       const plainPan = account.pan_number_enc ? IdentityCryptoService.decrypt(account.pan_number_enc) : null
-      const panLast4 = plainPan ? IdentityCryptoService.panLast4(plainPan) || '' : ''
+      const panLast4 = plainPan ? (IdentityCryptoService.panLast4(plainPan) || '') : ((account as any).pan_last4 || '')
 
       const response = NextResponse.json({
         success: true,
@@ -136,6 +136,11 @@ export async function POST(req: NextRequest) {
           id: account.id,
           pan_hash: account.pan_hash,
           pan_last4: panLast4,
+          pan_number: plainPan,
+          mobile: verifiedMobile,
+          father_husband_name: (account as any).father_husband_name || null,
+          gender: (account as any).gender || null,
+          date_of_birth: (account as any).date_of_birth || null,
           kyc_status: account.kyc_status,
           full_name: account.full_name,
           dpdp_consent_at: dpdpConsentAt.toISOString(),
@@ -175,6 +180,11 @@ export async function POST(req: NextRequest) {
         id: binding.account.id,
         pan_hash: binding.account.pan_hash,
         pan_last4: panLast4,
+        pan_number: pan,
+        mobile: verifiedMobile,
+        father_husband_name: body.father_husband_name?.trim() || null,
+        gender: body.gender?.trim() || null,
+        date_of_birth: body.dob?.trim() || null,
         kyc_status: binding.account.kyc_status,
         full_name: binding.account.full_name,
         dpdp_consent_at: dpdpConsentAt.toISOString(),

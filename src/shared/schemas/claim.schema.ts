@@ -22,7 +22,18 @@ export const plotEntrySchema = z.object({
   share_reg_id: z.string().optional(),
   opted_monetary_in_lieu: z.boolean().optional(),
   opted_monetary_in_lieu_of_employment: z.boolean().default(false),
-})
+}).refine(
+  (data) => {
+    if (data.total_ror_area && !isNaN(Number(data.total_ror_area)) && Number(data.total_ror_area) > 0) {
+      return Number(data.own_share_acres) <= Number(data.total_ror_area) + 1e-6
+    }
+    return true
+  },
+  {
+    message: 'validation.own_share_exceeds_total_ror',
+    path: ['own_share_acres'],
+  }
+)
 
 export const submitClaimSchema = z.object({
   share_reg_id: z.string().optional(),
@@ -56,12 +67,15 @@ export const submitClaimSchema = z.object({
   district_lgd: z.string().min(1, { message: 'validation.required' }).optional(),
   block_lgd: z.string().min(1, { message: 'validation.required' }).optional(),
   village_lgd: z.string().min(1, { message: 'validation.required' }).optional(),
+  village_name: z.string().optional(),
+  ps_name: z.string().optional(),
 
   // Mandatory Documents
   photo_doc_id: z.string().min(1, { message: 'validation.required' }),
   magistrate_affidavit_doc_id: z.string().min(1, { message: 'validation.required' }),
   passbook_doc_id: z.string().min(1, { message: 'validation.required' }),
   title_deed_doc_id: z.string().min(1, { message: 'validation.required' }),
+  caste_certificate_doc_id: z.string().optional(),
 
   plot_entries: z.array(plotEntrySchema).min(1, { message: 'validation.required' }),
   total_claim_share_acres: z.union([z.string(), z.number()]).optional().transform((val) => val ? String(val) : undefined),
@@ -89,7 +103,20 @@ export const submitClaimSchema = z.object({
   deed_reg_no: z.string().optional(),
   deed_date: z.string().optional(),
   deed_seller_name: z.string().optional(),
-})
+}).refine(
+  (data) => {
+    const c = data.caste_category?.trim().toUpperCase()
+    const isNonGeneral = c && c !== 'GENERAL' && c !== 'GEN' && c !== 'UR' && c !== 'UNRESERVED'
+    if (isNonGeneral) {
+      return Boolean(data.caste_certificate_doc_id && data.caste_certificate_doc_id.trim().length > 0)
+    }
+    return true
+  },
+  {
+    message: 'validation.caste_certificate_required',
+    path: ['caste_certificate_doc_id'],
+  }
+)
 
 export type SubmitClaimInput = z.infer<typeof submitClaimSchema>
 export type PlotEntryInput = z.infer<typeof plotEntrySchema>

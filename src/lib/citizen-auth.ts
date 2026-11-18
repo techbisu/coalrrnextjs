@@ -50,7 +50,21 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
       plainPan = null
     }
   }
-  const pan_last4 = plainPan ? (IdentityCryptoService.panLast4(plainPan) || '') : ''
+
+  // Fallback pan_last4 resolution from decrypted PAN or land_owner / paf_family records
+  let pan_last4 = plainPan ? (IdentityCryptoService.panLast4(plainPan) || '') : ((account as any).pan_last4 || '')
+  if (!pan_last4 && account.pan_hash) {
+    try {
+      const { db } = await import('@/lib/db')
+      const owner = await db.land_owner.findFirst({
+        where: { pan_hash: account.pan_hash },
+        select: { pan_last4: true }
+      })
+      if (owner?.pan_last4) {
+        pan_last4 = owner.pan_last4
+      }
+    } catch {}
+  }
 
   let plainMobile: string | null = null
   if (account.mobile_number_enc) {
@@ -59,6 +73,20 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
     } catch {
       plainMobile = null
     }
+  }
+
+  // Auto-heal: If plainPan was decrypted from raw or alternate key but pan_number_enc was unencrypted
+  if (plainPan && !account.pan_number_enc?.includes(':')) {
+    try {
+      const freshEnc = IdentityCryptoService.encrypt(plainPan)
+      if (freshEnc) {
+        const { db } = await import('@/lib/db')
+        await db.account.update({
+          where: { id: account.id },
+          data: { pan_number_enc: freshEnc }
+        })
+      }
+    } catch {}
   }
 
   return {

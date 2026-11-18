@@ -17,7 +17,6 @@ import {
   DistrictSelect,
   BlockSelect,
   MouzaSelect,
-  VillageSelect,
   CasteSelect,
 } from "@/shared/components/coalrr/selects";
 import type { Claim, PlotItem, PlotEntry } from "./ClaimTypes";
@@ -49,10 +48,11 @@ import {
   PenTool,
   Eye,
   Coins,
+  Users,
 } from "lucide-react";
 
 import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
-import { ACQ_MODE_ID } from "@/core/config/module-codes.config";
+
 import { LandLoserKycStep } from "./LandLoserKycStep";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -86,70 +86,88 @@ export function Wizard({
   const [showPan, setShowPan] = React.useState(false);
   const [citizenProfile, setCitizenProfile] = React.useState<any>(initialCitizenProfile || null);
 
-  // Auto-load logged in citizen profile from citizen.account
+  // Auto-load logged in citizen profile from citizen.account or session
   React.useEffect(() => {
     if (initialClaim) return;
-    fetch("/api/profile")
-      .then((res) => {
-        if (!res.ok) return null;
-        return res.json().catch(() => null);
-      })
-      .then((data) => {
-        if (data?.user) {
-          const u = data.user;
-          setCitizenProfile(u);
-          const rawDob = u.date_of_birth
-            ? new Date(u.date_of_birth).toISOString().split("T")[0]
-            : "";
-          let mappedGender = u.gender;
-          if (mappedGender === 'M' || mappedGender === 'MALE' || mappedGender === 'm') mappedGender = 'Male';
-          else if (mappedGender === 'F' || mappedGender === 'FEMALE' || mappedGender === 'f') mappedGender = 'Female';
-          else if (mappedGender === 'T' || mappedGender === 'TRANSGENDER' || mappedGender === 't') mappedGender = 'Transgender';
 
-          setForm((prev) => ({
-            ...prev,
-            panNumber: u.pan_number || prev.panNumber,
-            claimant_name: u.name || prev.claimant_name,
-            father_husband_name: u.father_husband_name || prev.father_husband_name,
-            gender: mappedGender || prev.gender,
-            date_of_birth: rawDob || prev.date_of_birth,
-            primary_mobile_no: u.mobile || prev.primary_mobile_no,
-          }));
-          if (u.pan_number) {
-            setIdentifier(u.pan_number);
-            // Fetch verified demographics, address, and bank profile from master.land_owner & bank_account
-            fetch(`/api/claims/land-loser/lookup?authType=pan&identifier=${encodeURIComponent(u.pan_number)}`)
-              .then((r) => (r.ok ? r.json() : null))
-              .then((lookupData) => {
-                if (lookupData?.exists && lookupData?.profile) {
-                  const p = lookupData.profile;
-                  setForm((prev) => ({
-                    ...prev,
-                    nationality: p.nationality || prev.nationality,
-                    religion: p.religion || prev.religion,
-                    caste_category: p.caste_category || prev.caste_category,
-                    occupation: p.occupation || prev.occupation,
-                    present_address: p.present_address || prev.present_address,
-                    permanent_address: p.permanent_address || prev.permanent_address,
-                    state_lgd: p.state_lgd ? String(p.state_lgd) : prev.state_lgd,
-                    district_lgd: p.district_lgd ? String(p.district_lgd) : prev.district_lgd,
-                    block_lgd: p.block_lgd ? String(p.block_lgd) : prev.block_lgd,
-                    village_lgd: p.village_lgd ? String(p.village_lgd) : prev.village_lgd,
-                    pincode: p.pincode || prev.pincode,
-                    bank_name: p.bank_name || prev.bank_name,
-                    bank_branch: p.bank_branch || prev.bank_branch,
-                    bank_account_number: p.bank_account_number || prev.bank_account_number,
-                    bank_ifsc: p.bank_ifsc || prev.bank_ifsc,
-                  }));
-                }
-              })
-              .catch(() => {});
-          }
-          setOtpVerified(true);
+    const applyProfile = (u: any) => {
+      if (!u) return;
+      setCitizenProfile(u);
+      const rawDob = u.date_of_birth
+        ? new Date(u.date_of_birth).toISOString().split("T")[0]
+        : "";
+      let mappedGender = u.gender;
+      if (mappedGender === 'M' || mappedGender === 'MALE' || mappedGender === 'm') mappedGender = 'Male';
+      else if (mappedGender === 'F' || mappedGender === 'FEMALE' || mappedGender === 'f') mappedGender = 'Female';
+      else if (mappedGender === 'T' || mappedGender === 'TRANSGENDER' || mappedGender === 't') mappedGender = 'Transgender';
+
+      setForm((prev) => ({
+        ...prev,
+        panNumber: u.pan_number || prev.panNumber,
+        claimant_name: u.full_name || u.name || prev.claimant_name,
+        father_husband_name: u.father_husband_name || prev.father_husband_name,
+        gender: mappedGender || prev.gender,
+        date_of_birth: rawDob || prev.date_of_birth,
+        primary_mobile_no: u.mobile || prev.primary_mobile_no,
+      }));
+
+      const activePan = u.pan_number || "";
+      if (activePan) {
+        setIdentifier(activePan);
+        // Fetch verified demographics, address, and bank profile from master.land_owner & bank_account
+        fetch(`/api/claims/land-loser/lookup?authType=pan&identifier=${encodeURIComponent(activePan)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((lookupData) => {
+            if (lookupData?.exists && lookupData?.profile) {
+              const p = lookupData.profile;
+              setForm((prev) => ({
+                ...prev,
+                nationality: p.nationality || prev.nationality,
+                religion: p.religion || prev.religion,
+                caste_category: p.caste_category || prev.caste_category,
+                occupation: p.occupation || prev.occupation,
+                present_address: p.present_address || prev.present_address,
+                permanent_address: p.permanent_address || prev.permanent_address,
+                state_lgd: p.state_lgd ? String(p.state_lgd) : prev.state_lgd,
+                district_lgd: p.district_lgd ? String(p.district_lgd) : prev.district_lgd,
+                block_lgd: p.block_lgd ? String(p.block_lgd) : prev.block_lgd,
+                village_lgd: p.village_lgd ? String(p.village_lgd) : prev.village_lgd,
+                pincode: p.pincode || prev.pincode,
+                bank_name: p.bank_name || prev.bank_name,
+                bank_branch: p.bank_branch || prev.bank_branch,
+                bank_account_number: p.bank_account_number || prev.bank_account_number,
+                bank_ifsc: p.bank_ifsc || prev.bank_ifsc,
+              }));
+            }
+          })
+          .catch(() => {});
+      }
+      setOtpVerified(true);
+    };
+
+    if (initialCitizenProfile) {
+      applyProfile(initialCitizenProfile);
+      return;
+    }
+
+    // Attempt citizen realm auth endpoint first
+    fetch("/api/citizen/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.citizen) {
+          applyProfile(data.citizen);
+        } else {
+          // Fall back to general /api/profile
+          fetch("/api/profile")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data2) => {
+              if (data2?.user) applyProfile(data2.user);
+            })
+            .catch(() => {});
         }
       })
       .catch(() => {});
-  }, [initialClaim]);
+  }, [initialClaim, initialCitizenProfile]);
 
   // Search by Notification & Location Filters (State ➔ District ➔ Block ➔ Mouza)
   const [plotFilterNotification, setPlotFilterNotification] =
@@ -160,7 +178,7 @@ export function Wizard({
   const [plotFilterMouza, setPlotFilterMouza] = React.useState("");
   const [plotSearchQuery, setPlotSearchQuery] = React.useState("");
 
-  // Dynamically fetch plots only when Mouza is selected (prevents loading lakhs of plots upfront)
+  // Dynamically fetch plots when Mouza is selected OR when search query has 1+ characters
   const { data: fetchedPlots = [], isFetching: isFetchingPlots } = useQuery({
     queryKey: [
       "plots",
@@ -168,6 +186,7 @@ export function Wizard({
       plotFilterDistrict,
       plotFilterBlock,
       plotFilterMouza,
+      plotSearchQuery,
     ],
     queryFn: () =>
       fetchPlots({
@@ -175,8 +194,9 @@ export function Wizard({
         district_lgd: plotFilterDistrict || undefined,
         block_lgd: plotFilterBlock || undefined,
         mouza_lgd: plotFilterMouza || undefined,
+        search: plotSearchQuery.trim() || undefined,
       }),
-    enabled: Boolean(plotFilterMouza),
+    enabled: Boolean(plotFilterMouza || plotSearchQuery.trim().length >= 1),
     staleTime: 60 * 1000,
   });
 
@@ -194,11 +214,17 @@ export function Wizard({
     father_husband_name: "",
 
     state_lgd: "",
+    state_name: "",
     district_lgd: "",
+    district_name: "",
     block_lgd: "",
+    block_name: "",
     mouza_lgd: "",
     village_lgd: "",
+    village_name: "",
+    ps_name: "",
     pincode: "",
+    caste_certificate_doc_id: "",
 
     present_address: "",
     same_as_present: false,
@@ -244,42 +270,12 @@ export function Wizard({
     certified_accurate: false,
   });
 
-  // Mode-Aware Plot & Deed Discovery States (CBA=1, RFCTLARR=2, Direct Purchase=6)
-  const [selectedRegime, setSelectedRegime] = React.useState<number>(ACQ_MODE_ID.CBA);
-  const [candidatePlots, setCandidatePlots] = React.useState<any[]>([]);
-  const [isSearchingPlots, setIsSearchingPlots] = React.useState(false);
-
   // React Hook Form with strict onTouched + onChange Zod validation
   const rhf = useForm<SubmitClaimInput>({
     resolver: zodResolver(submitClaimSchema as any),
     mode: "onTouched",
     reValidateMode: "onChange",
   });
-
-  const handleSearchPlots = React.useCallback(async (overrideQuery?: string, overrideRegime?: number) => {
-    const q = overrideQuery !== undefined ? overrideQuery : plotSearchQuery;
-    const reg = overrideRegime !== undefined ? overrideRegime : selectedRegime;
-    setIsSearchingPlots(true);
-    try {
-      const params = new URLSearchParams();
-      if (reg) params.set("mode_id", reg.toString());
-      if (q.trim()) params.set("query", q.trim());
-      const res = await fetch(`/api/claims/plot-search?${params.toString()}`);
-      const data = await res.json();
-      if (data.success && Array.isArray(data.plots)) {
-        setCandidatePlots(data.plots);
-        if (data.plots.length === 0 && q.trim()) {
-          toast.info("No matching notified plots or registered deeds found.");
-        }
-      } else {
-        setCandidatePlots([]);
-      }
-    } catch (err: any) {
-      toast.error("Failed to search plots", { description: err?.message });
-    } finally {
-      setIsSearchingPlots(false);
-    }
-  }, [selectedRegime, plotSearchQuery]);
 
   // Track blurred fields so validation errors don't appear on initial load
   const [touched, setTouched] = React.useState<Record<string, boolean>>({});
@@ -321,20 +317,31 @@ export function Wizard({
           String(initialClaim.opted_monetary_in_lieu).toLowerCase() === "true" ||
           q15Answer === true;
 
+    const q0Decl = decls.find((d: any) => d.q_no === 0);
+    const initialVillageName = initialClaim.village_name || q0Decl?.village_name || initialClaim.village_lgd || "";
+    const initialPsName = initialClaim.ps_name || q0Decl?.ps_name || initialClaim.police_station || "";
+    const initialCasteDocId = initialClaim.caste_certificate_doc_id || q0Decl?.caste_certificate_doc_id || "";
+
     setForm((prev) => ({
       ...prev,
       claimant_name: initialClaim.claimant_name || "",
       father_husband_name: initialClaim.father_husband_name || "",
       state_lgd: initialClaim.state_lgd || "19",
+      state_name: initialClaim.state_name || (initialClaim.state_lgd === "19" ? "West Bengal" : ""),
       district_lgd: initialClaim.district_lgd || "704",
+      district_name: initialClaim.district_name || (initialClaim.district_lgd === "704" ? "Paschim Bardhaman" : ""),
       block_lgd: initialClaim.block_lgd || "2802",
+      block_name: initialClaim.block_name || (initialClaim.block_lgd === "2802" ? "Jamuria" : ""),
       mouza_lgd: initialClaim.mouza_lgd || "2802004",
       pincode: initialClaim.pincode || "713363",
       present_address: initialClaim.present_address || "",
       permanent_address: initialClaim.permanent_address || "",
       epic_no: initialClaim.epic_no || "",
       epicNo: initialClaim.epic_no || "",
-      village_lgd: initialClaim.village_lgd || "",
+      village_lgd: initialVillageName,
+      village_name: initialVillageName,
+      ps_name: initialPsName,
+      caste_certificate_doc_id: initialCasteDocId,
       occupation: initialClaim.occupation || "",
       gender: initialClaim.gender || "Male",
       date_of_birth: initialClaim.date_of_birth || "",
@@ -494,6 +501,18 @@ export function Wizard({
       }));
     }
 
+    if (initialCasteDocId) {
+      initialDocs.CASTE_CERTIFICATE = [
+        {
+          id: initialCasteDocId,
+          file_name: `Caste_Certificate_${initialClaim.claim_code || "Applicant"}.pdf`,
+          file_size_kb: 512,
+          mime_type: "application/pdf",
+          virus_scan_status: "clean",
+        },
+      ];
+    }
+
     setUploadedDocs(initialDocs);
   }, [initialClaim]);
 
@@ -503,8 +522,19 @@ export function Wizard({
   const [selectedUploadDocType, setSelectedUploadDocType] =
     React.useState<string>("");
 
-  const DOC_TYPES = React.useMemo(
-    () => [
+  const isNonGeneralCaste = React.useMemo(() => {
+    const caste = (form.caste_category || "").trim().toUpperCase();
+    return Boolean(
+      caste &&
+        caste !== "GENERAL" &&
+        caste !== "GEN" &&
+        caste !== "UR" &&
+        caste !== "UNRESERVED"
+    );
+  }, [form.caste_category]);
+
+  const DOC_TYPES = React.useMemo(() => {
+    const base = [
       {
         key: "LAND_LOSER_PHOTO",
         label: t("wizard.doc_photo", "Passport Size Photograph *"),
@@ -525,9 +555,18 @@ export function Wizard({
         label: t("wizard.doc_title_deed", "Parcha / Title Deed Proof *"),
         isMandatory: true,
       },
-    ],
-    [t]
-  );
+    ];
+
+    if (isNonGeneralCaste) {
+      base.push({
+        key: "CASTE_CERTIFICATE",
+        label: t("wizard.doc_caste_cert", `Caste Certificate (${form.caste_category}) *`),
+        isMandatory: true,
+      });
+    }
+
+    return base;
+  }, [t, isNonGeneralCaste, form.caste_category]);
 
   const steps = [
     {
@@ -563,8 +602,13 @@ export function Wizard({
   ];
 
   const handleProfileDetected = (profile: any) => {
+    const activePan = profile.panNumber || profile.pan_number || identifier;
+    if (activePan && activePan !== identifier) {
+      setIdentifier(activePan);
+    }
     setForm((prev) => ({
       ...prev,
+      panNumber: activePan || prev.panNumber,
       claimant_name: profile.full_name || prev.claimant_name,
       father_husband_name:
         profile.father_husband_name || prev.father_husband_name,
@@ -664,62 +708,7 @@ export function Wizard({
     });
   };
 
-  const handleSelectCandidatePlot = (plot: any) => {
-    const rawPlotNo = plot.plot_no;
-    const cleanNo = getDisplayPlotNo(rawPlotNo, plot.state_lgd, plot.mouza_lgd);
-
-    if (
-      plotEntries.some((p) => p.plot_id === plot.schedule_id || p.plot_no === rawPlotNo)
-    ) {
-      toast.warning(`${cleanNo} is already added in the schedule table`);
-      return;
-    }
-
-    setPlotEntries((prev) => [
-      ...prev,
-      {
-        plot_id: String(plot.schedule_id),
-        plot_schedule_id: String(plot.schedule_id),
-        plot_no: rawPlotNo,
-        mouza_name: plot.mouza_name || "N/A",
-        state_lgd: plot.state_lgd || "19",
-        mouza_lgd: plot.mouza_lgd || "",
-        khatian_no: plot.khatian_no || (plot.deed_reg_no ? `DEED-${plot.deed_reg_no}` : "101"),
-        khatian_type: plot.khatian_type || "TENANCY",
-        own_share_acres: plot.available_area ? String(plot.available_area) : "1.0000",
-        total_ror_area: plot.total_ror_area ? String(plot.total_ror_area) : String(plot.available_area || "1.0000"),
-        link_deed_no: plot.deed_reg_no || undefined,
-        opted_monetary_in_lieu_of_employment: false,
-      },
-    ]);
-    toast.success(`${cleanNo} Added to Schedule`);
-  };
-
-  const handleSelectCandidateSlice = (plot: any, slice: any) => {
-    const rawPlotNo = plot.plot_no;
-    const cleanNo = getDisplayPlotNo(rawPlotNo, plot.state_lgd, plot.mouza_lgd);
-
-    setPlotEntries((prev) => [
-      ...prev,
-      {
-        plot_id: String(plot.schedule_id),
-        plot_schedule_id: String(plot.schedule_id),
-        plot_no: rawPlotNo,
-        mouza_name: plot.mouza_name || "N/A",
-        state_lgd: plot.state_lgd || "19",
-        mouza_lgd: plot.mouza_lgd || "",
-        khatian_no: slice.khatian_no || plot.khatian_no || "101",
-        khatian_type: slice.khatian_type || plot.khatian_type || "TENANCY",
-        own_share_acres: slice.share_acres ? String(slice.share_acres) : String(plot.available_area || "1.0000"),
-        total_ror_area: plot.total_ror_area ? String(plot.total_ror_area) : String(plot.available_area || "1.0000"),
-        share_reg_id: slice.share_reg_id,
-        opted_monetary_in_lieu_of_employment: false,
-      },
-    ]);
-    toast.success(`${cleanNo} Slice (${slice.share_acres} ac) Added`);
-  };
-
-  const handleSelectPlotFromSearch = (plot: PlotItem) => {
+  const handleSelectPlotFromSearch = (plot: PlotItem, preferredSlice?: any) => {
     const rawPlotNo = plot.plot_no || plot.plot_number;
     const cleanNo = getDisplayPlotNo(rawPlotNo, plot.state_lgd, plot.mouza_lgd);
 
@@ -730,16 +719,20 @@ export function Wizard({
       return;
     }
 
+    const slices = plot.slices || [];
+    const firstSlice = preferredSlice || (slices.length > 0 ? slices[0] : null);
+
     const newPlotMouzaKey = (plot.mouza_lgd || plot.mouza || "").trim();
     // If a plot with the same Mouza is already present with a Khatian number, pre-populate it
     const existingSameMouzaPlot = plotEntries.find((p) => {
       const existingMouzaKey = (p.mouza_lgd || p.mouza_name || "").trim();
       return existingMouzaKey && existingMouzaKey === newPlotMouzaKey && p.khatian_no?.trim();
     });
-    const defaultKhatianNo = existingSameMouzaPlot?.khatian_no || "";
+    const defaultKhatianNo = firstSlice?.khatian_no || existingSameMouzaPlot?.khatian_no || "";
 
     const detectedType = extractPlotType(plot);
-    const defaultKhatianType = existingSameMouzaPlot?.khatian_type || detectedType.label;
+    const defaultKhatianType = firstSlice?.khatian_type || existingSameMouzaPlot?.khatian_type || detectedType.label;
+    const defaultShareAcres = firstSlice?.share_acres ? String(firstSlice.share_acres) : plot.area_acres;
 
     setPlotEntries((prev) => [
       ...prev,
@@ -751,12 +744,15 @@ export function Wizard({
         mouza_lgd: plot.mouza_lgd,
         khatian_no: defaultKhatianNo,
         khatian_type: defaultKhatianType,
-        own_share_acres: plot.area_acres,
+        own_share_acres: defaultShareAcres,
         total_ror_area: plot.area_acres,
+        share_reg_id: firstSlice?.share_reg_id || "",
+        owner_name: firstSlice?.owner_name || "",
+        slices: slices,
         opted_monetary_in_lieu_of_employment: false,
       },
     ]);
-    toast.success(`${cleanNo} Added`);
+    toast.success(`${cleanNo} Added${firstSlice ? ` (Share: Kh ${firstSlice.khatian_no} · ${firstSlice.share_acres} ac)` : ""}`);
   };
 
   const markAllStep0Touched = () => {
@@ -771,6 +767,7 @@ export function Wizard({
       district_lgd: true,
       block_lgd: true,
       village_lgd: true,
+      ps_name: true,
       present_address: true,
       permanent_address: true,
       occupation: true,
@@ -842,8 +839,12 @@ export function Wizard({
       toast.error("Block (Master) is required in Address.");
       return false;
     }
-    if (!form.village_lgd) {
-      toast.error("Village (Master) is required in Address.");
+    if (!form.ps_name?.trim()) {
+      toast.error("Police Station (PS Name) is required in Address.");
+      return false;
+    }
+    if (!(form.village_name || form.village_lgd)?.trim()) {
+      toast.error("Village / Ward is required in Address.");
       return false;
     }
     if (!form.present_address.trim()) {
@@ -946,6 +947,31 @@ export function Wizard({
           throw new Error("Question 12 supporting document required");
         }
       }
+      if (isNonGeneralCaste) {
+        const casteDoc =
+          uploadedDocs.CASTE_CERTIFICATE?.[0]?.id ||
+          uploadedDocs.CASTE_CERTIFICATE?.[0]?.file_name ||
+          form.caste_certificate_doc_id;
+        if (!casteDoc) {
+          toast.error(
+            `Caste Certificate is mandatory for ${form.caste_category} category. Please upload it in Step 4.`
+          );
+          throw new Error("Caste certificate required");
+        }
+      }
+      for (let i = 0; i < plotEntries.length; i++) {
+        const pe = plotEntries[i];
+        const share = Number(pe.own_share_acres || 0);
+        const ror = Number(pe.total_ror_area || 0);
+        if (share <= 0) {
+          toast.error(`Plot #${i + 1}: Valid positive Own Share is required.`);
+          throw new Error("Invalid plot share");
+        }
+        if (ror > 0 && share > ror + 1e-6) {
+          toast.error(`Plot #${i + 1}: Own Share (${share} ac) cannot exceed Total ROR Area (${ror} ac).`);
+          throw new Error("Own share exceeds Total ROR Area");
+        }
+      }
       setSubmitting(true);
       const primaryPlot: Partial<PlotEntry> = plotEntries[0] || {};
       const primaryOwnShare = Number(primaryPlot.own_share_acres) || 0;
@@ -965,6 +991,11 @@ export function Wizard({
         aadhaarNumber: authType === "aadhaar" ? identifier : undefined,
         epicNo: form.epicNo || form.epic_no || (authType === "epic" ? identifier : undefined),
         village_lgd: form.village_lgd || undefined,
+        village_name: (form.village_name || form.village_lgd)?.trim() || undefined,
+        ps_name: form.ps_name?.trim() || undefined,
+        state_name: form.state_name?.trim() || undefined,
+        district_name: form.district_name?.trim() || undefined,
+        block_name: form.block_name?.trim() || undefined,
         plot_id: primaryPlot.plot_id,
         khatian_no: primaryPlot.khatian_no,
         own_share_acres: (primaryOwnShare > 0
@@ -1004,6 +1035,11 @@ export function Wizard({
         passbook_doc_id:
           uploadedDocs.BANK_PASSBOOK?.[0]?.id ||
           uploadedDocs.BANK_PASSBOOK?.[0]?.file_name,
+        caste_certificate_doc_id:
+          uploadedDocs.CASTE_CERTIFICATE?.[0]?.id ||
+          uploadedDocs.CASTE_CERTIFICATE?.[0]?.file_name ||
+          form.caste_certificate_doc_id ||
+          undefined,
         dispute_doc_id:
           uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.id ||
           uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.file_name ||
@@ -1111,17 +1147,24 @@ export function Wizard({
 
   const isPlotStepValid =
     plotEntries.length > 0 &&
-    plotEntries.every((p) => p.plot_id && p.own_share_acres);
+    plotEntries.every((p) => {
+      if (!p.plot_id || !p.khatian_no?.trim() || !p.own_share_acres) return false;
+      const share = Number(p.own_share_acres);
+      const ror = Number(p.total_ror_area || 0);
+      return !isNaN(share) && share > 0 && (ror <= 0 || share <= ror + 1e-6);
+    });
 
   const availablePlots = React.useMemo(() => {
-    if (plotFilterMouza) {
+    if (plotFilterMouza || plotSearchQuery.trim()) {
       return fetchedPlots;
     }
     return plots && plots.length > 0 ? plots : [];
-  }, [plotFilterMouza, fetchedPlots, plots]);
+  }, [plotFilterMouza, plotSearchQuery, fetchedPlots, plots]);
 
   const filteredPlots = React.useMemo(() => {
-    if (!plotFilterMouza) return [];
+    if (!plotFilterMouza && !plotSearchQuery.trim()) return [];
+    const q = plotSearchQuery.trim().toLowerCase();
+    const cleanQ = q.replace(/[^0-9a-zA-Z]/g, "");
     return availablePlots.filter((p) => {
       if (
         plotFilterNotification &&
@@ -1132,13 +1175,18 @@ export function Wizard({
       ) {
         return false;
       }
-      if (
-        plotSearchQuery &&
-        !(p.plot_no || p.plot_number)
-          .toLowerCase()
-          .includes(plotSearchQuery.toLowerCase())
-      ) {
-        return false;
+      if (q) {
+        const rawNo = (p.plot_no || p.plot_number || "").toLowerCase();
+        const displayNo = getDisplayPlotNo(rawNo, p.state_lgd, p.mouza_lgd).toLowerCase();
+        const mouzaName = (p.mouza || "").toLowerCase();
+        const matchesPlot = rawNo.includes(q) || (cleanQ && rawNo.includes(cleanQ)) || displayNo.includes(q) || mouzaName.includes(q);
+        const matchesSlices = Array.isArray(p.slices) && p.slices.some((sl: any) =>
+          (sl.khatian_no || "").toLowerCase().includes(q) ||
+          (sl.owner_name || "").toLowerCase().includes(q)
+        );
+        if (!matchesPlot && !matchesSlices) {
+          return false;
+        }
       }
       return true;
     });
@@ -1226,7 +1274,6 @@ export function Wizard({
               fatherHusbandName={form.father_husband_name}
               dob={form.date_of_birth}
               mobile={form.primary_mobile_no}
-              aadhaarLast4={form.aadhaarNumber?.slice(-4)}
               permanentAddress={form.permanent_address}
               hmacVerified={true}
             />
@@ -1245,13 +1292,13 @@ export function Wizard({
                       </span>
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      Authenticated identity linked with citizen records & Single Source of Truth
+                      Authenticated identity linked with citizen records &amp; Single Source of Truth
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 {/* Permanent Account Number */}
                 <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
                   <div className="flex items-center justify-between">
@@ -1277,7 +1324,15 @@ export function Wizard({
                 <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Citizen Name</span>
                   <div className="text-sm sm:text-base font-semibold text-foreground mt-1 truncate">
-                    {form.claimant_name || "Citizen Landowner"}
+                    {form.claimant_name || citizenProfile?.name || citizenProfile?.full_name || "Citizen Landowner"}
+                  </div>
+                </div>
+
+                {/* Primary Mobile */}
+                <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Primary Mobile</span>
+                  <div className="text-sm sm:text-base font-mono font-bold text-foreground mt-1">
+                    {form.primary_mobile_no || citizenProfile?.mobile || "Not Linked"}
                   </div>
                 </div>
 
@@ -1522,9 +1577,44 @@ export function Wizard({
                   </Field>
                 </div>
 
-                {/* 7 to 10: Line 2 of demographics */}
-                <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-4 items-start">
-                  <Field label={t("wizard.nationality", "7. Nationality")} required>
+                {/* 7 to 11: Line 2 of demographics */}
+                <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-5 items-start">
+                  <Field label={t("wizard.primary_mobile", "7. Primary Mobile")} required>
+                    <Input
+                      type="tel"
+                      value={form.primary_mobile_no || ""}
+                      maxLength={10}
+                      onBlur={() => markTouched("primary_mobile_no")}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, "").slice(0, 10);
+                        setForm({ ...form, primary_mobile_no: val });
+                      }}
+                      placeholder="10-digit mobile"
+                      className={cn(
+                        "h-9 font-mono text-xs",
+                        touched.primary_mobile_no &&
+                          (!form.primary_mobile_no?.trim() ||
+                            form.primary_mobile_no.replace(/\D/g, "").length !== 10) &&
+                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                      )}
+                    />
+                    <div className="h-4 mt-0.5">
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.primary_mobile_no &&
+                            (!form.primary_mobile_no?.trim() ||
+                              form.primary_mobile_no.replace(/\D/g, "").length !== 10)
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
+                        10-digit mobile required
+                      </p>
+                    </div>
+                  </Field>
+
+                  <Field label={t("wizard.nationality", "8. Nationality")} required>
                     <Input
                       value={form.nationality}
                       onBlur={() => markTouched("nationality")}
@@ -1552,7 +1642,7 @@ export function Wizard({
                     </div>
                   </Field>
 
-                  <Field label={t("wizard.religion", "8. Religion")} required>
+                  <Field label={t("wizard.religion", "9. Religion")} required>
                     <select
                       value={form.religion}
                       onBlur={() => markTouched("religion")}
@@ -1587,7 +1677,7 @@ export function Wizard({
                   </Field>
 
                   <Field
-                    label={t("wizard.caste_category", "9. Caste Category *")}
+                    label={t("wizard.caste_category", "10. Caste Category *")}
                     required
                   >
                     <div onBlur={() => markTouched("caste_category")}>
@@ -1624,7 +1714,7 @@ export function Wizard({
                     </div>
                   </Field>
 
-                  <Field label={t("wizard.pincode", "10. PIN Code")} required>
+                  <Field label={t("wizard.pincode", "11. PIN Code")} required>
                     <Input
                       value={form.pincode}
                       onBlur={() => markTouched("pincode")}
@@ -1676,24 +1766,29 @@ export function Wizard({
                     </div>
                   </div>
 
-                  {/* Location Master Dropdowns: State ➔ District ➔ Block ➔ Village */}
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 bg-muted/20 p-3.5 rounded-lg border border-border/60">
+                  {/* Administrative Location & Address Hierarchy */}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 bg-muted/20 p-3.5 rounded-lg border border-border/60">
                     <Field label={t("wizard.state", "State (Master)")} required>
                       <StateSelect
                         value={form.state_lgd}
-                        onChange={(val) => {
+                        onChange={(val, opt) => {
                           const v = Array.isArray(val)
                             ? val[0] || ""
                             : val || "";
+                          const optObj = Array.isArray(opt) ? opt[0] : opt;
                           markTouched("state_lgd");
-                          setForm({
-                            ...form,
+                          setForm((prev) => ({
+                            ...prev,
                             state_lgd: v,
+                            state_name: optObj?.label || (v === "19" ? "West Bengal" : prev.state_name),
                             district_lgd: "",
+                            district_name: "",
                             block_lgd: "",
+                            block_name: "",
                             village_lgd: "",
+                            village_name: "",
                             mouza_lgd: "",
-                          });
+                          }));
                         }}
                         placeholder="— Select State —"
                       />
@@ -1716,18 +1811,22 @@ export function Wizard({
                         stateLgd={form.state_lgd}
                         value={form.district_lgd}
                         disabled={!form.state_lgd}
-                        onChange={(val) => {
+                        onChange={(val, opt) => {
                           const v = Array.isArray(val)
                             ? val[0] || ""
                             : val || "";
+                          const optObj = Array.isArray(opt) ? opt[0] : opt;
                           markTouched("district_lgd");
-                          setForm({
-                            ...form,
+                          setForm((prev) => ({
+                            ...prev,
                             district_lgd: v,
+                            district_name: optObj?.label || (v === "704" ? "Paschim Bardhaman" : prev.district_name),
                             block_lgd: "",
+                            block_name: "",
                             village_lgd: "",
+                            village_name: "",
                             mouza_lgd: "",
-                          });
+                          }));
                         }}
                         placeholder="— Select District —"
                       />
@@ -1750,17 +1849,20 @@ export function Wizard({
                         districtLgd={form.district_lgd}
                         value={form.block_lgd}
                         disabled={!form.district_lgd}
-                        onChange={(val) => {
+                        onChange={(val, opt) => {
                           const v = Array.isArray(val)
                             ? val[0] || ""
                             : val || "";
+                          const optObj = Array.isArray(opt) ? opt[0] : opt;
                           markTouched("block_lgd");
-                          setForm({
-                            ...form,
+                          setForm((prev) => ({
+                            ...prev,
                             block_lgd: v,
+                            block_name: optObj?.label || (v === "2802" ? "Jamuria" : prev.block_name),
                             village_lgd: "",
+                            village_name: "",
                             mouza_lgd: "",
-                          });
+                          }));
                         }}
                         placeholder="— Select Block —"
                       />
@@ -1778,32 +1880,69 @@ export function Wizard({
                       </div>
                     </Field>
 
-                    <Field label={t("wizard.village", "Village (Master)")} required>
-                      <VillageSelect
-                        stateLgd={form.state_lgd}
-                        districtLgd={form.district_lgd}
-                        blockLgd={form.block_lgd}
-                        value={form.village_lgd}
-                        disabled={!form.block_lgd}
-                        onChange={(val) => {
-                          const v = Array.isArray(val)
-                            ? val[0] || ""
-                            : val || "";
-                          markTouched("village_lgd");
-                          setForm({ ...form, village_lgd: v });
+                    <Field label={t("wizard.ps_name", "Police Station (PS)")} required>
+                      <Input
+                        value={form.ps_name}
+                        onBlur={() => markTouched("ps_name")}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          markTouched("ps_name");
+                          setForm((prev) => ({ ...prev, ps_name: val }));
                         }}
-                        placeholder="— Select Village —"
+                        placeholder="e.g. Jamuria PS / Raniganj PS"
+                        className={cn(
+                          "h-9 text-xs w-full",
+                          touched.ps_name &&
+                            !form.ps_name.trim() &&
+                            "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                        )}
                       />
                       <div className="h-4 mt-0.5">
                         <p
                           className={cn(
                             "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
-                            touched.village_lgd && !form.village_lgd
+                            touched.ps_name && !form.ps_name.trim()
                               ? "visible"
                               : "invisible"
                           )}
                         >
-                          Village is required
+                          Police Station is required
+                        </p>
+                      </div>
+                    </Field>
+
+                    <Field label={t("wizard.village_ward", "Village / Ward")} required>
+                      <Input
+                        value={form.village_name || form.village_lgd}
+                        onBlur={() => markTouched("village_lgd")}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          markTouched("village_lgd");
+                          setForm((prev) => ({
+                            ...prev,
+                            village_name: val,
+                            village_lgd: val,
+                          }));
+                        }}
+                        placeholder="Enter Village or Ward name"
+                        className={cn(
+                          "h-9 text-xs w-full",
+                          touched.village_lgd &&
+                            !(form.village_name || form.village_lgd)?.trim() &&
+                            "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                        )}
+                      />
+                      <div className="h-4 mt-0.5">
+                        <p
+                          className={cn(
+                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            touched.village_lgd &&
+                              !(form.village_name || form.village_lgd)?.trim()
+                              ? "visible"
+                              : "invisible"
+                          )}
+                        >
+                          Village / Ward is required
                         </p>
                       </div>
                     </Field>
@@ -1908,226 +2047,24 @@ export function Wizard({
           </div>
         )}
 
-        {/* Step 1: Multi-Plot Selection */}
+        {/* Step 1: Multi-Plot Selection (Direct Master Location Filter & Plot Search) */}
         {step === 1 && (
           <div className="space-y-6">
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <MapPin className="h-5 w-5 text-emerald-600" />
-                {t("wizard.plot_schedule_title", "Step 2: Mode-Aware Plot & Share Discovery")}
+                {t("wizard.plot_schedule_title", "Step 2: Search & Select Approved Plots (Master Location Filter)")}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Discover notified land parcels and pre-populated share slices strictly by acquisition regime.
+                Filter by State, District, Block, and Mouza or directly search by Plot Number / Khatian Number. If share registry records are already present, choose your registered share slice from the dropdown.
               </p>
             </div>
 
-            {/* Regime Selection: CBA (Mode 1), RFCTLARR (Mode 2), Direct Purchase (Mode 6) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedRegime(ACQ_MODE_ID.CBA);
-                  setCandidatePlots([]);
-                  setPlotSearchQuery("");
-                }}
-                className={cn(
-                  "p-3 rounded-lg border text-left transition-all cursor-pointer",
-                  selectedRegime === ACQ_MODE_ID.CBA
-                    ? "border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-600/30 font-semibold"
-                    : "border-border hover:bg-muted/30"
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold">CBA (A&amp;D) Act 1957</span>
-                  <Badge variant="outline" className="text-[10px] font-mono">Mode 1</Badge>
-                </div>
-                <div className="text-[11px] text-muted-foreground mt-1 font-normal">
-                  Section 9 Gazette Notified plots &amp; pre-populated RoR slices
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedRegime(ACQ_MODE_ID.RFCTLARR);
-                  setCandidatePlots([]);
-                  setPlotSearchQuery("");
-                }}
-                className={cn(
-                  "p-3 rounded-lg border text-left transition-all cursor-pointer",
-                  selectedRegime === ACQ_MODE_ID.RFCTLARR
-                    ? "border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-600/30 font-semibold"
-                    : "border-border hover:bg-muted/30"
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold">RFCTLARR 2013</span>
-                  <Badge variant="outline" className="text-[10px] font-mono">Mode 2</Badge>
-                </div>
-                <div className="text-[11px] text-muted-foreground mt-1 font-normal">
-                  Section 19 Declaration plots &amp; pre-populated RoR slices
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedRegime(ACQ_MODE_ID.DIRECT_PURCHASE);
-                  setCandidatePlots([]);
-                  setPlotSearchQuery("");
-                }}
-                className={cn(
-                  "p-3 rounded-lg border text-left transition-all cursor-pointer",
-                  selectedRegime === ACQ_MODE_ID.DIRECT_PURCHASE
-                    ? "border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-600/30 font-semibold"
-                    : "border-border hover:bg-muted/30"
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold">Direct Purchase</span>
-                  <Badge variant="outline" className="text-[10px] font-mono">Mode 6</Badge>
-                </div>
-                <div className="text-[11px] text-muted-foreground mt-1 font-normal">
-                  Search by Registered Deed No. (deed_reg_no) &amp; seller name
-                </div>
-              </button>
-            </div>
-
-            {/* Regime-Aware Search Card */}
-            <div className="rounded-lg border bg-card p-4 space-y-3 shadow-2xs border-emerald-500/30">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b pb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
+            <div className="rounded-lg border bg-card p-4 space-y-3 border-emerald-500/30 shadow-2xs">
+              <div className="flex items-center justify-between border-b pb-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider">
                   <Search className="h-4 w-4 text-emerald-600" />
-                  {selectedRegime === ACQ_MODE_ID.DIRECT_PURCHASE
-                    ? "Registered Sale Deed Lookup (Mode 6)"
-                    : selectedRegime === ACQ_MODE_ID.RFCTLARR
-                    ? "Section 19 Notification Lookup (Mode 2)"
-                    : "Section 9 Gazette Notification Lookup (Mode 1)"}
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  Contract C3/BR-9 Verified: del_ts IS NULL, acq_status = 'PUBLISHED', annexure_state != 'B'
-                </span>
-              </div>
-
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Input
-                    type="text"
-                    value={plotSearchQuery}
-                    onChange={(e) => setPlotSearchQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleSearchPlots();
-                      }
-                    }}
-                    placeholder={
-                      selectedRegime === ACQ_MODE_ID.DIRECT_PURCHASE
-                        ? "Enter Registered Sale Deed No. (e.g. DEED-2026-WB...)"
-                        : "Search by Plot No., JL No., or Mouza Name..."
-                    }
-                    className="h-10 text-xs font-mono font-medium pl-3 pr-8"
-                  />
-                  {plotSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPlotSearchQuery("");
-                        setCandidatePlots([]);
-                      }}
-                      className="absolute right-2.5 top-2.5 text-xs text-muted-foreground hover:text-foreground font-bold"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-                <Button
-                  type="button"
-                  onClick={() => handleSearchPlots()}
-                  disabled={isSearchingPlots || !plotSearchQuery.trim()}
-                  className="bg-emerald-600 hover:bg-emerald-700 h-10 px-4 text-xs font-semibold gap-1.5 shrink-0"
-                >
-                  {isSearchingPlots ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Search className="h-3.5 w-3.5" />
-                  )}
-                  {isSearchingPlots ? "Searching..." : "Search Plots"}
-                </Button>
-              </div>
-
-              {/* Candidate Plot Results */}
-              {candidatePlots.length > 0 && (
-                <div className="space-y-2 pt-2 border-t">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground">
-                      Found {candidatePlots.length} candidate notified plot(s)
-                    </span>
-                    <span className="text-[11px]">Click to add plot or select pre-populated slice</span>
-                  </div>
-                  <div className="max-h-60 overflow-y-auto space-y-2 divide-y divide-border/60">
-                    {candidatePlots.map((cand) => {
-                      const isAdded = plotEntries.some(
-                        (p) => p.plot_id === cand.schedule_id || p.plot_no === cand.plot_no
-                      );
-                      return (
-                        <div key={cand.schedule_id} className="pt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs bg-muted/20 p-2.5 rounded-md">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-bold text-sm text-foreground">{cand.plot_no}</span>
-                              <Badge variant="outline" className="text-[10px] font-mono">
-                                {cand.mouza_name} (JL: {cand.jl_no || "N/A"})
-                              </Badge>
-                              {cand.deed_reg_no && (
-                                <Badge variant="secondary" className="text-[10px] font-mono bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                                  Deed: {cand.deed_reg_no}
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-muted-foreground">
-                              Available: <strong className="font-mono text-emerald-700 dark:text-emerald-400">{cand.available_area} ac</strong> | Total ROR: {cand.total_ror_area} ac
-                              {cand.deed_seller_name && ` | Seller: ${cand.deed_seller_name}`}
-                              {cand.deed_date && ` | Reg Date: ${cand.deed_date}`}
-                            </div>
-                            {cand.slices?.length > 0 && (
-                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                <span className="text-[10px] text-muted-foreground font-semibold">Share Slices:</span>
-                                {cand.slices.map((sl: any) => (
-                                  <button
-                                    key={sl.share_reg_id}
-                                    type="button"
-                                    onClick={() => handleSelectCandidateSlice(cand, sl)}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 text-[10px] hover:bg-emerald-200 transition-colors cursor-pointer"
-                                  >
-                                    <span>Kh {sl.khatian_no || "N/A"}: {sl.share_acres} ac ({sl.owner_name || "Owner"})</span>
-                                    <span className="font-bold">+</span>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={isAdded}
-                            onClick={() => handleSelectCandidatePlot(cand)}
-                            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 shrink-0 font-medium cursor-pointer"
-                          >
-                            {isAdded ? "Added" : "+ Add Full Plot"}
-                          </Button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-lg border bg-amber-50/60 dark:bg-amber-950/20 p-4 space-y-3 border-amber-200 shadow-2xs">
-              <div className="flex items-center justify-between border-b pb-2 border-amber-200">
-                <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider">
-                  <Search className="h-4 w-4 text-amber-600" />
-                  {t("wizard.master_location_filter", "Alternative: Filter by Location Hierarchy (Master LGD)")}
+                  {t("wizard.master_location_filter", "Master Location Hierarchy & Plot Discovery")}
                 </div>
                 {(plotFilterNotification ||
                   plotFilterState ||
@@ -2147,18 +2084,18 @@ export function Wizard({
                       setPlotFilterMouza("");
                       setPlotSearchQuery("");
                     }}
-                    className="h-6 text-[11px] text-amber-800 hover:bg-amber-100"
+                    className="h-6 text-[11px] text-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950"
                   >
                     {t("wizard.clear_filters", "Clear Filters")}
                   </Button>
                 )}
               </div>
 
-              {plotFilterMouza && isFetchingPlots && (
+              {isFetchingPlots && (
                 <div className="flex items-center gap-2 p-2.5 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs animate-pulse">
                   <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
                   <span>
-                    Fetching approved plot records for selected Mouza from database...
+                    Fetching approved plot &amp; share registry records from database...
                   </span>
                 </div>
               )}
@@ -2224,22 +2161,17 @@ export function Wizard({
                   <div className="relative w-full">
                     <Input
                       type="text"
-                      disabled={!plotFilterMouza || isFetchingPlots}
+                      disabled={isFetchingPlots}
                       value={plotSearchQuery}
                       onChange={(e) => setPlotSearchQuery(e.target.value)}
                       placeholder={
-                        !plotFilterMouza
-                          ? "Select Mouza first..."
-                          : isFetchingPlots
+                        isFetchingPlots
                           ? "Loading plots..."
-                          : "Type plot # to search..."
+                          : plotFilterMouza
+                          ? "Type plot # or khatian #..."
+                          : "Type plot # (e.g. 201), khatian #..."
                       }
-                      className={cn(
-                        "h-9 w-full rounded-md border px-3 text-xs font-mono font-medium focus:bg-background",
-                        !plotFilterMouza
-                          ? "border-muted bg-muted/40 text-muted-foreground cursor-not-allowed placeholder:font-sans placeholder:text-muted-foreground/60"
-                          : "border-emerald-600 bg-emerald-50/50 text-emerald-900 placeholder:text-muted-foreground/60 placeholder:font-sans"
-                      )}
+                      className="h-9 w-full rounded-md border px-3 text-xs font-mono font-medium focus:bg-background border-emerald-600 bg-emerald-50/50 text-emerald-900 placeholder:text-muted-foreground/60 placeholder:font-sans"
                     />
                     {isFetchingPlots && (
                       <div className="absolute right-2.5 top-2.5">
@@ -2257,12 +2189,11 @@ export function Wizard({
                       </button>
                     )}
 
-                    {plotFilterMouza && !isFetchingPlots && plotSearchQuery.trim().length > 0 && (
-                      <div className="absolute z-50 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-md border border-emerald-600 bg-popover p-1 shadow-lg divide-y divide-border">
+                    {!isFetchingPlots && (plotSearchQuery.trim().length > 0 || (plotFilterMouza && filteredPlots.length > 0)) && (
+                      <div className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-md border border-emerald-600 bg-popover p-1.5 shadow-lg divide-y divide-border">
                         {filteredPlots.length === 0 ? (
                           <div className="p-2.5 text-center text-xs text-muted-foreground italic">
-                            No matching approved plot found for &quot;
-                            {plotSearchQuery}&quot;
+                            No matching approved plot found for &quot;{plotSearchQuery}&quot;
                           </div>
                         ) : (
                           filteredPlots.map((p) => {
@@ -2272,43 +2203,74 @@ export function Wizard({
                               p.mouza_lgd
                             );
                             const isAlreadySelected = plotEntries.some(
-                              (entry) => entry.plot_id === p.id
+                              (entry) => entry.plot_id === p.id || entry.plot_no === (p.plot_no || p.plot_number)
                             );
+                            const hasSlices = Array.isArray(p.slices) && p.slices.length > 0;
                             return (
-                              <button
+                              <div
                                 key={p.id}
-                                type="button"
-                                disabled={isAlreadySelected}
-                                onClick={() => {
-                                  handleSelectPlotFromSearch(p);
-                                  setPlotSearchQuery("");
-                                }}
                                 className={cn(
-                                  "w-full text-left p-2 text-xs flex items-center justify-between rounded transition-colors font-mono",
+                                  "w-full text-left p-2.5 text-xs flex flex-col gap-1.5 rounded transition-colors font-mono",
                                   isAlreadySelected
-                                    ? "opacity-50 cursor-not-allowed bg-muted/40"
-                                    : "hover:bg-emerald-50 dark:hover:bg-emerald-950/60 cursor-pointer"
+                                    ? "bg-muted/30 opacity-70"
+                                    : "hover:bg-emerald-50/50 dark:hover:bg-emerald-950/40"
                                 )}
                               >
-                                <div>
-                                  <span className="font-medium text-slate-900 dark:text-slate-100">
-                                    {displayNo}
-                                  </span>
-                                  <span className="text-[11px] text-muted-foreground ml-2 font-sans">
-                                    ({p.mouza || "Mouza"})
-                                  </span>
-                                </div>
-                                <div className="text-right">
-                                  <span className="font-bold text-emerald-700 dark:text-emerald-300">
-                                    {formatFixedNumber(p.area_acres, 4)} ac
-                                  </span>
-                                  {isAlreadySelected && (
-                                    <span className="text-[10px] text-amber-700 ml-1.5 font-sans italic">
-                                      (Added)
+                                <div className="flex items-center justify-between">
+                                  <div>
+                                    <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                                      {displayNo}
                                     </span>
-                                  )}
+                                    <span className="text-[11px] text-muted-foreground ml-2 font-sans">
+                                      ({p.mouza || "Mouza"})
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                                      {formatFixedNumber(p.area_acres, 4)} ac
+                                    </span>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      disabled={isAlreadySelected}
+                                      onClick={() => {
+                                        handleSelectPlotFromSearch(p);
+                                        setPlotSearchQuery("");
+                                      }}
+                                      className="h-6 px-2 text-[10px] bg-emerald-600 hover:bg-emerald-700 font-semibold cursor-pointer"
+                                    >
+                                      {isAlreadySelected ? "Added" : "+ Add Plot"}
+                                    </Button>
+                                  </div>
                                 </div>
-                              </button>
+
+                                {/* Registered Share Slices */}
+                                {hasSlices && (
+                                  <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-border/40 font-sans">
+                                    <span className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                                      <Users className="w-3 h-3 text-emerald-600" />
+                                      Registered Shares:
+                                    </span>
+                                    {p.slices?.map((sl: any) => (
+                                      <button
+                                        key={sl.share_reg_id}
+                                        type="button"
+                                        disabled={isAlreadySelected}
+                                        onClick={() => {
+                                          handleSelectPlotFromSearch(p, sl);
+                                          setPlotSearchQuery("");
+                                        }}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 text-[10px] hover:bg-emerald-200 transition-colors cursor-pointer"
+                                        title={`Add plot with registered share: Kh ${sl.khatian_no} (${sl.share_acres} ac)`}
+                                      >
+                                        <span className="font-mono font-medium">Kh {sl.khatian_no || "N/A"}: {sl.share_acres} ac</span>
+                                        <span className="text-[9px] text-muted-foreground">({sl.owner_name || "Owner"})</span>
+                                        <span className="font-bold text-emerald-700">+</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
                             );
                           })
                         )}
@@ -2406,7 +2368,10 @@ export function Wizard({
                           entry.mouza_lgd
                         );
                         const isKhatianEmpty = !entry.khatian_no?.trim();
-                        const isShareInvalid = !entry.own_share_acres || Number(entry.own_share_acres) <= 0;
+                        const shareVal = Number(entry.own_share_acres || 0);
+                        const maxRor = Number(entry.total_ror_area || 0);
+                        const isExceedingRor = maxRor > 0 && shareVal > maxRor + 1e-6;
+                        const isShareInvalid = !entry.own_share_acres || shareVal <= 0 || isExceedingRor;
                         return (
                           <tr
                             key={idx}
@@ -2426,6 +2391,50 @@ export function Wizard({
                             </td>
 
                             <td className="p-2.5">
+                              {/* If share registry already present, show the list of share dropdown */}
+                              {entry.slices && entry.slices.length > 0 && (
+                                <div className="mb-2 space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <label className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1">
+                                      <Users className="w-3 h-3 text-emerald-600" />
+                                      Registered Share ({entry.slices.length}):
+                                    </label>
+                                    {entry.owner_name && (
+                                      <span className="text-[10px] text-muted-foreground font-sans truncate max-w-[120px]">
+                                        {entry.owner_name}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <select
+                                    value={entry.share_reg_id || ""}
+                                    onChange={(e) => {
+                                      const selectedId = e.target.value;
+                                      if (!selectedId) {
+                                        updatePlotEntry(idx, "share_reg_id", "");
+                                        return;
+                                      }
+                                      const sl = entry.slices?.find((s: any) => s.share_reg_id === selectedId);
+                                      if (sl) {
+                                        updatePlotEntry(idx, "share_reg_id", sl.share_reg_id);
+                                        updatePlotEntry(idx, "khatian_no", sl.khatian_no || "");
+                                        if (sl.khatian_type) updatePlotEntry(idx, "khatian_type", sl.khatian_type);
+                                        updatePlotEntry(idx, "own_share_acres", String(sl.share_acres));
+                                        updatePlotEntry(idx, "owner_name", sl.owner_name || "");
+                                      }
+                                    }}
+                                    className="h-7 w-full rounded border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/50 px-1.5 text-[11px] font-medium text-emerald-950 dark:text-emerald-100 focus:outline-hidden focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                                  >
+                                    <option value="">— Choose Registered Share ({entry.slices.length}) —</option>
+                                    {entry.slices.map((sl: any) => (
+                                      <option key={sl.share_reg_id} value={sl.share_reg_id}>
+                                        Kh {sl.khatian_no || "N/A"}: {sl.share_acres} ac — {sl.owner_name || "Owner"}
+                                      </option>
+                                    ))}
+                                    <option value="">✎ Custom / Manual Khatian</option>
+                                  </select>
+                                </div>
+                              )}
+
                               <div className="flex items-center gap-1.5">
                                 {/* Read-only Khatian Type Box (Locked to Plot Type: LR, RS, CS) */}
                                 <div
@@ -2497,6 +2506,8 @@ export function Wizard({
                               <Input
                                 type="number"
                                 step="0.0001"
+                                min="0.0001"
+                                max={maxRor > 0 ? maxRor : undefined}
                                 value={entry.own_share_acres}
                                 onChange={(e) =>
                                   updatePlotEntry(
@@ -2505,15 +2516,19 @@ export function Wizard({
                                     e.target.value
                                   )
                                 }
-                                placeholder="e.g. 0.5000"
+                                placeholder={maxRor > 0 ? `Max ${maxRor} ac` : "e.g. 0.5000"}
                                 className={cn(
                                   "h-8 text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300",
-                                  isShareInvalid && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                                  isShareInvalid && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0 text-rose-700 dark:text-rose-400"
                                 )}
                               />
                               <div className="h-4 mt-0.5">
                                 <p className={cn("text-[10px] font-medium leading-none text-rose-600 dark:text-rose-400", isShareInvalid ? "visible" : "invisible")}>
-                                  Enter valid share
+                                  {isExceedingRor
+                                    ? `Exceeds ROR (Max ${maxRor} ac)`
+                                    : !entry.own_share_acres || shareVal <= 0
+                                    ? "Enter valid share (> 0 ac)"
+                                    : ""}
                                 </p>
                               </div>
                             </td>
@@ -2575,12 +2590,19 @@ export function Wizard({
                     return;
                   }
                   for (let i = 0; i < plotEntries.length; i++) {
-                    if (!plotEntries[i].khatian_no?.trim()) {
+                    const p = plotEntries[i];
+                    if (!p.khatian_no?.trim()) {
                       toast.error(`Plot #${i + 1}: Khatian Number is required.`);
                       return;
                     }
-                    if (!plotEntries[i].own_share_acres || Number(plotEntries[i].own_share_acres) <= 0) {
-                      toast.error(`Plot #${i + 1}: Valid Own Share (Acres) is required.`);
+                    const share = Number(p.own_share_acres || 0);
+                    const ror = Number(p.total_ror_area || 0);
+                    if (!p.own_share_acres || share <= 0) {
+                      toast.error(`Plot #${i + 1}: Valid positive Own Share (Acres) is required.`);
+                      return;
+                    }
+                    if (ror > 0 && share > ror + 1e-6) {
+                      toast.error(`Plot #${i + 1}: Own Share (${share} ac) cannot exceed Total ROR Area (${ror} ac).`);
                       return;
                     }
                   }
@@ -2588,9 +2610,12 @@ export function Wizard({
                 }}
                 disabled={
                   plotEntries.length === 0 ||
-                  plotEntries.some(
-                    (p) => !p.khatian_no?.trim() || !p.own_share_acres || Number(p.own_share_acres) <= 0
-                  )
+                  plotEntries.some((p) => {
+                    if (!p.khatian_no?.trim() || !p.own_share_acres) return true;
+                    const share = Number(p.own_share_acres || 0);
+                    const ror = Number(p.total_ror_area || 0);
+                    return isNaN(share) || share <= 0 || (ror > 0 && share > ror + 1e-6);
+                  })
                 }
                 className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
               >
@@ -3638,20 +3663,72 @@ export function Wizard({
                     {form.nationality || "Indian"} / {form.religion || "N/A"}
                   </span>
                 </div>
-                <div className="sm:col-span-2 md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-dashed">
+                {/* Location & Administrative Hierarchy */}
+                <div className="sm:col-span-2 md:col-span-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 border-t border-dashed bg-slate-50/80 dark:bg-slate-900/60 p-2.5 rounded-md border text-xs">
                   <div>
-                    <span className="text-muted-foreground block text-[11px]">
-                      Present Address
+                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                      State
                     </span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">
-                      {form.present_address || "N/A"}
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {form.state_name || (form.state_lgd === "19" ? "West Bengal" : form.state_lgd) || "N/A"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[11px]">
-                      Permanent Address
+                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                      District
                     </span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {form.district_name || (form.district_lgd === "704" ? "Paschim Bardhaman" : form.district_lgd) || "N/A"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                      Block
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {form.block_name || (form.block_lgd === "2802" ? "Jamuria" : form.block_lgd) || "N/A"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                      Police Station (PS)
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {form.ps_name || "N/A"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                      Village / Ward
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {form.village_name || form.village_lgd || "N/A"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                      PIN Code
+                    </span>
+                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                      {form.pincode || "N/A"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2 md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="bg-muted/20 p-2.5 rounded border">
+                    <span className="text-muted-foreground block text-[11px] font-semibold uppercase tracking-wider text-[10px]">
+                      Present Residential Address
+                    </span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 block">
+                      {form.present_address || "N/A"}
+                    </span>
+                  </div>
+                  <div className="bg-muted/20 p-2.5 rounded border">
+                    <span className="text-muted-foreground block text-[11px] font-semibold uppercase tracking-wider text-[10px]">
+                      Permanent Residential Address
+                    </span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 block">
                       {form.permanent_address || "N/A"}
                     </span>
                   </div>

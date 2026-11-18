@@ -57,6 +57,9 @@ export interface SubmitClaimDTO {
   block_lgd?: string
   mouza_lgd?: string
   village_lgd?: string
+  village_name?: string
+  ps_name?: string
+  caste_certificate_doc_id?: string
 
   // Q8 Plot Schedule
   plot_id?: string
@@ -147,15 +150,24 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       const totalClaimShare = plotEntries.reduce((sum, p) => sum + (Number(p.own_share_acres) || 0), 0)
       const form_v_eligible = totalClaimShare >= 2.0
 
-      // Check plot schedule for primary plot if provided
+      // Primary plot for duplicate detection & single-plot tracking
       const primaryPlotId = plotEntries[0]?.plot_id || plotEntries[0]?.plot_schedule_id || req.plot_id
-      if (primaryPlotId) {
-        const plot = await this.plotRepository.findById(primaryPlotId)
-        if (plot) {
-          const ownShare = Number(plotEntries[0]?.own_share_acres) || 0
-          const maxPlotArea = Number(plot.area_acres)
-          if (ownShare > 0 && maxPlotArea > 0 && ownShare > maxPlotArea) {
-            return Fail(`Own share (${ownShare} acres) exceeds plot acquired area (${maxPlotArea} acres)`)
+
+      // Validate own_share_acres under Total ROR Area for each plot entry
+      for (let i = 0; i < plotEntries.length; i++) {
+        const pe = plotEntries[i]
+        const plotId = pe.plot_id || pe.plot_schedule_id
+        const ownShare = Number(pe.own_share_acres) || 0
+        if (ownShare <= 0) {
+          return Fail(`Plot #${i + 1} (${pe.plot_no || 'Schedule'}): Valid positive Own Share (Acres) is required`)
+        }
+        if (plotId) {
+          const plot = await this.plotRepository.findById(plotId)
+          if (plot) {
+            const maxPlotArea = Number(plot.area_acres)
+            if (maxPlotArea > 0 && ownShare > maxPlotArea + 1e-6) {
+              return Fail(`Plot #${i + 1} (${pe.plot_no || plot.plot_number}): Own share (${ownShare} acres) exceeds Total ROR Area (${maxPlotArea} acres)`)
+            }
           }
         }
       }
@@ -197,6 +209,14 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         console.warn('[SubmitClaimUseCase] Warning on land_owner upsert:', err?.message)
       }
 
+      // Validate Caste Certificate for non-General caste claimant
+      const caste = (req.caste_category || parseResult.data.caste_category || '').trim().toUpperCase()
+      const isNonGen = caste && caste !== 'GENERAL' && caste !== 'GEN' && caste !== 'UR' && caste !== 'UNRESERVED'
+      const casteDocId = req.caste_certificate_doc_id || parseResult.data.caste_certificate_doc_id
+      if (isNonGen && !casteDocId) {
+        return Fail(`Caste Certificate is required for ${req.caste_category || parseResult.data.caste_category} category claimant`)
+      }
+
       const claim_code = `FORM1-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`
       const submitted_at = new Date()
       const transparency_window_ends_at = new Date(submitted_at.getTime() + 21 * 86400000)
@@ -207,11 +227,14 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
           question: "Demographic Location & DOB Metadata",
           date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || null,
           village_lgd: req.village_lgd || parseResult.data.village_lgd || null,
+          village_name: req.village_name || parseResult.data.village_name || null,
+          ps_name: req.ps_name || parseResult.data.ps_name || null,
           state_lgd: req.state_lgd || parseResult.data.state_lgd || null,
           district_lgd: req.district_lgd || parseResult.data.district_lgd || null,
           block_lgd: req.block_lgd || parseResult.data.block_lgd || null,
           mouza_lgd: req.mouza_lgd || null,
           pincode: req.pincode || parseResult.data.pincode || null,
+          caste_certificate_doc_id: casteDocId || null,
         },
         {
           q_no: 9,

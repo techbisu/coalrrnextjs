@@ -2550,7 +2550,19 @@ export async function seedTranslations(db: PrismaClient) {
     },
     "wizard.doc_title_deed": {
       "en": "Parcha / Title Deed Proof *",
-      "hi": "विज़ार्ड शीर्षक"
+      "hi": "पर्चा / स्वामित्व विलेख प्रमाण *"
+    },
+    "wizard.doc_caste_cert": {
+      "en": "Caste Certificate *",
+      "hi": "जाति प्रमाण पत्र *"
+    },
+    "wizard.ps_name": {
+      "en": "Police Station (PS)",
+      "hi": "थाना (पुलिस स्टेशन)"
+    },
+    "wizard.village_ward": {
+      "en": "Village / Ward",
+      "hi": "ग्राम / वार्ड"
     },
     "wizard.step1_nav": {
       "en": "Personal & KYC",
@@ -2802,27 +2814,27 @@ export async function seedTranslations(db: PrismaClient) {
     },
     "wizard.statutory_declarations": {
       "en": "Step 4: Statutory Declarations (Questions 9, 11 - 15)",
-      "hi": "विज़ार्ड वैधानिक"
+      "hi": "चरण 4: वैधानिक घोषणाएं (प्रश्न 9, 11 - 15)"
     },
     "wizard.q9_label": {
-      "en": "Q9 Label",
-      "hi": "विज़ार्ड"
+      "en": "9. If any compensation has been received earlier for these plots of lands from ECL or any other Authority by him/her or his/her family? If so, give details:",
+      "hi": "9. क्या इन भूखंडों के लिए उनके या उनके परिवार द्वारा पहले ईसीएल या किसी अन्य प्राधिकरण से कोई मुआवजा प्राप्त हुआ है? यदि हां, तो विवरण दें:"
     },
     "wizard.yes": {
       "en": "YES",
-      "hi": "विज़ार्ड"
+      "hi": "हाँ"
     },
     "wizard.no": {
       "en": "NO",
-      "hi": "विज़ार्ड"
+      "hi": "नहीं"
     },
     "wizard.q11_label": {
-      "en": "Q11 Label",
-      "hi": "विज़ार्ड"
+      "en": "11. If any part of these plots was included in another employment in ECL? If so, give details:",
+      "hi": "11. क्या इन भूखंडों का कोई हिस्सा ईसीएल में किसी अन्य रोजगार में शामिल था? यदि हां, तो विवरण दें:"
     },
     "wizard.q12_label": {
-      "en": "Q12 Label",
-      "hi": "विज़ार्ड"
+      "en": "12. Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give details:",
+      "hi": "12. क्या ये भूखंड/भूमि वर्तमान में सह-साझेदारों, बटाईदारों या आस-पास के भूस्वामियों के साथ किसी भी विवाद या अदालती मामले से मुक्त हैं? यदि नहीं, तो विवरण दें:"
     },
     "wizard.case_dispute_details": {
       "en": "Case / Dispute Details",
@@ -2849,20 +2861,20 @@ export async function seedTranslations(db: PrismaClient) {
       "hi": "विज़ार्ड प्लॉट"
     },
     "wizard.q13_label": {
-      "en": "Q13 Label",
-      "hi": "विज़ार्ड"
+      "en": "13. Whether these plots/lands are presently free from any encumbrances? If not, give details:",
+      "hi": "13. क्या ये भूखंड/भूमि वर्तमान में किसी भी भार (encumbrance) से मुक्त हैं? यदि नहीं, तो विवरण दें:"
     },
     "wizard.encumbrance_details_ph": {
       "en": "Describe encumbrance details...",
       "hi": "विज़ार्ड विवरण"
     },
     "wizard.q14_label": {
-      "en": "Q14 Label",
-      "hi": "विज़ार्ड"
+      "en": "14. Whether he/she is able to handover peaceful and encumbrance-free possession of above lands to the ECL? If not, give reasons:",
+      "hi": "14. क्या वह उपरोक्त भूमि का शांतिपूर्ण और भार-मुक्त कब्जा ईसीएल को सौंपने में सक्षम हैं? यदि नहीं, तो कारण बताएं:"
     },
     "wizard.q15_label": {
-      "en": "Q15 Label",
-      "hi": "विज़ार्ड"
+      "en": "15. Statutory Election: One-Time Monetary Compensation in Lieu of Employment (BR-2)",
+      "hi": "15. वैधानिक चयन: रोजगार के बदले एकमुश्त मौद्रिक मुआवजा (बीआर-2)"
     },
     "wizard.upload_category_select": {
       "en": "Select Document Category to Upload",

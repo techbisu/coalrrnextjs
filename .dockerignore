@@ -6,7 +6,9 @@
 
 # Dependencies & Build Caches
 node_modules
-.next
+.next/*
+!.next/standalone
+!.next/static
 .turbo
 dist
 coverage

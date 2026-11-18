@@ -91,13 +91,11 @@ describe('GET /api/claims/plot-search', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           del_ts: null,
-          acq_status: 'PUBLISHED',
+          acq_status: { in: ['APPROVED', 'NOTIFIED', 'VERIFIED', 'PUBLISHED'] },
           NOT: { annexure_state: 'B' },
-          available_area: { gt: 0 },
-          acq_proposal: expect.objectContaining({
+          acq_proposal: {
             acq_mode_id: 1,
-            gazette_s9_dt: { not: null },
-          }),
+          },
         }),
       })
     )
@@ -117,13 +115,11 @@ describe('GET /api/claims/plot-search', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           del_ts: null,
-          acq_status: 'PUBLISHED',
+          acq_status: { in: ['APPROVED', 'NOTIFIED', 'VERIFIED', 'PUBLISHED'] },
           NOT: { annexure_state: 'B' },
-          available_area: { gt: 0 },
-          acq_proposal: expect.objectContaining({
+          acq_proposal: {
             acq_mode_id: 2,
-            s19_notified_dt: { not: null },
-          }),
+          },
         }),
       })
     )

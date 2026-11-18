@@ -160,9 +160,14 @@ export async function POST(req: NextRequest) {
         Array.isArray(formIIDoc.signature_data_json) &&
         (formIIDoc.signature_data_json as any[]).length > 0
 
-      if (claim.state !== 'FormIISigned' && !hasSigs) {
+      if (claim.state !== 'FormIISigned') {
         return badRequest(
-          `Claim ${claim.claim_code || claim.id} is in '${claim.state}' state without certified Form-II; Form-II inquiry must be completed first.`
+          `Claim ${claim.claim_code || claim.id} must be in FormIISigned state (currently '${claim.state}'); Form-II inquiry must be completed first.`
+        )
+      }
+      if (!hasSigs) {
+        return badRequest(
+          `Claim ${claim.claim_code || claim.id} Form-II document has not been certified or signed.`
         )
       }
     }
@@ -292,8 +297,8 @@ export async function POST(req: NextRequest) {
           expires_at: expiresAt.toISOString(),
           document_instance_id: form3Doc?.document_instance_id,
           freezes: [
-            { freeze_id: freeze1.freeze_id, freeze_type: 'PAYOUT_FROZEN', status: 'ACTIVE' },
-            { freeze_id: freeze2.freeze_id, freeze_type: 'POSSESSION_FROZEN', status: 'ACTIVE' },
+            { freeze_id: freeze1.freeze_id, entity_type: 'FORM_I_CLAIM', entity_id: claim.id, freeze_type: 'PAYOUT_FROZEN', status: 'ACTIVE', is_active: true },
+            { freeze_id: freeze2.freeze_id, entity_type: 'FORM_I_CLAIM', entity_id: claim.id, freeze_type: 'POSSESSION_FROZEN', status: 'ACTIVE', is_active: true },
           ],
         })
       }
@@ -320,10 +325,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const firstResult = allPublishedResults[0]
     return ok({
       success: true,
       published_count: allPublishedResults.length,
       claims: allPublishedResults,
+      state: firstResult?.state,
+      claim_id: firstResult?.claim_id,
+      claim_code: firstResult?.claim_code,
+      freezes: firstResult?.freezes,
+      web_url: firstResult ? `/public/form-iii/${firstResult.claim_id}` : undefined,
       public_window_days: windowDaysNum,
       published_at: now.toISOString(),
       expires_at: expiresAt.toISOString(),

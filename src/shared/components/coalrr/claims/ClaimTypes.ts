@@ -34,6 +34,13 @@ export interface Claim {
   block_lgd?: string;
   mouza_lgd?: string;
   village_lgd?: string;
+  village_name?: string;
+  ps_name?: string;
+  police_station?: string;
+  state_name?: string;
+  district_name?: string;
+  block_name?: string;
+  caste_certificate_doc_id?: string;
   pincode?: string;
   land_type: string;
   own_share_acres: number | string;
@@ -76,8 +83,20 @@ export interface Claim {
   entry_ts: string;
 }
 
+export interface PlotShareSlice {
+  share_reg_id: string;
+  share_id?: bigint | string | null;
+  owner_id?: string | null;
+  owner_name?: string | null;
+  khatian_no?: string | null;
+  khatian_type?: string | null;
+  share_acres: number;
+  share_status?: string | null;
+}
+
 export interface PlotItem {
   id: string;
+  schedule_id?: string;
   plot_no?: string;
   plot_number: string;
   mouza: string;
@@ -87,7 +106,10 @@ export interface PlotItem {
   block_lgd?: string;
   notification_no?: string;
   area_acres: string;
+  available_area?: number;
+  total_ror_area?: number;
   land_type: string;
+  slices?: PlotShareSlice[];
 }
 
 export interface PlotEntry {
@@ -100,6 +122,9 @@ export interface PlotEntry {
   khatian_type?: string;
   own_share_acres: string;
   total_ror_area: string;
+  share_reg_id?: string;
+  owner_name?: string;
+  slices?: PlotShareSlice[];
   opted_monetary_in_lieu_of_employment: boolean;
   opted_monetary_in_lieu?: boolean;
 }

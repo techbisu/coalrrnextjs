@@ -27,7 +27,8 @@ export class PrismaPlotRepository implements IPlotRepository {
   async findAllPlots(criteria?: any): Promise<any[]> {
     try {
       const whereClause: any = {
-        OR: [{ del_ts: null }, { del_ts: 0 }],
+        del_ts: null,
+        acq_status: { in: ['APPROVED', 'NOTIFIED', 'VERIFIED', 'PUBLISHED'] },
       };
 
       if (criteria?.mouza_lgd) {
@@ -48,11 +49,15 @@ export class PrismaPlotRepository implements IPlotRepository {
       }
       if (criteria?.search && String(criteria.search).trim()) {
         const searchVal = String(criteria.search).trim();
+        const cleanPlot = searchVal.replace(/[^0-9a-zA-Z]/g, '');
         whereClause.AND = [
           {
             OR: [
               { plot_no: { contains: searchVal, mode: "insensitive" } },
               { plot_number: { contains: searchVal, mode: "insensitive" } },
+              ...(cleanPlot && cleanPlot !== searchVal ? [{ plot_no: { contains: cleanPlot, mode: "insensitive" } }] : []),
+              { jl_no: { contains: searchVal, mode: "insensitive" } },
+              { mouza: { mouza_en: { contains: searchVal, mode: "insensitive" } } },
             ],
           },
         ];
@@ -70,24 +75,61 @@ export class PrismaPlotRepository implements IPlotRepository {
         orderBy: [{ plot_no: "asc" }],
       });
 
-      return plots.map((plot) => ({
-        id: String(plot.schedule_id),
-        plot_no: plot.plot_no,
-        plot_number: plot.plot_no || plot.plot_number || `Plot #${plot.schedule_id}`,
-        khata_number: plot.jl_no ? `JL-${plot.jl_no}` : "N/A",
-        mouza: plot.mouza?.mouza_en || (plot.jl_no ? `JL-${plot.jl_no} Mouza` : "Approved Mouza"),
-        mouza_lgd: plot.mouza_lgd ? String(plot.mouza_lgd) : undefined,
-        state_lgd: plot.state_lgd ? String(plot.state_lgd) : undefined,
-        district_lgd: plot.district_lgd ? String(plot.district_lgd) : undefined,
-        block_lgd: plot.block_lgd ? String(plot.block_lgd) : undefined,
-        ps_lgd: plot.ps_lgd ? String(plot.ps_lgd) : undefined,
-        notification_no: plot.acq_proposal?.proposal_no || "ECL/LA/2026/NOT-01",
-        land_type: plot.plot_ty || "Agricultural",
-        area_acres: plot.to_be_acquired_area ? plot.to_be_acquired_area.toString() : "0",
-        exhausted_area_for_jobs: "0",
-        remaining_job_quota: 1,
-        claimCount: 0,
-      }));
+      const scheduleIds = plots.map((p) => p.schedule_id);
+      const slices = scheduleIds.length > 0
+        ? await db.share_register.findMany({
+            where: {
+              schedule_id: { in: scheduleIds },
+            },
+            include: {
+              khatian_share: {
+                include: {
+                  khatian: true,
+                  land_owner: true,
+                },
+              },
+            },
+            orderBy: [{ entry_ts: "asc" }],
+          })
+        : [];
+
+      return plots.map((plot) => {
+        const plotSlices = slices
+          .filter((s) => s.schedule_id === plot.schedule_id)
+          .map((s) => ({
+            share_reg_id: s.share_reg_id,
+            share_id: s.share_id ? String(s.share_id) : null,
+            owner_id: s.owner_id,
+            owner_name: s.khatian_share?.land_owner?.full_name || null,
+            khatian_no: s.khatian_share?.khatian?.khatian_no || null,
+            khatian_type: s.khatian_share?.khatian?.khatian_type || null,
+            share_acres: Number(s.khatian_share?.share_acres ?? (s as any).share_acres ?? 0),
+            share_status: s.share_status,
+          }));
+
+        return {
+          id: String(plot.schedule_id),
+          schedule_id: String(plot.schedule_id),
+          plot_no: plot.plot_no,
+          plot_number: plot.plot_no || plot.plot_number || `Plot #${plot.schedule_id}`,
+          khata_number: plot.jl_no ? `JL-${plot.jl_no}` : "N/A",
+          mouza: plot.mouza?.mouza_en || (plot.jl_no ? `JL-${plot.jl_no} Mouza` : "Approved Mouza"),
+          mouza_lgd: plot.mouza_lgd ? String(plot.mouza_lgd) : undefined,
+          state_lgd: plot.state_lgd ? String(plot.state_lgd) : undefined,
+          district_lgd: plot.district_lgd ? String(plot.district_lgd) : undefined,
+          block_lgd: plot.block_lgd ? String(plot.block_lgd) : undefined,
+          ps_lgd: plot.ps_lgd ? String(plot.ps_lgd) : undefined,
+          notification_no: plot.acq_proposal?.proposal_no || "ECL/LA/2026/NOT-01",
+          land_type: plot.plot_ty || "Agricultural",
+          area_acres: plot.to_be_acquired_area ? plot.to_be_acquired_area.toString() : "0",
+          available_area: Number(plot.available_area ?? plot.to_be_acquired_area ?? 0),
+          total_ror_area: Number(plot.total_ror_area ?? 0),
+          slices: plotSlices,
+          exhausted_area_for_jobs: "0",
+          remaining_job_quota: 1,
+          claimCount: 0,
+        };
+      });
     } catch (err) {
       console.error("Error fetching plot_schedule rows:", err);
       return [];

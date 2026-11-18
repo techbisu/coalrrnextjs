@@ -73,7 +73,10 @@ const mockTx = {
     update: vi.fn(),
   },
   workflow_freeze: {
-    create: vi.fn(),
+    create: vi.fn().mockImplementation(async ({ data }: any) => ({
+      freeze_id: data?.freeze_id || 'freeze-uuid',
+      ...data,
+    })),
   },
   form_i_claim: {
     update: vi.fn(),
@@ -85,6 +88,7 @@ vi.mock('@/lib/db', () => ({
   db: {
     form_i_claim: {
       findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
     },
     document_instance: {
@@ -121,6 +125,11 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
       roles: ['UnitManager'],
       permissions: ['claim.sign_form_ii'],
     }
+    ;((db as any).document_instance.findFirst as any).mockResolvedValue(null)
+    ;((db as any).form_i_claim.findMany as any).mockImplementation(async () => {
+      const single = await (db as any).form_i_claim.findFirst()
+      return single ? [single] : []
+    })
   })
 
   describe('Form-II Digital Signature Ceremony (/api/claims/form-ii)', () => {
