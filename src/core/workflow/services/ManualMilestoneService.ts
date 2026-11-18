@@ -411,9 +411,10 @@ export class ManualMilestoneService {
 
       const targetCodes = new Set<string>([resolvedCode])
 
-      // Only when base generic 'LAND_SCHEDULE' is requested without a specific acquisition mode,
-      // include all mode-wise machines as a fallback union
-      if (resolvedCode === MODULE_CODES.LAND_SCHEDULE || resolvedCode === 'LAND_SCHEDULE' || resolvedCode === 'LAND') {
+      // Only when base generic 'LAND_SCHEDULE' or mode-specific is requested,
+      // include all mode-wise machines and base LAND_SCHEDULE as a fallback union
+      if (resolvedCode.startsWith('LAND_SCHEDULE') || resolvedCode === 'LAND') {
+        targetCodes.add(MODULE_CODES.LAND_SCHEDULE)
         targetCodes.add(WORKFLOW_CODES.LAND_SCHEDULE_CBA)
         targetCodes.add(WORKFLOW_CODES.LAND_SCHEDULE_DP)
         targetCodes.add(WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR)

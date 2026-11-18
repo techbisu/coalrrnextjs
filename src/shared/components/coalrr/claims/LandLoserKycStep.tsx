@@ -104,7 +104,7 @@ export function LandLoserKycStep({
 
   const maskedPan = identifier
     ? `${identifier.slice(0, 5)}XXXX${identifier.slice(-1)}`
-    : 'XXXXX0000X'
+    : ''
 
   const effectiveName = claimantName || detectedProfile?.full_name || citizenProfile?.name || citizenProfile?.full_name
   const effectiveFather = fatherHusbandName || detectedProfile?.father_husband_name || citizenProfile?.father_husband_name
@@ -150,9 +150,9 @@ export function LandLoserKycStep({
               type="text"
               maxLength={10}
               placeholder="e.g. ABCDE1234F"
-              value={showPan ? identifier : (otpVerified ? maskedPan : identifier)}
+              value={showPan ? identifier : (otpVerified && identifier ? maskedPan : identifier)}
               onChange={(e) => handleIdentifierChange(e.target.value)}
-              disabled={otpVerified || checking}
+              disabled={(otpVerified && Boolean(identifier)) || checking}
               aria-invalid={Boolean(identifierError)}
               aria-describedby={identifierError ? 'identifier-error' : undefined}
               className={`font-mono text-base uppercase tracking-wider ${

@@ -20,13 +20,20 @@ registerMilestoneHook('proposal', {
   onMilestoneRecorded: (entityId, milestoneCode, actorUserId) =>
     landAcqWorkflowService.onMilestoneRecorded(entityId, milestoneCode, actorUserId),
 });
+// Register milestone hook for employment application offline milestones (CMD Sanction, Board Resolution, etc.)
+registerMilestoneHook(CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION, {
+  onMilestoneRecorded: async (entityId, milestoneCode, actorUserId) => {
+    console.log(`[MilestoneHook:EMPLOYMENT_APP] Application ${entityId} milestone recorded: ${milestoneCode} by actor ${actorUserId}`);
+    return Promise.resolve();
+  },
+});
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ entityType: string; entityId: string }> }
 ) {
   return withRequestContext(request, async () => {
-    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'workflow.view', 'rnr.view']);
+    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'workflow.view', 'rnr.view', 'employment.view']);
     if (!auth.success) return auth.response;
 
     const { entityType, entityId } = await params;
@@ -71,7 +78,7 @@ export async function POST(
   { params }: { params: Promise<{ entityType: string; entityId: string }> }
 ) {
   return withRequestContext(request, async () => {
-    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'workflow.view', 'rnr.view']);
+    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'workflow.view', 'rnr.view', 'employment.view']);
     if (!auth.success) return auth.response;
 
     const { entityType, entityId } = await params;

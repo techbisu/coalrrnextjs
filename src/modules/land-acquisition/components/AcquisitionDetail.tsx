@@ -77,6 +77,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
   } | null>(null)
 
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
+  const [workspaceTemplateCode, setWorkspaceTemplateCode] = useState<string>('FORM_XXII')
   const [isStatutoryDialogOpen, setIsStatutoryDialogOpen] = useState(false)
   const [chosenTab, setChosenTab] = useState<string | null>(null)
 
@@ -100,8 +101,13 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
     }
   }, [schedule.id, currentState, isWorkspaceOpen])
 
-  const handleGenerateForm = () => {
+  const handleOpenWorkspace = (template: string = 'FORM_XXII') => {
+    setWorkspaceTemplateCode(template)
     setIsWorkspaceOpen(true)
+  }
+
+  const handleGenerateForm = () => {
+    handleOpenWorkspace('FORM_XXII')
   }
 
   const handleProcessUpdated = useCallback(() => {
@@ -247,7 +253,8 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
           <ProposalFormsTab
             schedule={schedule}
             formXXIIStatus={formXXIIStatus}
-            onOpenFormXXII={handleGenerateForm}
+            onOpenFormXXII={() => handleOpenWorkspace('FORM_XXII')}
+            onOpenFormVII={() => handleOpenWorkspace('FORM_VII')}
           />
         ),
       },
@@ -364,7 +371,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
       <DocumentWorkspaceModal
         isOpen={isWorkspaceOpen}
         onOpenChange={setIsWorkspaceOpen}
-        templateCode="FORM_XXII"
+        templateCode={workspaceTemplateCode}
         businessId={schedule.id}
       />
 

@@ -4,6 +4,8 @@ import * as React from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { SectionCard, StateBadge } from '@/shared/components/coalrr'
+import { ManualMilestonePanel, type Milestone } from '@/shared/components/coalrr/ManualMilestonePanel'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { formatNumber } from '@/lib/utils/formatters'
 import { employmentConfig } from '@/core/config/employment.config'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
@@ -201,7 +203,7 @@ export function EmploymentView() {
   const t = useAppTranslation('employment')
   const qc = useQueryClient()
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
-  const [activeTab, setActiveTab] = React.useState<'dossier' | 'checklist' | 'gates' | 'timeline'>('dossier')
+  const [activeTab, setActiveTab] = React.useState<'dossier' | 'checklist' | 'gates' | 'milestones' | 'timeline'>('dossier')
 
   // Document workspace modal state
   const [docWorkspaceOpen, setDocWorkspaceOpen] = React.useState(false)
@@ -301,6 +303,42 @@ export function EmploymentView() {
         description: err.message,
       })
     },
+  })
+
+  // Milestones query & mutation for offline CMD Sanction Orders, Board Resolutions, etc.
+  const { data: milestones = [], refetch: refetchMilestones } = useQuery<Milestone[]>({
+    queryKey: ['milestones', CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION, selected?.id],
+    queryFn: async () => {
+      if (!selected?.id) return []
+      const res = await fetch(`/api/milestones/${CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}/${selected.id}`)
+      if (!res.ok) return []
+      return res.json()
+    },
+    enabled: Boolean(selected?.id),
+  })
+
+  const addMilestoneMutation = useMutation({
+    mutationFn: async (data: any) => {
+      if (!selected?.id) return
+      const res = await fetch(`/api/milestones/${CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}/${selected.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.message || 'Failed to record milestone')
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      toast.success('Statutory milestone recorded successfully')
+      refetchMilestones()
+      qc.invalidateQueries({ queryKey: ['employment'] })
+      qc.invalidateQueries({ queryKey: ['employment-gates', selected?.id] })
+      qc.invalidateQueries({ queryKey: ['workflow-header'] })
+    },
+    onError: (e: any) => toast.error('Failed to record milestone', { description: e.message }),
   })
 
   if (isLoading) {
@@ -448,9 +486,9 @@ export function EmploymentView() {
                 </div>
               </div>
 
-              {/* 4 Tabs: Dossier, Checklist, 8-Gates, Timeline */}
+              {/* 5 Tabs: Dossier, Checklist, 8-Gates, Milestones, Timeline */}
               <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full space-y-4">
-                <TabsList className="grid w-full grid-cols-4">
+                <TabsList className="grid w-full grid-cols-5">
                   <TabsTrigger value="dossier" className="text-xs gap-1.5">
                     <FileText className="h-3.5 w-3.5" />
                     Dossier &amp; Forms
@@ -462,6 +500,10 @@ export function EmploymentView() {
                   <TabsTrigger value="gates" className="text-xs gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     8-Gate Vetting
+                  </TabsTrigger>
+                  <TabsTrigger value="milestones" className="text-xs gap-1.5">
+                    <Award className="h-3.5 w-3.5" />
+                    Milestones
                   </TabsTrigger>
                   <TabsTrigger value="timeline" className="text-xs gap-1.5">
                     <History className="h-3.5 w-3.5" />
@@ -698,7 +740,33 @@ export function EmploymentView() {
                   </div>
                 </TabsContent>
 
-                {/* ─── TAB 4: WORKFLOW AUDIT TIMELINE ─── */}
+                {/* ─── TAB 4: STATUTORY MILESTONES & APEX SANCTIONS ─── */}
+                <TabsContent value="milestones" className="space-y-4 focus-visible:outline-none">
+                  <Card className="border-border shadow-xs">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-sm font-bold flex items-center gap-2">
+                        <Award className="h-4 w-4 text-emerald-600" />
+                        Statutory Milestones &amp; Apex Sanctions
+                      </CardTitle>
+                      <CardDescription className="text-xs text-muted-foreground">
+                        Record offline CMD Sanction Orders, Corporate Board Resolutions, and Gazette Publication clearances for this candidate dossier.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ManualMilestonePanel
+                        entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
+                        entityId={selected.id}
+                        milestones={milestones}
+                        readOnly={false}
+                        onAddSubmit={async (m) => {
+                          await addMilestoneMutation.mutateAsync(m)
+                        }}
+                      />
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                {/* ─── TAB 5: WORKFLOW AUDIT TIMELINE ─── */}
                 <TabsContent value="timeline" className="focus-visible:outline-none">
                   <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-xs">
                     <div>

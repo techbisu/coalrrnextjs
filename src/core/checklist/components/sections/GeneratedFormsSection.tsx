@@ -9,10 +9,22 @@ import { GeneratedDocumentField } from '../fields/GeneratedDocumentField'
 interface GeneratedFormsSectionProps {
   items: any[];
   onOpenWorkspace: (templateCode: string, contextId?: string) => void;
+  onSubmitRequirement?: (requirementId: string, documentId?: string, userInput?: any) => Promise<void>;
+  checkableType?: string;
+  checkableId?: string;
+  moduleCode?: string;
   readonly?: boolean;
 }
 
-export function GeneratedFormsSection({ items, onOpenWorkspace, readonly = false }: GeneratedFormsSectionProps) {
+export function GeneratedFormsSection({
+  items,
+  onOpenWorkspace,
+  onSubmitRequirement,
+  checkableType,
+  checkableId,
+  moduleCode,
+  readonly = false
+}: GeneratedFormsSectionProps) {
   if (items.length === 0) return null;
 
   // Use the authoritative `isSatisfied` field from the checklist DTO — single source of truth
@@ -46,15 +58,19 @@ export function GeneratedFormsSection({ items, onOpenWorkspace, readonly = false
         <div className="grid gap-4">
           {items.map((item) => (
             <GeneratedDocumentField
-              key={item.ruleId}
+              key={item.virtualKey || item.ruleId}
               ruleId={item.ruleId}
-              title={item.title}
+              title={item.title || item.label}
               description={item.description}
               isMandatory={item.isMandatory}
               inputSchema={item.inputSchema}
               generatedDocInfo={item.generatedDocInfo}
               submission={item.submission}
               onOpenWorkspace={(templateCode) => onOpenWorkspace(templateCode, item.contextId)}
+              onSubmitRequirement={onSubmitRequirement}
+              checkableType={checkableType}
+              checkableId={checkableId}
+              moduleCode={moduleCode}
               readonly={readonly}
               isSatisfied={item.isSatisfied}
             />

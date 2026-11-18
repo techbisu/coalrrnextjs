@@ -153,6 +153,7 @@ export { getDisplayPlotNo, ClaimStatusBadge };
 export interface FormIWizardViewProps {
   initialMode?: "list" | "wizard" | "view" | "ecl_view";
   initialClaim?: Claim | null;
+  citizenProfile?: any;
   onBack?: () => void;
   onClaimSubmitted?: (claim: Claim) => void;
   allowApply?: boolean;
@@ -183,6 +184,7 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
 export function FormIWizardView({
   initialMode = "list",
   initialClaim = null,
+  citizenProfile,
   onBack,
   onClaimSubmitted,
   allowApply,
@@ -1693,6 +1695,7 @@ export function FormIWizardView({
       {/* Mode Views: Wizard / Review / ECL */}
       {mode === "wizard" && (
         <Wizard
+          citizenProfile={citizenProfile}
           initialClaim={editingClaim}
           onDone={() => {
             setEditingClaim(null);

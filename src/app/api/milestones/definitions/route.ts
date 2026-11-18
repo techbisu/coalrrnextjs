@@ -11,7 +11,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { MODULE_CODES, WORKFLOW_CODES, normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 
 export async function GET(req: NextRequest) {
-  const auth = await authorizeApi(['milestone.view', 'proposal.view', 'workflow.view'])
+  const auth = await authorizeApi(['milestone.view', 'proposal.view', 'workflow.view', 'employment.view'])
   if (!auth.success) return auth.response
 
   try {

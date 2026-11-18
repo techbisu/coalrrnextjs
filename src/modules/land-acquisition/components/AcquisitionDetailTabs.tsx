@@ -16,6 +16,7 @@ import {
   AlertCircle,
   Route,
   Loader2,
+  PenTool,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -242,7 +243,13 @@ export function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
   const modeMilestoneDefinitions = React.useMemo(() => {
     if (!milestoneDefinitions || milestoneDefinitions.length === 0) return []
     const matching = milestoneDefinitions.filter(
-      (d) => !d.module_code || d.module_code === workflowCode || d.id === 'OTHER_MILESTONE'
+      (d) =>
+        !d.module_code ||
+        d.module_code === workflowCode ||
+        d.module_code === MODULE_CODES.LAND_SCHEDULE ||
+        d.id === 'OTHER_MILESTONE' ||
+        d.id === 'CMD_SANCTION' ||
+        d.id === 'BOARD_SANCTION'
     )
     return matching.length > 0 ? matching : milestoneDefinitions
   }, [milestoneDefinitions, workflowCode])
@@ -294,10 +301,12 @@ export function ProposalFormsTab({
   schedule,
   formXXIIStatus,
   onOpenFormXXII,
+  onOpenFormVII,
 }: {
   schedule: ScheduleDetail
   formXXIIStatus?: any
   onOpenFormXXII?: () => void
+  onOpenFormVII?: () => void
 }) {
   const t = useAppTranslation('land_acquisition')
   const hasApprovedFormXXII =
@@ -447,6 +456,41 @@ export function ProposalFormsTab({
             )}
           </div>
         )}
+      </SectionCard>
+
+      {/* 3. Cross-Colliery Boundary Reconciliation (Form-VII) */}
+      <SectionCard
+        title={t('detail.form_vii_title', 'Form-VII — Cross-Colliery Boundary Reconciliation')}
+        icon={PenTool}
+        description={t(
+          'detail.form_vii_desc',
+          'Statutory certificate and plot-wise reconciliation with adjacent colliery or Area.'
+        )}
+      >
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/60 bg-muted/20">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-foreground">
+              {t('forms.form_vii_workspace_title', 'Form-VII Interactive Document Workspace')}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'forms.form_vii_workspace_desc',
+                'Generate, review, and e-sign the joint boundary reconciliation docket for adjacent colliery concurrence.'
+              )}
+            </p>
+          </div>
+          {onOpenFormVII && (
+            <Button
+              variant="default"
+              size="sm"
+              onClick={onOpenFormVII}
+              className="shrink-0 bg-brand hover:bg-brand/90 text-white text-xs font-semibold gap-1.5"
+            >
+              <PenTool className="h-3.5 w-3.5" />
+              {t('detail.open_form_vii', 'Generate & Sign Form-VII')}
+            </Button>
+          )}
+        </div>
       </SectionCard>
     </div>
   )

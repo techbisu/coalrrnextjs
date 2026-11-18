@@ -30,11 +30,14 @@ export async function GET(req: NextRequest) {
     const auth = await authorizeModuleApi(moduleCode, 'view')
     if (!auth.success) return auth.response
 
+    const userPermissions = auth.user?.permissions || []
+
     // 3. Execute UseCase
     const result = await Container.getChecklistStatusUseCase!.execute({
       moduleCode,
       checkableType,
-      checkableId
+      checkableId,
+      userPermissions,
     });
 
     if (result.isFailure) {

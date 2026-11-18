@@ -1198,4 +1198,23 @@
   - Preserves 100% backward compatibility for existing CBA statutory payroll batches.
   - Zero hardcoding of magic strings through centralized `MODULE_CODES`, `WORKFLOW_STATES`, and `ACQ_MODE_ID`.
 
+---
+
+### DEC-56: HQ Operational User Scope Limitation to L&RE Department & GM (L&RE) (Others Handled Offline via Milestones)
+- **Date**: 2026-11-18
+- **Status**: **RATIFIED & BINDING**
+- **Context**:
+  1. In statutory public sector coal land acquisition and employment schemes, apex corporate governance approvals (such as Corporate Board Resolutions, CMD Executive Sanction Orders, Director Consents, and 21-Day Gazette Notifications) are issued through physical, formal board meetings and executive committees outside the operational software.
+  2. Functional Directors (Director Personnel, Director Technical, Director Finance), the CMD, and the Corporate Board do not operate software user accounts to review and forward individual transactional files.
+- **Decision**:
+  1. At the Corporate Headquarters (**`HQ`**) level, **ONLY officers of the Land & Revenue / Land & Estate (L&RE) Department and the General Manager (GM L&RE)** operate within the software.
+  2. All other apex corporate entities (Director Personnel, Director Technical, Director Finance, CMD, Corporate Board, Ministry of Coal) are strictly **OFFLINE**; no user logs in under CMD, Board, or functional Director accounts.
+  3. Model all apex corporate approvals as **Evidentiary Milestones** (`manual_milestone` under `master.milestone_definition`) rather than interactive workflow routing steps.
+  4. Operating personnel (HQ L&RE officers, GM L&RE, and Area officers) record these sanctions within the dossier's **Milestones** tab (`ManualMilestonePanel.tsx`) by providing the official reference number, sanction date, remarks, and attaching the scanned signed document.
+  5. In-app software workflows terminate and execute at HQ strictly through **HQ L&RE Department Officers and GM (L&RE)**, who verify that required offline milestones/consents are present before issuing final appointment orders (`Form-VIII`) or locking permanent employment serial numbers (`JOB/...`).
+- **Consequences**:
+  - Eliminates phantom user login accounts for CMD, Board members, and Functional Directors.
+  - Aligns the digital audit trail with real-world administrative and statutory PSU governance where L&RE Department acts as the sole custodian and operator of land and rehabilitation dossiers.
+  - Guarantees seamless progression of land acquisition and employment dossiers without unclaimable apex workflow bottlenecks.
+
 

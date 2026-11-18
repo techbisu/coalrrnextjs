@@ -31,78 +31,42 @@ export async function GET(req: NextRequest) {
 
     const mode_id = rawModeId ? parseInt(rawModeId, 10) : undefined
 
-    // Build base filter enforcing Contract C3 / BR-9
+    // Build base filter enforcing active notified/approved plots
     const baseWhere: any = {
       del_ts: null,
-      acq_status: 'PUBLISHED',
+      acq_status: { in: ['APPROVED', 'NOTIFIED', 'VERIFIED', 'PUBLISHED'] },
       NOT: {
         annexure_state: 'B',
       },
-      available_area: {
-        gt: 0,
-      },
+      OR: [
+        { available_area: { gt: 0 } },
+        { to_be_acquired_area: { gt: 0 } },
+      ],
     }
 
     if (proposal_id) {
       baseWhere.proposal_id = proposal_id
     }
 
-    // Branch strictly by acquisition regime
-    if (mode_id === ACQ_MODE_ID.CBA) {
-      // Mode 1 (CBA Act): Section 9 Gazette notification must be published
-      baseWhere.acq_proposal = {
-        acq_mode_id: ACQ_MODE_ID.CBA,
-        gazette_s9_dt: { not: null },
-      }
-      if (query) {
-        baseWhere.OR = [
-          { plot_no: { contains: query, mode: 'insensitive' } },
-          { jl_no: { contains: query, mode: 'insensitive' } },
-          { mouza: { mouza_en: { contains: query, mode: 'insensitive' } } },
-        ]
-      }
-    } else if (mode_id === ACQ_MODE_ID.RFCTLARR) {
-      // Mode 2 (RFCTLARR 2013): Section 19 notification must be published
-      baseWhere.acq_proposal = {
-        acq_mode_id: ACQ_MODE_ID.RFCTLARR,
-        s19_notified_dt: { not: null },
-      }
-      if (query) {
-        baseWhere.OR = [
-          { plot_no: { contains: query, mode: 'insensitive' } },
-          { jl_no: { contains: query, mode: 'insensitive' } },
-          { mouza: { mouza_en: { contains: query, mode: 'insensitive' } } },
-        ]
-      }
-    } else if (mode_id === ACQ_MODE_ID.DIRECT_PURCHASE) {
-      // Mode 6 (Direct Purchase): Search by Registered Deed Number (deed_reg_no)
-      baseWhere.acq_proposal = {
-        acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
-      }
-      if (query) {
-        baseWhere.OR = [
-          { acq_proposal: { deed_reg_no: { contains: query, mode: 'insensitive' } } },
-          { plot_no: { contains: query, mode: 'insensitive' } },
-          { remarks: { contains: query, mode: 'insensitive' } },
-        ]
-      }
-    } else if (mode_id !== undefined && !isNaN(mode_id)) {
+    // Branch by acquisition regime if specified, or search universally across all modes
+    if (mode_id && !isNaN(mode_id)) {
       baseWhere.acq_proposal = {
         acq_mode_id: mode_id,
       }
-      if (query) {
-        baseWhere.OR = [
-          { plot_no: { contains: query, mode: 'insensitive' } },
-          { jl_no: { contains: query, mode: 'insensitive' } },
-          { mouza: { mouza_en: { contains: query, mode: 'insensitive' } } },
-        ]
-      }
-    } else if (query) {
-      baseWhere.OR = [
+    }
+
+    if (query) {
+      const queryFilters: any[] = [
         { plot_no: { contains: query, mode: 'insensitive' } },
         { jl_no: { contains: query, mode: 'insensitive' } },
         { mouza: { mouza_en: { contains: query, mode: 'insensitive' } } },
         { acq_proposal: { deed_reg_no: { contains: query, mode: 'insensitive' } } },
+        { remarks: { contains: query, mode: 'insensitive' } },
+      ]
+
+      // Combine with existing base OR filter
+      baseWhere.AND = [
+        { OR: queryFilters },
       ]
     }
 

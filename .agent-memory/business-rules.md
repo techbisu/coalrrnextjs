@@ -959,3 +959,30 @@
   - Tests: `tests/unit/workflow/claim-exclusivity-and-reforward.test.ts`
 - **Enforcement Layer**: Clean Architecture Engine + API Route Guards + Header Summary Resolution + Declarative UI Action Gates
 - **Last Verified**: 2026-11-17
+
+---
+
+### BR-55: Offline Corporate Governance via Evidentiary Milestones (HQ L&RE Operational Boundary)
+- **Category**: Organizational Scope / Corporate Governance / Milestone Ledger Boundary
+- **Rule Statement**:
+  1. **User Scope Boundaries & HQ L&RE Exclusivity**:
+     Operational user login scopes in this application are strictly confined to:
+     - `UNIT`: Colliery / mine-level operations (`mine_cd` bound)
+     - `AREA`: Area-level administration (`area_cd` bound)
+     - `HQ`: Corporate headquarters administration. At the **HQ level, ONLY officers of the Land & Revenue / Land & Estate (L&RE) Department and the General Manager (GM L&RE)** operate within the software.
+  2. **Apex Offline Governance Invariant**:
+     All other corporate apex entities (Director Personnel, Director Technical, Director Finance, CMD, Corporate Board of Directors, Ministry of Coal) do **NOT** operate as interactive login users or workflow route actors in this application. Their reviews, consents, committee clearances, board resolutions, and executive sanctions occur through physical, offline committee meetings and executive proceedings.
+  3. **Evidentiary Milestone Capture**:
+     Operating officers (HQ L&RE officers, GM L&RE, and Area officers) record these offline sanctions in the application as evidentiary milestones (`manual_milestone`) under `master.milestone_definition` (e.g., `BOARD_RESOLUTION`, `CMD_SANCTION`, `SCREENING_COMMITTEE_CLEARANCE`, `GAZETTE_PUBLICATION`), capturing the formal order reference number, execution date, remarks, and scanned signed PDF attachment.
+  4. **Software Workflow Independence**:
+     Software workflows must never route to, wait on, or block for interactive approval by a "BOARD", "CMD", or functional Director user account. In-app workflow routing at HQ terminates with the designated functional software authority (**HQ L&RE Department Officers and GM L&RE**) upon verification of recorded evidentiary milestones.
+- **Verification Status**: **RATIFIED & BINDING** (Ratified 2026-11-18)
+- **Code & Catalog Evidence**:
+  - Config: `src/core/config/milestone.config.ts` (`MODULE_CODES.EMPLOYMENT_APP` milestones: `BOARD_RESOLUTION`, `CMD_SANCTION`, `SCREENING_COMMITTEE_CLEARANCE`, `GAZETTE_PUBLICATION`)
+  - Database Table: `master.milestone_definition`, `public.manual_milestone`
+  - UI Panel: `src/shared/components/coalrr/ManualMilestonePanel.tsx`
+  - Flow Definition: `src/core/workflow/flows/employment.flow.ts` & `src/core/workflow/flows/payroll.flow.ts` (terminal HQ actor: `gm_lre`, `gm_lre_hq`)
+  - View Component: `src/shared/components/coalrr/views/EmploymentView.tsx` (Milestones Tab)
+- **Enforcement Layer**: Milestone Tracking Subsystem + Scope Boundary Rule + Flow State Machine Role Constraints
+- **Last Verified**: 2026-11-18
+

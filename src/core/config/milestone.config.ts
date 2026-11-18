@@ -38,6 +38,7 @@ export function getSeedMilestoneDefinitions() {
     { id: 'VALUATION_APPROVAL', label: 'Valuation Committee Approval', requires: [] },
     { id: 'POSSESSION_HANDOVER', label: 'Physical Possession Handover', requires: ['SALE_DEED_REGISTRATION', 'STAMP_DUTY_CLEARANCE'] },
     { id: 'BOARD_SANCTION', label: 'Board Administrative Approval', requires: [] },
+    { id: 'CMD_SANCTION', label: 'CMD Administrative Sanction Order', requires: [] },
     { id: 'MUTATION_COMPLETED', label: 'Land Mutation Completed', requires: ['POSSESSION_HANDOVER'] },
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
   ];
@@ -60,6 +61,15 @@ export function getSeedMilestoneDefinitions() {
     { id: 'AWARD_PUBLICATION', label: 'Compensation Award Published', requires: ['CMD_SANCTION'] },
     { id: 'AWARD_WINDOW_EXPIRED', label: 'Award Claim Window Expired', requires: ['AWARD_PUBLICATION'] },
     { id: 'TRIBUNAL_DEPOSIT', label: 'Tribunal Compensation Deposited', requires: ['AWARD_WINDOW_EXPIRED'] },
+  ];
+
+  // Employment Application (Module 10) milestones
+  const EMPLOYMENT: Array<{ id: string; label: string; requires: string[] }> = [
+    { id: 'BOARD_RESOLUTION', label: 'Corporate Board Sanction Order', requires: [] },
+    { id: 'CMD_SANCTION', label: 'CMD Executive Sanction Order', requires: [] },
+    { id: 'SCREENING_COMMITTEE_CLEARANCE', label: 'HQ Screening Committee Clearance', requires: [] },
+    { id: 'GAZETTE_PUBLICATION', label: '21-Day Statutory Notice Gazette Publication', requires: [] },
+    { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
   ];
 
   for (const m of DP) {
@@ -88,6 +98,16 @@ export function getSeedMilestoneDefinitions() {
       milestoneCode: m.id,
       name: m.label,
       entityType: CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
+      requires: [...m.requires],
+    });
+  }
+
+  for (const m of EMPLOYMENT) {
+    definitions.push({
+      moduleCode: MODULE_CODES.EMPLOYMENT_APP,
+      milestoneCode: m.id,
+      name: m.label,
+      entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
       requires: [...m.requires],
     });
   }

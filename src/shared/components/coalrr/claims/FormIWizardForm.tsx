@@ -61,12 +61,14 @@ import { submitClaimSchema, type SubmitClaimInput } from "@/shared/schemas/claim
 export function Wizard({
   plots,
   initialClaim,
+  citizenProfile: initialCitizenProfile,
   onDone,
   onOpenWorkspace,
   onClaimSubmitted,
 }: {
   plots?: PlotItem[];
   initialClaim?: Claim | null;
+  citizenProfile?: any;
   onDone: () => void;
   onOpenWorkspace?: (claimId: string, claimData?: Claim) => void;
   onClaimSubmitted?: (claim: Claim) => void;
@@ -82,7 +84,7 @@ export function Wizard({
   const [identifier, setIdentifier] = React.useState("");
   const [otpVerified, setOtpVerified] = React.useState(true);
   const [showPan, setShowPan] = React.useState(false);
-  const [citizenProfile, setCitizenProfile] = React.useState<any>(null);
+  const [citizenProfile, setCitizenProfile] = React.useState<any>(initialCitizenProfile || null);
 
   // Auto-load logged in citizen profile from citizen.account
   React.useEffect(() => {

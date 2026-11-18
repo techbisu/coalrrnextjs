@@ -187,6 +187,10 @@ export function StageSectionCard({
                 <GeneratedFormsSection
                   items={generatedForms}
                   onOpenWorkspace={openDocWorkspace}
+                  onSubmitRequirement={onSubmitRequirement}
+                  checkableType={checkableType}
+                  checkableId={checkableId}
+                  moduleCode={moduleCode}
                   readonly={isReadOnly}
                 />
               </TabsContent>
@@ -208,6 +212,10 @@ export function StageSectionCard({
               <GeneratedFormsSection
                 items={generatedForms}
                 onOpenWorkspace={openDocWorkspace}
+                onSubmitRequirement={onSubmitRequirement}
+                checkableType={checkableType}
+                checkableId={checkableId}
+                moduleCode={moduleCode}
                 readonly={isReadOnly}
               />
             </div>

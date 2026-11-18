@@ -126,6 +126,7 @@ export interface CitizenDashboardProps {
   kycStatus: string
   initialClaims?: FormIClaimDTO[]
   initialKycStatus?: string
+  citizenProfile?: any
 }
 
 export function CitizenDashboard({
@@ -134,6 +135,7 @@ export function CitizenDashboard({
   kycStatus,
   initialClaims,
   initialKycStatus,
+  citizenProfile,
 }: CitizenDashboardProps) {
   const currentKycStatus = initialKycStatus || kycStatus
   const t = useAppTranslation('citizen')
@@ -292,6 +294,7 @@ export function CitizenDashboard({
         <FormIWizardView
           initialMode={formIMode}
           initialClaim={selectedClaim}
+          citizenProfile={citizenProfile}
           onBack={() => {
             setFormIMode(null)
             setSelectedClaim(null)

@@ -291,6 +291,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
         ],
       },
       input_schema: {
+        type: 'generated_document',
         document_code: "FORM_VII",
         template_code: "FORM_VII",
         completion_rule: "DOCUMENT_GENERATED_AND_SIGNED",
@@ -299,6 +300,10 @@ export async function seedProposalChecklist(db: PrismaClient) {
         generation_required: true,
         context_source: 'adjacent_mine_cds',
         target_type: 'MULTI_TARGET',
+        completion_steps: [
+          { type: 'GENERATE', permission: 'form_vii.generate', label: 'Generate Form-VII' },
+          { type: 'SIGN', label: 'Sign Form-VII' },
+        ],
       },
     },
     {

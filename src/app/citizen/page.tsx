@@ -100,6 +100,7 @@ export default async function CitizenHomePage() {
       kycStatus={citizen.kyc_status}
       initialKycStatus={citizen.kyc_status}
       initialClaims={initialClaims}
+      citizenProfile={citizen}
     />
   )
 }

@@ -455,12 +455,17 @@ BEGIN
   -- Ensure Target Proposal Exists with 23.3500 Ac total acquisition
   INSERT INTO acquisition.acq_proposal (
     proposal_id, proposal_no, proj_cd, area_cd, mine_cd, acq_mode_id,
-    overall_status, purpose_justification, tot_acq_area, is_within_pr_limit, entry_by, proposal_dt
+    overall_status, purpose_justification, tot_acq_area, is_within_pr_limit, entry_by, proposal_dt,
+    notification_dt, gazette_s4_dt, gazette_s7_dt, gazette_s9_dt
   ) VALUES (
     v_proposal_id, 'ECL/4101/4103/0001/ACQ/0001', v_proj_cd, '4101', '4103', v_acq_mode_id,
-    'AdministrativeApproval', 'Demo Cross-Module Integration Proposal (M2-M8 Full Lifecycles)', 23.3500, true, 'system', CURRENT_DATE
+    'AdministrativeApproval', 'Demo Cross-Module Integration Proposal (M2-M8 Full Lifecycles)', 23.3500, true, 'system', CURRENT_DATE,
+    CURRENT_DATE - INTERVAL '2 years', CURRENT_DATE - INTERVAL '3 years', CURRENT_DATE - INTERVAL '2 years 6 months', CURRENT_DATE - INTERVAL '2 years'
   ) ON CONFLICT (proposal_id) DO UPDATE
-    SET overall_status = 'AdministrativeApproval', tot_acq_area = 23.3500, proj_cd = v_proj_cd, acq_mode_id = v_acq_mode_id, proposal_dt = COALESCE(acquisition.acq_proposal.proposal_dt, CURRENT_DATE);
+    SET overall_status = 'AdministrativeApproval', tot_acq_area = 23.3500, proj_cd = v_proj_cd, acq_mode_id = v_acq_mode_id,
+        proposal_dt = COALESCE(acquisition.acq_proposal.proposal_dt, CURRENT_DATE),
+        notification_dt = COALESCE(acquisition.acq_proposal.notification_dt, CURRENT_DATE - INTERVAL '2 years'),
+        gazette_s9_dt = COALESCE(acquisition.acq_proposal.gazette_s9_dt, CURRENT_DATE - INTERVAL '2 years');
 
   -- Clean up legacy unformatted plot_no rows ('101', '102') if previously seeded
   DELETE FROM acquisition.plot_schedule_land_type
@@ -1038,18 +1043,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_101_id, 'FORM1-2026-0001', v_proposal_id, v_share_reg_101_id, v_owner_id,
     'Ramesh Kumar Sahoo', v_pan_hash, 1.5000,
-    false, 'Published',
+    false, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-001', 'DOC-PASSBOOK-001', 'DOC-AFFIDAVIT-001', 'DOC-TITLE-001',
     'State Bank of India', 'Bankola Branch', '10928374651', 'SBIN0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1067,18 +1072,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_102_id, 'FORM1-2026-0002', v_proposal_id, v_share_reg_102_id, v_savitri_owner_id,
     'Savitri Sahoo', v_savitri_pan_hash, 0.7500,
-    false, 'Published',
+    false, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-002', 'DOC-PASSBOOK-002', 'DOC-AFFIDAVIT-002', 'DOC-TITLE-002',
     'State Bank of India', 'Bankola Branch', '10928374652', 'SBIN0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1096,18 +1101,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_202_id, 'FORM1-2026-0202', v_proposal_id, v_share_reg_202_id, v_bhagirathi_owner_id,
     'Bhagirathi Behera', v_bhagirathi_pan_hash, 1.8000,
-    true, 'Published',
+    true, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-202', 'DOC-PASSBOOK-202', 'DOC-AFFIDAVIT-202', 'DOC-TITLE-202',
     'Punjab National Bank', 'Ukhra Branch', '20938475612', 'PUNB0009012', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1125,18 +1130,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_203_id, 'FORM1-2026-0203', v_proposal_id, v_share_reg_203_id, v_anjali_owner_id,
     'Anjali Pradhan', v_anjali_pan_hash, 1.2500,
-    true, 'Published',
+    true, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-203', 'DOC-PASSBOOK-203', 'DOC-AFFIDAVIT-203', 'DOC-TITLE-203',
     'Union Bank of India', 'Andal Branch', '30948576123', 'UBIN0003456', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1183,18 +1188,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_205_id, 'FORM1-2026-0205', v_proposal_id, v_share_reg_205_id, v_nirmal_owner_id,
     'Nirmal Chandra Mondal', v_nirmal_pan_hash, 1.0000,
-    false, 'Published',
+    false, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-205', 'DOC-PASSBOOK-205', 'DOC-AFFIDAVIT-205', 'DOC-TITLE-205',
     'State Bank of India', 'Bankola Branch', '10928374658', 'SBIN0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1212,18 +1217,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_208_a_id, 'FORM1-2026-0208A', v_proposal_id, v_share_reg_208_a_id, v_sunita_owner_id,
     'Sunita Ghosh', v_sunita_pan_hash, 1.2000,
-    true, 'Published',
+    true, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-208A', 'DOC-PASSBOOK-208A', 'DOC-AFFIDAVIT-208A', 'DOC-TITLE-208A',
     'State Bank of India', 'Bankola Branch', '10928374660', 'SBIN0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1241,18 +1246,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_208_c_id, 'FORM1-2026-0208C', v_proposal_id, v_share_reg_208_c_id, v_madhumita_owner_id,
     'Madhumita Ghosh', v_madhumita_pan_hash, 0.7500,
-    false, 'Published',
+    false, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-208C', 'DOC-PASSBOOK-208C', 'DOC-AFFIDAVIT-208C', 'DOC-TITLE-208C',
     'State Bank of India', 'Bankola Branch', '10928374661', 'SBIN0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1270,18 +1275,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_209_id, 'FORM1-2026-0209', v_proposal_id, v_share_reg_209_id, v_pradip_owner_id,
     'Pradip Chatterjee', v_pradip_pan_hash, 1.5000,
-    true, 'Published',
+    true, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-209', 'DOC-PASSBOOK-209', 'DOC-AFFIDAVIT-209', 'DOC-TITLE-209',
     'Bank of Baroda', 'Andal Branch', '40928374662', 'BARB0ANDALX', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1299,18 +1304,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_210_id, 'FORM1-2026-0210', v_proposal_id, v_share_reg_210_id, v_debabrata_owner_id,
     'Debabrata Banerjee', v_debabrata_pan_hash, 1.0000,
-    true, 'Published',
+    true, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-210', 'DOC-PASSBOOK-210', 'DOC-AFFIDAVIT-210', 'DOC-TITLE-210',
     'Canara Bank', 'Ukhra Branch', '50928374663', 'CNRB0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1328,18 +1333,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_211_id, 'FORM1-2026-0211', v_proposal_id, v_share_reg_211_id, v_biren_owner_id,
     'Biren Murmu', v_biren_pan_hash, 0.8000,
-    true, 'Published',
+    true, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-211', 'DOC-PASSBOOK-211', 'DOC-AFFIDAVIT-211', 'DOC-TITLE-211',
     'State Bank of India', 'Bankola Branch', '10928374664', 'SBIN0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1357,18 +1362,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_212_id, 'FORM1-2026-0212', v_proposal_id, v_share_reg_212_id, v_kamal_owner_id,
     'Kamal Das', v_kamal_pan_hash, 1.1000,
-    false, 'Published',
+    false, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-212', 'DOC-PASSBOOK-212', 'DOC-AFFIDAVIT-212', 'DOC-TITLE-212',
     'State Bank of India', 'Bankola Branch', '10928374665', 'SBIN0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1386,18 +1391,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_213_id, 'FORM1-2026-0213', v_proposal_id, v_share_reg_213_id, v_sukumar_owner_id,
     'Sukumar Das', v_sukumar_pan_hash, 0.9500,
-    false, 'Published',
+    false, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-213', 'DOC-PASSBOOK-213', 'DOC-AFFIDAVIT-213', 'DOC-TITLE-213',
     'State Bank of India', 'Bankola Branch', '10928374666', 'SBIN0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,
@@ -1415,18 +1420,18 @@ BEGIN
   INSERT INTO claims.form_i_claim (
     id, claim_code, proposal_id, share_reg_id, owner_id,
     claimant_name, citizen_id_hash, own_share_acres,
-    opted_monetary_in_lieu_of_employment, state,
+    opted_monetary_in_lieu_of_employment, state, form_v_eligible, transparency_window_ends_at,
     ecl_approval_status, ecl_approved_at, ecl_approved_by,
     photo_doc_id, passbook_doc_id, magistrate_affidavit_doc_id, title_deed_doc_id,
     bank_name, bank_branch, bank_account_number, bank_ifsc, match_status, entry_by
   ) VALUES (
     v_claim_214_id, 'FORM1-2026-0214', v_proposal_id, v_share_reg_214_id, v_alok_owner_id,
     'Alok Mukherjee', v_alok_pan_hash, 1.5000,
-    true, 'Published',
+    true, 'PaymentEligible', true, clock_timestamp() - INTERVAL '1 day',
     'APPROVED', clock_timestamp(), 'surveyor@coalrr.gov.in',
     'DOC-PHOTO-214', 'DOC-PASSBOOK-214', 'DOC-AFFIDAVIT-214', 'DOC-TITLE-214',
     'Indian Bank', 'Raniganj Branch', '60928374667', 'IDIB0001234', 'MATCHED', 'system'
-  ) ON CONFLICT (id) DO UPDATE SET state = 'Published', ecl_approval_status = 'APPROVED';
+  ) ON CONFLICT (id) DO UPDATE SET state = 'PaymentEligible', form_v_eligible = true, ecl_approval_status = 'APPROVED';
 
   INSERT INTO claims.form_i_claim_plot (
     id, form_i_claim_id, share_reg_id, khatian_id, plot_id,

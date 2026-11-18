@@ -96,6 +96,7 @@ export interface RnrPayroll {
 interface ProposalOption {
   id: string
   proposal_no: string
+  proposal_code?: string
   proj_cd?: string
   project_name?: string
 }
@@ -133,12 +134,22 @@ async function fetchProposals(): Promise<ProposalOption[]> {
   if (!r.ok) return []
   const json = await r.json()
   const list = Array.isArray(json) ? json : json?.data || []
-  return list.map((p: any) => ({
-    id: p.id || p.proposal_id,
-    proposal_no: p.proposal_no || p.acq_proposal_no || p.id,
-    proj_cd: p.proj_cd || '',
-    project_name: p.project_name || p.projectName || p.proj_cd || '',
-  }))
+  return list.map((p: any) => {
+    const formattedCode =
+      p.proposal_code ||
+      p.proposal_no ||
+      p.schedule_code ||
+      p.proposal_title ||
+      p.acq_proposal_no ||
+      (p.id ? `Proposal #${p.id.slice(0, 8)}` : 'Proposal')
+    return {
+      id: p.id || p.proposal_id,
+      proposal_no: formattedCode,
+      proposal_code: formattedCode,
+      proj_cd: p.proj_cd || '',
+      project_name: p.project_name || p.projectName || p.proj_cd || '',
+    }
+  })
 }
 
 async function fetchPafRecords(): Promise<PafRecord[]> {
@@ -221,7 +232,13 @@ export function RnrAssetView() {
       return r.json()
     },
     onSuccess: (p: RnrPayroll) => {
-      toast.success(`R&R Payroll ${p.payroll_code} created`, { description: `Linked to ${p.projectName || p.proposal_id || 'Proposal'}` })
+      const linkedProposal = proposals?.find((prop) => prop.id === p.proposal_id)
+      const linkedLabel =
+        linkedProposal?.proposal_code ||
+        linkedProposal?.proposal_no ||
+        p.projectName ||
+        (p.proposal_id ? `Proposal #${p.proposal_id.slice(0, 8)}` : 'Proposal')
+      toast.success(`R&R Payroll ${p.payroll_code} created`, { description: `Linked to ${linkedLabel}` })
       setExplicitPayrollId(p.id)
       setCreateDialogOpen(false)
       setSelectedProposalId('')
@@ -350,15 +367,23 @@ export function RnrAssetView() {
           </div>
         </div>
 
-        {payroll && (
-          <div className="flex items-center gap-4">
-            <div className="text-right">
-              <p className="font-mono text-base font-semibold">{payroll.payroll_code}</p>
-              <p className="text-xs text-muted-foreground">{payroll.projectName || (payroll.proposal_id ? `Proposal ${payroll.proposal_id}` : `Batch ${payroll.id}`)}</p>
+        {payroll && (() => {
+          const linkedProposal = proposals?.find((prop) => prop.id === payroll.proposal_id)
+          const propLabel =
+            linkedProposal?.proposal_code ||
+            linkedProposal?.proposal_no ||
+            (payroll.proposal_id ? `Proposal #${payroll.proposal_id.slice(0, 8)}` : `Batch #${payroll.id.slice(0, 8)}`)
+          const subtitle = payroll.projectName ? `${payroll.projectName} · ${propLabel}` : propLabel
+          return (
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <p className="font-mono text-base font-semibold">{payroll.payroll_code}</p>
+                <p className="text-xs text-muted-foreground">{subtitle}</p>
+              </div>
+              <StateBadge state={payroll.state} size="md" />
             </div>
-            <StateBadge state={payroll.state} size="md" />
-          </div>
-        )}
+          )
+        })()}
       </div>
 
       {/* ── Payroll Selector Strip ── */}
@@ -602,11 +627,14 @@ export function RnrAssetView() {
                   <SelectValue placeholder="Select a proposal…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {proposals?.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.proposal_no} {p.project_name ? `(${p.project_name})` : ''}
-                    </SelectItem>
-                  ))}
+                  {proposals?.map((p) => {
+                    const label = p.project_name ? `${p.proposal_no} (${p.project_name})` : p.proposal_no
+                    return (
+                      <SelectItem key={p.id} value={p.id}>
+                        {label}
+                      </SelectItem>
+                    )
+                  })}
                 </SelectContent>
               </Select>
             </div>

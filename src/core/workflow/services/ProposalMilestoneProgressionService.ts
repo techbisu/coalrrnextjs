@@ -69,6 +69,16 @@ export class ProposalMilestoneProgressionService {
         code === 'CMD_SANCTION_COMPLETED' ||
         code === 'BOARD_SANCTION'
       ) {
+        if (currentState === LA_CBA_STATES.DIRECTOR_CONSENT_PENDING) {
+          return {
+            fromStates: [LA_CBA_STATES.DIRECTOR_CONSENT_PENDING],
+            action: 'FORWARD',
+            toState: LA_CBA_STATES.CMD_SANCTION_PENDING,
+            intermediateSteps: [
+              { action: 'SANCTION', toState: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL },
+            ],
+          }
+        }
         return {
           fromStates: [LA_CBA_STATES.CMD_SANCTION_PENDING],
           action: 'SANCTION',
@@ -202,6 +212,16 @@ export class ProposalMilestoneProgressionService {
         code === 'CMD_SANCTION_COMPLETED' ||
         code === 'BOARD_SANCTION'
       ) {
+        if (currentState === LA_DP_STATES.DIRECTOR_CONSENT_PENDING) {
+          return {
+            fromStates: [LA_DP_STATES.DIRECTOR_CONSENT_PENDING],
+            action: 'FORWARD',
+            toState: LA_DP_STATES.CMD_SANCTION_PENDING,
+            intermediateSteps: [
+              { action: 'SANCTION', toState: LA_DP_STATES.ADMINISTRATIVE_APPROVAL },
+            ],
+          }
+        }
         return {
           fromStates: [LA_DP_STATES.CMD_SANCTION_PENDING],
           action: 'SANCTION',
@@ -239,6 +259,16 @@ export class ProposalMilestoneProgressionService {
         code === 'CMD_SANCTION_COMPLETED' ||
         code === 'BOARD_SANCTION'
       ) {
+        if (currentState === LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING) {
+          return {
+            fromStates: [LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING],
+            action: 'FORWARD',
+            toState: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
+            intermediateSteps: [
+              { action: 'SANCTION', toState: LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL },
+            ],
+          }
+        }
         return {
           fromStates: [LA_RFCTLARR_STATES.CMD_SANCTION_PENDING],
           action: 'SANCTION',

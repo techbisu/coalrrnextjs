@@ -27,7 +27,7 @@ import {
 } from '@/shared/components/ui/alert-dialog'
 import { DocumentUploader } from '@/shared/components/coalrr/DocumentUploader'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { toast } from 'sonner'
 
 /** Shape of definitions served by GET /api/milestones/definitions (DB-driven). */
@@ -147,8 +147,27 @@ export function ManualMilestonePanel({
   const [deletingId, setDeletingId] = React.useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(null)
 
+  // Auto-resolve DB definitions if config prop is omitted
+  const derivedModule =
+    entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
+      ? MODULE_CODES.COMPENSATION_PAYROLL
+      : entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
+      ? MODULE_CODES.EMPLOYMENT_APP
+      : MODULE_CODES.LAND_SCHEDULE
+
+  const { definitions: fetchedDefs } = useMilestoneDefinitions(
+    derivedModule,
+    entityType
+  )
+
+  const effectiveConfig = React.useMemo(() => {
+    if (config && config.length > 0) return config
+    if (fetchedDefs && fetchedDefs.length > 0) return fetchedDefs
+    return []
+  }, [config, fetchedDefs])
+
   const emptyForm = () => ({
-    milestone_type: config[0]?.id || 'OTHER_MILESTONE',
+    milestone_type: effectiveConfig[0]?.id || 'OTHER_MILESTONE',
     custom_title: '',
     authority: '',
     reference_no: '',
@@ -255,7 +274,7 @@ export function ManualMilestonePanel({
 
   const handleEditClick = (m: Milestone) => {
     setEditingId(m.id)
-    const isStandardType = config.some((c) => c.id === m.milestone_type)
+    const isStandardType = effectiveConfig.some((c) => c.id === m.milestone_type)
     setFormData({
       milestone_type: isStandardType ? m.milestone_type : 'OTHER_MILESTONE',
       custom_title: isStandardType ? '' : m.milestone_type,
@@ -281,7 +300,7 @@ export function ManualMilestonePanel({
       .filter((m) => m.outcome === 'APPROVED' || m.outcome === 'COMPLETED')
       .map((m) => m.milestone_type)
   )
-  const availableOptions = config.filter((opt) => {
+  const availableOptions = effectiveConfig.filter((opt) => {
     if (opt.id === 'OTHER_MILESTONE') return true
     return opt.requires.every((req) => approvedTypes.has(req))
   })
@@ -289,8 +308,8 @@ export function ManualMilestonePanel({
   // Ensure dropdown is never empty
   const displayOptions = React.useMemo(() => {
     if (availableOptions.length > 0) return availableOptions
-    if (config.length > 0) {
-      const unblocked = config.filter((c) => !c.requires || c.requires.length === 0)
+    if (effectiveConfig.length > 0) {
+      const unblocked = effectiveConfig.filter((c) => !c.requires || c.requires.length === 0)
       if (unblocked.length > 0) return unblocked
     }
     return [
@@ -300,7 +319,7 @@ export function ManualMilestonePanel({
         requires: [] as readonly string[],
       },
     ]
-  }, [availableOptions, config, t])
+  }, [availableOptions, effectiveConfig, t])
 
   const selectedType = displayOptions.some((o) => o.id === formData.milestone_type)
     ? formData.milestone_type
@@ -558,7 +577,7 @@ export function ManualMilestonePanel({
                   </option>
                 ))}
               </select>
-              {config.length > 0 && availableOptions.length < config.length && (
+              {effectiveConfig.length > 0 && availableOptions.length < effectiveConfig.length && (
                 <p className="text-[11px] text-muted-foreground">{t('milestones_ui.prereq_note', { defaultValue: 'Earlier statutory milestones must be completed first.' })}</p>
               )}
             </div>

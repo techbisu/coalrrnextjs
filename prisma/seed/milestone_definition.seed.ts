@@ -18,6 +18,8 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
 
   const appModules = [
     { module_code: MODULE_CODES.LAND_SCHEDULE, name: 'Land Acquisition', description: 'Plot acquisition proposals, CL-1 checklists, area/HQ vetting' },
+    { module_code: MODULE_CODES.COMPENSATION_PAYROLL, name: 'Compensation Payroll', description: 'Compensation calculation, award publication, and payroll generation' },
+    { module_code: MODULE_CODES.EMPLOYMENT_APP, name: 'Employment Application', description: 'Land-loser employment proposals, nominee pooling, screening committee clearance' },
   ]
 
   // Referential integrity: milestone_definition has FK to app_modules
@@ -59,15 +61,18 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
   }
 
   // 2. Resolve PKs for dependency wiring
+  const seededModuleCodes = Array.from(new Set(definitions.map((d) => d.moduleCode)))
   const allDefs = await (db as any).milestone_definition.findMany({
-    where: { module_code: MODULE_CODES.LAND_SCHEDULE, is_active: true },
-    select: { id: true, milestone_code: true },
+    where: { module_code: { in: seededModuleCodes }, is_active: true },
+    select: { id: true, milestone_code: true, module_code: true },
   })
-  const idByCode = new Map<string, string>(allDefs.map((d: { id: string; milestone_code: string }) => [d.milestone_code, d.id]))
+  const idByKey = new Map<string, string>(
+    allDefs.map((d: { id: string; milestone_code: string; module_code: string }) => [`${d.module_code}:${d.milestone_code}`, d.id])
+  )
 
   // 3. Recreate dependency edges from `requires`
   for (const def of definitions) {
-    const milestoneId = idByCode.get(def.milestoneCode)
+    const milestoneId = idByKey.get(`${def.moduleCode}:${def.milestoneCode}`)
     if (!milestoneId) continue // defensive; cannot happen after step 1
 
     await (db as any).milestone_dependency.deleteMany({
@@ -75,7 +80,7 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
     })
 
     for (const reqCode of def.requires) {
-      const requiredId = idByCode.get(reqCode)
+      const requiredId = idByKey.get(`${def.moduleCode}:${reqCode}`)
       if (!requiredId) {
         console.warn(`⚠️  milestone_dependency: required milestone '${reqCode}' (for '${def.milestoneCode}') not found — skipping edge`)
         continue
@@ -93,5 +98,5 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
     }
   }
 
-  console.log(`✅ Seeded ${definitions.length} milestone definitions for ${MODULE_CODES.LAND_SCHEDULE}.`)
+  console.log(`✅ Seeded ${definitions.length} milestone definitions across [${seededModuleCodes.join(', ')}].`)
 }

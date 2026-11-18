@@ -14,6 +14,7 @@ export interface GetChecklistStatusRequest {
   moduleCode: string;
   checkableType: string;
   checkableId: string;
+  userPermissions?: string[];
 }
 
 export interface ChecklistStageDTO {
@@ -533,16 +534,43 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         }
 
         // Form-VII (Cross-Colliery Reconciliation):
-        // 1. If no adjacent mine is assigned (cross_colliery_cds empty), hide Form-VII completely.
-        // 2. If adjacent mine is assigned:
+        // 1. If no adjacent mine is assigned and rule requires is_cross_colliery, hide Form-VII.
+        // 2. If adjacent mine is assigned (or general Form-VII):
         //    - Visible at Drafting / UnitSubmitted for Purchasing Unit preparation signatures.
         //    - Visible at CrossCollieryVerification / AreaVetting for Adjacent Colliery concurrence.
         const chkCodeUpper = (rule.chk_code || '').toUpperCase();
+        const ruleTitleUpper = (rule.title || rule.label || rule.chk_name || '').toUpperCase();
         const isFormVII =
           chkCodeUpper === 'FORM_VII' ||
+          chkCodeUpper === 'RECONCILIATION_CERT_FORM_VII' ||
+          chkCodeUpper.includes('FORM_VII') ||
           (rule as any).chk_id === 'FORM_VII' ||
-          rule.id === 'FORM_VII';
+          rule.id === 'FORM_VII' ||
+          ruleTitleUpper.includes('FORM-VII') ||
+          ruleTitleUpper.includes('FORM VII');
+
         if (isFormVII) {
+          // Normalize to generated_document with full template configuration
+          rule.requirement_type = 'generated_document';
+          rule.input_schema = {
+            ...(rule.input_schema || {}),
+            type: 'generated_document',
+            template_code: 'FORM_VII',
+            templateCode: 'FORM_VII',
+            document_code: 'FORM_VII',
+            completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
+            generation_required: true,
+            signature_required: true,
+            context_source: rule.input_schema?.context_source || 'adjacent_mine_cds',
+            target_type: rule.input_schema?.target_type || 'MULTI_TARGET',
+            completion_steps: Array.isArray(rule.input_schema?.completion_steps) && rule.input_schema.completion_steps.length > 0
+              ? rule.input_schema.completion_steps
+              : [
+                  { type: 'GENERATE', permission: 'form_vii.generate', label: 'Generate Form-VII' },
+                  { type: 'SIGN', label: 'Sign Form-VII' },
+                ],
+          };
+
           const crossCds =
             (context as any).cross_colliery_cds ||
             (context as any).crossCollieryCds ||
@@ -565,7 +593,8 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             );
           }
 
-          if (!hasCrossColliery) {
+          // If the rule explicitly requires is_cross_colliery and this proposal has none, skip
+          if (rule.show_if && JSON.stringify(rule.show_if).includes('is_cross_colliery') && !hasCrossColliery) {
             continue;
           }
         }
@@ -589,6 +618,8 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           // Expose statutory stage in dedicated keys (statutory_stage, statutory_stage_cd).
           const evalContext = {
             ...context,
+            acq_mode: (context as any).acq_mode ?? acqModeId,
+            acq_mode_id: acqModeId,
             is_cross_colliery: isCrossColliery,
             has_cross_colliery: isCrossColliery,
             cross_colliery_cds: crossCds,
@@ -714,27 +745,36 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             return 'SATISFIED';
           })();
 
+            const itemTitle = (vRule.title || vRule.label || vRule.chk_name || vRule.chk_code || 'Checklist Item') + suffix;
+            const itemTemplateCode =
+              vRule.input_schema?.template_code ||
+              vRule.input_schema?.templateCode ||
+              generatedDocInfo?.templateCode ||
+              (isFormVII ? 'FORM_VII' : undefined);
+
             const itemDTO = {
               ruleId: genuineChkId,
               virtualKey: virtualKey || genuineChkId,
               chkCode: vRule.chk_code,
-              label: (vRule.title || vRule.label || vRule.chk_name || vRule.chk_code || 'Checklist Item') + suffix,
+              label: itemTitle,
+              title: itemTitle,
+              templateCode: itemTemplateCode,
               description: vRule.description || '',
-            type: vRule.requirement_type || rule.input_schema?.type || 'user_input',
-            inputSchema: vRule.input_schema,
-            isMandatory: vRule.is_required || vRule.is_mandatory,
-            stageCode: ruleTargetStageCode || currentStateCode,
-            isSatisfied: vIsSatisfied,
-            satisfactionReason,
-            generatedDocInfo,
-            contextId,
-            submission: vSubmission ? {
-              status: vSubmission.status,
-              documentId: vSubmission.document_id,
-              userInput: vSubmission.user_input,
-              rejectionReason: vSubmission.rejection_reason
-            } : null
-          };
+              type: vRule.requirement_type || rule.input_schema?.type || 'user_input',
+              inputSchema: vRule.input_schema,
+              isMandatory: vRule.is_required || vRule.is_mandatory,
+              stageCode: ruleTargetStageCode || currentStateCode,
+              isSatisfied: vIsSatisfied,
+              satisfactionReason,
+              generatedDocInfo,
+              contextId,
+              submission: vSubmission ? {
+                status: vSubmission.status,
+                documentId: vSubmission.document_id,
+                userInput: vSubmission.user_input,
+                rejectionReason: vSubmission.rejection_reason
+              } : null
+            };
 
           items.push(itemDTO);
           

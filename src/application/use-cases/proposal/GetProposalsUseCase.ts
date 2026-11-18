@@ -55,6 +55,8 @@ export class GetProposalsUseCase implements IUseCase<GetProposalsRequest, any[]>
 
         return {
           id: p.proposal_id,
+          proposal_no: p.proposal_no,
+          proposal_code: p.proposal_no,
           schedule_code: p.proposal_no,
           project_id: p.proj_cd,
           projectName: p.project?.projNm || `Project ${p.proj_cd}`,
