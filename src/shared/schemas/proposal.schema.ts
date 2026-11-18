@@ -22,7 +22,7 @@ export const CreateProposalSchema = z.object({
   proposal_type: z.enum(['STANDARD_LAP', 'DRAFT_PR_CHECKLIST_1_4']).default('STANDARD_LAP'),
   purpose_justification: z.string().optional(),
   
-  // Per-Acre Compensation Rates (INR/Acre)
+  // Per-Acre Compensation Rates (INR/Acre) - Must be > 0 for STANDARD_LAP
   rate_tenancy_land_with_emp: z.number().nonnegative('validation.positive_number').default(0),
   rate_tenancy_land_no_emp: z.number().nonnegative('validation.positive_number').default(0),
   rate_govt_land: z.number().nonnegative('validation.positive_number').default(0),
@@ -33,8 +33,22 @@ export const CreateProposalSchema = z.object({
   employment_system: z.enum(['PACKAGE_DEAL', 'TAGGED', 'NONE']).default('PACKAGE_DEAL'),
   has_debottar_land: z.boolean().default(false),
   has_tribal_land: z.boolean().default(false),
+  has_forest_land: z.boolean().default(false),
+  has_disputed_land: z.boolean().default(false),
   has_formal_negotiation: z.boolean().default(false),
-});
+}).refine((data) => {
+  // For STANDARD_LAP, at least one rate must be > 0
+  if (data.proposal_type === 'STANDARD_LAP') {
+    return data.rate_tenancy_land_with_emp > 0 ||
+           data.rate_tenancy_land_no_emp > 0 ||
+           data.rate_govt_land > 0 ||
+           data.rate_forest_land > 0
+  }
+  return true
+}, {
+  message: 'At least one compensation rate must be greater than 0 for Standard LAP proposals',
+  path: ['rate_tenancy_land_with_emp']
+})
 
 export type CreateProposalInput = z.infer<typeof CreateProposalSchema>;
 
@@ -78,4 +92,14 @@ export const UpdateProposalRatesSchema = z.object({
   rate_forest_land: z.number().nonnegative('validation.positive_number').optional(),
 });
 
-export type UpdateProposalRatesInput = z.infer<typeof UpdateProposalRatesSchema>;
+export type UpdateProposalRatesInput = z.infer<typeof UpdateProposalRatesSchema>
+
+export const SpecialLandFlagsSchema = z.object({
+  has_debottar_land: z.boolean().optional(),
+  has_tribal_land: z.boolean().optional(),
+  has_forest_land: z.boolean().optional(),
+  has_disputed_land: z.boolean().optional(),
+  has_formal_negotiation: z.boolean().optional(),
+})
+
+export type SpecialLandFlagsInput = z.infer<typeof SpecialLandFlagsSchema>;

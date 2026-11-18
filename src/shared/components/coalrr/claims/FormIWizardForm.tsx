@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import {
   WizardShell,
   DocumentUploader,
+  CitizenFileUploader,
 } from "@/shared/components/coalrr";
 import type { UploadedDoc } from "@/shared/components/coalrr";
 import {
@@ -18,6 +19,7 @@ import {
   BlockSelect,
   MouzaSelect,
   CasteSelect,
+  PoliceStationSelect,
 } from "@/shared/components/coalrr/selects";
 import type { Claim, PlotItem, PlotEntry } from "./ClaimTypes";
 import { fetchPlots } from "./ClaimTypes";
@@ -177,8 +179,19 @@ export function Wizard({
   const [plotFilterBlock, setPlotFilterBlock] = React.useState("");
   const [plotFilterMouza, setPlotFilterMouza] = React.useState("");
   const [plotSearchQuery, setPlotSearchQuery] = React.useState("");
+  const [debouncedPlotSearchQuery, setDebouncedPlotSearchQuery] = React.useState("");
 
-  // Dynamically fetch plots when Mouza is selected OR when search query has 1+ characters
+  // Debounce plot search query so we don't query API on every single keystroke
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedPlotSearchQuery(plotSearchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [plotSearchQuery]);
+
+  const isSearchActive = debouncedPlotSearchQuery.trim().length >= 1;
+
+  // Optimized query: Only fetch plots when user inputs a plot number (debounced), never on Mouza select alone
   const { data: fetchedPlots = [], isFetching: isFetchingPlots } = useQuery({
     queryKey: [
       "plots",
@@ -186,7 +199,7 @@ export function Wizard({
       plotFilterDistrict,
       plotFilterBlock,
       plotFilterMouza,
-      plotSearchQuery,
+      debouncedPlotSearchQuery,
     ],
     queryFn: () =>
       fetchPlots({
@@ -194,9 +207,9 @@ export function Wizard({
         district_lgd: plotFilterDistrict || undefined,
         block_lgd: plotFilterBlock || undefined,
         mouza_lgd: plotFilterMouza || undefined,
-        search: plotSearchQuery.trim() || undefined,
+        search: debouncedPlotSearchQuery || undefined,
       }),
-    enabled: Boolean(plotFilterMouza || plotSearchQuery.trim().length >= 1),
+    enabled: isSearchActive,
     staleTime: 60 * 1000,
   });
 
@@ -222,6 +235,7 @@ export function Wizard({
     mouza_lgd: "",
     village_lgd: "",
     village_name: "",
+    ps_lgd: "",
     ps_name: "",
     pincode: "",
     caste_certificate_doc_id: "",
@@ -320,6 +334,7 @@ export function Wizard({
     const q0Decl = decls.find((d: any) => d.q_no === 0);
     const initialVillageName = initialClaim.village_name || q0Decl?.village_name || initialClaim.village_lgd || "";
     const initialPsName = initialClaim.ps_name || q0Decl?.ps_name || initialClaim.police_station || "";
+    const initialPsLgd = initialClaim.ps_lgd || q0Decl?.ps_lgd || "";
     const initialCasteDocId = initialClaim.caste_certificate_doc_id || q0Decl?.caste_certificate_doc_id || "";
 
     setForm((prev) => ({
@@ -340,6 +355,7 @@ export function Wizard({
       epicNo: initialClaim.epic_no || "",
       village_lgd: initialVillageName,
       village_name: initialVillageName,
+      ps_lgd: initialPsLgd,
       ps_name: initialPsName,
       caste_certificate_doc_id: initialCasteDocId,
       occupation: initialClaim.occupation || "",
@@ -521,6 +537,7 @@ export function Wizard({
   >({});
   const [selectedUploadDocType, setSelectedUploadDocType] =
     React.useState<string>("");
+  const [isFileUploading, setIsFileUploading] = React.useState<boolean>(false);
 
   const isNonGeneralCaste = React.useMemo(() => {
     const caste = (form.caste_category || "").trim().toUpperCase();
@@ -621,6 +638,8 @@ export function Wizard({
       district_lgd: profile.district_lgd || prev.district_lgd,
       block_lgd: profile.block_lgd || prev.block_lgd,
       village_lgd: profile.village_lgd || prev.village_lgd,
+      ps_lgd: profile.ps_lgd || prev.ps_lgd,
+      ps_name: profile.ps_name || profile.police_station || prev.ps_name,
       pincode: profile.pincode || prev.pincode,
       religion: profile.religion || prev.religion,
       caste_category: profile.caste_category || prev.caste_category,
@@ -839,8 +858,8 @@ export function Wizard({
       toast.error("Block (Master) is required in Address.");
       return false;
     }
-    if (!form.ps_name?.trim()) {
-      toast.error("Police Station (PS Name) is required in Address.");
+    if (!form.ps_name?.trim() && !form.ps_lgd?.trim()) {
+      toast.error("Police Station (PS) is required in Address.");
       return false;
     }
     if (!(form.village_name || form.village_lgd)?.trim()) {
@@ -884,6 +903,11 @@ export function Wizard({
   };
 
   const onStepChange = (next: number) => {
+    if (isFileUploading) {
+      toast.error("File upload in progress. Please wait for the upload to complete.");
+      return;
+    }
+
     if (step === 0 && next > 0) {
       if (!validateStep0()) {
         return;
@@ -992,7 +1016,8 @@ export function Wizard({
         epicNo: form.epicNo || form.epic_no || (authType === "epic" ? identifier : undefined),
         village_lgd: form.village_lgd || undefined,
         village_name: (form.village_name || form.village_lgd)?.trim() || undefined,
-        ps_name: form.ps_name?.trim() || undefined,
+        ps_lgd: form.ps_lgd?.trim() || undefined,
+        ps_name: (form.ps_name || form.ps_lgd)?.trim() || undefined,
         state_name: form.state_name?.trim() || undefined,
         district_name: form.district_name?.trim() || undefined,
         block_name: form.block_name?.trim() || undefined,
@@ -1155,15 +1180,15 @@ export function Wizard({
     });
 
   const availablePlots = React.useMemo(() => {
-    if (plotFilterMouza || plotSearchQuery.trim()) {
+    if (isSearchActive) {
       return fetchedPlots;
     }
-    return plots && plots.length > 0 ? plots : [];
-  }, [plotFilterMouza, plotSearchQuery, fetchedPlots, plots]);
+    return plots && plots.length > 0 && isSearchActive ? plots : [];
+  }, [isSearchActive, fetchedPlots, plots]);
 
   const filteredPlots = React.useMemo(() => {
-    if (!plotFilterMouza && !plotSearchQuery.trim()) return [];
-    const q = plotSearchQuery.trim().toLowerCase();
+    if (!isSearchActive) return [];
+    const q = debouncedPlotSearchQuery.trim().toLowerCase();
     const cleanQ = q.replace(/[^0-9a-zA-Z]/g, "");
     return availablePlots.filter((p) => {
       if (
@@ -1190,7 +1215,7 @@ export function Wizard({
       }
       return true;
     });
-  }, [availablePlots, plotFilterMouza, plotFilterNotification, plotSearchQuery]);
+  }, [availablePlots, isSearchActive, plotFilterNotification, debouncedPlotSearchQuery]);
 
   return (
     <div className="space-y-4">
@@ -1788,6 +1813,8 @@ export function Wizard({
                             village_lgd: "",
                             village_name: "",
                             mouza_lgd: "",
+                            ps_lgd: "",
+                            ps_name: "",
                           }));
                         }}
                         placeholder="— Select State —"
@@ -1826,6 +1853,8 @@ export function Wizard({
                             village_lgd: "",
                             village_name: "",
                             mouza_lgd: "",
+                            ps_lgd: "",
+                            ps_name: "",
                           }));
                         }}
                         placeholder="— Select District —"
@@ -1881,27 +1910,35 @@ export function Wizard({
                     </Field>
 
                     <Field label={t("wizard.ps_name", "Police Station (PS)")} required>
-                      <Input
-                        value={form.ps_name}
-                        onBlur={() => markTouched("ps_name")}
-                        onChange={(e) => {
-                          const val = e.target.value;
+                      <PoliceStationSelect
+                        districtLgd={form.district_lgd}
+                        stateLgd={form.state_lgd}
+                        value={form.ps_lgd || form.ps_name}
+                        disabled={!form.district_lgd}
+                        onChange={(val, opt) => {
+                          const v = Array.isArray(val)
+                            ? val[0] || ""
+                            : val || "";
+                          const optObj = Array.isArray(opt) ? opt[0] : opt;
+                          const psName = optObj?.data?.ps_en || optObj?.label || v;
                           markTouched("ps_name");
-                          setForm((prev) => ({ ...prev, ps_name: val }));
+                          setForm((prev) => ({
+                            ...prev,
+                            ps_lgd: v,
+                            ps_name: psName,
+                          }));
                         }}
-                        placeholder="e.g. Jamuria PS / Raniganj PS"
-                        className={cn(
-                          "h-9 text-xs w-full",
-                          touched.ps_name &&
-                            !form.ps_name.trim() &&
-                            "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
-                        )}
+                        placeholder={
+                          !form.district_lgd
+                            ? "— Select District First —"
+                            : "— Select Police Station —"
+                        }
                       />
                       <div className="h-4 mt-0.5">
                         <p
                           className={cn(
                             "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
-                            touched.ps_name && !form.ps_name.trim()
+                            touched.ps_name && !form.ps_name.trim() && !form.ps_lgd.trim()
                               ? "visible"
                               : "invisible"
                           )}
@@ -2166,10 +2203,10 @@ export function Wizard({
                       onChange={(e) => setPlotSearchQuery(e.target.value)}
                       placeholder={
                         isFetchingPlots
-                          ? "Loading plots..."
+                          ? "Searching approved plots..."
                           : plotFilterMouza
-                          ? "Type plot # or khatian #..."
-                          : "Type plot # (e.g. 201), khatian #..."
+                          ? "Enter plot # (e.g. 201 or 105/2)..."
+                          : "Select Mouza first or enter plot #..."
                       }
                       className="h-9 w-full rounded-md border px-3 text-xs font-mono font-medium focus:bg-background border-emerald-600 bg-emerald-50/50 text-emerald-900 placeholder:text-muted-foreground/60 placeholder:font-sans"
                     />
@@ -2181,7 +2218,10 @@ export function Wizard({
                     {!isFetchingPlots && plotSearchQuery && (
                       <button
                         type="button"
-                        onClick={() => setPlotSearchQuery("")}
+                        onClick={() => {
+                          setPlotSearchQuery("");
+                          setDebouncedPlotSearchQuery("");
+                        }}
                         className="absolute right-2 top-2.5 text-xs text-muted-foreground hover:text-foreground font-bold"
                         title="Clear search input"
                       >
@@ -2189,11 +2229,11 @@ export function Wizard({
                       </button>
                     )}
 
-                    {!isFetchingPlots && (plotSearchQuery.trim().length > 0 || (plotFilterMouza && filteredPlots.length > 0)) && (
+                    {!isFetchingPlots && isSearchActive && (
                       <div className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-md border border-emerald-600 bg-popover p-1.5 shadow-lg divide-y divide-border">
                         {filteredPlots.length === 0 ? (
                           <div className="p-2.5 text-center text-xs text-muted-foreground italic">
-                            No matching approved plot found for &quot;{plotSearchQuery}&quot;
+                            No matching approved plot found for &quot;{debouncedPlotSearchQuery}&quot;
                           </div>
                         ) : (
                           filteredPlots.map((p) => {
@@ -2236,6 +2276,7 @@ export function Wizard({
                                       onClick={() => {
                                         handleSelectPlotFromSearch(p);
                                         setPlotSearchQuery("");
+                                        setDebouncedPlotSearchQuery("");
                                       }}
                                       className="h-6 px-2 text-[10px] bg-emerald-600 hover:bg-emerald-700 font-semibold cursor-pointer"
                                     >
@@ -2259,6 +2300,7 @@ export function Wizard({
                                         onClick={() => {
                                           handleSelectPlotFromSearch(p, sl);
                                           setPlotSearchQuery("");
+                                          setDebouncedPlotSearchQuery("");
                                         }}
                                         className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 text-[10px] hover:bg-emerald-200 transition-colors cursor-pointer"
                                         title={`Add plot with registered share: Kh ${sl.khatian_no} (${sl.share_acres} ac)`}
@@ -2275,6 +2317,11 @@ export function Wizard({
                           })
                         )}
                       </div>
+                    )}
+                    {plotFilterMouza && !isSearchActive && (
+                      <p className="text-[11px] text-muted-foreground mt-1">
+                        {t("wizard.type_plot_hint", "Enter plot number above (e.g. 201 or 105/2) to search approved plots.")}
+                      </p>
                     )}
                   </div>
                 </Field>
@@ -2757,89 +2804,34 @@ export function Wizard({
                 </div>
 
                 {selectedUploadDocType ? (
-                  <div className="group relative overflow-hidden rounded-xl border-2 border-dashed border-emerald-400/80 dark:border-emerald-700/60 bg-gradient-to-r from-emerald-50/80 via-teal-50/40 to-background p-3 sm:p-3.5 shadow-2xs hover:shadow-md transition-all duration-200">
+                  <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
                     {(() => {
                       const activeType = DOC_TYPES.find(
                         (d) => d.key === selectedUploadDocType
                       );
                       if (!activeType) return null;
                       return (
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-                              <UploadCloud className="h-4 w-4" />
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                                  {activeType.label}
-                                </span>
-                                {activeType.isMandatory ? (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-[10px] border-rose-300 bg-rose-50 text-rose-700 font-mono py-0 h-4"
-                                  >
-                                    Mandatory
-                                  </Badge>
-                                ) : (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-[10px] border-slate-300 text-slate-600 font-mono py-0 h-4"
-                                  >
-                                    Optional
-                                  </Badge>
-                                )}
-                              </div>
-                              <p className="text-[11px] text-muted-foreground mt-0.5">
-                                PDF, JPG, PNG, DOCX (Self-Attested Max 10MB)
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="shrink-0 w-full sm:w-auto">
-                            {(uploadedDocs[activeType.key]?.length ?? 0) > 0 ? (
-                              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
-                                <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/80 px-3 py-1.5 rounded-md border border-emerald-300 dark:border-emerald-800 flex items-center gap-1.5 shadow-2xs">
-                                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                                  1 File Uploaded
-                                </span>
-                                <span className="text-[10px] text-muted-foreground italic">
-                                  (Delete in table below to re-upload)
-                                </span>
-                              </div>
-                            ) : (
-                              <DocumentUploader
-                                checklist_item_key={activeType.key}
-                                label=""
-                                mode="single"
-                                documents={uploadedDocs[activeType.key] ?? []}
-                                onChange={(docs) => {
-                                  const newDocs = Array.isArray(docs)
-                                    ? docs
-                                    : [docs];
-                                  setUploadedDocs((prev) => ({
-                                    ...prev,
-                                    [activeType.key]: [
-                                      newDocs[newDocs.length - 1],
-                                    ],
-                                  }));
-                                  toast.success(
-                                    `${activeType.label} uploaded successfully`
-                                  );
-                                }}
-                                onRemove={(doc) =>
-                                  setUploadedDocs((prev) => ({
-                                    ...prev,
-                                    [activeType.key]: (
-                                      prev[activeType.key] ?? []
-                                    ).filter(
-                                      (d) => d.file_name !== doc.file_name
-                                    ),
-                                  }))
-                                }
-                              />
-                            )}
-                          </div>
+                        <div className="space-y-3">
+                          <CitizenFileUploader
+                            checklist_item_key={activeType.key}
+                            label={activeType.label}
+                            required={activeType.isMandatory}
+                            description="Self-Attested official document (PDF, JPG, PNG, DOCX max 10MB)"
+                            documents={uploadedDocs[activeType.key] ?? []}
+                            onUploadingChange={setIsFileUploading}
+                            onChange={(doc) => {
+                              setUploadedDocs((prev) => ({
+                                ...prev,
+                                [activeType.key]: [doc],
+                              }));
+                            }}
+                            onRemove={() => {
+                              setUploadedDocs((prev) => ({
+                                ...prev,
+                                [activeType.key]: [],
+                              }));
+                            }}
+                          />
                         </div>
                       );
                     })()}
@@ -2847,7 +2839,7 @@ export function Wizard({
                 ) : (
                   <div className="p-3 text-center text-xs italic text-muted-foreground bg-muted/20 rounded-lg border border-dashed">
                     Select a document category from the dropdown menu above to
-                    activate file browser.
+                    activate file uploader.
                   </div>
                 )}
               </div>
@@ -3300,40 +3292,30 @@ export function Wizard({
                             }}
                             className="cursor-pointer"
                           >
-                            <DocumentUploader
+                            <CitizenFileUploader
                               checklist_item_key="DISPUTE_LEGAL_DOC"
                               label="Upload Legal Document / NOC / Affidavit / Latest Case Status / Court Order (Verdict)"
-                              mode="single"
                               disabled={true}
                               documents={[]}
                               onChange={() => {}}
                             />
                           </div>
                         ) : (
-                          <DocumentUploader
+                          <CitizenFileUploader
                             checklist_item_key="DISPUTE_LEGAL_DOC"
                             label={`Upload ${form.dispute_doc_type} Document (Legal Document / NOC / Affidavit / Latest Case Status / Court Order)`}
-                            mode="single"
+                            required={true}
                             documents={uploadedDocs.DISPUTE_LEGAL_DOC ?? []}
-                            onChange={(docs) => {
-                              const newDocs = Array.isArray(docs)
-                                ? docs
-                                : [docs];
-                              const lastDoc = newDocs[newDocs.length - 1];
-                              if (lastDoc) {
-                                setUploadedDocs((prev) => ({
-                                  ...prev,
-                                  DISPUTE_LEGAL_DOC: [lastDoc],
-                                }));
-                                setForm((prev) => ({
-                                  ...prev,
-                                  dispute_doc_id:
-                                    lastDoc.id || lastDoc.file_name,
-                                }));
-                                toast.success(
-                                  "Supporting clearance document uploaded successfully"
-                                );
-                              }
+                            onUploadingChange={setIsFileUploading}
+                            onChange={(doc) => {
+                              setUploadedDocs((prev) => ({
+                                ...prev,
+                                DISPUTE_LEGAL_DOC: [doc],
+                              }));
+                              setForm((prev) => ({
+                                ...prev,
+                                dispute_doc_id: doc.id || doc.file_name,
+                              }));
                             }}
                             onRemove={() => {
                               setUploadedDocs((prev) => {
@@ -3568,9 +3550,12 @@ export function Wizard({
                   }
                   onStepChange(4);
                 }}
-                disabled={DOC_TYPES.some(
-                  (d) => d.isMandatory && (uploadedDocs[d.key]?.length ?? 0) === 0
-                )}
+                disabled={
+                  isFileUploading ||
+                  DOC_TYPES.some(
+                    (d) => d.isMandatory && (uploadedDocs[d.key]?.length ?? 0) === 0
+                  )
+                }
                 className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
               >
                 {t("wizard.btn_next", "Next: Review & Statutory Certification →")}
@@ -3694,7 +3679,7 @@ export function Wizard({
                       Police Station (PS)
                     </span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {form.ps_name || "N/A"}
+                      {form.ps_name || (form.ps_lgd ? `PS LGD: ${form.ps_lgd}` : "N/A")}
                     </span>
                   </div>
                   <div>
@@ -4171,8 +4156,8 @@ export function Wizard({
                   className="mt-1 h-4 w-4 rounded border-border text-emerald-600 accent-emerald-600"
                 />
                 <span className="text-xs text-slate-800 leading-relaxed font-medium">
-                  <strong>{t("wizard.cert_title", "Statutory Certification")}:</strong>{" "}
-                  {t("wizard.cert_text", "I certify to the best of my knowledge and belief that the particulars mentioned above by me are genuine & authentic. Moreover, if any of the particulars is found incorrect or suppressed at any time, my nominee, if appointed, may be dismissed as per your company's norms and regulation.")}
+                  <strong>{t("wizard.cert_title")}:</strong>{" "}
+                  {t("wizard.cert_text")}
                 </span>
               </label>
             </div>

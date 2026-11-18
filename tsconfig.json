@@ -42,6 +42,7 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
+    ".next/standalone",
     "node_modules",
     ".kilo",
     "src/lib/generated",

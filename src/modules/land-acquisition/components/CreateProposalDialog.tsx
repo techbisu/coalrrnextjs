@@ -21,6 +21,35 @@ import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { useRouter } from 'next/navigation'
 import { ProjectSelect } from '@/shared/components/coalrr/selects'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+import { Switch } from '@/shared/components/ui/switch'
+
+/** Special Land Flag Toggle Component for CreateProposalDialog */
+function SpecialLandFlagInput({
+  label,
+  value,
+  onChange,
+  helpText,
+}: {
+  label: string
+  value: boolean
+  onChange: (val: boolean) => void
+  helpText: string
+}) {
+  const t = useAppTranslation('land_acquisition')
+  return (
+    <label className="flex flex-col gap-1.5 rounded border p-2 text-xs cursor-pointer hover:bg-muted/50 transition">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium text-foreground">{label}</span>
+        <Switch
+          checked={value}
+          onCheckedChange={onChange}
+          aria-label={label}
+        />
+      </div>
+      <p className="text-[10px] text-muted-foreground">{helpText}</p>
+    </label>
+  )
+}
 
 interface ProjectListItem {
   id: string
@@ -53,7 +82,7 @@ export function CreateProposalDialog({
   const t = useAppTranslation('land_acquisition')
   const [step, setStep] = React.useState<number>(1)
 
-  const { data: projects, isLoading: projectsLoading } = useQuery({
+  const { data: projects = [], isLoading: projectsLoading } = useQuery({
     queryKey: ['projects'],
     queryFn: fetchProjects,
     enabled: open,
@@ -65,20 +94,26 @@ export function CreateProposalDialog({
   )
 
   const [form, setForm] = React.useState({
-    project_id: '',
-    acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE as number | '',
-    proposal_type: 'STANDARD_LAP' as 'STANDARD_LAP' | 'DRAFT_PR_CHECKLIST_1_4',
-    proposal_no: '',
-    description: '',
-    mine_cd: '',
-    notification_date: format(new Date(), 'yyyy-MM-dd'),
-    rate_tenancy_land_with_emp: 0,
-    rate_tenancy_land_no_emp: 0,
-    rate_govt_land: 0,
-    rate_forest_land: 0,
-    employment_proposed_count: 0,
-    employment_system: 'PACKAGE_DEAL',
-  })
+      project_id: '',
+      acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE as number | '',
+      proposal_type: 'STANDARD_LAP' as 'STANDARD_LAP' | 'DRAFT_PR_CHECKLIST_1_4',
+      proposal_no: '',
+      description: '',
+      mine_cd: '',
+      notification_date: format(new Date(), 'yyyy-MM-dd'),
+      rate_tenancy_land_with_emp: 0,
+      rate_tenancy_land_no_emp: 0,
+      rate_govt_land: 0,
+      rate_forest_land: 0,
+      employment_proposed_count: 0,
+      employment_system: 'PACKAGE_DEAL',
+      adjacent_collieries: [] as string[],
+      has_debottar_land: false,
+      has_tribal_land: false,
+      has_forest_land: false,
+      has_disputed_land: false,
+      has_formal_negotiation: false,
+    })
 
   React.useEffect(() => {
     if (open) {
@@ -139,48 +174,53 @@ export function CreateProposalDialog({
       const selectedProject = lockedProjects.find(p => p.id === form.project_id)
       
       const r = await fetch('/api/proposals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          proposal_no: form.proposal_no || proposalConfig.fallbackProposalNoPrefix + Date.now(),
-          proposal_dt: form.notification_date || new Date().toISOString(),
-          mine_cd: form.mine_cd || selectedProject?.mine_cds?.[0] || selectedProject?.mine_cd || selectedProject?.area_cd || proposalConfig.fallbackMineCode,
-          area_cd: selectedProject?.area_cd || proposalConfig.fallbackAreaCode,
-          proj_cd: form.project_id,
-          acq_mode_id: form.proposal_type === 'DRAFT_PR_CHECKLIST_1_4' 
-            ? ACQ_MODE_ID.DIRECT_PURCHASE 
-            : Number(form.acq_mode_id),
-          proposal_type: form.proposal_type,
-          purpose_justification: form.description,
-          rate_tenancy_land_with_emp: Number(form.rate_tenancy_land_with_emp),
-          rate_tenancy_land_no_emp: Number(form.rate_tenancy_land_no_emp),
-          rate_govt_land: Number(form.rate_govt_land),
-          rate_forest_land: Number(form.rate_forest_land),
-          employment_proposed_count: Number(form.employment_proposed_count),
-          employment_system: form.employment_system,
-          has_debottar_land: false,
-          has_tribal_land: false,
-          has_formal_negotiation: false,
-        }),
-      })
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                proposal_no: form.proposal_no || proposalConfig.fallbackProposalNoPrefix + Date.now(),
+                proposal_dt: form.notification_date || new Date().toISOString(),
+                mine_cd: form.mine_cd || selectedProject?.mine_cds?.[0] || selectedProject?.mine_cd || selectedProject?.area_cd || proposalConfig.fallbackMineCode,
+                area_cd: selectedProject?.area_cd || proposalConfig.fallbackAreaCode,
+                proj_cd: form.project_id,
+                acq_mode_id: form.proposal_type === 'DRAFT_PR_CHECKLIST_1_4'
+                  ? ACQ_MODE_ID.DIRECT_PURCHASE
+                  : Number(form.acq_mode_id),
+                proposal_type: form.proposal_type,
+                purpose_justification: form.description,
+                rate_tenancy_land_with_emp: Number(form.rate_tenancy_land_with_emp),
+                rate_tenancy_land_no_emp: Number(form.rate_tenancy_land_no_emp),
+                rate_govt_land: Number(form.rate_govt_land),
+                rate_forest_land: Number(form.rate_forest_land),
+                employment_proposed_count: Number(form.employment_proposed_count),
+                employment_system: form.employment_system,
+                adjacent_collieries: form.adjacent_collieries,
+                has_debottar_land: form.has_debottar_land,
+                has_tribal_land: form.has_tribal_land,
+                has_forest_land: form.has_forest_land,
+                has_disputed_land: form.has_disputed_land,
+                has_formal_negotiation: form.has_formal_negotiation,
+              }),
+            })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error ?? 'Failed to create proposal')
       return { id: data.proposalId, schedule_code: `PROP-${Date.now()}`, message: 'Proposal created successfully.' }
     },
     onSuccess: (data) => {
-      toast.success(t('proposal_created_title'), {
-        description: data.message ?? t('proposal_created_desc'),
-      })
-      setStep(1)
-      setForm({
-        project_id: '', acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE, proposal_type: 'STANDARD_LAP', proposal_no: '', description: '',
-        mine_cd: '', notification_date: format(new Date(), 'yyyy-MM-dd'),
-        rate_tenancy_land_with_emp: 0, rate_tenancy_land_no_emp: 0, rate_govt_land: 0, rate_forest_land: 0,
-        employment_proposed_count: 0, employment_system: 'PACKAGE_DEAL',
-      })
-      onOpenChange(false)
-      router.refresh()
-    },
+          toast.success(t('proposal_created_title'), {
+            description: data.message ?? t('proposal_created_desc'),
+          })
+          setStep(1)
+          setForm({
+            project_id: '', acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE, proposal_type: 'STANDARD_LAP', proposal_no: '', description: '',
+            mine_cd: '', notification_date: format(new Date(), 'yyyy-MM-dd'),
+            rate_tenancy_land_with_emp: 0, rate_tenancy_land_no_emp: 0, rate_govt_land: 0, rate_forest_land: 0,
+            employment_proposed_count: 0, employment_system: 'PACKAGE_DEAL',
+            adjacent_collieries: [],
+            has_debottar_land: false, has_tribal_land: false, has_forest_land: false, has_disputed_land: false, has_formal_negotiation: false,
+          })
+          onOpenChange(false)
+          router.refresh()
+        },
     onError: (e: Error) => toast.error(e.message || t('proposal_create_error')),
   })
 
@@ -307,38 +347,108 @@ export function CreateProposalDialog({
                 <div className="space-y-1">
                   <Label className="text-xs font-medium text-muted-foreground">Proposal Reference No.</Label>
                   <Input
-                    value={form.proposal_no || ''}
-                    onChange={(e) => setForm({ ...form, proposal_no: e.target.value })}
-                    placeholder="e.g. PROP/2026/001"
-                  />
-                  <div className="min-h-[1.25rem] text-xs text-destructive">
-                    {!form.proposal_no && 'Proposal reference number is required'}
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium text-muted-foreground">Notification / Proposal Date</Label>
-                  <DatePicker
-                    value={form.notification_date ? new Date(form.notification_date) : new Date()}
-                    onChange={(date) => setForm({ ...form, notification_date: date ? format(date, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd') })}
-                  />
-                  <div className="min-h-[1.25rem]"></div>
-                </div>
-              </div>
-            </div>
-          )}
+                                      value={form.proposal_no || ''}
+                                      onChange={(e) => setForm({ ...form, proposal_no: e.target.value })}
+                                      placeholder="e.g. PROP/2026/001"
+                                    />
+                                    <div className="min-h-[1.25rem] text-xs text-destructive">
+                                      {!form.proposal_no && 'Proposal reference number is required'}
+                                    </div>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <Label className="text-xs font-medium text-muted-foreground">Notification / Proposal Date</Label>
+                                    <DatePicker
+                                      value={form.notification_date ? new Date(form.notification_date) : new Date()}
+                                      onChange={(date) => setForm({ ...form, notification_date: date ? format(date, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd') })}
+                                    />
+                                    <div className="min-h-[1.25rem]"></div>
+                                  </div>
+                                </div>
+
+                                {/* Adjacent Collieries Selector (Step 1) */}
+                                <div className="space-y-1">
+                                  <Label className="text-xs font-medium text-muted-foreground">Adjacent Collieries (Multi-select)</Label>
+                                  <div className="flex flex-wrap gap-2">
+                                    {(projects ?? [])
+                                      .filter(p => p.id !== form.project_id)
+                                      .map(p => (
+                                        <label key={p.id} className="inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs cursor-pointer hover:bg-muted/50 transition">
+                                          <input
+                                            type="checkbox"
+                                            checked={form.adjacent_collieries.includes(p.id)}
+                                            onChange={(e) => setForm({
+                                              ...form,
+                                              adjacent_collieries: e.target.checked
+                                                ? [...form.adjacent_collieries, p.id]
+                                                : form.adjacent_collieries.filter(id => id !== p.id)
+                                            })}
+                                            className="h-3 w-3 rounded border-border text-brand focus:ring-brand"
+                                          />
+                                          <span>{p.name} ({p.mine_cd})</span>
+                                        </label>
+                                      ))}
+                                    {(projects ?? []).filter(p => p.id !== form.project_id).length === 0 && (
+                                      <span className="text-xs text-muted-foreground">No other projects available</span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
 
           {/* STEP 2: Per-Acre Compensation Rates & Justification */}
           {step === 2 && (
             <div className="grid gap-4">
               <Alert className="bg-warning-soft/50 border-warning">
-                <AlertCircle className="h-4 w-4 text-warning" />
-                <AlertTitle className="text-xs font-semibold text-warning-soft-foreground">Techno-Economic Parameters (Form-XXII)</AlertTitle>
-                <AlertDescription className="text-xs text-warning">
-                  Enter proposed per-acre compensation rates for land valuation estimates. Exceptional case flags (Debottar, Tribal) are configured inside the proposal workspace later if applicable.
-                </AlertDescription>
-              </Alert>
+                              <AlertCircle className="h-4 w-4 text-warning" />
+                              <AlertTitle className="text-xs font-semibold text-warning-soft-foreground">Techno-Economic Parameters (Form-XXII)</AlertTitle>
+                              <AlertDescription className="text-xs text-warning">
+                                Enter proposed per-acre compensation rates for land valuation estimates. Special land flags configured here affect Form-XXII deviation approval.
+                              </AlertDescription>
+                            </Alert>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+                            {/* Special Land Classification Flags */}
+                            <div className="space-y-1">
+                              <Label className="text-xs font-medium text-muted-foreground">Special Land Classification Flags</Label>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                                <SpecialLandFlagInput
+                                  label="Debottar Land"
+                                  key="has_debottar_land"
+                                  value={form.has_debottar_land}
+                                  onChange={(val) => setForm({ ...form, has_debottar_land: val })}
+                                  helpText="Land dedicated to religious/charitable purposes"
+                                />
+                                <SpecialLandFlagInput
+                                  label="Tribal Land"
+                                  key="has_tribal_land"
+                                  value={form.has_tribal_land}
+                                  onChange={(val) => setForm({ ...form, has_tribal_land: val })}
+                                  helpText="Land under tribal protection (Scheduled Areas)"
+                                />
+                                <SpecialLandFlagInput
+                                  label="Forest Land"
+                                  key="has_forest_land"
+                                  value={form.has_forest_land}
+                                  onChange={(val) => setForm({ ...form, has_forest_land: val })}
+                                  helpText="Forest land requiring forest clearance (NPV/CA)"
+                                />
+                                <SpecialLandFlagInput
+                                  label="Disputed Land"
+                                  key="has_disputed_land"
+                                  value={form.has_disputed_land}
+                                  onChange={(val) => setForm({ ...form, has_disputed_land: val })}
+                                  helpText="Land under litigation or boundary dispute"
+                                />
+                                <SpecialLandFlagInput
+                                  label="Formal Negotiation"
+                                  key="has_formal_negotiation"
+                                  value={form.has_formal_negotiation}
+                                  onChange={(val) => setForm({ ...form, has_formal_negotiation: val })}
+                                  helpText="Formal negotiation with landowners initiated"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-xs font-medium text-muted-foreground">Rate of Tenancy Land/Acre (with Employment) [₹]</Label>
                   <Input

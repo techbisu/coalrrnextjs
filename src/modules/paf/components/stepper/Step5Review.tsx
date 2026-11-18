@@ -127,7 +127,7 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
             className="text-xs gap-1.5"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? 'Copied' : 'Copy ID'}
+            {copied ? t('actions.copied', { defaultMessage: 'Copied' }) : t('actions.copy_id', { defaultMessage: 'Copy ID' })}
           </Button>
           <Badge variant="outline" className="font-medium bg-background">
             {summaryData.census_state || 'INTAKE'}
@@ -161,9 +161,9 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
               <dt className="text-muted-foreground">{t('fields.pan_card_document', { defaultMessage: 'PAN Card Attached' })}</dt>
               <dd className="font-medium">
                 {summaryData.socioeconomic?.pan_card_file_id || summaryData.verification_file_id ? (
-                  <span className="text-success font-semibold">✓ Attached</span>
+                  <span className="text-success font-semibold">{t('status.attached_tick', { defaultMessage: '✓ Attached' })}</span>
                 ) : (
-                  <span className="text-muted-foreground">Not Attached</span>
+                  <span className="text-muted-foreground">{t('status.not_attached', { defaultMessage: 'Not Attached' })}</span>
                 )}
               </dd>
             </div>
@@ -202,9 +202,9 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
               <dt className="text-muted-foreground">{t('fields.land_elsewhere', { defaultMessage: 'Land Elsewhere' })}</dt>
               <dd className="font-medium">
                 {summaryData.socioeconomic?.land_elsewhere || summaryData.land_elsewhere ? (
-                  <span>Yes {summaryData.socioeconomic?.land_elsewhere_details ? `(${summaryData.socioeconomic.land_elsewhere_details})` : ''}</span>
+                  <span>{t('common.yes', { defaultMessage: 'Yes' })} {summaryData.socioeconomic?.land_elsewhere_details ? `(${summaryData.socioeconomic.land_elsewhere_details})` : ''}</span>
                 ) : (
-                  'No'
+                  t('common.no', { defaultMessage: 'No' })
                 )}
               </dd>
             </div>
@@ -440,10 +440,10 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                 className="text-xs gap-1.5"
               >
                 {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? 'Copied' : 'Copy ID'}
+                {copied ? t('actions.copied', { defaultMessage: 'Copied' }) : t('actions.copy_id', { defaultMessage: 'Copy ID' })}
               </Button>
               <Badge variant="outline" className="text-xs font-semibold">
-                SUBMITTED
+                {t('states.submitted', { defaultMessage: 'SUBMITTED' })}
               </Badge>
             </div>
           </div>

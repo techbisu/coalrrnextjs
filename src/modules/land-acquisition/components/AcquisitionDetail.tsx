@@ -292,7 +292,6 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
         initialState={currentState}
         breadcrumbs={[
           { label: t('detail.crumb_acquisition', 'Land Acquisition'), href: '/proposals' },
-          { label: schedule.schedule_code },
         ]}
         badges={
           <Badge variant="outline" className={`font-mono text-xs font-semibold ${modeColor}`}>

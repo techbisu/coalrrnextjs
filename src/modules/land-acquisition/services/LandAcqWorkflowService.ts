@@ -10,11 +10,19 @@ import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode } from '@/core/config/module-codes.config'
 import { workflowSpineEngine, getAvailableRoutesUseCase } from '@/infrastructure/di/modules/workflow.di'
+import { EventBus } from '@/core/notifications/EventBus'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
 export const RUN_COMPLETION_TERMINAL_STATES = new Set(['Published', 'Rejected', 'Cancelled'])
 export const LAND_SCHEDULE_GATE_TERMINAL_STATES = new Set(['AdministrativeApproval'])
 
 export class LandAcqWorkflowService {
+  private txManager: PrismaTransactionManager
+
+  constructor() {
+    this.txManager = new PrismaTransactionManager()
+  }
+
   /**
    * Called immediately after a new acq_proposal is created.
    * Creates the process row in public.process via WorkflowSpineEngine.
@@ -43,6 +51,15 @@ export class LandAcqWorkflowService {
         return Fail(procRes.error as string)
       }
 
+      // Publish domain event for proposal creation
+      await EventBus.publish({
+        event_name: 'PROPOSAL_CREATED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: proposalId,
+        user_id: String(createdByUserId),
+        data: { proposalId, acqModeId, canonicalMachine },
+      })
+
       return Ok({
         instanceId: procRes.value.id,
         phase: procRes.value.state,
@@ -55,42 +72,102 @@ export class LandAcqWorkflowService {
   }
 
   /**
-   * Domain event hooks (auto-completed/evaluated by guards in the new spine).
+   * Domain event hooks - publish events for downstream consumers.
    */
-  async onPlotAdded(_proposalId: string, _actorUserId: number): Promise<Result<void>> {
-    return Ok(undefined)
+  async onPlotAdded(proposalId: string, actorUserId: number): Promise<Result<void>> {
+    try {
+      await EventBus.publish({
+        event_name: 'PLOT_ADDED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: proposalId,
+        user_id: String(actorUserId),
+        data: { proposalId, actorUserId },
+      })
+      return Ok(undefined)
+    } catch (e: any) {
+      console.error('[LandAcqWorkflowService] onPlotAdded error:', e)
+      return Fail(e.message ?? 'Failed to publish PLOT_ADDED event')
+    }
   }
 
   async onChecklistSatisfied(
-    _proposalId: string,
-    _stageCode: string,
-    _actorUserId: number
+    proposalId: string,
+    stageCode: string,
+    actorUserId: number
   ): Promise<Result<void>> {
-    return Ok(undefined)
+    try {
+      await EventBus.publish({
+        event_name: 'CHECKLIST_SATISFIED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: proposalId,
+        user_id: String(actorUserId),
+        data: { proposalId, stageCode, actorUserId },
+      })
+      return Ok(undefined)
+    } catch (e: any) {
+      console.error('[LandAcqWorkflowService] onChecklistSatisfied error:', e)
+      return Fail(e.message ?? 'Failed to publish CHECKLIST_SATISFIED event')
+    }
   }
 
   async onAdjacentMinesSelected(
-    _proposalId: string,
-    _actorUserId: number | string,
+    proposalId: string,
+    actorUserId: number | string,
     _options?: { user?: any; isPrivileged?: boolean }
   ): Promise<Result<void>> {
-    return Ok(undefined)
+    try {
+      await EventBus.publish({
+        event_name: 'ADJACENT_MINES_SELECTED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: proposalId,
+        user_id: String(actorUserId),
+        data: { proposalId, actorUserId },
+      })
+      return Ok(undefined)
+    } catch (e: any) {
+      console.error('[LandAcqWorkflowService] onAdjacentMinesSelected error:', e)
+      return Fail(e.message ?? 'Failed to publish ADJACENT_MINES_SELECTED event')
+    }
   }
 
   async onCostCalcSubmitted(
-    _proposalId: string,
-    _actorUserId: number | string,
+    proposalId: string,
+    actorUserId: number | string,
     _options?: { user?: any; isPrivileged?: boolean }
   ): Promise<Result<void>> {
-    return Ok(undefined)
+    try {
+      await EventBus.publish({
+        event_name: 'COST_CALC_SUBMITTED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: proposalId,
+        user_id: String(actorUserId),
+        data: { proposalId, actorUserId },
+      })
+      return Ok(undefined)
+    } catch (e: any) {
+      console.error('[LandAcqWorkflowService] onCostCalcSubmitted error:', e)
+      return Fail(e.message ?? 'Failed to publish COST_CALC_SUBMITTED event')
+    }
   }
 
   async onMilestoneRecorded(
-    _proposalId: string,
-    _milestoneCode: string,
-    _actorUserId: number
+    proposalId: string,
+    milestoneCode: string,
+    actorUserId: number
   ): Promise<Result<void>> {
-    return Ok(undefined)
+    try {
+      await EventBus.publish({
+        event_name: 'MILESTONE_RECORDED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: proposalId,
+        user_id: String(actorUserId),
+        data: { proposalId, milestoneCode, actorUserId },
+      })
+      return Ok(undefined)
+    } catch (e: any) {
+      console.error('[LandAcqWorkflowService] onMilestoneRecorded error:', e)
+      return Fail(e.message ?? 'Failed to publish MILESTONE_RECORDED event')
+    }
   }
 
   /**
@@ -131,6 +208,22 @@ export class LandAcqWorkflowService {
       if (!routeRes.isSuccess) {
         return Fail(routeRes.error as string)
       }
+
+      // Publish domain event for proposal forwarded
+      await EventBus.publish({
+        event_name: 'PROPOSAL_FORWARDED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: proposalId,
+        user_id: String(actorUserId),
+        data: { 
+          proposalId, 
+          fromPhase: proc.state, 
+          toPhase: targetPhase, 
+          actorUserId, 
+          actorRole,
+          justification: safeJustification 
+        },
+      })
 
       return Ok({ newPhase: routeRes.value.toState, tasksSpawned: 0 })
     } catch (e: any) {

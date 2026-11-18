@@ -41,8 +41,11 @@ export interface DocumentUploaderProps {
   documents?: UploadedDoc[]
   onChange?: (docs: UploadedDoc | UploadedDoc[]) => void
   onRemove?: (doc: UploadedDoc) => void
+  onUploadingChange?: (isUploading: boolean) => void
   className?: string
   disabled?: boolean
+  hideExisting?: boolean
+  allowExisting?: boolean
   /** Entity this document belongs to — used to create file_attachment row */
   entity_type?: string
   entity_id?: string
@@ -58,8 +61,11 @@ export function DocumentUploader({
   documents = [],
   onChange,
   onRemove,
+  onUploadingChange,
   className,
   disabled,
+  hideExisting = false,
+  allowExisting = true,
   entity_type,
   entity_id,
   module: moduleProp,
@@ -68,9 +74,16 @@ export function DocumentUploader({
 }: DocumentUploaderProps) {
   const t = useAppTranslation('documentUploader')
   const [open, setOpen] = React.useState(false)
+  const canShowExisting = allowExisting && !hideExisting
   
   // Pending files to be uploaded (New Uploads)
   const [pendingFiles, setPendingFiles] = React.useState<{ file: File; id: string; progress: number; status: 'pending' | 'uploading' | 'success' | 'error'; doc?: UploadedDoc; errorMsg?: string }[]>([])
+
+  const isUploadingAny = pendingFiles.some(p => p.status === 'uploading')
+
+  React.useEffect(() => {
+    onUploadingChange?.(isUploadingAny)
+  }, [isUploadingAny, onUploadingChange])
 
   // Existing files selection state
   const [searchQuery, setSearchQuery] = React.useState('')
@@ -78,45 +91,70 @@ export function DocumentUploader({
   const [isSearching, setIsSearching] = React.useState(false)
   const [selectedExistingIds, setSelectedExistingIds] = React.useState<Set<string>>(new Set())
 
-  // Upload Logic (unchanged mostly)
+  // Upload Logic with real XMLHttpRequest progress
   const uploadFiles = async (filesToUpload: typeof pendingFiles, isSingle: boolean) => {
     let finalDoc: UploadedDoc | undefined = undefined;
 
     for (const item of filesToUpload) {
       if (item.errorMsg) continue;
 
-      setPendingFiles(prev => prev.map(p => p.id === item.id ? { ...p, status: 'uploading', progress: 30 } : p))
+      setPendingFiles(prev => prev.map(p => p.id === item.id ? { ...p, status: 'uploading', progress: 15 } : p))
       
       try {
-        const formData = new FormData()
-        formData.append('file', item.file)
-        formData.append('module', moduleProp || 'documents')
-        if (entity_type) formData.append('entity_type', entity_type)
-        if (entity_id) formData.append('entity_id', entity_id)
-        if (tag) formData.append('tag', tag)
-        if (tags && tags.length > 0) formData.append('tags', JSON.stringify(tags))
-        
-        const res = await fetch('/api/files/upload', {
-          method: 'POST',
-          body: formData,
+        const doc = await new Promise<UploadedDoc>((resolve, reject) => {
+          const xhr = new XMLHttpRequest()
+          xhr.open('POST', '/api/files/upload', true)
+
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) {
+              const pct = Math.min(95, Math.round((e.loaded / e.total) * 95))
+              setPendingFiles(prev => prev.map(p => p.id === item.id ? { ...p, progress: Math.max(p.progress, pct) } : p))
+            }
+          }
+
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                const json = JSON.parse(xhr.responseText)
+                const uploadedDoc: UploadedDoc = {
+                  id: json.file_id || json.id || json.data?.id,
+                  file_name: item.file.name,
+                  file_size_kb: Math.round(item.file.size / 1024),
+                  mime_type: item.file.type,
+                  virus_scan_status: 'clean'
+                }
+                resolve(uploadedDoc)
+              } catch {
+                reject(new Error('Failed to parse upload response'))
+              }
+            } else {
+              try {
+                const errJson = JSON.parse(xhr.responseText)
+                reject(new Error(errJson.error || `Upload failed with status ${xhr.status}`))
+              } catch {
+                reject(new Error(`Upload failed with status ${xhr.status}`))
+              }
+            }
+          }
+
+          xhr.onerror = () => reject(new Error('Network error during file upload'))
+
+          const formData = new FormData()
+          formData.append('file', item.file)
+          formData.append('module', moduleProp || 'documents')
+          if (entity_type) formData.append('entity_type', entity_type)
+          if (entity_id) formData.append('entity_id', entity_id)
+          if (tag) formData.append('tag', tag)
+          if (tags && tags.length > 0) formData.append('tags', JSON.stringify(tags))
+
+          xhr.send(formData)
         })
-        
-        const json = await res.json()
-        if (!res.ok) throw new Error(json.error || 'Upload failed')
-        
-        const doc: UploadedDoc = {
-          id: json.file_id,
-          file_name: item.file.name,
-          file_size_kb: Math.round(item.file.size / 1024),
-          mime_type: item.file.type,
-          virus_scan_status: 'clean'
-        }
 
         setPendingFiles(prev => prev.map(p => p.id === item.id ? { ...p, status: 'success', progress: 100, doc } : p))
-        finalDoc = doc;
+        finalDoc = doc
 
       } catch (err: any) {
-        setPendingFiles(prev => prev.map(p => p.id === item.id ? { ...p, status: 'error', errorMsg: err.message } : p))
+        setPendingFiles(prev => prev.map(p => p.id === item.id ? { ...p, status: 'error', progress: 0, errorMsg: err.message } : p))
       }
     }
 
@@ -126,7 +164,7 @@ export function DocumentUploader({
       setTimeout(() => {
         setOpen(false)
         setPendingFiles([])
-      }, 500)
+      }, 700)
     }
   }
 
@@ -283,6 +321,7 @@ export function DocumentUploader({
       </div>
 
       <Dialog open={open} onOpenChange={(v) => {
+        if (isUploadingAny) return // Lock modal while uploading
         if (!v) {
           setPendingFiles([])
           setSearchQuery('')
@@ -292,24 +331,47 @@ export function DocumentUploader({
         setOpen(v)
       }}>
         <DialogTrigger asChild>
-          <Button variant="outline" className="w-full justify-start text-muted-foreground" disabled={disabled}>
-            <UploadCloud className="mr-2 h-4 w-4" />
-            {t('btn_browse', 'Browse Files')}
+          <Button variant="outline" className="w-full justify-start text-muted-foreground" disabled={disabled || isUploadingAny}>
+            {isUploadingAny ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-emerald-600" />
+            ) : (
+              <UploadCloud className="mr-2 h-4 w-4" />
+            )}
+            {isUploadingAny ? 'Uploading...' : (label || t('btn_browse', 'Browse Files'))}
           </Button>
         </DialogTrigger>
-        <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
+        <DialogContent
+          className="sm:max-w-[600px] max-h-[85vh] flex flex-col"
+          onPointerDownOutside={(e) => {
+            if (isUploadingAny) e.preventDefault()
+          }}
+          onEscapeKeyDown={(e) => {
+            if (isUploadingAny) e.preventDefault()
+          }}
+        >
           <DialogHeader>
-            <DialogTitle>{t('title', 'Select or Upload Document')}</DialogTitle>
+            <div className="flex items-center justify-between">
+              <DialogTitle>{canShowExisting ? t('title', 'Select or Upload Document') : 'Upload Document'}</DialogTitle>
+              {isUploadingAny && (
+                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-300 flex items-center gap-1">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Uploading in progress
+                </span>
+              )}
+            </div>
             <DialogDescription>
-              {t('desc', 'Upload a new file or search from your previously uploaded documents.')}
+              {canShowExisting
+                ? t('desc', 'Upload a new file or search from your previously uploaded documents.')
+                : 'Upload a new file from your device (PDF, JPG, PNG, DOCX max 10MB).'}
             </DialogDescription>
           </DialogHeader>
 
           <Tabs defaultValue="upload" className="flex-1 overflow-hidden flex flex-col min-h-0">
-            <TabsList className="grid w-full grid-cols-2 mb-4">
-              <TabsTrigger value="upload">Upload New</TabsTrigger>
-              <TabsTrigger value="existing">Select Existing</TabsTrigger>
-            </TabsList>
+            {canShowExisting && (
+              <TabsList className="grid w-full grid-cols-2 mb-4">
+                <TabsTrigger value="upload" disabled={isUploadingAny}>Upload New</TabsTrigger>
+                <TabsTrigger value="existing" disabled={isUploadingAny}>Select Existing</TabsTrigger>
+              </TabsList>
+            )}
 
             <TabsContent value="upload" className="flex-1 overflow-y-auto">
               {/* Drag and Drop Zone */}
@@ -318,7 +380,7 @@ export function DocumentUploader({
                 className={cn(
                   "border-2 border-dashed rounded-lg p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors min-h-[150px]",
                   isDragActive ? "border-primary bg-primary/5" : "border-muted hover:border-primary/50",
-                  disabled && "opacity-50 cursor-not-allowed"
+                  (disabled || isUploadingAny) && "opacity-50 cursor-not-allowed pointer-events-none"
                 )}
               >
                 <input {...getInputProps()} />
@@ -330,6 +392,25 @@ export function DocumentUploader({
                   {t('supported_formats', 'Supported formats: PDF, JPG, PNG, DOCX (Max 10MB)')}
                 </p>
               </div>
+
+              {/* Upload Progress for Single Mode */}
+              {isUploadingAny && mode === 'single' && pendingFiles[0] && (
+                <div className="mt-4 p-3.5 rounded-lg border border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/40 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="flex items-center gap-2 truncate pr-2">
+                      <Loader2 className="h-4 w-4 animate-spin text-emerald-600 shrink-0" />
+                      <span className="truncate">Uploading {pendingFiles[0].file.name}...</span>
+                    </span>
+                    <span className="font-mono text-emerald-700 dark:text-emerald-300 shrink-0">
+                      {pendingFiles[0].progress}%
+                    </span>
+                  </div>
+                  <Progress value={pendingFiles[0].progress} className="h-2 w-full bg-emerald-100" />
+                  <p className="text-[10px] text-muted-foreground italic text-center">
+                    Upload in progress — please wait for completion before proceeding.
+                  </p>
+                </div>
+              )}
 
               {/* Upload Queue for Multiple Mode */}
               {pendingFiles.length > 0 && mode === 'multiple' && (

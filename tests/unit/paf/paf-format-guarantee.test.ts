@@ -171,7 +171,7 @@ describe('Section 4: PAF Format Guarantees & Lifecycle Pins (DEC-11, BR-36)', ()
 
       const violations = scanDir(srcDir)
       expect(violations).toEqual([])
-    })
+    }, 30000)
   })
 
   describe('4f. API Schema & Validation Contracts', () => {

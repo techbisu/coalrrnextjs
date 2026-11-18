@@ -29,6 +29,7 @@ import { UpdateProposalCostSheetUseCase } from '@/application/use-cases/proposal
 import { UpdateProposalRatesUseCase } from '@/application/use-cases/proposal/UpdateProposalRatesUseCase'
 import { LockPlotScheduleUseCase } from '@/application/use-cases/proposal/LockPlotScheduleUseCase'
 import { UpdatePlotScheduleStatusUseCase } from '@/application/use-cases/proposal/UpdatePlotScheduleStatusUseCase'
+import { UpdateSpecialFlagsUseCase } from '@/application/use-cases/proposal/UpdateSpecialFlagsUseCase'
 import { plotRepository } from './land.di'
 import { ProposalDocumentPackageService } from '@/modules/proposal/services/ProposalDocumentPackageService'
 import { PlotQueryService } from '@/application/services/PlotQueryService'
@@ -51,7 +52,8 @@ const globalForProposalDI = globalThis as unknown as {
   approveBoardDeviationUseCase: ApproveBoardDeviationUseCase | undefined
   lockPlotScheduleUseCase: LockPlotScheduleUseCase | undefined
   updatePlotScheduleStatusUseCase: UpdatePlotScheduleStatusUseCase | undefined
-  proposalDocumentPackageService: ProposalDocumentPackageService | undefined
+    updateSpecialFlagsUseCase: UpdateSpecialFlagsUseCase | undefined
+    proposalDocumentPackageService: ProposalDocumentPackageService | undefined
   plotQueryService: PlotQueryService | undefined
 }
 
@@ -179,6 +181,10 @@ export const updatePlotScheduleStatusUseCase =
   globalForProposalDI.updatePlotScheduleStatusUseCase ??
   new UpdatePlotScheduleStatusUseCase(acqProposalRepository, plotRepository)
 
+export const updateSpecialFlagsUseCase =
+  globalForProposalDI.updateSpecialFlagsUseCase ??
+  new UpdateSpecialFlagsUseCase(acqProposalRepository)
+
 export const proposalDocumentPackageService =
   globalForProposalDI.proposalDocumentPackageService ??
   new ProposalDocumentPackageService()
@@ -205,6 +211,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForProposalDI.approveBoardDeviationUseCase = approveBoardDeviationUseCase
   globalForProposalDI.lockPlotScheduleUseCase = lockPlotScheduleUseCase
   globalForProposalDI.updatePlotScheduleStatusUseCase = updatePlotScheduleStatusUseCase
-  globalForProposalDI.proposalDocumentPackageService = proposalDocumentPackageService
+    globalForProposalDI.updateSpecialFlagsUseCase = updateSpecialFlagsUseCase
+    globalForProposalDI.proposalDocumentPackageService = proposalDocumentPackageService
   globalForProposalDI.plotQueryService = plotQueryService
 }

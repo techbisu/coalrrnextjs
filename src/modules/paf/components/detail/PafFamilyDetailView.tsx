@@ -75,7 +75,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
     queryFn: async () => {
       const res = await fetch(`/api/paf/family/${pafId}`)
       if (!res.ok) {
-        throw new Error('Failed to load family details')
+        throw new Error(t('errors.load_failed', { defaultMessage: 'Failed to load family details' }))
       }
       const json = await res.json()
       return json.data || json
@@ -103,7 +103,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         const res = await fetch(`/api/paf/family/${pafId}/submit`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ comments: 'Submitted for Field Survey' }),
+          body: JSON.stringify({ comments: t('comments.submitted_survey', { defaultMessage: 'Submitted for Field Survey' }) }),
         })
         if (!res.ok) {
           const errData = await res.json()
@@ -115,7 +115,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         const res = await fetch(`/api/paf/family/${pafId}/verify`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pan_verified: true, comments: 'Officer verified PAN and identity' }),
+          body: JSON.stringify({ pan_verified: true, comments: t('comments.pan_verified_officer', { defaultMessage: 'Officer verified PAN and identity' }) }),
         })
         if (!res.ok) {
           const errData = await res.json()
@@ -127,7 +127,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         const res = await fetch(`/api/paf/family/${pafId}/lock`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ comments: 'Final census lock approved by Area Officer' }),
+          body: JSON.stringify({ comments: t('comments.final_census_lock_approved', { defaultMessage: 'Final census lock approved by Area Officer' }) }),
         })
         if (!res.ok) {
           const errData = await res.json()
@@ -137,7 +137,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         refetch()
       }
     } catch (err: any) {
-      toast.error(err.message || 'Workflow transition failed')
+      toast.error(err.message || t('errors.workflow_transition_failed', { defaultMessage: 'Workflow transition failed' }))
     }
   }
 
@@ -151,7 +151,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
       })
       if (!res.ok) {
         const err = await res.json()
-        throw new Error(err.error || 'Failed to save justification')
+        throw new Error(err.error || t('errors.save_justification_failed', { defaultMessage: 'Failed to save justification' }))
       }
       return res.json()
     },
@@ -161,7 +161,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
       refetch()
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Failed to save justification')
+      toast.error(err.message || t('errors.save_justification_failed', { defaultMessage: 'Failed to save justification' }))
     },
   })
 
@@ -299,17 +299,17 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
           <div className="flex items-center gap-2 flex-wrap">
             {family.is_bpl && (
               <Badge variant="secondary" className="text-xs bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft/40 dark:text-brand-soft-foreground">
-                BPL Family
+                {t('flags.bpl_family', { defaultMessage: 'BPL Family' })}
               </Badge>
             )}
             {family.is_female_headed && (
               <Badge variant="secondary" className="text-xs bg-info-soft text-info-soft-foreground dark:bg-info-soft/40 dark:text-info-soft-foreground">
-                Female-Headed
+                {t('flags.female_headed', { defaultMessage: 'Female-Headed' })}
               </Badge>
             )}
             {family.has_disabled_member && (
               <Badge variant="secondary" className="text-xs bg-info-soft text-info dark:bg-info/40 dark:text-info-soft-foreground">
-                Disabled Member
+                {t('flags.disabled_member', { defaultMessage: 'Disabled Member' })}
               </Badge>
             )}
             {family.sc_st_obc && (
@@ -370,7 +370,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                 </Badge>
               ) : (
                 <Badge variant="outline" className="text-xs text-muted-foreground">
-                  INTAKE STAGE
+                  {t('states.intake_stage', { defaultMessage: 'INTAKE STAGE' })}
                 </Badge>
               )}
               <Button
@@ -392,7 +392,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
                   <div>
                     <span>{t('card.version', { defaultMessage: 'Version:' })} </span>
-                    <strong className="text-foreground">{family.census_state === 'LOCKED' ? 'FULL (Final)' : 'IDENTITY (Field)'}</strong>
+                    <strong className="text-foreground">{family.census_state === 'LOCKED' ? t('card.version_full', { defaultMessage: 'FULL (Final)' }) : t('card.version_identity', { defaultMessage: 'IDENTITY (Field)' })}</strong>
                   </div>
                   <div>
                     <span>{t('card.head_name', { defaultMessage: 'Family Head:' })} </span>
@@ -420,22 +420,22 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
             {qrDataUrl ? (
               <div className="flex flex-col items-center space-y-1 bg-white dark:bg-card p-2 rounded-lg border shadow-sm">
                 <img src={qrDataUrl} alt="PAF QR Code" className="w-24 h-24" />
-                <span className="text-xs font-mono text-muted-foreground">QR Verification</span>
+                <span className="text-xs font-mono text-muted-foreground">{t('card.qr_verification', { defaultMessage: 'QR Verification' })}</span>
               </div>
             ) : (
               <div className="w-24 h-24 border border-dashed rounded-lg flex flex-col items-center justify-center text-muted-foreground">
                 <QrCodeIcon className="w-6 h-6 opacity-40" />
-                <span className="text-xs mt-1">Pending</span>
+                <span className="text-xs mt-1">{t('common.pending', { defaultMessage: 'Pending' })}</span>
               </div>
             )}
 
             <div className="space-y-1 text-xs">
               <div className="flex items-center gap-1.5 text-foreground font-medium">
                 <ShieldCheck className="w-4 h-4 text-success" />
-                <span>Coal India Statutory Register</span>
+                <span>{t('card.cil_statutory_register', { defaultMessage: 'Coal India Statutory Register' })}</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Sec 3(c) CBA Act 1957 & RFCTLARR 2013 Resettlement & Rehabilitation.
+                {t('card.statutory_act_notice', { defaultMessage: 'Sec 3(c) CBA Act 1957 & RFCTLARR 2013 Resettlement & Rehabilitation.' })}
               </p>
             </div>
           </div>
@@ -477,21 +477,21 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                         {t(`relations.${m.relation}`, { defaultMessage: m.relation })}
                       </Badge>
                     </td>
-                    <td className="py-2.5 px-3">{m.age != null ? `${m.age} yrs` : '—'}</td>
+                    <td className="py-2.5 px-3">{m.age != null ? `${m.age} ${t('fields.years', { defaultMessage: 'yrs' })}` : '—'}</td>
                     <td className="py-2.5 px-3">{m.gender || '—'}</td>
                     <td className="py-2.5 px-3">
                       {m.is_dependent ? (
                         <Badge className="bg-info-soft text-info dark:bg-info-soft dark:text-info-soft-foreground border-info text-xs ">
-                          Dependent
+                          {t('fields.dependent', { defaultMessage: 'Dependent' })}
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-xs">
-                          Independent
+                          {t('fields.independent', { defaultMessage: 'Independent' })}
                         </Badge>
                       )}
                     </td>
                     <td className="py-2.5 px-3 font-mono">
-                      {m.pan_last4 ? `••••••••${m.pan_last4}` : (m.age != null && m.age < 18 ? <span className="text-muted-foreground italic">Exempt (Child)</span> : '—')}
+                      {m.pan_last4 ? `••••••••${m.pan_last4}` : (m.age != null && m.age < 18 ? <span className="text-muted-foreground italic">{t('fields.child_exempt', { defaultMessage: 'Exempt (Child)' })}</span> : '—')}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-muted-foreground">
                       {m.aadhaar_last4 ? `••••••••${m.aadhaar_last4}` : '—'}
@@ -551,7 +551,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                           {a.quantity} {a.unit}
                         </td>
                         <td className="py-2.5 px-3">
-                          {a.plot_no ? `Plot ${a.plot_no}` : '—'}
+                          {a.plot_no ? `${t('fields.plot', { defaultMessage: 'Plot' })} ${a.plot_no}` : '—'}
                           {a.mouza_lgd ? ` (LGD: ${a.mouza_lgd})` : ''}
                         </td>
                         <td className="py-2.5 px-3">
@@ -561,7 +561,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                                 <div className="flex items-center gap-1 font-mono text-xs ">
                                   <Ruler className="w-3 h-3 text-primary" />
                                   <span>{dims.length_ft || '—'} × {dims.width_ft || '—'} ft</span>
-                                  {dims.plinth_area_sqft && <span className="text-muted-foreground">({dims.plinth_area_sqft} sqft)</span>}
+                                  {dims.plinth_area_sqft && <span className="text-muted-foreground">({dims.plinth_area_sqft} {t('fields.sqft', { defaultMessage: 'sqft' })})</span>}
                                 </div>
                               )}
                               {(geo.lat != null && geo.lng != null) ? (
@@ -570,7 +570,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                                   <span>{Number(geo.lat).toFixed(4)}°N, {Number(geo.lng).toFixed(4)}°E</span>
                                 </div>
                               ) : (
-                                <span className="text-muted-foreground italic text-xs ">No GPS recorded</span>
+                                <span className="text-muted-foreground italic text-xs ">{t('fields.no_gps_recorded', { defaultMessage: 'No GPS recorded' })}</span>
                               )}
                             </div>
                           ) : (
@@ -581,22 +581,22 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                           <div className="space-y-1">
                             {a.freeze_status === 'MATCH' && (
                               <Badge className="bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground border-success text-xs ">
-                                MATCH
+                                {t('freeze.match', { defaultMessage: 'MATCH' })}
                               </Badge>
                             )}
                             {a.freeze_status === 'FLAGGED' && (
                               <Badge className="bg-destructive/10 text-destructive border-destructive/30 text-xs gap-1">
-                                <AlertTriangle className="w-3 h-3" /> FLAGGED
+                                <AlertTriangle className="w-3 h-3" /> {t('freeze.flagged', { defaultMessage: 'FLAGGED' })}
                               </Badge>
                             )}
                             {a.freeze_status === 'EXEMPT' && (
                               <Badge className="bg-info-soft text-info dark:bg-info-soft dark:text-info-soft-foreground border-info text-xs ">
-                                EXEMPT
+                                {t('freeze.exempt', { defaultMessage: 'EXEMPT' })}
                               </Badge>
                             )}
                             {(!a.freeze_status || a.freeze_status === 'PENDING') && (
                               <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground border-warning text-xs ">
-                                PENDING
+                                {t('freeze.pending', { defaultMessage: 'PENDING' })}
                               </Badge>
                             )}
 
@@ -614,7 +614,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                               <EntityFileManagerTrigger
                                 entityType={PAF_FILE_ENTITY_TYPES.ASSET}
                                 entityId={a.asset_id}
-                                label="Photos"
+                                label={t('fields.photos', { defaultMessage: 'Photos' })}
                                 size="sm"
                                 className="h-7 text-xs px-2"
                               />
@@ -656,14 +656,14 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
       <CollapsibleSectionCard
         title={t('step1.bank_details_title', { defaultMessage: 'Bank Account Details' })}
         subtitle={t('step1.bank_details_desc', { defaultMessage: 'Primary bank account for compensation & direct benefit transfers' })}
-        badge={<Badge variant="outline" className="text-xs bg-muted">DIRECT BENEFIT TRANSFER</Badge>}
+        badge={<Badge variant="outline" className="text-xs bg-muted">{t('bank.dbt_badge', { defaultMessage: 'DIRECT BENEFIT TRANSFER' })}</Badge>}
         icon={Landmark}
         defaultOpen={true}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
           <div className="p-3.5 rounded-lg border bg-card space-y-1">
             <span className="text-muted-foreground">{t('fields.bank_name', { defaultMessage: 'Bank Name' })}</span>
-            <p className="font-semibold text-foreground text-sm">{bank.bank_name || family.bank_name || 'Not Provided'}</p>
+            <p className="font-semibold text-foreground text-sm">{bank.bank_name || family.bank_name || t('common.not_provided', { defaultMessage: 'Not Provided' })}</p>
           </div>
 
           <div className="p-3.5 rounded-lg border bg-card space-y-1">
@@ -705,7 +705,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
       <CollapsibleSectionCard
         title={t('checklist.title', { defaultMessage: 'Statutory Intake & Census Checklist' })}
         subtitle={t('checklist.subtitle', { defaultMessage: 'Mandatory documentation and verification gates required prior to census locking' })}
-        badge={<Badge variant="outline" className="text-xs bg-muted">M6 CENSUS CLEARANCES</Badge>}
+        badge={<Badge variant="outline" className="text-xs bg-muted">{t('checklist.m6_badge', { defaultMessage: 'M6 CENSUS CLEARANCES' })}</Badge>}
         icon={FileCheck}
         defaultOpen={true}
       >
@@ -742,7 +742,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
             <div className="space-y-4 py-2 text-xs">
               <div className="p-3 rounded-lg bg-muted/40 border space-y-1">
                 <div className="font-semibold text-foreground">{selectedAsset.asset_type} ({selectedAsset.asset_class})</div>
-                <div className="text-muted-foreground">Quantity: {selectedAsset.quantity} {selectedAsset.unit} · Plot: {selectedAsset.plot_no || '—'}</div>
+                <div className="text-muted-foreground">{t('fields.quantity', { defaultMessage: 'Quantity' })}: {selectedAsset.quantity} {selectedAsset.unit} · {t('fields.plot', { defaultMessage: 'Plot' })}: {selectedAsset.plot_no || '—'}</div>
               </div>
 
               <div className="space-y-1.5">
@@ -750,7 +750,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                 <Textarea
                   value={justificationText}
                   onChange={(e) => setJustificationText(e.target.value)}
-                  placeholder="State ground verification findings, date of inspection, and reasons why discrepancy is resolved..."
+                  placeholder={t('placeholders.justification_notes', { defaultMessage: 'State ground verification findings, date of inspection, and reasons why discrepancy is resolved...' })}
                   rows={4}
                   className="text-xs"
                 />
@@ -774,7 +774,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                 }
               }}
             >
-              {saveJustificationMutation.isPending ? 'Saving...' : t('actions.save_justification', { defaultMessage: 'Save Justification' })}
+              {saveJustificationMutation.isPending ? t('actions.saving', { defaultMessage: 'Saving...' }) : t('actions.save_justification', { defaultMessage: 'Save Justification' })}
             </Button>
           </DialogFooter>
         </DialogContent>

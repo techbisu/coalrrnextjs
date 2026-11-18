@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Printer, Download, Scissors, CheckCircle2, ShieldCheck, FileDown, Info, Loader2 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { toast } from 'sonner'
@@ -15,6 +16,7 @@ export interface PafCardPrintSheetProps {
 }
 
 export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintSheetProps) {
+  const t = useTranslations('paf_census')
   const printContainerRef = useRef<HTMLDivElement>(null)
   const [isExporting, setIsExporting] = useState(false)
 
@@ -26,10 +28,10 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
     try {
       setIsExporting(true)
       await downloadPafCardPdf(cardData)
-      toast.success('PAF Card PDF downloaded successfully')
+      toast.success(t('messages.card_pdf_downloaded', { defaultMessage: 'PAF Card PDF downloaded successfully' }))
     } catch (err) {
       console.error('Failed to download PAF Card PDF:', err)
-      toast.error('Failed to generate PAF Card PDF')
+      toast.error(t('errors.generate_card_pdf_failed', { defaultMessage: 'Failed to generate PAF Card PDF' }))
     } finally {
       setIsExporting(false)
     }
@@ -45,10 +47,10 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
           </div>
           <div>
             <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-              Official A4 Statutory Card Docket &amp; Cutting Sheet
+              {t('card.official_docket_title', { defaultMessage: 'Official A4 Statutory Card Docket & Cutting Sheet' })}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              PAF ID: <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{cardData.pafId}</span> · Holder: <span className="font-semibold text-slate-800 dark:text-slate-200">{cardData.holderName}</span>
+              {t('pages.paf_id_label', { defaultMessage: 'PAF ID:' })} <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{cardData.pafId}</span> · {t('card.head_name', { defaultMessage: 'Holder:' })} <span className="font-semibold text-slate-800 dark:text-slate-200">{cardData.holderName}</span>
             </p>
           </div>
         </div>
@@ -65,7 +67,7 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
             ) : (
               <Download className="w-4 h-4 text-blue-600" />
             )}
-            <span>{isExporting ? 'Generating PDF...' : 'Download PDF'}</span>
+            <span>{isExporting ? t('actions.generating_pdf', { defaultMessage: 'Generating PDF...' }) : t('actions.download_pdf', { defaultMessage: 'Download PDF' })}</span>
           </Button>
 
           <Button
@@ -73,7 +75,7 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
             className="gap-2 bg-blue-700 hover:bg-blue-800 text-white text-xs shadow-xs"
           >
             <Printer className="w-4 h-4" />
-            <span>Print Docket</span>
+            <span>{t('actions.print_docket', { defaultMessage: 'Print Docket' })}</span>
           </Button>
         </div>
       </div>

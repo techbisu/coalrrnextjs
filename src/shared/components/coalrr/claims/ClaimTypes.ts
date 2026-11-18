@@ -35,6 +35,7 @@ export interface Claim {
   mouza_lgd?: string;
   village_lgd?: string;
   village_name?: string;
+  ps_lgd?: string;
   ps_name?: string;
   police_station?: string;
   state_name?: string;

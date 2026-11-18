@@ -261,7 +261,16 @@ export class GeneratedDocumentChecklistAdapter {
           const canAct =
             isPrivileged({ permissions: userPermissions }) ||
             userPermissions.includes(permNeeded) ||
-            (stepType !== 'SIGN' && (userPermissions.includes('document.sign') || userPermissions.includes('workflow.approve')));
+            (stepType !== 'SIGN' && (
+              userPermissions.includes('document.sign') ||
+              userPermissions.includes('workflow.approve') ||
+              userPermissions.includes('document.edit') ||
+              userPermissions.includes('document.save') ||
+              userPermissions.includes('proposal.edit') ||
+              userPermissions.includes('proposal.create') ||
+              userPermissions.includes('land_schedule.edit') ||
+              userPermissions.some((p: string) => p.startsWith(`${templateCode.toLowerCase()}.sign`))
+            ));
 
           nextAction = {
             type: stepType,

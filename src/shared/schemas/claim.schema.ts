@@ -68,6 +68,7 @@ export const submitClaimSchema = z.object({
   block_lgd: z.string().min(1, { message: 'validation.required' }).optional(),
   village_lgd: z.string().min(1, { message: 'validation.required' }).optional(),
   village_name: z.string().optional(),
+  ps_lgd: z.string().optional(),
   ps_name: z.string().optional(),
 
   // Mandatory Documents

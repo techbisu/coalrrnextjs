@@ -130,7 +130,7 @@ export function PafCensusView() {
   const handleAgencyImport = async () => {
     if (!selectedProposal) return
     if (!importFileId.trim() && !importRawData.trim()) {
-      toast.error('Please enter a File ID or paste CSV/JSON survey data.')
+      toast.error(t('messages.import_input_required', { defaultMessage: 'Please enter a File ID or paste CSV/JSON survey data.' }))
       return
     }
 
@@ -307,9 +307,9 @@ export function PafCensusView() {
 
               <div className="space-y-4 py-2">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">File ID (Central File Manager)</label>
+                  <label className="text-xs font-medium text-foreground">{t('import.file_id_label', { defaultMessage: 'File ID (Central File Manager)' })}</label>
                   <Input
-                    placeholder="Enter uploaded file UUID (optional)"
+                    placeholder={t('import.file_id_placeholder', { defaultMessage: 'Enter uploaded file UUID (optional)' })}
                     value={importFileId}
                     onChange={(e) => setImportFileId(e.target.value)}
                     className="text-xs font-mono"
@@ -317,7 +317,7 @@ export function PafCensusView() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">Or Paste CSV / JSON Data</label>
+                  <label className="text-xs font-medium text-foreground">{t('import.raw_data_label', { defaultMessage: 'Or Paste CSV / JSON Data' })}</label>
                   <Textarea
                     placeholder="head_name,pan,category,gender&#10;Ram Kumar,ABCDE1234F,LANDOWNER,M"
                     value={importRawData}
@@ -326,7 +326,9 @@ export function PafCensusView() {
                     className="text-xs font-mono"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Accepts standard CSV with headers (head_name/family_head_name, pan, category) or JSON family objects.
+                    {t('import.raw_data_desc', {
+                      defaultMessage: 'Accepts standard CSV with headers (head_name/family_head_name, pan, category) or JSON family objects.',
+                    })}
                   </p>
                 </div>
               </div>
@@ -344,7 +346,7 @@ export function PafCensusView() {
                   {isSubmittingImport ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                      Dispatching…
+                      {t('actions.dispatching', { defaultMessage: 'Dispatching…' })}
                     </>
                   ) : (
                     t('actions.import', { defaultMessage: 'Import' })
@@ -422,10 +424,10 @@ export function PafCensusView() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t('registry.filter_all_states', { defaultMessage: 'All States' })}</SelectItem>
-                  <SelectItem value="INTAKE">INTAKE (Draft)</SelectItem>
-                  <SelectItem value="FIELDSURVEY">FIELDSURVEY</SelectItem>
-                  <SelectItem value="VERIFICATION">VERIFICATION</SelectItem>
-                  <SelectItem value="LOCKED">LOCKED (Final)</SelectItem>
+                  <SelectItem value="INTAKE">{t('states.intake', { defaultMessage: 'INTAKE (Draft)' })}</SelectItem>
+                  <SelectItem value="FIELDSURVEY">{t('states.fieldsurvey', { defaultMessage: 'FIELDSURVEY' })}</SelectItem>
+                  <SelectItem value="VERIFICATION">{t('states.verification', { defaultMessage: 'VERIFICATION' })}</SelectItem>
+                  <SelectItem value="LOCKED">{t('states.locked', { defaultMessage: 'LOCKED (Final)' })}</SelectItem>
                 </SelectContent>
               </Select>
             </div>

@@ -324,6 +324,7 @@ export function FormIUploadWorkspaceModal({
             entity_type={CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM}
             entity_id={claim.id}
             module="SIGNED_FORM_I"
+            hideExisting={true}
             disabled={!!claim.signed_form_i_doc_id}
             documents={signedDoc}
             onChange={(docs: any) => {

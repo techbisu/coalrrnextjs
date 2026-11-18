@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import {
@@ -15,10 +15,7 @@ import {
   Edit3,
   ShieldCheck,
   Check,
-  UploadCloud,
-  X,
 } from 'lucide-react'
-import { DocumentUploader } from '@/shared/components/coalrr'
 
 interface GeneratedDocumentFieldProps {
   ruleId: string;
@@ -91,9 +88,6 @@ export function GeneratedDocumentField({
   readonly = false,
   isSatisfied: isSatisfiedProp,
 }: GeneratedDocumentFieldProps) {
-  const [showUploadModal, setShowUploadModal] = useState(false);
-  const [isSubmittingUpload, setIsSubmittingUpload] = useState(false);
-
   const templateCode = generatedDocInfo?.templateCode || inputSchema?.template_code || inputSchema?.templateCode || 'UNKNOWN';
   const docStatus = generatedDocInfo?.status || 'PENDING';
   
@@ -116,27 +110,6 @@ export function GeneratedDocumentField({
   const nextAction = generatedDocInfo?.nextAction;
   const stepDetails = generatedDocInfo?.stepDetails || [];
   const sigReq = generatedDocInfo?.signatureRequirement;
-
-  const handleUploadComplete = async (docs: any) => {
-    if (!onSubmitRequirement || !docs) return;
-    const docList = Array.isArray(docs) ? docs : [docs];
-    if (docList.length === 0) return;
-    const uploadedId = docList[0]?.id || docList[0]?.file_id;
-    if (!uploadedId) return;
-    try {
-      setIsSubmittingUpload(true);
-      await onSubmitRequirement(ruleId, uploadedId, {
-        signedScan: true,
-        templateCode,
-        uploadedAt: new Date().toISOString(),
-      });
-      setShowUploadModal(false);
-    } catch (err) {
-      console.error('[GeneratedDocumentField] Error uploading signed scan:', err);
-    } finally {
-      setIsSubmittingUpload(false);
-    }
-  };
 
   return (
     <div className={`p-4 rounded-xl border transition-all duration-200 ${
@@ -302,7 +275,7 @@ export function GeneratedDocumentField({
             </div>
           ) : (
             <>
-              {/* Option 1: Direct Generate button when not yet generated */}
+              {/* Option 1: Direct Generate & Sign when not yet generated */}
               {!hasGeneratedDoc && !isSatisfied && (
                 <Button
                   size="sm"
@@ -310,33 +283,31 @@ export function GeneratedDocumentField({
                   className="h-8 text-xs bg-info-solid hover:bg-info-solid/90 text-white font-medium shadow-xs"
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                  {`Generate ${templateCode.replace(/_/g, '-')}`}
+                  {`Generate & Sign ${templateCode.replace(/_/g, '-')}`}
                 </Button>
               )}
 
               {/* Option 2: Direct Sign button when document is drafted or signatures are pending */}
               {hasGeneratedDoc && !isSatisfied && (
-                <Button
-                  size="sm"
-                  onClick={() => onOpenWorkspace(templateCode)}
-                  className="h-8 text-xs bg-brand hover:bg-brand/90 text-white font-medium shadow-xs"
-                >
-                  <PenTool className="mr-1.5 h-3.5 w-3.5" />
-                  {`Sign ${templateCode.replace(/_/g, '-')}`}
-                </Button>
-              )}
-
-              {/* Option 3: Upload Signed Scan button */}
-              {!isSatisfied && onSubmitRequirement && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowUploadModal(!showUploadModal)}
-                  className="h-8 text-xs bg-background hover:bg-muted/60"
-                >
-                  <UploadCloud className="mr-1.5 h-3.5 w-3.5" />
-                  Upload Signed Copy
-                </Button>
+                <>
+                  <Button
+                    size="sm"
+                    onClick={() => onOpenWorkspace(templateCode)}
+                    className="h-8 text-xs bg-brand hover:bg-brand/90 text-white font-medium shadow-xs"
+                  >
+                    <PenTool className="mr-1.5 h-3.5 w-3.5" />
+                    {`Sign ${templateCode.replace(/_/g, '-')}`}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onOpenWorkspace(templateCode)}
+                    className="h-8 text-xs bg-background hover:bg-muted/60"
+                  >
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5 text-info-soft-foreground" />
+                    {`Re-generate`}
+                  </Button>
+                </>
               )}
 
               {/* Workspace Trigger Button */}
@@ -353,44 +324,6 @@ export function GeneratedDocumentField({
           )}
         </div>
       </div>
-
-      {/* Upload Signed Document Inline Panel */}
-      {showUploadModal && !readonly && onSubmitRequirement && (
-        <div className="mt-4 pt-4 border-t border-border/80 bg-muted/30 p-4 rounded-xl space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                <UploadCloud className="w-4 h-4 text-primary" />
-                {`Upload Physical Signed Scan of ${templateCode.replace(/_/g, '-')}`}
-              </span>
-              <p className="text-[11px] text-muted-foreground">
-                Upload physical document bearing wet-ink signatures / colliery seals (PDF only).
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowUploadModal(false)}
-              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-
-          <DocumentUploader
-            checklist_item_key={ruleId}
-            mode="single"
-            label={`Upload Signed ${templateCode.replace(/_/g, '-')}`}
-            entity_type={checkableType || 'acq_land_schedule'}
-            entity_id={checkableId || ''}
-            module={moduleCode || 'LAND_SCHEDULE'}
-            disabled={isSubmittingUpload}
-            onChange={(docs: any) => {
-              void handleUploadComplete(docs)
-            }}
-          />
-        </div>
-      )}
     </div>
   )
 }

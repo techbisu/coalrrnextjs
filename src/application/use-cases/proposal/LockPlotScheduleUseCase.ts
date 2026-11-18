@@ -8,7 +8,7 @@ export interface LockPlotScheduleRequest {
 }
 
 export interface LockPlotScheduleError {
-  code: 'NOT_FOUND' | 'NOT_DRAFTING' | 'ALREADY_LOCKED' | 'NO_PLOTS'
+  code: 'NOT_FOUND' | 'NOT_DRAFTING' | 'ALREADY_LOCKED' | 'NO_PLOTS' | 'ANNEXURE_B_NOT_EXHAUSTED'
   message: string
 }
 
@@ -46,6 +46,15 @@ export class LockPlotScheduleUseCase implements IUseCase<LockPlotScheduleRequest
       return Result.fail({
         code: 'NO_PLOTS',
         message: 'At least one plot must be added before locking the schedule',
+      })
+    }
+
+    // Check Annexure B exhaustion - all Annexure B plots must be resolved before locking
+    const annexureB = await this.proposalRepo.checkAnnexureBExhausted(proposalId)
+    if (!annexureB.exhausted) {
+      return Result.fail({
+        code: 'ANNEXURE_B_NOT_EXHAUSTED',
+        message: `Cannot lock plot schedule: ${annexureB.remainingBPlots} Annexure B plot(s) remaining. All Annexure B plots must be resolved (moved to A or C) before locking.`,
       })
     }
 

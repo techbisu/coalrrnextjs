@@ -175,7 +175,7 @@ export function Step2Members({ pafId, proposalId, onNext }: { pafId: string; pro
                           render={({ field }) => (
                             <FormItem>
                               <FormControl>
-                                <Input {...field} aria-invalid={!!form.formState.errors.members?.[index]?.member_name} placeholder="Name" />
+                                <Input {...field} aria-invalid={!!form.formState.errors.members?.[index]?.member_name} placeholder={t('placeholders.member_name', { defaultMessage: 'Name' })} />
                               </FormControl>
                               <FormMessage className="min-h-[1.25rem] text-xs" />
                             </FormItem>
@@ -191,7 +191,7 @@ export function Step2Members({ pafId, proposalId, onNext }: { pafId: string; pro
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                    <SelectTrigger aria-invalid={!!form.formState.errors.members?.[index]?.relation}>
-                                    <SelectValue placeholder="Relation" />
+                                    <SelectValue placeholder={t('placeholders.relation', { defaultMessage: 'Relation' })} />
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
@@ -315,7 +315,7 @@ export function Step2Members({ pafId, proposalId, onNext }: { pafId: string; pro
 
           <div className="flex justify-end">
             <Button type="submit" disabled={isSaving}>
-              Next: Assets →
+              {t('actions.next_assets', { defaultMessage: 'Next: Assets →' })}
             </Button>
           </div>
         </form>

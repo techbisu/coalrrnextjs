@@ -24,6 +24,7 @@ interface GenericChecklistWorkspaceProps {
   action?: (isComplete: boolean) => React.ReactNode;
   onChanged?: () => void;
   proposalContext?: Record<string, any>;
+  hideGeneratedForms?: boolean; // Hide Form XVI/XVII/XVIII items (handled by RequiredFormsPanel)
 }
 
 export function GenericChecklistWorkspace({
@@ -36,7 +37,8 @@ export function GenericChecklistWorkspace({
   readonly = false,
   action,
   onChanged,
-  proposalContext
+  proposalContext,
+  hideGeneratedForms = false,
 }: GenericChecklistWorkspaceProps) {
   const t = useAppTranslation('common')
   const queryClient = useQueryClient()
@@ -165,70 +167,85 @@ export function GenericChecklistWorkspace({
   )
 
   const allItems = data.items;
-  const stages: ChecklistStageDTO[] = (data.stages && data.stages.length > 0)
-    ? data.stages
-    : [{
-        code: 'DEFAULT',
-        label: 'Statutory Compliance & Operational Clearances',
-        order: 1,
-        status: 'CURRENT',
-        isReadOnly: false,
-        items: allItems,
-      }];
+    const stages: ChecklistStageDTO[] = (data.stages && data.stages.length > 0)
+      ? data.stages
+      : [{
+          code: 'DEFAULT',
+          label: 'Statutory Compliance & Operational Clearances',
+          order: 1,
+          status: 'CURRENT',
+          isReadOnly: false,
+          items: allItems,
+        }];
 
-  const isGeneratedDoc = (item: any) =>
-    item.type === 'generated_document' ||
-    item.type === 'GENERATED_DOCUMENT' ||
-    item.inputSchema?.type === 'generated_document';
+    const isGeneratedDoc = (item: any) =>
+      item.type === 'generated_document' ||
+      item.type === 'GENERATED_DOCUMENT' ||
+      item.inputSchema?.type === 'generated_document' ||
+      Boolean(item.templateCode && item.templateCode !== 'UNKNOWN') ||
+      Boolean(item.inputSchema?.template_code) ||
+      Boolean(item.chkCode?.toUpperCase().includes('FORM_VII')) ||
+      Boolean(item.chkCode?.toUpperCase().includes('FORM_XVI')) ||
+      Boolean(item.chkCode?.toUpperCase().includes('FORM_XVII')) ||
+      Boolean(item.chkCode?.toUpperCase().includes('FORM_XVIII'));
 
-  const generatedForms = allItems.filter(isGeneratedDoc);
-  const operationalItems = allItems.filter((item: any) => !isGeneratedDoc(item));
+    const generatedForms = allItems.filter(isGeneratedDoc);
+    const operationalItems = allItems.filter((item: any) => !isGeneratedDoc(item));
 
-  // Overall Status Metrics — using authoritative `item.isSatisfied` from DTO
-  const totalItems = allItems.length;
-  const satisfiedItemsCount = allItems.filter((item: any) => item.isSatisfied === true).length;
+    // Filter items based on hideGeneratedForms prop
+    const displayItems = hideGeneratedForms ? operationalItems : allItems;
+    const displayStages = displayItems.length === allItems.length
+      ? stages
+      : stages.map(stage => ({
+          ...stage,
+          items: stage.items.filter((item: any) => !isGeneratedDoc(item))
+        }));
 
-  const mandatoryItems = allItems.filter((item: any) => item.isMandatory);
-  const satisfiedMandatoryCount = mandatoryItems.filter((item: any) => item.isSatisfied === true).length;
+    // Overall Status Metrics — using authoritative `item.isSatisfied` from DTO
+    const totalItems = displayItems.length;
+    const satisfiedItemsCount = displayItems.filter((item: any) => item.isSatisfied === true).length;
 
-  const isComplete = mandatoryItems.length === 0 || satisfiedMandatoryCount === mandatoryItems.length;
+    const mandatoryItems = displayItems.filter((item: any) => item.isMandatory);
+    const satisfiedMandatoryCount = mandatoryItems.filter((item: any) => item.isSatisfied === true).length;
 
-  return (
-    <SectionCard title={title} icon={FileText} description={description}>
-      <div className="space-y-6">
-        {/* Header Progress Banner */}
-        <ChecklistHeaderProgress
-          totalItems={totalItems}
-          satisfiedItemsCount={satisfiedItemsCount}
-          mandatoryItemsCount={mandatoryItems.length}
-          satisfiedMandatoryCount={satisfiedMandatoryCount}
-          generatedFormsCount={generatedForms.length}
-          operationalItemsCount={operationalItems.length}
-        />
+    const isComplete = mandatoryItems.length === 0 || satisfiedMandatoryCount === mandatoryItems.length;
+
+    return (
+      <SectionCard title={title} icon={FileText} description={description}>
+        <div className="space-y-6">
+          {/* Header Progress Banner */}
+          <ChecklistHeaderProgress
+            totalItems={totalItems}
+            satisfiedItemsCount={satisfiedItemsCount}
+            mandatoryItemsCount={mandatoryItems.length}
+            satisfiedMandatoryCount={satisfiedMandatoryCount}
+            generatedFormsCount={hideGeneratedForms ? 0 : generatedForms.length}
+            operationalItemsCount={operationalItems.length}
+          />
 
         {/* Grouped Statutory Stage Sections */}
-        <div className="space-y-4">
-          {stages.map((stage) => {
-            const isExpanded =
-              expandedStages[stage.code] ?? (stage.status === 'CURRENT' || stages.length === 1);
+                <div className="space-y-4">
+                  {displayStages.map((stage) => {
+                    const isExpanded =
+                      expandedStages[stage.code] ?? (stage.status === 'CURRENT' || displayStages.length === 1);
 
-            return (
-              <StageSectionCard
-                key={stage.code}
-                stage={stage}
-                isExpanded={isExpanded}
-                onToggleExpand={() => toggleStageExpand(stage.code)}
-                openDocWorkspace={openDocWorkspace}
-                onSubmitRequirement={handleSubmitRequirement}
-                checkableType={checkableType}
-                checkableId={checkableId}
-                moduleCode={moduleCode}
-                readonly={readonly || stage.isReadOnly}
-                proposalContext={proposalContext}
-              />
-            );
-          })}
-        </div>
+                    return (
+                      <StageSectionCard
+                        key={stage.code}
+                        stage={stage}
+                        isExpanded={isExpanded}
+                        onToggleExpand={() => toggleStageExpand(stage.code)}
+                        openDocWorkspace={openDocWorkspace}
+                        onSubmitRequirement={handleSubmitRequirement}
+                        checkableType={checkableType}
+                        checkableId={checkableId}
+                        moduleCode={moduleCode}
+                        readonly={readonly || stage.isReadOnly}
+                        proposalContext={proposalContext}
+                      />
+                    );
+                  })}
+                </div>
 
         {action && (
           <div className="pt-4 border-t border-border">

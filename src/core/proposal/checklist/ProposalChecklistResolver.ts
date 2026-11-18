@@ -80,6 +80,8 @@ export class ProposalChecklistResolver implements IChecklistContextResolver {
       has_adjacent_mines: true, // Used interchangeably for reconciliation
       reconciliation_required: true,
       is_cross_colliery: isCrossColliery,
+      step: 'ACQUISITION_APPROVAL',
+      target_step: 'ACQUISITION_APPROVAL',
     };
 
     // 5. Merge hierarchy: baseContext < snapshotData < factContext

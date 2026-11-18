@@ -539,7 +539,29 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         //    - Visible at Drafting / UnitSubmitted for Purchasing Unit preparation signatures.
         //    - Visible at CrossCollieryVerification / AreaVetting for Adjacent Colliery concurrence.
         const chkCodeUpper = (rule.chk_code || '').toUpperCase();
-        const ruleTitleUpper = (rule.title || rule.label || rule.chk_name || '').toUpperCase();
+        const ruleTitleUpper = (rule.title || rule.label || rule.chk_name || (rule as any).name || '').toUpperCase();
+        const ruleDescUpper = ((rule as any).description || '').toUpperCase();
+
+        // Obsolete in Module 2 (LAND_SCHEDULE): Employment involvement is already tracked directly on the
+        // proposal (acq_proposal.employment_proposed_count) and displayed via the Proposal KPI Strip.
+        // Omit the redundant manual numeric checklist input requirement.
+        const isEmploymentInvolvementRule =
+          chkCodeUpper === 'INVOLVEMENT_EMPLOYMENT_COUNT' ||
+          chkCodeUpper.includes('EMPLOYMENT_COUNT') ||
+          chkCodeUpper.includes('EMPLOYMENT_INVOLVEMENT') ||
+          ruleTitleUpper.includes('INVOLVEMENT OF EMPLOYMENT') ||
+          ruleTitleUpper.includes('INVOLVEMENT OF EMPLOYMENTS') ||
+          ruleDescUpper.includes('SPECIFY NUMBER OF EMPLOYMENT') ||
+          ruleDescUpper.includes('SPECIFY NUMBER OF EMPLOYMENTS');
+
+        const isLandScheduleModule =
+          req.moduleCode === MODULE_CODES.LAND_SCHEDULE ||
+          (rule.module_code || '').toUpperCase() === MODULE_CODES.LAND_SCHEDULE;
+
+        if (isLandScheduleModule && isEmploymentInvolvementRule) {
+          continue;
+        }
+
         const isFormVII =
           chkCodeUpper === 'FORM_VII' ||
           chkCodeUpper === 'RECONCILIATION_CERT_FORM_VII' ||
@@ -597,6 +619,17 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           if (rule.show_if && JSON.stringify(rule.show_if).includes('is_cross_colliery') && !hasCrossColliery) {
             continue;
           }
+
+          // If the proposal has adjacent mines (cross colliery), multi-target FORM_VII handles it per mine.
+          // If the rule is generic single-target RECONCILIATION_CERT_FORM_VII and multi-target FORM_VII is present,
+          // avoid duplicate rows when cross colliery is active.
+          if (
+            chkCodeUpper === 'RECONCILIATION_CERT_FORM_VII' &&
+            hasCrossColliery &&
+            rules.some((r: any) => (r.chk_code || '').toUpperCase() === 'FORM_VII' && JSON.stringify(r.show_if || '').includes('is_cross_colliery'))
+          ) {
+            continue;
+          }
         }
 
         // 4. Evaluate show_if dynamically with recursive AST evaluator
@@ -618,6 +651,8 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           // Expose statutory stage in dedicated keys (statutory_stage, statutory_stage_cd).
           const evalContext = {
             ...context,
+            step: context.step || 'ACQUISITION_APPROVAL',
+            target_step: context.target_step || 'ACQUISITION_APPROVAL',
             acq_mode: (context as any).acq_mode ?? acqModeId,
             acq_mode_id: acqModeId,
             is_cross_colliery: isCrossColliery,

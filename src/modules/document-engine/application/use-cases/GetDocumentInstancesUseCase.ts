@@ -19,6 +19,17 @@ export interface DocumentInstanceSignatureSummary {
   role: string | null
   signeeName: string | null
   signedAt: string | null
+  rules?: {
+    sig_permission: string
+    display_order: number
+    is_required: boolean
+    workflow_state?: string | null
+  }[]
+  applied?: {
+    permission: string
+    role?: string
+    signedAt?: string
+  }[]
 }
 
 export interface DocumentInstanceSummaryDTO {
@@ -186,6 +197,17 @@ export class GetDocumentInstancesUseCase
           signedAt: lastSig?.signedAt
             ? new Date(lastSig.signedAt).toLocaleDateString('en-IN')
             : null,
+          rules: signatureRules.map((r) => ({
+            sig_permission: r.sig_permission,
+            display_order: r.display_order,
+            is_required: r.is_required,
+            workflow_state: r.workflow_state ?? null,
+          })),
+          applied: sigs.map((s: any) => ({
+            permission: s.sig_permission || s.permission || s.role || '',
+            role: s.role,
+            signedAt: s.signedAt,
+          })),
         }
 
         // 6. Extract template-specific fields from final_fields_json or form_data

@@ -6,6 +6,7 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { FileText, Filter } from 'lucide-react'
 import { DocumentUploadField } from '../fields/DocumentUploadField'
+import { GeneratedDocumentField } from '../fields/GeneratedDocumentField'
 import { BooleanField } from '../fields/BooleanField'
 import { TextInputField } from '../fields/TextInputField'
 import { NumberInputField } from '../fields/NumberInputField'
@@ -20,6 +21,7 @@ interface OperationalChecklistSectionProps {
   onSubmit: (requirementId: string, documentId?: string, userInput?: any) => Promise<void>;
   readonly?: boolean;
   proposalContext?: Record<string, any>;
+  onOpenWorkspace?: (templateCode: string, contextId?: string) => void;
 }
 
 export function OperationalChecklistSection({
@@ -29,7 +31,8 @@ export function OperationalChecklistSection({
   moduleCode,
   onSubmit,
   readonly = false,
-  proposalContext
+  proposalContext,
+  onOpenWorkspace,
 }: OperationalChecklistSectionProps) {
   const [filter, setFilter] = useState<'all' | 'pending' | 'satisfied'>('all');
 
@@ -49,6 +52,36 @@ export function OperationalChecklistSection({
   });
 
   const renderField = (item: any) => {
+    const isGenDoc =
+      item.type === 'generated_document' ||
+      item.type === 'GENERATED_DOCUMENT' ||
+      item.inputSchema?.type === 'generated_document' ||
+      Boolean(item.templateCode && item.templateCode !== 'UNKNOWN') ||
+      Boolean(item.inputSchema?.template_code) ||
+      Boolean(item.chkCode?.toUpperCase().includes('FORM_VII'));
+
+    if (isGenDoc) {
+      return (
+        <GeneratedDocumentField
+          key={item.virtualKey || item.ruleId}
+          ruleId={item.ruleId}
+          title={item.title || item.label}
+          description={item.description}
+          isMandatory={item.isMandatory}
+          inputSchema={item.inputSchema}
+          generatedDocInfo={item.generatedDocInfo}
+          submission={item.submission}
+          onOpenWorkspace={(templateCode) => onOpenWorkspace?.(templateCode, item.contextId)}
+          onSubmitRequirement={onSubmit}
+          checkableType={checkableType}
+          checkableId={checkableId}
+          moduleCode={moduleCode}
+          readonly={readonly}
+          isSatisfied={item.isSatisfied}
+        />
+      );
+    }
+
     const type = item.inputSchema?.type || item.type;
 
     if (type === 'document' || type === 'file' || !type) {

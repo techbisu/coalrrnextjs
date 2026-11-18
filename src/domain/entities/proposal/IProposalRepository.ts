@@ -149,11 +149,12 @@ export interface IProposalRepository {
   updatePlot(proposalId: string, plotNo: string, plotData: PlotScheduleDTO, landTypesData: PlotScheduleLandTypeDTO[]): Promise<void>;
   deletePlot(proposalId: string, plotNo: string): Promise<void>;
   getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; plots_locked: boolean; plot_count: number } | null>;
-  lockPlotSchedule(proposalId: string): Promise<void>;
-  checkPlotModificationAllowed(proposalId: string): Promise<{ allowed: boolean; reason?: 'NOT_FOUND' | 'LOCKED' | 'NOT_DRAFTING' }>;
-  getPlotsSummary(proposalId: string): Promise<any[]>;
-  getPlotDetails(scheduleId: bigint, proposalId: string): Promise<any | null>;
-  getMouzaDetails(mouzaLgd: bigint): Promise<any | null>;
-  getProposalStateLgd(proposalId: string): Promise<string | null>;
-  getPlotScheduleById(scheduleId: bigint): Promise<{ schedule_id: bigint; plot_no: string; proposal_id: string } | null>;
+    lockPlotSchedule(proposalId: string): Promise<void>;
+    checkPlotModificationAllowed(proposalId: string): Promise<{ allowed: boolean; reason?: 'NOT_FOUND' | 'LOCKED' | 'NOT_DRAFTING' }>;
+    getPlotsSummary(proposalId: string): Promise<any[]>;
+    getPlotDetails(scheduleId: bigint, proposalId: string): Promise<any | null>;
+    getMouzaDetails(mouzaLgd: bigint): Promise<any | null>;
+    getProposalStateLgd(proposalId: string): Promise<string | null>;
+    getPlotScheduleById(scheduleId: bigint): Promise<{ schedule_id: bigint; plot_no: string; proposal_id: string } | null>;
+    checkAnnexureBExhausted(proposalId: string): Promise<{ exhausted: boolean; remainingBPlots: number; totalBPlots: number }>;
 }

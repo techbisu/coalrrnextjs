@@ -17,6 +17,7 @@ import {
   Route,
   Loader2,
   PenTool,
+  ShieldAlert,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -29,6 +30,8 @@ import {
   DownloadDossierButton,
   type Milestone,
   useMilestoneDefinitions,
+  RequiredFormsPanel,
+  DocumentWorkspaceModal,
 } from '@/shared/components/coalrr'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { ProposalPlotsTab } from './sections/ProposalPlotsTab'
@@ -41,6 +44,9 @@ import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { formatNumber } from '@/lib/utils/formatters'
 import { toast } from 'sonner'
 import { ScheduleDetail, MODE_META } from '../types'
+import { Switch } from '@/shared/components/ui/switch'
+import { Label } from '@/shared/components/ui/label'
+import { Separator } from '@/shared/components/ui/separator'
 
 /** DB role name → workflow actor-role bucket (pure; shared by tabs + timeline). */
 export function mapUserRole(rawRole?: string): string {
@@ -53,6 +59,73 @@ export function mapUserRole(rawRole?: string): string {
   if (lower.includes('director')) return 'director'
   if (lower.includes('cmd')) return 'cmd'
   return 'unit_office'
+}
+
+/** Special Land Flag Toggle Component */
+function SpecialLandFlagToggle({
+  label,
+  value,
+  onChange,
+  helpText,
+}: {
+  label: string
+  value: boolean
+  onChange: (val: boolean) => void
+  helpText: string
+}) {
+  const t = useAppTranslation('land_acquisition')
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Label className="text-xs font-medium text-foreground">{label}</Label>
+          {helpText && (
+            <span className="text-[10px] text-muted-foreground" title={helpText}>
+              ℹ️
+            </span>
+          )}
+        </div>
+        <Switch
+          checked={value}
+          onCheckedChange={onChange}
+          aria-label={label}
+        />
+      </div>
+      <p className="text-[10px] text-muted-foreground pl-6">
+        {helpText}
+      </p>
+    </div>
+  )
+}
+
+/** Special Land Classification Flags Handler */
+function useSpecialLandFlags(schedule: ScheduleDetail, t: ReturnType<typeof useAppTranslation>) {
+  const qc = useQueryClient()
+
+  const handleFlagChange = React.useCallback(
+    async (flagKey: string, newValue: boolean) => {
+      try {
+        const res = await fetch(`/api/proposals/${schedule.id}/special-flags`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [flagKey]: newValue }),
+        })
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}))
+          throw new Error(data.error || 'Failed to update flag')
+        }
+        // Invalidate relevant queries
+        qc.invalidateQueries({ queryKey: ['schedule', schedule.id] })
+        qc.invalidateQueries({ queryKey: ['proposals', schedule.id] })
+        toast.success(t('flags.updated', 'Special land flag updated'))
+      } catch (err: any) {
+        toast.error(t('flags.update_failed'), { description: err.message })
+      }
+    },
+    [schedule.id, qc, t]
+  )
+
+  return { handleFlagChange }
 }
 
 /** Slim one-line stage progress stepper widget. */
@@ -116,6 +189,7 @@ export function ChecklistTab({
         title={t('tabs.checklist', 'Statutory Checklist')}
         description={t('tabs.checklist_desc', { mode: modeLabel })}
         onChanged={onChanged || (() => {})}
+        hideGeneratedForms={true} // Form XVI/XVII/XVIII handled by RequiredFormsPanel
       />
     </div>
   )
@@ -309,6 +383,7 @@ export function ProposalFormsTab({
   onOpenFormVII?: () => void
 }) {
   const t = useAppTranslation('land_acquisition')
+  const { handleFlagChange } = useSpecialLandFlags(schedule, t)
   const hasApprovedFormXXII =
     formXXIIStatus?.exists && (formXXIIStatus?.status === 'APPROVED' || formXXIIStatus?.file)
 
@@ -344,6 +419,54 @@ export function ProposalFormsTab({
             size="sm"
             className="shrink-0 bg-brand hover:bg-brand/90 text-white"
           />
+        </div>
+      </SectionCard>
+
+      {/* Special Land Classification Flags (Fallback for Auto-Detection) */}
+      <SectionCard
+        title={t('forms.special_land_title', 'Special Land Classification')}
+        icon={AlertCircle}
+        description={t('forms.special_land_desc', 'Flags for special land categories affecting Form-XXII deviation approval. Auto-detected from plot land types; override if detection missed any.')}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <SpecialLandFlagToggle
+            label={t('flags.debottar', 'Debottar Land')}
+            key="has_debottar_land"
+            value={Boolean(schedule.has_debottar_land)}
+            onChange={(val) => handleFlagChange('has_debottar_land', val)}
+            helpText={t('flags.debottar_help', 'Land dedicated to religious/charitable purposes')}
+          />
+          <SpecialLandFlagToggle
+            label={t('flags.tribal', 'Tribal Land')}
+            key="has_tribal_land"
+            value={Boolean(schedule.has_tribal_land)}
+            onChange={(val) => handleFlagChange('has_tribal_land', val)}
+            helpText={t('flags.tribal_help', 'Land under tribal protection (Scheduled Areas)')}
+          />
+          <SpecialLandFlagToggle
+            label={t('flags.forest', 'Forest Land')}
+            key="has_forest_land"
+            value={Boolean(schedule.has_forest_land)}
+            onChange={(val) => handleFlagChange('has_forest_land', val)}
+            helpText={t('flags.forest_help', 'Forest land requiring forest clearance (NPV/CA)')}
+          />
+          <SpecialLandFlagToggle
+            label={t('flags.disputed', 'Disputed Land')}
+            key="has_disputed_land"
+            value={Boolean(schedule.has_disputed_land)}
+            onChange={(val) => handleFlagChange('has_disputed_land', val)}
+            helpText={t('flags.disputed_help', 'Land under litigation or boundary dispute')}
+          />
+          <SpecialLandFlagToggle
+            label={t('flags.formal_negotiation', 'Formal Negotiation')}
+            key="has_formal_negotiation"
+            value={Boolean(schedule.has_formal_negotiation)}
+            onChange={(val) => handleFlagChange('has_formal_negotiation', val)}
+            helpText={t('flags.negotiation_help', 'Formal negotiation with landowners initiated')}
+          />
+        </div>
+        <div className="pt-2 text-xs text-muted-foreground">
+          {t('flags.auto_detect_note', 'Auto-detected from plot land types on plot add. Override if any flag was missed.')}
         </div>
       </SectionCard>
 
@@ -591,6 +714,23 @@ export function AcquisitionDetailTabs({
   const { user } = useAuth()
   const t = useAppTranslation('land_acquisition')
   const [activeTab, setActiveTab] = React.useState<string>('plots')
+  const [docWorkspace, setDocWorkspace] = React.useState<{
+    isOpen: boolean
+    templateCode: string
+    instanceId?: string
+    mode: 'generate' | 'sign' | 'view'
+  }>({ isOpen: false, templateCode: '', mode: 'generate' })
+
+  const openDocWorkspace = React.useCallback(
+    (templateCode: string, mode: 'generate' | 'sign' | 'view', instanceId?: string) => {
+      setDocWorkspace({ isOpen: true, templateCode, instanceId, mode })
+    },
+    []
+  )
+
+  const closeDocWorkspace = React.useCallback(() => {
+    setDocWorkspace({ isOpen: false, templateCode: '', mode: 'generate' })
+  }, [])
 
   const actorRole = mapUserRole(user?.roles?.[0])
   const { data: snapshot } = useWorkflowSnapshot(
@@ -637,6 +777,10 @@ export function AcquisitionDetailTabs({
           <FileCheck2 className="h-3.5 w-3.5" />
           <span>{t('tabs.forms', 'Forms')}</span>
         </TabsTrigger>
+        <TabsTrigger value="required-forms" className="gap-1.5">
+          <FileText className="h-3.5 w-3.5" />
+          <span>{t('tabs.required_forms', 'Required Forms')}</span>
+        </TabsTrigger>
         <TabsTrigger value="rates" className="gap-1.5">
           <Landmark className="h-3.5 w-3.5" />
           <span>{t('tabs.rates', 'Rates')}</span>
@@ -666,6 +810,30 @@ export function AcquisitionDetailTabs({
       <TabsContent value="forms" className="mt-4 space-y-6">
         <ProposalFormsTab schedule={schedule} />
       </TabsContent>
+
+      <TabsContent value="required-forms" className="mt-4 space-y-6">
+        <RequiredFormsPanel
+          proposalId={schedule.id}
+          currentState={currentStateCode}
+          moduleCode={MODULE_CODES.LAND_SCHEDULE}
+          userPermissions={user?.permissions || []}
+          userRoles={user?.roles || []}
+          acqModeId={schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined}
+          onGenerateForm={(templateCode) => openDocWorkspace(templateCode, 'generate')}
+          onSignForm={(instanceId, templateCode) => openDocWorkspace(templateCode, 'sign', instanceId)}
+          onViewForm={(instanceId, templateCode) => openDocWorkspace(templateCode, 'view', instanceId)}
+        />
+      </TabsContent>
+
+      {docWorkspace.isOpen && (
+        <DocumentWorkspaceModal
+          isOpen={docWorkspace.isOpen}
+          onOpenChange={closeDocWorkspace}
+          templateCode={docWorkspace.templateCode}
+          businessId={schedule.id}
+          contextId={docWorkspace.instanceId}
+        />
+      )}
 
       <TabsContent value="rates" className="mt-4 space-y-6">
         <ProposalRatesTab schedule={schedule} />

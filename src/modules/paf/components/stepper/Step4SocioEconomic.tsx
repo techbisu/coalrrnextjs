@@ -152,7 +152,7 @@ export function Step4SocioEconomic({
                     <Input
                       {...field}
                       value={field.value || ''}
-                      placeholder="e.g. Agriculture / Daily Wage / Business"
+                      placeholder={t('placeholders.income_source', { defaultMessage: 'e.g. Agriculture / Daily Wage / Business' })}
                       aria-invalid={!!form.formState.errors.income_source}
                     />
                   </FormControl>
@@ -171,15 +171,15 @@ export function Step4SocioEconomic({
                   <Select onValueChange={field.onChange} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger aria-invalid={!!form.formState.errors.monthly_income_band}>
-                        <SelectValue placeholder="Select Income Band" />
+                        <SelectValue placeholder={t('placeholders.select_income_band', { defaultMessage: 'Select Income Band' })} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="0_5000">Less than ₹5,000</SelectItem>
-                      <SelectItem value="5000_10000">₹5,000 – ₹10,000</SelectItem>
-                      <SelectItem value="10000_25000">₹10,000 – ₹25,000</SelectItem>
-                      <SelectItem value="25000_50000">₹25,000 – ₹50,000</SelectItem>
-                      <SelectItem value="50000_PLUS">More than ₹50,000</SelectItem>
+                      <SelectItem value="0_5000">{t('income_bands.0_5000', { defaultMessage: 'Less than ₹5,000' })}</SelectItem>
+                      <SelectItem value="5000_10000">{t('income_bands.5000_10000', { defaultMessage: '₹5,000 – ₹10,000' })}</SelectItem>
+                      <SelectItem value="10000_25000">{t('income_bands.10000_25000', { defaultMessage: '₹10,000 – ₹25,000' })}</SelectItem>
+                      <SelectItem value="25000_50000">{t('income_bands.25000_50000', { defaultMessage: '₹25,000 – ₹50,000' })}</SelectItem>
+                      <SelectItem value="50000_PLUS">{t('income_bands.50000_PLUS', { defaultMessage: 'More than ₹50,000' })}</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage className="min-h-[1.25rem] text-xs" />
@@ -197,16 +197,16 @@ export function Step4SocioEconomic({
                   <Select onValueChange={field.onChange} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger aria-invalid={!!form.formState.errors.house_type}>
-                        <SelectValue placeholder="Select House Type" />
+                        <SelectValue placeholder={t('placeholders.select_house_type', { defaultMessage: 'Select House Type' })} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="OWNED_PACCA">Owned (Pucca / Pacca)</SelectItem>
-                      <SelectItem value="OWNED_KUTCHA">Owned (Kutcha / Kaccha)</SelectItem>
-                      <SelectItem value="SEMI_PUCCA">Semi-Pucca</SelectItem>
-                      <SelectItem value="RENTED">Rented</SelectItem>
-                      <SelectItem value="GOVT_QUARTERS">Govt Quarters</SelectItem>
-                      <SelectItem value="HOMELESS">Homeless / No Structure</SelectItem>
+                      <SelectItem value="OWNED_PACCA">{t('house_types.OWNED_PACCA', { defaultMessage: 'Owned (Pucca / Pacca)' })}</SelectItem>
+                      <SelectItem value="OWNED_KUTCHA">{t('house_types.OWNED_KUTCHA', { defaultMessage: 'Owned (Kutcha / Kaccha)' })}</SelectItem>
+                      <SelectItem value="SEMI_PUCCA">{t('house_types.SEMI_PUCCA', { defaultMessage: 'Semi-Pucca' })}</SelectItem>
+                      <SelectItem value="RENTED">{t('house_types.RENTED', { defaultMessage: 'Rented' })}</SelectItem>
+                      <SelectItem value="GOVT_QUARTERS">{t('house_types.GOVT_QUARTERS', { defaultMessage: 'Govt Quarters' })}</SelectItem>
+                      <SelectItem value="HOMELESS">{t('house_types.HOMELESS', { defaultMessage: 'Homeless / No Structure' })}</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage className="min-h-[1.25rem] text-xs" />
@@ -268,7 +268,7 @@ export function Step4SocioEconomic({
                       value={field.value || ''}
                       onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value, 10) : null)}
                       aria-invalid={!!form.formState.errors.dependency_years}
-                      placeholder="e.g. 5 (Non-landowners require minimum 3 years)"
+                      placeholder={t('placeholders.dependency_years', { defaultMessage: 'e.g. 5 (Non-landowners require minimum 3 years)' })}
                     />
                   </FormControl>
                   <p className="text-[11px] text-muted-foreground mt-1">
@@ -317,7 +317,7 @@ export function Step4SocioEconomic({
 
           <div className="flex justify-end">
             <Button type="submit" disabled={isSaving}>
-              Next: Review →
+              {t('actions.next_review', { defaultMessage: 'Next: Review →' })}
             </Button>
           </div>
         </form>

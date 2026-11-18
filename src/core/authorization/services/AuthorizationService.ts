@@ -2,7 +2,6 @@ import { IPermissionRepository } from '../interfaces/IPermissionRepository'
 import { IRoleRepository } from '../interfaces/IRoleRepository'
 import { PermissionCache } from '../cache/PermissionCache'
 import { CachedPermissions } from '../types'
-import { getCurrentUser } from '@/lib/auth'
 import { isPrivileged } from '@/core/authorization/privilege'
 import { WILDCARD_PERMISSION, ROLE_NAMES } from '@/core/config/rbac.config'
 
@@ -19,11 +18,11 @@ export class AuthorizationService {
 
   /**
    * Main server-side guard. Throws if unauthorized.
-   * Typical usage in API routes: await authService.authorize('proposal.create')
+   * Typical usage in API routes: await authService.authorize('proposal.create', userId)
    */
   async authorize(permission: string, providedUserId?: string): Promise<void> {
-    const user_id = providedUserId || (await getCurrentUser())?.id
-    if (!user_id) throw new Error('Unauthorized')
+    const user_id = providedUserId
+    if (!user_id) throw new Error('Unauthorized: userId is required')
 
     const hasAccess = await this.can(user_id, permission)
     if (!hasAccess) {

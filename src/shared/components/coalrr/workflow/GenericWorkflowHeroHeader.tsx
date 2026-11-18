@@ -305,7 +305,7 @@ export function GenericWorkflowHeroHeader({
               )}
             </React.Fragment>
           ))}
-          {entityCode && (
+          {entityCode && !breadcrumbs.some((c) => c.label === entityCode) && (
             <>
               <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span aria-current="page" className="truncate font-mono font-medium text-foreground">

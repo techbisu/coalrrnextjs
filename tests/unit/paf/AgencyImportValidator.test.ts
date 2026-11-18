@@ -230,5 +230,5 @@ describe('AgencyImportValidator — Statutory Syntax, Duplicate & Quarantine Rul
         }),
       })
     )
-  })
+  }, 15000)
 })

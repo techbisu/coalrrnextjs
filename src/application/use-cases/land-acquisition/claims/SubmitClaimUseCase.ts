@@ -58,6 +58,7 @@ export interface SubmitClaimDTO {
   mouza_lgd?: string
   village_lgd?: string
   village_name?: string
+  ps_lgd?: string
   ps_name?: string
   caste_certificate_doc_id?: string
 
@@ -228,6 +229,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
           date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || null,
           village_lgd: req.village_lgd || parseResult.data.village_lgd || null,
           village_name: req.village_name || parseResult.data.village_name || null,
+          ps_lgd: req.ps_lgd || parseResult.data.ps_lgd || null,
           ps_name: req.ps_name || parseResult.data.ps_name || null,
           state_lgd: req.state_lgd || parseResult.data.state_lgd || null,
           district_lgd: req.district_lgd || parseResult.data.district_lgd || null,

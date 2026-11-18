@@ -1409,12 +1409,35 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
   }
 
   async getPlotScheduleById(scheduleId: bigint): Promise<{ schedule_id: bigint; plot_no: string; proposal_id: string } | null> {
-    const plot = await db.plot_schedule.findUnique({
-      where: { schedule_id: scheduleId },
-      select: { schedule_id: true, plot_no: true, proposal_id: true }
-    });
-    return plot ? { schedule_id: plot.schedule_id, plot_no: plot.plot_no, proposal_id: plot.proposal_id } : null;
+      const plot = await db.plot_schedule.findUnique({
+        where: { schedule_id: scheduleId },
+        select: { schedule_id: true, plot_no: true, proposal_id: true }
+      });
+      return plot ? { schedule_id: plot.schedule_id, plot_no: plot.plot_no, proposal_id: plot.proposal_id } : null;
+    }
+
+    async checkAnnexureBExhausted(proposalId: string): Promise<{ exhausted: boolean; remainingBPlots: number; totalBPlots: number }> {
+      const plots = await db.plot_schedule.findMany({
+        where: {
+          proposal_id: proposalId,
+          del_ts: null,
+        },
+        select: {
+          schedule_id: true,
+          plot_no: true,
+          annexure_state: true,
+        },
+      });
+
+      const totalBPlots = plots.filter(p => (p as any).annexure_state === 'B').length;
+      const remainingBPlots = totalBPlots; // All Annexure B plots are "remaining" until exhausted
+
+      return {
+        exhausted: totalBPlots === 0,
+        remainingBPlots,
+        totalBPlots,
+      };
+    }
   }
-}
 
 // Force recompile: live workflow phase overlay (badge fix)

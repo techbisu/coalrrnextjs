@@ -191,4 +191,117 @@ describe('Form-VII Checklist Generate & Sign Option (Module 2 Land Acquisition)'
       expect(item.generatedDocInfo.nextAction.canCurrentUserAct).toBe(true)
     }
   })
+
+  it('provides Generate & Sign options for universal RECONCILIATION_CERT_FORM_VII on standard proposals without cross-colliery', async () => {
+    mockRegistry.register(MODULE_CODES.LAND_SCHEDULE, {
+      resolve: vi.fn().mockResolvedValue({
+        acq_mode_id: 1,
+        acq_mode: 1,
+        current_stage_cd: 'Drafting',
+        is_cross_colliery: false,
+        adjacent_mine_cds: [],
+      }),
+    })
+
+    const ruleUuid = '2219b249-0074-413c-b83a-ac534b775ed2'
+    const standardRule = {
+      id: ruleUuid,
+      chk_id: ruleUuid,
+      chk_code: 'RECONCILIATION_CERT_FORM_VII',
+      title: 'Reconciliation Certificate (Form VII)',
+      requirement_type: 'generated_document',
+      input_schema: {
+        template_code: 'FORM_VII',
+        document_code: 'FORM_VII',
+        completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
+        completion_steps: [
+          { type: 'GENERATE', permission: 'form_vii.generate', label: 'Generate Form-VII' },
+          { type: 'SIGN', label: 'Sign Form-VII' },
+        ],
+      },
+      show_if: { op: 'in', field: 'acq_mode', value: [1, 2, 6] },
+      is_mandatory: true,
+      display_order: 140,
+    }
+
+    vi.spyOn(mockRepo, 'findRulesByModule').mockResolvedValue([standardRule] as any)
+
+    const result = await useCase.execute({
+      moduleCode: MODULE_CODES.LAND_SCHEDULE,
+      checkableType: ACQ_LAND_SCHEDULE,
+      checkableId: 'prop_m2_standard_01',
+      userPermissions: ['form_vii.sign.purchasing_land_clerk'],
+    })
+
+    expect(result.isSuccess).toBe(true)
+    const items = result.value.items
+    expect(items).toHaveLength(1)
+
+    const item = items[0]
+    expect(item.chkCode).toBe('RECONCILIATION_CERT_FORM_VII')
+    expect(item.type).toBe('generated_document')
+    expect(item.templateCode).toBe('FORM_VII')
+    expect(item.generatedDocInfo).toBeDefined()
+    expect(item.generatedDocInfo.stepDetails).toHaveLength(2)
+    expect(item.generatedDocInfo.stepDetails[0].type).toBe('GENERATE')
+    expect(item.generatedDocInfo.stepDetails[1].type).toBe('SIGN')
+    // Land clerk has signature permission on template, so canCurrentUserAct for GENERATE is true
+    expect(item.generatedDocInfo.nextAction.canCurrentUserAct).toBe(true)
+  })
+
+  it('omits obsolete INVOLVEMENT_EMPLOYMENT_COUNT in Module 2 (LAND_SCHEDULE) because employment KPI is already displayed', async () => {
+    mockRegistry.register(MODULE_CODES.LAND_SCHEDULE, {
+      resolve: vi.fn().mockResolvedValue({
+        acq_mode_id: 1,
+        acq_mode: 1,
+        current_stage_cd: 'Drafting',
+        employment_proposed_count: 5,
+      }),
+    })
+
+    const obsoleteRule = {
+      id: 'f9a060bd-1661-4366-9234-b7ab98ef84ba',
+      chk_id: 'f9a060bd-1661-4366-9234-b7ab98ef84ba',
+      chk_code: 'INVOLVEMENT_EMPLOYMENT_COUNT',
+      title: 'Involvement of Employment Details',
+      description: 'Involvement of employment, if any (Specify Number of employment)',
+      requirement_type: 'DATA_FORM',
+      input_schema: {
+        control_type: 'DATA_FORM',
+        form_fields: [{ name: 'employment_count', type: 'number', label: 'Number of Employments', required: true }],
+      },
+      is_mandatory: true,
+      display_order: 110,
+    }
+
+    const validRule = {
+      id: 'rule_valid_01',
+      chk_id: 'rule_valid_01',
+      chk_code: 'VALID_M2_RULE',
+      title: 'Valid M2 Statutory Rule',
+      requirement_type: 'DOCUMENT_UPLOAD',
+      is_mandatory: true,
+      display_order: 120,
+    }
+
+    vi.spyOn(mockRepo, 'findRulesByModule').mockResolvedValue([obsoleteRule, validRule] as any)
+
+    const result = await useCase.execute({
+      moduleCode: MODULE_CODES.LAND_SCHEDULE,
+      checkableType: ACQ_LAND_SCHEDULE,
+      checkableId: 'prop_m2_emp_test',
+      userPermissions: ['*'],
+    })
+
+    expect(result.isSuccess).toBe(true)
+    const items = result.value.items
+
+    // Obsolete employment count rule must NOT be in the checklist items
+    const empRule = items.find((i: any) => i.chkCode === 'INVOLVEMENT_EMPLOYMENT_COUNT')
+    expect(empRule).toBeUndefined()
+
+    // Valid rule should remain
+    const validItem = items.find((i: any) => i.chkCode === 'VALID_M2_RULE')
+    expect(validItem).toBeDefined()
+  })
 })

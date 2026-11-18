@@ -187,7 +187,7 @@ export function Step3Assets({
                             dependencies={{ asset_class: assetClass }}
                             value={field.value}
                             onChange={(val) => field.onChange(val)}
-                            placeholder="Select Type"
+                            placeholder={t('placeholders.select_type', { defaultMessage: 'Select Type' })}
                           />
                         </FormControl>
                         <FormMessage className="min-h-[1.25rem] text-xs" />
@@ -224,7 +224,7 @@ export function Step3Assets({
                           <Select onValueChange={field.onChange} value={field.value || allowedUnits[0]}>
                             <FormControl>
                               <SelectTrigger aria-invalid={!!form.formState.errors.assets?.[index]?.unit}>
-                                <SelectValue placeholder="Select Unit" />
+                                <SelectValue placeholder={t('placeholders.select_unit', { defaultMessage: 'Select Unit' })} />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
@@ -265,7 +265,7 @@ export function Step3Assets({
                           >
                             <FormControl>
                               <SelectTrigger aria-invalid={!!form.formState.errors.assets?.[index]?.plot_no || !!form.formState.errors.assets?.[index]?.schedule_id}>
-                                <SelectValue placeholder="Select Registered Plot" />
+                                <SelectValue placeholder={t('placeholders.select_plot', { defaultMessage: 'Select Registered Plot' })} />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
@@ -280,7 +280,7 @@ export function Step3Assets({
                           <FormControl>
                             <Input
                               {...field}
-                              placeholder="Enter Plot No"
+                              placeholder={t('placeholders.enter_plot_no', { defaultMessage: 'Enter Plot No' })}
                               aria-invalid={!!form.formState.errors.assets?.[index]?.plot_no}
                             />
                           </FormControl>
@@ -425,7 +425,7 @@ export function Step3Assets({
                       <FormItem className="md:col-span-2">
                         <FormLabel>{t('fields.description', { defaultMessage: 'Description' })}</FormLabel>
                         <FormControl>
-                          <Textarea {...field} value={field.value || ''} placeholder="Required if type is OTHER" />
+                          <Textarea {...field} value={field.value || ''} placeholder={t('placeholders.desc_required_other', { defaultMessage: 'Required if type is OTHER' })} />
                         </FormControl>
                         <FormMessage className="min-h-[1.25rem] text-xs" />
                       </FormItem>
@@ -453,11 +453,11 @@ export function Step3Assets({
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-5">
-              <TabsTrigger value="STRUCTURE" className="flex items-center gap-2"><Home className="w-4 h-4 hidden sm:block" /> Structure</TabsTrigger>
-              <TabsTrigger value="TREE" className="flex items-center gap-2"><TreePine className="w-4 h-4 hidden sm:block" /> Tree</TabsTrigger>
-              <TabsTrigger value="CROP" className="flex items-center gap-2"><Wheat className="w-4 h-4 hidden sm:block" /> Crop</TabsTrigger>
-              <TabsTrigger value="WATER_SOURCE" className="flex items-center gap-2"><Droplets className="w-4 h-4 hidden sm:block" /> Water</TabsTrigger>
-              <TabsTrigger value="OTHER" className="flex items-center gap-2"><Box className="w-4 h-4 hidden sm:block" /> Other</TabsTrigger>
+              <TabsTrigger value="STRUCTURE" className="flex items-center gap-2"><Home className="w-4 h-4 hidden sm:block" /> {t('asset_classes.STRUCTURE', { defaultMessage: 'Structure' })}</TabsTrigger>
+              <TabsTrigger value="TREE" className="flex items-center gap-2"><TreePine className="w-4 h-4 hidden sm:block" /> {t('asset_classes.TREE', { defaultMessage: 'Tree' })}</TabsTrigger>
+              <TabsTrigger value="CROP" className="flex items-center gap-2"><Wheat className="w-4 h-4 hidden sm:block" /> {t('asset_classes.CROP', { defaultMessage: 'Crop' })}</TabsTrigger>
+              <TabsTrigger value="WATER_SOURCE" className="flex items-center gap-2"><Droplets className="w-4 h-4 hidden sm:block" /> {t('asset_classes.WATER_SOURCE', { defaultMessage: 'Water' })}</TabsTrigger>
+              <TabsTrigger value="OTHER" className="flex items-center gap-2"><Box className="w-4 h-4 hidden sm:block" /> {t('asset_classes.OTHER', { defaultMessage: 'Other' })}</TabsTrigger>
             </TabsList>
             
             {PAF_ASSET_CLASSES.map((cls) => (
@@ -469,7 +469,7 @@ export function Step3Assets({
 
           <div className="flex justify-end pt-4 border-t">
             <Button type="submit" disabled={isSaving}>
-              Next: Socio-Economic →
+              {t('actions.next_socioeconomic', { defaultMessage: 'Next: Socio-Economic →' })}
             </Button>
           </div>
         </form>

@@ -280,7 +280,7 @@ export function Step1Identification({
                   >
                     <FormControl>
                       <SelectTrigger aria-invalid={!!form.formState.errors.gender}>
-                        <SelectValue placeholder="Select gender" />
+                        <SelectValue placeholder={t('placeholders.select_gender', { defaultMessage: 'Select gender' })} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -409,7 +409,7 @@ export function Step1Identification({
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger aria-invalid={!!form.formState.errors.category}>
-                        <SelectValue placeholder="Select a category" />
+                        <SelectValue placeholder={t('placeholders.select_category', { defaultMessage: 'Select a category' })} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -450,7 +450,7 @@ export function Step1Identification({
                   <Select onValueChange={field.onChange} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger aria-invalid={!!form.formState.errors.sc_st_obc}>
-                        <SelectValue placeholder="Select" />
+                        <SelectValue placeholder={t('placeholders.select', { defaultMessage: 'Select' })} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -654,7 +654,7 @@ export function Step1Identification({
                   <FormItem>
                     <FormLabel>{t('fields.bank_name', { defaultMessage: 'Bank Name' })}</FormLabel>
                     <FormControl>
-                      <Input {...field} value={field.value || ''} placeholder="e.g. State Bank of India" aria-invalid={!!form.formState.errors.bank_name} />
+                      <Input {...field} value={field.value || ''} placeholder={t('placeholders.bank_name', { defaultMessage: 'e.g. State Bank of India' })} aria-invalid={!!form.formState.errors.bank_name} />
                     </FormControl>
                     <FormMessage className="min-h-[1.25rem]" />
                   </FormItem>
@@ -668,7 +668,7 @@ export function Step1Identification({
                   <FormItem>
                     <FormLabel>{t('fields.account_number', { defaultMessage: 'Account Number' })}</FormLabel>
                     <FormControl>
-                      <Input {...field} value={field.value || ''} placeholder="Account Number" aria-invalid={!!form.formState.errors.account_number} />
+                      <Input {...field} value={field.value || ''} placeholder={t('placeholders.account_number', { defaultMessage: 'Account Number' })} aria-invalid={!!form.formState.errors.account_number} />
                     </FormControl>
                     <FormMessage className="min-h-[1.25rem]" />
                   </FormItem>
@@ -682,7 +682,7 @@ export function Step1Identification({
                   <FormItem>
                     <FormLabel>{t('fields.ifsc_code', { defaultMessage: 'IFSC Code' })}</FormLabel>
                     <FormControl>
-                      <Input {...field} value={field.value || ''} placeholder="e.g. SBIN0001234" maxLength={11} aria-invalid={!!form.formState.errors.ifsc_code} />
+                      <Input {...field} value={field.value || ''} placeholder={t('placeholders.ifsc_code', { defaultMessage: 'e.g. SBIN0001234' })} maxLength={11} aria-invalid={!!form.formState.errors.ifsc_code} />
                     </FormControl>
                     <FormMessage className="min-h-[1.25rem]" />
                   </FormItem>
@@ -696,7 +696,7 @@ export function Step1Identification({
                   <FormItem>
                     <FormLabel>{t('fields.branch_name', { defaultMessage: 'Branch Name' })}</FormLabel>
                     <FormControl>
-                      <Input {...field} value={field.value || ''} placeholder="Branch Name / Location" aria-invalid={!!form.formState.errors.branch_name} />
+                      <Input {...field} value={field.value || ''} placeholder={t('placeholders.branch_name', { defaultMessage: 'Branch Name / Location' })} aria-invalid={!!form.formState.errors.branch_name} />
                     </FormControl>
                     <FormMessage className="min-h-[1.25rem]" />
                   </FormItem>
@@ -712,7 +712,7 @@ export function Step1Identification({
                     <Select onValueChange={field.onChange} value={field.value || 'SAVINGS'}>
                       <FormControl>
                         <SelectTrigger aria-invalid={!!form.formState.errors.account_type}>
-                          <SelectValue placeholder="Select type" />
+                          <SelectValue placeholder={t('placeholders.select_type', { defaultMessage: 'Select type' })} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -757,7 +757,7 @@ export function Step1Identification({
           </div>
 
           <div className="flex justify-end">
-            <Button type="submit">Next: Members →</Button>
+            <Button type="submit">{t('actions.next_members', { defaultMessage: 'Next: Members →' })}</Button>
           </div>
         </form>
       </Form>

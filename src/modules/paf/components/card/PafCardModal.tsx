@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslations } from 'next-intl'
 import { CreditCard, Printer, FileText, CheckCircle2, X, Loader2 } from 'lucide-react'
 import {
   Dialog,
@@ -29,6 +30,7 @@ export function PafCardModal({
   family,
   card,
 }: PafCardModalProps) {
+  const t = useTranslations('paf_census')
   const [activeTab, setActiveTab] = useState<'preview' | 'a4'>('preview')
 
   const { data: cardApiData, isLoading: loadingCard } = useQuery({
@@ -65,10 +67,10 @@ export function PafCardModal({
               </div>
               <div>
                 <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
-                  PAF Identity Card — {formattedData.holderName}
+                  {t('card.modal_title', { defaultMessage: 'PAF Identity Card' })} — {formattedData.holderName}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-slate-500">
-                  Statutory CR-80 identification card with security verification token and A4 cutting docket.
+                  {t('card.modal_desc', { defaultMessage: 'Statutory CR-80 identification card with security verification token and A4 cutting docket.' })}
                 </DialogDescription>
               </div>
             </div>
@@ -81,7 +83,7 @@ export function PafCardModal({
                 className="gap-1.5 text-xs bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
               >
                 <Printer className="w-3.5 h-3.5" />
-                Print / Save PDF
+                {t('card.print_save_pdf', { defaultMessage: 'Print / Save PDF' })}
               </Button>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -97,11 +99,11 @@ export function PafCardModal({
               <TabsList className="grid w-[320px] grid-cols-2">
                 <TabsTrigger value="preview" className="text-xs gap-1.5">
                   <CreditCard className="w-3.5 h-3.5" />
-                  Interactive Card
+                  {t('card.tab_interactive', { defaultMessage: 'Interactive Card' })}
                 </TabsTrigger>
                 <TabsTrigger value="a4" className="text-xs gap-1.5">
                   <Printer className="w-3.5 h-3.5" />
-                  A4 Printable Docket
+                  {t('card.tab_a4', { defaultMessage: 'A4 Printable Docket' })}
                 </TabsTrigger>
               </TabsList>
 
@@ -113,7 +115,7 @@ export function PafCardModal({
                   className="gap-2 text-xs"
                 >
                   <Printer className="w-3.5 h-3.5 text-blue-600" />
-                  Print / Download A4 Page
+                  {t('card.print_download_a4', { defaultMessage: 'Print / Download A4 Page' })}
                 </Button>
               )}
             </div>
@@ -127,19 +129,19 @@ export function PafCardModal({
               {/* Card Metadata Details */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="p-3 bg-muted/40 rounded-lg border">
-                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Card Number</span>
+                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.card_number_label', { defaultMessage: 'Card Number' })}</span>
                   <span className="font-mono font-bold text-foreground text-xs truncate block">{formattedData.cardNo}</span>
                 </div>
                 <div className="p-3 bg-muted/40 rounded-lg border">
-                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Security Token</span>
+                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.security_token_label', { defaultMessage: 'Security Token' })}</span>
                   <span className="font-mono font-bold text-blue-700 dark:text-blue-400 text-xs truncate block">{formattedData.securityIdentifier}</span>
                 </div>
                 <div className="p-3 bg-muted/40 rounded-lg border">
-                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Family Reference</span>
+                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.family_reference_label', { defaultMessage: 'Family Reference' })}</span>
                   <span className="font-mono font-bold text-foreground text-xs truncate block">{formattedData.pafId}</span>
                 </div>
                 <div className="p-3 bg-muted/40 rounded-lg border">
-                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Issuing Entity</span>
+                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.issuing_entity_label', { defaultMessage: 'Issuing Entity' })}</span>
                   <span className="font-medium text-foreground text-xs truncate block">Eastern Coalfields Limited</span>
                 </div>
               </div>

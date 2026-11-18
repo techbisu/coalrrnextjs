@@ -115,4 +115,9 @@ export interface ScheduleDetail {
   rate_tenancy_no_emp?: number
   rate_govt_land?: number
   rate_forest_land?: number
+  has_debottar_land?: boolean
+  has_tribal_land?: boolean
+  has_forest_land?: boolean
+  has_disputed_land?: boolean
+  has_formal_negotiation?: boolean
 }

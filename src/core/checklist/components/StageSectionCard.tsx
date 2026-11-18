@@ -46,7 +46,10 @@ export function StageSectionCard({
   const isGeneratedDoc = (item: any) =>
     item.type === 'generated_document' ||
     item.type === 'GENERATED_DOCUMENT' ||
-    item.inputSchema?.type === 'generated_document';
+    item.inputSchema?.type === 'generated_document' ||
+    Boolean(item.templateCode && item.templateCode !== 'UNKNOWN') ||
+    Boolean(item.inputSchema?.template_code) ||
+    Boolean(item.chkCode?.toUpperCase().includes('FORM_VII'));
 
   const generatedForms = items.filter(isGeneratedDoc);
   const operationalItems = items.filter((item: any) => !isGeneratedDoc(item));
@@ -204,6 +207,7 @@ export function StageSectionCard({
                   onSubmit={onSubmitRequirement}
                   readonly={isReadOnly}
                   proposalContext={proposalContext}
+                  onOpenWorkspace={openDocWorkspace}
                 />
               </TabsContent>
             </Tabs>
@@ -229,6 +233,7 @@ export function StageSectionCard({
                 onSubmit={onSubmitRequirement}
                 readonly={isReadOnly}
                 proposalContext={proposalContext}
+                onOpenWorkspace={openDocWorkspace}
               />
             </div>
           )}
