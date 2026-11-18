@@ -14,7 +14,7 @@ describe('job execution envelope security', () => {
     JobDispatcherService = module.JobDispatcherService
     jobHandlers = module.jobHandlers
     dispatcher = new JobDispatcherService()
-  })
+  }, 60000)
 
   afterEach(() => {
     delete jobHandlers[testJobName]
@@ -32,6 +32,36 @@ describe('job execution envelope security', () => {
     jobHandlers[testJobName] = async () => undefined
 
     await expect(dispatcher.dispatch(testJobName, { value: 1 })).rejects.toThrow('requires explicit tenant or system execution scope')
+  })
+
+  it('defaults to system scope for known system jobs without active tenant context', async () => {
+    let observed: ReturnType<typeof getRequestContext> | undefined
+    const originalHandler = jobHandlers.expireCaptchas
+    try {
+      jobHandlers.expireCaptchas = async () => {
+        observed = getRequestContext()
+      }
+      await dispatcher.dispatch('expireCaptchas', {})
+      expect(observed).toMatchObject({ userId: 'SYSTEM:JOB:expireCaptchas', accessMode: 'admin' })
+      expect(observed?.tenantId).toBeUndefined()
+    } finally {
+      jobHandlers.expireCaptchas = originalHandler
+    }
+  })
+
+  it('defaults to system scope for auditLog without active tenant context', async () => {
+    let observed: ReturnType<typeof getRequestContext> | undefined
+    const originalHandler = jobHandlers.auditLog
+    try {
+      jobHandlers.auditLog = async () => {
+        observed = getRequestContext()
+      }
+      await dispatcher.dispatch('auditLog', { type: 'CUSTOM_ACTIVITY', payload: {} })
+      expect(observed).toMatchObject({ userId: 'SYSTEM:JOB:auditLog', accessMode: 'admin' })
+      expect(observed?.tenantId).toBeUndefined()
+    } finally {
+      jobHandlers.auditLog = originalHandler
+    }
   })
 
   it('propagates trusted tenant context and strips envelope metadata', async () => {

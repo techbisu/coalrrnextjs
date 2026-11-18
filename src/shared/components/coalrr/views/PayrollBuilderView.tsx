@@ -4,9 +4,8 @@ import * as React from 'react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { ProcessActionCenter, type AvailableTransition } from '@/shared/components/coalrr/ProcessActionCenter'
-import { UnifiedWorkflowTimeline, type StageStep } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
-import { ApprovalPanel, type ReviewTaskView } from '@/shared/components/coalrr/ApprovalPanel'
+import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow/GenericWorkflowActionCenter'
+import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
 import { LimitCheckPanel, type LimitDetails } from '@/shared/components/coalrr/LimitCheckPanel'
 import { StateBadge } from '@/shared/components/coalrr/StateBadge'
 import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton'
@@ -21,16 +20,12 @@ import { ManualMilestonePanel, type Milestone } from '@/shared/components/coalrr
 import { formatINR, formatNumber } from '@/lib/utils/formatters'
 import { useUiState } from '@/providers/UiStateProvider'
 import { routes } from '@/lib/url/UrlService'
+import { useRole, usePermission } from '@/core/authorization/hooks'
 import { toast } from 'sonner'
 import {
   Plus,
   Award,
-  FileSpreadsheet,
-  ShieldCheck,
-  Scale,
-  Layers,
   Clock,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
 } from 'lucide-react'
@@ -110,47 +105,6 @@ interface PayrollDetail {
   entry_ts: string
 }
 
-const COMPENSATION_PAYROLL_STAGES: (StageStep & { labelKey?: string })[] = [
-  { code: 'Drafting', label: 'Drafting', labelKey: 'stage_drafting', status: 'pending', order: 1 },
-  { code: 'UnitSubmitted', label: 'Unit Submitted', labelKey: 'stage_unit_submitted', status: 'pending', order: 2 },
-  { code: 'AreaVetting', label: 'Area Vetting', labelKey: 'stage_area_vetting', status: 'pending', order: 3 },
-  { code: 'HqVetting', label: 'HQ Vetting', labelKey: 'stage_hq_vetting', status: 'pending', order: 4 },
-  { code: 'DirectorConsent', label: 'Director Consent', labelKey: 'stage_director_consent', status: 'pending', order: 5 },
-  { code: 'CmdSanction', label: 'CMD Sanction', labelKey: 'stage_cmd_sanction', status: 'pending', order: 6 },
-  { code: 'AwardPublished', label: 'Award Published', labelKey: 'stage_award_published', status: 'pending', order: 7 },
-]
-
-const STAGE_ORDER: Record<string, number> = {
-  Drafting: 1,
-  UnitSubmitted: 2,
-  AreaVetting: 3,
-  HqVetting: 4,
-  DirectorConsent: 5,
-  CmdSanction: 6,
-  AwardPublished: 7,
-  Rejected: 99,
-}
-
-const TRANSITIONS_BY_STATE: Record<string, (AvailableTransition & { labelKey?: string })[]> = {
-  Drafting: [
-    { name: 'submit_unit', label: 'Submit for Unit Sign-off', labelKey: 'tr_submit_unit', role: 'unit_office' },
-  ],
-  UnitSubmitted: [
-    { name: 'forward_area', label: 'Forward for Area Vetting', labelKey: 'tr_forward_area', role: 'area_office' },
-  ],
-  AreaVetting: [
-    { name: 'forward_hq', label: 'Submit for HQ Clearances', labelKey: 'tr_forward_hq', role: 'area_office' },
-  ],
-  HqVetting: [
-    { name: 'submit_directors', label: 'Forward to Directors', labelKey: 'tr_submit_directors', role: 'gm_finance' },
-  ],
-  DirectorConsent: [
-    { name: 'submit_cmd', label: 'Submit to CMD for Sanction', labelKey: 'tr_submit_cmd', role: 'director' },
-  ],
-  CmdSanction: [
-    { name: 'publish_award', label: 'Publish Award & Open 60-Day Claim Window', labelKey: 'tr_publish_award', role: 'cmd' },
-  ],
-}
 
 async function fetchPayroll(id: string): Promise<PayrollDetail> {
   const r = await fetch(`/api/payrolls/${id}`)
@@ -168,7 +122,8 @@ export function PayrollBuilderView() {
   const t = useAppTranslation('payroll_builder')
   const qc = useQueryClient()
   const router = useRouter()
-  const { selectedPayrollId, selectPayroll, actorRole, setActorRole } = useUiState()
+  const { selectedPayrollId, selectPayroll } = useUiState()
+  const { roles } = useRole()
   const [isWizardOpen, setIsWizardOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('overview')
 
@@ -237,37 +192,6 @@ export function PayrollBuilderView() {
   const limitDetails: LimitDetails | null = limitsQuery.data ?? null
   const limitsLoading = limitsQuery.isPending && limitsQuery.isEnabled !== false && !!limitsProjectId
 
-  // Workflow Transition Mutation
-  const transition = useMutation({
-    mutationFn: async (transitionName: string) => {
-      if (!payroll) return
-      const r = await fetch('/api/workflow/transition', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          moduleCode: MODULE_CODES.COMPENSATION_PAYROLL,
-          entityType: CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
-          entityId: payroll.id,
-          transition: transitionName,
-          role: actorRole,
-        }),
-      })
-      const data = await r.json()
-      if (!r.ok || (!data.ok && !data.success)) throw new Error(data.reason || data.error || 'Transition failed')
-      return data
-    },
-    onSuccess: (data) => {
-      toast.success(t('transitioned_to', { state: data.newStatusLabel || 'Next Stage' }), {
-        description: data.spawnedTasks?.length ? t('spawned_tasks', { count: data.spawnedTasks.length }) : undefined,
-      })
-      qc.invalidateQueries({ queryKey: ['payroll', selectedPayrollId] })
-      qc.invalidateQueries({ queryKey: ['payrolls'] })
-    },
-    onError: (e: Error) => {
-      toast.error(t('transition_blocked_title', 'Workflow Transition Blocked'), { description: e.message })
-    },
-  })
-
   // Award Publication Mutation
   const publishAward = useMutation({
     mutationFn: async () => {
@@ -277,7 +201,7 @@ export function PayrollBuilderView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'publish_award',
-          published_by: actorRole || 'CMD_ECL',
+          published_by: roles[0],
           village_pasting_confirmed: true,
         }),
       })
@@ -390,33 +314,7 @@ export function PayrollBuilderView() {
     )
   }
 
-  // Parse review tasks for ApprovalPanel
-  const reviewTasks: ReviewTaskView[] = (payroll.reviewTasks || []).map((r) => ({
-    role: r.role,
-    status: r.status as 'pending' | 'approved' | 'rejected',
-    decidedBy: r.decided_by || undefined,
-    decidedAt: r.decided_at || undefined,
-    comment: r.comment || undefined,
-  }))
-
-  // Available transitions (labels localized via the seeded payroll_builder namespace)
-  const currentTransitions = (TRANSITIONS_BY_STATE[payroll.state] || []).map((tr) => ({
-    ...tr,
-    label: t(tr.labelKey!, tr.label),
-  }))
-
-  // Dynamic Stage Steps with completed/current status
-  const currentOrder = STAGE_ORDER[payroll.state] || 1
-  const stageSteps: StageStep[] = COMPENSATION_PAYROLL_STAGES.map((s) => ({
-    ...s,
-    label: t(s.labelKey!, s.label),
-    status:
-      s.order! < currentOrder
-        ? 'done'
-        : s.code === payroll.state
-        ? 'current'
-        : 'pending',
-  }))
+  const isDirectPurchase = Number(payroll?.acq_mode_id) === 6
 
   return (
     <div className="space-y-6">
@@ -464,17 +362,6 @@ export function PayrollBuilderView() {
           </Button>
         </div>
       </div>
-
-      {/* TOP COMMAND CENTER: ProcessActionCenter */}
-      <ProcessActionCenter
-        entityId={payroll.id}
-        entityCode={payroll.payroll_code}
-        entityTypeLabel={t('view_entity_type', 'Compensation Payroll')}
-        currentStage={payroll.state}
-        userRole={actorRole}
-        availableTransitions={currentTransitions}
-        onAction={(tName) => transition.mutate(tName)}
-      />
 
       {/* 12-COLUMN ENTERPRISE WORKSPACE */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -551,28 +438,6 @@ export function PayrollBuilderView() {
 
         {/* RIGHT 4 COLUMNS: STICKY SIDEBAR */}
         <div className="lg:col-span-4 space-y-6">
-          {/* Active Actor Role Selector */}
-          <Card className="border-border bg-card shadow-sm">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                {t('actor_perspective', 'Active Actor Perspective')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <select
-                value={actorRole}
-                onChange={(e) => setActorRole(e.target.value)}
-                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs font-medium"
-              >
-                <option value="unit_office">{t('role_opt_unit_office', 'Unit Office / Surveyor')}</option>
-                <option value="area_office">{t('role_opt_area_office', 'Area Land Officer / AGM')}</option>
-                <option value="gm_planning">{t('role_opt_gm_planning', 'GM (Planning)')}</option>
-                <option value="gm_finance">{t('role_opt_gm_finance', 'GM (Finance)')}</option>
-              </select>
-            </CardContent>
-          </Card>
-
           {/* Award Publication Banner (when in CmdSanction state) */}
           {payroll.state === 'CmdSanction' && (
             <Card className="border-warning bg-warning-soft/70 dark:bg-warning-soft dark:border-warning shadow-sm">
@@ -611,22 +476,79 @@ export function PayrollBuilderView() {
             <AwardPublishedTerminalCard payroll={payroll} />
           )}
 
-          {/* Workflow Transitions & Approval Panel */}
-          <ApprovalPanel
-            currentState={payroll.state}
-            reviewTasks={reviewTasks}
-            availableTransitions={currentTransitions}
-            actorRole={actorRole}
-            onAction={(tName) => transition.mutate(tName)}
+          {/* Payment Ready DP Terminal Card (when in PaymentReady state) */}
+          {payroll.state === 'PaymentReady' && (
+            <Card className="border-success bg-success-soft/70 dark:bg-success-soft dark:border-success-solid shadow-md">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs">
+                    Payment Ready
+                  </Badge>
+                  <span className="font-mono text-xs font-bold text-success-soft-foreground">
+                    Direct Purchase Disbursal Authorized
+                  </span>
+                </div>
+                <CardTitle className="text-sm font-bold text-success-soft-foreground flex items-center gap-1.5 mt-2">
+                  <CheckCircle2 className="h-4 w-4 text-success" />
+                  Deed Executed & Payment Cleared
+                </CardTitle>
+                <CardDescription className="text-xs text-success-soft-foreground/90">
+                  Negotiated direct purchase deed executed and vetted. Area Finance Manager has authorized electronic disbursal for this compensation batch.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          )}
+
+          {/* Rejected Terminal Card (when in Rejected state) */}
+          {payroll.state === 'Rejected' && (
+            <Card className="border-destructive bg-destructive-soft/70 dark:bg-destructive-soft shadow-md">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <Badge variant="destructive" className="font-mono text-xs">
+                    Rejected
+                  </Badge>
+                  <span className="font-mono text-xs font-bold text-destructive">
+                    Direct Purchase Payroll Rejected
+                  </span>
+                </div>
+                <CardTitle className="text-sm font-bold text-destructive flex items-center gap-1.5 mt-2">
+                  <AlertTriangle className="h-4 w-4 text-destructive" />
+                  Payroll Batch Rejected
+                </CardTitle>
+                <CardDescription className="text-xs text-destructive">
+                  This payroll batch has been formally rejected. Check the audit history timeline below for officer justification and findings.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          )}
+
+          {/* Canonical Workflow Action Center */}
+          <GenericWorkflowActionCenter
+            entityType={CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}
+            entityId={payroll.id}
+            onNavigateTab={(tab) => {
+              if (tab === 'compliance' || tab === 'checklist') {
+                setActiveTab('compliance')
+              }
+            }}
+            onActionSuccess={() => {
+              qc.invalidateQueries({ queryKey: ['payroll', selectedPayrollId] })
+              qc.invalidateQueries({ queryKey: ['payrolls'] })
+              qc.invalidateQueries({ queryKey: ['workflow-header'] })
+              qc.invalidateQueries({ queryKey: ['workflow-history'] })
+              qc.invalidateQueries({ queryKey: ['workflow-readiness'] })
+              qc.invalidateQueries({ queryKey: ['workflow-spine-readiness'] })
+              qc.invalidateQueries({ queryKey: ['milestones'] })
+            }}
           />
 
           {/* Unified Timeline & Audit Trail */}
           <UnifiedWorkflowTimeline
             moduleCode={MODULE_CODES.COMPENSATION_PAYROLL}
+            flowCode={isDirectPurchase ? 'COMPENSATION_PAYROLL_DP' : 'COMPENSATION_PAYROLL'}
             entityId={payroll.id}
             entityType={CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}
-            userRole={actorRole}
-            stages={stageSteps}
+            defaultOpen={true}
           />
 
           {/* Project Limits & Budget Ceilings — LIVE from the limit engine */}

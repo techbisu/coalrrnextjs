@@ -2,6 +2,8 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IFileRepository } from '../../domain/repositories/IFileRepository'
 import { FileRecord } from '../../domain/entities/FileRecord'
+import { normalizeCheckableEntityType } from '@/core/config/module-codes.config'
+import { safeParseTags } from '@/shared/utils/file-tags'
 
 export interface LinkFileRequest {
   fileId: string
@@ -9,6 +11,9 @@ export interface LinkFileRequest {
   entityId: string
   module?: string
   ownerId: string
+  tags?: string[] | string | null
+  tag?: string
+  attachmentType?: string
 }
 
 export class LinkFileUseCase implements IUseCase<LinkFileRequest, FileRecord> {
@@ -21,18 +26,34 @@ export class LinkFileUseCase implements IUseCase<LinkFileRequest, FileRecord> {
       return Fail('File not found')
     }
 
-    const existingAttachment = await this.repo.findAttachment(request.fileId, request.entityType, request.entityId)
+    let canonicalEntityType = request.entityType
+    try {
+      canonicalEntityType = normalizeCheckableEntityType(request.entityType)
+    } catch {}
+
+    const existingAttachment = await this.repo.findAttachment(request.fileId, canonicalEntityType, request.entityId)
 
     if (!existingAttachment) {
       await this.repo.createAttachment({
         fileId: request.fileId,
-        entityType: request.entityType,
+        entityType: canonicalEntityType,
         entityId: request.entityId,
         module: request.module,
         attachedBy: request.ownerId
       })
     } else if (request.module) {
       await this.repo.appendAttachmentModule(existingAttachment.id, existingAttachment.module || '', request.module)
+    }
+
+    // Merge/update tags if tag, tags, or attachmentType are provided
+    const rawNewTags = request.tags ?? request.tag ?? request.attachmentType
+    if (rawNewTags) {
+      const parsedNewTags = safeParseTags(rawNewTags)
+      if (parsedNewTags && parsedNewTags.length > 0) {
+        const currentTags = existing.file.tags || []
+        const merged = Array.from(new Set([...currentTags, ...parsedNewTags]))
+        await this.repo.updateTags(request.fileId, JSON.stringify(merged), request.ownerId)
+      }
     }
 
     const { EventBus } = await import('@/core/notifications/EventBus')
@@ -44,7 +65,7 @@ export class LinkFileUseCase implements IUseCase<LinkFileRequest, FileRecord> {
       data: {
         fileId: request.fileId,
         fileName: existing.file.originalName,
-        entityType: request.entityType,
+        entityType: canonicalEntityType,
       }
     })
 

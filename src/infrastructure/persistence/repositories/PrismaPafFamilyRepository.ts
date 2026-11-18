@@ -25,6 +25,8 @@ import type { PafCensusState } from '@/core/config/paf.config'
 import { PAF_EXEMPT_ASSET_CLASSES } from '@/core/config/paf.config'
 import { PafId } from '@/domain/value-objects/PafId'
 import { randomUUID } from 'crypto'
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
 // ============================================================
 // Helper to map raw Prisma rows
@@ -110,6 +112,12 @@ function rowToMember(row: any): PafMemberRow {
 // ============================================================
 
 export class PrismaPafFamilyRepository implements IPafFamilyRepository {
+  private transactionManager: ITransactionManager
+
+  constructor(transactionManager?: ITransactionManager) {
+    this.transactionManager = transactionManager ?? new PrismaTransactionManager()
+  }
+
   /**
    * Resolves the project code (master.project.proj_cd) for a proposal.
    * Satisfies fk_paf_family_project foreign key constraint.
@@ -672,9 +680,9 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
   }
 
   async saveMembers(pafId: string, members: CreateMemberDto[]): Promise<Result<void, string>> {
-    try {
-      await db.$transaction(async (tx) => {
-        const incomingIds = members.map((m) => m.member_id)
+      try {
+        await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+          const incomingIds = members.map((m) => m.member_id)
         await tx.paf_family_member.deleteMany({
           where: {
             paf_id: pafId,
@@ -739,9 +747,9 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
   }
 
   async saveAssets(pafId: string, assets: CreateAssetDto[]): Promise<Result<void, string>> {
-    try {
-      await db.$transaction(async (tx) => {
-        const incomingIds = assets.map((a) => a.asset_id)
+      try {
+        await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+          const incomingIds = assets.map((a) => a.asset_id)
         await tx.paf_asset.deleteMany({
           where: {
             paf_id: pafId,
@@ -917,9 +925,9 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
     }
   }
 
-  async transaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
-    return db.$transaction((tx) => fn(tx), { timeout: 20_000 })
-  }
+  async transaction<T>(fn: (tx: TxClient) => Promise<T>): Promise<T> {
+      return this.transactionManager.runInTransaction(fn, { timeout: 20_000 } as any)
+    }
 
   async getActiveCard(pafId: string, tx?: unknown): Promise<PafCardRow | null> {
     return this.getActiveCardByPafId(pafId, tx)

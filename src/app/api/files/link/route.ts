@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const owner_id = user ? user.id : citizen!.id;
 
     const body = await request.json();
-    const { file_id, entity_type, entity_id, module } = body;
+    const { file_id, entity_type, entity_id, module, tags, tag, attachment_type, description } = body;
 
     if (!file_id || !entity_type || !entity_id) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       entityId: entity_id,
       module,
       ownerId: owner_id,
+      tags: tags || tag || attachment_type || description,
     });
 
     if (result.isFailure) {

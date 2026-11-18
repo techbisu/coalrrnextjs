@@ -526,11 +526,25 @@ export class TransitionRouter {
       where: { entity_type: entityType, entity_id: entityId },
       select: { flow_code: true },
     })
-    const machineCode =
-      proc?.flow_code ||
-      (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
-        ? 'COMPENSATION_PAYROLL'
-        : 'LAND_SCHEDULE_CBA')
+    let machineCode = proc?.flow_code
+    if (!machineCode && entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
+      try {
+        const cp = await db.compensation_payroll.findUnique({
+          where: { id: entityId },
+          select: { acq_mode_id: true, acq_proposal: { select: { acq_mode_id: true } } },
+        })
+        const modeId = Number(cp?.acq_mode_id || cp?.acq_proposal?.acq_mode_id || 0)
+        machineCode = modeId === 6 ? 'COMPENSATION_PAYROLL_DP' : 'COMPENSATION_PAYROLL'
+      } catch {
+        machineCode = 'COMPENSATION_PAYROLL'
+      }
+    }
+    if (!machineCode) {
+      machineCode =
+        entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
+          ? 'COMPENSATION_PAYROLL'
+          : 'LAND_SCHEDULE_CBA'
+    }
     const targetState = targetStateOrPhase
 
     const targetGroups = [targetState]

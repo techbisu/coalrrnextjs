@@ -48,13 +48,27 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
       if (s1.has_disabled_member !== undefined) patch.has_disabled_member = s1.has_disabled_member
       if (s1.income_source !== undefined) patch.income_source = s1.income_source
       if (s1.occupation !== undefined) patch.occupation = s1.occupation
-      if (s1.bank_name || s1.account_number || s1.ifsc_code || s1.branch_name || s1.pan_card_file_id !== undefined) {
+      if (
+        s1.bank_name ||
+        s1.account_number ||
+        s1.ifsc_code ||
+        s1.branch_name ||
+        s1.pan_card_file_id !== undefined ||
+        s1.caste_cert_file_id !== undefined ||
+        s1.bpl_cert_file_id !== undefined ||
+        s1.disability_cert_file_id !== undefined ||
+        s1.passbook_file_id !== undefined
+      ) {
         const existing = typeof this.repo.findById === 'function' ? await this.repo.findById(request.paf_id) : null
         const currentSocio = ((existing?.socioeconomic || {}) as Record<string, unknown>)
         const currentBank = ((currentSocio.bank_details || {}) as Record<string, unknown>)
         patch.socioeconomic = {
           ...currentSocio,
           ...(s1.pan_card_file_id !== undefined ? { pan_card_file_id: s1.pan_card_file_id } : {}),
+          ...(s1.caste_cert_file_id !== undefined ? { caste_cert_file_id: s1.caste_cert_file_id } : {}),
+          ...(s1.bpl_cert_file_id !== undefined ? { bpl_cert_file_id: s1.bpl_cert_file_id } : {}),
+          ...(s1.disability_cert_file_id !== undefined ? { disability_cert_file_id: s1.disability_cert_file_id } : {}),
+          ...(s1.passbook_file_id !== undefined ? { passbook_file_id: s1.passbook_file_id } : {}),
           bank_details: {
             ...currentBank,
             ...(s1.bank_name !== undefined ? { bank_name: s1.bank_name } : {}),
@@ -63,6 +77,7 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
             ...(s1.branch_name !== undefined ? { branch_name: s1.branch_name } : {}),
             ...(s1.account_type !== undefined ? { account_type: s1.account_type } : {}),
             ...(s1.verification_file_id !== undefined ? { verification_file_id: s1.verification_file_id } : {}),
+            ...(s1.passbook_file_id !== undefined ? { passbook_file_id: s1.passbook_file_id } : {}),
           },
         }
       }
@@ -81,6 +96,7 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
         ...(s4.house_type !== undefined ? { house_type: s4.house_type } : {}),
         ...(s4.land_elsewhere !== undefined ? { land_elsewhere: s4.land_elsewhere } : {}),
         ...(s4.land_elsewhere_details !== undefined ? { land_elsewhere_details: s4.land_elsewhere_details } : {}),
+        ...(s4.residence_proof_file_id !== undefined ? { residence_proof_file_id: s4.residence_proof_file_id } : {}),
         ...(s4.socioeconomic || {}),
       }
     }

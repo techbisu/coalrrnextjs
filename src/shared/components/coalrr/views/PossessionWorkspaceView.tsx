@@ -4,9 +4,8 @@ import * as React from 'react'
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { ProcessActionCenter, type AvailableTransition } from '@/shared/components/coalrr/ProcessActionCenter'
-import { UnifiedWorkflowTimeline, type StageStep } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
-import { ApprovalPanel } from '@/shared/components/coalrr/ApprovalPanel'
+import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow/GenericWorkflowActionCenter'
+import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
 import { StateBadge } from '@/shared/components/coalrr/StateBadge'
 import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
@@ -59,80 +58,6 @@ const PossessionDocumentsTab = dynamic(
   { ssr: false, loading: () => <SectionSkeleton /> }
 )
 
-const POSSESSION_STAGES: StageStep[] = [
-  { code: 'AWAITING_DISPATCH', label: 'Awaiting Dispatch', status: 'pending', order: 1 },
-  { code: 'DISPATCHED', label: 'Dispatched', status: 'pending', order: 2 },
-  { code: 'CAPTURED', label: 'Captured', status: 'pending', order: 3 },
-  { code: 'GEOTAG_VERIFIED', label: 'Geotag Verified', status: 'pending', order: 4 },
-  { code: 'SIGNED_LOCKED', label: 'Signed & Locked', status: 'pending', order: 5 },
-]
-
-const TRANSITIONS_BY_STATE: Record<string, AvailableTransition[]> = {
-  AWAITING_DISPATCH: [
-    {
-      name: 'dispatch_field_team',
-      label: 'Dispatch Field Team (Form-II Wizard)',
-      role: 'surveyor',
-    },
-  ],
-  DISPATCHED: [
-    {
-      name: 'web_field_capture',
-      label: 'Record Web Field Inspection',
-      role: 'surveyor',
-    },
-  ],
-  CAPTURED: [
-    {
-      name: 'verify_geotag',
-      label: 'Verify Boundary Geofence',
-      role: 'surveyor',
-    },
-    {
-      name: 'collector_sign',
-      label: 'Record Collector Sign-off',
-      role: 'area_office',
-    },
-  ],
-  GEOTAG_VERIFIED: [
-    {
-      name: 'collector_sign',
-      label: 'Record Collector Sign-off',
-      role: 'area_office',
-    },
-    {
-      name: 'lock_possession',
-      label: 'Sign & Lock (Execute Form-IV)',
-      role: 'mine_manager',
-    },
-  ],
-  SIGNED_LOCKED: [],
-  INCOMPLETE: [
-    {
-      name: 're_dispatch',
-      label: 'Re-dispatch Field Team',
-      role: 'area_office',
-    },
-    {
-      name: 'web_field_capture',
-      label: 'Re-inspect Field & Structures',
-      role: 'surveyor',
-    },
-  ],
-  REJECTED: [
-    {
-      name: 're_dispatch',
-      label: 'Re-dispatch Field Team',
-      role: 'area_office',
-    },
-    {
-      name: 'web_field_capture',
-      label: 'Re-inspect & Demarcate Boundary',
-      role: 'surveyor',
-    },
-  ],
-}
-
 interface PossessionWorkspaceViewProps {
   proposalId: string
   proposalCode?: string
@@ -152,7 +77,6 @@ export function PossessionWorkspaceView({
   // Canonical RBAC Hooks
   const { roles } = useRole()
   const { hasPermission } = usePermission()
-  const effectiveRole = roles[0] || 'surveyor'
 
   // 1. Query Unlock Gate
   const { data: gateData, isLoading: gateLoading } = useQuery<{ data: UnlockGateStatus }>({
@@ -191,8 +115,6 @@ export function PossessionWorkspaceView({
   const isTerminal = currentStatus === 'SIGNED_LOCKED'
   const effectiveProposalCode = proposalCode || latestRecord?.proposal_id?.slice(0, 8) || proposalId.slice(0, 8)
 
-  const currentTransitions = TRANSITIONS_BY_STATE[currentStatus] || []
-
   // Geotag verification mutation
   const verifyGeotagMutation = useMutation({
     mutationFn: async () => {
@@ -221,56 +143,6 @@ export function PossessionWorkspaceView({
     },
   })
 
-  const handleAction = (transitionName: string) => {
-    if (transitionName === 'dispatch_field_team' || transitionName === 're_dispatch') {
-      setDispatchModalOpen(true)
-    } else if (
-      transitionName === 'web_field_capture' ||
-      transitionName === 'sync_offline_capture' ||
-      transitionName === 'follow_up_cleared'
-    ) {
-      setFieldInspectionModalOpen(true)
-    } else if (transitionName === 'verify_geotag') {
-      verifyGeotagMutation.mutate()
-    } else if (transitionName === 'collector_sign' || transitionName === 'record_collector_sign') {
-      setCollectorSignModalOpen(true)
-    } else if (transitionName === 'lock_possession') {
-      setSignLockModalOpen(true)
-    } else {
-      toast.info(`Executing transition: ${transitionName}`)
-    }
-  }
-
-  const timelineStages: StageStep[] = React.useMemo(() => {
-    if (currentStatus === 'INCOMPLETE') {
-      return [
-        { code: 'AWAITING_DISPATCH', label: 'Awaiting Dispatch', status: 'done', order: 1 },
-        { code: 'DISPATCHED', label: 'Dispatched', status: 'done', order: 2 },
-        { code: 'CAPTURED', label: 'Captured', status: 'done', order: 3 },
-        { code: 'INCOMPLETE', label: 'Incomplete (Pending Follow-up)', status: 'current', order: 4 },
-        { code: 'SIGNED_LOCKED', label: 'Signed & Locked', status: 'pending', order: 5 },
-      ]
-    }
-    if (currentStatus === 'REJECTED') {
-      return [
-        { code: 'AWAITING_DISPATCH', label: 'Awaiting Dispatch', status: 'done', order: 1 },
-        { code: 'DISPATCHED', label: 'Dispatched', status: 'done', order: 2 },
-        { code: 'REJECTED', label: 'Rejected (Geofence Failed)', status: 'current', order: 3 },
-        { code: 'SIGNED_LOCKED', label: 'Signed & Locked', status: 'pending', order: 4 },
-      ]
-    }
-    const currentOrder = POSSESSION_STAGES.find((s) => s.code === currentStatus)?.order ?? 1
-    return POSSESSION_STAGES.map((s) => ({
-      ...s,
-      status:
-        s.code === currentStatus
-          ? 'current'
-          : (s.order ?? 0) < currentOrder
-          ? 'done'
-          : 'pending',
-    }))
-  }, [currentStatus])
-
   if (gateLoading || recordsLoading) {
     return <SectionSkeleton />
   }
@@ -296,17 +168,6 @@ export function PossessionWorkspaceView({
           {statusSummary?.plots_possessed ?? 0} / {statusSummary?.total_plots ?? 0} plots possessed
         </div>
       </div>
-
-      {/* TOP COMMAND CENTER: ProcessActionCenter */}
-      <ProcessActionCenter
-        entityId={proposalId}
-        entityCode={effectiveProposalCode}
-        entityTypeLabel="Physical Possession"
-        currentStage={currentStatus}
-        userRole={effectiveRole}
-        availableTransitions={currentTransitions}
-        onAction={handleAction}
-      />
 
       {/* TERMINAL STATE BANNER (Screen 5) */}
       {isTerminal && (
@@ -511,28 +372,22 @@ export function PossessionWorkspaceView({
             </Card>
           )}
 
-          {/* Approval Tasks Panel */}
-          <ApprovalPanel
-            currentState={currentStatus}
-            actorRole={effectiveRole}
-            availableTransitions={currentTransitions}
-            reviewTasks={[
-              {
-                role: 'Colliery Manager',
-                status: latestRecord?.manager_signed ? 'approved' : 'pending',
-                decidedBy: latestRecord?.manager_signed_by || undefined,
-                comment: latestRecord?.manager_signed ? 'Form-IV digital sign-off completed' : 'Awaiting digital signing',
-              },
-              {
-                role: 'District Collector',
-                status: latestRecord?.collector_signed ? 'approved' : 'pending',
-                decidedBy: latestRecord?.collector_signed_name || undefined,
-                comment: latestRecord?.collector_signed
-                  ? 'Physical paper signature recorded with scanned proof'
-                  : 'Pending external offline signature return',
-              },
-            ]}
-            onAction={handleAction}
+          {/* Canonical Workflow Action Center */}
+          <GenericWorkflowActionCenter
+            entityType={CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD}
+            entityId={latestRecord?.possession_id || proposalId}
+            onNavigateTab={(tab) => {
+              if (tab === 'evidence' || tab === 'documents') {
+                setActiveTab(tab)
+              }
+            }}
+            onActionSuccess={() => {
+              qc.invalidateQueries({ queryKey: ['possession_records', proposalId] })
+              qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })
+              qc.invalidateQueries({ queryKey: ['possession_unlock_gate', proposalId] })
+              qc.invalidateQueries({ queryKey: ['workflow-header'] })
+              qc.invalidateQueries({ queryKey: ['workflow-history'] })
+            }}
           />
 
           {/* Unified Workflow Timeline */}
@@ -540,7 +395,7 @@ export function PossessionWorkspaceView({
             moduleCode={MODULE_CODES.POSSESSION}
             entityId={proposalId}
             entityType={CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD}
-            stages={timelineStages}
+            defaultOpen={true}
           />
         </div>
       </div>

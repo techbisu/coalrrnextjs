@@ -196,7 +196,13 @@ export async function GET(
       }
       const { FLOWS } = await import('@/core/workflow/spine/registry')
       const flow = FLOWS[proc.flow_code] || FLOWS[moduleCode]
-      const forwardTrans = flow?.transitions.find((t: any) => t.from === proc.state && t.action !== 'RETURN')
+      const forwardTrans = flow?.transitions.find(
+        (t: any) =>
+          t.from === proc.state &&
+          t.action !== 'RETURN' &&
+          t.action !== 'REJECT' &&
+          !t.action.toLowerCase().includes('reject')
+      )
       if (forwardTrans) {
         targetStateOrPhase = forwardTrans.to
       }

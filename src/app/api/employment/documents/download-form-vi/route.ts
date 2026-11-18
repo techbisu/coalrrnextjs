@@ -13,6 +13,7 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url)
     const targetId = url.searchParams.get('pool_id') || url.searchParams.get('application_id') || url.searchParams.get('id') || ''
     const format = (url.searchParams.get('format') || 'docx').toLowerCase()
+    const inline = url.searchParams.get('inline') === 'true'
 
     if (!targetId) {
       return new NextResponse('Missing required query parameter: pool_id or application_id', { status: 400 })
@@ -164,7 +165,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse(new Uint8Array(pdfBuffer), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="Form-VI_${nomineeName}_${safeCode}.pdf"`,
+        'Content-Disposition': inline ? 'inline' : `attachment; filename="Form-VI_${nomineeName}_${safeCode}.pdf"`,
         'Cache-Control': 'no-cache, no-store, must-revalidate',
       },
     })

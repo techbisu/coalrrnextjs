@@ -18,6 +18,7 @@ export interface EntityFileManagerTriggerProps {
   variant?: VariantProps<typeof buttonVariants>['variant']
   size?: VariantProps<typeof buttonVariants>['size']
   className?: string
+  defaultTags?: string[]
 }
 
 export function EntityFileManagerTrigger({
@@ -29,6 +30,7 @@ export function EntityFileManagerTrigger({
   variant = 'outline',
   size = 'default',
   className,
+  defaultTags = [],
 }: EntityFileManagerTriggerProps) {
   const [open, setOpen] = React.useState(false)
 
@@ -63,12 +65,13 @@ export function EntityFileManagerTrigger({
       </Button>
 
       <EntityFileManagerModal
-        open={open}
-        onOpenChange={setOpen}
-        entityType={entityType}
-        entityId={entityId}
-        defaultTab={defaultTab}
-      />
+              open={open}
+              onOpenChange={setOpen}
+              entityType={entityType}
+              entityId={entityId}
+              defaultTab={defaultTab}
+              defaultTags={defaultTags}
+            />
     </>
   )
 }

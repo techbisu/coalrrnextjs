@@ -1,17 +1,17 @@
 {
-  "snapshot_at": "2026-11-09T15:03:18.324Z",
+  "snapshot_at": "2026-11-13T10:06:25.092Z",
   "connection": {
     "database": "coalrrnextjsv2",
     "version": "PostgreSQL 15.15,"
   },
   "counts": {
     "schemas": 13,
-    "db_tables": 125,
+    "db_tables": 126,
     "views": 9,
-    "columns": 1950,
+    "columns": 1958,
     "fks": 109,
-    "constraints": 224,
-    "indexes": 359,
+    "constraints": 232,
+    "indexes": 366,
     "triggers": 16,
     "functions": 65,
     "sequences": 9,
@@ -20,7 +20,7 @@
       "plpgsql",
       "uuid-ossp"
     ],
-    "prisma_models": 124,
+    "prisma_models": 125,
     "prisma_enums": 1,
     "models_without_map": [
       "acqu_mode",
@@ -137,7 +137,8 @@
       "khatian_plot",
       "entity_sequence",
       "process",
-      "workflow_action"
+      "workflow_action",
+      "payroll_family_materialization"
     ],
     "datasource_schemas": [
       "acquisition",
@@ -154,10 +155,10 @@
       "public",
       "rnr"
     ],
-    "exact_row_nonempty": 99
+    "exact_row_nonempty": 100
   },
   "buckets": {
-    "match_count": 124,
+    "match_count": 125,
     "match": [
       "master.acqu_mode",
       "master.area",
@@ -282,7 +283,8 @@
       "master.khatian_plot",
       "master.entity_sequence",
       "public.process",
-      "public.workflow_action"
+      "public.workflow_action",
+      "rnr.payroll_family_materialization"
     ],
     "drift": [],
     "expected": [
@@ -380,78 +382,96 @@
         "key": "public.otp_session",
         "kind": "CLIENT_GENERATED_DEFAULT",
         "detail": "col id: model default \"uuid(\" vs db default none",
-        "rows": 570
+        "rows": 572
       },
       {
         "key": "acquisition.acq_proposal",
         "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_pr_limit_needs_cmd_approval CHECK (((is_within_pr_limit = true) OR (cmd_admin_approval_ref IS NOT NULL))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
-        "rows": 1
+        "rows": 2
       },
       {
         "key": "acquisition.plot_schedule",
         "kind": "CLIENT_GENERATED_DEFAULT",
         "detail": "col schedule_id: model default \"autoincrement(\" vs db default none",
-        "rows": 2
+        "rows": 5
       },
       {
         "key": "acquisition.plot_schedule",
         "kind": "CLIENT_GENERATED_DEFAULT",
         "detail": "col available_area: model default \"dbgenerated(\\\"(total_ror_area - previously_purchased_area\" vs db default none",
-        "rows": 2
+        "rows": 5
       },
       {
         "key": "acquisition.plot_schedule",
         "kind": "GENERATED_COLUMN_GUARDED",
         "detail": "col available_area GENERATED ALWAYS AS ((total_ror_area - previously_purchased_area)); model field guarded via dbgenerated default",
-        "rows": 2
+        "rows": 5
       },
       {
         "key": "acquisition.plot_schedule",
         "kind": "CLIENT_GENERATED_DEFAULT",
         "detail": "col annexure_state: model default \"dbgenerated(\\\"\\\\nCASE\\\\n    WHEN (previously_purchased_area = (0\" vs db default none",
-        "rows": 2
+        "rows": 5
       },
       {
         "key": "acquisition.plot_schedule",
         "kind": "GENERATED_COLUMN_GUARDED",
         "detail": "col annexure_state GENERATED ALWAYS AS (\nCASE\n    WHEN (previously_purchased_area = (0)::numeric) THEN 'A'::text\n    WHEN (previously_purchased_area = total_ror); model field guarded via dbgenerated default",
-        "rows": 2
+        "rows": 5
       },
       {
         "key": "acquisition.plot_schedule",
         "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_acq_status CHECK (((acq_status)::text = ANY (ARRAY[('PROPOSED'::character varying)::text, ('VERIFIED'::character varying)::text, ('APPROVED'::character varying)::text, ('NOTIFIED'::character varying)::text, ('CLOSED'::character varying)::text, ('DROPPED'::character varying)::text]))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
-        "rows": 2
+        "rows": 5
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_acquired_not_exceed_total CHECK ((to_be_acquired_area <= total_ror_area)) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
+        "rows": 5
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_plot_ty_valid CHECK (((plot_ty)::text = ANY ((ARRAY['1'::character varying, '2'::character varying, '3'::character varying, 'LR'::character varying, 'RS'::character varying, 'CS'::character varying])::text[]))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
+        "rows": 5
       },
       {
         "key": "acquisition.plot_schedule",
         "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_poss_status CHECK (((poss_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('IN_PROGRESS'::character varying)::text, ('TAKEN'::character varying)::text, ('N/A'::character varying)::text]))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
-        "rows": 2
+        "rows": 5
       },
       {
         "key": "acquisition.plot_schedule",
         "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_previously_purchased_area_range CHECK (((previously_purchased_area >= (0)::numeric) AND (previously_purchased_area <= total_ror_area))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
-        "rows": 2
+        "rows": 5
       },
       {
         "key": "acquisition.plot_schedule_land_type",
         "kind": "CLIENT_GENERATED_DEFAULT",
         "detail": "col schedule_land_type_id: model default \"autoincrement(\" vs db default none",
-        "rows": 2
+        "rows": 5
       },
       {
         "key": "acquisition.plot_schedule_land_type",
         "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_slt_area CHECK (((area > (0)::numeric) AND (area_to_acquire >= (0)::numeric) AND (area_to_acquire <= area) AND (area_acquired <= area_to_acquire))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
-        "rows": 2
+        "rows": 5
       },
       {
         "key": "paf.paf_family",
         "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_paf_dep CHECK (((category = 'LANDOWNER'::text) OR ((dependency_years IS NOT NULL) AND (dependency_years >= 3)))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
+        "rows": 5
+      },
+      {
+        "key": "paf.paf_family",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_paf_superseded_has_pan CHECK (((superseded_by IS NULL) OR (pan_hash IS NOT NULL))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
         "rows": 5
       },
       {
@@ -659,6 +679,12 @@
         "rows": 2
       },
       {
+        "key": "master.land_owner",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_land_owner_pan_required CHECK ((((owner_type)::text <> 'PERSON'::text) OR (pan_hash IS NOT NULL))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
+        "rows": 2
+      },
+      {
         "key": "paf.paf_card",
         "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_paf_card_status CHECK (((card_status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('EXPIRED'::character varying)::text, ('REVOKED'::character varying)::text, ('REPLACED'::character varying)::text]))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
@@ -703,6 +729,12 @@
       {
         "key": "claims.share_register",
         "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_share_register_pan_when_claimed CHECK ((((share_status)::text = 'UNCLAIMED'::text) OR (pan_hash IS NOT NULL))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
+        "rows": 2
+      },
+      {
+        "key": "claims.share_register",
+        "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_sr_citizen CHECK (((((owner_type)::text = ANY (ARRAY[('CITIZEN'::character varying)::text, ('PATTA_HOLDER'::character varying)::text])) AND ((khatian_id IS NOT NULL) OR (owner_id IS NOT NULL))) OR (((owner_type)::text = ANY (ARRAY[('GOVT_DEPARTMENT'::character varying)::text, ('FOREST_DEPARTMENT'::character varying)::text])) AND (dept_code IS NOT NULL)))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
         "rows": 2
       },
@@ -737,6 +769,12 @@
         "rows": 1
       },
       {
+        "key": "master.khatian",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_khatian_type_valid CHECK (((khatian_type)::text = ANY ((ARRAY['1'::character varying, '2'::character varying, '3'::character varying, 'LR'::character varying, 'RS'::character varying, 'CS'::character varying])::text[]))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
+        "rows": 3
+      },
+      {
         "key": "master.khatian_share",
         "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_khatian_share_status CHECK (((status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('MUTATED_TO_ECL'::character varying)::text, ('PARTIALLY_MUTATED'::character varying)::text, ('SUPERSEDED'::character varying)::text]))) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
@@ -761,22 +799,10 @@
         "rows": 2
       },
       {
-        "key": "public.process",
-        "kind": "INT8_RELATION_REPRESENTATION",
-        "detail": "col claimed_by: prisma Int vs db bigint",
-        "rows": 10
-      },
-      {
-        "key": "public.workflow_action",
-        "kind": "INT8_RELATION_REPRESENTATION",
-        "detail": "col actor_id: prisma Int vs db bigint",
-        "rows": 0
-      },
-      {
         "key": "public.workflow_action",
         "kind": "CHECK_UNMODELLED",
         "detail": "db CHECK chk_workflow_action_justification CHECK ((length(btrim(justification)) >= 20)) (prisma cannot model CHECKs - documented PostgreSQL enforcement)",
-        "rows": 0
+        "rows": 4
       }
     ],
     "db_only": [
@@ -830,8 +856,8 @@
         "detail": "view paf.asset has no prisma model",
         "rows": null,
         "code_refs": {
-          "src_files": 32,
-          "src_hits": 88,
+          "src_files": 34,
+          "src_hits": 104,
           "samples": [
             "src/app/api/rnr-payrolls/route.ts:1",
             "src/application/use-cases/paf/GeneratePafCardUseCase.ts:8",
@@ -846,8 +872,8 @@
         "detail": "view paf.family has no prisma model",
         "rows": null,
         "code_refs": {
-          "src_files": 79,
-          "src_hits": 435,
+          "src_files": 86,
+          "src_hits": 445,
           "samples": [
             "src/app/api/citizen/employment/apply/route.ts:17",
             "src/app/api/paf/family/route.ts:24",
@@ -862,11 +888,11 @@
         "detail": "view payroll.compensation has no prisma model",
         "rows": null,
         "code_refs": {
-          "src_files": 64,
-          "src_hits": 123,
+          "src_files": 68,
+          "src_hits": 129,
           "samples": [
             "src/app/(dashboard)/claims/share-register/page.tsx:9",
-            "src/app/api/document-engine/workspace/route.ts:85",
+            "src/app/api/document-engine/workspace/route.ts:103",
             "src/app/api/files/entity/[entityType]/[entityId]/route.ts:23"
           ],
           "raw_sql_sites": []
@@ -878,12 +904,12 @@
         "detail": "view public.employment_application has no prisma model",
         "rows": null,
         "code_refs": {
-          "src_files": 8,
-          "src_hits": 13,
+          "src_files": 7,
+          "src_hits": 12,
           "samples": [
             "src/app/api/dossier/[entityType]/[entityId]/download/route.ts:18",
-            "src/app/citizen/components/NomineeDocumentCenterModal.tsx:114",
-            "src/core/config/module-codes.config.ts:33"
+            "src/core/config/module-codes.config.ts:33",
+            "src/core/jobs/handlers/employmentPublicationSweep.job.ts:17"
           ],
           "raw_sql_sites": []
         }
@@ -894,8 +920,8 @@
         "detail": "view public.nominee_pool has no prisma model",
         "rows": null,
         "code_refs": {
-          "src_files": 22,
-          "src_hits": 52,
+          "src_files": 35,
+          "src_hits": 98,
           "samples": [
             "src/app/api/citizen/capabilities/route.ts:54",
             "src/app/api/claims/nomination-form-a/route.ts:116",
@@ -910,8 +936,8 @@
         "detail": "view public.nominee_pool_contribution has no prisma model",
         "rows": null,
         "code_refs": {
-          "src_files": 25,
-          "src_hits": 70,
+          "src_files": 38,
+          "src_hits": 102,
           "samples": [
             "src/app/api/citizen/capabilities/route.ts:20",
             "src/app/api/citizen/employment/apply/route.ts:42",
@@ -987,8 +1013,8 @@
         "view": "paf.asset",
         "base": "paf.paf_asset",
         "model": null,
-        "src_refs": 88,
-        "src_files": 32,
+        "src_refs": 104,
+        "src_files": 34,
         "samples": [
           "src/app/api/rnr-payrolls/route.ts:1",
           "src/application/use-cases/paf/GeneratePafCardUseCase.ts:8",
@@ -1007,8 +1033,8 @@
         "view": "paf.family",
         "base": "paf.paf_family",
         "model": null,
-        "src_refs": 435,
-        "src_files": 79,
+        "src_refs": 445,
+        "src_files": 86,
         "samples": [
           "src/app/api/citizen/employment/apply/route.ts:17",
           "src/app/api/paf/family/route.ts:24",
@@ -1020,7 +1046,8 @@
             "paf_id"
           ],
           "checks": [
-            "chk_paf_dep"
+            "chk_paf_dep",
+            "chk_paf_superseded_has_pan"
           ],
           "uniques": []
         }
@@ -1029,11 +1056,11 @@
         "view": "payroll.compensation",
         "base": "payroll.compensation_payroll",
         "model": null,
-        "src_refs": 123,
-        "src_files": 64,
+        "src_refs": 129,
+        "src_files": 68,
         "samples": [
           "src/app/(dashboard)/claims/share-register/page.tsx:9",
-          "src/app/api/document-engine/workspace/route.ts:85",
+          "src/app/api/document-engine/workspace/route.ts:103",
           "src/app/api/files/entity/[entityType]/[entityId]/route.ts:23"
         ],
         "raw_sql_sites": [],
@@ -1049,12 +1076,12 @@
         "view": "public.employment_application",
         "base": "employment.nominee_pool",
         "model": null,
-        "src_refs": 13,
-        "src_files": 8,
+        "src_refs": 12,
+        "src_files": 7,
         "samples": [
           "src/app/api/dossier/[entityType]/[entityId]/download/route.ts:18",
-          "src/app/citizen/components/NomineeDocumentCenterModal.tsx:114",
-          "src/core/config/module-codes.config.ts:33"
+          "src/core/config/module-codes.config.ts:33",
+          "src/core/jobs/handlers/employmentPublicationSweep.job.ts:17"
         ],
         "raw_sql_sites": [],
         "hidden_base_constraints": {
@@ -1074,8 +1101,8 @@
         "view": "public.nominee_pool",
         "base": "employment.nominee_pool",
         "model": null,
-        "src_refs": 52,
-        "src_files": 22,
+        "src_refs": 98,
+        "src_files": 35,
         "samples": [
           "src/app/api/citizen/capabilities/route.ts:54",
           "src/app/api/claims/nomination-form-a/route.ts:116",
@@ -1099,8 +1126,8 @@
         "view": "public.nominee_pool_contribution",
         "base": "employment.nominee_pool_contribution",
         "model": null,
-        "src_refs": 70,
-        "src_files": 25,
+        "src_refs": 102,
+        "src_files": 38,
         "samples": [
           "src/app/api/citizen/capabilities/route.ts:20",
           "src/app/api/citizen/employment/apply/route.ts:42",
@@ -1160,10 +1187,10 @@
     ],
     "k6_dup_functions": [],
     "k7_client": {
-      "schema_mtime": "2026-11-09T03:59:21.562Z",
-      "gen_oldest": "2026-11-08T07:20:25.681Z",
-      "gen_newest": "2026-11-08T07:20:25.841Z",
-      "generated_model_files": 123,
+      "schema_mtime": "2026-11-13T10:06:07.426Z",
+      "gen_oldest": "2026-11-13T05:33:37.606Z",
+      "gen_newest": "2026-11-13T05:33:37.875Z",
+      "generated_model_files": 124,
       "models_without_generated_file": [
         "notification_publication"
       ],
@@ -1180,6 +1207,7 @@
       "applied_rows": 61,
       "unapplied_dirs": [],
       "db_migration_files": [
+        "20261113000000_add_statutory_form_checklist_rules.sql",
         "drop_legacy_tables.sql",
         "M16_paf.sql",
         "M32_FINAL_m2_land_acquisition.sql",
@@ -1255,7 +1283,11 @@
         "M85_m7_m6_m10_statutory_checklist_rules.sql",
         "M85_rnr_role_permission_alignment.sql",
         "M86_ledger_integrity_hardening.sql",
-        "M87_ledger_reversal_append.sql"
+        "M87_ledger_reversal_append.sql",
+        "M88_payroll_family_materialization.sql",
+        "M89_outbox_tenant_context.sql",
+        "M90_workflow_spine_fk_type_alignment.sql",
+        "update_document_template_signatures.sql"
       ],
       "readme_awaiting_lines": [
         "| 8 | `M38_payroll_sql_function_fixes.sql` | M4 payroll function fixes: `calculate_award` CBA-standard solatium → (Land + Assets) per M32 config (golden: ₹10L + ₹2L → ₹3.6L solatium), `get_eligible_shares` joined on `sch",
@@ -1419,7 +1451,7 @@
     "roles": [
       {
         "role": "postgres",
-        "grant_rows": 536,
+        "grant_rows": 540,
         "privs": [
           "INSERT",
           "SELECT",

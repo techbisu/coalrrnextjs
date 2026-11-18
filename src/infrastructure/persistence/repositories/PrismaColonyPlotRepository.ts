@@ -1,53 +1,61 @@
-import { db } from '@/lib/db';
+import { db } from '@/lib/db'
 import {
   IColonyPlotRepository,
   ColonyPlot,
   ColonyPlotAllotmentRecord,
   ColonyPlotStatus,
-} from '@/modules/rnr-payrolls/interfaces/IColonyPlotRepository';
-import { randomUUID } from 'crypto';
+} from '@/modules/rnr-payrolls/interfaces/IColonyPlotRepository'
+import { randomUUID } from 'crypto'
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
 export interface ColonySummary {
-  colony_id: string;
-  colony_code: string;
-  colony_name: string;
-  proj_cd: string | null;
-  mouza_lgd: string | null;
-  total_plots: number;
-  is_urban: boolean;
-  status: string;
-  entry_by: string | null;
-  entry_ts: string | null;
+  colony_id: string
+  colony_code: string
+  colony_name: string
+  proj_cd: string | null
+  mouza_lgd: string | null
+  total_plots: number
+  is_urban: boolean
+  status: string
+  entry_by: string | null
+  entry_ts: string | null
   counts: {
-    total: number;
-    vacant: number;
-    allotted: number;
-    reserved: number;
-  };
+    total: number
+    vacant: number
+    allotted: number
+    reserved: number
+  }
 }
 
 export interface ColonyPlotDetail extends ColonyPlot {
   paf_family?: {
-    paf_id: string;
-    family_head_name: string;
-    category: string;
-    pan_last4?: string | null;
-    aadhaar_last4?: string | null;
-  } | null;
+    paf_id: string
+    family_head_name: string
+    category: string
+    pan_last4?: string | null
+    aadhaar_last4?: string | null
+  } | null
 }
 
 export interface CreateColonyInput {
-  colony_code: string;
-  colony_name: string;
-  proj_cd?: string | null;
-  mouza_lgd?: bigint | number | string | null;
-  total_plots: number;
-  is_urban?: boolean;
-  entry_by?: string;
+  colony_code: string
+  colony_name: string
+  proj_cd?: string | null
+  mouza_lgd?: bigint | number | string | null
+  total_plots: number
+  is_urban?: boolean
+  entry_by?: string
 }
 
 export class PrismaColonyPlotRepository implements IColonyPlotRepository {
-  constructor(private readonly prisma: typeof db = db) {}
+  private transactionManager: ITransactionManager
+
+  constructor(
+    transactionManager?: ITransactionManager
+  ) {
+    this.transactionManager = transactionManager ?? new PrismaTransactionManager()
+  }
 
   /**
    * Finds a plot by colony code and plot number.
@@ -56,7 +64,7 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
     const code = colonyCode.trim().toUpperCase();
     const pNo = plotNo.trim();
 
-    const p = await this.prisma.colony_plot.findFirst({
+    const p = await db.colony_plot.findFirst({
       where: {
         colony_code: { equals: code, mode: 'insensitive' },
         plot_no: { equals: pNo, mode: 'insensitive' },
@@ -81,7 +89,7 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
    * Retrieves an allotment record by PAF identifier.
    */
   async findAllotmentByPafId(pafId: string): Promise<ColonyPlotAllotmentRecord | null> {
-    const record = await this.prisma.plot_allotment.findUnique({
+    const record = await db.plot_allotment.findUnique({
       where: { paf_id: pafId },
     });
 
@@ -107,7 +115,7 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
     const code = colonyCode.trim().toUpperCase();
     const prefix = `ALLOT/${code}/${year}/`;
 
-    const count = await this.prisma.plot_allotment.count({
+    const count = await db.plot_allotment.count({
       where: {
         colony_code: code,
         allotment_ref: { startsWith: prefix },
@@ -124,8 +132,8 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
     const code = record.colony_code.trim().toUpperCase();
     const pNo = record.plot_no.trim();
 
-    await this.prisma.$transaction([
-      this.prisma.plot_allotment.upsert({
+    await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+      await tx.plot_allotment.upsert({
         where: { paf_id: record.paf_id },
         create: {
           allotment_ref: record.allotment_ref,
@@ -146,8 +154,9 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
           allotted_by: record.allotted_by || 'system',
           status: 'ALLOTTED',
         },
-      }),
-      this.prisma.colony_plot.updateMany({
+      });
+
+      await tx.colony_plot.updateMany({
         where: {
           colony_code: { equals: code, mode: 'insensitive' },
           plot_no: { equals: pNo, mode: 'insensitive' },
@@ -160,8 +169,8 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
           allotted_by: record.allotted_by || 'system',
           updt_ts: new Date(),
         },
-      }),
-    ]);
+      });
+    });
   }
 
   /**
@@ -171,7 +180,7 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
     const code = plot.colony_code.trim().toUpperCase();
     const pNo = plot.plot_no.trim();
 
-    await this.prisma.colony_plot.upsert({
+    await db.colony_plot.upsert({
       where: {
         colony_code_plot_no: {
           colony_code: code,
@@ -203,7 +212,7 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
    * Resolves PAF family record with assets for displaced validation.
    */
   async findPafFamilyById(pafId: string): Promise<any | null> {
-    return this.prisma.paf_family.findUnique({
+    return db.paf_family.findUnique({
       where: { paf_id: pafId },
       include: {
         paf_asset: true,
@@ -223,14 +232,14 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
       where.proj_cd = projCd;
     }
 
-    const colonies = await this.prisma.colony.findMany({
+    const colonies = await db.colony.findMany({
       where,
       orderBy: { entry_ts: 'desc' },
     });
 
     const colonyCodes = colonies.map((c) => c.colony_code);
 
-    const plotGroups = await this.prisma.colony_plot.groupBy({
+    const plotGroups = await db.colony_plot.groupBy({
       by: ['colony_code', 'status'],
       where: {
         colony_code: { in: colonyCodes },
@@ -298,7 +307,7 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
   async findPlotsByColony(colonyCode: string): Promise<ColonyPlotDetail[]> {
     const code = colonyCode.trim().toUpperCase();
 
-    const plots = await this.prisma.colony_plot.findMany({
+    const plots = await db.colony_plot.findMany({
       where: {
         colony_code: { equals: code, mode: 'insensitive' },
       },
@@ -352,7 +361,7 @@ export class PrismaColonyPlotRepository implements IColonyPlotRepository {
       };
     });
 
-    return await this.prisma.$transaction(async (tx) => {
+    return await this.transactionManager.runInTransaction(async (tx: TxClient) => {
       const colony = await tx.colony.create({
         data: {
           colony_code: colonyCode,

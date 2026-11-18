@@ -8,7 +8,8 @@ import { EventBus } from '@/core/notifications/EventBus'
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di'
 import { NotFoundException } from '@/core/errors'
 import { LandAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService'
-import { getTenantTransactionContext } from '@/core/context/RequestContext'
+import { getTenantTransactionContext, runWithRequestContext } from '@/core/context/RequestContext'
+import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
 
 export interface UpdateProposalRequest {
   proposalId: string
@@ -22,6 +23,9 @@ export interface UpdateProposalRequest {
   rate_govt_land?: number
   rate_forest_land?: number
   user_id: string
+  userId?: string
+  tenantId?: string | null
+  tenantContext?: TenantTransactionContext
 }
 
 export interface UpdateProposalResponse {
@@ -85,12 +89,32 @@ export class UpdateProposalUseCase implements IUseCase<UpdateProposalRequest, Up
 
     // 5.5 Dispatch Checklist Context Sync (to catch adjacent collieries flag updates)
     const { jobDispatcher } = await import('@/core/jobs/services/JobDispatcherService')
-    const tenantContext = getTenantTransactionContext()
-    if (!tenantContext) return Fail('Tenant context is required for checklist synchronization')
-    await jobDispatcher.dispatchTenant('syncChecklistContext', { entityId: proposal.id }, {
-      ...tenantContext,
-      access_mode: 'worker',
-    })
+    const activeTenantContext = request.tenantContext ?? getTenantTransactionContext()
+    const resolvedTenantContext: TenantTransactionContext = {
+      tenant_id: activeTenantContext?.tenant_id || request.tenantId || (request as any).tenant_id || 'DEFAULT_TENANT',
+      user_id: activeTenantContext?.user_id || String(request.user_id ?? request.userId ?? 'system'),
+      access_mode: activeTenantContext?.access_mode || 'worker',
+    }
+
+    const dispatchSync = async () => {
+      await jobDispatcher.dispatchTenant('syncChecklistContext', { entityId: proposal.id }, {
+        ...resolvedTenantContext,
+        access_mode: 'worker',
+      })
+    }
+
+    if (!activeTenantContext?.tenant_id) {
+      await runWithRequestContext(
+        {
+          tenantId: resolvedTenantContext.tenant_id,
+          userId: resolvedTenantContext.user_id,
+          accessMode: 'worker',
+        },
+        dispatchSync
+      )
+    } else {
+      await dispatchSync()
+    }
 
     // 5.6 Auto-complete adjacent mines workflow task if adjacent collieries were provided
     if (request.adjacent_collieries !== undefined) {

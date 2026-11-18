@@ -43,6 +43,7 @@ import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { citizenConfig } from '@/core/config/citizen.config'
 import { employmentConfig } from '@/core/config/employment.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { formatNumber } from '@/lib/utils/formatters'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -166,8 +167,8 @@ export function NomineeDashboardView({
     try {
       const formData = new FormData()
       formData.append('file', uploadFile)
-      formData.append('module', 'NOMINEE_POOL')
-      formData.append('entity_type', 'nominee_pool')
+      formData.append('module', MODULE_CODES.EMPLOYMENT_APP)
+      formData.append('entity_type', CHECKABLE_ENTITY_TYPES.NOMINEE_POOL)
       formData.append('entity_id', activePool.pool_id)
 
       const uploadRes = await fetch('/api/files/upload', {
@@ -549,18 +550,27 @@ export function NomineeDashboardView({
                   <FileText className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-foreground">
-                    1. Form-A Physical Execution
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-foreground">
+                      1. Form-A Physical Execution
+                    </h3>
+                    <Badge
+                      variant="outline"
+                      className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-[10px] flex items-center gap-1 font-mono font-semibold"
+                    >
+                      <Sparkles className="h-3 w-3 text-purple-600" />
+                      DocxEngine
+                    </Badge>
+                  </div>
                   <p className="text-xs text-muted-foreground">
-                    Pre-filled statutory nomination deed under Coal India R&amp;R Norms
+                    Pre-filled statutory nomination deed generated dynamically from Form-A-Template.docx
                   </p>
                 </div>
               </div>
               <Badge
                 variant="outline"
                 className={cn(
-                  'text-[10px] shrink-0',
+                  'text-[10px] shrink-0 font-semibold',
                   activePool?.signed_form_a_doc_id
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                     : 'border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
@@ -571,8 +581,8 @@ export function NomineeDashboardView({
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Download the official pre-filled Form-A, print on legal paper, affix candidate and landowner
-              signatures along with two independent witnesses, and upload the signed copy.
+              Download the official pre-filled Form-A generated dynamically by DocxEngine (<code className="text-[11px] font-mono font-medium text-purple-700 dark:text-purple-300">Form-A-Template.docx</code>), print on legal paper, affix candidate and landowner
+              wet-ink signatures along with two independent witnesses, and upload the signed copy.
             </p>
 
             {activePool?.signed_form_a_doc_id && (
@@ -595,13 +605,23 @@ export function NomineeDashboardView({
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/50">
             {activePool ? (
               <>
-                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5">
+                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer">
                   <a
                     href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=pdf`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <Download className="h-3.5 w-3.5" /> Form-A (PDF)
+                    <Download className="h-3.5 w-3.5 text-red-600" /> Download Form-A (PDF)
+                  </a>
+                </Button>
+
+                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer">
+                  <a
+                    href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=docx`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Download className="h-3.5 w-3.5 text-blue-600" /> Download Form-A (Word/DOCX)
                   </a>
                 </Button>
 
@@ -609,15 +629,15 @@ export function NomineeDashboardView({
                   size="sm"
                   variant="outline"
                   onClick={() => setIsDocumentCenterOpen(true)}
-                  className="h-8 text-xs gap-1.5 border-purple-300 text-purple-700 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                  className="h-8 text-xs gap-1.5 border-purple-300 text-purple-700 hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer"
                 >
-                  <FileText className="h-3.5 w-3.5" /> Document Center (Form-V &amp; VI)
+                  <FileText className="h-3.5 w-3.5" /> Document Center
                 </Button>
 
                 <Button
                   size="sm"
                   onClick={() => setFormAUploadOpen(true)}
-                  className="h-8 text-xs bg-purple-600 hover:bg-purple-700 text-white gap-1.5 ml-auto"
+                  className="h-8 text-xs bg-purple-600 hover:bg-purple-700 text-white gap-1.5 ml-auto cursor-pointer"
                 >
                   <UploadCloud className="h-3.5 w-3.5" />
                   {activePool.signed_form_a_doc_id ? 'Replace Signed Copy' : 'Upload Signed Copy'}
@@ -1078,13 +1098,18 @@ export function NomineeDashboardView({
         }}
       />
 
-      {/* ─── MODAL 5: Statutory Document Center (Form-V & VI Downloads & Uploads) ─── */}
+      {/* ─── MODAL 5: Statutory Document Center (Form-A, Form-V & VI Downloads & Uploads) ─── */}
       <NomineeDocumentCenterModal
         open={isDocumentCenterOpen}
         onOpenChange={setIsDocumentCenterOpen}
         poolId={activePool?.pool_id || activePool?.id}
         applicationId={activeApp?.application_id || activePool?.applications?.[0]?.application_id}
         applicationCode={activeApp?.application_code || activePool?.applications?.[0]?.application_code}
+        signedFormADocId={activePool?.signed_form_a_doc_id}
+        onOpenFormAUpload={() => {
+          setIsDocumentCenterOpen(false)
+          setFormAUploadOpen(true)
+        }}
         onUploadSuccess={() => {
           onRefresh?.()
         }}

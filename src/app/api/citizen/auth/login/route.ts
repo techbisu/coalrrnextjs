@@ -1,24 +1,31 @@
 // POST /api/citizen/auth/login — request an OTP for the citizen portal (mobile-first)
 // The citizen enters PAN + mobile; we only confirm the OTP was dispatched.
 // Identity binding happens at verify-time (after the mobile is proven).
-import { badRequest, ok, serverError, readJson } from '@/app/api/_lib'
+import { badRequest, ok, serverError } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
 import { generateAndSendOTP } from '@/lib/otp'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
 import { headers } from 'next/headers'
 import { findCitizenByMobile } from '@/lib/citizen-auth'
+import { z } from 'zod'
+
+const CitizenLoginSchema = z.object({
+  mobile: z.string().regex(/^\d{10}$/, 'A valid 10-digit mobile number is required'),
+  mode: z.enum(['login', 'register']).optional(),
+})
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await readJson<{ mobile?: string; mode?: 'login' | 'register' }>(req)
-    const mobile = body?.mobile?.trim()
-    const digits = mobile?.replace(/\D/g, '')
-
-    if (!digits || digits.length < 10) {
-      return badRequest('A valid mobile number is required')
+    const body = await req.json()
+    const parsed = CitizenLoginSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
     }
 
-    const mode = body?.mode ?? 'login'
+    const mobile = parsed.data.mobile.trim()
+    const digits = mobile.replace(/\D/g, '')
+
+    const mode = parsed.data.mode ?? 'login'
 
     // Check if the mobile number is already registered in citizen accounts
     const registered = await findCitizenByMobile(digits)

@@ -3,7 +3,8 @@ import { Result, Ok, Fail } from '@/core/result/Result'
 import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepository'
 import { IDocumentTemplateRepository } from '../../domain/IDocumentTemplateRepository'
 import { ResolverRegistry } from '../ResolverRegistry'
-import { getTenantTransactionContext } from '@/core/context/RequestContext'
+import { getTenantTransactionContext, runWithRequestContext } from '@/core/context/RequestContext'
+import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
 
 export interface StartDocumentWorkspaceDTO {
   templateCode: string
@@ -11,6 +12,8 @@ export interface StartDocumentWorkspaceDTO {
   extraData?: Record<string, any>
   userId?: string
   contextId?: string
+  tenantId?: string | null
+  tenantContext?: TenantTransactionContext
 }
 
 export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWorkspaceDTO, any> {
@@ -22,8 +25,41 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
 
   async execute(request: StartDocumentWorkspaceDTO): Promise<Result<any>> {
     try {
+      const { userId = 'system' } = request
+      const activeTenantContext = getTenantTransactionContext()
+      const tenantContext: TenantTransactionContext = request.tenantContext || (
+        activeTenantContext?.tenant_id
+          ? activeTenantContext
+          : {
+              tenant_id: request.tenantId ?? (request as any).tenant_id ?? 'DEFAULT_TENANT',
+              user_id: String(userId || activeTenantContext?.user_id || 'system'),
+              access_mode: 'worker',
+            }
+      )
+
+      if (!activeTenantContext?.tenant_id) {
+        return runWithRequestContext(
+          {
+            tenantId: tenantContext.tenant_id,
+            userId: tenantContext.user_id,
+            accessMode: tenantContext.access_mode ?? 'worker',
+          },
+          () => this.executeInternal(request, tenantContext)
+        )
+      }
+
+      return this.executeInternal(request, tenantContext)
+    } catch (error: any) {
+      return Fail(error.message)
+    }
+  }
+
+  private async executeInternal(
+    request: StartDocumentWorkspaceDTO,
+    tenantContext: TenantTransactionContext
+  ): Promise<Result<any>> {
+    try {
       const { templateCode, applicationId, extraData = {}, userId = 'system', contextId } = request
-      const tenantContext = getTenantTransactionContext()
       
       // 1. Check for existing instance and refresh its resolver fields if draft
       const existingInstance = await this.instanceRepository.findLatestByTemplateAndApplication(templateCode, applicationId, contextId)
@@ -41,7 +77,6 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
           // Dispatch background docx generation via JobDispatcherService
           const { jobDispatcher } = await import('@/infrastructure/di/Container')
           await this.instanceRepository.update(existingInstance.document_instance_id, { status: 'QUEUED' })
-          if (!tenantContext) throw new Error('Tenant context is required for document generation')
           await jobDispatcher.dispatchTenant('generateDocument', { instanceId: existingInstance.document_instance_id }, {
             ...tenantContext,
             access_mode: 'worker',
@@ -113,7 +148,6 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         const { Container } = await import('@/infrastructure/di/Container')
         const rolesToSign = pendingSignatures.map(sig => sig.role)
         
-        if (!tenantContext) throw new Error('Tenant context is required for review-task creation')
         await Container.jobDispatcher.dispatchTenant('createReviewTasks', {
           reviewableType: 'document_signature',
           reviewableId: instance.document_instance_id,
@@ -123,7 +157,12 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
 
       // Auto-generate docx on new instance creation so preview is immediately ready
       const { generateDocumentUseCase } = await import('@/infrastructure/di/Container')
-      await generateDocumentUseCase.execute({ instanceId: instance.document_instance_id })
+      await generateDocumentUseCase.execute({
+        instanceId: instance.document_instance_id,
+        tenantId: tenantContext.tenant_id,
+        tenantContext,
+        userId: tenantContext.user_id,
+      })
       
       const refreshedInstance = await this.instanceRepository.findById(instance.document_instance_id)
 

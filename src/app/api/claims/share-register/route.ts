@@ -150,7 +150,9 @@ export async function POST(req: NextRequest) {
         pan_no,
         owner_type = 'CITIZEN',
         khatian_no,
+        khatian_type,
         dept_code,
+        share_acres,
       } = body
 
       if (!proposal_id || !owner_name) {
@@ -165,7 +167,9 @@ export async function POST(req: NextRequest) {
           pan_no,
           owner_type,
           khatian_no,
+          khatian_type,
           dept_code,
+          share_acres: share_acres ? Number(share_acres) : undefined,
           actor: String(user.id || 'system'),
         })
 
@@ -176,6 +180,49 @@ export async function POST(req: NextRequest) {
         })
       } catch (err: any) {
         return badRequest(err.message || 'Failed to add share register entry')
+      }
+    }
+
+    // ═══ 2b. ACTION: ADD BATCH ENTRIES (1 Plot → Multiple Khatians) ═══
+    if (action === 'add_batch') {
+      const { schedule_id, entries } = body
+
+      if (!proposal_id || !schedule_id) {
+        return badRequest('proposal_id and schedule_id are required for batch entry')
+      }
+      if (!Array.isArray(entries) || entries.length === 0) {
+        return badRequest('entries array is required and must not be empty')
+      }
+
+      try {
+        const result = await shareRegisterRepository.addBatchEntries({
+          proposal_id,
+          schedule_id,
+          actor: String(user.id || 'system'),
+          entries,
+        })
+
+        return ok({
+          success: true,
+          message: `${result.created} share register entries added successfully`,
+          created: result.created,
+          share_reg_ids: result.share_reg_ids,
+        })
+      } catch (err: any) {
+        return badRequest(err.message || 'Failed to add batch share register entries')
+      }
+    }
+
+    // ═══ 2c. ACTION: GET PLOT ALLOCATED AREA ═══
+    if (action === 'get_plot_area') {
+      const { schedule_id } = body
+      if (!schedule_id) return badRequest('schedule_id is required')
+
+      try {
+        const areaData = await shareRegisterRepository.getPlotAllocatedArea(schedule_id)
+        return ok(areaData)
+      } catch (err: any) {
+        return badRequest(err.message || 'Failed to get plot area data')
       }
     }
 

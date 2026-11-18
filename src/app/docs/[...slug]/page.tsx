@@ -23,6 +23,8 @@ export async function generateMetadata({ params }: DocPageProps): Promise<Metada
   };
 }
 
+export const dynamicParams = true;
+
 export async function generateStaticParams() {
   const allDocs = getAllDocFiles();
   return allDocs.map((doc) => ({

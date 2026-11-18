@@ -2,7 +2,7 @@ import { db } from '@/lib/db'
 import { IKhatianRepository } from '@/modules/land-acquisition/interfaces/IKhatianRepository'
 import type { TxClient } from '@/core/database/ITransactionManager'
 import { nowEpoch } from '@/shared/utils/epoch'
-import { getPlotTypeCode } from '@/shared/utils/plot.utils'
+import { getPlotTypeCode, generateKhatianId } from '@/shared/utils/plot.utils'
 
 export class PrismaKhatianRepository implements IKhatianRepository {
   private getDb(tx?: TxClient) {
@@ -45,7 +45,11 @@ export class PrismaKhatianRepository implements IKhatianRepository {
     const client = this.getDb(tx)
     const cleanNo = params.khatianNo.trim()
     const khatianType = getPlotTypeCode(params.khatianType) || '1'
-    const khatianId = `${params.mouzaLgd}${khatianType}${cleanNo}`
+    const khatianId = generateKhatianId({
+      mouzaLgd: params.mouzaLgd,
+      khatianType,
+      khatianNo: cleanNo,
+    })
     const epoch = nowEpoch()
     const actor = params.actor || 'system'
 

@@ -3,8 +3,12 @@ import { ICaptchaRepository } from '../../domain/repositories/ICaptchaRepository
 import { ICaptchaConfigRepository } from '../../domain/repositories/ICaptchaConfigRepository';
 import { ICaptchaAuditRepository } from '../../domain/repositories/ICaptchaAuditRepository';
 import { ICaptchaProvider, MathProvider } from '@/lib/captcha/providers/MathProvider';
-import { Container } from '@/infrastructure/di/Container';
+import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
 import { Prisma } from '@/lib/generated/prisma/client';
+
+const Container = {
+  jobDispatcher,
+};
 
 export class GenerateCaptchaUseCase {
   constructor(
@@ -53,7 +57,7 @@ export class GenerateCaptchaUseCase {
     await this.auditRepository.logAudit('Generated', purpose, ip_address);
 
     // Dispatch background job for cleanup
-    await Container.jobDispatcher.dispatch('expireCaptchas', {});
+    await Container.jobDispatcher.dispatchSystem('expireCaptchas', {});
 
     return {
       id: saved.id,

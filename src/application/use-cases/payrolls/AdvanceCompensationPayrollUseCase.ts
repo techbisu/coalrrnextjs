@@ -8,8 +8,9 @@
  */
 
 import { IUseCase, Result, Ok, Fail } from '@/core'
-import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { PAYROLL_STATES } from '@/core/workflow/flows/payroll.flow'
+import { PAYROLL_DP_STATES } from '@/core/workflow/flows/payrollDp.flow'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
@@ -73,7 +74,44 @@ export class AdvanceCompensationPayrollUseCase
         )
       }
 
-      // 2. Banker's Rounding verification / calculation
+      // 2. Resolve acquisition mode (Mode 6 = Direct Purchase)
+      let acqModeId: number | undefined
+      if (meta?.acqModeId) {
+        acqModeId = Number(meta.acqModeId)
+      } else if (meta?.acq_mode_id) {
+        acqModeId = Number(meta.acq_mode_id)
+      }
+
+      let cachedPayroll: any = null
+      if (!acqModeId && this.payrollRepo) {
+        cachedPayroll = await this.payrollRepo.findPayrollById(payrollId)
+        if (cachedPayroll?.acq_mode_id) {
+          acqModeId = Number(cachedPayroll.acq_mode_id)
+        }
+      }
+
+      if (!acqModeId && !cachedPayroll) {
+        try {
+          const { db } = await import('@/lib/db')
+          const client = (this.engine as any).prismaClient ?? db
+          if (client.compensation_payroll?.findUnique) {
+            const payroll = await client.compensation_payroll.findUnique({
+              where: { id: payrollId },
+              select: { id: true, acq_mode_id: true, award_no: true, project_id: true, proposal_id: true, meta: true },
+            })
+            if (payroll?.acq_mode_id) {
+              acqModeId = Number(payroll.acq_mode_id)
+            }
+            cachedPayroll = payroll
+          }
+        } catch {
+          // ignore in disconnected / mock environments
+        }
+      }
+
+      const isDirectPurchase = acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE
+
+      // 3. Banker's Rounding verification / calculation
       let roundedMeta = { ...meta }
       if (meta?.lines && Array.isArray(meta.lines)) {
         const roundedLines = meta.lines.map((l: any) => {
@@ -90,8 +128,9 @@ export class AdvanceCompensationPayrollUseCase
         roundedMeta.lines = roundedLines
       }
 
-      // 3. Gate UnitSubmitted: 4-signature anti-duplication certificate check (BR-3)
-      if (toState === PAYROLL_STATES.UNIT_SUBMITTED) {
+      // 4. Gate UnitSubmitted: 4-signature anti-duplication certificate check (BR-3)
+      // Skipped for Direct Purchase (Mode 6 expedited lifecycle)
+      if (toState === PAYROLL_STATES.UNIT_SUBMITTED && !isDirectPurchase) {
         let isAntiDupValid = false
 
         if (meta?.antiDuplicationSigned === true || meta?.anti_duplication_signed === true) {
@@ -111,7 +150,7 @@ export class AdvanceCompensationPayrollUseCase
         }
 
         if (this.payrollRepo && !isAntiDupValid) {
-          const payroll = await this.payrollRepo.findPayrollById(payrollId)
+          const payroll = cachedPayroll || (await this.payrollRepo.findPayrollById(payrollId))
           if (payroll) {
             let metaObj: any = {}
             try {
@@ -139,13 +178,16 @@ export class AdvanceCompensationPayrollUseCase
         }
       }
 
-      // 4. Locate or create Process in WorkflowSpineEngine
+      // 5. Locate or create Process in WorkflowSpineEngine
+      const flowCode = isDirectPurchase ? 'COMPENSATION_PAYROLL_DP' : 'COMPENSATION_PAYROLL'
+      const initialState = isDirectPurchase ? PAYROLL_DP_STATES.DRAFTING : PAYROLL_STATES.DRAFTING
+
       let processId = request.processId
       if (!processId) {
         const procResult = await this.engine.getProcessByEntity(
           MODULE_CODES.COMPENSATION_PAYROLL,
           payrollId,
-          'COMPENSATION_PAYROLL'
+          flowCode
         )
 
         if (procResult.isSuccess) {
@@ -154,8 +196,8 @@ export class AdvanceCompensationPayrollUseCase
           const createResult = await this.engine.createProcess({
             entityType: MODULE_CODES.COMPENSATION_PAYROLL,
             entityId: payrollId,
-            flowCode: 'COMPENSATION_PAYROLL',
-            initialState: PAYROLL_STATES.DRAFTING,
+            flowCode,
+            initialState,
           })
           if (createResult.isFailure) {
             return Fail(createResult.error)
@@ -238,6 +280,42 @@ export class AdvanceCompensationPayrollUseCase
                   },
                 })
               }
+            }
+          } catch {
+            // Non-blocking in mock environments
+          }
+        }
+      } else if (toState === PAYROLL_DP_STATES.PAYMENT_READY) {
+        // Direct Purchase terminal state: PaymentReady (bypasses statutory award allocation)
+        if (this.payrollRepo) {
+          const payroll = cachedPayroll || (await this.payrollRepo.findPayrollById(payrollId))
+          let metaObj: any = {}
+          if (payroll?.meta) {
+            try {
+              metaObj = typeof payroll.meta === 'string' ? JSON.parse(payroll.meta) : payroll.meta
+            } catch {
+              metaObj = {}
+            }
+          }
+          if (typeof metaObj !== 'object' || metaObj === null || Array.isArray(metaObj)) {
+            metaObj = {}
+          }
+          metaObj.payment_ready = {
+            ready_at: new Date().toISOString(),
+            authorized_by: user.id ? String(user.id) : 'system',
+          }
+          await this.payrollRepo.updatePayrollState(payrollId, PAYROLL_DP_STATES.PAYMENT_READY, metaObj)
+        } else {
+          try {
+            const { db } = await import('@/lib/db')
+            const client = (this.engine as any).prismaClient ?? db
+            if (client.compensation_payroll?.update) {
+              await client.compensation_payroll.update({
+                where: { id: payrollId },
+                data: {
+                  state: PAYROLL_DP_STATES.PAYMENT_READY,
+                },
+              })
             }
           } catch {
             // Non-blocking in mock environments

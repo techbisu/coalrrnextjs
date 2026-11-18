@@ -4,24 +4,50 @@ import { ok, badRequest, notFound, serverError } from '@/app/api/_lib'
 import { startDocumentWorkspaceUseCase } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { runWithRequestContext } from '@/core/context/RequestContext'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string }> }
+
+const StartFormXXIISchema = z.object({}).optional()
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('acquisition.view')
   if (!auth.success) {
       return auth.response;
-    }
+  }
 
   const { id } = await params
 
+  // Body-safeParse (empty body expected)
+  const body = await req.json().catch(() => ({}))
+  const parsed = StartFormXXIISchema.safeParse(body)
+  if (!parsed.success) {
+    return badRequest('Invalid request body')
+  }
+
   try {
-    const result = await startDocumentWorkspaceUseCase.execute({
-      templateCode: 'FORM_XXII',
-      applicationId: id,
-      userId: auth.user.id,
-      extraData: {},
-    })
+    const tenantId = auth.user.tenant_id || (auth.user as any)?.scope?.tenant_id || 'DEFAULT_TENANT'
+    const userId = auth.user.id ? String(auth.user.id) : 'system'
+    const tenantContext = {
+      tenant_id: tenantId,
+      user_id: userId,
+      access_mode: 'user' as const,
+    }
+
+    const result = await runWithRequestContext(
+      { userId, tenantId, accessMode: 'user' },
+      async () => {
+        return startDocumentWorkspaceUseCase.execute({
+          templateCode: 'FORM_XXII',
+          applicationId: id,
+          userId,
+          tenantId,
+          tenantContext,
+          extraData: {},
+        })
+      }
+    )
 
     if (result.isFailure) {
         return serverError('Failed to generate Form-XXII', result.error as string)

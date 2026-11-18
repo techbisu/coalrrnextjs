@@ -2,6 +2,7 @@ export type ViewKey =
   | 'dashboard'
   | 'project-master'   // M01
   | 'acquisition'      // M02
+  | 'land-purchase-tally' // M02 Tally & Reconciliation
   | 'form-i-wizard'    // M03
   | 'payroll-builder'  // M04
   | 'possession'       // M05
@@ -28,7 +29,7 @@ export interface NavItem {
   icon: string
   description: string
   portals: Array<'ecl' | 'public'>
-  requiredPermission?: string
+  requiredPermission?: string | readonly string[]
   section: 'overview' | 'modules' | 'admin'
 }
 
@@ -50,7 +51,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     key: 'land-acquisition',
     label: 'Land Acquisition',
     description: 'Project baseline and acquisition proposals',
-    viewKeys: ['project-master', 'acquisition'],
+    viewKeys: ['project-master', 'acquisition', 'land-purchase-tally'],
   },
   {
     key: 'citizen-census',
@@ -97,7 +98,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'Inbox',
     description: 'Pending approvals and stage transitions across all modules',
     portals: ['ecl'],
-    requiredPermission: 'workflow.view',
+    requiredPermission: ['workflow.view', 'tier.unit_office'],
     section: 'overview',
   },
 
@@ -120,6 +121,16 @@ export const NAV_ITEMS: NavItem[] = [
     description: 'Plot acquisition proposals, CL-1 checklists, and vetting',
     portals: ['ecl'],
     requiredPermission: 'acquisition.view',
+    section: 'modules',
+  },
+  {
+    key: 'land-purchase-tally',
+    label: 'Purchase Tally & Reconciliation',
+    module: 'M02',
+    icon: 'Table',
+    description: 'Consolidated land purchase, compensation, disbursement & benefit tally (BR-53 SSoT)',
+    portals: ['ecl'],
+    requiredPermission: 'proposal.view',
     section: 'modules',
   },
   {

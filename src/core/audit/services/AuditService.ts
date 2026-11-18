@@ -1,4 +1,5 @@
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService'
+import { getRequestContext } from '@/core/context/RequestContext'
 
 export class AuditService {
   /**
@@ -21,6 +22,10 @@ export class AuditService {
        console.warn('JobDispatcher not initialized');
        return;
     }
+    const context = getRequestContext()
+    const executionScope: 'tenant' | 'system' =
+      context.tenantId && context.userId ? 'tenant' : 'system'
+
     await jobDispatcher.dispatch('auditLog', {
       type: 'RECORD_CHANGE',
       payload: {
@@ -34,7 +39,7 @@ export class AuditService {
         userAgent,
         timestamp: timestamp || new Date()
       }
-    })
+    }, { executionScope })
   }
 
   /**
@@ -55,6 +60,10 @@ export class AuditService {
        return;
     }
     const { activity, userId, ipAddress, userAgent, timestamp, metadata, ...rest } = options
+    const context = getRequestContext()
+    const executionScope: 'tenant' | 'system' =
+      context.tenantId && context.userId ? 'tenant' : 'system'
+
     await jobDispatcher.dispatch('auditLog', {
       type: 'CUSTOM_ACTIVITY',
       payload: {
@@ -66,7 +75,7 @@ export class AuditService {
         metadata,
         ...rest,
       }
-    })
+    }, { executionScope })
   }
 
   /**

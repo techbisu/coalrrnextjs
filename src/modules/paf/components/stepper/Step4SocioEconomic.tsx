@@ -19,6 +19,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/shared/components/ui/switch'
 import { toast } from 'sonner'
 import { usePafDraft } from '../../hooks/usePafDraft'
+import { GlobalFileUploader } from '@/shared/components/coalrr'
+import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
+import { PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 
 export function Step4SocioEconomic({
   pafId,
@@ -45,6 +48,7 @@ export function Step4SocioEconomic({
       land_elsewhere: false,
       land_elsewhere_details: '',
       dependency_years: null,
+      residence_proof_file_id: '',
       socioeconomic: {},
     },
   })
@@ -84,6 +88,7 @@ export function Step4SocioEconomic({
               land_elsewhere: Boolean(payload.land_elsewhere || socio.land_elsewhere),
               land_elsewhere_details: socio.land_elsewhere_details || '',
               dependency_years: payload.dependency_years || null,
+              residence_proof_file_id: socio.residence_proof_file_id || '',
               socioeconomic: socio,
             })
           }
@@ -273,6 +278,41 @@ export function Step4SocioEconomic({
                 </FormItem>
               )}
             />
+
+            {/* Residence / Dependency Proof Document Attachment */}
+            {Number(form.watch('dependency_years')) > 0 && (
+              <FormField
+                control={form.control as any}
+                name="residence_proof_file_id"
+                render={({ field }) => (
+                  <FormItem className="col-span-1 md:col-span-2">
+                    <FormLabel>{t('fields.residence_proof_document', { defaultMessage: 'Attach Residence / Dependency Proof (Affidavit / Certificate)' })}</FormLabel>
+                    <FormControl>
+                      <GlobalFileUploader
+                        checklist_item_key="paf_residence_proof"
+                        mode="single"
+                        label={t('step4.upload_residence_proof', { defaultMessage: 'Attach Residence Proof / Affidavit' })}
+                        entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
+                        entity_id={pafId || 'draft-residence'}
+                        module="paf"
+                        tag={PAF_CENSUS_DOC_TYPES.RESIDENCE_PROOF}
+                        onChange={(doc) => {
+                          const d = Array.isArray(doc) ? doc[0] : doc
+                          field.onChange(d?.id || '')
+                          const currSocio = form.getValues('socioeconomic') || {}
+                          form.setValue('socioeconomic', { ...currSocio, residence_proof_file_id: d?.id || '' })
+                        }}
+                        disabled={!!pafId && !!field.value}
+                      />
+                    </FormControl>
+                    <span className="text-[11px] text-muted-foreground block">
+                      {t('step4.residence_document_hint', { defaultMessage: 'Upload proof of continuous residence/dependency prior to cut-off date (e.g., voter slip, local authority cert, affidavit).' })}
+                    </span>
+                    <FormMessage className="min-h-[1.25rem] text-xs" />
+                  </FormItem>
+                )}
+              />
+            )}
           </div>
 
           <div className="flex justify-end">

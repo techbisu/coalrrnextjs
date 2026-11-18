@@ -25,10 +25,11 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/shared/components/ui/dialog'
-import { Info, Loader2, CheckCircle2, Copy, Check, ArrowRight } from 'lucide-react'
+import { Info, Loader2, CheckCircle2, Copy, Check, ArrowRight, FileCheck, FileX } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { PafCardFormatter } from '@/modules/paf/services/PafCardFormatter'
+import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 
 export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?: string }) {
   const t = useTranslations('paf_census')
@@ -229,6 +230,133 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
               <dd className="font-medium text-base">{summaryData.census_state}</dd>
             </div>
           </dl>
+        </div>
+
+        {/* Supporting Documents Checklist */}
+        <div className="p-4 border rounded-lg bg-card md:col-span-2">
+          <h3 className="font-semibold mb-4 border-b pb-2 flex items-center justify-between">
+            <span>{t('step5.review.supporting_docs', { defaultMessage: 'Supporting Documents Verification' })}</span>
+            <span className="text-xs text-muted-foreground font-normal">
+              {t('step5.review.statutory_docs_notice', { defaultMessage: 'Documents categorized under PAF_CENSUS_DOC_TYPES' })}
+            </span>
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {/* 1. PAN Card */}
+            <div className="flex items-center justify-between p-2.5 rounded-md border bg-muted/20">
+              <div className="flex items-center gap-2">
+                {summaryData.socioeconomic?.pan_card_file_id || summaryData.verification_file_id ? (
+                  <FileCheck className="h-4 w-4 text-success" />
+                ) : (
+                  <FileX className="h-4 w-4 text-warning" />
+                )}
+                <div>
+                  <p className="text-xs font-medium">{t('fields.pan_card_document', { defaultMessage: 'PAN Card Scan' })}</p>
+                  <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.PAN_CARD}</p>
+                </div>
+              </div>
+              <Badge variant={summaryData.socioeconomic?.pan_card_file_id || summaryData.verification_file_id ? 'outline' : 'secondary'} className="text-[10px]">
+                {summaryData.socioeconomic?.pan_card_file_id || summaryData.verification_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.missing', { defaultMessage: 'Missing' })}
+              </Badge>
+            </div>
+
+            {/* 2. Bank Passbook */}
+            <div className="flex items-center justify-between p-2.5 rounded-md border bg-muted/20">
+              <div className="flex items-center gap-2">
+                {summaryData.socioeconomic?.passbook_file_id || summaryData.socioeconomic?.bank_details?.passbook_file_id || summaryData.socioeconomic?.bank_details?.verification_file_id ? (
+                  <FileCheck className="h-4 w-4 text-success" />
+                ) : (
+                  <FileX className="h-4 w-4 text-muted-foreground" />
+                )}
+                <div>
+                  <p className="text-xs font-medium">{t('fields.passbook_document', { defaultMessage: 'Bank Passbook' })}</p>
+                  <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK}</p>
+                </div>
+              </div>
+              <Badge variant={summaryData.socioeconomic?.passbook_file_id || summaryData.socioeconomic?.bank_details?.passbook_file_id || summaryData.socioeconomic?.bank_details?.verification_file_id ? 'outline' : 'secondary'} className="text-[10px]">
+                {summaryData.socioeconomic?.passbook_file_id || summaryData.socioeconomic?.bank_details?.passbook_file_id || summaryData.socioeconomic?.bank_details?.verification_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.optional', { defaultMessage: 'Optional' })}
+              </Badge>
+            </div>
+
+            {/* 3. Caste Certificate (if applicable) */}
+            {['SC', 'ST', 'OBC'].includes(summaryData.sc_st_obc || '') && (
+              <div className="flex items-center justify-between p-2.5 rounded-md border bg-muted/20">
+                <div className="flex items-center gap-2">
+                  {summaryData.socioeconomic?.caste_cert_file_id ? (
+                    <FileCheck className="h-4 w-4 text-success" />
+                  ) : (
+                    <FileX className="h-4 w-4 text-warning" />
+                  )}
+                  <div>
+                    <p className="text-xs font-medium">{t('fields.caste_cert_document', { defaultMessage: 'Caste Certificate' })}</p>
+                    <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.CASTE_CERTIFICATE} ({summaryData.sc_st_obc})</p>
+                  </div>
+                </div>
+                <Badge variant={summaryData.socioeconomic?.caste_cert_file_id ? 'outline' : 'destructive'} className="text-[10px]">
+                  {summaryData.socioeconomic?.caste_cert_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.required', { defaultMessage: 'Required' })}
+                </Badge>
+              </div>
+            )}
+
+            {/* 4. BPL Certificate (if applicable) */}
+            {summaryData.is_bpl && (
+              <div className="flex items-center justify-between p-2.5 rounded-md border bg-muted/20">
+                <div className="flex items-center gap-2">
+                  {summaryData.socioeconomic?.bpl_cert_file_id ? (
+                    <FileCheck className="h-4 w-4 text-success" />
+                  ) : (
+                    <FileX className="h-4 w-4 text-warning" />
+                  )}
+                  <div>
+                    <p className="text-xs font-medium">{t('fields.bpl_cert_document', { defaultMessage: 'BPL Certificate' })}</p>
+                    <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.BPL_CERTIFICATE}</p>
+                  </div>
+                </div>
+                <Badge variant={summaryData.socioeconomic?.bpl_cert_file_id ? 'outline' : 'destructive'} className="text-[10px]">
+                  {summaryData.socioeconomic?.bpl_cert_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.required', { defaultMessage: 'Required' })}
+                </Badge>
+              </div>
+            )}
+
+            {/* 5. Disability Certificate (if applicable) */}
+            {summaryData.has_disabled_member && (
+              <div className="flex items-center justify-between p-2.5 rounded-md border bg-muted/20">
+                <div className="flex items-center gap-2">
+                  {summaryData.socioeconomic?.disability_cert_file_id ? (
+                    <FileCheck className="h-4 w-4 text-success" />
+                  ) : (
+                    <FileX className="h-4 w-4 text-warning" />
+                  )}
+                  <div>
+                    <p className="text-xs font-medium">{t('fields.disability_cert_document', { defaultMessage: 'Disability Certificate' })}</p>
+                    <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.DISABILITY_CERTIFICATE}</p>
+                  </div>
+                </div>
+                <Badge variant={summaryData.socioeconomic?.disability_cert_file_id ? 'outline' : 'destructive'} className="text-[10px]">
+                  {summaryData.socioeconomic?.disability_cert_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.required', { defaultMessage: 'Required' })}
+                </Badge>
+              </div>
+            )}
+
+            {/* 6. Residence / Dependency Proof (if non-landowner) */}
+            {Boolean(summaryData.dependency_years && summaryData.dependency_years > 0) && (
+              <div className="flex items-center justify-between p-2.5 rounded-md border bg-muted/20">
+                <div className="flex items-center gap-2">
+                  {summaryData.socioeconomic?.residence_proof_file_id ? (
+                    <FileCheck className="h-4 w-4 text-success" />
+                  ) : (
+                    <FileX className="h-4 w-4 text-warning" />
+                  )}
+                  <div>
+                    <p className="text-xs font-medium">{t('fields.residence_proof_document', { defaultMessage: 'Residence Proof' })}</p>
+                    <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.RESIDENCE_PROOF} ({summaryData.dependency_years} yrs)</p>
+                  </div>
+                </div>
+                <Badge variant={summaryData.socioeconomic?.residence_proof_file_id ? 'outline' : 'secondary'} className="text-[10px]">
+                  {summaryData.socioeconomic?.residence_proof_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.pending', { defaultMessage: 'Pending' })}
+                </Badge>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

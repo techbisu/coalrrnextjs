@@ -68,7 +68,7 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
 
 
     expect(headerTables).toBe(126)
-    expect(headerViews).toBe(9)
+    expect(headerViews).toBe(10)
     expect(headerFks).toBe(109)
     expect(headerApplied).toBe(61)
     expect(headerUnexec).toBe(0)
@@ -116,7 +116,7 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
     }
 
     expect(sumTables).toBe(126)
-    expect(sumViews).toBe(9)
+    expect(sumViews).toBe(10)
   })
 
   it('appendix A compact FK map parses every FK and verifies naming identity check', () => {

@@ -127,6 +127,7 @@ export interface ImportAgencyCensusDeps {
   downloadFileUseCase?: { execute: (req: { fileId: string; userId?: string }) => Promise<Result<any>> }
   pafWorkflowService?: { initPafWorkflow: (pafId: string, actorUserId: string) => Promise<any> }
   db?: any
+  transactionManager?: ITransactionManager
 }
 
 /**
@@ -224,6 +225,7 @@ export async function importAgencyCensusJob(
   let wfService = deps?.pafWorkflowService
   let fileUseCase = deps?.downloadFileUseCase
   let dbClient = deps?.db
+  let txManager = deps?.transactionManager
 
   if (!repo) {
     const { pafRepository } = await import('@/infrastructure/di/modules/paf.di')
@@ -258,6 +260,10 @@ export async function importAgencyCensusJob(
   if (!dbClient) {
     const { db } = await import('@/lib/db')
     dbClient = db
+  }
+  if (!txManager) {
+    const { transactionManager } = await import('@/infrastructure/di/modules/transaction.di')
+    txManager = transactionManager
   }
 
   // 1. Resolve raw rows
@@ -730,8 +736,7 @@ export async function importAgencyCensusJob(
   }
 
   try {
-      const { transactionManager } = await import('@/infrastructure/di/modules/transaction.di')
-      await transactionManager.runInTransaction(async () => {
+      await txManager.runInTransaction(async () => {
         await executeFamilyWork()
       })
     } catch (txErr: any) {

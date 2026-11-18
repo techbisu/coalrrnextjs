@@ -19,9 +19,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/shared/components/ui/switch'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { PAF_CATEGORIES, PAF_SC_ST_OBC_CATEGORIES, PAF_DRAFT_AUTOSAVE_DEBOUNCE_MS, PAF_PAN_CHECK_DEBOUNCE_MS, PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
+import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 import { usePafDraft } from '@/modules/paf/hooks/usePafDraft'
 import { usePanCheck } from '@/modules/paf/hooks/usePanCheck'
 import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
+import { GlobalFileUploader } from '@/shared/components/coalrr'
 import { debounce } from '@/shared/utils/debounce'
 import { toast } from 'sonner'
 
@@ -47,26 +49,30 @@ export function Step1Identification({
     mode: 'onTouched',
     reValidateMode: 'onChange',
     defaultValues: {
-      family_head_name: '',
-      gender: 'M',
-      pan: '',
-      aadhaar: '',
-      category: 'LANDOWNER',
-      category_description: '',
-      sc_st_obc: null,
-      is_bpl: false,
-      is_female_headed: false,
-      has_disabled_member: false,
-      income_source: '',
-      occupation: '',
-      bank_name: '',
-      account_number: '',
-      ifsc_code: '',
-      branch_name: '',
-      account_type: 'SAVINGS',
-      verification_file_id: '',
-      pan_card_file_id: '',
-    },
+          family_head_name: '',
+          gender: 'M',
+          pan: '',
+          aadhaar: '',
+          category: 'LANDOWNER',
+          category_description: '',
+          sc_st_obc: null,
+          is_bpl: false,
+          is_female_headed: false,
+          has_disabled_member: false,
+          income_source: '',
+          occupation: '',
+          bank_name: '',
+          account_number: '',
+          ifsc_code: '',
+          branch_name: '',
+          account_type: 'SAVINGS',
+          verification_file_id: '',
+          pan_card_file_id: '',
+          bpl_cert_file_id: '',
+          disability_cert_file_id: '',
+          passbook_file_id: '',
+          caste_cert_file_id: '',
+        },
   })
 
   // Fetch proposal metadata to initialize statutory cut-off date
@@ -134,26 +140,30 @@ export function Step1Identification({
             const bank = payload.socioeconomic?.bank_details || {}
             const isFemale = payload.gender === 'F' || Boolean(payload.is_female_headed)
             form.reset({
-              family_head_name: payload.family_head_name || '',
-              gender: payload.gender || (payload.is_female_headed ? 'F' : 'M'),
-              pan: payload.pan_last4 ? `••••••••${payload.pan_last4}` : '', // Masked
-              aadhaar: payload.aadhaar_last4 ? `••••••••${payload.aadhaar_last4}` : '', // Masked
-              category: payload.category || 'LANDOWNER',
-              category_description: payload.category_description || '',
-              sc_st_obc: payload.sc_st_obc || payload.sc_st_obc_category || null,
-              is_bpl: Boolean(payload.is_bpl),
-              is_female_headed: isFemale,
-              has_disabled_member: Boolean(payload.has_disabled_member),
-              income_source: payload.income_source || '',
-              occupation: payload.occupation || '',
-              bank_name: payload.bank_name || bank.bank_name || '',
-              account_number: payload.account_number || bank.account_number || '',
-              ifsc_code: payload.ifsc_code || bank.ifsc_code || '',
-              branch_name: payload.branch_name || bank.branch_name || '',
-              account_type: payload.account_type || bank.account_type || 'SAVINGS',
-              verification_file_id: payload.verification_file_id || bank.verification_file_id || '',
-              pan_card_file_id: payload.socioeconomic?.pan_card_file_id || '',
-            })
+                          family_head_name: payload.family_head_name || '',
+                          gender: payload.gender || (payload.is_female_headed ? 'F' : 'M'),
+                          pan: payload.pan_last4 ? `••••••••${payload.pan_last4}` : '', // Masked
+                          aadhaar: payload.aadhaar_last4 ? `••••••••${payload.aadhaar_last4}` : '', // Masked
+                          category: payload.category || 'LANDOWNER',
+                          category_description: payload.category_description || '',
+                          sc_st_obc: payload.sc_st_obc || payload.sc_st_obc_category || null,
+                          is_bpl: Boolean(payload.is_bpl),
+                          is_female_headed: isFemale,
+                          has_disabled_member: Boolean(payload.has_disabled_member),
+                          income_source: payload.income_source || '',
+                          occupation: payload.occupation || '',
+                          bank_name: payload.bank_name || bank.bank_name || '',
+                          account_number: payload.account_number || bank.account_number || '',
+                          ifsc_code: payload.ifsc_code || bank.ifsc_code || '',
+                          branch_name: payload.branch_name || bank.branch_name || '',
+                          account_type: payload.account_type || bank.account_type || 'SAVINGS',
+                          verification_file_id: payload.verification_file_id || bank.verification_file_id || '',
+                          pan_card_file_id: payload.socioeconomic?.pan_card_file_id || payload.pan_card_file_id || '',
+                          bpl_cert_file_id: payload.socioeconomic?.bpl_cert_file_id || payload.bpl_cert_file_id || '',
+                          disability_cert_file_id: payload.socioeconomic?.disability_cert_file_id || payload.disability_cert_file_id || '',
+                          passbook_file_id: payload.socioeconomic?.passbook_file_id || bank.passbook_file_id || payload.passbook_file_id || bank.verification_file_id || '',
+                          caste_cert_file_id: payload.socioeconomic?.caste_cert_file_id || payload.caste_cert_file_id || '',
+                        })
           }
         })
         .catch(() => {})
@@ -201,6 +211,7 @@ export function Step1Identification({
   const selectedCategory = form.watch('category')
   const isBpl = form.watch('is_bpl')
   const hasDisabled = form.watch('has_disabled_member')
+  const watchedScStObc = form.watch('sc_st_obc')
 
   return (
     <div className="space-y-6">
@@ -341,21 +352,33 @@ export function Step1Identification({
             />
 
             {/* PAN Card Physical Document Attachment */}
-            <div className="space-y-2">
-              <FormLabel>{t('fields.pan_card_document', { defaultMessage: 'Attach PAN Card Scan / Photo' })}</FormLabel>
-              <div className="flex flex-col gap-1.5 pt-0.5">
-                <EntityFileManagerTrigger
-                  entityType={PAF_FILE_ENTITY_TYPES.FAMILY}
-                  entityId={pafId || 'draft-pan'}
-                  label={t('step1.upload_pan_card', { defaultMessage: 'Attach PAN Card (PDF/Image)' })}
-                  size="sm"
-                  className="w-full justify-start text-xs"
-                />
-                <span className="text-[11px] text-muted-foreground">
-                  {t('step1.pan_document_hint', { defaultMessage: 'Required for verification officer authentication.' })}
-                </span>
-              </div>
-            </div>
+            <FormField
+              control={form.control}
+              name="pan_card_file_id"
+              render={({ field }) => (
+                <FormItem className="col-span-1 md:col-span-2">
+                  <FormLabel>{t('fields.pan_card_document', { defaultMessage: 'Attach PAN Card Scan / Photo' })}</FormLabel>
+                  <GlobalFileUploader
+                    checklist_item_key="paf_pan_card"
+                    mode="single"
+                    label={t('step1.upload_pan_card', { defaultMessage: 'Attach PAN Card (PDF/Image)' })}
+                    entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
+                    entity_id={pafId || 'draft-pan'}
+                    module="paf"
+                    tag={PAF_CENSUS_DOC_TYPES.PAN_CARD}
+                    onChange={(doc) => {
+                      const d = Array.isArray(doc) ? doc[0] : doc;
+                      form.setValue('pan_card_file_id', d?.id || '');
+                    }}
+                    disabled={!!pafId && !!form.watch('pan_card_file_id')}
+                  />
+                  <span className="text-[11px] text-muted-foreground">
+                    {t('step1.pan_document_hint', { defaultMessage: 'Required for verification officer authentication.' })}
+                  </span>
+                  <FormMessage className="min-h-[1.25rem]" />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}
@@ -443,6 +466,38 @@ export function Step1Identification({
               )}
             />
 
+            {['SC', 'ST', 'OBC'].includes(watchedScStObc || '') && (
+              <FormField
+                control={form.control}
+                name="caste_cert_file_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('fields.caste_cert_document', { defaultMessage: 'Attach Caste Certificate (SC/ST/OBC)' })}</FormLabel>
+                    <FormControl>
+                      <GlobalFileUploader
+                        checklist_item_key="paf_caste_cert"
+                        mode="single"
+                        label={t('step1.upload_caste_cert', { defaultMessage: 'Attach Caste Certificate' })}
+                        entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
+                        entity_id={pafId || 'draft-caste'}
+                        module="paf"
+                        tag={PAF_CENSUS_DOC_TYPES.CASTE_CERTIFICATE}
+                        onChange={(doc) => {
+                          const d = Array.isArray(doc) ? doc[0] : doc;
+                          form.setValue('caste_cert_file_id', d?.id || '');
+                        }}
+                        disabled={!!pafId && !!form.watch('caste_cert_file_id')}
+                      />
+                    </FormControl>
+                    <span className="text-[11px] text-muted-foreground block">
+                      {t('step1.caste_document_hint', { defaultMessage: 'Required for statutory reservation and special R&R entitlement verification.' })}
+                    </span>
+                    <FormMessage className="min-h-[1.25rem]" />
+                  </FormItem>
+                )}
+              />
+            )}
+
             <FormField
               control={form.control}
               name="income_source"
@@ -492,15 +547,28 @@ export function Step1Identification({
                   )}
                 />
                 {isBpl && (
-                  <div className="pt-1">
-                    <EntityFileManagerTrigger
-                      entityType={PAF_FILE_ENTITY_TYPES.FAMILY}
-                      entityId={pafId || 'draft-bpl'}
-                      label={t('step1.upload_bpl_cert', { defaultMessage: 'Attach BPL Certificate' })}
-                      size="sm"
-                      className="w-full justify-start text-xs"
-                    />
-                  </div>
+                  <FormField
+                    control={form.control}
+                    name="bpl_cert_file_id"
+                    render={({ field }) => (
+                      <FormItem className="pt-1">
+                        <GlobalFileUploader
+                          checklist_item_key="paf_bpl_cert"
+                          mode="single"
+                          label={t('step1.upload_bpl_cert', { defaultMessage: 'Attach BPL Certificate' })}
+                          entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
+                          entity_id={pafId || 'draft-bpl'}
+                          module="paf"
+                          tag={PAF_CENSUS_DOC_TYPES.BPL_CERTIFICATE}
+                          onChange={(doc) => {
+                            const d = Array.isArray(doc) ? doc[0] : doc;
+                            form.setValue('bpl_cert_file_id', d?.id || '');
+                          }}
+                          disabled={!!pafId && !!form.watch('bpl_cert_file_id')}
+                        />
+                      </FormItem>
+                    )}
+                  />
                 )}
               </div>
 
@@ -541,15 +609,28 @@ export function Step1Identification({
                   )}
                 />
                 {hasDisabled && (
-                  <div className="pt-1">
-                    <EntityFileManagerTrigger
-                      entityType={PAF_FILE_ENTITY_TYPES.FAMILY}
-                      entityId={pafId || 'draft-disability'}
-                      label={t('step1.upload_disability_cert', { defaultMessage: 'Attach Disability Certificate' })}
-                      size="sm"
-                      className="w-full justify-start text-xs"
-                    />
-                  </div>
+                  <FormField
+                    control={form.control}
+                    name="disability_cert_file_id"
+                    render={({ field }) => (
+                      <FormItem className="pt-1">
+                        <GlobalFileUploader
+                          checklist_item_key="paf_disability_cert"
+                          mode="single"
+                          label={t('step1.upload_disability_cert', { defaultMessage: 'Attach Disability Certificate' })}
+                          entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
+                          entity_id={pafId || 'draft-disability'}
+                          module="paf"
+                          tag={PAF_CENSUS_DOC_TYPES.DISABILITY_CERTIFICATE}
+                          onChange={(doc) => {
+                            const d = Array.isArray(doc) ? doc[0] : doc;
+                            form.setValue('disability_cert_file_id', d?.id || '');
+                          }}
+                          disabled={!!pafId && !!form.watch('disability_cert_file_id')}
+                        />
+                      </FormItem>
+                    )}
+                  />
                 )}
               </div>
             </div>
@@ -644,18 +725,34 @@ export function Step1Identification({
                 )}
               />
 
-              <div className="space-y-2">
-                <FormLabel>{t('fields.passbook_upload', { defaultMessage: 'Passbook / Cheque Scan' })}</FormLabel>
-                <div className="pt-0.5">
-                  <EntityFileManagerTrigger
-                    entityType={PAF_FILE_ENTITY_TYPES.FAMILY}
-                    entityId={pafId || 'draft-passbook'}
-                    label={t('step1.upload_passbook', { defaultMessage: 'Attach Passbook / Cancelled Cheque' })}
-                    size="default"
-                    className="w-full justify-start text-xs"
-                  />
-                </div>
-              </div>
+              <FormField
+                control={form.control}
+                name="passbook_file_id"
+                render={({ field }) => (
+                  <FormItem className="col-span-1 md:col-span-2">
+                    <FormLabel>{t('fields.passbook_upload', { defaultMessage: 'Passbook / Cheque Scan' })}</FormLabel>
+                    <FormControl>
+                      <div className="pt-0.5">
+                        <GlobalFileUploader
+                          checklist_item_key="paf_passbook"
+                          mode="single"
+                          label={t('step1.upload_passbook', { defaultMessage: 'Attach Passbook / Cancelled Cheque' })}
+                          entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
+                          entity_id={pafId || 'draft-passbook'}
+                          module="paf"
+                          tag={PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK}
+                          onChange={(doc) => {
+                            const d = Array.isArray(doc) ? doc[0] : doc;
+                            form.setValue('passbook_file_id', d?.id || '');
+                          }}
+                          disabled={!!pafId && !!form.watch('passbook_file_id')}
+                        />
+                      </div>
+                    </FormControl>
+                    <FormMessage className="min-h-[1.25rem]" />
+                  </FormItem>
+                )}
+              />
             </div>
           </div>
 

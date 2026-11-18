@@ -22,6 +22,13 @@ export const WORKFLOW_STATES = {
     AWARD_PUBLISHED: 'AwardPublished',
     REJECTED: 'Rejected',
   },
+  COMPENSATION_PAYROLL_DP: {
+    DRAFTING: 'Drafting',
+    APC_VETTING: 'ApcVetting',
+    SANCTION_APPROVED: 'SanctionApproved',
+    PAYMENT_READY: 'PaymentReady',
+    REJECTED: 'Rejected',
+  },
   DISBURSEMENT: {
     DRAFT: 'DRAFT',
     CONVERGENCE_VERIFIED: 'CONVERGENCE_VERIFIED',

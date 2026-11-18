@@ -102,4 +102,190 @@ export const payrollGuards: Record<string, GuardFn> = {
       }
     }
   },
+
+  /**
+   * titleSearchCleared (Module 4 Direct Purchase Payroll).
+   * Verifies that legal title search and clearance report is verified before submission to APC.
+   */
+  titleSearchCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (
+        ctx.meta?.skipTitleSearch ||
+        ctx.meta?.bypassGuards ||
+        ctx.meta?.titleSearchCleared === true ||
+        ctx.meta?.title_search_cleared === true
+      ) {
+        return { passed: true }
+      }
+      if (
+        ctx.meta?.titleSearchCleared === false ||
+        ctx.meta?.title_search_cleared === false
+      ) {
+        return {
+          passed: false,
+          reason: 'Title search clearance report has not been verified or is missing',
+        }
+      }
+
+      const { db } = await import('@/lib/db')
+      const client = (ctx.tx ?? db) as any
+
+      const milestone = await client.manual_milestone?.findFirst?.({
+        where: {
+          entity_id: ctx.entityId,
+          milestone_type: { in: ['TITLE_SEARCH', 'TITLE_CLEARANCE', 'TITLE_VERIFIED'] },
+        },
+      })
+      if (milestone) {
+        const outcome = String(milestone.outcome || '').toUpperCase()
+        if (outcome === 'COMPLETED' || outcome === 'APPROVED' || outcome === 'VERIFIED') {
+          return { passed: true }
+        }
+      }
+
+      const doc = await client.document_instance?.findFirst?.({
+        where: {
+          application_id: ctx.entityId,
+          template_code: { in: ['TITLE_REPORT', 'TITLE_SEARCH_REPORT', 'TITLE_CLEARANCE'] },
+        },
+      })
+      if (doc) {
+        return { passed: true }
+      }
+
+      return {
+        passed: false,
+        reason: `Title search clearance report is pending or not recorded for entity ${ctx.entityId}`,
+      }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `Title search clearance guard evaluation failed: ${err.message}`,
+      }
+    }
+  },
+
+  /**
+   * apcMinutesAttached (Module 4 Direct Purchase Payroll).
+   * Verifies that Area Purchase Committee (APC) meeting minutes are uploaded/attached before GM sanction.
+   */
+  apcMinutesAttached: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (
+        ctx.meta?.skipApcMinutes ||
+        ctx.meta?.bypassGuards ||
+        ctx.meta?.apcMinutesAttached === true ||
+        ctx.meta?.apc_minutes_attached === true
+      ) {
+        return { passed: true }
+      }
+      if (
+        ctx.meta?.apcMinutesAttached === false ||
+        ctx.meta?.apc_minutes_attached === false
+      ) {
+        return {
+          passed: false,
+          reason: 'Area Purchase Committee (APC) meeting minutes have not been uploaded or attached',
+        }
+      }
+
+      const { db } = await import('@/lib/db')
+      const client = (ctx.tx ?? db) as any
+
+      const milestone = await client.manual_milestone?.findFirst?.({
+        where: {
+          entity_id: ctx.entityId,
+          milestone_type: { in: ['APC_MINUTES', 'APC_APPROVAL', 'APC_MEETING', 'RATE_FINALIZATION'] },
+        },
+      })
+      if (milestone) {
+        const outcome = String(milestone.outcome || '').toUpperCase()
+        if (outcome === 'COMPLETED' || outcome === 'APPROVED') {
+          return { passed: true }
+        }
+      }
+
+      const doc = await client.document_instance?.findFirst?.({
+        where: {
+          application_id: ctx.entityId,
+          template_code: { in: ['APC_MINUTES', 'APC_PROCEEDINGS', 'APC_RESOLUTION'] },
+        },
+      })
+      if (doc) {
+        return { passed: true }
+      }
+
+      return {
+        passed: false,
+        reason: `Area Purchase Committee (APC) minutes are pending or not recorded for entity ${ctx.entityId}`,
+      }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `APC minutes guard evaluation failed: ${err.message}`,
+      }
+    }
+  },
+
+  /**
+   * deedExecuted (Module 4 Direct Purchase Payroll).
+   * Verifies that Registered Sale Deed execution is recorded before marking payment ready.
+   */
+  deedExecuted: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (
+        ctx.meta?.skipDeedCheck ||
+        ctx.meta?.bypassGuards ||
+        ctx.meta?.deedExecuted === true ||
+        ctx.meta?.deed_executed === true
+      ) {
+        return { passed: true }
+      }
+      if (
+        ctx.meta?.deedExecuted === false ||
+        ctx.meta?.deed_executed === false
+      ) {
+        return {
+          passed: false,
+          reason: 'Direct Purchase Registered Sale Deed has not been executed or verified',
+        }
+      }
+
+      const { db } = await import('@/lib/db')
+      const client = (ctx.tx ?? db) as any
+
+      const milestone = await client.manual_milestone?.findFirst?.({
+        where: {
+          entity_id: ctx.entityId,
+          milestone_type: { in: ['DEED_EXECUTED', 'DEED_REGISTRATION', 'SALE_DEED_EXECUTED', 'SALE_DEED'] },
+        },
+      })
+      if (milestone) {
+        const outcome = String(milestone.outcome || '').toUpperCase()
+        if (outcome === 'COMPLETED' || outcome === 'APPROVED') {
+          return { passed: true }
+        }
+      }
+
+      const doc = await client.document_instance?.findFirst?.({
+        where: {
+          application_id: ctx.entityId,
+          template_code: { in: ['SALE_DEED', 'DEED_EXECUTED', 'REGISTERED_DEED'] },
+        },
+      })
+      if (doc) {
+        return { passed: true }
+      }
+
+      return {
+        passed: false,
+        reason: `Registered Sale Deed execution is pending or not verified for entity ${ctx.entityId}`,
+      }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `Deed execution guard evaluation failed: ${err.message}`,
+      }
+    }
+  },
 }

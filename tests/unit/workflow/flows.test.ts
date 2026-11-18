@@ -15,6 +15,7 @@ import {
   possessionFlow,
   disbursementFlow,
   payrollFlow,
+  payrollDpFlow,
   employmentFlow,
   pafCensusFlow,
   rnrPayrollFlow,
@@ -39,6 +40,7 @@ const ALL_FLOWS: FlowDefinition[] = [
   possessionFlow,
   disbursementFlow,
   payrollFlow,
+  payrollDpFlow,
   employmentFlow,
   pafCensusFlow,
   rnrPayrollFlow,
@@ -55,6 +57,7 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
     expect(Object.keys(possessionFlow.states)).toHaveLength(9)
     expect(Object.keys(disbursementFlow.states)).toHaveLength(7)
     expect(Object.keys(payrollFlow.states)).toHaveLength(8)
+    expect(Object.keys(payrollDpFlow.states)).toHaveLength(5)
     expect(Object.keys(employmentFlow.states)).toHaveLength(12)
     expect(Object.keys(pafCensusFlow.states)).toHaveLength(11)
     expect(Object.keys(rnrPayrollFlow.states)).toHaveLength(8)
@@ -69,7 +72,7 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
       (sum, flow) => sum + Object.keys(flow.states).length,
       0
     )
-    expect(totalStates).toBe(134)
+    expect(totalStates).toBe(139)
   })
 
   it('verifies that each machine has valid initial and terminal states', () => {
@@ -149,6 +152,7 @@ describe('Central Flow Registry (FLOWS) & resolveFlow() Resolver', () => {
     expect(FLOWS[MODULE_CODES.POSSESSION]).toBe(possessionFlow)
     expect(FLOWS[MODULE_CODES.DISBURSEMENT]).toBe(disbursementFlow)
     expect(FLOWS[MODULE_CODES.COMPENSATION_PAYROLL]).toBe(payrollFlow)
+    expect(FLOWS[MODULE_CODES.COMPENSATION_PAYROLL_DP]).toBe(payrollDpFlow)
     expect(FLOWS[MODULE_CODES.EMPLOYMENT_APP]).toBe(employmentFlow)
     expect(FLOWS[MODULE_CODES.PAF_CENSUS]).toBe(pafCensusFlow)
     expect(FLOWS[MODULE_CODES.RNR_PAYROLL]).toBe(rnrPayrollFlow)
@@ -163,6 +167,9 @@ describe('Central Flow Registry (FLOWS) & resolveFlow() Resolver', () => {
     expect(resolveFlow(MODULE_CODES.POSSESSION)).toBe(possessionFlow)
     expect(resolveFlow(MODULE_CODES.DISBURSEMENT)).toBe(disbursementFlow)
     expect(resolveFlow(MODULE_CODES.COMPENSATION_PAYROLL)).toBe(payrollFlow)
+    expect(resolveFlow(MODULE_CODES.COMPENSATION_PAYROLL, { acqModeId: ACQ_MODE_ID.CBA })).toBe(payrollFlow)
+    expect(resolveFlow(MODULE_CODES.COMPENSATION_PAYROLL, { acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE })).toBe(payrollDpFlow)
+    expect(resolveFlow(MODULE_CODES.COMPENSATION_PAYROLL_DP)).toBe(payrollDpFlow)
     expect(resolveFlow(MODULE_CODES.EMPLOYMENT_APP)).toBe(employmentFlow)
     expect(resolveFlow(MODULE_CODES.PAF_CENSUS)).toBe(pafCensusFlow)
     expect(resolveFlow(MODULE_CODES.RNR_PAYROLL)).toBe(rnrPayrollFlow)

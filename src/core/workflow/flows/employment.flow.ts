@@ -182,6 +182,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.SCRUTINY_PASSED,
       to: EMPLOYMENT_STATES.MEDICAL_SCHEDULED,
       requiredRoles: ['PersonnelOfficer', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Schedule Medical Exam', variant: 'primary' },
     },
     {
@@ -189,6 +190,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.SCRUTINY_PASSED,
       to: EMPLOYMENT_STATES.MEDICAL_SCHEDULED,
       requiredRoles: ['PersonnelOfficer', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Schedule Medical Exam', variant: 'primary' },
     },
     {
@@ -203,7 +205,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.MEDICAL_SCHEDULED,
       to: EMPLOYMENT_STATES.MEDICAL_PASSED,
       requiredRoles: ['MedicalSuperintendent', 'PersonnelOfficer', 'Admin'],
-      guards: ['medicalPassed'],
+      guards: ['medicalPassed', 'checklistComplete'],
       metadata: { label: 'Certify Medical Fitness', variant: 'primary' },
     },
     {
@@ -211,7 +213,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.MEDICAL_SCHEDULED,
       to: EMPLOYMENT_STATES.MEDICAL_PASSED,
       requiredRoles: ['MedicalSuperintendent', 'PersonnelOfficer', 'Admin'],
-      guards: ['medicalPassed'],
+      guards: ['medicalPassed', 'checklistComplete'],
       metadata: { label: 'Certify Medical Fitness', variant: 'primary' },
     },
     {
@@ -226,6 +228,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.MEDICAL_PASSED,
       to: EMPLOYMENT_STATES.APPOINTMENT_LETTER_DRAFTED,
       requiredRoles: ['PersonnelOfficer', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Draft Appointment Offer', variant: 'primary' },
     },
     {
@@ -233,6 +236,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.MEDICAL_PASSED,
       to: EMPLOYMENT_STATES.APPOINTMENT_LETTER_DRAFTED,
       requiredRoles: ['PersonnelOfficer', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Draft Appointment Offer', variant: 'primary' },
     },
     {
@@ -247,6 +251,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.APPOINTMENT_LETTER_DRAFTED,
       to: EMPLOYMENT_STATES.DIRECTOR_PERSONNEL_SANCTIONED,
       requiredRoles: ['DirectorPersonnel', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Sanction by Director (P)', variant: 'primary' },
     },
     {
@@ -254,6 +259,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.APPOINTMENT_LETTER_DRAFTED,
       to: EMPLOYMENT_STATES.DIRECTOR_PERSONNEL_SANCTIONED,
       requiredRoles: ['DirectorPersonnel', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Sanction by Director (P)', variant: 'primary' },
     },
     {
@@ -268,6 +274,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.DIRECTOR_PERSONNEL_SANCTIONED,
       to: EMPLOYMENT_STATES.APPOINTED,
       requiredRoles: ['PersonnelOfficer', 'GeneralManager', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Confirm Candidate Joining', variant: 'primary' },
     },
     {
@@ -275,6 +282,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.DIRECTOR_PERSONNEL_SANCTIONED,
       to: EMPLOYMENT_STATES.APPOINTED,
       requiredRoles: ['PersonnelOfficer', 'GeneralManager', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Confirm Candidate Joining', variant: 'primary' },
     },
     {
@@ -282,6 +290,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.APPOINTED,
       to: EMPLOYMENT_STATES.JOB_SERIAL_LOCKED,
       requiredRoles: ['GeneralManager', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Lock Employment Serial', variant: 'secondary' },
     },
     {
@@ -289,6 +298,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.APPOINTED,
       to: EMPLOYMENT_STATES.JOB_SERIAL_LOCKED,
       requiredRoles: ['GeneralManager', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Lock Employment Serial', variant: 'secondary' },
     },
   ],

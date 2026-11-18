@@ -20,7 +20,7 @@ export const ALL_ROUTING_ACTION_TYPES = [
 
 export type AnyRoutingActionType = typeof ALL_ROUTING_ACTION_TYPES[number]
 
-export const ROUTING_MODES = ['AUTO', 'SUGGEST', 'OVERRIDE'] as const
+export const ROUTING_MODES = ['AUTO', 'SUGGEST', 'OVERRIDE', 'RECALL'] as const
 export type RoutingMode = typeof ROUTING_MODES[number]
 
 export const ROUTING_STATUSES = ['EXECUTED', 'SUPERSEDED', 'ROLLED_BACK'] as const

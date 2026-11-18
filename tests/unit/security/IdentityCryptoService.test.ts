@@ -115,6 +115,16 @@ describe('IdentityCryptoService', () => {
       }).toThrow(/\[SECURITY FATAL\] PAN_HASH_SECRET cannot be a known default development secret/)
     })
 
+    it('should fall back to PAN_HASH_PEPPER in production if PAN_HASH_SECRET is omitted', () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      delete process.env.PAN_HASH_SECRET
+      delete process.env.ENCRYPTION_SECRET
+      process.env.PAN_HASH_PEPPER = 'prod_pepper_fallback_32_characters_long_key!'
+
+      const panSecret = IdentityCryptoService.getPanHashSecret()
+      expect(panSecret).toBe('prod_pepper_fallback_32_characters_long_key!')
+    })
+
     it('should succeed in production with valid, distinct, >= 32 character secrets', () => {
       vi.stubEnv('NODE_ENV', 'production')
       process.env.ENCRYPTION_SECRET = 'prod_super_secure_encryption_key_32chars_min!!'

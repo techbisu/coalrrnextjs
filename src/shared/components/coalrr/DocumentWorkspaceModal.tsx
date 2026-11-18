@@ -411,27 +411,6 @@ export function DocumentWorkspaceModal({
         <div className="flex-1 flex overflow-hidden relative">
           {/* Left Area: Document Preview */}
           <div className="flex-1 h-full overflow-hidden bg-slate-100/50 flex flex-col relative">
-            {fields.length > 0 && (!savedValues || Object.keys(savedValues).length === 0) && (
-              <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center justify-between gap-3 text-amber-900 text-xs shrink-0">
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>
-                    <strong>Statutory Information Pending:</strong> Please fill out Questions 3 to 13 in the right panel and click <strong>"Save & Update Document"</strong> to populate Form-II with your answers.
-                  </span>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setSidebarOpen(true);
-                    setIsFormCollapsed(false);
-                  }}
-                  className="h-7 text-xs border-amber-300 bg-amber-100 hover:bg-amber-200 text-amber-950 font-semibold cursor-pointer shrink-0"
-                >
-                  Fill Questions Now →
-                </Button>
-              </div>
-            )}
             {loading ? (
               <div className="flex-1 flex items-center justify-center">
                 <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -613,8 +592,15 @@ export function DocumentWorkspaceModal({
                           const prevPerm = prev.sig_permission || prev.role;
                           const isPrevPrep =
                             prev.workflow_state && String(prev.workflow_state).toUpperCase().includes('PREPARATION');
-                          // In Drafting / Preparation, co-equal unit roles (e.g. Land Clerk and Surveyor for Form-VII) can sign in any order
-                          if (isDraftingOrPrep && isPrevPrep && (String(rule.sig_permission).includes('form_vii') || String(prevPerm).includes('form_vii'))) {
+                          // In Drafting / Preparation, co-equal unit roles (e.g. Land Clerk and Surveyor for Form-VII and Form-II) can sign in any order
+                          if (
+                            isDraftingOrPrep &&
+                            (isPrevPrep || String(prev.workflow_state).toLowerCase() === 'drafting') &&
+                            (String(rule.sig_permission).includes('form_vii') ||
+                              String(prevPerm).includes('form_vii') ||
+                              String(rule.sig_permission).includes('form_ii') ||
+                              String(prevPerm).includes('form_ii'))
+                          ) {
                             continue;
                           }
                           if (

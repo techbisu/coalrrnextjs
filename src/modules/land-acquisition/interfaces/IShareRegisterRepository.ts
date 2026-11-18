@@ -74,9 +74,26 @@ export interface IShareRegisterRepository {
     pan_no?: string
     owner_type?: string
     khatian_no?: string
+    khatian_type?: string
     dept_code?: string
+    share_acres?: number
     actor: string
   }): Promise<any>
+  addBatchEntries(data: {
+    proposal_id: string
+    schedule_id: string
+    actor: string
+    entries: Array<{
+      khatian_no?: string
+      khatian_type?: string
+      owner_name: string
+      owner_type?: string
+      pan_no?: string
+      dept_code?: string
+      share_acres?: number
+    }>
+  }): Promise<{ created: number; share_reg_ids: string[] }>
+  getPlotAllocatedArea(scheduleId: string): Promise<{ total_area: number; allocated_area: number; remaining_area: number }>
   deleteEntry(shareRegId: string): Promise<{ success: boolean; error?: string }>
   findByOwnerId(ownerId: string, tx?: TxClient): Promise<any[]>
 }

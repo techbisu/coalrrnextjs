@@ -30,8 +30,16 @@ import {
 } from '@/core/config/disbursement.config'
 import { Audit } from '@/core/audit/services/AuditService'
 import type { TxClient } from '@/core/database/ITransactionManager'
+import { ITransactionManager } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
 export class PrismaDisbursementRepository implements IDisbursementRepository {
+  private transactionManager: ITransactionManager
+
+  constructor(transactionManager?: ITransactionManager) {
+    this.transactionManager = transactionManager ?? new PrismaTransactionManager()
+  }
+
   private getDb(tx?: TxClient) {
     return (tx as any) ?? db
   }
@@ -247,21 +255,21 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
         `
       }
     } else {
-      await db.$transaction(
-        rows.map((r) =>
-          db.$queryRaw`
-            INSERT INTO disbursement.order_line (
-              line_id, order_id, source_module, payroll_id, payroll_line_id,
-              share_reg_id, claim_id, paf_id, covers_land, plots, monetary_in_lieu, amount
-            ) VALUES (
-              ${r.line_id}::text, ${r.order_id}::uuid,
-              ${r.source_module}, ${r.payroll_id}, ${r.payroll_line_id},
-              ${r.share_reg_id}, ${r.claim_id}, ${r.paf_id},
-              ${r.covers_land}, ${r.plots}::jsonb, ${r.monetary_in_lieu}, ${r.amount}
-            )
-          `
-        )
-      )
+          await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+            for (const r of rows) {
+              await tx.$queryRaw`
+                INSERT INTO disbursement.order_line (
+                  line_id, order_id, source_module, payroll_id, payroll_line_id,
+                  share_reg_id, claim_id, paf_id, covers_land, plots, monetary_in_lieu, amount
+                ) VALUES (
+                  ${r.line_id}::text, ${r.order_id}::uuid,
+                  ${r.source_module}, ${r.payroll_id}, ${r.payroll_line_id},
+                  ${r.share_reg_id}, ${r.claim_id}, ${r.paf_id},
+                  ${r.covers_land}, ${r.plots}::jsonb, ${r.monetary_in_lieu}, ${r.amount}
+                )
+              `
+            }
+          })
     }
 
     return rows.map((r) => ({

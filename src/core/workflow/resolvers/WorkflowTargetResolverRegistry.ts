@@ -33,6 +33,30 @@ class WorkflowTargetResolverRegistry {
         if (res) return res;
       }
     }
+
+    // DEC-40: Query authoritative runtime table (public.process) for entity workflow state
+    try {
+      const proc = await db.process.findFirst({
+        where: {
+          entity_id: entityId,
+        },
+        select: {
+          state: true,
+          flow_code: true,
+        },
+        orderBy: {
+          created_at: 'desc',
+        },
+      });
+      if (proc?.state) {
+        return {
+          currentStateCode: proc.state,
+          workflowCode: proc.flow_code || moduleCode,
+          title: `${entityType}:${entityId}`,
+        };
+      }
+    } catch {}
+
     return {
       currentStateCode: 'Drafting',
       workflowCode: moduleCode,

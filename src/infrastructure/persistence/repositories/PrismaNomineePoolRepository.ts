@@ -16,8 +16,16 @@ import {
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
 export class PrismaNomineePoolRepository implements INomineePoolRepository {
+  private transactionManager: ITransactionManager
+
+  constructor(transactionManager?: ITransactionManager) {
+    this.transactionManager = transactionManager ?? new PrismaTransactionManager()
+  }
+
   async findAllPools(params?: { proj_cd?: string; status?: string; search?: string }): Promise<any[]> {
     const where: any = {}
     if (params?.proj_cd) {
@@ -142,8 +150,8 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
   }
 
   async addContribution(data: AddContributionInput): Promise<any> {
-    return db.$transaction(async (tx) => {
-      const pool = await tx.employment_nominee_pool.findUnique({
+      return this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const pool = await tx.employment_nominee_pool.findUnique({
         where: { pool_id: data.pool_id }
       })
       if (!pool) throw new Error('Pool not found')
@@ -203,8 +211,8 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
 
 
   async revokeContribution(contributionId: string, reason: string, actorId?: string): Promise<void> {
-    await db.$transaction(async (tx) => {
-      const contribution = await tx.employment_nominee_pool_contribution.findUnique({
+      await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const contribution = await tx.employment_nominee_pool_contribution.findUnique({
         where: { id: contributionId }
       })
       if (!contribution) throw new Error('Contribution not found')
@@ -278,10 +286,10 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
   }
 
   async nominateClaim(data: NominateEmploymentInput): Promise<any> {
-    const { nomineeHash, nomineeName, relationship, claimId, shareAcres, shareRegId, projCd, actorId } = data
+      const { nomineeHash, nomineeName, relationship, claimId, shareAcres, shareRegId, projCd, actorId } = data
 
-    return db.$transaction(async (tx) => {
-      const claim = await tx.form_i_claim.findUnique({ where: { id: claimId } })
+      return this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const claim = await tx.form_i_claim.findUnique({ where: { id: claimId } })
       if (!claim) {
         throw new Error('Claim not found')
       }

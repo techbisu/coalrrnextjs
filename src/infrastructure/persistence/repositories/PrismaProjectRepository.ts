@@ -7,8 +7,16 @@ import Decimal from 'decimal.js'
 import { PROJECT_CONFIG } from '@/core/config/project.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
 export class PrismaProjectRepository implements IProjectRepository {
+  private transactionManager: ITransactionManager
+
+  constructor(transactionManager?: ITransactionManager) {
+    this.transactionManager = transactionManager ?? new PrismaTransactionManager()
+  }
+
   async findByName(name: string): Promise<Project | null> {
     const project = await db.project.findFirst({ where: { projNm: name } });
     if (!project) return null;
@@ -451,10 +459,10 @@ export class PrismaProjectRepository implements IProjectRepository {
   }
 
   // Deletes the project and its related records in a transaction
-  async delete(id: string): Promise<void> {
-    await db.$transaction(async (tx) => {
-      // 1. Get all approvals for this project to delete their locations
-      const approvals = await tx.projAprv.findMany({
+    async delete(id: string): Promise<void> {
+      await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        // 1. Get all approvals for this project to delete their locations
+        const approvals = await tx.projAprv.findMany({
         where: { projCd: id },
         select: { aprvCd: true }
       })
@@ -491,8 +499,8 @@ export class PrismaProjectRepository implements IProjectRepository {
   }
 
   async approveFormXXII(project: Project, approval: any, locations: any[]): Promise<void> {
-    await db.$transaction(async (tx) => {
-      const aprvData = approval.toPersistence()
+      await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const aprvData = approval.toPersistence()
       
       // Insert approval
       await tx.projAprv.create({
@@ -992,19 +1000,19 @@ export class PrismaProjectRepository implements IProjectRepository {
   }
 
   async saveBaselineLock(
-    project: Project,
-    approval: any,
-    locations: any[],
-    lockDetails: {
-      approvedAreaAcres: string | number
-      approvedBudgetINR: string | number
-      approvedJobs: number
-      userId: string
-    }
-  ): Promise<void> {
-    await db.$transaction(async (tx) => {
-      const aprvData = approval.toPersistence()
-      await tx.projAprv.create({
+      project: Project,
+      approval: any,
+      locations: any[],
+      lockDetails: {
+        approvedAreaAcres: string | number
+        approvedBudgetINR: string | number
+        approvedJobs: number
+        userId: string
+      }
+    ): Promise<void> {
+      await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const aprvData = approval.toPersistence()
+        await tx.projAprv.create({
         data: {
           aprvCd: aprvData.aprvCd,
           projCd: aprvData.projCd,

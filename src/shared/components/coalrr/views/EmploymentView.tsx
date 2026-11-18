@@ -17,7 +17,6 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Progress } from '@/shared/components/ui/progress'
-import { Separator } from '@/shared/components/ui/separator'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import {
@@ -31,31 +30,23 @@ import {
 } from '@/shared/components/ui/dialog'
 import { toast } from 'sonner'
 import {
+  ArrowLeft,
   Users,
-  TrendingUp,
   CheckCircle2,
-  AlertCircle,
   Lock,
   Loader2,
   BarChart3,
-  Shield,
   FileText,
   Clock,
   Award,
   Briefcase,
-  Download,
   CheckCircle,
   XCircle,
   Copy,
-  Search,
   ExternalLink,
-  ChevronRight,
   ListChecks,
   History,
   FileCheck2,
-  Sparkles,
-  Building2,
-  UserCheck,
   Scale,
   ShieldCheck,
 } from 'lucide-react'
@@ -206,12 +197,10 @@ async function fetchApplicationGates(id: string): Promise<GateCheckResponse> {
 export function EmploymentView() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const idFromUrl = searchParams.get('id')
+  const idFromUrl = searchParams.get('id') || searchParams.get('poolId')
   const t = useAppTranslation('employment')
   const qc = useQueryClient()
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
-  const [filter, setFilter] = React.useState('All')
-  const [searchQuery, setSearchQuery] = React.useState('')
   const [activeTab, setActiveTab] = React.useState<'dossier' | 'checklist' | 'gates' | 'timeline'>('dossier')
 
   // Document workspace modal state
@@ -231,29 +220,47 @@ export function EmploymentView() {
     queryFn: fetchEmploymentApps,
   })
 
-  // Auto-select application from URL (?id=...) or fallback to first
+  // Auto-select application from URL (?id=... or ?poolId=...) or fallback to first
   React.useEffect(() => {
+    if (!apps || apps.length === 0) {
+      setSelectedId(null)
+      return
+    }
+
     if (idFromUrl) {
-      if (selectedId !== idFromUrl) {
-        setSelectedId(idFromUrl)
+      const matched = apps.find(
+        (a) =>
+          a.id === idFromUrl ||
+          a.application_id === idFromUrl ||
+          a.application_code === idFromUrl ||
+          a.pool_id === idFromUrl ||
+          a.nominee_pool?.pool_id === idFromUrl
+      )
+      if (matched) {
+        if (selectedId !== matched.id) {
+          setSelectedId(matched.id)
+        }
+        return
       }
-    } else if (!selectedId && apps && apps.length > 0) {
+    }
+
+    if (!selectedId || !apps.some((a) => a.id === selectedId || a.application_id === selectedId)) {
       setSelectedId(apps[0].id)
     }
   }, [apps, idFromUrl, selectedId])
 
-  // Reset filter to 'All' if targeted application is filtered out
-  React.useEffect(() => {
-    if (idFromUrl && apps && apps.length > 0) {
-      const targetApp = apps.find((a) => a.id === idFromUrl || a.application_id === idFromUrl)
-      if (targetApp && filter !== 'All' && targetApp.state !== filter) {
-        setFilter('All')
-      }
-    }
-  }, [apps, idFromUrl, filter])
-
   const selected = React.useMemo(() => {
-    return apps?.find((a) => a.id === selectedId || a.application_id === selectedId) ?? null
+    if (!apps || apps.length === 0 || !selectedId) return null
+    return (
+      apps.find(
+        (a) =>
+          a.id === selectedId ||
+          a.application_id === selectedId ||
+          a.application_code === selectedId ||
+          a.pool_id === selectedId ||
+          a.nominee_pool?.pool_id === selectedId
+      ) ?? null
+    )
   }, [apps, selectedId])
 
   // Live 8-Gate checklist query
@@ -296,34 +303,10 @@ export function EmploymentView() {
     },
   })
 
-  const filteredApps = React.useMemo(() => {
-    if (!apps) return []
-    return apps.filter((a) => {
-      const matchesFilter = filter === 'All' || a.state === filter
-      const q = searchQuery.toLowerCase().trim()
-      const matchesSearch =
-        q === '' ||
-        a.application_code.toLowerCase().includes(q) ||
-        a.nominee_name.toLowerCase().includes(q) ||
-        a.projectName.toLowerCase().includes(q)
-      return matchesFilter && matchesSearch
-    })
-  }, [apps, filter, searchQuery])
-
-  // Count per canonical state
-  const stateCounts = React.useMemo(() => {
-    const counts: Record<string, number> = {}
-    for (const s of CANONICAL_STATES) {
-      counts[s] = (apps ?? []).filter((a) => a.state === s).length
-    }
-    return counts
-  }, [apps])
-
   if (isLoading) {
     return (
       <div className="grid grid-cols-12 gap-6">
-        <div className="col-span-12 lg:col-span-3 h-96 animate-pulse rounded-lg bg-muted" />
-        <div className="col-span-12 lg:col-span-5 h-96 animate-pulse rounded-lg bg-muted" />
+        <div className="col-span-12 lg:col-span-8 h-96 animate-pulse rounded-lg bg-muted" />
         <div className="col-span-12 lg:col-span-4 h-96 animate-pulse rounded-lg bg-muted" />
       </div>
     )
@@ -368,124 +351,48 @@ export function EmploymentView() {
             )}
           </p>
         </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2"
+          onClick={() => router.push('/nomination')}
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {t('back_to_directory', 'Back to Nominee Pool Directory')}
+        </Button>
       </div>
 
-      {/* ─── 12-Column Responsive Layout ─── */}
-      <div className="grid grid-cols-12 gap-6 items-start">
-        {/* ═══════════════════════════════════════════════════════════════════
-            LEFT COLUMN (cols 1-3): Inbox & Application Selection
-           ═══════════════════════════════════════════════════════════════════ */}
-        <div className="col-span-12 lg:col-span-3 space-y-4">
-          <SectionCard title={t('inbox_title', 'Applications Inbox')} icon={Users}>
-            <div className="space-y-3">
-              {/* Search input */}
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                <Input
-                  placeholder={t('search_placeholder', 'Search nominee, code...')}
-                  className="pl-8 text-xs h-8"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-
-              {/* Status Filter Scrollable Pills */}
-              <div className="flex flex-wrap gap-1">
-                <button
-                  onClick={() => setFilter('All')}
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
-                    filter === 'All'
-                      ? 'bg-amber-500/10 text-amber-700 font-semibold dark:text-amber-300'
-                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                  }`}
-                >
-                  All ({apps?.length ?? 0})
-                </button>
-                {CANONICAL_STATES.map((s) => {
-                  const count = stateCounts[s] ?? 0
-                  if (count === 0 && filter !== s) return null
-                  const meta = STATE_CONFIG[s]
-                  return (
-                    <button
-                      key={s}
-                      onClick={() => setFilter(s)}
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium transition ${
-                        filter === s
-                          ? 'bg-amber-500/10 text-amber-700 font-semibold dark:text-amber-300'
-                          : 'bg-muted/70 text-muted-foreground hover:bg-muted'
-                      }`}
-                    >
-                      {meta?.label ?? s} ({count})
-                    </button>
-                  )
-                })}
-              </div>
-
-              <Separator />
-
-              {/* Applications List */}
-              <div className="space-y-2 max-h-[620px] overflow-y-auto pr-1">
-                {filteredApps.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-muted-foreground">
-                    <p>{t('no_applications_match', 'No applications found matching filter')}</p>
-                  </div>
-                ) : (
-                  filteredApps.map((app) => {
-                    const isSelected = selected?.id === app.id
-                    const pooled = Number(app.livePooledAcreage) || 0
-                    const thresholdPct = Math.min(100, (pooled / employmentConfig.minPoolAcreage) * 100)
-                    const stateMeta = STATE_CONFIG[app.state] ?? { color: 'bg-muted text-foreground', label: app.state }
-
-                    return (
-                      <div
-                        key={app.id}
-                        onClick={() => setSelectedId(app.id)}
-                        className={`cursor-pointer rounded-lg border p-3 transition ${
-                          isSelected
-                            ? 'border-amber-500 bg-amber-500/10 shadow-xs dark:bg-amber-950/20'
-                            : 'border-border/60 bg-card hover:border-amber-400'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-mono text-xs font-semibold">{app.application_code}</span>
-                          <span className={`rounded px-1.5 py-0.5 text-xs font-medium border ${stateMeta.color}`}>
-                            {stateMeta.label}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs font-medium text-foreground truncate">{app.nominee_name}</p>
-                        <p className="text-xs text-muted-foreground truncate">{app.projectName}</p>
-
-                        <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-                          <span className="font-mono tabular-nums">{formatNumber(app.livePooledAcreage, 4)} ac</span>
-                          <span className={app.hasCrossedThreshold ? 'text-emerald-600 font-semibold' : 'text-amber-600'}>
-                            {thresholdPct.toFixed(0)}%
-                          </span>
-                        </div>
-                        <Progress
-                          value={thresholdPct}
-                          className="h-1.5 mt-0.5"
-                        />
-                      </div>
-                    )
-                  })
-                )}
-              </div>
-            </div>
-          </SectionCard>
+      {!selected ? (
+        <div className="rounded-xl border border-dashed border-border/80 bg-muted/10 p-12 text-center space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <Briefcase className="h-7 w-7" />
+          </div>
+          <div className="space-y-1.5 max-w-md mx-auto">
+            <h3 className="text-lg font-bold text-foreground">
+              {t('no_application_selected', 'No Employment Application Selected')}
+            </h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {t(
+                'no_app_selected_desc',
+                'Select a candidate with a submitted application directly from the Nominee Pool Directory to inspect their verification dossier, 8-gate compliance, and statutory appointment.'
+              )}
+            </p>
+          </div>
+          <Button
+            className="gap-2 bg-brand text-white hover:bg-brand/90 font-semibold"
+            onClick={() => router.push('/nomination')}
+          >
+            <Users className="h-4 w-4" />
+            {t('go_to_directory', 'Go to Nominee Pool Directory')}
+          </Button>
         </div>
-
-        {/* ═══════════════════════════════════════════════════════════════════
-            CENTER COLUMN (cols 4-8): 4-Tabbed Comprehensive Verification Workspace
-           ═══════════════════════════════════════════════════════════════════ */}
-        <div className="col-span-12 lg:col-span-6 space-y-6">
-          {!selected ? (
-            <SectionCard title={t('select_app', 'Application Dossier')} icon={FileText}>
-              <div className="py-16 text-center text-sm text-muted-foreground">
-                <Briefcase className="mx-auto mb-3 h-10 w-10 opacity-30 text-amber-500" />
-                <p>{t('select_prompt', 'Select an application from the left panel to inspect the dossier, checklist, and gates.')}</p>
-              </div>
-            </SectionCard>
-          ) : (
+      ) : (
+        <div className="grid grid-cols-12 gap-6 items-start">
+          {/* ═══════════════════════════════════════════════════════════════════
+              MAIN VERIFICATION DOSSIER & WORKSPACE (cols 1-8)
+             ═══════════════════════════════════════════════════════════════════ */}
+          <div className="col-span-12 lg:col-span-8 space-y-6">
             <div className="space-y-4">
               {/* Stepper Header */}
               <div className="rounded-xl border border-border bg-card p-4 shadow-xs space-y-3">
@@ -814,204 +721,194 @@ export function EmploymentView() {
                 </TabsContent>
               </Tabs>
             </div>
-          )}
-        </div>
+          </div>
 
-        {/* ═══════════════════════════════════════════════════════════════════
-            RIGHT COLUMN (cols 9-12): Review Tier Actions & Appointment Panel
-           ═══════════════════════════════════════════════════════════════════ */}
-        <div className="col-span-12 lg:col-span-3 space-y-6">
-          {!selected ? (
-            <SectionCard title={t('appointment_panel', 'Review & Action Center')} icon={Award}>
-              <p className="py-12 text-center text-xs text-muted-foreground">
-                {t('no_app_selected', 'Select an application to view workflow controls.')}
-              </p>
-            </SectionCard>
-          ) : (
-            <>
-              {/* Review Tier Forward / Return Center */}
-              <GenericWorkflowActionCenter
-                entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
-                entityId={selected.id}
-                onActionSuccess={() => {
-                  qc.invalidateQueries({ queryKey: ['employment'] })
-                  qc.invalidateQueries({ queryKey: ['workflow-header'] })
-                  qc.invalidateQueries({ queryKey: ['employment-gates', selected.id] })
-                }}
-              />
+          {/* ═══════════════════════════════════════════════════════════════════
+              WORKFLOW & APPOINTMENT EXECUTION COLUMN (cols 9-12, 4 cols)
+             ═══════════════════════════════════════════════════════════════════ */}
+          <div className="col-span-12 lg:col-span-4 space-y-6">
+            {/* Review Tier Forward / Return Center */}
+            <GenericWorkflowActionCenter
+              entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
+              entityId={selected.id}
+              onActionSuccess={() => {
+                qc.invalidateQueries({ queryKey: ['employment'] })
+                qc.invalidateQueries({ queryKey: ['workflow-header'] })
+                qc.invalidateQueries({ queryKey: ['employment-gates', selected.id] })
+              }}
+            />
 
-              {/* Permanent Serial Number Card */}
-              <SectionCard
-                title={t('permanent_serial_title', 'Permanent Job Serial Code')}
-                icon={Award}
-                description={t('permanent_serial_desc', 'Statutory employee identifier upon appointment')}
-              >
-                <div className="space-y-3">
-                  {permanentSerial ? (
-                    <div className="rounded-lg border border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20 p-4 text-center space-y-1">
-                      <p className="text-xs uppercase tracking-wider font-semibold text-emerald-800 dark:text-emerald-300">
-                        {t('serial_allocated', 'Allocated Job Serial Code')}
+            {/* Permanent Serial Number Card */}
+            <SectionCard
+              title={t('permanent_serial_title', 'Permanent Job Serial Code')}
+              icon={Award}
+              description={t('permanent_serial_desc', 'Statutory employee identifier upon appointment')}
+            >
+              <div className="space-y-3">
+                {permanentSerial ? (
+                  <div className="rounded-lg border border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20 p-4 text-center space-y-1">
+                    <p className="text-xs uppercase tracking-wider font-semibold text-emerald-800 dark:text-emerald-300">
+                      {t('serial_allocated', 'Allocated Job Serial Code')}
+                    </p>
+                    <div className="flex items-center justify-center gap-2">
+                      <p className="font-mono text-xl font-bold tracking-wide text-emerald-900 dark:text-emerald-200">
+                        {permanentSerial}
                       </p>
-                      <div className="flex items-center justify-center gap-2">
-                        <p className="font-mono text-xl font-bold tracking-wide text-emerald-900 dark:text-emerald-200">
-                          {permanentSerial}
-                        </p>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-emerald-700"
-                          onClick={() => {
-                            navigator.clipboard.writeText(permanentSerial)
-                            toast.success('Serial code copied to clipboard')
-                          }}
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
-                        {t('serial_permanent_notice', 'Immutable record in disbursement.entitlement_ledger')}
-                      </p>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-emerald-700"
+                        onClick={() => {
+                          navigator.clipboard.writeText(permanentSerial)
+                          toast.success('Serial code copied to clipboard')
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
-                  ) : (
-                    <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-center space-y-1">
-                      <Lock className="mx-auto h-5 w-5 text-muted-foreground/60 mb-1" />
-                      <p className="text-xs font-semibold text-foreground">
-                        {t('serial_pending', 'Serial Code Pending Allocation')}
-                      </p>
-                      <p className="text-xs text-muted-foreground font-mono">
-                        JOB/{selected.project_id}/[NNNN]
-                      </p>
-                      <p className="text-[11px] text-muted-foreground/80">
-                        Allocated atomically when all 8 gates pass and Appoint is clicked.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Quota Position */}
-                  <div className="rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-xs flex justify-between items-center">
-                    <span className="text-muted-foreground">{t('quota_position', 'Quota Position')}:</span>
-                    <span className="font-semibold text-foreground">
-                      {isAppointed
-                        ? `${selected.job_serial_no || 1} of ${totalSanctionedJobs}`
-                        : `${remainingJobs} of ${totalSanctionedJobs} remaining`}
-                    </span>
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                      {t('serial_permanent_notice', 'Immutable record in disbursement.entitlement_ledger')}
+                    </p>
                   </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-center space-y-1">
+                    <Lock className="mx-auto h-5 w-5 text-muted-foreground/60 mb-1" />
+                    <p className="text-xs font-semibold text-foreground">
+                      {t('serial_pending', 'Serial Code Pending Allocation')}
+                    </p>
+                    <p className="text-xs text-muted-foreground font-mono">
+                      JOB/{selected.project_id}/[NNNN]
+                    </p>
+                    <p className="text-[11px] text-muted-foreground/80">
+                      Allocated atomically when all 8 gates pass and Appoint is clicked.
+                    </p>
+                  </div>
+                )}
+
+                {/* Quota Position */}
+                <div className="rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-xs flex justify-between items-center">
+                  <span className="text-muted-foreground">{t('quota_position', 'Quota Position')}:</span>
+                  <span className="font-semibold text-foreground">
+                    {isAppointed
+                      ? `${selected.job_serial_no || 1} of ${totalSanctionedJobs}`
+                      : `${remainingJobs} of ${totalSanctionedJobs} remaining`}
+                  </span>
                 </div>
-              </SectionCard>
+              </div>
+            </SectionCard>
 
-              {/* Appointment Execution Action */}
-              <SectionCard
-                title={t('appointment_execution', 'Appointment Execution')}
-                icon={Briefcase}
-              >
-                <div className="space-y-4">
-                  {isAppointed ? (
-                    <Alert className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                      <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300">
-                        <strong>Nominee Appointed.</strong> This application has reached the terminal APPOINTED stage. Quota and land acreage have been consumed.
-                      </AlertDescription>
-                    </Alert>
-                  ) : (
-                    <>
-                      {/* Live Gate Status Banner */}
-                      {gateData?.all_gates_passed ? (
-                        <Alert className="border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/30">
-                          <CheckCircle className="h-4 w-4 text-emerald-600" />
-                          <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300">
-                            <strong>All 8 Gates Cleared.</strong> The candidate is fully verified and ready for atomic appointment.
-                          </AlertDescription>
-                        </Alert>
-                      ) : (
-                        <Alert className="border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/20">
-                          <Lock className="h-4 w-4 text-amber-600" />
-                          <AlertDescription className="text-xs text-amber-800 dark:text-amber-300">
-                            <strong>Appointment Blocked.</strong> One or more statutory gates have not passed. Review 8-Gate tab.
-                          </AlertDescription>
-                        </Alert>
-                      )}
+            {/* Appointment Execution Action */}
+            <SectionCard
+              title={t('appointment_execution', 'Appointment Execution')}
+              icon={Briefcase}
+            >
+              <div className="space-y-4">
+                {isAppointed ? (
+                  <Alert className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300">
+                      <strong>Nominee Appointed.</strong> This application has reached the terminal APPOINTED stage. Quota and land acreage have been consumed.
+                    </AlertDescription>
+                  </Alert>
+                ) : (
+                  <>
+                    {/* Live Gate Status Banner */}
+                    {gateData?.all_gates_passed ? (
+                      <Alert className="border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/30">
+                        <CheckCircle className="h-4 w-4 text-emerald-600" />
+                        <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300">
+                          <strong>All 8 Gates Cleared.</strong> The candidate is fully verified and ready for atomic appointment.
+                        </AlertDescription>
+                      </Alert>
+                    ) : (
+                      <Alert className="border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/20">
+                        <Lock className="h-4 w-4 text-amber-600" />
+                        <AlertDescription className="text-xs text-amber-800 dark:text-amber-300">
+                          <strong>Appointment Blocked.</strong> One or more statutory gates have not passed. Review 8-Gate tab.
+                        </AlertDescription>
+                      </Alert>
+                    )}
 
-                      {/* Appoint Nominee Guarded Dialog */}
-                      <Dialog open={appointDialogOpen} onOpenChange={setAppointDialogOpen}>
-                        <DialogTrigger asChild>
-                          <Button
-                            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white gap-2 font-semibold shadow-xs"
-                            disabled={!gateData?.can_appoint || appointMutation.isPending}
-                          >
-                            {appointMutation.isPending ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Award className="h-4 w-4" />
-                            )}
-                            {t('appoint_nominee_button', 'Appoint Nominee & Allocate Serial')}
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-[440px]">
-                          <DialogHeader>
-                            <DialogTitle className="flex items-center gap-2">
-                              <Award className="h-5 w-5 text-emerald-600" />
-                              {t('confirm_appointment_title', 'Confirm Statutory Appointment')}
-                            </DialogTitle>
-                            <DialogDescription className="text-xs">
-                              This action is atomic and irreversible. It row-locks the project quota, writes to the permanent entitlement ledger, and allocates a permanent employee serial code.
-                            </DialogDescription>
-                          </DialogHeader>
+                    {/* Appoint Nominee Guarded Dialog */}
+                    <Dialog open={appointDialogOpen} onOpenChange={setAppointDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button
+                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white gap-2 font-semibold shadow-xs"
+                          disabled={!gateData?.can_appoint || appointMutation.isPending}
+                        >
+                          {appointMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Award className="h-4 w-4" />
+                          )}
+                          {t('appoint_nominee_button', 'Appoint Nominee & Allocate Serial')}
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="sm:max-w-[440px]">
+                        <DialogHeader>
+                          <DialogTitle className="flex items-center gap-2">
+                            <Award className="h-5 w-5 text-emerald-600" />
+                            {t('confirm_appointment_title', 'Confirm Statutory Appointment')}
+                          </DialogTitle>
+                          <DialogDescription className="text-xs">
+                            This action is atomic and irreversible. It row-locks the project quota, writes to the permanent entitlement ledger, and allocates a permanent employee serial code.
+                          </DialogDescription>
+                        </DialogHeader>
 
-                          <div className="space-y-3 py-3 text-xs">
-                            <div className="space-y-1">
-                              <Label className="text-xs">{t('post_title_label', 'Designation / Post Title')}</Label>
-                              <Input
-                                value={postTitle}
-                                onChange={(e) => setPostTitle(e.target.value)}
-                                placeholder="e.g. Cat-I Mining Sirdar"
-                              />
-                            </div>
-
-                            <div className="space-y-1">
-                              <Label className="text-xs">{t('unit_cd_label', 'Colliery Unit Code')}</Label>
-                              <Input
-                                value={unitCd}
-                                onChange={(e) => setUnitCd(e.target.value)}
-                                placeholder="e.g. UNIT-01"
-                              />
-                            </div>
-
-                            <div className="space-y-1">
-                              <Label className="text-xs">{t('joining_date_label', 'Joining Date (YYYY-MM-DD)')}</Label>
-                              <Input
-                                type="date"
-                                value={joiningDate}
-                                onChange={(e) => setJoiningDate(e.target.value)}
-                              />
-                            </div>
+                        <div className="space-y-3 py-3 text-xs">
+                          <div className="space-y-1">
+                            <Label className="text-xs">{t('post_title_label', 'Designation / Post Title')}</Label>
+                            <Input
+                              value={postTitle}
+                              onChange={(e) => setPostTitle(e.target.value)}
+                              placeholder="e.g. Cat-I Mining Sirdar"
+                            />
                           </div>
 
-                          <DialogFooter className="gap-2 sm:gap-0">
-                            <Button variant="outline" size="sm" onClick={() => setAppointDialogOpen(false)}>
-                              Cancel
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                              onClick={() => appointMutation.mutate()}
-                              disabled={appointMutation.isPending}
-                            >
-                              {appointMutation.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                              ) : null}
-                              Confirm &amp; Allocate
-                            </Button>
-                          </DialogFooter>
-                        </DialogContent>
-                      </Dialog>
-                    </>
-                  )}
-                </div>
-              </SectionCard>
-            </>
-          )}
+                          <div className="space-y-1">
+                            <Label className="text-xs">{t('unit_cd_label', 'Colliery Unit Code')}</Label>
+                            <Input
+                              value={unitCd}
+                              onChange={(e) => setUnitCd(e.target.value)}
+                              placeholder="e.g. UNIT-01"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <Label className="text-xs">{t('joining_date_label', 'Joining Date (YYYY-MM-DD)')}</Label>
+                            <Input
+                              type="date"
+                              value={joiningDate}
+                              onChange={(e) => setJoiningDate(e.target.value)}
+                            />
+                          </div>
+                        </div>
+
+                        <DialogFooter className="gap-2 sm:gap-0">
+                          <Button variant="outline" size="sm" onClick={() => setAppointDialogOpen(false)}>
+                            Cancel
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                            onClick={() => appointMutation.mutate()}
+                            disabled={appointMutation.isPending}
+                          >
+                            {appointMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                            ) : null}
+                            Confirm &amp; Allocate
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </>
+                )}
+              </div>
+            </SectionCard>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Document Workspace Modal for Statutory Forms */}
       {selected && (

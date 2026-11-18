@@ -27,13 +27,16 @@ RUN mkdir -p /app/uploads && chown -R node:node /app/uploads
 # Set unprivileged user
 USER node
 
-# Copy standalone output, static assets, and public directory
+# Copy standalone output, static assets, public directory, and documentation
 COPY --chown=node:node .next/standalone ./
 COPY --chown=node:node .next/static ./.next/static
 COPY --chown=node:node public ./public
+COPY --chown=node:node docs ./docs
+COPY --chown=node:node AGENTS.md ./AGENTS.md
+COPY --chown=node:node .agents/rules ./.agents/rules
 
-# Ensure upload directory exists inside standalone structure and public files are readable
-RUN mkdir -p uploads && chmod -R 755 public uploads
+# Ensure upload directory exists inside standalone structure and public/docs files are readable
+RUN mkdir -p uploads && chmod -R 755 public uploads docs
 
 # Resolve Turbopack host-path symlinks/junctions in .next/node_modules to container's /app/node_modules
 RUN if [ -d .next/node_modules ]; then \

@@ -45,7 +45,7 @@ describe('POST /api/auth/register Security Guardrails', () => {
       const res = await POST(req)
       expect(res.status).toBe(400)
       const data = await res.json()
-      expect(data.error).toMatch(/OTP session ID and verification code are required/)
+      expect(data.error).toMatch(/Invalid request body|OTP session ID and verification code are required/)
     })
 
     it('should reject when OTP verification fails', async () => {

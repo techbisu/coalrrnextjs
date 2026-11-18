@@ -1,24 +1,51 @@
+# Version Control & IDE
 .git
 .gitignore
-.agents
-.freebuff
-.kilo
+.vscode
+.idea
+
+# Dependencies & Build Caches
 node_modules
 .next
-!.next/standalone/**
-!.next/static/**
+.turbo
+dist
+coverage
+.venv
+
+# AI Agents & Metadata (keep .agents/rules for /docs knowledge base)
+.agents/*
+!.agents/rules
+.agent-memory
+.agent
+.gemini
+.gsd
+.freebuff
+.kilo
+.qodo
+.cloud-attachments
+
+# Media, Uploads & Temporary files
 uploads
 scratch
-tests
+temp
+tmp
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# Environment & Documentation (docs/ and AGENTS.md preserved for /docs knowledge hub)
 .env
 .env*.local
-*.md
-!prisma/**/*.prisma
-!prisma/**/*.ts
+/*.md
+!/AGENTS.md
+design-system
+examples
+tests
+
+# Database dumps / raw scripts (keep prisma schema & migrations)
 db/*.sql
 db/*.txt
+!prisma/**/*.prisma
+!prisma/**/*.ts

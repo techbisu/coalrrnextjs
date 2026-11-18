@@ -170,9 +170,9 @@ export class FormCResolver implements IDocumentResolver {
         }
       }
 
-      const p = pool || {}
-      const a = app || {}
-      const proj = a.project || p.project || {}
+      const p: any = pool || {}
+      const a: any = app || {}
+      const proj: any = a.project || p.project || {}
 
       // Parse JSON sub-objects if available
       const formV = (typeof a.form_v_data === 'string' ? JSON.parse(a.form_v_data) : a.form_v_data) || {}
@@ -190,7 +190,7 @@ export class FormCResolver implements IDocumentResolver {
         ),
       ] as string[]
 
-      const claims = claimIds.length
+      const claims: any[] = claimIds.length
         ? await db.form_i_claim.findMany({
             where: { id: { in: claimIds } },
             include: { form_i_claim_plot: true },
@@ -198,7 +198,7 @@ export class FormCResolver implements IDocumentResolver {
         : []
       const claimMap = new Map(claims.map((c) => [c.id, c]))
 
-      const primaryClaim = claims[0] || null
+      const primaryClaim: any = claims[0] || null
 
       // Resolve Landowner entity
       const landOwner = p.land_owner || null

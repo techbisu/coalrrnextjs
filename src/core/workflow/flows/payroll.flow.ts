@@ -35,43 +35,51 @@ export const payrollFlow: FlowDefinition = {
       label: 'Draft Compensation Roll',
       assignedRole: 'Surveyor',
       isInitial: true,
+      phase_category: 'INITIAL',
     },
     [PAYROLL_STATES.UNIT_SUBMITTED]: {
       code: PAYROLL_STATES.UNIT_SUBMITTED,
       label: 'Unit Submitted & Anti-Duplication Signed',
       assignedRole: 'RevenueOfficer',
+      phase_category: 'DRAFTING',
     },
     [PAYROLL_STATES.AREA_VETTING]: {
       code: PAYROLL_STATES.AREA_VETTING,
       label: 'Area Office Vetting',
       assignedRole: 'AreaRevenueOfficer',
+      phase_category: 'VETTING',
     },
     [PAYROLL_STATES.HQ_VETTING]: {
       code: PAYROLL_STATES.HQ_VETTING,
       label: 'HQ Finance & Legal Vetting',
       assignedRole: 'GeneralManager',
+      phase_category: 'VETTING',
     },
     [PAYROLL_STATES.DIRECTOR_CONSENT]: {
       code: PAYROLL_STATES.DIRECTOR_CONSENT,
       label: 'Director Consent (Finance & Technical)',
       assignedRole: 'DirectorFinance',
+      phase_category: 'VETTING',
     },
     [PAYROLL_STATES.CMD_SANCTION]: {
       code: PAYROLL_STATES.CMD_SANCTION,
       label: 'CMD Administrative Sanction',
       assignedRole: 'CMD',
+      phase_category: 'APPROVED',
     },
     [PAYROLL_STATES.AWARD_PUBLISHED]: {
       code: PAYROLL_STATES.AWARD_PUBLISHED,
       label: 'Statutory Land Compensation Award Published',
       assignedRole: 'CMD',
       isTerminal: true,
+      phase_category: 'DISBURSEMENT',
     },
     [PAYROLL_STATES.REJECTED]: {
       code: PAYROLL_STATES.REJECTED,
       label: 'Compensation Payroll Rejected',
       assignedRole: 'GeneralManager',
       isTerminal: true,
+      phase_category: 'REJECTED',
     },
   },
   transitions: [
@@ -135,6 +143,7 @@ export const payrollFlow: FlowDefinition = {
       from: PAYROLL_STATES.HQ_VETTING,
       to: PAYROLL_STATES.DIRECTOR_CONSENT,
       requiredRoles: ['tier.hq_office', 'GeneralManager', 'DirectorFinance', 'DirectorTechnical', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Submit for Director Consent', variant: 'primary' },
     },
     {
@@ -142,6 +151,7 @@ export const payrollFlow: FlowDefinition = {
       from: PAYROLL_STATES.HQ_VETTING,
       to: PAYROLL_STATES.DIRECTOR_CONSENT,
       requiredRoles: ['tier.hq_office', 'GeneralManager', 'DirectorFinance', 'DirectorTechnical', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Submit for Director Consent', variant: 'primary' },
     },
 
@@ -151,6 +161,7 @@ export const payrollFlow: FlowDefinition = {
       from: PAYROLL_STATES.DIRECTOR_CONSENT,
       to: PAYROLL_STATES.CMD_SANCTION,
       requiredRoles: ['tier.board', 'DirectorFinance', 'DirectorTechnical', 'CMD', 'Admin', 'tier.hq_office', 'GeneralManager', 'GMLre'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Submit for CMD Sanction', variant: 'primary' },
     },
     {
@@ -158,6 +169,7 @@ export const payrollFlow: FlowDefinition = {
       from: PAYROLL_STATES.DIRECTOR_CONSENT,
       to: PAYROLL_STATES.CMD_SANCTION,
       requiredRoles: ['tier.board', 'DirectorFinance', 'DirectorTechnical', 'CMD', 'Admin', 'tier.hq_office', 'GeneralManager', 'GMLre'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Submit for CMD Sanction', variant: 'primary' },
     },
 
@@ -167,7 +179,7 @@ export const payrollFlow: FlowDefinition = {
       from: PAYROLL_STATES.CMD_SANCTION,
       to: PAYROLL_STATES.AWARD_PUBLISHED,
       requiredRoles: ['tier.board', 'CMD', 'Admin', 'tier.hq_office', 'GeneralManager', 'GMLre'],
-      guards: ['cmdSanctionCompleted'],
+      guards: ['cmdSanctionCompleted', 'checklistComplete'],
       metadata: { label: 'Publish Land Compensation Award', variant: 'primary' },
     },
     {
@@ -175,7 +187,7 @@ export const payrollFlow: FlowDefinition = {
       from: PAYROLL_STATES.CMD_SANCTION,
       to: PAYROLL_STATES.AWARD_PUBLISHED,
       requiredRoles: ['tier.board', 'CMD', 'Admin', 'tier.hq_office', 'GeneralManager', 'GMLre'],
-      guards: ['cmdSanctionCompleted'],
+      guards: ['cmdSanctionCompleted', 'checklistComplete'],
       metadata: { label: 'Publish Land Compensation Award', variant: 'primary' },
     },
 

@@ -62,31 +62,47 @@ export class PrismaFileRepository implements IFileRepository {
 
   async create(file: FileRecord, version: FileVersion): Promise<void> {
     const fileId = file.id || randomUUID()
-    await db.file_record.create({
-      data: {
-        file_id: fileId,
-        original_name: file.originalName,
-        owner_id: file.ownerId,
-        checksum: file.checksum,
-        is_active: file.isActive ?? true,
-        tags: file.tags ? JSON.stringify(file.tags) : null,
-        updt_ts: new Date(),
-        file_version: {
-          create: {
-            file_version_id: version.id || randomUUID(),
-            version_number: version.versionNumber,
-            storage_provider: version.storageProvider,
-            storage_path: version.storagePath,
-            bucket: version.bucket,
-            mime_type: version.mimeType,
-            extension: version.extension,
-            size_bytes: version.sizeBytes,
-            entry_by: version.entryBy,
-            updt_ts: new Date(),
+    try {
+      await db.file_record.create({
+        data: {
+          file_id: fileId,
+          original_name: file.originalName,
+          owner_id: file.ownerId,
+          checksum: file.checksum,
+          is_active: file.isActive ?? true,
+          tags: file.tags ? JSON.stringify(file.tags) : null,
+          updt_ts: new Date(),
+          file_version: {
+            create: {
+              file_version_id: version.id || randomUUID(),
+              version_number: version.versionNumber,
+              storage_provider: version.storageProvider,
+              storage_path: version.storagePath,
+              bucket: version.bucket,
+              mime_type: version.mimeType,
+              extension: version.extension,
+              size_bytes: version.sizeBytes,
+              entry_by: version.entryBy,
+              updt_ts: new Date(),
+            }
           }
         }
+      })
+    } catch (err: any) {
+      if (
+        (err?.code === 'P2002' || String(err?.message || '').includes('file_record_checksum_key')) &&
+        file.checksum
+      ) {
+        const existing = await db.file_record.findUnique({
+          where: { checksum: file.checksum }
+        })
+        if (existing) {
+          (file as any).id = existing.file_id
+          return
+        }
       }
-    })
+      throw err
+    }
   }
 
   async updateChecksum(id: string, checksum: string): Promise<void> {
@@ -122,15 +138,20 @@ export class PrismaFileRepository implements IFileRepository {
   }
 
   async findAttachment(fileId: string, entityType: string, entityId: string): Promise<{ id: string, module: string | null } | null> {
-    const attachment = await db.file_attachment.findUnique({
+    let canonical = entityType
+    try {
+      canonical = normalizeCheckableEntityType(entityType)
+    } catch {}
+
+    const targetTypes = Array.from(new Set([canonical, entityType]))
+
+    const attachment = await db.file_attachment.findFirst({
       where: {
-        file_id_entity_type_entity_id: {
-          file_id: fileId,
-          entity_type: entityType,
-          entity_id: entityId
-        }
+        file_id: fileId,
+        entity_type: { in: targetTypes },
+        entity_id: entityId,
       },
-      select: { file_attachment_id: true, module: true }
+      select: { file_attachment_id: true, module: true },
     })
     return attachment ? { id: attachment.file_attachment_id, module: attachment.module } : null
   }
@@ -141,17 +162,58 @@ export class PrismaFileRepository implements IFileRepository {
       canonical = normalizeCheckableEntityType(params.entityType)
     } catch {}
 
-    await db.file_attachment.create({
-      data: {
-        file_attachment_id: randomUUID(),
+    const targetTypes = Array.from(new Set([canonical, params.entityType]))
+
+    // 1. Idempotency pre-check: verify if attachment already exists under either canonical or raw alias
+    const existing = await db.file_attachment.findFirst({
+      where: {
         file_id: params.fileId,
-        entity_type: canonical,
+        entity_type: { in: targetTypes },
         entity_id: params.entityId,
-        module: params.module,
-        attached_by: params.attachedBy,
-        updt_ts: new Date(),
-      }
+      },
+      select: { file_attachment_id: true, module: true, entity_type: true },
     })
+
+    if (existing) {
+      if (params.module) {
+        await this.appendAttachmentModule(existing.file_attachment_id, existing.module || '', params.module)
+      }
+      return
+    }
+
+    // 2. Insert new attachment record with canonical entity_type, catching P2002 if a concurrent insert occurred
+    try {
+      await db.file_attachment.create({
+        data: {
+          file_attachment_id: randomUUID(),
+          file_id: params.fileId,
+          entity_type: canonical,
+          entity_id: params.entityId,
+          module: params.module,
+          attached_by: params.attachedBy,
+          updt_ts: new Date(),
+        },
+      })
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        // Idempotency recovery: another process created the record concurrently
+        if (params.module) {
+          const concurrent = await db.file_attachment.findFirst({
+            where: {
+              file_id: params.fileId,
+              entity_type: { in: targetTypes },
+              entity_id: params.entityId,
+            },
+            select: { file_attachment_id: true, module: true },
+          })
+          if (concurrent) {
+            await this.appendAttachmentModule(concurrent.file_attachment_id, concurrent.module || '', params.module)
+          }
+        }
+        return
+      }
+      throw err
+    }
   }
 
   async appendAttachmentModule(attachmentId: string, currentModules: string, newModule: string): Promise<void> {
@@ -225,6 +287,11 @@ export class PrismaFileRepository implements IFileRepository {
     const versionId = params.fileVersion.versionId || randomUUID()
     const attachmentId = params.attachment.attachmentId || randomUUID()
 
+    let canonicalEntityType = params.attachment.entityType
+    try {
+      canonicalEntityType = normalizeCheckableEntityType(params.attachment.entityType)
+    } catch {}
+
     await db.$transaction(async (tx) => {
       await tx.file_record.create({
         data: {
@@ -255,7 +322,7 @@ export class PrismaFileRepository implements IFileRepository {
         data: {
           file_attachment_id: attachmentId,
           file_id: fileId,
-          entity_type: params.attachment.entityType,
+          entity_type: canonicalEntityType,
           entity_id: params.attachment.entityId,
           module: params.attachment.module ?? 'general',
           attached_by: params.attachment.attachedBy,

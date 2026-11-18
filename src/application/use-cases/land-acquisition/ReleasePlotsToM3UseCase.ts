@@ -35,13 +35,21 @@ export class ReleasePlotsToM3UseCase
 {
   private transactionManager: ITransactionManager
   private eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
+  private prismaClient?: any
 
   constructor(options?: {
     prisma?: any
     transactionManager?: ITransactionManager
     eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
   }) {
-    this.transactionManager = options?.transactionManager ?? new PrismaTransactionManager()
+    this.prismaClient = options?.prisma
+    this.transactionManager =
+      options?.transactionManager ??
+      (options?.prisma
+        ? {
+            runInTransaction: async (fn: (tx: any) => Promise<any>) => fn(options.prisma),
+          }
+        : new PrismaTransactionManager())
     this.eventBus = options?.eventBus
   }
 
@@ -50,7 +58,7 @@ export class ReleasePlotsToM3UseCase
   }
 
   private getSharedClient(): any {
-    return db
+    return this.prismaClient ?? db
   }
 
   async execute(request: ReleasePlotsToM3Request): Promise<Result<ReleasePlotsToM3Result>> {

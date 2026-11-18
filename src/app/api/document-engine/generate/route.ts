@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { generateDocumentInstanceUseCase } from '@/infrastructure/di/Container'
+import { runWithRequestContext } from '@/core/context/RequestContext'
 import { z } from 'zod'
 
 const GenerateDocumentSchema = z.object({
@@ -24,7 +25,25 @@ export async function POST(req: NextRequest) {
 
     const { instanceId } = parsed.data
 
-    const result = await generateDocumentInstanceUseCase.execute({ instanceId })
+    const tenantId = auth.user.tenant_id || (auth.user as any)?.scope?.tenant_id || 'DEFAULT_TENANT'
+    const userId = auth.user.id ? String(auth.user.id) : 'system'
+    const tenantContext = {
+      tenant_id: tenantId,
+      user_id: userId,
+      access_mode: 'user' as const,
+    }
+
+    const result = await runWithRequestContext(
+      { userId, tenantId, accessMode: 'user' },
+      async () => {
+        return generateDocumentInstanceUseCase.execute({
+          instanceId,
+          tenantId,
+          tenantContext,
+          userId,
+        })
+      }
+    )
 
     if (result.isFailure) {
       const err = result.error as string

@@ -361,7 +361,7 @@ export class AdvanceLandAcquisitionWorkflowUseCase
             '@/application/use-cases/land-acquisition/ReleasePlotsToM3UseCase'
           )
           const releasePlotsUseCase = new ReleasePlotsToM3UseCase({
-            prisma: (this.engine as any).prisma,
+            prisma: (this.engine as any).prismaClient ?? (this.engine as any).prisma,
             eventBus: (this.engine as any).eventBus,
           })
           await releasePlotsUseCase.execute({

@@ -288,7 +288,6 @@ export async function seedProposalChecklist(db: PrismaClient) {
         and: [
           { op: 'in', field: 'acq_mode', value: [1, 2, 6] },
           { op: 'eq', field: 'is_cross_colliery', value: true },
-          { op: 'in', field: 'current_state', value: ['CrossCollieryVerification', 'AreaVetting'] },
         ],
       },
       input_schema: {

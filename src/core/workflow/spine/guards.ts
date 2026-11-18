@@ -510,6 +510,30 @@ export const GUARDS: Record<string, GuardFn> = {
     const { rnrGuards } = await import('@/modules/rnr-payrolls/workflow/rnr.guards')
     return rnrGuards.pafEligibilityVerified(ctx)
   },
+
+  /**
+   * 21. titleSearchCleared (Module M4 Direct Purchase Payroll).
+   */
+  titleSearchCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { payrollGuards } = await import('@/modules/payrolls/workflow/payroll.guards')
+    return payrollGuards.titleSearchCleared(ctx)
+  },
+
+  /**
+   * 22. apcMinutesAttached (Module M4 Direct Purchase Payroll).
+   */
+  apcMinutesAttached: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { payrollGuards } = await import('@/modules/payrolls/workflow/payroll.guards')
+    return payrollGuards.apcMinutesAttached(ctx)
+  },
+
+  /**
+   * 23. deedExecuted (Module M4 Direct Purchase Payroll).
+   */
+  deedExecuted: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { payrollGuards } = await import('@/modules/payrolls/workflow/payroll.guards')
+    return payrollGuards.deedExecuted(ctx)
+  },
 }
 
 

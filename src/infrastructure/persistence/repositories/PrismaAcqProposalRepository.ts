@@ -9,8 +9,15 @@ import { UserScopeService } from '@/core/authorization/services/UserScopeService
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
 import { nowEpoch } from '@/shared/utils/epoch';
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager';
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager';
 
 export class PrismaAcqProposalRepository implements IProposalRepository {
+  private transactionManager: ITransactionManager
+
+  constructor(transactionManager?: ITransactionManager) {
+    this.transactionManager = transactionManager ?? new PrismaTransactionManager()
+  }
 
   // ── Workflow-phase → ProposalState mapping (DB-driven terminal detection) ──
   // Terminal set comes from the shared ConfigCacheService cached getter
@@ -61,8 +68,6 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     // All intermediate workflow phases → domain InApproval
     return 'InApproval';
   }
-
-  constructor() {}
 
   async findByProposalNo(proposalNo: string): Promise<Proposal | null> {
     const prop = await db.acq_proposal.findUnique({
@@ -323,8 +328,8 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
   }
 
   async removePlotFromProposal(proposalId: string, plotId: string): Promise<void> {
-    await db.$transaction(async (tx) => {
-      const plot = await tx.plot_schedule.findUnique({
+      await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const plot = await tx.plot_schedule.findUnique({
         where: {
           proposal_id_plot_no: {
             proposal_id: proposalId,
@@ -390,8 +395,8 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
     const finalMineCd: string = validMineCd || validAreaCd || 'UNK';
 
-    const result = await db.$transaction(async (tx) => {
-      const createdProposal = await tx.acq_proposal.create({
+        const result = await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+          const createdProposal = await tx.acq_proposal.create({
         data: {
           proposal_no: data.proposal.proposal_no,
           proposal_dt: data.proposal.proposal_dt,
@@ -787,8 +792,8 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
   }
 
   async addPlots(proposalId: string, plots: PlotScheduleDTO[], landTypes: PlotScheduleLandTypeDTO[]): Promise<void> {
-    await db.$transaction(async (tx) => {
-      if (plots.length > 0) {
+      await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        if (plots.length > 0) {
         // Resolve P, derive to_be_acquired_area (A3), and verify cross-proposal guard under advisory lock (A7)
         const enrichedPlots: any[] = [];
 
@@ -898,8 +903,8 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
   }
 
   async updatePlot(proposalId: string, plotNo: string, plotData: PlotScheduleDTO, landTypesData: PlotScheduleLandTypeDTO[]): Promise<void> {
-    await db.$transaction(async (tx) => {
-      const plot = await tx.plot_schedule.findUnique({
+      await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const plot = await tx.plot_schedule.findUnique({
         where: { proposal_id_plot_no: { proposal_id: proposalId, plot_no: plotNo } }
       });
 
@@ -991,8 +996,8 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
   }
 
   async deletePlot(proposalId: string, plotNo: string): Promise<void> {
-    await db.$transaction(async (tx) => {
-      const plot = await tx.plot_schedule.findUnique({
+      await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const plot = await tx.plot_schedule.findUnique({
         where: { proposal_id_plot_no: { proposal_id: proposalId, plot_no: plotNo } }
       });
       if (plot) {

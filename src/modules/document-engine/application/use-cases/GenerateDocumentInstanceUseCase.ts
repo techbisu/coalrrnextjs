@@ -2,10 +2,14 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepository'
 import type { JobDispatcherService } from '@/core/jobs/services/JobDispatcherService'
-import { getTenantTransactionContext } from '@/core/context/RequestContext'
+import { getTenantTransactionContext, runWithRequestContext } from '@/core/context/RequestContext'
+import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
 
 export interface GenerateDocumentInstanceDTO {
   instanceId: string
+  tenantId?: string | null
+  tenantContext?: TenantTransactionContext
+  userId?: string
 }
 
 export interface GenerateDocumentInstanceResult {
@@ -29,6 +33,41 @@ export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumen
         return Fail('instanceId is required')
       }
 
+      const activeTenantContext = getTenantTransactionContext()
+      const tenantContext: TenantTransactionContext = request.tenantContext || (
+        activeTenantContext?.tenant_id
+          ? activeTenantContext
+          : {
+              tenant_id: request.tenantId ?? (request as any)?.tenant_id ?? 'DEFAULT_TENANT',
+              user_id: String(request.userId || activeTenantContext?.user_id || 'system'),
+              access_mode: 'worker',
+            }
+      )
+
+      if (!activeTenantContext?.tenant_id) {
+        return runWithRequestContext(
+          {
+            tenantId: tenantContext.tenant_id,
+            userId: tenantContext.user_id,
+            accessMode: tenantContext.access_mode ?? 'worker',
+          },
+          () => this.executeInternal(request, tenantContext)
+        )
+      }
+
+      return this.executeInternal(request, tenantContext)
+    } catch (error: any) {
+      console.error('[GenerateDocumentInstanceUseCase] Error:', error)
+      return Fail(error.message || 'Failed to queue document generation')
+    }
+  }
+
+  private async executeInternal(
+    request: GenerateDocumentInstanceDTO,
+    tenantContext: TenantTransactionContext
+  ): Promise<Result<GenerateDocumentInstanceResult>> {
+    const { instanceId } = request
+    try {
       // 1. Atomic claim & duplicate click protection
       const claimResult = await this.instanceRepository.claimForGeneration(instanceId)
 
@@ -48,8 +87,6 @@ export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumen
 
       // 2. Dispatch background generation job via JobDispatcherService
       try {
-        const tenantContext = getTenantTransactionContext()
-        if (!tenantContext) return Fail('Tenant context is required for document generation')
         await this.jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
           ...tenantContext,
           access_mode: 'worker',

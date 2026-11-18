@@ -4,6 +4,7 @@ import type { TxClient } from '@/core/database/ITransactionManager'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { randomUUID } from 'crypto'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { getPlotTypeCode, generateKhatianId } from '@/shared/utils/plot.utils'
 
 export class PrismaShareRegisterRepository implements IShareRegisterRepository {
   private getDb(tx?: TxClient) {
@@ -212,6 +213,7 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
           totalShares: 0,
           totalAcres: 0,
           claimedShares: 0,
+          confirmedShares: 0,
           unclaimedShares: 0,
           autoClaimedShares: 0,
           isLocked: false,
@@ -232,6 +234,11 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
             schedule_id: true,
             plot_id: true,
             plot_no: true,
+            bata_no: true,
+            plot_ty: true,
+            poss_status: true,
+            state_lgd: true,
+            mouza_lgd: true,
             to_be_acquired_area: true,
             total_ror_area: true,
             mouza: { select: { mouza_en: true, mouza_loc_vern: true } },
@@ -239,6 +246,21 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
           orderBy: { plot_no: 'asc' },
         })
       : []
+
+    // Calculate allocated area per plot (via khatian_plot.plot_share_acres)
+    const plotIds = allProposalPlots.map((p) => p.plot_id).filter((id): id is bigint => id !== null)
+    const khatianPlotAllocations = plotIds.length > 0
+      ? await db.khatian_plot.findMany({
+          where: { plot_id: { in: plotIds } },
+          select: { plot_id: true, plot_share_acres: true },
+        })
+      : []
+    // Build allocation map: plot_id -> total allocated acres
+    const allocationByPlot = new Map<string, number>()
+    for (const kp of khatianPlotAllocations) {
+      const key = kp.plot_id.toString()
+      allocationByPlot.set(key, (allocationByPlot.get(key) || 0) + Number(kp.plot_share_acres || 0))
+    }
 
     const scheduleIds = Array.from(new Set(rawEntries.map((e) => e.schedule_id)))
     const schedules = scheduleIds.length > 0
@@ -346,7 +368,8 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
     const lockedTs = rawEntries.find((r) => r.register_locked_ts !== null)?.register_locked_ts
     const uniquePlots = new Set(rawEntries.map((r) => r.plot_id.toString())).size
     const totalAcres = entries.reduce((acc, curr) => acc + (curr.share_acres || 0), 0)
-    const claimedCount = rawEntries.filter((r) => ['CLAIMED', 'CONFIRMED', 'PAID'].includes(r.share_status)).length
+    const claimedCount = rawEntries.filter((r) => r.share_status === 'CLAIMED').length
+    const confirmedCount = rawEntries.filter((r) => ['CONFIRMED', 'PAID'].includes(r.share_status)).length
     const unclaimedCount = rawEntries.filter((r) => r.share_status === 'UNCLAIMED').length
     const autoClaimedCount = rawEntries.filter((r) => r.share_status === 'AUTO_CLAIMED').length
 
@@ -363,8 +386,14 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
         schedule_id: ps.schedule_id.toString(),
         plot_id: ps.plot_id ? ps.plot_id.toString() : ps.schedule_id.toString(),
         plot_no: ps.plot_no,
+        plot_ty: ps.plot_ty,
+        poss_status: ps.poss_status || 'PENDING',
+        bata_no: ps.bata_no || null,
+        state_lgd: ps.state_lgd ? ps.state_lgd.toString() : null,
+        mouza_lgd: ps.mouza_lgd ? ps.mouza_lgd.toString() : null,
         khatian_no: '',
         area: Number(ps.to_be_acquired_area || 0),
+        allocated_area: ps.plot_id ? Number((allocationByPlot.get(ps.plot_id.toString()) || 0).toFixed(4)) : 0,
         mouza_name: ps.mouza?.mouza_en || '',
       })),
       entries,
@@ -373,12 +402,178 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
         totalShares: rawEntries.length,
         totalAcres: Number(totalAcres.toFixed(4)),
         claimedShares: claimedCount,
+        confirmedShares: confirmedCount,
         unclaimedShares: unclaimedCount,
         autoClaimedShares: autoClaimedCount,
         isLocked,
         lockedAt: lockedTs ? new Date(Number(lockedTs) * 1000).toISOString() : null,
       },
     }
+  }
+
+  async getPlotAllocatedArea(scheduleId: string): Promise<{ total_area: number; allocated_area: number; remaining_area: number }> {
+    const sched = await db.plot_schedule.findUnique({
+      where: { schedule_id: BigInt(scheduleId) },
+      select: { to_be_acquired_area: true, plot_id: true },
+    })
+    if (!sched) return { total_area: 0, allocated_area: 0, remaining_area: 0 }
+
+    const totalArea = Number(sched.to_be_acquired_area || 0)
+
+    // Sum plot_share_acres across all khatian_plot entries for this plot_id
+    // khatian_plot.plot_share_acres = area allocated from this plot within that khatian
+    let allocatedArea = 0
+    if (sched.plot_id) {
+      const khatianPlots = await db.khatian_plot.findMany({
+        where: { plot_id: sched.plot_id },
+        select: { plot_share_acres: true },
+      })
+      allocatedArea = khatianPlots.reduce((sum, kp) => sum + Number(kp.plot_share_acres || 0), 0)
+    }
+
+    const remainingArea = Math.max(0, totalArea - allocatedArea)
+    return {
+      total_area: Number(totalArea.toFixed(4)),
+      allocated_area: Number(allocatedArea.toFixed(4)),
+      remaining_area: Number(remainingArea.toFixed(4)),
+    }
+  }
+
+  async addBatchEntries(data: {
+    proposal_id: string
+    schedule_id: string
+    actor: string
+    entries: Array<{
+      khatian_no?: string
+      khatian_type?: string
+      owner_name: string
+      owner_type?: string
+      pan_no?: string
+      dept_code?: string
+      share_acres?: number
+    }>
+  }): Promise<{ created: number; share_reg_ids: string[] }> {
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: data.proposal_id },
+      select: { acq_mode_id: true },
+    })
+    if (!proposal) throw new Error('Proposal not found')
+
+    const schedId = BigInt(data.schedule_id)
+    const sched = await db.plot_schedule.findUnique({
+      where: { schedule_id: schedId },
+      select: { plot_id: true, mouza_lgd: true, to_be_acquired_area: true },
+    })
+    if (!sched) throw new Error('Plot schedule not found')
+
+    const plotId = sched.plot_id || schedId
+    const schedMouzaLgd = sched.mouza_lgd
+    const totalArea = Number(sched.to_be_acquired_area || 0)
+
+    // Calculate already-allocated area for this plot
+    let allocatedArea = 0
+    if (sched.plot_id) {
+      const khatianPlots = await db.khatian_plot.findMany({
+        where: { plot_id: sched.plot_id },
+        select: { plot_share_acres: true },
+      })
+      allocatedArea = khatianPlots.reduce((sum, kp) => sum + Number(kp.plot_share_acres || 0), 0)
+    }
+
+    // Validate sum of batch entries
+    const batchTotal = data.entries.reduce((sum, e) => sum + (Number(e.share_acres) || 0), 0)
+    const remaining = totalArea - allocatedArea
+    if (batchTotal > remaining + 0.0001) {
+      throw new Error(
+        `Area exceeds remaining: requested ${batchTotal.toFixed(4)} Ac, remaining ${remaining.toFixed(4)} Ac (total ${totalArea.toFixed(4)} Ac, allocated ${allocatedArea.toFixed(4)} Ac)`
+      )
+    }
+
+    const shareRegIds: string[] = []
+
+    for (const entry of data.entries) {
+      let ownerId: string | null = null
+      if (entry.pan_no) {
+        const cleanPan = entry.pan_no.trim().toUpperCase()
+        const panHash = IdentityCryptoService.hashPAN(cleanPan)
+        const last4 = cleanPan.slice(-4)
+        if (panHash) {
+          const owner = await db.land_owner.upsert({
+            where: { pan_hash: panHash },
+            update: { full_name: entry.owner_name },
+            create: {
+              pan_hash: panHash,
+              pan_last4: last4,
+              full_name: entry.owner_name,
+              owner_type: entry.owner_type === 'GOVT_DEPARTMENT' ? 'DEPARTMENT' : 'PERSON',
+              owner_code: entry.dept_code || null,
+              entry_by: data.actor,
+            },
+          })
+          ownerId = owner.owner_id
+        }
+      }
+
+      let khatianId: string | null = null
+      let khatianPlotId: string | null = null
+      const shareAcres = Number(entry.share_acres) || 0
+
+      if (entry.khatian_no?.trim()) {
+        const cleanKhatianNo = entry.khatian_no.trim()
+        const mouzaLgd = schedMouzaLgd || BigInt(1)
+        const khatianType = getPlotTypeCode(entry.khatian_type) || '1'
+        khatianId = generateKhatianId({ mouzaLgd, khatianType, khatianNo: cleanKhatianNo })
+
+        await db.khatian.upsert({
+          where: { khatian_id: khatianId },
+          update: { khatian_no: cleanKhatianNo },
+          create: {
+            khatian_id: khatianId,
+            khatian_no: cleanKhatianNo,
+            mouza_lgd: mouzaLgd,
+            khatian_type: khatianType,
+            total_area: 0,
+            entry_by: data.actor,
+          },
+        })
+
+        // Upsert khatian_plot mapping with allocated area
+        if (sched.plot_id && shareAcres > 0) {
+          const khatianPlot = await db.khatian_plot.upsert({
+            where: { khatian_id_plot_id: { khatian_id: khatianId, plot_id: sched.plot_id } },
+            update: { plot_share_acres: { increment: shareAcres }, updt_by: data.actor, updt_ts: BigInt(Math.floor(Date.now() / 1000)) },
+            create: {
+              khatian_id: khatianId,
+              plot_id: sched.plot_id,
+              plot_share_acres: shareAcres,
+              entry_by: data.actor,
+            },
+          })
+          khatianPlotId = khatianPlot.khatian_plot_id
+        }
+      }
+
+      const shareRegId = `SRG-${randomUUID().slice(0, 8).toUpperCase()}`
+      await db.share_register.create({
+        data: {
+          share_reg_id: shareRegId,
+          proposal_id: data.proposal_id,
+          schedule_id: schedId,
+          acq_mode_id: proposal.acq_mode_id,
+          plot_id: plotId,
+          khatian_id: khatianId,
+          owner_id: ownerId,
+          owner_type: entry.owner_type || 'CITIZEN',
+          dept_code: entry.dept_code || null,
+          dept_name: ['GOVT_DEPARTMENT', 'FOREST_DEPARTMENT'].includes(entry.owner_type || '') ? entry.owner_name : null,
+          share_status: ['GOVT_DEPARTMENT', 'FOREST_DEPARTMENT'].includes(entry.owner_type || '') ? 'AUTO_CLAIMED' : 'UNCLAIMED',
+          entry_by: data.actor,
+        },
+      })
+      shareRegIds.push(shareRegId)
+    }
+
+    return { created: shareRegIds.length, share_reg_ids: shareRegIds }
   }
 
   async addEntry(data: {
@@ -388,7 +583,9 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
     pan_no?: string
     owner_type?: string
     khatian_no?: string
+    khatian_type?: string
     dept_code?: string
+    share_acres?: number
     actor: string
   }): Promise<any> {
     const proposal = await db.acq_proposal.findUnique({
@@ -399,23 +596,45 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
 
     let schedId = data.schedule_id ? BigInt(data.schedule_id) : null
     let plotId = BigInt(1)
+    let schedMouzaLgd: bigint | null = null
+    let totalArea = 0
 
     if (schedId) {
       const sched = await db.plot_schedule.findUnique({
         where: { schedule_id: schedId },
-        select: { plot_id: true },
+        select: { plot_id: true, mouza_lgd: true, to_be_acquired_area: true },
       })
       if (sched?.plot_id) plotId = sched.plot_id
+      if (sched?.mouza_lgd) schedMouzaLgd = sched.mouza_lgd
+      totalArea = Number(sched?.to_be_acquired_area || 0)
     } else {
       const firstSched = await db.plot_schedule.findFirst({
         where: { proposal_id: data.proposal_id },
-        select: { schedule_id: true, plot_id: true },
+        select: { schedule_id: true, plot_id: true, mouza_lgd: true, to_be_acquired_area: true },
       })
       if (firstSched) {
         schedId = firstSched.schedule_id
         plotId = firstSched.plot_id || BigInt(firstSched.schedule_id)
+        if (firstSched.mouza_lgd) schedMouzaLgd = firstSched.mouza_lgd
+        totalArea = Number(firstSched.to_be_acquired_area || 0)
       } else {
         throw new Error('No plot schedule exists for this proposal to attach share')
+      }
+    }
+
+    // Area validation if share_acres is specified
+    const requestedAcres = Number(data.share_acres) || 0
+    if (requestedAcres > 0 && plotId) {
+      const khatianPlots = await db.khatian_plot.findMany({
+        where: { plot_id: plotId },
+        select: { plot_share_acres: true },
+      })
+      const allocatedArea = khatianPlots.reduce((sum, kp) => sum + Number(kp.plot_share_acres || 0), 0)
+      const remaining = totalArea - allocatedArea
+      if (requestedAcres > remaining + 0.0001) {
+        throw new Error(
+          `Area exceeds remaining: requested ${requestedAcres.toFixed(4)} Ac, remaining ${remaining.toFixed(4)} Ac (total ${totalArea.toFixed(4)} Ac, allocated ${allocatedArea.toFixed(4)} Ac)`
+        )
       }
     }
 
@@ -441,6 +660,46 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
       }
     }
 
+    let khatianId: string | null = null
+    if (data.khatian_no?.trim()) {
+      const cleanKhatianNo = data.khatian_no.trim()
+      const mouzaLgd = schedMouzaLgd || BigInt(1)
+      const khatianType = getPlotTypeCode(data.khatian_type) || '1'
+      khatianId = generateKhatianId({
+        mouzaLgd,
+        khatianType,
+        khatianNo: cleanKhatianNo,
+      })
+
+      // Upsert master.khatian record
+      await db.khatian.upsert({
+        where: { khatian_id: khatianId },
+        update: { khatian_no: cleanKhatianNo },
+        create: {
+          khatian_id: khatianId,
+          khatian_no: cleanKhatianNo,
+          mouza_lgd: mouzaLgd,
+          khatian_type: khatianType,
+          total_area: 0,
+          entry_by: data.actor,
+        },
+      })
+
+      // Upsert khatian_plot mapping with share area
+      if (plotId && requestedAcres > 0) {
+        await db.khatian_plot.upsert({
+          where: { khatian_id_plot_id: { khatian_id: khatianId, plot_id: plotId } },
+          update: { plot_share_acres: { increment: requestedAcres }, updt_by: data.actor, updt_ts: BigInt(Math.floor(Date.now() / 1000)) },
+          create: {
+            khatian_id: khatianId,
+            plot_id: plotId,
+            plot_share_acres: requestedAcres,
+            entry_by: data.actor,
+          },
+        })
+      }
+    }
+
     return db.share_register.create({
       data: {
         share_reg_id: `SRG-${randomUUID().slice(0, 8).toUpperCase()}`,
@@ -448,11 +707,12 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
         schedule_id: schedId,
         acq_mode_id: proposal.acq_mode_id,
         plot_id: plotId,
+        khatian_id: khatianId,
         owner_id: ownerId,
         owner_type: data.owner_type || 'CITIZEN',
         dept_code: data.dept_code || null,
-        dept_name: data.owner_type === 'GOVT_DEPARTMENT' ? data.owner_name : null,
-        share_status: data.owner_type === 'GOVT_DEPARTMENT' ? 'AUTO_CLAIMED' : 'UNCLAIMED',
+        dept_name: ['GOVT_DEPARTMENT', 'FOREST_DEPARTMENT'].includes(data.owner_type || '') ? data.owner_name : null,
+        share_status: ['GOVT_DEPARTMENT', 'FOREST_DEPARTMENT'].includes(data.owner_type || '') ? 'AUTO_CLAIMED' : 'UNCLAIMED',
         entry_by: data.actor,
       },
     })

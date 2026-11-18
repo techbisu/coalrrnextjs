@@ -89,9 +89,13 @@ export const Step1BaseSchema = z.object({
   ifsc_code: z.preprocess((v) => (v === '' ? null : v), z.string().max(11).optional().nullable()),
   branch_name: z.preprocess((v) => (v === '' ? null : v), z.string().max(150).optional().nullable()),
   account_type: z.enum(['SAVINGS', 'CURRENT']).default('SAVINGS').optional().nullable(),
-  verification_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
-  pan_card_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
-})
+    verification_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+    pan_card_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+    bpl_cert_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+    disability_cert_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+    passbook_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+    caste_cert_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+  })
 
 export const Step1Schema = Step1BaseSchema.superRefine((data, ctx) => {
   if (data.category === 'OTHER' && !data.category_description?.trim()) {
@@ -258,6 +262,7 @@ export const Step4Schema = z
     land_elsewhere: z.boolean().default(false),
     land_elsewhere_details: z.string().max(500).optional().nullable(),
     dependency_years: z.number().int().min(0).max(50).optional().nullable(),
+    residence_proof_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
     socioeconomic: z.record(z.string(), z.unknown()).default({}),
   })
 

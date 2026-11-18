@@ -97,6 +97,7 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
       ],
     },
   },
+  [MODULE_CODES.COMPENSATION_PAYROLL_DP]: {},
   [MODULE_CODES.FORM_I_CLAIM]: {},
   [MODULE_CODES.PROJECT]: {},
   [MODULE_CODES.PAF_CENSUS]: {

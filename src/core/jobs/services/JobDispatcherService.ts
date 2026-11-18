@@ -56,6 +56,17 @@ const globalForQueue = globalThis as unknown as {
   _bullmqSafetyNetSeeded: boolean | undefined
 }
 
+export const SYSTEM_SCOPED_JOBS = new Set([
+  'expireCaptchas',
+  'pollOutbox',
+  'form3WindowExpirySweep',
+  'checklistDeadlineSweep',
+  'compensationWindowSweep',
+  'monthlyAnnuitySweep',
+  'employmentPublicationSweep',
+  'workflowRepair',
+])
+
 export class JobDispatcherService {
   private static readonly TENANT_CONTEXT_KEY = '__tenant_context'
   private static readonly EXECUTION_SCOPE_KEY = '__execution_scope'
@@ -94,7 +105,11 @@ export class JobDispatcherService {
           }
         : undefined
     )
-    const executionScope = options?.executionScope ?? (inheritedTenantContext ? 'tenant' : undefined)
+    const executionScope = options?.executionScope ?? (
+      inheritedTenantContext
+        ? 'tenant'
+        : (SYSTEM_SCOPED_JOBS.has(jobName) || jobName === 'auditLog' ? 'system' : undefined)
+    )
     if (!executionScope) {
       throw new Error(`Job '${jobName}' requires explicit tenant or system execution scope`)
     }

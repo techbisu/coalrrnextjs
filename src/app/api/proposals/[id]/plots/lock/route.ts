@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { lockPlotScheduleUseCase } from '@/infrastructure/di/Container'
+import { z } from 'zod'
+
+const LockPlotScheduleSchema = z.object({}).optional()
 
 /**
  * POST /api/proposals/[id]/plots/lock
@@ -20,6 +23,13 @@ export async function POST(
   if (!auth.success) return auth.response
 
   const { id: proposalId } = await params
+
+  // Body-safeParse (empty body expected)
+  const body = await _req.json().catch(() => ({}))
+  const parsed = LockPlotScheduleSchema.safeParse(body)
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+  }
 
   try {
     const result = await lockPlotScheduleUseCase.execute({ proposalId })

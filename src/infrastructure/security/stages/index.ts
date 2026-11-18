@@ -5,4 +5,11 @@
  */
 export { SecurityHeadersStage, isDocumentViewerRoute, isDocumentRoute, isBlobViewerRoute } from './SecurityHeadersStage'
 export { HostValidationStage } from './HostValidationStage'
-export { CsrfValidationStage } from './CsrfValidationStage'
+export {
+  CsrfValidationStage,
+  isDevLoopback,
+  isSameOrigin,
+  isValidOrigin,
+  DEV_LOOPBACK_ORIGIN_REGEX,
+  getAllowedOrigins,
+} from './CsrfValidationStage'

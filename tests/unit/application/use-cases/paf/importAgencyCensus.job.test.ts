@@ -7,6 +7,12 @@ import {
 import { Ok, Fail } from '@/core/result/Result'
 import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
 
+vi.mock('@/infrastructure/di/modules/transaction.di', () => ({
+  transactionManager: {
+    runInTransaction: vi.fn(async (fn: any) => fn()),
+  },
+}))
+
 const VALID_PROPOSAL_ID = '123e4567-e89b-42d3-a456-426614174000'
 const VALID_HEAD_PAN = 'ABCPE1234F'
 const VALID_HEAD_PAN_2 = 'XYZPE5678G'
@@ -19,6 +25,7 @@ describe('importAgencyCensus.job', () => {
   let mockWfService: any
   let mockDownloadFileUseCase: any
   let mockDb: any
+  let mockTxManager: any
   let deps: ImportAgencyCensusDeps
 
   beforeEach(() => {
@@ -59,6 +66,10 @@ describe('importAgencyCensus.job', () => {
       },
     }
 
+    mockTxManager = {
+      runInTransaction: vi.fn(async (fn: any) => fn()),
+    }
+
     deps = {
       pafRepo: mockRepo,
       mergeCensusUseCase: mockMergeUseCase,
@@ -66,6 +77,7 @@ describe('importAgencyCensus.job', () => {
       pafWorkflowService: mockWfService,
       downloadFileUseCase: mockDownloadFileUseCase,
       db: mockDb,
+      transactionManager: mockTxManager,
     }
   })
 

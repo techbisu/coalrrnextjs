@@ -238,7 +238,7 @@ function typeOk(pf: PField, dc: DCol): { ok: boolean; epoch?: boolean } {
   return { ok: false }
 }
 
-type Finding = { key: string; kind: string; detail: string; epoch?: boolean; rows?: number | null; code_refs?: { src: number; files: string[]; raw_sql: number }; severity?: string }
+type Finding = { key: string; kind: string; detail: string; epoch?: boolean; rows?: number | null; code_refs?: ObjRefs; severity?: string }
 
 const SCALARS = new Set(['String', 'Int', 'BigInt', 'Float', 'Decimal', 'Boolean', 'DateTime', 'Json', 'Bytes'])
 

@@ -3,39 +3,63 @@ import { AddPlotsSchema } from '@/shared/schemas/plot-schedule.schema';
 import { addPlotsToProposalUseCase, acqProposalRepository } from '@/infrastructure/di/Container';
 import { generatePlotNo } from '@/shared/utils/plot.utils';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { withRequestContext } from '@/app/api/_server';
+import { runWithRequestContext } from '@/core/context/RequestContext';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  return withRequestContext(request, async () => {
-    const auth = await authorizeApi(['proposal.view', 'paf.view']);
-    if (!auth.success) return auth.response;
+  const auth = await authorizeApi(['proposal.view', 'paf.view']);
+  if (!auth.success) return auth.response;
+  const user = auth.user;
+  const tenantId = user?.tenant_id || 'DEFAULT_TENANT';
+  const userId = String(user?.id || 'system');
 
-    try {
-      const { id: proposalId } = await params;
-      const plotsData = await acqProposalRepository.getPlotsSummary(proposalId);
+  return runWithRequestContext(
+    {
+      tenantId,
+      userId,
+      accessMode: 'user',
+    },
+    async () => {
+      try {
+        const { id: proposalId } = await params;
+        const plotsData = await acqProposalRepository.getPlotsSummary(proposalId);
 
-      return NextResponse.json({
-        success: true,
-        data: plotsData,
-      });
-    } catch (error: any) {
-      console.error('Error fetching proposal plots:', error);
-      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+        return NextResponse.json({
+          success: true,
+          data: plotsData,
+        });
+      } catch (error: any) {
+        console.error('Error fetching proposal plots:', error);
+        return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+      }
     }
-  });
+  );
 }
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  return withRequestContext(request, async () => {
-    const auth = await authorizeApi('proposal.addplot');
-    if (!auth.success) return auth.response;
-    const userId = auth.user?.id || auth.user?.email || auth.user?.name || 'system';
+  const auth = await authorizeApi('proposal.addplot');
+  if (!auth.success) return auth.response;
+  const user = auth.user;
+  const tenantId = user?.tenant_id || 'DEFAULT_TENANT';
+  const userId = String(user?.id || user?.email || user?.name || 'system');
+  const tenantContext = {
+    tenant_id: tenantId,
+    user_id: userId,
+    access_mode: 'user' as const,
+  };
+
+  return runWithRequestContext(
+    {
+      tenantId,
+      userId,
+      accessMode: 'user',
+    },
+    async () => {
 
     try {
       const paramsData = await params;
@@ -132,7 +156,9 @@ export async function POST(
         plots: plotDTOs,
         landTypes: landTypeDTOs,
         mouzaLgd,
-        userId: userId
+        userId: userId,
+        tenantId,
+        tenantContext,
       });
 
       if (result.isFailure) {

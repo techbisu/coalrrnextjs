@@ -134,6 +134,10 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
       occupation: step1.occupation ?? null,
       socioeconomic: {
         ...(step1.pan_card_file_id ? { pan_card_file_id: step1.pan_card_file_id } : {}),
+        ...(step1.caste_cert_file_id ? { caste_cert_file_id: step1.caste_cert_file_id } : {}),
+        ...(step1.bpl_cert_file_id ? { bpl_cert_file_id: step1.bpl_cert_file_id } : {}),
+        ...(step1.disability_cert_file_id ? { disability_cert_file_id: step1.disability_cert_file_id } : {}),
+        ...(step1.passbook_file_id ? { passbook_file_id: step1.passbook_file_id } : {}),
         ...(step1.bank_name || step1.account_number || step1.ifsc_code ? {
           bank_details: {
             bank_name: step1.bank_name || null,
@@ -142,6 +146,7 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
             branch_name: step1.branch_name || null,
             account_type: step1.account_type || 'SAVINGS',
             verification_file_id: step1.verification_file_id || null,
+            passbook_file_id: step1.passbook_file_id || null,
           },
         } : {}),
       },

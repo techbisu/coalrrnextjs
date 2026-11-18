@@ -63,7 +63,7 @@ const globalForFinanceDI = globalThis as unknown as {
 export const ledgerEntryRepository = globalForFinanceDI.ledgerEntryRepository ?? new PrismaLedgerEntryRepository()
 export const rnrPayrollRepository = globalForFinanceDI.rnrPayrollRepository ?? new PrismaRnrPayrollRepository()
 export const payrollsRepository = globalForFinanceDI.payrollsRepository ?? new PrismaPayrollsRepository()
-export const colonyPlotRepository = globalForFinanceDI.colonyPlotRepository ?? new PrismaColonyPlotRepository(db)
+export const colonyPlotRepository = globalForFinanceDI.colonyPlotRepository ?? new PrismaColonyPlotRepository()
 
 export const listLedgerEntriesUseCase = globalForFinanceDI.listLedgerEntriesUseCase ?? new ListLedgerEntriesUseCase(ledgerEntryRepository)
 export const appendLedgerEntryUseCase = globalForFinanceDI.appendLedgerEntryUseCase ?? new AppendLedgerEntryUseCase(ledgerEntryRepository)

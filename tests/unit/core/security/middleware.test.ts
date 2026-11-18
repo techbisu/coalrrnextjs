@@ -19,6 +19,10 @@ function createRequest(
     reqHeaders.set('host', reqUrl.host || 'localhost:3000')
   }
 
+  if (!reqHeaders.has('origin') && options?.method && options.method !== 'GET' && options.method !== 'HEAD') {
+    reqHeaders.set('origin', reqUrl.origin)
+  }
+
   const req = new NextRequest(reqUrl, {
     method: options?.method || 'GET',
     headers: reqHeaders,
@@ -153,6 +157,30 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
       expect(res.status).toBe(400)
       const text = await res.text()
       expect(text).toContain('Invalid Host header')
+    })
+
+    it('accepts ngrok hostnames when ALLOW_NGROK is true', () => {
+      const origNgrok = process.env.ALLOW_NGROK
+      try {
+        process.env.ALLOW_NGROK = 'true'
+        const req = createRequest('https://subdomain.ngrok-free.app/api/health', {
+          headers: { host: 'subdomain.ngrok-free.app' },
+        })
+        const res = middleware(req)
+        expect(res.status).toBe(200)
+
+        const req2 = createRequest('https://another.ngrok.io:443/api/health', {
+          headers: { host: 'another.ngrok.io:443' },
+        })
+        const res2 = middleware(req2)
+        expect(res2.status).toBe(200)
+      } finally {
+        if (origNgrok === undefined) {
+          delete process.env.ALLOW_NGROK
+        } else {
+          process.env.ALLOW_NGROK = origNgrok
+        }
+      }
     })
   })
 

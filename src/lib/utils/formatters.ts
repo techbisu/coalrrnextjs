@@ -110,6 +110,19 @@ export function maskPan(panLast4?: string | null, fullPan?: string | null): stri
 }
 
 /**
+ * Masked Aadhaar display for UI and document rendering (DEC-3, PII Protection):
+ * maskAadhaar('123456789012') → "•••• •••• 9012".
+ */
+export function maskAadhaar(rawAadhaar?: string | null): string {
+  if (!rawAadhaar || !rawAadhaar.trim()) return '—'
+  const clean = rawAadhaar.trim().replace(/\s+/g, '')
+  if (clean.length >= 4) {
+    return `•••• •••• ${clean.slice(-4)}`
+  }
+  return clean
+}
+
+/**
  * Masked Phone Number display for safe rendering and Audit Logs (DEC-3, PII Protection):
  * maskPhoneNumber('9876543210') -> "+91 ******3210"
  * maskPhoneNumber('+919876543210') -> "+91 ******3210"

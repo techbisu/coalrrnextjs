@@ -11,6 +11,7 @@ export const MODULE_CODES = {
   LAND_SCHEDULE_RFCTLARR: 'LAND_SCHEDULE_RFCTLARR',
   LAND_SCHEDULE_DP: 'LAND_SCHEDULE_DP',
   COMPENSATION_PAYROLL: 'COMPENSATION_PAYROLL',
+  COMPENSATION_PAYROLL_DP: 'COMPENSATION_PAYROLL_DP',
   EMPLOYMENT_APP: 'EMPLOYMENT_APP',
   FORM_I_CLAIM: 'FORM_I_CLAIM',
   PROJECT: 'PROJECT',
@@ -166,6 +167,9 @@ export function normalizeModuleCode(rawCode?: string | null): CanonicalModuleCod
   }
 
   // Compensation Payroll aliases
+  if (upper === 'COMPENSATION_PAYROLL_DP' || upper === 'PAYROLL_DP') {
+    return 'COMPENSATION_PAYROLL_DP'
+  }
   if (upper === 'COMPENSATION_PAYROLL' || upper === 'PAYROLL') {
     return 'COMPENSATION_PAYROLL'
   }
@@ -248,6 +252,7 @@ export const WORKFLOW_CODES = {
   LAND_SCHEDULE_DP: 'LAND_SCHEDULE_DP',
   LAND_SCHEDULE_RFCTLARR: 'LAND_SCHEDULE_RFCTLARR',
   COMPENSATION_PAYROLL: 'COMPENSATION_PAYROLL',
+  COMPENSATION_PAYROLL_DP: 'COMPENSATION_PAYROLL_DP',
   PAF_CENSUS: 'PAF_CENSUS',
   POSSESSION: 'POSSESSION',
   RNR_PAYROLL: 'RNR_PAYROLL',
@@ -301,6 +306,18 @@ export function resolveWorkflowCode(moduleCode: string, acqModeIdOrCode?: string
   if (acqModeIdOrCode == null || acqModeIdOrCode === '') return canonicalModule
 
   const sanitized = String(acqModeIdOrCode).toUpperCase().trim().replace(/[^A-Z0-9]/g, '_')
+
+  if (canonicalModule === 'COMPENSATION_PAYROLL') {
+    if (
+      sanitized === String(ACQ_MODE_ID.DIRECT_PURCHASE) ||
+      sanitized === 'DP' ||
+      sanitized === 'DIRECT_PURCHASE' ||
+      sanitized === 'COMPENSATION_PAYROLL_DP'
+    ) {
+      return WORKFLOW_CODES.COMPENSATION_PAYROLL_DP
+    }
+    return WORKFLOW_CODES.COMPENSATION_PAYROLL
+  }
 
   if (canonicalModule !== 'LAND_SCHEDULE') {
     return `${canonicalModule}_${sanitized}`

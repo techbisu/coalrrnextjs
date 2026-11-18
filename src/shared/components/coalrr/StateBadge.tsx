@@ -14,11 +14,18 @@ export interface StateMeta {
 
 export const DEFAULT_STATE_META: Record<string, StateMeta> = {
   Drafting:             { label: 'Drafting',             color: 'bg-muted text-foreground border-border dark:bg-muted dark:text-foreground', icon: 'FileEdit' },
+  ApcVetting:           { label: 'APC Vetting',          color: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700', icon: 'ShieldCheck', description: 'Area Purchase Committee Vetting' },
+  SanctionApproved:     { label: 'Sanction Approved',    color: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700', icon: 'Award', description: 'General Manager Sanction Approved' },
+  PaymentReady:         { label: 'Payment Ready',        color: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700', icon: 'CheckCircle2', description: 'Payment Ready / Disbursal Authorized' },
+  Rejected:             { label: 'Rejected',             color: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700', icon: 'AlertTriangle', description: 'Compensation Payroll Rejected' },
   UnitSubmitted:        { label: 'Unit Submitted',       color: 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground',         icon: 'Send' },
   AreaVetting:          { label: 'Area Vetting',         color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground', icon: 'ShieldCheck' },
+  HqVetting:            { label: 'HQ Vetting',           color: 'bg-info-soft text-info-soft-foreground border-info', icon: 'GitBranch' },
   HqParallelVetting:    { label: 'HQ Parallel Vetting',  color: 'bg-info-soft text-info-soft-foreground border-info', icon: 'GitBranch' },
   DirectorConsent:      { label: 'Director Consent',     color: 'bg-info-soft text-info-soft-foreground border-info', icon: 'UserCheck' },
+  CmdSanction:          { label: 'CMD Sanction',         color: 'bg-success-soft text-success-soft-foreground border-success',     icon: 'Award' },
   CmdApproved:          { label: 'CMD Approved',         color: 'bg-success-soft text-success-soft-foreground border-success',     icon: 'Award' },
+  AwardPublished:       { label: 'Award Published',      color: 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-900/40 dark:text-teal-300 dark:border-teal-700', icon: 'CheckCircle2' },
   Published:            { label: 'Published',            color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground', icon: 'CheckCircle2' },
   BoardEscalation:      { label: 'Board Escalation',     color: 'bg-destructive-soft text-destructive-soft-foreground border-destructive dark:bg-destructive-soft dark:text-destructive-soft-foreground',     icon: 'AlertTriangle' },
   // DP / RFCTLARR process phases (workflow current_phase codes surfaced on the

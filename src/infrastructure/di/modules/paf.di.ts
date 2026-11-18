@@ -27,6 +27,7 @@ import { OnClaimPaymentEligibleHandler } from '@/modules/paf/handlers/OnClaimPay
 import { claimRepository } from '@/infrastructure/di/modules/land.di'
 import { PafFamilyFactAdapter } from '@/core/flags/adapters/PafFamilyFactAdapter'
 import { PanVerificationAdapterStub } from '@/modules/paf/interfaces/IPanVerificationAdapter'
+import { transactionManager } from './transaction.di'
 
 // ============================================================
 // Singleton pattern (prevent multiple instances in Next.js hot reload)
@@ -61,7 +62,7 @@ const cachedPafRepo = globalForPafDI.pafFamilyRepository ?? globalForPafDI.pafRe
 export const pafFamilyRepository =
   cachedPafRepo && typeof (cachedPafRepo as any).findByCitizen === 'function'
     ? cachedPafRepo
-    : new PrismaPafFamilyRepository()
+    : new PrismaPafFamilyRepository(transactionManager)
 
 export const pafRepository = pafFamilyRepository
 

@@ -9,6 +9,8 @@ import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes
 import { SIGNATURE_SEQUENCE_POLICY } from '@/core/config/workflow-mapping.config'
 import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
 import { getTenantTransactionContext } from '@/core/context/RequestContext'
+import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
+import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 
 export interface SignDocumentRequest {
   instanceId: string
@@ -16,6 +18,8 @@ export interface SignDocumentRequest {
   signatureText: string
   moduleCode?: string
   entityType?: string
+  tenantId?: string | null
+  tenantContext?: TenantTransactionContext
   user: {
     id: string | number
     name?: string
@@ -23,6 +27,7 @@ export interface SignDocumentRequest {
     designation?: string
     roles?: string[]
     permissions?: string[]
+    tenant_id?: string | null
   }
 }
 
@@ -39,7 +44,8 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
     private readonly instanceRepository: IDocumentInstanceRepository,
     private readonly sigRequirementResolver: DocumentSignatureRequirementResolver,
     private readonly resolverRegistry: ResolverRegistry,
-    private readonly jobDispatcher: JobDispatcherService
+    private readonly jobDispatcher: JobDispatcherService,
+    private readonly claimRepository?: IClaimRepository
   ) {}
 
   async execute(request: SignDocumentRequest): Promise<Result<SignDocumentResponse>> {
@@ -168,10 +174,80 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
         status: 'QUEUED',
       } as any)
 
+      // Advance claim state when Form-II or Form-III is signed
+      if (this.claimRepository && instance.application_id) {
+        const rawIds = String(instance.application_id)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+
+        const isFormII = instance.template_code === 'FORM_II' || instance.template_code === 'CLAIM_FORM_II'
+        const isFormIII = instance.template_code === 'FORM_III' || instance.template_code === 'CLAIM_FORM_III'
+
+        if (isFormII) {
+          const isFullySigned = sigReq.allRules
+            .filter((r) => r.is_required)
+            .every((r) =>
+              updatedSigs.some(
+                (s: any) =>
+                  s.sig_permission === r.sig_permission ||
+                  s.role === r.sig_permission ||
+                  (s.sig_permission && r.sig_permission && s.sig_permission.split('.').pop() === r.sig_permission.split('.').pop())
+              )
+            )
+
+          if (isFullySigned) {
+            for (const id of rawIds) {
+              try {
+                await this.claimRepository.updateClaimState(id, {
+                  state: 'FormIISigned',
+                  updt_ts: new Date(),
+                  updt_by: user.id ? String(user.id) : 'system',
+                })
+              } catch (claimErr) {
+                console.warn(`[SignDocumentUseCase] Failed to advance claim ${id} to FormIISigned:`, claimErr)
+              }
+            }
+          }
+        } else if (isFormIII) {
+          const isFullySigned = sigReq.allRules
+            .filter((r) => r.is_required)
+            .every((r) =>
+              updatedSigs.some(
+                (s: any) =>
+                  s.sig_permission === r.sig_permission ||
+                  s.role === r.sig_permission ||
+                  (s.sig_permission && r.sig_permission && s.sig_permission.split('.').pop() === r.sig_permission.split('.').pop())
+              )
+            )
+
+          if (isFullySigned) {
+            for (const id of rawIds) {
+              try {
+                await this.claimRepository.updateClaimState(id, {
+                  updt_ts: new Date(),
+                  updt_by: user.id ? String(user.id) : 'system',
+                })
+              } catch (claimErr) {
+                console.warn(`[SignDocumentUseCase] Failed to update claim ${id} on Form-III sign:`, claimErr)
+              }
+            }
+          }
+        }
+      }
+
       // 5. Dispatch background generation job & complete signature task
       try {
-        const tenantContext = getTenantTransactionContext()
-        if (!tenantContext) throw new Error('Tenant context is required for document generation')
+        const activeTenantContext = getTenantTransactionContext()
+        const tenantContext: TenantTransactionContext = request.tenantContext || (
+          activeTenantContext?.tenant_id
+            ? activeTenantContext
+            : {
+                tenant_id: request.tenantId ?? request.user?.tenant_id ?? (request.user as any)?.scope?.tenant_id ?? 'DEFAULT_TENANT',
+                user_id: String(user.id || activeTenantContext?.user_id || 'system'),
+                access_mode: 'worker',
+              }
+        )
         await this.jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
           ...tenantContext,
           access_mode: 'worker',

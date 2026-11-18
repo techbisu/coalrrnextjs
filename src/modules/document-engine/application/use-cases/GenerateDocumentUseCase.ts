@@ -8,9 +8,14 @@ import { IPdfConversionAdapter, LibreOfficeConversionAdapter, WatermarkQrBakingS
 import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
 import { EventBus } from '@/core/notifications/EventBus'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { getTenantTransactionContext, runWithRequestContext } from '@/core/context/RequestContext'
+import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
 
 export interface GenerateDocumentDTO {
   instanceId: string
+  tenantId?: string | null
+  tenantContext?: TenantTransactionContext
+  userId?: string
 }
 
 export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, any> {
@@ -28,7 +33,37 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
   async execute(request: GenerateDocumentDTO): Promise<Result<any>> {
     try {
       const { instanceId } = request
-      
+      const activeTenantContext = getTenantTransactionContext()
+      const tenantContext: TenantTransactionContext = request.tenantContext || (
+        activeTenantContext?.tenant_id
+          ? activeTenantContext
+          : {
+              tenant_id: request.tenantId ?? (request as any)?.tenant_id ?? 'DEFAULT_TENANT',
+              user_id: String(request.userId || activeTenantContext?.user_id || 'system'),
+              access_mode: 'worker',
+            }
+      )
+
+      if (!activeTenantContext?.tenant_id) {
+        return runWithRequestContext(
+          {
+            tenantId: tenantContext.tenant_id,
+            userId: tenantContext.user_id,
+            accessMode: tenantContext.access_mode ?? 'worker',
+          },
+          () => this.executeInternal(instanceId)
+        )
+      }
+
+      return this.executeInternal(instanceId)
+    } catch (error: any) {
+      console.error('Document Generation Failed:', error)
+      return Fail(error.message)
+    }
+  }
+
+  private async executeInternal(instanceId: string): Promise<Result<any>> {
+    try {
       const instance = await this.instanceRepository.findById(instanceId)
       if (!instance) return Fail("Instance not found")
       

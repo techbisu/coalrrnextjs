@@ -13,9 +13,7 @@ export async function GET(
   if (!auth.success) {
     return auth.response;
   }
-  if (!auth.user.tenant_id) {
-    return NextResponse.json({ error: 'Tenant context is required' }, { status: 403 });
-  }
+  const tenantId = auth.user.tenant_id || (auth.user as any)?.scope?.tenant_id || 'DEFAULT_TENANT';
 
   const { instanceId } = await params;
   if (!instanceId) {
@@ -36,7 +34,7 @@ export async function GET(
 
       if (claim.claimed) {
         await jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
-          tenant_id: auth.user.tenant_id,
+          tenant_id: tenantId,
           user_id: String(auth.user.id),
           access_mode: 'worker',
         });
@@ -94,7 +92,7 @@ export async function GET(
 
       if (claim.claimed) {
         await jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
-          tenant_id: auth.user.tenant_id,
+          tenant_id: tenantId,
           user_id: String(auth.user.id),
           access_mode: 'worker',
         });
@@ -124,7 +122,7 @@ export async function GET(
       // PDF file record missing: trigger regeneration via repository
       await documentInstanceRepository.setPdfStatus(instanceId, 'GENERATING');
       await jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
-          tenant_id: auth.user.tenant_id,
+          tenant_id: tenantId,
           user_id: String(auth.user.id),
           access_mode: 'worker',
         });

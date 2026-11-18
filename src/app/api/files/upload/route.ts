@@ -21,6 +21,20 @@ export async function POST(request: Request) {
     const entity_type = formData.get('entity_type') as string | null;
     const entity_id = formData.get('entity_id') as string | null;
     const module = formData.get('module') as string | null;
+    const rawTags = formData.get('tags') as string | null;
+    const tag = formData.get('tag') as string | null;
+    const tagsList: string[] = [];
+    if (rawTags) {
+      try {
+        const parsed = JSON.parse(rawTags);
+        if (Array.isArray(parsed)) tagsList.push(...parsed);
+      } catch {
+        tagsList.push(rawTags);
+      }
+    }
+    if (tag && !tagsList.includes(tag)) tagsList.push(tag);
+    if (module && !tagsList.includes(module)) tagsList.push(module);
+    if (tagsList.length === 0) tagsList.push('documents');
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
@@ -50,7 +64,7 @@ export async function POST(request: Request) {
       entityType: entity_type || undefined,
       entityId: entity_id || undefined,
       module: module || 'documents',
-      tags: module ? [module] : ['documents'],
+      tags: tagsList,
     });
 
     if (result.isFailure) {

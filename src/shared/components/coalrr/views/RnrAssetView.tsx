@@ -5,16 +5,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   SectionCard,
   StateBadge,
-  ApprovalPanel,
   DataTable,
-  ProcessActionCenter,
   UnifiedWorkflowTimeline,
   ManualMilestonePanel,
   DownloadDossierButton,
 } from '@/shared/components/coalrr'
-import type { Milestone } from '@/shared/components/coalrr'
-import type { Column, AvailableTransition, ReviewTaskView, StageStep, StateMeta } from '@/shared/components/coalrr'
-import { GenericWorkflowActionCenter, UnifiedRoutingActionDialog } from '@/shared/components/coalrr/workflow'
+import type { Milestone, Column } from '@/shared/components/coalrr'
+import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { formatINR, formatNumber, maskPan } from '@/lib/utils/formatters'
 import { routes } from '@/lib/url/UrlService'
@@ -35,103 +32,6 @@ import {
   Building, ArrowRight, Eye, Sparkles, Award, Globe, Newspaper,
   CheckSquare, HelpCircle, FileCheck, Layers
 } from 'lucide-react'
-
-// ─── 7-Stage Enterprise Spine (M37) ──────────────────────────────────────────
-export const RNR_ORDERED_STAGES = [
-  'Drafting',
-  'UnitSubmitted',
-  'AreaVetting',
-  'HqVetting',
-  'DirectorConsent',
-  'CmdSanction',
-  'RnRAwardApproved',
-] as const
-
-export const RNR_STATE_META: Record<string, StateMeta> = {
-  Drafting: {
-    label: 'Drafting',
-    color: 'bg-muted text-foreground border-border dark:bg-muted dark:text-foreground',
-    icon: 'FileEdit',
-    description: 'Unit office assembling R&R asset entitlement lines',
-  },
-  UnitSubmitted: {
-    label: 'Unit Submitted',
-    color: 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground',
-    icon: 'Send',
-    description: 'Submitted by Unit Office for Area Vetting',
-  },
-  AreaVetting: {
-    label: 'Area Vetting',
-    color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground',
-    icon: 'ShieldCheck',
-    description: 'Area committee line-by-line statutory verification',
-  },
-  HqVetting: {
-    label: 'HQ Vetting',
-    color: 'bg-info-soft text-info-soft-foreground border-info',
-    icon: 'GitBranch',
-    description: 'HQ General Management committee vetting in progress',
-  },
-  DirectorConsent: {
-    label: 'Director Consent',
-    color: 'bg-info-soft text-info-soft-foreground border-info',
-    icon: 'UserCheck',
-    description: 'Director technical & financial concurrence granted',
-  },
-  CmdSanction: {
-    label: 'CMD Sanction',
-    color: 'bg-success-soft text-success-soft-foreground border-success',
-    icon: 'Award',
-    description: 'CMD statutory award sanction pending/completed',
-  },
-  RnRAwardApproved: {
-    label: 'R&R Award Approved',
-    color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground',
-    icon: 'CheckCircle2',
-    description: 'Statutory R&R award sanctioned and convergence ready',
-  },
-  Rejected: {
-    label: 'Rejected',
-    color: 'bg-destructive-soft text-destructive-soft-foreground border-destructive dark:bg-destructive-soft dark:text-destructive-soft-foreground',
-    icon: 'AlertTriangle',
-    description: 'Proposal rejected by competent authority',
-  },
-}
-
-function getTransitionsForState(state: string): AvailableTransition[] {
-  // Canonical matrix mirrors rnrConfig.transitions (SSoT): a "return" moves
-  // BACK to the prior stage — no standalone Returned/Published/Cancelled
-  // states exist in the RNR_PAYROLL machine (M37 remapped them away).
-  const map: Record<string, AvailableTransition[]> = {
-    Drafting: [
-      { name: 'UnitSubmitted', label: 'Submit to Area Office', role: 'unit_office' },
-    ],
-    UnitSubmitted: [
-      { name: 'AreaVetting', label: 'Commence Area Vetting', role: 'area_office' },
-      { name: 'Drafting', label: 'Return to Draft', role: 'area_office' },
-    ],
-    AreaVetting: [
-      { name: 'HqVetting', label: 'Forward to HQ Vetting', role: 'area_office' },
-      { name: 'UnitSubmitted', label: 'Return to Unit Office', role: 'area_office' },
-    ],
-    HqVetting: [
-      { name: 'DirectorConsent', label: 'Recommend for Director Consent', role: 'gm_finance' },
-      { name: 'AreaVetting', label: 'Return to Area Office', role: 'gm_finance' },
-    ],
-    DirectorConsent: [
-      { name: 'CmdSanction', label: 'Submit for CMD Sanction', role: 'gm_land' },
-      { name: 'HqVetting', label: 'Return to HQ Vetting', role: 'gm_land' },
-    ],
-    CmdSanction: [
-      { name: 'RnRAwardApproved', label: 'Sanction R&R Award', role: 'gm_land' },
-      { name: 'DirectorConsent', label: 'Return to Director', role: 'gm_land' },
-      { name: 'Rejected', label: 'Reject Award', role: 'gm_land' },
-    ],
-    RnRAwardApproved: [],
-    Rejected: [],
-  }
-  return map[state] ?? []
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -262,9 +162,6 @@ export function RnrAssetView() {
   const [activeTab, setActiveTab] = React.useState<string>('payee-schedule')
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false)
   const [selectedProposalId, setSelectedProposalId] = React.useState('')
-  const [actorRole, setActorRole] = React.useState('unit_office')
-  const [isRoutingDialogOpen, setIsRoutingDialogOpen] = React.useState(false)
-  const [routingAction, setRoutingAction] = React.useState<'FORWARD' | 'RETURN'>('FORWARD')
 
   // Modals state
   const [selectedSnapshot, setSelectedSnapshot] = React.useState<any | null>(null)
@@ -333,26 +230,6 @@ export function RnrAssetView() {
     onError: (e: Error) => toast.error('Creation failed', { description: e.message }),
   })
 
-  const transitionMutation = useMutation({
-    mutationFn: async ({ id, transition }: { id: string; transition: string }) => {
-      const r = await fetch(`/api/rnr-payrolls/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ state: transition, reason: `Action by role ${actorRole}` }),
-      })
-      if (!r.ok) {
-        const d = await r.json().catch(() => ({}))
-        throw new Error(d.error ?? 'Transition failed')
-      }
-      return r.json()
-    },
-    onSuccess: (updated: RnrPayroll) => {
-      toast.success(`Transitioned to ${RNR_STATE_META[updated.state]?.label || updated.state}`)
-      qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
-      qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
-    },
-    onError: (e: Error) => toast.error('Transition blocked', { description: e.message }),
-  })
 
   const generateVulnMutation = useMutation({
     mutationFn: async ({ payrollId, pafId }: { payrollId: string; pafId: string }) => {
@@ -443,56 +320,6 @@ export function RnrAssetView() {
     return payroll.lines?.reduce((sum, l) => sum + Number(l.amount || l.valuation_amount || 0), 0) ?? 0
   }, [payroll])
 
-  const transitions = React.useMemo(
-    () => (payroll ? getTransitionsForState(payroll.state) : []),
-    [payroll]
-  )
-
-  const reviewTasks: ReviewTaskView[] = React.useMemo(
-    () =>
-      payroll?.reviewTasks?.map((t: any) => ({
-        role: t.role,
-        status: t.status as 'pending' | 'approved' | 'rejected',
-        decidedBy: t.decided_by ?? undefined,
-        decidedAt: t.decided_at ?? undefined,
-        comment: t.comment ?? undefined,
-      })) ?? [],
-    [payroll?.reviewTasks]
-  )
-
-  const timelineStages: StageStep[] = React.useMemo(() => {
-    const currentState = payroll?.state ?? 'Drafting'
-    const currentOrder = RNR_ORDERED_STAGES.indexOf(currentState as any)
-    const isApprovedOrPublished = currentState === 'RnRAwardApproved'
-
-    return RNR_ORDERED_STAGES.map((code, idx) => {
-      let status: 'done' | 'current' | 'pending' | 'skipped' = 'pending'
-      if (isApprovedOrPublished) {
-        status = 'done'
-      } else if (idx < currentOrder) {
-        status = 'done'
-      } else if (idx === currentOrder) {
-        status = 'current'
-      }
-      return {
-        code,
-        label: RNR_STATE_META[code]?.label ?? code,
-        status,
-        order: idx + 1,
-      }
-    })
-  }, [payroll?.state])
-
-  const handleTransition = (transitionName: string) => {
-    if (!selectedId) return
-    const upper = transitionName.toUpperCase()
-    if (upper.includes('RETURN') || upper.startsWith('RETURN_')) {
-      setRoutingAction('RETURN')
-    } else {
-      setRoutingAction('FORWARD')
-    }
-    setIsRoutingDialogOpen(true)
-  }
 
   const handlePublishSubmit = () => {
     publishMutation.mutate({
@@ -529,7 +356,7 @@ export function RnrAssetView() {
               <p className="font-mono text-base font-semibold">{payroll.payroll_code}</p>
               <p className="text-xs text-muted-foreground">{payroll.projectName || (payroll.proposal_id ? `Proposal ${payroll.proposal_id}` : `Batch ${payroll.id}`)}</p>
             </div>
-            <StateBadge state={payroll.state} meta={RNR_STATE_META[payroll.state]} size="md" />
+            <StateBadge state={payroll.state} size="md" />
           </div>
         )}
       </div>
@@ -596,8 +423,7 @@ export function RnrAssetView() {
           flowCode={WORKFLOW_CODES.RNR_PAYROLL}
           entityId={payroll.id}
           entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
-          userRole={actorRole}
-          stages={timelineStages}
+          defaultOpen={true}
         />
       )}
 
@@ -707,23 +533,6 @@ export function RnrAssetView() {
 
           {/* Sidebar 4-Column Action Center */}
           <div className="col-span-12 lg:col-span-4 space-y-6">
-            {/* Actor Role Selection */}
-            <SectionCard title="Actor Role Simulation" icon={Shield} description="Select stakeholder role for approval workflow">
-              <Select value={actorRole} onValueChange={setActorRole}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="unit_office">Unit Office (Estate Officer)</SelectItem>
-                  <SelectItem value="area_office">Area Office (Area Screening Committee)</SelectItem>
-                  <SelectItem value="gm_finance">GM (Finance &amp; Accounts)</SelectItem>
-                  <SelectItem value="gm_planning">GM (Planning &amp; Project)</SelectItem>
-                  <SelectItem value="director">Director (Technical / Personnel)</SelectItem>
-                  <SelectItem value="cmd">Chairman &amp; Managing Director (CMD)</SelectItem>
-                </SelectContent>
-              </Select>
-            </SectionCard>
-
             {/* Universal Workflow Action Center (Spine Routing & Unified Dialog) */}
             <GenericWorkflowActionCenter
               entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
@@ -738,16 +547,6 @@ export function RnrAssetView() {
                 qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
                 qc.invalidateQueries({ queryKey: ['workflow-header'] })
               }}
-            />
-
-            {/* Approval Panel */}
-            <ApprovalPanel
-              currentState={payroll.state}
-              stateMeta={RNR_STATE_META[payroll.state]}
-              reviewTasks={reviewTasks}
-              availableTransitions={transitions}
-              actorRole={actorRole}
-              onAction={handleTransition}
             />
 
             {/* Batch Summary Card */}
@@ -998,26 +797,7 @@ export function RnrAssetView() {
         </DialogContent>
       </Dialog>
 
-      {/* Unified Routing Action Dialog for Forward / Return */}
-      {payroll && (
-        <UnifiedRoutingActionDialog
-          open={isRoutingDialogOpen}
-          onOpenChange={setIsRoutingDialogOpen}
-          entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
-          entityId={payroll.id}
-          defaultAction={routingAction}
-          onNavigateTab={(tab) => {
-            if (tab === 'statutory-checklist' || tab === 'checklist') {
-              setActiveTab('statutory-checklist')
-            }
-          }}
-          onSuccess={() => {
-            qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
-            qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
-            qc.invalidateQueries({ queryKey: ['workflow-header'] })
-          }}
-        />
-      )}
+
     </div>
   )
 }
@@ -1687,7 +1467,7 @@ function PublicationConvergenceTab({
               {payroll.rr_award_no || 'Pending Final Sanction'}
             </p>
           </div>
-          <StateBadge state={payroll.state} meta={RNR_STATE_META[payroll.state]} size="md" />
+          <StateBadge state={payroll.state} size="md" />
         </div>
 
         {/* Publication details if published */}

@@ -22,7 +22,7 @@
  */
 import type { IDocumentTemplateRepository } from '@/modules/document-engine/domain/IDocumentTemplateRepository'
 import { isPrivileged } from '@/core/authorization/privilege'
-import { extractModePrefix, SIGNATURE_SEQUENCE_POLICY } from '@/core/config/workflow-mapping.config'
+import { extractModePrefix, resolveDocumentPhase, SIGNATURE_SEQUENCE_POLICY } from '@/core/config/workflow-mapping.config'
 
 export interface SignatureRule {
   sig_permission: string
@@ -172,6 +172,7 @@ export class DocumentSignatureRequirementResolver {
       ? modeOverride.trim().toLowerCase().replace(/[-_]/g, '')
       : extractModePrefix(currentState)?.replace(/[-_]/g, '') || null
     const currentLower = currentState.trim().toLowerCase()
+    const currentDocPhase = resolveDocumentPhase(currentState, currentMode)?.toLowerCase()
 
     const isCrossColliery = (state: string): boolean => {
       const clean = state.trim().toLowerCase().replace(/[-_]/g, '')
@@ -188,8 +189,34 @@ export class DocumentSignatureRequirementResolver {
       if (!state) return 2 // universal null
       const normalized = state.trim().toLowerCase()
       if (normalized === currentLower) return 0 // exact state match
+      if (currentDocPhase && normalized === currentDocPhase) return 0 // phase match (e.g. Drafting -> cba_preparation, UnitSubmitted -> cba_unit_verification)
       if (currentLower === 'drafting' && currentMode && normalized === `${currentMode}_preparation`) {
         return 0 // preparation phase matches Drafting
+      }
+      // Stage equivalence: mode-phased currentState matches canonical stage rule
+      if (
+        (currentLower.endsWith('_preparation') || currentLower.endsWith('_drafting')) &&
+        normalized === 'drafting'
+      ) {
+        return 0
+      }
+      if (
+        (currentLower.endsWith('_unit_verification') || currentLower.endsWith('_unit_review')) &&
+        normalized === 'unitsubmitted'
+      ) {
+        return 0
+      }
+      if (
+        (currentLower.endsWith('_area_verification') || currentLower.endsWith('_area_review') || currentLower.endsWith('_area_vetting')) &&
+        normalized === 'areavetting'
+      ) {
+        return 0
+      }
+      if (
+        (currentLower.endsWith('_hq_vetting') || currentLower.endsWith('_hq_review')) &&
+        normalized === 'hqvetting'
+      ) {
+        return 0
       }
       if (isCrossColliery(currentLower)) {
         if (
@@ -260,7 +287,33 @@ export class DocumentSignatureRequirementResolver {
       if (!rule.workflow_state) return true // Universal rules apply everywhere
       const ruleLower = rule.workflow_state.trim().toLowerCase()
       if (ruleLower === currentLower) return true
+      if (currentDocPhase && ruleLower === currentDocPhase) return true
       if (currentLower === 'drafting' && currentMode && ruleLower === `${currentMode}_preparation`) {
+        return true
+      }
+      // Stage equivalence: mode-phased currentState matches canonical stage rule
+      if (
+        (currentLower.endsWith('_preparation') || currentLower.endsWith('_drafting')) &&
+        ruleLower === 'drafting'
+      ) {
+        return true
+      }
+      if (
+        (currentLower.endsWith('_unit_verification') || currentLower.endsWith('_unit_review')) &&
+        ruleLower === 'unitsubmitted'
+      ) {
+        return true
+      }
+      if (
+        (currentLower.endsWith('_area_verification') || currentLower.endsWith('_area_review') || currentLower.endsWith('_area_vetting')) &&
+        ruleLower === 'areavetting'
+      ) {
+        return true
+      }
+      if (
+        (currentLower.endsWith('_hq_vetting') || currentLower.endsWith('_hq_review') || currentLower.endsWith('_hq_screening')) &&
+        ruleLower === 'hqvetting'
+      ) {
         return true
       }
       if (isCrossColliery(currentLower)) {

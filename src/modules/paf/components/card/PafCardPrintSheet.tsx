@@ -186,34 +186,121 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
           </div>
         </div>
 
-        {/* Verification & Metadata Summary Box */}
-        <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg text-[10px] mb-3">
-          <div>
-            <div className="text-slate-500 uppercase font-semibold">PAF Family Reference</div>
-            <div className="font-mono font-bold text-slate-900 text-[11px]">{cardData.pafId}</div>
-            <div className="text-slate-600 font-medium mt-0.5">Primary Holder: <strong>{cardData.holderName}</strong></div>
+        {/* Statutory PAF Identification & Beneficiary Dossier */}
+        <div className="border border-slate-300 rounded-lg overflow-hidden bg-white mb-3">
+          <div className="bg-blue-950 text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-bold tracking-wide uppercase">
+            <span>Statutory PAF Identification &amp; Beneficiary Dossier</span>
+            <span className="text-[10px] text-blue-200 font-semibold tracking-normal normal-case">
+              Govt. of India / Coal India R&amp;R Registry (DEC-11 / BR-36)
+            </span>
           </div>
-          <div>
-            <div className="text-slate-500 uppercase font-semibold">Security Validation Token</div>
-            <div className="font-mono font-bold text-blue-900 text-[11px]">{cardData.securityIdentifier}</div>
-            <div className="text-slate-600 font-medium mt-0.5">Card Number: <span className="font-mono">{cardData.cardNo}</span></div>
+
+          <div className="grid grid-cols-2 divide-x divide-slate-200 p-3.5 gap-4 text-xs">
+            {/* Left Panel: Primary Beneficiary Details */}
+            <div className="space-y-2 pr-2">
+              <div>
+                <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                  PAF Family Reference ID (16-Digit SSoT)
+                </div>
+                <div className="font-mono font-black text-slate-900 text-base md:text-lg tracking-wider">
+                  {cardData.pafId}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                  Primary Beneficiary / Head
+                </div>
+                <div className="font-bold text-slate-900 text-sm uppercase">
+                  {cardData.holderName}
+                </div>
+                <div className="text-slate-700 font-medium text-xs mt-0.5">
+                  {cardData.careOf}
+                </div>
+              </div>
+
+              <div className="pt-1">
+                <span className="inline-block px-2.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[11px] rounded tracking-wide uppercase">
+                  Category: {cardData.category || 'LANDOWNER'}
+                </span>
+              </div>
+            </div>
+
+            {/* Right Panel: Security Validation & Jurisdiction */}
+            <div className="space-y-2 pl-4">
+              <div>
+                <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                  Security Validation Token
+                </div>
+                <div className="font-mono font-black text-blue-800 text-base md:text-lg tracking-wider">
+                  {cardData.securityIdentifier}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                  Official Card Registration No
+                </div>
+                <div className="font-mono font-bold text-slate-800 text-xs truncate" title={cardData.cardNo}>
+                  {cardData.cardNo}
+                </div>
+              </div>
+
+              <div className="text-xs space-y-0.5 text-slate-700">
+                <div className="font-semibold text-slate-900">
+                  Colliery: <strong>{cardData.collieryName || 'Central Colliery'}</strong> · Scheme: CIL R&amp;R Policy 2012
+                </div>
+                <div>
+                  Mouza: <strong>{cardData.villageName || 'Sitarampur'}</strong> · Issue Date: {cardData.issueDate || '05 Nov, 2026'}
+                </div>
+                <div className="font-bold text-emerald-700 text-[11px] pt-0.5 uppercase tracking-wide">
+                  Status: {cardData.cardStatus || 'ACTIVE'} ({cardData.cardType || 'ORIGINAL'})
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Guidelines Box */}
-        <div className="border border-slate-300 rounded-lg p-3 bg-white">
+        <div className="border border-slate-300 rounded-lg p-3 bg-white mb-3">
           <div className="flex items-center gap-2 font-bold text-[11px] text-blue-950 uppercase border-b border-slate-200 pb-1.5 mb-2">
             <CheckCircle2 className="w-3.5 h-3.5 text-blue-800" />
             <span>{pafCardConfig.a4Sheet.guidelinesTitle}</span>
           </div>
 
-          <ol className="list-decimal list-inside space-y-1 text-[9.5px] text-slate-700 leading-normal">
+          <ol className="list-decimal list-inside space-y-1 text-[10px] text-slate-700 leading-normal">
             {pafCardConfig.a4Sheet.guidelines.map((guide, idx) => (
               <li key={idx} className="pl-1">
                 {guide}
               </li>
             ))}
           </ol>
+        </div>
+
+        {/* Official Statutory Authentication & Endorsements */}
+        <div className="border border-slate-300 rounded-lg p-3 bg-slate-50/50 mb-3">
+          <div className="font-bold text-[11px] text-blue-950 uppercase border-b border-slate-200 pb-1 mb-1.5 flex items-center justify-between">
+            <span>Official Statutory Authentication &amp; Endorsements</span>
+            <span className="text-[9px] font-normal text-slate-500">CIL R&amp;R Policy 2012 Certified</span>
+          </div>
+          <p className="text-[9.5px] text-slate-600 mb-6">
+            The particulars above are certified to correspond with the official Census Roster of Project Affected Families.
+          </p>
+
+          <div className="grid grid-cols-3 gap-6 pt-6">
+            <div className="border-t border-dashed border-slate-400 pt-1.5 text-center">
+              <div className="font-bold text-[10px] text-slate-800 uppercase">SURVEY / CENSUS OFFICER</div>
+              <div className="text-[8.5px] text-slate-500">Eastern Coalfields Limited</div>
+            </div>
+            <div className="border-t border-dashed border-slate-400 pt-1.5 text-center">
+              <div className="font-bold text-[10px] text-slate-800 uppercase">NODAL OFFICER (R&amp;R / LAND)</div>
+              <div className="text-[8.5px] text-slate-500">Eastern Coalfields Limited</div>
+            </div>
+            <div className="border-t border-dashed border-slate-400 pt-1.5 text-center">
+              <div className="font-bold text-[10px] text-slate-800 uppercase">COMPETENT AUTHORITY / AREA GM</div>
+              <div className="text-[8.5px] text-slate-500">Eastern Coalfields Limited</div>
+            </div>
+          </div>
         </div>
 
         {/* Docket Footer */}

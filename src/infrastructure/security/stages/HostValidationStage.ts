@@ -10,15 +10,25 @@ import { NextRequest, NextResponse } from 'next/server'
 import { appConfig } from '@/core/config/app.config'
 import { securityConfig } from '@/core/config/security.config'
 
+export const NGROK_HOST_PATTERNS = [
+  '*.ngrok-free.app',
+  '*.ngrok.io',
+  '*.ngrok-free.dev',
+] as const
+
 export const HostValidationStage = {
   /**
    * Validate the Host header.
    * Returns { ok: true } if allowed, or { ok: false, response } if rejected.
    */
   check(req: NextRequest): { ok: true } | { ok: false; response: NextResponse } {
-    const allowed = (appConfig.allowedHosts && appConfig.allowedHosts.length > 0)
+    const baseAllowed = (appConfig.allowedHosts && appConfig.allowedHosts.length > 0)
       ? appConfig.allowedHosts
       : securityConfig.headers.allowedHosts
+
+    const allowed = process.env.ALLOW_NGROK === 'true'
+      ? [...baseAllowed, ...NGROK_HOST_PATTERNS]
+      : baseAllowed
 
     const host = req.headers.get('host') ?? ''
 
@@ -41,6 +51,10 @@ export const HostValidationStage = {
 
     const isAllowed = allowed.some((h) => {
       const normalized = h.toLowerCase()
+      if (normalized.startsWith('*.')) {
+        const root = normalized.slice(2)
+        return hostname === root || hostname.endsWith('.' + root)
+      }
       return normalized === hostname || normalized === rawHost
     })
 

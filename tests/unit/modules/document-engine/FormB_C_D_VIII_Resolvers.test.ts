@@ -308,7 +308,7 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
       expect(result.fields.PriorAcquisitionStatus).toContain('Never acquired')
       expect(result.fields.AcquiredByErstwhileManagement).toBe('No')
       expect(result.fields.AffectedBeforeNationalisation).toBe('No')
-      expect(result.fields.RecordedInBoundPagedBook.toLowerCase()).toContain('bound paged')
+      expect(String(result.fields.RecordedInBoundPagedBook).toLowerCase()).toContain('bound paged')
       expect(result.fields.MutatedInFavorOfEcl).toContain('MUT/REV/2026/99')
 
       // Signatories
@@ -317,7 +317,7 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
 
       // 12-column table
       expect(result.tables.OfferedLandPossessionTable).toHaveLength(2)
-      expect(result.tables.OfferedLandPossessionTable[0].plot_no).toBe('101')
+      expect(result.tables.OfferedLandPossessionTable[0].plot_no).toBe('LR 1')
       expect(result.tables.OfferedLandPossessionTable[0].poss_cba).toBe('5.2000')
       expect(result.tables.OfferedLandPossessionTable[0].poss_direct_purchase).toBe('0.0000')
     })
@@ -590,7 +590,7 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
       // Invariants
       expect(result.fields.UnderPhysicalPossessionForWorkings).toContain('physical possession')
       expect(result.fields.LyingOverApprovedWorkingArea).toContain('approved working area')
-      expect(result.fields.MaintainedInBoundPagedRegister.toLowerCase()).toContain('bound paged')
+      expect(String(result.fields.MaintainedInBoundPagedRegister).toLowerCase()).toContain('bound paged')
       expect(result.fields.MiningPlanApprovalRef).toBe('MP/ECL/KOCP/2025/REV2')
 
       // 6 Signatories

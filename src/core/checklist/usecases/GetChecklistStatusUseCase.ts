@@ -64,6 +64,22 @@ export function getStatutoryStagesForModule(moduleCode: string, acqModeId?: numb
     ];
   }
 
+  if (moduleCode === MODULE_CODES.EMPLOYMENT_APP) {
+    return [
+      { code: 'UNIT_VERIFICATION', label: 'Unit Verification & Nominee Pooling', order: 1 },
+      { code: 'AREA_SCRUTINY', label: 'Area Scrutiny & Committee Clearances', order: 2 },
+      { code: 'HQ_SANCTION', label: 'Medical, Sanction & Appointment', order: 3 },
+    ];
+  }
+
+  if (moduleCode === MODULE_CODES.COMPENSATION_PAYROLL) {
+    return [
+      { code: 'UNIT_STAGE', label: 'Unit Roll Preparation & Verification', order: 1 },
+      { code: 'AREA_STAGE', label: 'Area Office Vetting & Public Notice', order: 2 },
+      { code: 'HQ_DISBURSEMENT', label: 'HQ Consent, Sanction & Disbursement', order: 3 },
+    ];
+  }
+
   return [
     { code: 'OPERATIONAL', label: 'Operational Clearances & Requirements', order: 1 },
   ];
@@ -160,6 +176,37 @@ const DP_STAGE_MAP: Record<string, string> = {
   [WORKFLOW_STATES.LAND_SCHEDULE_DP.PUBLISHED]: 'MUTATION',
 };
 
+const EMPLOYMENT_STAGE_MAP: Record<string, string> = {
+  Draft: 'UNIT_VERIFICATION',
+  NomineePooled: 'UNIT_VERIFICATION',
+  OneJobPerPanCleared: 'UNIT_VERIFICATION',
+  ScrutinyPassed: 'AREA_SCRUTINY',
+  MedicalScheduled: 'AREA_SCRUTINY',
+  MedicalPassed: 'AREA_SCRUTINY',
+  AppointmentLetterDrafted: 'HQ_SANCTION',
+  DirectorPersonnelSanctioned: 'HQ_SANCTION',
+  Appointed: 'HQ_SANCTION',
+  JobSerialLocked: 'HQ_SANCTION',
+  Rejected: 'HQ_SANCTION',
+  ExhaustedMonetary: 'HQ_SANCTION',
+};
+
+const PAYROLL_STAGE_MAP: Record<string, string> = {
+  Drafting: 'UNIT_STAGE',
+  UnitSubmitted: 'UNIT_STAGE',
+  AreaVetting: 'AREA_STAGE',
+  HqVetting: 'AREA_STAGE',
+  HQ_VETTING: 'AREA_STAGE',
+  DirectorConsent: 'HQ_DISBURSEMENT',
+  DIRECTOR_CONSENT: 'HQ_DISBURSEMENT',
+  CmdSanction: 'HQ_DISBURSEMENT',
+  CMD_SANCTION: 'HQ_DISBURSEMENT',
+  AwardPublished: 'HQ_DISBURSEMENT',
+  AWARD_PUBLISHED: 'HQ_DISBURSEMENT',
+  Rejected: 'HQ_DISBURSEMENT',
+  REJECTED: 'HQ_DISBURSEMENT',
+};
+
 function lookupStageFromMap(map: Record<string, string>, stateCode: string): string | undefined {
   if (!stateCode) return undefined;
   if (map[stateCode]) return map[stateCode];
@@ -187,6 +234,18 @@ export function resolveCurrentStatutoryStageOrder(
     if (direct) {
       baseStage = direct;
       baseOrder = direct.order;
+    } else if (stages.some(s => s.code === 'UNIT_VERIFICATION')) {
+      const stageCode = lookupStageFromMap(EMPLOYMENT_STAGE_MAP, currentStateCode);
+      if (stageCode) {
+        const s = stages.find(st => st.code === stageCode);
+        if (s) { baseStage = s; baseOrder = s.order; }
+      }
+    } else if (stages.some(s => s.code === 'UNIT_STAGE')) {
+      const stageCode = lookupStageFromMap(PAYROLL_STAGE_MAP, currentStateCode);
+      if (stageCode) {
+        const s = stages.find(st => st.code === stageCode);
+        if (s) { baseStage = s; baseOrder = s.order; }
+      }
     } else if (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE) {
       const stageCode = lookupStageFromMap(DP_STAGE_MAP, currentStateCode);
       if (stageCode) {
@@ -289,6 +348,47 @@ export function mapRuleToStatutoryStage(
 ): StatutoryStageConfig {
   const code = (rule.chk_code || '').toUpperCase();
 
+  // If rule has an explicit stage_code in input_schema or rule property
+  const explicitStageCode = rule.input_schema?.stage_code || rule.stage_code || rule.stageCode;
+  if (explicitStageCode) {
+    const match = stages.find(s => s.code.toUpperCase() === String(explicitStageCode).toUpperCase());
+    if (match) return match;
+  }
+
+  // Check show_if if rule has explicit stage condition matching a stage in stages
+  const showIfStr = JSON.stringify(rule.show_if || '').toUpperCase();
+  for (const st of stages) {
+    if (showIfStr.includes(st.code)) {
+      return st;
+    }
+  }
+
+  // Module 10: Employment Application
+  if (stages.some(s => s.code === 'UNIT_VERIFICATION')) {
+    if (code.includes('FORM_C') || code.includes('FORM_VIII') || code.includes('SCRUTINY')) {
+      return stages.find(s => s.code === 'AREA_SCRUTINY') || stages[1] || stages[0];
+    }
+    if (code.includes('ATTESTATION') || code.includes('APPOINTMENT') || code.includes('SANCTION')) {
+      return stages.find(s => s.code === 'HQ_SANCTION') || stages[2] || stages[0];
+    }
+    if (code.includes('FORM_V') || code.includes('FORM_VI') || code.includes('FORM_B') || code.includes('POOL') || code.includes('PAN')) {
+      return stages.find(s => s.code === 'UNIT_VERIFICATION') || stages[0];
+    }
+  }
+
+  // Module 4: Compensation Payroll
+  if (stages.some(s => s.code === 'UNIT_STAGE')) {
+    if (code.includes('FORM_D') || code.includes('DISBURSEMENT') || code.includes('CMD_SANCTION')) {
+      return stages.find(s => s.code === 'HQ_DISBURSEMENT') || stages[2] || stages[0];
+    }
+    if (code.includes('FORM_XII') || code.includes('NOTICE') || code.includes('SOLATIUM') || code.includes('PAN_VERIFIED')) {
+      return stages.find(s => s.code === 'AREA_STAGE') || stages[1] || stages[0];
+    }
+    if (code.includes('FORM_XI') || code.includes('ANTI_DUP') || code.includes('VALUATION')) {
+      return stages.find(s => s.code === 'UNIT_STAGE') || stages[0];
+    }
+  }
+
   if (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE) {
     if (code.includes('MUTATION')) return stages.find(s => s.code === 'MUTATION') || stages[0];
     if (code.includes('DEED')) return stages.find(s => s.code === 'DEED_EXECUTION') || stages[0];
@@ -320,7 +420,6 @@ export function mapRuleToStatutoryStage(
   }
 
   // Check show_if if rule has explicit stage condition
-  const showIfStr = JSON.stringify(rule.show_if || '').toUpperCase();
   if (showIfStr.includes('SECTION_11') || showIfStr.includes('SECTION11')) {
     return stages.find(s => s.code === 'SECTION_11') || stages[0];
   }
@@ -444,14 +543,26 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           (rule as any).chk_id === 'FORM_VII' ||
           rule.id === 'FORM_VII';
         if (isFormVII) {
-          const crossCds = (context as any).cross_colliery_cds || (context as any).crossCollieryCds || [];
+          const crossCds =
+            (context as any).cross_colliery_cds ||
+            (context as any).crossCollieryCds ||
+            (context as any).adjacent_mine_cds ||
+            (context as any).adjacentMineCds ||
+            (context as any).adjacent_colliery_cds ||
+            (context as any).adjacentCollieries ||
+            [];
           let hasCrossColliery = false;
           if (Array.isArray(crossCds)) {
             hasCrossColliery = crossCds.length > 0;
           } else if (typeof crossCds === 'string') {
             hasCrossColliery = crossCds.trim().length > 0 && crossCds.trim() !== '[]' && crossCds.trim() !== '""';
           } else {
-            hasCrossColliery = Boolean((context as any).has_cross_colliery);
+            hasCrossColliery = Boolean(
+              (context as any).has_cross_colliery ||
+              (context as any).is_cross_colliery ||
+              (context as any).has_adjacent_colliery ||
+              (context as any).is_adjacent_colliery
+            );
           }
 
           if (!hasCrossColliery) {
@@ -462,10 +573,27 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         // 4. Evaluate show_if dynamically with recursive AST evaluator
         let shouldShow = true;
         if (rule.show_if) {
+          const crossCds =
+            (context as any).cross_colliery_cds ||
+            (context as any).crossCollieryCds ||
+            (context as any).adjacent_mine_cds ||
+            (context as any).adjacentMineCds ||
+            (context as any).adjacent_colliery_cds ||
+            (context as any).adjacentCollieries ||
+            [];
+          const isCrossColliery = Array.isArray(crossCds)
+            ? crossCds.length > 0
+            : Boolean((context as any).is_cross_colliery || (context as any).has_cross_colliery);
+
           // Preserve real workflow state in current_stage_cd and current_state.
           // Expose statutory stage in dedicated keys (statutory_stage, statutory_stage_cd).
           const evalContext = {
             ...context,
+            is_cross_colliery: isCrossColliery,
+            has_cross_colliery: isCrossColliery,
+            cross_colliery_cds: crossCds,
+            adjacent_mine_cds: crossCds,
+            adjacentCollieries: crossCds,
             statutory_stage: ruleStage.code,
             statutory_stage_cd: ruleStage.code,
             current_statutory_stage: currentStatutoryStage.code,
@@ -521,7 +649,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         ];
         
         if (isGeneratedDocument && rule.input_schema?.context_source === 'adjacent_mine_cds') {
-          const cds = context.cross_colliery_cds || context.adjacent_mine_cds || [];
+          const cds = context.cross_colliery_cds || context.adjacent_mine_cds || context.adjacentCollieries || context.adjacent_colliery_cds || [];
           if (Array.isArray(cds) && cds.length > 0) {
             virtualRules = cds.map(cd => ({
               rule: { ...rule, id: genuineChkId, chk_id: genuineChkId },

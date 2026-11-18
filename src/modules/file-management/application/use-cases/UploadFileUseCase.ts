@@ -5,6 +5,7 @@ import { FileRecord, FileVersion } from '../../domain/entities/FileRecord'
 import { StorageProvider } from '../../storage/StorageProvider'
 import { IVirusScanner } from '../../security/IVirusScanner'
 import { uploadConfig } from '@/core/config/upload.config'
+import { normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import crypto from 'crypto'
 import { randomUUID } from 'crypto'
 
@@ -91,43 +92,67 @@ export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord
 
       try {
         await this.repo.create(fileRecord, fileVersion)
-      } catch (repoError) {
+        if (fileRecord.id !== fileId) {
+          await this.storage.delete(uploadResult.storage_path).catch(() => {})
+        }
+      } catch (repoError: any) {
         await this.storage.delete(uploadResult.storage_path).catch(() => {})
-        throw repoError
+        const isChecksumError =
+          repoError?.code === 'P2002' ||
+          String(repoError?.message || '').includes('file_record_checksum_key') ||
+          String(repoError?.message || '').includes('checksum')
+
+        if (isChecksumError) {
+          const raceExisting = await this.repo.findByChecksum(checksum)
+          if (raceExisting?.file) {
+            fileRecord = raceExisting.file
+          } else {
+            throw repoError
+          }
+        } else {
+          throw repoError
+        }
       }
 
-      const { Container } = await import('@/infrastructure/di/Container')
-      await Container.jobDispatcher.dispatch('auditLog', {
-        type: 'CUSTOM_ACTIVITY',
-        payload: {
-          activity: `New file uploaded: ${request.originalName}`,
-          userId: ownerId
-        }
-      })
+      if (fileRecord.id === fileId) {
+        const { Container } = await import('@/infrastructure/di/Container')
+        await Container.jobDispatcher.dispatch('auditLog', {
+          type: 'CUSTOM_ACTIVITY',
+          payload: {
+            activity: `New file uploaded: ${request.originalName}`,
+            userId: ownerId
+          }
+        })
 
-      if (!request.skipNotification) {
-        const { EventBus } = await import('@/core/notifications/EventBus')
-        await EventBus.publish({
-          event_name: 'FILE_UPLOADED',
-        module: request.module || 'file-management',
-        user_id: ownerId,
-        entity_id: fileId,
-        data: {
-          fileId: fileRecord.id,
-          fileName: request.originalName,
-        },
-      })
+        if (!request.skipNotification) {
+          const { EventBus } = await import('@/core/notifications/EventBus')
+          await EventBus.publish({
+            event_name: 'FILE_UPLOADED',
+            module: request.module || 'file-management',
+            user_id: ownerId,
+            entity_id: fileId,
+            data: {
+              fileId: fileRecord.id,
+              fileName: request.originalName,
+            },
+          })
+        }
       }
     }
 
     // Attach to Entity
     if (request.entityType && request.entityId) {
-      const existingAttachment = await this.repo.findAttachment(fileRecord.id!, request.entityType, request.entityId)
+      let canonicalEntityType = request.entityType
+      try {
+        canonicalEntityType = normalizeCheckableEntityType(request.entityType)
+      } catch {}
+
+      const existingAttachment = await this.repo.findAttachment(fileRecord.id!, canonicalEntityType, request.entityId)
 
       if (!existingAttachment) {
         await this.repo.createAttachment({
           fileId: fileRecord.id!,
-          entityType: request.entityType,
+          entityType: canonicalEntityType,
           entityId: request.entityId,
           module: request.module,
           attachedBy: ownerId
@@ -140,15 +165,15 @@ export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord
         const { EventBus } = await import('@/core/notifications/EventBus')
         await EventBus.publish({
           event_name: 'FILE_ASSIGNED',
-        module: request.module || 'file-management',
-        user_id: ownerId,
-        entity_id: request.entityId,
-        data: {
-          fileId: fileRecord.id,
-          fileName: request.originalName,
-          entityType: request.entityType,
-        },
-      })
+          module: request.module || 'file-management',
+          user_id: ownerId,
+          entity_id: request.entityId,
+          data: {
+            fileId: fileRecord.id,
+            fileName: request.originalName,
+            entityType: canonicalEntityType,
+          },
+        })
       }
     }
 

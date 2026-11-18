@@ -21,4 +21,16 @@ export {
   type EdgeRateLimitContext,
 } from './EdgeRateLimiter'
 
-export { SecurityHeadersStage, isDocumentViewerRoute, isDocumentRoute, isBlobViewerRoute, HostValidationStage, CsrfValidationStage } from './stages'
+export {
+  SecurityHeadersStage,
+  isDocumentViewerRoute,
+  isDocumentRoute,
+  isBlobViewerRoute,
+  HostValidationStage,
+  CsrfValidationStage,
+  isDevLoopback,
+  isSameOrigin,
+  isValidOrigin,
+  DEV_LOOPBACK_ORIGIN_REGEX,
+  getAllowedOrigins,
+} from './stages'

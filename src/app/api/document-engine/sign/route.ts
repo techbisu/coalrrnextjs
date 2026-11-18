@@ -3,6 +3,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { signDocumentUseCase } from '@/infrastructure/di/Container'
 import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards'
+import { runWithRequestContext } from '@/core/context/RequestContext'
 
 export async function POST(req: NextRequest) {
   const auth = await authorizeApi([
@@ -42,21 +43,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Forbidden: Missing signature permission ${targetPerm}` }, { status: 403 })
     }
 
-    const result = await signDocumentUseCase.execute({
-      instanceId,
-      targetPerm,
-      signatureText,
-      moduleCode,
-      entityType,
-      user: {
-        id: auth.user.id,
-        name: auth.user.name,
-        email: auth.user.email,
-        designation: (auth.user as any).designation,
-        roles: auth.user.roles,
-        permissions: auth.user.permissions,
-      },
-    })
+    const tenantId = auth.user.tenant_id || (auth.user as any)?.scope?.tenant_id || 'DEFAULT_TENANT'
+    const userId = auth.user.id ? String(auth.user.id) : 'system'
+
+    const result = await runWithRequestContext(
+      { userId, tenantId, accessMode: 'user' },
+      async () => {
+        return signDocumentUseCase.execute({
+          instanceId,
+          targetPerm,
+          signatureText,
+          moduleCode,
+          entityType,
+          tenantId,
+          user: {
+            id: auth.user.id,
+            name: auth.user.name,
+            email: auth.user.email,
+            designation: (auth.user as any).designation,
+            roles: auth.user.roles,
+            permissions: auth.user.permissions,
+            tenant_id: tenantId,
+          },
+        })
+      }
+    )
 
     if (result.isFailure) {
       return badRequest(result.error)

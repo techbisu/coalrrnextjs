@@ -161,6 +161,11 @@ export function GenericWorkflowActionCenter({
   const handleSuccess = () => {
     queryClient.invalidateQueries({ queryKey: ['workflow-header', entityType, entityId] })
     queryClient.invalidateQueries({ queryKey: ['workflow-spine-readiness', entityType, entityId] })
+    queryClient.invalidateQueries({ queryKey: ['workflow-readiness'] })
+    queryClient.invalidateQueries({ queryKey: ['workflow-history'] })
+    queryClient.invalidateQueries({ queryKey: ['milestones'] })
+    queryClient.invalidateQueries({ queryKey: ['payrolls'] })
+    queryClient.invalidateQueries({ queryKey: ['payroll', entityId] })
     queryClient.invalidateQueries({ queryKey: ['workflow-spine-route'] })
     queryClient.invalidateQueries({ queryKey: ['workflow-spine-inbox'] })
     onActionSuccess?.()

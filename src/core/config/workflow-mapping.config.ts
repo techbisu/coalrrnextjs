@@ -97,7 +97,15 @@ export const CANONICAL_OPERATIONAL_ROLES: readonly OperationalRoleDefinition[] =
     canonicalRole: 'Area Land Officer',
     tier: ROUTING_TIERS.AREA,
     level: 'AREA',
-    aliases: ['Area Land Officer', 'AreaLandOfficer', 'Area Land Cell Member', 'AreaLandCellMember'],
+    aliases: [
+      'Area Land Officer',
+      'AreaLandOfficer',
+      'Area Land Cell Member',
+      'AreaLandCellMember',
+      'Area Revenue Officer',
+      'AreaRevenueOfficer',
+      'ARO',
+    ],
   },
   {
     canonicalRole: 'Area General Manager',
@@ -112,6 +120,9 @@ export const CANONICAL_OPERATIONAL_ROLES: readonly OperationalRoleDefinition[] =
       'AdjacentAreaGeneralManager',
       'Adjacent Area GM',
       'AdjacentAreaGM',
+      'General Manager',
+      'GeneralManager',
+      'GM',
     ],
   },
   {

@@ -15,6 +15,7 @@ import { PrismaDocumentTemplateRepository } from '@/modules/document-engine/infr
 import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
 import { fileRepository, uploadFileUseCase, storageProvider } from './file.di'
 import { citizenRepository } from './auth.di'
+import { colonyPlotRepository } from './finance.di'
 
 import { PrismaNotificationStorage } from '@/infrastructure/persistence/repositories/PrismaNotificationStorage'
 import { PrismaOutboxRepository } from '@/infrastructure/persistence/repositories/PrismaOutboxRepository'
@@ -43,6 +44,7 @@ import { CompensationPayrollFactAdapter } from '@/core/flags/adapters/Compensati
 import { PossessionFactAdapter } from '@/core/flags/adapters/PossessionFactAdapter'
 import { RnrPayrollFactAdapter } from '@/core/flags/adapters/RnrPayrollFactAdapter'
 import { RnrPayrollChecklistResolver } from '@/modules/rnr-payrolls/services/RnrPayrollChecklistResolver'
+import { EmploymentChecklistResolver } from '@/modules/employment/services/EmploymentChecklistResolver'
 import { NomineePoolFactAdapter } from '@/core/flags/adapters/NomineePoolFactAdapter'
 import { DisbursementFactAdapter } from '@/core/flags/adapters/DisbursementFactAdapter'
 import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextBuilder'
@@ -86,7 +88,7 @@ const globalForCoreDI = globalThis as unknown as {
   citizenNotificationDispatcher: CitizenNotificationDispatcher | undefined
 }
 
-export const nomineePoolRepository = new PrismaNomineePoolRepository()
+export const nomineePoolRepository = new PrismaNomineePoolRepository(transactionManager)
 const documentTemplateRepository = new PrismaDocumentTemplateRepository()
 const documentInstanceRepository = new PrismaDocumentInstanceRepository()
 const notificationStorage = new PrismaNotificationStorage()
@@ -115,6 +117,7 @@ const checklistRegistry = globalForCoreDI.checklistRegistry ?? new ChecklistCont
 checklistRegistry.register('PROJECT', new ProjectChecklistResolver(new PrismaProjectRepository()))
 checklistRegistry.register(MODULE_CODES.LAND_SCHEDULE, new ProposalChecklistResolver(new PrismaAcqProposalRepository(), conditionContextBuilder))
 checklistRegistry.register(MODULE_CODES.COMPENSATION_PAYROLL, new PayrollChecklistResolver(conditionContextBuilder))
+checklistRegistry.register(MODULE_CODES.EMPLOYMENT_APP, new EmploymentChecklistResolver(conditionContextBuilder))
 checklistRegistry.register(MODULE_CODES.RNR_PAYROLL, new RnrPayrollChecklistResolver(conditionContextBuilder))
 
 export const checklistRepository = new PrismaChecklistRepository()
@@ -199,9 +202,7 @@ export const Container = {
   documentSignatureRequirementResolver,
   outboxRepository,
   citizenRepository,
-  get colonyPlotRepository() {
-    return require('./finance.di').colonyPlotRepository
-  },
+  colonyPlotRepository,
   citizenNotificationDispatcher,
 }
 

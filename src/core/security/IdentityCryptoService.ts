@@ -67,12 +67,12 @@ export class IdentityCryptoService {
    */
   static getPanHashSecret(): string {
     const isProd = process.env.NODE_ENV === 'production'
-    const raw = (process.env.PAN_HASH_SECRET || process.env.ENCRYPTION_SECRET)?.trim()
+    const raw = (process.env.PAN_HASH_SECRET || process.env.PAN_HASH_PEPPER || process.env.ENCRYPTION_SECRET)?.trim()
 
     if (isProd) {
       if (!raw) {
         throw new Error(
-          '[SECURITY FATAL] PAN_HASH_SECRET (or ENCRYPTION_SECRET) is not configured. Production environment requires a dedicated 32+ character HMAC secret.'
+          '[SECURITY FATAL] PAN_HASH_SECRET (or PAN_HASH_PEPPER / ENCRYPTION_SECRET) is not configured. Production environment requires a dedicated 32+ character HMAC secret.'
         )
       }
       if (KNOWN_DEV_SECRETS.has(raw)) {

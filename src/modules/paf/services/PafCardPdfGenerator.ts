@@ -68,6 +68,7 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   const secondaryColor = rgb(30 / 255, 64 / 255, 175 / 255) // #1E40AF Accent Blue
   const slate900 = rgb(15 / 255, 23 / 255, 42 / 255)
   const slate800 = rgb(30 / 255, 41 / 255, 59 / 255)
+  const slate700 = rgb(51 / 255, 65 / 255, 85 / 255)
   const slate600 = rgb(71 / 255, 85 / 255, 105 / 255)
   const slate500 = rgb(100 / 255, 116 / 255, 139 / 255)
   const slate400 = rgb(148 / 255, 163 / 255, 184 / 255)
@@ -178,12 +179,12 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   // 2. PAPER CUTTING & LAMINATION BOUNDARY
   // ==========================================
   const cuttingBanner = '-- PAPER CUTTING & LAMINATION BOUNDARY -- CUT CAREFULLY ALONG DASHED LINES --'
-  const cuttingBannerWidth = helveticaBold.widthOfTextAtSize(cuttingBanner, 7)
+  const cuttingBannerWidth = helveticaBold.widthOfTextAtSize(cuttingBanner, 7.5)
   page.drawText(cuttingBanner, {
     x: (pageWidth - cuttingBannerWidth) / 2,
     y: 712,
     font: helveticaBold,
-    size: 7,
+    size: 7.5,
     color: slate500,
   })
 
@@ -192,12 +193,11 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   const cardH = 153.02
   const foldGap = 28 // 10mm fold space
   const totalCardsWidth = cardW * 2 + foldGap // 513.28 pt
-  const boxPadding = 8
-  const containerW = totalCardsWidth + boxPadding * 2 // 529.28 pt
-  const containerH = cardH + boxPadding * 2 // 169.02 pt
+  const containerW = totalCardsWidth + 16 // 529.28 pt
+  const containerH = 186 // 186 pt provides clean vertical clearance above cards
 
-  const containerX = (pageWidth - containerW) / 2 // 33 pt
-  const containerY = 534 // bottom Y of cutting container
+  const containerX = (pageWidth - containerW) / 2 // approx 33 pt
+  const containerY = 516 // bottom Y of cutting container
 
   // Outer dashed container
   page.drawRectangle({
@@ -211,11 +211,11 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     borderDashArray: [4, 3],
   })
 
-  // Cut line indicator badge at top left of container
+  // Cut line indicator badge placed cleanly inside container at top left
   page.drawRectangle({
     x: containerX + 10,
-    y: containerY + containerH - 6,
-    width: 215,
+    y: containerY + containerH - 17,
+    width: 220,
     height: 12,
     color: white,
     borderColor: slate400,
@@ -224,32 +224,58 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   })
   page.drawText('Cut Line (CR-80 Standard: 85.6mm x 53.98mm)', {
     x: containerX + 16,
-    y: containerY + containerH - 3,
+    y: containerY + containerH - 13,
     font: helvetica,
-    size: 6.5,
+    size: 6.8,
     color: slate600,
   })
 
   // Card Positions
-  const frontCardX = containerX + boxPadding // 41 pt
-  const cardY = containerY + boxPadding // 542 pt
+  const frontCardX = containerX + 8 // 41 pt
+  const cardY = containerY + 8 // 524 pt
   const backCardX = frontCardX + cardW + foldGap // 311.64 pt
   const centerFoldX = frontCardX + cardW + foldGap / 2 // 297.64 pt (Exact center of page)
+
+  // Labels placed ABOVE cards with generous breathing room (NO overlap on cards)
+  page.drawText('[ FRONT SIDE -- OBVERSE ]', {
+    x: frontCardX + 4,
+    y: cardY + cardH + 4,
+    font: helveticaBold,
+    size: 6.8,
+    color: primaryColor,
+  })
+
+  page.drawText('[ REVERSE SIDE -- STATUTORY RECORD ]', {
+    x: backCardX + 4,
+    y: cardY + cardH + 4,
+    font: helveticaBold,
+    size: 6.8,
+    color: slate800,
+  })
 
   // Center vertical fold guide
   page.drawLine({
     start: { x: centerFoldX, y: cardY },
-    end: { x: centerFoldX, y: cardY + 60 },
+    end: { x: centerFoldX, y: cardY + 62 },
     thickness: 1,
     color: slate400,
     dashArray: [4, 3],
   })
+  page.drawRectangle({
+    x: centerFoldX - 22,
+    y: cardY + 66,
+    width: 44,
+    height: 14,
+    color: slate100,
+    borderColor: slate300,
+    borderWidth: 0.5,
+  })
   page.drawText('-- FOLD --', {
-    x: centerFoldX - 16,
-    y: cardY + 72,
+    x: centerFoldX - 14,
+    y: cardY + 70.5,
     font: helveticaBold,
-    size: 6,
-    color: slate500,
+    size: 6.5,
+    color: slate600,
   })
   page.drawLine({
     start: { x: centerFoldX, y: cardY + 84 },
@@ -273,22 +299,6 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     borderWidth: 0.75,
   })
 
-  // Card Front Top Tag
-  page.drawRectangle({
-    x: frontCardX + 6,
-    y: cardY + cardH - 4,
-    width: 52,
-    height: 9,
-    color: primaryColor,
-  })
-  page.drawText('CARD FRONT', {
-    x: frontCardX + 9,
-    y: cardY + cardH - 2,
-    font: helveticaBold,
-    size: 5.5,
-    color: white,
-  })
-
   // Front Header Band (24 pt height)
   const headerBandH = 24
   page.drawRectangle({
@@ -302,22 +312,22 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: frontCardX + 8,
     y: cardY + cardH - 15,
     font: helveticaBold,
-    size: 7,
+    size: 7.5,
     color: white,
   })
   page.drawText('PAF CARD', {
-    x: frontCardX + cardW - 46,
+    x: frontCardX + cardW - 48,
     y: cardY + cardH - 15,
     font: helveticaBold,
-    size: 6.5,
+    size: 7,
     color: white,
   })
 
-  // Passport Photo Box (width: 44 pt, height: 52 pt)
+  // Passport Photo Box (width: 44 pt, height: 54 pt)
   const photoW = 44
-  const photoH = 52
+  const photoH = 54
   const photoX = frontCardX + 8
-  const photoY = cardY + cardH - headerBandH - photoH - 6 // y = 542 + 153.02 - 24 - 52 - 6 = 613.02
+  const photoY = cardY + cardH - headerBandH - photoH - 6
 
   let photoEmbedded = false
   if (cardData.photoUrl && cardData.photoUrl.startsWith('data:image/')) {
@@ -351,10 +361,10 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
       borderWidth: 0.75,
     })
     page.drawText('PHOTO', {
-      x: photoX + 11,
-      y: photoY + 23,
+      x: photoX + 10,
+      y: photoY + 24,
       font: helveticaBold,
-      size: 6.5,
+      size: 7,
       color: slate400,
     })
   }
@@ -363,7 +373,7 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   const qrW = 46
   const qrH = 46
   const qrX = frontCardX + cardW - qrW - 8
-  const qrY = photoY + 3
+  const qrY = photoY + 4
 
   try {
     const qrPayload = cardData.qrCodeValue || cardData.pafId
@@ -381,8 +391,7 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
       width: qrW,
       height: qrH,
     })
-  } catch (err) {
-    // If QR code generation fails, draw fallback placeholder
+  } catch {
     page.drawRectangle({
       x: qrX,
       y: qrY,
@@ -396,68 +405,68 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
       x: qrX + 6,
       y: qrY + 20,
       font: helveticaBold,
-      size: 6,
+      size: 6.5,
       color: slate500,
     })
   }
 
   // Front Details Area (middle column between photo and QR code)
-  const detailsX = photoX + photoW + 6
+  const detailsX = photoX + photoW + 7
   const maxDetailsW = qrX - detailsX - 4 // approx 126 pt
 
   const holderName = sanitizeForWinAnsi(cardData.holderName || 'UNKNOWN HOLDER').toUpperCase()
-  page.drawText(holderName.length > 22 ? holderName.substring(0, 22) + '...' : holderName, {
+  page.drawText(holderName.length > 20 ? holderName.substring(0, 20) + '...' : holderName, {
     x: detailsX,
-    y: photoY + photoH - 8,
+    y: photoY + photoH - 9,
     font: helveticaBold,
-    size: 7,
+    size: 8,
     color: primaryColor,
   })
 
   const careOf = sanitizeForWinAnsi(cardData.careOf || 'C/o : -')
-  page.drawText(careOf.length > 25 ? careOf.substring(0, 25) + '...' : careOf, {
+  page.drawText(careOf.length > 24 ? careOf.substring(0, 24) + '...' : careOf, {
     x: detailsX,
-    y: photoY + photoH - 18,
+    y: photoY + photoH - 20,
     font: helvetica,
-    size: 5.5,
-    color: slate600,
+    size: 6.2,
+    color: slate700,
   })
 
   // Category Badge
   const categoryStr = sanitizeForWinAnsi(cardData.category || 'HOMESTEAD_LOSER')
-  const catWidth = helveticaBold.widthOfTextAtSize(categoryStr, 5)
+  const catWidth = helveticaBold.widthOfTextAtSize(categoryStr, 5.5)
   page.drawRectangle({
     x: detailsX,
-    y: photoY + photoH - 30,
+    y: photoY + photoH - 32,
     width: Math.min(catWidth + 6, maxDetailsW),
-    height: 8.5,
+    height: 9,
     color: slate100,
     borderColor: slate300,
     borderWidth: 0.5,
   })
   page.drawText(categoryStr, {
     x: detailsX + 3,
-    y: photoY + photoH - 28,
+    y: photoY + photoH - 30,
     font: helveticaBold,
-    size: 5,
+    size: 5.5,
     color: secondaryColor,
   })
 
   const dobGender = sanitizeForWinAnsi(`${cardData.dobFormatted} | ${cardData.gender}`)
   page.drawText(dobGender, {
     x: detailsX,
-    y: photoY + photoH - 40,
+    y: photoY + photoH - 42,
     font: helvetica,
-    size: 5.2,
+    size: 5.8,
     color: slate800,
   })
 
   const village = sanitizeForWinAnsi(`Village: ${cardData.villageName || 'Sitarampur'}`)
-  page.drawText(village.length > 26 ? village.substring(0, 26) + '...' : village, {
+  page.drawText(village.length > 24 ? village.substring(0, 24) + '...' : village, {
     x: detailsX,
-    y: photoY + photoH - 49,
+    y: photoY + photoH - 51,
     font: helvetica,
-    size: 5.2,
+    size: 5.8,
     color: slate800,
   })
 
@@ -466,12 +475,12 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: photoX,
     y: photoY - 10,
     font: helvetica,
-    size: 5,
+    size: 5.5,
     color: slate600,
   })
 
   // Front Footer Band: 16 pt height with centered 4-4-4-4 PAF ID
-  const frontFooterH = 15
+  const frontFooterH = 16
   page.drawRectangle({
     x: frontCardX,
     y: cardY,
@@ -483,12 +492,12 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   })
 
   const secId = sanitizeForWinAnsi(cardData.securityIdentifier || cardData.pafId)
-  const secIdWidth = helveticaBold.widthOfTextAtSize(secId, 7.5)
+  const secIdWidth = helveticaBold.widthOfTextAtSize(secId, 8.5)
   page.drawText(secId, {
     x: frontCardX + (cardW - secIdWidth) / 2,
     y: cardY + 4.5,
     font: helveticaBold,
-    size: 7.5,
+    size: 8.5,
     color: primaryColor,
   })
 
@@ -505,22 +514,6 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     borderWidth: 0.75,
   })
 
-  // Card Back Top Tag
-  page.drawRectangle({
-    x: backCardX + 6,
-    y: cardY + cardH - 4,
-    width: 48,
-    height: 9,
-    color: slate800,
-  })
-  page.drawText('CARD BACK', {
-    x: backCardX + 9,
-    y: cardY + cardH - 2,
-    font: helveticaBold,
-    size: 5.5,
-    color: white,
-  })
-
   // Back Header Band
   page.drawRectangle({
     x: backCardX,
@@ -533,14 +526,14 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: backCardX + 8,
     y: cardY + cardH - 15,
     font: helveticaBold,
-    size: 7,
+    size: 7.5,
     color: white,
   })
   page.drawText('STATUTORY R&R RECORD', {
-    x: backCardX + cardW - 74,
+    x: backCardX + cardW - 82,
     y: cardY + cardH - 15,
     font: helveticaBold,
-    size: 5.5,
+    size: 6,
     color: white,
   })
 
@@ -552,52 +545,52 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: backContentX,
     y: cardY + cardH - headerBandH - 10,
     font: helveticaBold,
-    size: 6,
+    size: 6.5,
     color: primaryColor,
   })
 
   const backLoc1 = sanitizeForWinAnsi(`Head: ${cardData.holderName} | Mouza: ${cardData.villageName || 'Sitarampur'}`)
-  page.drawText(backLoc1.length > 52 ? backLoc1.substring(0, 52) + '...' : backLoc1, {
+  page.drawText(backLoc1.length > 50 ? backLoc1.substring(0, 50) + '...' : backLoc1, {
     x: backContentX,
-    y: cardY + cardH - headerBandH - 19,
+    y: cardY + cardH - headerBandH - 20,
     font: helvetica,
-    size: 5.2,
+    size: 5.8,
     color: slate800,
   })
 
   const backLoc2 = sanitizeForWinAnsi(`Colliery: ${cardData.collieryName || 'Central Colliery'} | Scheme: CIL R&R Policy 2012`)
   page.drawText(backLoc2, {
     x: backContentX,
-    y: cardY + cardH - headerBandH - 28,
+    y: cardY + cardH - headerBandH - 29,
     font: helvetica,
-    size: 5.2,
+    size: 5.8,
     color: slate600,
   })
 
   page.drawText('Statutory Scheme & DPDP Act 2023 Consent:', {
     x: backContentX,
-    y: cardY + cardH - headerBandH - 38,
+    y: cardY + cardH - headerBandH - 39,
     font: helveticaBold,
-    size: 5,
+    size: 5.5,
     color: slate800,
   })
 
   const consentRaw = sanitizeForWinAnsi(cardData.consentStatement || pafCardConfig.policy.consentNoticeTemplate)
-  const consentLines = wrapText(consentRaw, 60)
-  let consentY = cardY + cardH - headerBandH - 46
+  const consentLines = wrapText(consentRaw, 58)
+  let consentY = cardY + cardH - headerBandH - 48
   for (const line of consentLines.slice(0, 2)) {
     page.drawText(line, {
       x: backContentX,
       y: consentY,
       font: helvetica,
-      size: 4.8,
+      size: 5.2,
       color: slate600,
     })
-    consentY -= 6.5
+    consentY -= 7
   }
 
   // Verification Officer Signature Box
-  const sigBoxH = 26
+  const sigBoxH = 25
   const sigBoxY = cardY + 22
   page.drawRectangle({
     x: backContentX,
@@ -612,7 +605,7 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: backContentX + 6,
     y: sigBoxY + 5,
     font: helvetica,
-    size: 5,
+    size: 5.5,
     color: slate500,
   })
 
@@ -621,14 +614,14 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: backContentX,
     y: cardY + 12,
     font: helvetica,
-    size: 4.8,
+    size: 5,
     color: slate600,
   })
   page.drawText('Valid only for claiming statutory R&R entitlements under ECL / CIL Policy.', {
     x: backContentX,
     y: cardY + 5,
     font: helvetica,
-    size: 4.5,
+    size: 4.8,
     color: slate500,
   })
 
@@ -637,125 +630,203 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   const cutNoteW = helvetica.widthOfTextAtSize(cutNote, 7.5)
   page.drawText(cutNote, {
     x: (pageWidth - cutNoteW) / 2,
-    y: 520,
+    y: 502,
     font: helvetica,
     size: 7.5,
     color: slate500,
   })
 
   // ==========================================
-  // 3. VERIFICATION & METADATA SUMMARY BOX
+  // 3. STATUTORY PAF IDENTIFICATION & BENEFICIARY DOSSIER
+  // (Redesigned with large fonts, crystal clarity, and ZERO overlapping)
   // ==========================================
-  const summaryBoxY = 432
-  const summaryBoxH = 76
+  const summaryBoxY = 352
+  const summaryBoxH = 138
   page.drawRectangle({
     x: leftMargin,
     y: summaryBoxY,
     width: printableWidth,
     height: summaryBoxH,
     color: slate50,
-    borderColor: slate200,
+    borderColor: slate300,
     borderWidth: 1,
   })
 
-  // Column 1
-  const col1X = leftMargin + 14
-  page.drawText('PAF FAMILY REFERENCE', {
-    x: col1X,
-    y: summaryBoxY + summaryBoxH - 14,
+  // Summary Box Header Banner (22 pt height)
+  page.drawRectangle({
+    x: leftMargin,
+    y: summaryBoxY + summaryBoxH - 22,
+    width: printableWidth,
+    height: 22,
+    color: primaryColor,
+  })
+  page.drawText('STATUTORY PAF IDENTIFICATION & BENEFICIARY DOSSIER', {
+    x: leftMargin + 14,
+    y: summaryBoxY + summaryBoxH - 15,
     font: helveticaBold,
-    size: 6.5,
-    color: slate500,
+    size: 8.5,
+    color: white,
+  })
+  page.drawText('GOVT. OF INDIA / COAL INDIA R&R REGISTRY (DEC-11 / BR-36)', {
+    x: leftMargin + printableWidth - 262,
+    y: summaryBoxY + summaryBoxH - 15,
+    font: helveticaBold,
+    size: 7,
+    color: rgb(219 / 255, 234 / 255, 254 / 255),
+  })
+
+  // Vertical center dividing line between Left Panel and Right Panel
+  const panelDividerX = leftMargin + 265
+  page.drawLine({
+    start: { x: panelDividerX, y: summaryBoxY + 8 },
+    end: { x: panelDividerX, y: summaryBoxY + summaryBoxH - 26 },
+    thickness: 0.75,
+    color: slate300,
+  })
+
+  // ------------------------------------------
+  // LEFT PANEL: PAF Reference & Beneficiary Particulars
+  // ------------------------------------------
+  const col1X = leftMargin + 14
+
+  // Row 1: PAF ID (Large 13.5pt bold SSoT display)
+  page.drawText('PAF FAMILY REFERENCE ID (16-DIGIT SSoT):', {
+    x: col1X,
+    y: summaryBoxY + summaryBoxH - 36,
+    font: helveticaBold,
+    size: 7.5,
+    color: slate600,
   })
   page.drawText(sanitizeForWinAnsi(cardData.pafId), {
     x: col1X,
-    y: summaryBoxY + summaryBoxH - 26,
+    y: summaryBoxY + summaryBoxH - 52,
     font: helveticaBold,
-    size: 9,
-    color: slate900,
-  })
-  page.drawText(sanitizeForWinAnsi(`Primary Holder: ${cardData.holderName}`), {
-    x: col1X,
-    y: summaryBoxY + summaryBoxH - 38,
-    font: helvetica,
-    size: 7,
-    color: slate600,
-  })
-  page.drawText(sanitizeForWinAnsi(`Category: ${cardData.category || 'HOMESTEAD_LOSER'}`), {
-    x: col1X,
-    y: summaryBoxY + summaryBoxH - 49,
-    font: helvetica,
-    size: 6.5,
-    color: slate500,
-  })
-
-  // Column 2
-  const col2X = leftMargin + 195
-  page.drawText('SECURITY VALIDATION TOKEN', {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 14,
-    font: helveticaBold,
-    size: 6.5,
-    color: slate500,
-  })
-  page.drawText(sanitizeForWinAnsi(cardData.securityIdentifier), {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 26,
-    font: helveticaBold,
-    size: 9,
+    size: 13.5,
     color: primaryColor,
   })
-  page.drawText(sanitizeForWinAnsi(`Card Number: ${cardData.cardNo}`), {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 38,
-    font: helvetica,
-    size: 7,
-    color: slate600,
-  })
-  page.drawText(sanitizeForWinAnsi(`Status: ${cardData.cardStatus || 'ACTIVE'} (${cardData.cardType || 'ORIGINAL'})`), {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 49,
-    font: helvetica,
-    size: 6.5,
-    color: slate500,
-  })
 
-  // Column 3
-  const col3X = leftMargin + 375
-  page.drawText('STATUTORY JURISDICTION', {
-    x: col3X,
-    y: summaryBoxY + summaryBoxH - 14,
+  // Row 2: Beneficiary Name (Prominent 10.5pt bold)
+  page.drawText('PRIMARY BENEFICIARY / HEAD:', {
+    x: col1X,
+    y: summaryBoxY + summaryBoxH - 68,
     font: helveticaBold,
-    size: 6.5,
+    size: 7.5,
     color: slate500,
   })
-  page.drawText(sanitizeForWinAnsi(cardData.collieryName || 'Central Colliery'), {
-    x: col3X,
-    y: summaryBoxY + summaryBoxH - 26,
+  const holderText = sanitizeForWinAnsi(cardData.holderName || 'UNKNOWN HOLDER').toUpperCase()
+  page.drawText(holderText.length > 28 ? holderText.substring(0, 28) + '...' : holderText, {
+    x: col1X,
+    y: summaryBoxY + summaryBoxH - 82,
     font: helveticaBold,
-    size: 8.5,
+    size: 10.5,
     color: slate900,
   })
-  page.drawText(sanitizeForWinAnsi(`Village/Mouza: ${cardData.villageName || 'Sitarampur'}`), {
-    x: col3X,
-    y: summaryBoxY + summaryBoxH - 38,
+
+  // Row 3: Care Of
+  const careOfText = sanitizeForWinAnsi(cardData.careOf || 'C/o : —')
+  page.drawText(careOfText.length > 34 ? careOfText.substring(0, 34) + '...' : careOfText, {
+    x: col1X,
+    y: summaryBoxY + summaryBoxH - 96,
     font: helvetica,
-    size: 7,
+    size: 8.5,
+    color: slate700,
+  })
+
+  // Row 4: Entitlement Category Badge
+  const catText = sanitizeForWinAnsi(`CATEGORY: ${cardData.category || 'LANDOWNER'}`)
+  const catW = helveticaBold.widthOfTextAtSize(catText, 8)
+  page.drawRectangle({
+    x: col1X,
+    y: summaryBoxY + summaryBoxH - 126,
+    width: Math.min(catW + 12, 235),
+    height: 16,
+    color: rgb(239 / 255, 246 / 255, 255 / 255),
+    borderColor: rgb(147 / 255, 197 / 255, 253 / 255),
+    borderWidth: 0.75,
+  })
+  page.drawText(catText, {
+    x: col1X + 6,
+    y: summaryBoxY + summaryBoxH - 121,
+    font: helveticaBold,
+    size: 8,
+    color: secondaryColor,
+  })
+
+  // ------------------------------------------
+  // RIGHT PANEL: Security Validation Token, Card No, Jurisdiction
+  // ------------------------------------------
+  const col2X = panelDividerX + 14
+
+  // Row 1: Security Validation Token (Large 13.5pt bold display)
+  page.drawText('SECURITY VALIDATION TOKEN:', {
+    x: col2X,
+    y: summaryBoxY + summaryBoxH - 36,
+    font: helveticaBold,
+    size: 7.5,
     color: slate600,
   })
-  page.drawText(sanitizeForWinAnsi(`Issue Date: ${cardData.issueDate || '05 Nov, 2026'}`), {
-    x: col3X,
-    y: summaryBoxY + summaryBoxH - 49,
-    font: helvetica,
-    size: 6.5,
+  const secToken = sanitizeForWinAnsi(cardData.securityIdentifier || cardData.pafId)
+  page.drawText(secToken, {
+    x: col2X,
+    y: summaryBoxY + summaryBoxH - 52,
+    font: helveticaBold,
+    size: 13.5,
+    color: secondaryColor,
+  })
+
+  // Row 2: Card Number (Safe length, constrained so it NEVER collides)
+  page.drawText('OFFICIAL CARD REGISTRATION NO:', {
+    x: col2X,
+    y: summaryBoxY + summaryBoxH - 68,
+    font: helveticaBold,
+    size: 7.5,
     color: slate500,
+  })
+  const rawCardNo = sanitizeForWinAnsi(cardData.cardNo || '')
+  const displayCardNo = rawCardNo.length > 36 ? rawCardNo.substring(0, 36) + '...' : rawCardNo
+  page.drawText(displayCardNo, {
+    x: col2X,
+    y: summaryBoxY + summaryBoxH - 80,
+    font: helveticaBold,
+    size: 8,
+    color: slate800,
+  })
+
+  // Row 3: Statutory Jurisdiction
+  const collieryArea = sanitizeForWinAnsi(`Colliery: ${cardData.collieryName || 'Central Colliery'} | Scheme: CIL R&R Policy`)
+  page.drawText(collieryArea.length > 38 ? collieryArea.substring(0, 38) + '...' : collieryArea, {
+    x: col2X,
+    y: summaryBoxY + summaryBoxH - 95,
+    font: helveticaBold,
+    size: 8.5,
+    color: slate800,
+  })
+
+  // Row 4: Mouza, Village & Status
+  const mouzaDate = sanitizeForWinAnsi(`Mouza: ${cardData.villageName || 'Sitarampur'} | Date: ${cardData.issueDate || '05 Nov, 2026'}`)
+  page.drawText(mouzaDate.length > 38 ? mouzaDate.substring(0, 38) + '...' : mouzaDate, {
+    x: col2X,
+    y: summaryBoxY + summaryBoxH - 108,
+    font: helvetica,
+    size: 8,
+    color: slate700,
+  })
+
+  // Status indicator
+  const statusStr = sanitizeForWinAnsi(`STATUS: ${cardData.cardStatus || 'ACTIVE'} (${cardData.cardType || 'ORIGINAL'})`)
+  page.drawText(statusStr, {
+    x: col2X,
+    y: summaryBoxY + summaryBoxH - 122,
+    font: helveticaBold,
+    size: 7.5,
+    color: rgb(21 / 255, 128 / 255, 61 / 255),
   })
 
   // ==========================================
   // 4. PRINTING, CUTTING & LAMINATION GUIDELINES
   // ==========================================
-  const guideBoxY = 280
-  const guideBoxH = 140
+  const guideBoxY = 246
+  const guideBoxH = 94
   page.drawRectangle({
     x: leftMargin,
     y: guideBoxY,
@@ -769,23 +840,23 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   // Guidelines Header
   page.drawRectangle({
     x: leftMargin,
-    y: guideBoxY + guideBoxH - 22,
+    y: guideBoxY + guideBoxH - 20,
     width: printableWidth,
-    height: 22,
+    height: 20,
     color: slate100,
     borderColor: slate200,
     borderWidth: 0.5,
   })
   page.drawText('[V] PRINTING, CUTTING & LAMINATION GUIDELINES', {
     x: leftMargin + 12,
-    y: guideBoxY + guideBoxH - 15,
+    y: guideBoxY + guideBoxH - 14,
     font: helveticaBold,
     size: 8,
     color: primaryColor,
   })
 
   // Render 5 Guidelines
-  let guideY = guideBoxY + guideBoxH - 36
+  let guideY = guideBoxY + guideBoxH - 33
   pafCardConfig.a4Sheet.guidelines.forEach((guideText, idx) => {
     const cleanGuide = sanitizeForWinAnsi(guideText)
     page.drawText(`${idx + 1}.`, {
@@ -802,13 +873,13 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
       size: 7.2,
       color: slate800,
     })
-    guideY -= 19
+    guideY -= 12.5
   })
 
   // ==========================================
   // 5. OFFICIAL AUTHORITY ENDORSEMENT
   // ==========================================
-  const authBoxY = 120
+  const authBoxY = 86
   const authBoxH = 148
   page.drawRectangle({
     x: leftMargin,
@@ -824,7 +895,7 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: leftMargin + 12,
     y: authBoxY + authBoxH - 16,
     font: helveticaBold,
-    size: 7.5,
+    size: 8,
     color: primaryColor,
   })
 
@@ -832,13 +903,13 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: leftMargin + 12,
     y: authBoxY + authBoxH - 28,
     font: helvetica,
-    size: 6.5,
+    size: 7,
     color: slate600,
   })
 
   // 3 Signature Columns
   const sigColW = (printableWidth - 40) / 3 // approx 163 pt
-  const sigStartY = authBoxY + 30
+  const sigStartY = authBoxY + 36
 
   // Col 1: Survey & Census Officer
   const sig1X = leftMargin + 10
@@ -853,14 +924,14 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: sig1X,
     y: sigStartY - 10,
     font: helveticaBold,
-    size: 6.5,
+    size: 7.5,
     color: slate800,
   })
   page.drawText('Eastern Coalfields Limited', {
     x: sig1X,
-    y: sigStartY - 19,
+    y: sigStartY - 20,
     font: helvetica,
-    size: 5.5,
+    size: 6.5,
     color: slate500,
   })
 
@@ -877,14 +948,14 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: sig2X,
     y: sigStartY - 10,
     font: helveticaBold,
-    size: 6.5,
+    size: 7.5,
     color: slate800,
   })
   page.drawText('Eastern Coalfields Limited', {
     x: sig2X,
-    y: sigStartY - 19,
+    y: sigStartY - 20,
     font: helvetica,
-    size: 5.5,
+    size: 6.5,
     color: slate500,
   })
 
@@ -901,14 +972,14 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     x: sig3X,
     y: sigStartY - 10,
     font: helveticaBold,
-    size: 6.5,
+    size: 7.5,
     color: slate800,
   })
   page.drawText('Eastern Coalfields Limited', {
     x: sig3X,
-    y: sigStartY - 19,
+    y: sigStartY - 20,
     font: helvetica,
-    size: 5.5,
+    size: 6.5,
     color: slate500,
   })
 
@@ -916,35 +987,35 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   // 6. DOCKET FOOTER
   // ==========================================
   page.drawLine({
-    start: { x: leftMargin, y: 55 },
-    end: { x: pageWidth - rightMargin, y: 55 },
+    start: { x: leftMargin, y: 52 },
+    end: { x: pageWidth - rightMargin, y: 52 },
     thickness: 0.75,
     color: slate300,
   })
 
   page.drawText('CONFIDENTIAL & PROPRIETARY -- EASTERN COALFIELDS LIMITED (GOVT. OF INDIA)', {
     x: leftMargin,
-    y: 42,
+    y: 38,
     font: helveticaBold,
-    size: 6.5,
+    size: 6.8,
     color: slate500,
   })
 
   page.drawText('COALRR NEXT-GEN R&R PORTAL * DOC REF: PAF-ID-DOCKET-A4', {
-    x: pageWidth - rightMargin - 228,
-    y: 42,
+    x: pageWidth - rightMargin - 238,
+    y: 38,
     font: helvetica,
-    size: 6.5,
+    size: 6.8,
     color: slate500,
   })
 
   const legalFooter = 'Statutory Identity Document generated under Coal India R&R Policy 2012 and Digital Personal Data Protection Act 2023.'
-  const legalFooterW = helvetica.widthOfTextAtSize(legalFooter, 5.5)
+  const legalFooterW = helvetica.widthOfTextAtSize(legalFooter, 6)
   page.drawText(legalFooter, {
     x: (pageWidth - legalFooterW) / 2,
-    y: 30,
+    y: 26,
     font: helvetica,
-    size: 5.5,
+    size: 6,
     color: slate400,
   })
 

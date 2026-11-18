@@ -49,8 +49,8 @@ export type { PlotFeature, GISMapViewerProps } from './GISMapViewer'
 export { NotificationBell } from './NotificationBell'
 export type { Notification, NotificationType, NotificationBellProps } from './NotificationBell'
 
-export { DocumentUploader } from './DocumentUploader'
-export type { UploadedDoc, DocumentUploaderProps } from './DocumentUploader'
+export { DocumentUploader, DocumentUploader as GlobalFileUploader } from './DocumentUploader'
+export type { UploadedDoc, DocumentUploaderProps, DocumentUploaderProps as GlobalFileUploaderProps } from './DocumentUploader'
 
 export { MasterLookup } from './MasterLookup'
 export type { MasterLookupProps } from './MasterLookup'

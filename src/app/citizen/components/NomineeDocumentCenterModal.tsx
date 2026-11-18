@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -26,6 +26,7 @@ import {
   Building2,
   ArrowRight,
   ExternalLink,
+  Sparkles,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -38,11 +39,13 @@ export interface NomineeDocumentCenterModalProps {
   poolId?: string | null
   applicationId?: string | null
   applicationCode?: string | null
+  signedFormADocId?: string | null
+  onOpenFormAUpload?: () => void
   onUploadSuccess?: () => void
 }
 
 interface DocSlot {
-  category: 'FORM_V' | 'FORM_VI' | 'AGE_PROOF' | 'AFFIDAVIT'
+  category: 'FORM_A' | 'FORM_V' | 'FORM_VI' | 'AGE_PROOF' | 'AFFIDAVIT'
   title: string
   subtitle: string
   sopRequirement: string
@@ -51,6 +54,12 @@ interface DocSlot {
 }
 
 const INITIAL_DOC_SLOTS: DocSlot[] = [
+  {
+    category: 'FORM_A',
+    title: 'Signed Form-A (Nomination Legal Instrument)',
+    subtitle: 'Executed by Candidate, Landowner & 2 Witnesses',
+    sopRequirement: 'Physical wet-ink signed printout of Form-A generated dynamically via DocxEngine, bearing signatures of candidate, landowner, and two independent witnesses.',
+  },
   {
     category: 'FORM_V',
     title: 'Signed Form-V (Nominee Bio-Data)',
@@ -83,10 +92,39 @@ export function NomineeDocumentCenterModal({
   poolId,
   applicationId,
   applicationCode,
+  signedFormADocId,
+  onOpenFormAUpload,
   onUploadSuccess,
 }: NomineeDocumentCenterModalProps) {
-  const [docSlots, setDocSlots] = useState<DocSlot[]>(INITIAL_DOC_SLOTS)
+  const [docSlots, setDocSlots] = useState<DocSlot[]>(() =>
+    INITIAL_DOC_SLOTS.map((slot) => {
+      if (slot.category === 'FORM_A' && signedFormADocId) {
+        return {
+          ...slot,
+          uploadedFileId: signedFormADocId,
+          uploadedFileName: 'Signed_Form-A_Execution.pdf',
+        }
+      }
+      return slot
+    })
+  )
   const [uploadingCategory, setUploadingCategory] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (signedFormADocId) {
+      setDocSlots((prev) =>
+        prev.map((slot) =>
+          slot.category === 'FORM_A'
+            ? {
+                ...slot,
+                uploadedFileId: signedFormADocId,
+                uploadedFileName: slot.uploadedFileName || 'Signed_Form-A_Execution.pdf',
+              }
+            : slot
+        )
+      )
+    }
+  }, [signedFormADocId])
 
   const effectiveEntityId = applicationId || poolId || ''
 
@@ -109,11 +147,16 @@ export function NomineeDocumentCenterModal({
 
     setUploadingCategory(category)
     try {
+      const isFormA = category === 'FORM_A'
+      const uploadModule = MODULE_CODES.EMPLOYMENT_APP
+      const uploadEntityType = isFormA ? CHECKABLE_ENTITY_TYPES.NOMINEE_POOL : CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
+      const uploadEntityId = isFormA ? (poolId || effectiveEntityId) : effectiveEntityId
+
       const formData = new FormData()
       formData.append('file', file)
-      formData.append('module', MODULE_CODES.EMPLOYMENT_APP)
-      formData.append('entity_type', CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION)
-      formData.append('entity_id', effectiveEntityId)
+      formData.append('module', uploadModule)
+      formData.append('entity_type', uploadEntityType)
+      formData.append('entity_id', uploadEntityId)
 
       const res = await fetch('/api/files/upload', {
         method: 'POST',
@@ -123,6 +166,22 @@ export function NomineeDocumentCenterModal({
       const data = await res.json()
       if (!res.ok || !data.file_id) {
         throw new Error(data.error || 'Upload failed')
+      }
+
+      if (isFormA) {
+        const poolTargetId = poolId || effectiveEntityId
+        if (poolTargetId) {
+          await fetch('/api/claims/nomination-form-a', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              pool_id: poolTargetId,
+              signed_form_a_doc_id: data.file_id,
+            }),
+          }).catch((err) => {
+            console.warn('[NomineeDocumentCenterModal] Failed to sync signed_form_a_doc_id:', err)
+          })
+        }
       }
 
       setDocSlots((prev) =>
@@ -153,10 +212,10 @@ export function NomineeDocumentCenterModal({
             <div>
               <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
                 <FileCheck2 className="h-5 w-5 text-purple-600" />
-                Statutory Document Center (Form-V &amp; Form-VI)
+                Statutory Document Center (Form-A, Form-V &amp; Form-VI)
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                Download pre-filled statutory instruments strictly in PDF format and upload signed copies with required proofs
+                Download pre-filled statutory instruments generated dynamically by DocxEngine and upload wet-ink signed copies with required proofs
               </DialogDescription>
             </div>
             {applicationCode && (
@@ -174,14 +233,14 @@ export function NomineeDocumentCenterModal({
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Download className="h-4 w-4 text-purple-600" />
-                  1. Statutory PDF Document Generation
+                  1. Statutory Document Generation (DocxEngine)
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Statutory anti-tampering rule: official forms are delivered strictly in immutable PDF format
+                  Statutory instruments pre-filled dynamically from official templates via DocxEngine under Coal India R&amp;R Norms
                 </p>
               </div>
-              <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-[10px] self-start sm:self-auto">
-                Official Form Templates
+              <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-[10px] self-start sm:self-auto font-semibold">
+                Official DocxEngine Forms
               </Badge>
             </div>
 
@@ -192,58 +251,108 @@ export function NomineeDocumentCenterModal({
                   Statutory Standard Operating Procedure (SOP §4.1) Instructions:
                 </p>
                 <ol className="list-decimal pl-4 space-y-0.5">
-                  <li>Download and print both Form-V and Form-VI on legal-size bond paper.</li>
-                  <li>Affix 1 passport-size color photograph of candidate attested across by Gazetted Officer.</li>
-                  <li>Candidate and contributing landowners sign Form-V and Form-VI.</li>
-                  <li>Obtain signatures, UM Nos., and colliery seal of two permanent ECL employee witnesses on Form-VI.</li>
+                  <li>Download and print Form-A (Nomination Deed), Form-V (Candidate Bio-Data), and Form-VI (Plots Schedule) on legal-size bond paper.</li>
+                  <li>Form-A: Candidate and contributing landowner sign in wet-ink before two independent witnesses.</li>
+                  <li>Form-V: Affix 1 passport-size color photograph of candidate attested across by Gazetted Officer.</li>
+                  <li>Form-VI: Obtain signatures, UM Nos., and colliery seal of two permanent ECL employee witnesses.</li>
+                  <li>Upload all physically executed instruments below to attach to your digital application dossier.</li>
                 </ol>
               </div>
             </div>
 
-            {/* Strict PDF Download Buttons (Strictly PDF only - no docx) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            {/* 3 Statutory Forms Generated by DocxEngine */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+              {/* Form-A Card */}
+              <div className="rounded-xl border border-purple-200 bg-background/90 p-3.5 space-y-2 dark:border-purple-900/60 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-foreground">Form-A (Nomination Instrument)</span>
+                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-[9px] flex items-center gap-1 font-mono font-semibold">
+                      <Sparkles className="h-2.5 w-2.5 text-purple-600" />
+                      DocxEngine
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Pre-filled nomination deed linking candidate, landowner &amp; pooled plots (≥ 2.0000 ac)
+                  </p>
+                </div>
+                <div className="space-y-1.5 mt-2">
+                  <Button asChild size="sm" className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
+                    <a
+                      href={`/api/claims/nomination-form-a/download?pool_id=${encodeURIComponent(poolId || effectiveEntityId)}&format=pdf`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download Form-A (PDF)
+                    </a>
+                  </Button>
+                  <Button asChild size="sm" variant="ghost" className="text-purple-700 hover:text-purple-800 dark:text-purple-300 text-[11px] h-6 w-full cursor-pointer">
+                    <a
+                      href={`/api/claims/nomination-form-a/download?pool_id=${encodeURIComponent(poolId || effectiveEntityId)}&format=docx`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Download Word (DOCX)
+                    </a>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Form-V Card */}
               <div className="rounded-xl border border-purple-200 bg-background/90 p-3.5 space-y-2 dark:border-purple-900/60 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground">Form-V (Candidate Bio-Data)</span>
-                    <Badge className="bg-purple-600 text-white text-[9px]">PDF Format</Badge>
+                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-[9px] flex items-center gap-1 font-mono font-semibold">
+                      <Sparkles className="h-2.5 w-2.5 text-purple-600" />
+                      DocxEngine
+                    </Badge>
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-1">
                     Pre-populated personal bio-data, educational credentials, and identification marks
                   </p>
                 </div>
-                <Button asChild size="sm" className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-8 gap-1.5 w-full cursor-pointer mt-2">
-                  <a
-                    href={`/api/employment/documents/download-form-v?pool_id=${encodeURIComponent(effectiveEntityId)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download Form-V (PDF)
-                  </a>
-                </Button>
+                <div className="mt-2">
+                  <Button asChild size="sm" className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
+                    <a
+                      href={`/api/employment/documents/download-form-v?pool_id=${encodeURIComponent(effectiveEntityId)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download Form-V (PDF)
+                    </a>
+                  </Button>
+                </div>
               </div>
 
+              {/* Form-VI Card */}
               <div className="rounded-xl border border-purple-200 bg-background/90 p-3.5 space-y-2 dark:border-purple-900/60 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground">Form-VI (Self-Declaration)</span>
-                    <Badge className="bg-purple-600 text-white text-[9px]">PDF Format</Badge>
+                    <span className="text-xs font-bold text-foreground">Form-VI (Self-Declaration &amp; Plots)</span>
+                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-[9px] flex items-center gap-1 font-mono font-semibold">
+                      <Sparkles className="h-2.5 w-2.5 text-purple-600" />
+                      DocxEngine
+                    </Badge>
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-1">
                     Pre-populated plot schedule (≥ 2.0000 ac), affirmations &amp; 2 employee witness sections
                   </p>
                 </div>
-                <Button asChild size="sm" className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-8 gap-1.5 w-full cursor-pointer mt-2">
-                  <a
-                    href={`/api/employment/documents/download-form-vi?pool_id=${encodeURIComponent(effectiveEntityId)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download Form-VI (PDF)
-                  </a>
-                </Button>
+                <div className="mt-2">
+                  <Button asChild size="sm" className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
+                    <a
+                      href={`/api/employment/documents/download-form-vi?pool_id=${encodeURIComponent(effectiveEntityId)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download Form-VI (PDF)
+                    </a>
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
@@ -303,13 +412,13 @@ export function NomineeDocumentCenterModal({
                         <Badge
                           variant="outline"
                           className={cn(
-                            'text-[10px] shrink-0',
+                            'text-[10px] shrink-0 font-semibold',
                             hasUploaded
                               ? 'border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
                               : 'border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/40'
                           )}
                         >
-                          {hasUploaded ? 'Uploaded' : 'Pending'}
+                          {hasUploaded ? (slot.category === 'FORM_A' ? 'Signed Copy Attached' : 'Uploaded') : 'Pending'}
                         </Badge>
                       </div>
 
@@ -354,7 +463,13 @@ export function NomineeDocumentCenterModal({
                           size="sm"
                           variant={hasUploaded ? 'outline' : 'default'}
                           disabled={isUploadingThis}
-                          onClick={() => document.getElementById(`file-input-${slot.category}`)?.click()}
+                          onClick={() => {
+                            if (slot.category === 'FORM_A' && onOpenFormAUpload) {
+                              onOpenFormAUpload()
+                            } else {
+                              document.getElementById(`file-input-${slot.category}`)?.click()
+                            }
+                          }}
                           className={cn(
                             'h-7 text-xs gap-1.5 cursor-pointer',
                             hasUploaded
@@ -370,7 +485,13 @@ export function NomineeDocumentCenterModal({
                           ) : (
                             <>
                               <UploadCloud className="h-3.5 w-3.5" />
-                              {hasUploaded ? 'Replace Document' : 'Upload Document'}
+                              {hasUploaded
+                                ? slot.category === 'FORM_A'
+                                  ? 'Replace Signed Copy'
+                                  : 'Replace Document'
+                                : slot.category === 'FORM_A'
+                                ? 'Upload Signed Copy'
+                                : 'Upload Document'}
                             </>
                           )}
                         </Button>

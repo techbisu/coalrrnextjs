@@ -66,7 +66,8 @@ export const signDocumentUseCase = globalForDocEngineDI.signDocumentUseCase ?? n
   documentInstanceRepository,
   documentSignatureRequirementResolver,
   resolverRegistry,
-  jobDispatcher
+  jobDispatcher,
+  claimRepository
 )
 
 if (process.env.NODE_ENV !== 'production') {

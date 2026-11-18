@@ -5,8 +5,16 @@ import { randomUUID } from "crypto";
 import { IdentityCryptoService } from "@/core/security/IdentityCryptoService";
 import { CHECKABLE_ENTITY_TYPES } from "@/core/config/module-codes.config";
 import { nowEpoch } from "@/shared/utils/epoch";
+import { ITransactionManager, TxClient } from "@/core/database/ITransactionManager";
+import { PrismaTransactionManager } from "@/infrastructure/persistence/PrismaTransactionManager";
 
 export class PrismaClaimRepository implements IClaimRepository {
+  private transactionManager: ITransactionManager
+
+  constructor(transactionManager?: ITransactionManager) {
+    this.transactionManager = transactionManager ?? new PrismaTransactionManager()
+  }
+
   async findAll(): Promise<any[]> {
     // Schema-honest: form_i_claim has no back-relation to contributions.
     // Fetch contributions separately and attach by form_i_claim_id ?? share_register.claim_id.
@@ -713,8 +721,8 @@ export class PrismaClaimRepository implements IClaimRepository {
     scrutinyRemarks?: string,
     legalSearchingDocId?: string
   ): Promise<{ updatedCount: number; allPlotsApproved: boolean }> {
-    return db.$transaction(async (tx) => {
-      const updateResult = await tx.form_i_claim_plot.updateMany({
+      return this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const updateResult = await tx.form_i_claim_plot.updateMany({
         where: {
           form_i_claim_id: claimId,
           id: { in: plotIds },

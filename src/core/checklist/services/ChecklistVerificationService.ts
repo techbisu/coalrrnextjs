@@ -60,7 +60,6 @@ export class ChecklistVerificationService {
     }
 
     // 2. Try evaluating through the canonical GetChecklistStatusUseCase (stage-aware, show_if-aware, document-attestation aware)
-    // Only attempt when no custom transaction/mock is injected
     if (!this.prismaClient && !tx) {
       try {
         const { getChecklistStatusUseCase } = await import('@/infrastructure/di/modules/core.di')

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { Input } from "@/shared/components/ui/input";
@@ -41,6 +41,8 @@ import {
   Loader2,
   Users,
   Layers,
+  Megaphone,
+  AlertTriangle,
 } from "lucide-react";
 // @ts-ignore
 import JSZip from "jszip";
@@ -121,8 +123,29 @@ export interface Form3RowItem {
   createdAt: string;
 }
 
+export interface PublicNoticeRecord {
+  id: string;
+  claim_id: string;
+  claim_code: string;
+  claimant_name: string;
+  mouza: string;
+  state: string;
+  notice_type: string;
+  published_at: string;
+  expires_at: string | null;
+  days_remaining: number;
+  is_window_active: boolean;
+  freezes: Array<{
+    freeze_id: string;
+    freeze_type: string;
+    status: string;
+    reason: string;
+  }>;
+}
+
 import { useAuth } from "@/core/authorization/providers/AuthProvider";
 import { useRole } from "@/core/authorization/hooks/useRole";
+import { usePermission } from "@/core/authorization/hooks/usePermission";
 import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
 
 export { getDisplayPlotNo, ClaimStatusBadge };
@@ -167,9 +190,16 @@ export function FormIWizardView({
   const t = useAppTranslation("form_i_claim");
   const { user } = useAuth();
   const { hasRole, hasAnyRole } = useRole();
+  const { hasPermission } = usePermission();
   const isCitizen = user?.tenant_id === "public" || hasRole("citizen");
   const isAdmin = hasAnyRole(["admin", "Super Administrator", "Super Admin"]);
+  const canPublishNotice =
+    isAdmin ||
+    hasAnyRole(["AreaLandOfficer", "AreaGeneralManager", "Area Land Officer", "Area General Manager"]) ||
+    hasPermission("claim.publish_form_iii") ||
+    hasPermission("*");
   const canApply = allowApply !== undefined ? allowApply : isCitizen;
+  const queryClient = useQueryClient();
 
   const [mode, setMode] = React.useState<
     "list" | "wizard" | "view" | "ecl_view"
@@ -229,6 +259,53 @@ export function FormIWizardView({
   const form3BatchesList = React.useMemo(() => {
     return Array.isArray(dbForm3Batches) ? (dbForm3Batches as Form3BatchRecord[]) : [];
   }, [dbForm3Batches]);
+
+  // Query Form-III Statutory 21-Day Public Notices from PostgreSQL DB
+  const {
+    data: dbNoticesData,
+    refetch: refetchNotices,
+    isLoading: isNoticesLoading,
+  } = useQuery({
+    queryKey: ["claims_public_notices"],
+    queryFn: async () => {
+      const res = await fetch("/api/claims/publish-form-iii");
+      if (!res.ok) return [];
+      const json = await res.json();
+      return Array.isArray(json.notices) ? (json.notices as PublicNoticeRecord[]) : [];
+    },
+  });
+
+  const noticesList = React.useMemo(() => {
+    return Array.isArray(dbNoticesData) ? dbNoticesData : [];
+  }, [dbNoticesData]);
+
+  const [isPublishingNotice, setIsPublishingNotice] = React.useState(false);
+
+  const handlePublishNotice = async (batchOrClaimId: string) => {
+    setIsPublishingNotice(true);
+    try {
+      const res = await fetch("/api/claims/publish-form-iii", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batch_id: batchOrClaimId, window_days: 21 }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success("Statutory 21-Day Form-III Public Notice published successfully!", {
+          description: "21-day statutory countdown started (Dual freezes PAYOUT_FROZEN & POSSESSION_FROZEN active under BR-08).",
+        });
+        refetchNotices();
+        queryClient.invalidateQueries({ queryKey: ["claims"] });
+        setActiveTab("public_notices");
+      } else {
+        toast.error("Failed to publish notice: " + (data.error || "Unknown error"));
+      }
+    } catch (err: any) {
+      toast.error("Failed to publish notice: " + err.message);
+    } finally {
+      setIsPublishingNotice(false);
+    }
+  };
 
   const form2BatchesList = React.useMemo(() => {
     const dbList = Array.isArray(dbForm2Batches) ? dbForm2Batches : [];
@@ -583,7 +660,7 @@ export function FormIWizardView({
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-3">
             {!isCitizen && (
-              <TabsList className="w-full grid grid-cols-3 h-10 bg-slate-100 dark:bg-slate-900 p-1 border rounded-lg">
+              <TabsList className="w-full grid grid-cols-4 h-10 bg-slate-100 dark:bg-slate-900 p-1 border rounded-lg">
                 <TabsTrigger
                   value="form_i"
                   className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400 shadow-2xs rounded-md"
@@ -612,6 +689,20 @@ export function FormIWizardView({
                 >
                   <FileCheck className="h-3.5 w-3.5 text-indigo-600" />
                   {t("registry.tab_form_iii", "Form 3 Allotment")}
+                  <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-indigo-100 text-indigo-800 font-bold border border-indigo-200">
+                    {form3BatchesList.length}
+                  </Badge>
+                </TabsTrigger>
+
+                <TabsTrigger
+                  value="public_notices"
+                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-amber-700 dark:data-[state=active]:text-amber-400 shadow-2xs rounded-md"
+                >
+                  <Megaphone className="h-3.5 w-3.5 text-amber-600" />
+                  {t("registry.tab_public_notices", "Public Notices (21-Day)")}
+                  <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-amber-100 text-amber-800 font-bold border border-amber-200">
+                    {noticesList.length}
+                  </Badge>
                 </TabsTrigger>
               </TabsList>
             )}
@@ -1324,24 +1415,238 @@ export function FormIWizardView({
                         key: "actions",
                         header: "Action",
                         align: "center",
-                        render: (r) => (
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setWorkspaceTemplateCode("FORM_III");
-                              setWorkspaceClaimId(r.batchId);
-                              setIsWorkspaceOpen(true);
-                            }}
-                            className="h-7 px-2.5 gap-1 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-2xs cursor-pointer"
-                          >
-                            <PenTool className="h-3.5 w-3.5" /> Form 3 Workspace
-                          </Button>
-                        ),
+                        render: (r) => {
+                          const isAlreadyPublished = noticesList.some((n) =>
+                            r.claimIds?.includes(n.claim_id) || r.batchId === n.claim_id
+                          );
+                          return (
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setWorkspaceTemplateCode("FORM_III");
+                                  setWorkspaceClaimId(r.batchId);
+                                  setIsWorkspaceOpen(true);
+                                }}
+                                className="h-7 px-2.5 gap-1 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-2xs cursor-pointer"
+                              >
+                                <PenTool className="h-3.5 w-3.5" /> Form 3 Workspace
+                              </Button>
+
+                              {isAlreadyPublished ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setActiveTab("public_notices")}
+                                  className="h-7 px-2.5 gap-1 text-xs border-amber-400 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold shadow-2xs cursor-pointer"
+                                >
+                                  <Megaphone className="h-3.5 w-3.5 text-amber-600" /> View Notice
+                                </Button>
+                              ) : canPublishNotice ? (
+                                <Button
+                                  size="sm"
+                                  disabled={isPublishingNotice}
+                                  onClick={() => handlePublishNotice(r.batchId)}
+                                  className="h-7 px-2.5 gap-1 text-xs bg-purple-700 hover:bg-purple-800 text-white font-bold shadow-2xs cursor-pointer"
+                                >
+                                  {isPublishingNotice ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Megaphone className="h-3.5 w-3.5" />
+                                  )}
+                                  Publish 21-Day Notice
+                                </Button>
+                              ) : null}
+                            </div>
+                          );
+                        },
                       },
                     ] as Column<Form3BatchRecord>[]
                   }
                   data={form3BatchesList}
                   getRowId={(r) => r.instanceId || r.batchId}
+                  pageSize={10}
+                />
+              </div>
+            </SectionCard>
+          </TabsContent>
+
+          {/* Tab 4: Statutory 21-Day Public Notices */}
+          <TabsContent value="public_notices" className="mt-0 space-y-3">
+            <SectionCard
+              title="Statutory 21-Day Public Notice Registry (BR-08)"
+              icon={Megaphone}
+              description="Form-III Public Domain Publication & Statutory 21-Day Objection Window (Dual Freezes: PAYOUT_FROZEN & POSSESSION_FROZEN active)"
+            >
+              <div className="space-y-4">
+                {/* Statutory Notice Banner (BR-08) */}
+                <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-4 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-3 shadow-xs">
+                  <Megaphone className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="font-bold text-sm text-amber-900 dark:text-amber-100 flex items-center gap-2">
+                      <span>Statutory 21-Day Notice Invariant (BR-08)</span>
+                      <Badge variant="outline" className="text-[10px] bg-amber-200 text-amber-900 font-mono font-semibold">
+                        Dual Freeze Guard
+                      </Badge>
+                    </div>
+                    <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
+                      All land acquisition compensation awards and employment allotment proposals must remain published in the public domain for a statutory notice period of 21 days before award execution. During this window, dual workflow freezes (<code>PAYOUT_FROZEN</code> and <code>POSSESSION_FROZEN</code>) block premature payout or possession. Once the 21-day countdown concludes with zero objections, the window is cleared and claims unlock for Module 04 (Compensation Payroll).
+                    </p>
+                  </div>
+                </div>
+
+                {/* Quick Publish Action if batches available */}
+                {canPublishNotice && form2BatchesList.length > 0 && (
+                  <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 flex-wrap gap-2">
+                    <div className="text-xs text-slate-700 dark:text-slate-300">
+                      <span className="font-semibold">Ready to Publish Form-III Notice?</span> Select an inquiry-verified batch to initiate the 21-day public countdown.
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {form2BatchesList.slice(0, 3).map((b) => {
+                        const isPub = noticesList.some((n) => b.claimIds?.includes(n.claim_id) || b.batchId === n.claim_id);
+                        if (isPub) return null;
+                        return (
+                          <Button
+                            key={b.batchId}
+                            size="sm"
+                            disabled={isPublishingNotice}
+                            onClick={() => handlePublishNotice(b.batchId)}
+                            className="h-7 text-xs bg-purple-700 hover:bg-purple-800 text-white font-bold cursor-pointer gap-1"
+                          >
+                            <Megaphone className="h-3 w-3" /> Publish Notice ({b.claimCodes.slice(0, 1).join("")})
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <DataTable
+                  loading={isNoticesLoading}
+                  searchable={true}
+                  searchPlaceholder="Search Public Notices..."
+                  emptyMessage="No statutory public notice published yet. Generate Form-III proposal and click 'Publish 21-Day Form-III Notice'."
+                  columns={
+                    [
+                      {
+                        key: "claim_code",
+                        header: "Claim Code / Ref",
+                        sortable: true,
+                        render: (r) => (
+                          <div className="space-y-1">
+                            <span className="font-mono text-xs font-bold text-amber-900 dark:text-amber-200 block">
+                              {r.claim_code}
+                            </span>
+                            <div className="text-[10px] text-muted-foreground font-mono">
+                              ID: {r.claim_id.slice(0, 12)}...
+                            </div>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: "claimant_name",
+                        header: "Claimant / Land Loser",
+                        sortable: true,
+                        render: (r) => (
+                          <div className="flex items-center gap-1.5">
+                            <Users className="h-3.5 w-3.5 text-slate-500" />
+                            <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                              {r.claimant_name}
+                            </span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: "mouza",
+                        header: "Mouza",
+                        sortable: true,
+                        render: (r) => (
+                          <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                            {r.mouza || "N/A"}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "published_at",
+                        header: "Publication Date",
+                        sortable: true,
+                        render: (r) => (
+                          <span className="text-xs font-mono text-slate-700 dark:text-slate-300">
+                            {r.published_at ? new Date(r.published_at).toLocaleDateString("en-IN") : "N/A"}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "countdown",
+                        header: "BR-08 Statutory Countdown",
+                        sortable: true,
+                        render: (r) => {
+                          if (r.is_window_active) {
+                            return (
+                              <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 text-xs font-bold px-2 py-0.5 gap-1 shadow-2xs whitespace-nowrap animate-pulse">
+                                <Clock className="h-3.5 w-3.5 text-amber-600" />
+                                {r.days_remaining} Days Remaining
+                              </Badge>
+                            );
+                          }
+                          return (
+                            <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700 text-xs font-bold px-2 py-0.5 gap-1 shadow-2xs whitespace-nowrap">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              Window Cleared (Unlocked for M4)
+                            </Badge>
+                          );
+                        },
+                      },
+                      {
+                        key: "freezes",
+                        header: "Active Dual Freezes",
+                        render: (r) => {
+                          const hasFreezes = Array.isArray(r.freezes) && r.freezes.length > 0;
+                          if (!hasFreezes) {
+                            return (
+                              <span className="text-[11px] text-muted-foreground italic">None (Unfrozen)</span>
+                            );
+                          }
+                          return (
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {r.freezes.map((f: any) => (
+                                <Badge
+                                  key={f.freeze_id || f.freeze_type}
+                                  variant="outline"
+                                  className="text-[10px] font-mono font-semibold bg-rose-50 text-rose-800 border-rose-300 py-0 h-4"
+                                >
+                                  {f.freeze_type}
+                                </Badge>
+                              ))}
+                            </div>
+                          );
+                        },
+                      },
+                      {
+                        key: "actions",
+                        header: "Action",
+                        align: "center",
+                        render: (r) => (
+                          <div className="flex items-center justify-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setWorkspaceTemplateCode("FORM_III");
+                                setWorkspaceClaimId(r.claim_id);
+                                setIsWorkspaceOpen(true);
+                              }}
+                              className="h-7 px-2 text-xs gap-1 border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-semibold cursor-pointer"
+                            >
+                              <FileText className="h-3 w-3" /> Form 3
+                            </Button>
+                          </div>
+                        ),
+                      },
+                    ] as Column<PublicNoticeRecord>[]
+                  }
+                  data={noticesList}
+                  getRowId={(r) => r.id || r.claim_id}
                   pageSize={10}
                 />
               </div>

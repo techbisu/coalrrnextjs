@@ -53,6 +53,15 @@ export function getSeedMilestoneDefinitions() {
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
   ];
 
+  // Compensation Payroll (Module 04) milestones
+  const COMP_PAYROLL: Array<{ id: string; label: string; requires: string[] }> = [
+    { id: 'BOARD_SANCTION', label: 'Board & Director Consent', requires: [] },
+    { id: 'CMD_SANCTION', label: 'CMD Administrative Sanction Order', requires: ['BOARD_SANCTION'] },
+    { id: 'AWARD_PUBLICATION', label: 'Compensation Award Published', requires: ['CMD_SANCTION'] },
+    { id: 'AWARD_WINDOW_EXPIRED', label: 'Award Claim Window Expired', requires: ['AWARD_PUBLICATION'] },
+    { id: 'TRIBUNAL_DEPOSIT', label: 'Tribunal Compensation Deposited', requires: ['AWARD_WINDOW_EXPIRED'] },
+  ];
+
   for (const m of DP) {
     definitions.push({
       moduleCode: MODULE_CODES.LAND_SCHEDULE,
@@ -69,6 +78,16 @@ export function getSeedMilestoneDefinitions() {
       milestoneCode: m.id,
       name: m.label,
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      requires: [...m.requires],
+    });
+  }
+
+  for (const m of COMP_PAYROLL) {
+    definitions.push({
+      moduleCode: MODULE_CODES.COMPENSATION_PAYROLL,
+      milestoneCode: m.id,
+      name: m.label,
+      entityType: CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
       requires: [...m.requires],
     });
   }

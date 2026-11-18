@@ -882,3 +882,80 @@
 - **Enforcement Layer**: Workflow Spine Engine + Guards Registry + Application Use Case + Database Checklist Rules
 - **Last Verified**: 2026-11-05
 
+---
+
+### BR-52: Multi-Khatian Plot Area Remaining Allocation Invariant
+- **Category**: Land Acquisition / RoR & Share Register Statutory Entitlement
+- **Rule Statement**:
+  1. **Multi-Khatian Plot Mapping**: A single survey plot schedule (`acquisition.plot_schedule`) may be shared across multiple Khatians (`master.khatian`) or registered across multiple shares.
+  2. **Cumulative Allocation Bound**: The cumulative sum of all shares allocated to a plot across all khatians ($\sum \text{share\_acres}$) must never exceed the plot's total statutory acquired area (`plot_schedule.to_be_acquired_area`):
+     $$\sum_{k \in \text{Khatians}} \text{AllocatedArea}(k, p) \le \text{to\_be\_acquired\_area}(p)$$
+  3. **Remaining Area Validation**: When adding share entries, the system computes $\text{RemainingArea} = \text{to\_be\_acquired\_area} - \sum \text{AllocatedArea}$. Any new entry or batch of entries where $\sum \text{new\_share\_acres} > \text{RemainingArea} + 0.0001$ is rejected both client-side and server-side with statutory error: `Area exceeds remaining: requested X Ac, remaining Y Ac (total Z Ac, allocated W Ac)`.
+  4. **Atomic Batch Multi-Mapping**: Users may map 1 Plot $\rightarrow$ Multiple Khatians or 1 Khatian $\rightarrow$ Multiple Plots in a single atomic transaction.
+  5. **Auto-Population & Presets**: Selection of a plot automatically populates the plot type badge, plot number, bata number, and remaining area. Selection of `GOVT_DEPARTMENT` or `FOREST_DEPARTMENT` auto-populates statutory authority names and department codes from configured presets (`GOVT_DEPT_PRESETS`, `FOREST_DEPT_PRESETS`).
+- **Verification Status**: **HOLDS** (Verified 2026-11-13 in `tests/unit/claims/share-register-multi-khatian.test.ts`)
+- **Code & Catalog Evidence**:
+  - Repository: `src/infrastructure/persistence/repositories/PrismaShareRegisterRepository.ts` (`addBatchEntries`, `addEntry`, `getPlotAllocatedArea`, `getShareRegisterView`)
+  - Interface: `src/modules/land-acquisition/interfaces/IShareRegisterRepository.ts`
+  - API Route: `src/app/api/claims/share-register/route.ts` (`action === 'add_batch'`, `action === 'get_plot_area'`)
+  - UI Component: `src/shared/components/coalrr/claims/ShareRegisterPanel.tsx` (`PlotDetailCard`, `KhatianRowEditor`, Mode Toggle)
+  - Unit Tests: `tests/unit/claims/share-register-multi-khatian.test.ts`, `tests/unit/shared/utils/plot-khatian.test.ts`
+- **Enforcement Layer**: Dual-layer (Server-Side Repository Validation + Client-Side Realtime Guard & Running Sum)
+- **Last Verified**: 2026-11-13
+
+
+---
+
+### BR-53: Land Purchase Tally Deduplication & Co-owner Share Integrity Invariant
+- **Category**: Land Acquisition & Financial Tally / Co-owner Share Integrity & Anti-Duplication
+- **Rule Statement**:
+  1. **Cadastral Mouza Composite Uniqueness**:
+     Survey plot numbers repeat across revenue villages (mouzas) starting from plot 1; plot uniqueness is statutorily valid only within its Mouza boundary (`mouza_lgd`). Enforced at the database level via composite partial unique index `acquisition.uq_plot_schedule_mouza_plot_active` on `(proposal_id, mouza_lgd, UPPER(TRIM(plot_no))) WHERE (del_ts IS NULL AND acq_status NOT IN ('CANCELLED', 'WITHDRAWN', 'CLOSED'))`. Similarly, Khatian records are unique per Mouza and tenancy type via `master.uq_khatian_mouza_no_type`.
+  2. **Co-Owner Share Integrity Invariant**:
+     The aggregate sum of co-owner shares for any plot schedule slice must never exceed the total acquired area of the parcel:
+     $$\sum_{i} \text{share\_acres}_i \le \text{to\_be\_acquired\_area} + 0.0001\text{ Ac}$$
+     Enforced at the database level by PostgreSQL triggers `master.trg_khatian_share_aggregate_limit` on `master.khatian_share` and `claims.trg_share_register_plot_area_limit` on `claims.share_register`, immediately raising a statutory exception on any over-allocation attempt.
+  3. **Single-Benefit Lifetime & Project Boundaries**:
+     - Absolute lifetime limit of at most 1 colliery employment appointment per PAN across all time (`employment.uq_employment_application_appointed_pan_lifetime`, BR-1).
+     - At most 1 active nominee pool per PAN per project (`employment.uq_nominee_pool_proj_pan_active`, BR-10).
+     - At most 1 active PAF family per PAN per project (`paf.uq_paf_family_proj_pan_active`, BR-27).
+     - At most 1 resettlement colony plot allotment per displaced PAF family (`rnr.uq_colony_plot_allotment`, `rnr.uq_rnr_plot_allotment_paf`, BR-46).
+     - At most 1 compensation payroll line per share register slice (`payroll.uq_compensation_payroll_line_share`).
+     - At most 1 statutory grant allowance per PAF family per payroll (`rnr.uq_rnr_payroll_line_grant`).
+  4. **CTE Pre-Aggregated SSoT Reconciliation (Cartesian Explosion Prevention)**:
+     In statutory tally reporting, benefits (cash compensation, bank disbursements, colliery employment, and R&R grants) must be pre-aggregated into separate Common Table Expressions (CTEs) at their respective entity grains (`share_reg_id`, `owner_id`) before joining at the canonical 1:1 grain of `(proposal_id, schedule_id, share_reg_id)`. Direct relational cross-joining of child arrays is strictly prohibited to prevent row multiplication and distorted financial audits.
+- **Verification Status**: **HOLDS** (Verified 2026-11-17)
+- **Code & Catalog Evidence**:
+  - Migration Script: `scripts/sql/m91_land_purchase_tally_deduplication.sql` & `db/migrations/M91_land_purchase_tally_deduplication_guards.sql`
+  - Database View: `acquisition.v_land_purchase_tally_report`
+  - Repository & Use Case: `src/infrastructure/persistence/repositories/PrismaLandPurchaseTallyRepository.ts`, `src/application/use-cases/land-acquisition/GetLandPurchaseTallyReportUseCase.ts`
+  - Interface: `src/modules/land-acquisition/interfaces/ILandPurchaseTallyRepository.ts`
+  - DI Container: `src/infrastructure/di/modules/land.di.ts` (`landPurchaseTallyRepository`, `getLandPurchaseTallyReportUseCase`)
+- **Enforcement Layer**: Database Unique Partial Indexes + PostgreSQL Triggers + CTE Pre-Aggregation View + Clean Architecture Use Case
+- **Last Verified**: 2026-11-17
+
+---
+
+### BR-54: Workflow Desk Claim Exclusivity & Sender Pre-Claim Recall Lifecycle
+- **Category**: Workflow Architecture / Single-Writer Desk Claim & Statutory Dispatch Lifecycle (DEC-40)
+- **Rule Statement**:
+  1. **Working Desk Claim Exclusivity**:
+     - When an authenticated officer claims a workflow proposal (`public.process.claimed_by === user.id`), ONLY that claimant (or a privileged administrator holding `*`) can access or execute forward, return, and review actions.
+     - For all non-claimants, forward, return, and review actions are locked fail-closed across both backend (`WorkflowSpineEngine.route`, `GetAvailableRoutesUseCase`) and frontend (`GenericWorkflowActionCenter`, `GenericWorkflowHeroHeader`, `UnifiedRoutingActionDialog`, `WorkflowInboxView`), returning clear feedback identifying the current claimant.
+  2. **Sender Pre-Claim Recall / Re-Forward**:
+     - When an officer forwards a proposal to a receiving role, the process enters the target stage in an unassigned pool (`public.process.claimed_by IS NULL`).
+     - **Before any officer in the target role claims the process**, the previous forwarder (the actor of the latest `workflow_action`) retains the statutory right to recall the proposal back to their own desk or re-forward it with corrected instructions.
+     - Upon recall by the sender, the process returns to `latestAction.from_state` and `public.process.claimed_by` is atomically re-pinned to the recalling officer so they immediately regain custody.
+  3. **Target Claim Boundary Gate**:
+     - The moment an officer in the target desk claims the proposal (`public.process.claimed_by = target_officer_id`), the sender's recall window is permanently closed.
+     - Attempted recall or re-forward by the previous sender is rejected with `CANNOT_RECALL_CLAIMED: This workflow has already been claimed by Officer #[id] in the receiving desk. Only the claimant can take action.`
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/workflow/claim-exclusivity-and-reforward.test.ts`)
+- **Code & Catalog Evidence**:
+  - Engine: `src/core/workflow/spine/engine.ts` (`executeRoute`, `claim`, `releaseClaim`)
+  - Use Cases: `src/application/use-cases/workflow/spine/GetAvailableRoutesUseCase.ts`, `GetWorkflowHistoryUseCase.ts`
+  - Service: `src/core/workflow/services/WorkflowHeaderService.ts` (`claim`, `previousAction`)
+  - API Routes: `src/app/api/workflow/routing-action/[id]/re-execute/route.ts`, `src/app/api/workflow/spine/route/route.ts`
+  - UI Components: `src/shared/components/coalrr/workflow/GenericWorkflowActionCenter.tsx`, `GenericWorkflowHeroHeader.tsx`, `UnifiedRoutingActionDialog.tsx`, `ReExecuteRouteDialog.tsx`, `WorkflowInboxView.tsx`
+  - Tests: `tests/unit/workflow/claim-exclusivity-and-reforward.test.ts`
+- **Enforcement Layer**: Clean Architecture Engine + API Route Guards + Header Summary Resolution + Declarative UI Action Gates
+- **Last Verified**: 2026-11-17

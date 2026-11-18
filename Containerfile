@@ -17,8 +17,8 @@ COPY package.json package-lock.json ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-# Clean production/dev install for building
-RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
+# Clean production/dev install for building with reduced memory overhead
+RUN npm ci --no-audit --progress=false --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
 
 # -----------------------------------------------------------------------------
 # 2. Builder Stage
@@ -74,6 +74,9 @@ USER node
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/docs ./docs
+COPY --from=builder --chown=node:node /app/AGENTS.md ./AGENTS.md
+COPY --from=builder --chown=node:node /app/.agents/rules ./.agents/rules
 
 # Ensure upload directory exists inside standalone structure if referenced locally
 RUN mkdir -p uploads

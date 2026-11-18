@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -53,7 +53,9 @@ export class LibreOfficeConversionAdapter implements IPdfConversionAdapter {
     const candidatePaths: string[] = [];
     if (process.platform === 'win32') {
       candidatePaths.push(
+        'C:\\Program Files\\LibreOffice\\program\\soffice.com',
         'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
+        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.com',
         'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe'
       );
     } else if (process.platform === 'darwin') {
@@ -86,7 +88,7 @@ export class LibreOfficeConversionAdapter implements IPdfConversionAdapter {
     }
 
     const binaryPath = this.resolveBinaryPath();
-    const timeoutMs = options?.timeoutMs ?? 30000;
+    const timeoutMs = options?.timeoutMs ?? 60000;
 
     const release = await LibreOfficeConversionAdapter.limiter.acquire();
 
@@ -104,18 +106,23 @@ export class LibreOfficeConversionAdapter implements IPdfConversionAdapter {
 
       writeFileSync(inputDocxPath, docxBuffer);
 
-      // Construct file URI for isolated user installation
+      // Construct file URI for isolated user installation with proper URL encoding
       let profileUri: string;
       if (process.platform === 'win32') {
         const normalized = profileDir.replace(/\\/g, '/');
-        profileUri = `file:///${normalized}`;
+        profileUri = `file:///${encodeURI(normalized)}`;
       } else {
-        profileUri = `file://${profileDir}`;
+        profileUri = `file://${encodeURI(profileDir)}`;
       }
 
       const args = [
         `-env:UserInstallation=${profileUri}`,
         '--headless',
+        '--invisible',
+        '--nologo',
+        '--nofirststartwizard',
+        '--norestore',
+        '--nolockcheck',
         '--convert-to',
         'pdf',
         '--outdir',
@@ -131,10 +138,18 @@ export class LibreOfficeConversionAdapter implements IPdfConversionAdapter {
           windowsHide: true,
         });
 
-        const timer = setTimeout(() => {
+        const killProcess = () => {
           try {
-            proc.kill('SIGKILL');
+            if (process.platform === 'win32' && proc.pid) {
+              execSync(`taskkill /pid ${proc.pid} /T /F`, { stdio: 'ignore' });
+            } else {
+              proc.kill('SIGKILL');
+            }
           } catch {}
+        };
+
+        const timer = setTimeout(() => {
+          killProcess();
           reject(new Error(`[LibreOfficeConversionAdapter] Conversion timed out after ${timeoutMs}ms`));
         }, timeoutMs);
 
@@ -148,6 +163,7 @@ export class LibreOfficeConversionAdapter implements IPdfConversionAdapter {
 
         proc.on('error', (err) => {
           clearTimeout(timer);
+          killProcess();
           reject(new Error(`[LibreOfficeConversionAdapter] Process spawn error: ${err.message}`));
         });
 

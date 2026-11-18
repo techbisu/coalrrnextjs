@@ -6,6 +6,8 @@ import { PrismaKhatianRepository } from '@/infrastructure/persistence/repositori
 import { PrismaKhatianPlotRepository } from '@/infrastructure/persistence/repositories/PrismaKhatianPlotRepository'
 import { PrismaKhatianShareRepository } from '@/infrastructure/persistence/repositories/PrismaKhatianShareRepository'
 import { PrismaShareRegisterRepository } from '@/infrastructure/persistence/repositories/PrismaShareRegisterRepository'
+import { PrismaLandPurchaseTallyRepository } from '@/infrastructure/persistence/repositories/PrismaLandPurchaseTallyRepository'
+import { GetLandPurchaseTallyReportUseCase } from '@/application/use-cases/land-acquisition/GetLandPurchaseTallyReportUseCase'
 
 import { GetClaimsUseCase } from '@/application/use-cases/land-acquisition/claims/GetClaimsUseCase'
 import { SubmitClaimUseCase } from '@/application/use-cases/land-acquisition/claims/SubmitClaimUseCase'
@@ -26,13 +28,15 @@ import { LockShareRegisterUseCase } from '@/application/use-cases/land-acquisiti
 import { ImportRorScheduleUseCase } from '@/application/use-cases/land-acquisition/ImportRorScheduleUseCase'
 import { TriggerM3ClaimsUseCase } from '@/application/use-cases/land-acquisition/TriggerM3ClaimsUseCase'
 
-export const claimRepository = new PrismaClaimRepository()
-export const plotRepository = new PrismaPlotRepository()
-export const landOwnerRepository = new PrismaLandOwnerRepository()
+export const claimRepository = new PrismaClaimRepository(transactionManager)
+export const plotRepository = new PrismaPlotRepository(transactionManager)
+export const landOwnerRepository = new PrismaLandOwnerRepository(transactionManager)
 export const khatianRepository = new PrismaKhatianRepository()
 export const khatianPlotRepository = new PrismaKhatianPlotRepository()
 export const khatianShareRepository = new PrismaKhatianShareRepository()
 export const shareRegisterRepository = new PrismaShareRegisterRepository()
+export const landPurchaseTallyRepository = new PrismaLandPurchaseTallyRepository()
+export const getLandPurchaseTallyReportUseCase = new GetLandPurchaseTallyReportUseCase(landPurchaseTallyRepository)
 
 export const materializeClaimUseCase = new MaterializeClaimUseCase(
   transactionManager,

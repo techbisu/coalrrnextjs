@@ -83,6 +83,7 @@ export class UrlParser {
       'dashboard': 'dashboard',
       'projects': 'project-master',
       'proposals': 'acquisition',
+      'land-purchase-tally': 'land-purchase-tally',
       'payrolls': 'payroll-builder',
       'claims': 'form-i-wizard',
       'rnr-assets': 'rnr-asset',

@@ -8,8 +8,16 @@ import {
 } from '@/modules/land-acquisition/interfaces/ILandOwnerRepository'
 import { randomUUID, createHash } from 'crypto'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
 export class PrismaLandOwnerRepository implements ILandOwnerRepository {
+  private transactionManager: ITransactionManager
+
+  constructor(transactionManager?: ITransactionManager) {
+    this.transactionManager = transactionManager ?? new PrismaTransactionManager()
+  }
+
   async findById(ownerId: string): Promise<any | null> {
     return db.land_owner.findUnique({
       where: { owner_id: ownerId },
@@ -65,10 +73,10 @@ export class PrismaLandOwnerRepository implements ILandOwnerRepository {
   }
 
   async syncVerifiedClaimant(params: SyncClaimantParams): Promise<SyncClaimantResult> {
-    const { claimId, actor } = params
+      const { claimId, actor } = params
 
-    return db.$transaction(async (tx) => {
-      const claim = await tx.form_i_claim.findUnique({
+      return this.transactionManager.runInTransaction(async (tx: TxClient) => {
+        const claim = await tx.form_i_claim.findUnique({
         where: { id: claimId },
       })
 

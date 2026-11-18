@@ -4,6 +4,7 @@ import { PrismaAcqProposalRepository } from '@/infrastructure/persistence/reposi
 import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config'
 import { PrismaProjectRepository } from '@/infrastructure/persistence/repositories/PrismaProjectRepository'
 import { ProjectLimitService } from '@/core/compliance/services/ProjectLimitService'
+import { transactionManager } from './transaction.di'
 
 import { GetProposalsUseCase } from '@/application/use-cases/proposal/GetProposalsUseCase'
 import { CreateProposalUseCase } from '@/application/use-cases/proposal/CreateProposalUseCase'
@@ -54,9 +55,9 @@ const globalForProposalDI = globalThis as unknown as {
   plotQueryService: PlotQueryService | undefined
 }
 
-export const acqProposalRepository = new PrismaAcqProposalRepository()
+export const acqProposalRepository = new PrismaAcqProposalRepository(transactionManager)
 export const projectLimitService = new ProjectLimitService()
-const projectRepository = new PrismaProjectRepository()
+const projectRepository = new PrismaProjectRepository(transactionManager)
 
 // Checklist dependencies for SubmitProposalUseCase gate
 const proposalChecklistRegistry = new ChecklistContextRegistry()

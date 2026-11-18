@@ -50,6 +50,7 @@ export interface EntityFileManagerModalProps {
   title?: string
   description?: string
   defaultTab?: 'list' | 'upload' | 'link'
+  defaultTags?: string[]
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -101,6 +102,7 @@ export function EntityFileManagerModal({
   title = 'Document Workspace',
   description = 'Browse, upload tagged documents, and link repository files to this record.',
   defaultTab = 'list',
+  defaultTags = [],
 }: EntityFileManagerModalProps) {
   const qc = useQueryClient()
   const [activeTab, setActiveTab] = React.useState<'list' | 'upload' | 'link'>(defaultTab)
@@ -127,7 +129,12 @@ export function EntityFileManagerModal({
 
   // ── Tab 2 state ───────────────────────────────────────────────────────────
   const [pendingUploads, setPendingUploads]   = React.useState<File[]>([])
-  const [selectedTags, setSelectedTags]       = React.useState<string[]>([])
+  const [selectedTags, setSelectedTags]       = React.useState<string[]>(defaultTags)
+
+  // Reset selected tags when defaultTags change (e.g., different upload field)
+  React.useEffect(() => {
+    setSelectedTags(defaultTags)
+  }, [defaultTags])
   const [customTag, setCustomTag]             = React.useState('')
   const [isUploading, setIsUploading]         = React.useState(false)
   const [uploadProgress, setUploadProgress]   = React.useState(0)

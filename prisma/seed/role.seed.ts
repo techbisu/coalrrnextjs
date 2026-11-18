@@ -78,6 +78,9 @@ export const CANONICAL_PERMS = [
   // ── R&R Asset Proposal (M7) module ──────────────────────────────────────
   'rnr.view', 'rnr.create', 'rnr.assemble', 'rnr.area_vet', 'rnr.hq_vet', 'rnr.award.publish',
 
+  // ── Cross-Module Workflow ────────────────────────────────────────────────
+  'workflow.view', 'workflow.approve', 'workflow.reject', 'workflow.return',
+
   // ── Nominee Pool (M9) module ──────────────────────────────────────────
   'pool.view', 'pool.view.own', 'pool.create', 'pool.contribute',
   'pool.nominate.internal', 'pool.revoke_contribution',
@@ -91,7 +94,7 @@ export const CANONICAL_PERMS = [
   'employment.pool.view', 'employment.pool.create', 'employment.serial.view',
   'employment.file.workspace.view', 'employment.file.workspace.upload',
 
-  // ── Document Signature Permissions (Form-VII, Form-XVI, Form-XXII) ─────
+  // ── Document Signature Permissions (Statutory Form Signatures — ECL Internal Only) ─────
   'form_xvi.sign.surveyor',
   'form_xvi.sign.manager',
   'form_xvi.sign.agent',
@@ -113,6 +116,152 @@ export const CANONICAL_PERMS = [
   'form_xxii.sign.area_land_cell_member',
   'form_xxii.sign.area_land_officer',
   'form_xxii.sign.area_gm',
+
+  // Form-I
+  'form_i.sign.land_clerk',
+  'form_i.sign.surveyor',
+  'form_i.sign.colliery_manager',
+
+  // Form-II
+  'form_ii.sign.land_clerk',
+  'form_ii.sign.surveyor',
+  'form_ii.sign.colliery_manager',
+  'form_ii.sign.project_agent',
+
+  // Form-III
+  'form_iii.sign.area_land_officer',
+  'form_iii.sign.area_gm',
+
+  // Form-IV
+  'form_iv.sign.surveyor',
+  'form_iv.sign.colliery_manager',
+  'form_iv.sign.area_land_officer',
+
+  // Form-IV Possession
+  'form_iv_possession.sign.colliery_manager',
+  'form_iv_possession.sign.project_agent',
+  'form_iv_possession.sign.area_land_officer',
+  'form_iv_possession.sign.area_gm',
+
+  // Form-V (ECL internal signatures only)
+  'form_v.sign.land_clerk',
+  'form_v.sign.colliery_manager',
+  'form_v.sign.area_land_officer',
+
+  // Form-VI
+  'form_vi.sign.land_clerk',
+  'form_vi.sign.surveyor',
+  'form_vi.sign.colliery_manager',
+
+  // Form-VIII
+  'form_viii.sign.land_clerk',
+  'form_viii.sign.surveyor',
+  'form_viii.sign.colliery_manager',
+  'form_viii.sign.project_agent',
+  'form_viii.sign.area_land_officer',
+  'form_viii.sign.area_gm',
+
+  // Form-IX
+  'form_ix.sign.land_clerk',
+  'form_ix.sign.colliery_manager',
+  'form_ix.sign.project_agent',
+  'form_ix.sign.area_land_officer',
+  'form_ix.sign.area_gm',
+
+  // Form-X
+  'form_x.sign.land_clerk',
+  'form_x.sign.surveyor',
+  'form_x.sign.colliery_manager',
+  'form_x.sign.project_agent',
+  'form_x.sign.area_land_officer',
+  'form_x.sign.area_personnel_manager',
+
+  // Form-XI
+  'form_xi.sign.surveyor',
+  'form_xi.sign.colliery_manager',
+  'form_xi.sign.project_agent',
+  'form_xi.sign.area_land_officer',
+
+  // Form-XII
+  'form_xii.sign.land_clerk',
+  'form_xii.sign.colliery_manager',
+  'form_xii.sign.project_agent',
+  'form_xii.sign.area_land_officer',
+  'form_xii.sign.area_personnel_manager',
+
+  // Form-XIII
+  'form_xiii.sign.area_land_cell_member',
+  'form_xiii.sign.area_land_officer',
+  'form_xiii.sign.area_gm',
+
+  // Form-XIV
+  'form_xiv.sign.land_officer_hq',
+  'form_xiv.sign.gm_lre_hq',
+
+  // Form-XV
+  'form_xv.sign.surveyor',
+  'form_xv.sign.colliery_manager',
+  'form_xv.sign.area_land_officer',
+
+  // Form-XVA
+  'form_xva.sign.surveyor',
+  'form_xva.sign.colliery_manager',
+  'form_xva.sign.area_land_officer',
+
+  // Form-XVII
+  'form_xvii.sign.land_clerk',
+  'form_xvii.sign.surveyor',
+  'form_xvii.sign.colliery_manager',
+  'form_xvii.sign.project_agent',
+  'form_xvii.sign.area_land_officer',
+  'form_xvii.sign.area_personnel_manager',
+
+  // Form-XVIII
+  'form_xviii.sign.land_clerk',
+  'form_xviii.sign.colliery_manager',
+  'form_xviii.sign.project_agent',
+  'form_xviii.sign.area_land_officer',
+  'form_xviii.sign.area_personnel_manager',
+
+  // Form-XIX
+  'form_xix.sign.colliery_manager',
+  'form_xix.sign.area_land_officer',
+
+  // Form-XXI
+  'form_xxi.sign.area_land_officer',
+  'form_xxi.sign.area_gm',
+
+  // Form-XXIII
+  'form_xxiii.sign.area_land_officer',
+  'form_xxiii.sign.area_gm',
+
+  // Form-XXIV
+  'form_xxiv.sign.area_gm',
+
+  // Form-A (ECL internal signatures only)
+  'form_a.sign.land_clerk',
+  'form_a.sign.surveyor',
+  'form_a.sign.colliery_manager',
+
+  // Form-B
+  'form_b.sign.surveyor',
+  'form_b.sign.colliery_manager',
+  'form_b.sign.project_agent',
+
+  // Form-C
+  'form_c.sign.unit_officer',
+  'form_c.sign.area_personnel_manager',
+
+  // Form-D
+  'form_d.sign.surveyor',
+  'form_d.sign.colliery_manager',
+  'form_d.sign.project_agent',
+  'form_d.sign.area_land_officer',
+  'form_d.sign.area_finance_manager',
+
+  // Attestation Form (ECL authorities only)
+  'attestation_form.sign.area_land_officer',
+  'attestation_form.sign.area_gm',
 
   // ── Disbursement & Form-D Permanent Ledger module (M8) ───────────────────
   'disbursement.view', 'disbursement.create', 'disbursement.approve_finance', 'disbursement.execute',
@@ -220,6 +369,7 @@ export const adminPerms = [
     'file.workspace.view',
     'milestone.view',
     'dashboard.view',
+    'workflow.view',
   ]
 
   export const unitOperatorPerms = [
@@ -246,6 +396,7 @@ export const adminPerms = [
     'compensation.view', 'compensation.edit',
     'document.download_docx',
     'dashboard.view',
+    'workflow.view',
   ]
 
   export const areaReviewerPerms = [
@@ -273,6 +424,7 @@ export const adminPerms = [
     'claim.approve',
     'document.download_docx',
     'dashboard.view',
+    'workflow.view',
   ]
 
   export const hqApproverPerms = [
@@ -302,6 +454,7 @@ export const adminPerms = [
     'claim.approve',
     'document.download_docx',
     'dashboard.view',
+    'workflow.view',
   ]
 
   // 2. Role Definitions mapped directly to specifications
@@ -328,6 +481,18 @@ export const adminPerms = [
         ...unitOperatorPerms,
         'form_vii.sign.purchasing_land_clerk',
         'form_vii.sign.adjacent_land_clerk',
+        'form_i.sign.land_clerk',
+        'form_ii.sign.land_clerk',
+        'form_v.sign.land_clerk',
+        'form_vi.sign.land_clerk',
+        'form_viii.sign.land_clerk',
+        'form_ix.sign.land_clerk',
+        'form_x.sign.land_clerk',
+        'form_xi.sign.surveyor',
+        'form_xii.sign.land_clerk',
+        'form_xvii.sign.land_clerk',
+        'form_xviii.sign.land_clerk',
+        'form_a.sign.land_clerk',
       ],
     },
     'Surveyor': {
@@ -338,6 +503,19 @@ export const adminPerms = [
         'form_xvi.sign.surveyor',
         'form_vii.sign.purchasing_survey_officer',
         'form_vii.sign.adjacent_survey_officer',
+        'form_i.sign.surveyor',
+        'form_ii.sign.surveyor',
+        'form_iv.sign.surveyor',
+        'form_vi.sign.surveyor',
+        'form_viii.sign.surveyor',
+        'form_x.sign.surveyor',
+        'form_xi.sign.surveyor',
+        'form_xv.sign.surveyor',
+        'form_xva.sign.surveyor',
+        'form_xvii.sign.surveyor',
+        'form_a.sign.surveyor',
+        'form_b.sign.surveyor',
+        'form_d.sign.surveyor',
       ],
     },
     'Colliery Manager': {
@@ -350,6 +528,25 @@ export const adminPerms = [
         'form_xvi.sign.manager',
         'form_vii.sign.purchasing_project_manager',
         'form_vii.sign.adjacent_project_manager',
+        'form_i.sign.colliery_manager',
+        'form_ii.sign.colliery_manager',
+        'form_iv.sign.colliery_manager',
+        'form_iv_possession.sign.colliery_manager',
+        'form_v.sign.colliery_manager',
+        'form_vi.sign.colliery_manager',
+        'form_viii.sign.colliery_manager',
+        'form_ix.sign.colliery_manager',
+        'form_x.sign.colliery_manager',
+        'form_xi.sign.colliery_manager',
+        'form_xii.sign.colliery_manager',
+        'form_xv.sign.colliery_manager',
+        'form_xva.sign.colliery_manager',
+        'form_xvii.sign.colliery_manager',
+        'form_xviii.sign.colliery_manager',
+        'form_xix.sign.colliery_manager',
+        'form_a.sign.colliery_manager',
+        'form_b.sign.colliery_manager',
+        'form_d.sign.colliery_manager',
       ],
     },
     'Project Agent': {
@@ -362,6 +559,17 @@ export const adminPerms = [
         'form_xvi.sign.agent',
         'form_vii.sign.purchasing_project_agent',
         'form_vii.sign.adjacent_project_agent',
+        'form_ii.sign.project_agent',
+        'form_iv_possession.sign.project_agent',
+        'form_viii.sign.project_agent',
+        'form_ix.sign.project_agent',
+        'form_x.sign.project_agent',
+        'form_xi.sign.project_agent',
+        'form_xii.sign.project_agent',
+        'form_xvii.sign.project_agent',
+        'form_xviii.sign.project_agent',
+        'form_b.sign.project_agent',
+        'form_d.sign.project_agent',
       ],
     },
 
@@ -374,6 +582,25 @@ export const adminPerms = [
         'form_vii.sign.purchasing_area_land_officer',
         'form_vii.sign.adjacent_area_land_officer',
         'form_xxii.sign.area_land_officer',
+        'form_iii.sign.area_land_officer',
+        'form_iv.sign.area_land_officer',
+        'form_iv_possession.sign.area_land_officer',
+        'form_v.sign.area_land_officer',
+        'form_viii.sign.area_land_officer',
+        'form_ix.sign.area_land_officer',
+        'form_x.sign.area_land_officer',
+        'form_xi.sign.area_land_officer',
+        'form_xii.sign.area_land_officer',
+        'form_xiii.sign.area_land_officer',
+        'form_xv.sign.area_land_officer',
+        'form_xva.sign.area_land_officer',
+        'form_xvii.sign.area_land_officer',
+        'form_xviii.sign.area_land_officer',
+        'form_xix.sign.area_land_officer',
+        'form_xxi.sign.area_land_officer',
+        'form_xxiii.sign.area_land_officer',
+        'form_d.sign.area_land_officer',
+        'attestation_form.sign.area_land_officer',
       ],
     },
     'Area Land Cell Member': {
@@ -384,6 +611,7 @@ export const adminPerms = [
         'acquisition.approve', 'proposal.approve',
         'document.review',
         'form_xxii.sign.area_land_cell_member',
+        'form_xiii.sign.area_land_cell_member',
       ],
     },
     'Area General Manager': {
@@ -394,6 +622,15 @@ export const adminPerms = [
         'form_vii.sign.purchasing_area_gm',
         'form_vii.sign.adjacent_area_gm',
         'form_xxii.sign.area_gm',
+        'form_iii.sign.area_gm',
+        'form_iv_possession.sign.area_gm',
+        'form_viii.sign.area_gm',
+        'form_ix.sign.area_gm',
+        'form_xiii.sign.area_gm',
+        'form_xxi.sign.area_gm',
+        'form_xxiii.sign.area_gm',
+        'form_xxiv.sign.area_gm',
+        'attestation_form.sign.area_gm',
       ],
     },
     'Area Finance Manager': {
@@ -406,6 +643,7 @@ export const adminPerms = [
         'disbursement.reconcile', 'disbursement.annuity.manage', 'disbursement.tribunal.record',
         'disbursement.decrypt_bank', 'ledger.view', 'ledger.export',
         'file.workspace.upload',
+        'form_d.sign.area_finance_manager',
       ],
     },
 
@@ -413,12 +651,18 @@ export const adminPerms = [
     'Land Officer LRE': {
       displayName: 'Land Officer (L&RE HQ)',
       description: 'HQ Land & Revenue executive; reviews acquisition proposals, compensation files, and gazette drafts',
-      permissions: hqApproverPerms,
+      permissions: [
+        ...hqApproverPerms,
+        'form_xiv.sign.land_officer_hq',
+      ],
     },
     'GM LRE': {
       displayName: 'General Manager (Land & Revenue HQ)',
       description: 'HQ head of Land & Revenue Estate; sanctions land proposals, Form-XXII vetting, and compensation awards',
-      permissions: hqApproverPerms,
+      permissions: [
+        ...hqApproverPerms,
+        'form_xiv.sign.gm_lre_hq',
+      ],
     },
     'GM Planning': {
       displayName: 'General Manager (Planning HQ)',
@@ -476,6 +720,31 @@ export const adminPerms = [
         'form_xvi.sign.surveyor',
         'form_vii.sign.purchasing_land_clerk',
         'form_vii.sign.purchasing_survey_officer',
+        'form_i.sign.land_clerk',
+        'form_i.sign.surveyor',
+        'form_ii.sign.land_clerk',
+        'form_ii.sign.surveyor',
+        'form_iv.sign.surveyor',
+        'form_v.sign.land_clerk',
+        'form_vi.sign.land_clerk',
+        'form_vi.sign.surveyor',
+        'form_viii.sign.land_clerk',
+        'form_viii.sign.surveyor',
+        'form_ix.sign.land_clerk',
+        'form_x.sign.land_clerk',
+        'form_x.sign.surveyor',
+        'form_xi.sign.surveyor',
+        'form_xii.sign.land_clerk',
+        'form_xv.sign.surveyor',
+        'form_xva.sign.surveyor',
+        'form_xvii.sign.land_clerk',
+        'form_xvii.sign.surveyor',
+        'form_xviii.sign.land_clerk',
+        'form_a.sign.land_clerk',
+        'form_a.sign.surveyor',
+        'form_b.sign.surveyor',
+        'form_c.sign.unit_officer',
+        'form_d.sign.surveyor',
       ],
     },
     'Area Officer': {
@@ -485,6 +754,30 @@ export const adminPerms = [
         ...areaReviewerPerms,
         'form_vii.sign.purchasing_area_land_officer',
         'form_xxii.sign.area_land_officer',
+        'form_iii.sign.area_land_officer',
+        'form_iv.sign.area_land_officer',
+        'form_iv_possession.sign.area_land_officer',
+        'form_v.sign.area_land_officer',
+        'form_viii.sign.area_land_officer',
+        'form_ix.sign.area_land_officer',
+        'form_x.sign.area_land_officer',
+        'form_x.sign.area_personnel_manager',
+        'form_xi.sign.area_land_officer',
+        'form_xii.sign.area_land_officer',
+        'form_xii.sign.area_personnel_manager',
+        'form_xiii.sign.area_land_officer',
+        'form_xv.sign.area_land_officer',
+        'form_xva.sign.area_land_officer',
+        'form_xvii.sign.area_land_officer',
+        'form_xvii.sign.area_personnel_manager',
+        'form_xviii.sign.area_land_officer',
+        'form_xviii.sign.area_personnel_manager',
+        'form_xix.sign.area_land_officer',
+        'form_xxi.sign.area_land_officer',
+        'form_xxiii.sign.area_land_officer',
+        'form_c.sign.area_personnel_manager',
+        'form_d.sign.area_land_officer',
+        'attestation_form.sign.area_land_officer',
       ],
     },
   }

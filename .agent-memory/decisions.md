@@ -1138,3 +1138,64 @@
   - Eliminates the crash hazard in `TransitionRouter` when resolving desk assignees for M7, M6, and M10.
   - Ensures 100% database check constraint alignment for R&R payroll state transitions.
   - Prepares the platform for complete UI forward and return transition workflows across all modules.
+
+---
+
+### DEC-41: Cadastral Mouza Composite Uniqueness & CTE Deduplicated Tally Reporting
+- **Date**: 2026-11-13
+- **Status**: **RATIFIED & BINDING**
+- **Context**:
+  The Land Purchase Tally & Benefit Given report suffered from two fundamental risks:
+  1. Cadastral False Collisions & Duplication: Naive single-column uniqueness on `plot_no` in `acquisition.plot_schedule` caused false collisions across distinct villages (since plots repeat from 1 in each mouza), while `master.khatian` lacked composite uniqueness on `(mouza_lgd, khatian_no, khatian_type)`. Furthermore, PAF and employment entities required strict database-level unique constraints on `(proj_cd, pan_hash)` and appointed `nominee_pan_hash` to permanently prevent statutory double-dipping (BR-1, BR-27).
+  2. Cartesian Product Row Explosion: Direct relational joining of plots, co-sharers, compensation payroll lines, disbursement orders, employment applications, and R&R allowances multiplied report rows by 10x to 50x, distorting audited financial totals.
+- **Decision**:
+  1. Enforced database-level composite uniqueness and domain boundary CHECK constraints in `db/migrations/M91_land_purchase_tally_deduplication_guards.sql`:
+     - `uq_plot_schedule_mouza_plot_active` on `acquisition.plot_schedule(proposal_id, mouza_lgd, UPPER(TRIM(plot_no)))`.
+     - `uq_khatian_mouza_no_type` on `master.khatian(mouza_lgd, UPPER(TRIM(khatian_no)), khatian_type)`.
+     - `chk_khatian_total_area_positive` and `chk_khatian_share_acres_positive`.
+     - `uq_paf_family_proj_pan_active` on `paf.paf_family(proj_cd, pan_hash)`.
+     - `uq_nominee_pool_proj_pan_active` on `employment.nominee_pool(proj_cd, nominee_pan_hash)`.
+     - `uq_employment_application_appointed_pan_lifetime` on `employment.application(nominee_pan_hash)` where appointed.
+  2. Created canonical reporting projection `acquisition.v_land_purchase_tally_report` utilizing pre-aggregated Common Table Expressions (CTEs) for monetary compensation, payment orders, employment nominations, and R&R allowances, joining at the canonical grain of `(proposal_id, schedule_id)` and eliminating the Cartesian product trap.
+- **Consequences**:
+  - Eliminates duplicate tally rows while preserving exact 1:1 financial and physical reconciliation.
+  - Guarantees database-level enforcement of BR-1, BR-2, BR-9, BR-14, and BR-27.
+
+---
+
+### DEC-55: Acquisition-Mode-Specific Workflow Partitioning for Module 4 (Compensation Payroll Direct Purchase Expedited Lifecycle)
+- **Date**: 2026-11-17
+- **Status**: **RATIFIED & BINDING** (Implemented in `payrollDp.flow.ts`, `AdvanceCompensationPayrollUseCase.ts`, `guards.ts`, `registry.ts`, `module-codes.config.ts`, `workflow-states.config.ts`, and verified by unit tests)
+- **Context**:
+  1. Module 4 (Compensation Payroll) historically executed a single 7-tier statutory lifecycle (`Drafting` -> `UnitSubmitted` -> `AreaVetting` -> `HqVetting` -> `DirectorConsent` -> `CmdSanction` -> `AwardPublished`) designed specifically for gazetted compulsory acquisitions under the Coal Bearing Areas (CBA) Act 1957.
+  2. For Direct Purchase (DP - Mode 6 / Private Treaty), state legislation and CIL guidelines do not require the full 7-tier statutory gazette staircase, CMD apex sanction, 4-tier anti-duplication committee undertakings (which apply to CBA awards), or statutory `allocateAwardNo()`. Instead, Direct Purchase involves a streamlined 4-step commercial agreement process: legal title search verification, Area Purchase Committee (APC) vetting & negotiation, General Manager (GM) rate sanction, and Area Finance Manager (AFM) payment readiness authorization upon registered sale deed execution.
+  3. Running Direct Purchase payrolls through the rigid statutory CBA flow caused administrative bottlenecking, unnatural milestone dependencies, and forced unnecessary apex escalation.
+- **Decision**:
+  1. **Canonical State Machine for Compensation Payroll Direct Purchase (`COMPENSATION_PAYROLL_DP`)**:
+     - Defined 5 distinct states in `WORKFLOW_STATES.COMPENSATION_PAYROLL_DP` (`workflow-states.config.ts`):
+       - `Drafting` (Initial, assigned to Surveyor)
+       - `ApcVetting` (Assigned to AreaRevenueOfficer)
+       - `SanctionApproved` (Assigned to GeneralManager)
+       - `PaymentReady` (Terminal milestone state, assigned to AreaFinanceManager)
+       - `Rejected` (Terminal review rejection, assigned to GeneralManager)
+     - Implemented `payrollDpFlow` in `src/core/workflow/flows/payrollDp.flow.ts`.
+  2. **Fail-Closed Statutory Guards for DP Lifecycle**:
+     - `titleSearchCleared`: Gates `Drafting` -> `ApcVetting` (verifies legal title search / encumbrance clearance report).
+     - `apcMinutesAttached`: Gates `ApcVetting` -> `SanctionApproved` (verifies Area Purchase Committee meeting resolution & negotiated rates).
+     - `deedExecuted`: Gates `SanctionApproved` -> `PaymentReady` (verifies registered sale deed execution before marking disbursal authorization).
+     - `checklistComplete`: Enforced universally across all forward transitions.
+  3. **Deterministic Flow Resolution in Workflow Spine**:
+     - Registered `MODULE_CODES.COMPENSATION_PAYROLL_DP` and `payrollDpFlow` in `FLOWS` (`src/core/workflow/spine/registry.ts`).
+     - In `resolveFlow(moduleCode, context)`: when `moduleCode === 'COMPENSATION_PAYROLL'`, inspects `context?.acqModeId`. If `mode === ACQ_MODE_ID.DIRECT_PURCHASE` (Mode 6), resolves to `payrollDpFlow`; otherwise defaults safely to statutory `payrollFlow`.
+  4. **Clean Architecture Use Case Adaptation (`AdvanceCompensationPayrollUseCase`)**:
+     - Inspects `acq_mode_id` from request metadata, repository, or database.
+     - For Direct Purchase (`acq_mode_id === 6`):
+       - Automatically maps to `flowCode: 'COMPENSATION_PAYROLL_DP'` with `initialState: 'Drafting'`.
+       - Skips CBA-specific 4-signature anti-duplication scrutiny check.
+       - Upon reaching terminal `PaymentReady`, synchronizes projection state without requiring statutory `allocateAwardNo()`.
+- **Consequences**:
+  - Provides a legally aligned, expedited 4-step lifecycle for Direct Purchase land acquisitions.
+  - Preserves 100% backward compatibility for existing CBA statutory payroll batches.
+  - Zero hardcoding of magic strings through centralized `MODULE_CODES`, `WORKFLOW_STATES`, and `ACQ_MODE_ID`.
+
+

@@ -65,10 +65,17 @@ export function getDisplayPlotNo(
     return `${typeLabel} ${cleanNum}`;
   }
 
-  // Auto-detect composite plot numbers when length >= 10 (e.g. 192802004113: 2 state + 7 mouza + 1 type + plot)
+  // Auto-detect composite plot numbers when length >= 10 (e.g. 192802004113: 2 state + 7 mouza + 1 type + plot, or 19305011081201: 2 state + 8 mouza + 1 type + plot)
   if (/^\d{10,}$/.test(str)) {
-    if (str.length >= 11) {
-      const typeCode = str[9]; // 10th char (0-indexed 9)
+    if (str.length >= 14) {
+      const typeCode = str[10]; // 11th char (0-indexed 10 for 8-digit mouza)
+      const typeLabel = typeCode === '1' ? 'LR' : typeCode === '2' ? 'RS' : typeCode === '3' ? 'CS' : 'LR';
+      const plotPart = str.slice(11).replace(/^0+/, '');
+      if (plotPart) {
+        return `${typeLabel} ${plotPart}`;
+      }
+    } else if (str.length >= 11) {
+      const typeCode = str[9]; // 10th char (0-indexed 9 for 7-digit mouza)
       const typeLabel = typeCode === '1' ? 'LR' : typeCode === '2' ? 'RS' : typeCode === '3' ? 'CS' : 'LR';
       const plotPart = str.slice(10).replace(/^0+/, '');
       if (plotPart) {
@@ -84,8 +91,8 @@ export function getDisplayPlotNo(
     }
   }
 
-  // Handle string starting with LR, RS, or CS
-  const typeMatch = str.match(/^(LR|RS|CS)[\s_\-]*0*(\d+.*)$/i);
+  // Handle string starting with or containing LR, RS, or CS
+  const typeMatch = str.match(/(?:^|\d+)(LR|RS|CS)[\s_\-]*0*(\d+.*)$/i);
   if (typeMatch) {
     return `${typeMatch[1].toUpperCase()} ${typeMatch[2]}`;
   }
@@ -113,6 +120,34 @@ export function getDisplayPlotNo(
   }
 
   return str || String(plotNo);
+}
+
+/**
+ * Canonical Land Record Type Definitions
+ */
+export const LAND_RECORD_TYPES = [
+  { code: '1', label: 'LR', description: 'Land Reforms (Hal / Current)' },
+  { code: '2', label: 'RS', description: 'Revisional Settlement (Sabik)' },
+  { code: '3', label: 'CS', description: 'Cadastral Survey' },
+] as const;
+
+/**
+ * Generates canonical khatian_id: mouza_lgd + khatian_type (int: '1'|'2'|'3') + sanitized khatian_number
+ * Replaces any special character '/' in khatian_no with '_' (e.g., '345/2' -> '345_2')
+ */
+export function generateKhatianId({
+  mouzaLgd,
+  khatianType,
+  khatianNo,
+}: {
+  mouzaLgd: string | number | bigint;
+  khatianType: string | number | null | undefined;
+  khatianNo: string;
+}): string {
+  const safeMouzaLgd = mouzaLgd ? String(mouzaLgd).trim() : '';
+  const typeCode = getPlotTypeCode(khatianType) || '1';
+  const cleanNo = String(khatianNo || '').trim().replace(/\//g, '_');
+  return `${safeMouzaLgd}${typeCode}${cleanNo}`.trim();
 }
 
 /**
@@ -170,8 +205,8 @@ export function extractPlotType(plotItem: any): { code: string; label: string } 
 }
 
 /**
- * Generates a human-readable format for the plot number (e.g., "LR 42/12").
- * Falls back to the raw plot_no if components are missing.
+ * Generates a human-readable format for the plot number (e.g., "LR 42/12", "LR 101").
+ * Strips composite LGD prefixes and attaches tenancy type tag.
  */
 export function formatPlotHumanReadable({
   plotTy,
@@ -184,16 +219,106 @@ export function formatPlotHumanReadable({
   plotTy?: string | null;
   plotNumber?: string | null;
   bataNo?: string | null;
-  fallbackPlotNo: string;
+  fallbackPlotNo?: string | null;
   stateLgd?: string | number | bigint | null;
   mouzaLgd?: string | number | bigint | null;
 }): string {
-  if (plotTy && plotNumber) {
-    const typeStr = plotTy === '1' ? 'LR' : plotTy === '2' ? 'RS' : plotTy === '3' ? 'CS' : plotTy;
-    return `${typeStr} ${plotNumber}${bataNo ? '/' + bataNo : ''}`;
+  const typeLabel = getPlotTypeLabel(plotTy);
+  const raw = plotNumber || fallbackPlotNo || '';
+  if (!raw) return '—';
+
+  const cleanNum = extractCleanPlotNumber(raw, stateLgd, mouzaLgd, plotTy);
+  const cleanBata = bataNo ? String(bataNo).trim() : '';
+
+  // If cleanNum already has a slash (e.g. "101/2"), don't duplicate bataNo
+  if (cleanBata && !cleanNum.includes('/')) {
+    return `${typeLabel} ${cleanNum}/${cleanBata}`;
   }
-  
-  return getDisplayPlotNo(fallbackPlotNo, stateLgd, mouzaLgd, plotTy);
+
+  return `${typeLabel} ${cleanNum || raw}`;
+}
+
+/**
+ * Strips mouza_lgd and khatian_type prefixes from composite khatian IDs and restores '/' from '_'.
+ * e.g. '28190521345_2' -> '345/2', '345_2' -> '345/2', 'Kh-102' -> '102'.
+ */
+export function extractCleanKhatianNumber(
+  khatianNo: any,
+  mouzaLgd?: string | number | bigint | null,
+  khatianType?: string | number | null
+): string {
+  if (!khatianNo && khatianNo !== 0) return '';
+  let str = String(khatianNo).trim();
+
+  const mLgd = mouzaLgd ? String(mouzaLgd).trim() : '';
+  if (mLgd && str.startsWith(mLgd)) {
+    str = str.slice(mLgd.length);
+    const tCode = khatianType ? getPlotTypeCode(khatianType) : '';
+    if (tCode && str.startsWith(tCode)) {
+      str = str.slice(tCode.length);
+    } else if (/^[123]/.test(str)) {
+      str = str.slice(1);
+    }
+  }
+
+  // Auto-detect composite khatian IDs (e.g. 7-digit mouza + 1-digit type + khatian)
+  if (/^\d{8,}/.test(str) && str.length >= 9) {
+    str = str.slice(8);
+  }
+
+  // Strip prefixes like "Kh:", "Kh-", "Kh ", "Khatian "
+  str = str.replace(/^(?:khatian|kh)[\s:_\-]*/i, '');
+
+  // Strip leading LR / RS / CS
+  str = str.replace(/^(?:LR|RS|CS)[\s_\-]*/i, '');
+
+  // Replace '_' with '/' for bata khatian
+  str = str.replace(/_/g, '/');
+
+  // Strip leading zeros if numeric (e.g. '00102' -> '102')
+  if (/^0+\d+/.test(str)) {
+    str = str.replace(/^0+(?=\d)/, '');
+  }
+
+  return str.trim();
+}
+
+/**
+ * Returns human-readable formatted khatian number with type label (e.g. 'LR Kh: 102', 'RS Kh: 345/2').
+ */
+export function formatKhatianHumanReadable({
+  khatianNo,
+  khatianType,
+  mouzaLgd,
+  includePrefix = true,
+}: {
+  khatianNo?: string | number | null;
+  khatianType?: string | number | null;
+  mouzaLgd?: string | number | bigint | null;
+  includePrefix?: boolean;
+}): string {
+  if (!khatianNo && khatianNo !== 0) return '—';
+
+  const cleanNo = extractCleanKhatianNumber(khatianNo, mouzaLgd, khatianType);
+  if (!cleanNo) return '—';
+
+  const typeLabel = getPlotTypeLabel(khatianType);
+  if (includePrefix) {
+    return `${typeLabel} Kh: ${cleanNo}`;
+  }
+  return `${typeLabel} ${cleanNo}`;
+}
+
+/**
+ * Formats Mouza name with J.L. No (e.g. 'Raniganj (J.L. No. 42)').
+ */
+export function formatMouzaWithJl(mouzaName?: string | null, jlNo?: string | number | null): string {
+  const name = mouzaName ? String(mouzaName).trim() : '';
+  const jl = jlNo ? String(jlNo).trim() : '';
+  if (name && jl) return `${name} (J.L. No. ${jl})`;
+  if (name) return name;
+  if (jl) return `J.L. No. ${jl}`;
+  return '—';
 }
 
 /**
@@ -256,9 +381,11 @@ export function extractCleanPlotNumber(
     str = str.slice(sLgd.length);
   }
 
-  // Auto-detect composite plot numbers when length >= 10 (e.g. 1928190521101: 2 state + 7 mouza + 1 type + plot)
+  // Auto-detect composite plot numbers when length >= 10 (e.g. 1928190521101: 2 state + 7 mouza + 1 type + plot, or 19305011081201: 2 state + 8 mouza + 1 type + plot)
   if (/^\d{10,}$/.test(str)) {
-    if (str.length >= 11) {
+    if (str.length >= 14) {
+      str = str.slice(11); // strip 2 state + 8 mouza + 1 type
+    } else if (str.length >= 11) {
       str = str.slice(10); // strip 2 state + 7 mouza + 1 type
     } else if (str.length === 10) {
       str = str.slice(9);

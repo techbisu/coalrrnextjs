@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { startDocumentWorkspaceUseCase, documentTemplateRepository, documentQueryService } from '@/infrastructure/di/modules/document-engine.di';
+import { runWithRequestContext } from '@/core/context/RequestContext';
 import {
   resolveModeFromWorkflowCode,
   resolveModeFromAcqModeId,
@@ -16,20 +17,37 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     return badRequest('templateCode and applicationId are required');
   }
 
-  // 1. Execute Clean Architecture Use Case
-  const result = await startDocumentWorkspaceUseCase.execute({
-    templateCode,
-    applicationId,
-    extraData: extraData || {},
-    userId: user?.id || 'system',
-    contextId,
-  });
+  const tenantId = user?.tenant_id || user?.scope?.tenant_id || 'DEFAULT_TENANT';
+  const userId = user?.id ? String(user.id) : 'system';
+  const tenantContext = {
+    tenant_id: tenantId,
+    user_id: userId,
+    access_mode: 'user' as const,
+  };
 
-  if (result.isFailure) {
-    return serverError(result.error as string);
-  }
+  return runWithRequestContext(
+    {
+      userId,
+      tenantId,
+      accessMode: 'user',
+    },
+    async () => {
+      // 1. Execute Clean Architecture Use Case
+      const result = await startDocumentWorkspaceUseCase.execute({
+        templateCode,
+        applicationId,
+        extraData: extraData || {},
+        userId,
+        contextId,
+        tenantId,
+        tenantContext,
+      });
 
-  const instance = result.value;
+      if (result.isFailure) {
+        return serverError(result.error as string);
+      }
+
+      const instance = result.value;
 
   // 2. Fetch template with fields via repository
   const template = await documentTemplateRepository.findByCode(templateCode);
@@ -73,6 +91,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     ];
   } else if (parsedFields.length === 0 && templateCode === 'FORM_II') {
     parsedFields = [
+      { id: 'f2_3', field_key: 'PurposeOfPossession', field_type: 'text', label: '3. *Purpose for which possession of land is taken by the Company:', options: null, show_if: null, is_required: false, display_order: 0 },
       { id: 'f2_4', field_key: 'OwnershipBeforeUse', field_type: 'select', label: '4. *Whether the Date of ownership gained by the concerned landowner is prior to the date of use of the same by the Company?', options: ['Yes', 'No'], show_if: null, is_required: true, display_order: 1 },
       { id: 'f2_5', field_key: 'WithinApprovedWorkingArea', field_type: 'select', label: '5. *Whether the said lands lie in/ over the authorized working area/ approved Project Area?', options: ['Yes', 'No'], show_if: null, is_required: true, display_order: 2 },
       { id: 'f2_6', field_key: 'CompetentApprovalStatus', field_type: 'select', label: '6. *Whether the said lands are included in schedule of land approved by Competent Authority of the Company?', options: ['Yes', 'No'], show_if: null, is_required: true, display_order: 3 },
@@ -88,12 +107,16 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
       { id: 'f2_13_doc', field_key: 'RevenuePlanDocId', field_type: 'file', label: '13(a). *Attach Revenue Plan Map / Drawing (Browse File):', options: null, show_if: { RevenuePlanAttachment: { '$eq': 'Yes' } }, is_required: true, display_order: 13 },
     ];
   } else if (parsedFields.length === 0 && templateCode === 'FORM_III') {
-    parsedFields = [];
+    parsedFields = [
+      { id: 'f3_1', field_key: 'ProposalRefNo', field_type: 'text', label: 'Reference of Proposal / Allotment:', options: null, show_if: null, is_required: true, display_order: 1 },
+      { id: 'f3_2', field_key: 'BoardSanctionNo', field_type: 'text', label: 'ECL Board Sanction Number:', options: null, show_if: null, is_required: true, display_order: 2 },
+      { id: 'f3_3', field_key: 'EmploymentCategory', field_type: 'select', label: 'Employment Allotment Category:', options: ['Group C / Group D Employment', 'Group C Only', 'Group D Only', 'Cash Compensation Only (XOR)'], show_if: null, is_required: true, display_order: 3 },
+      { id: 'f3_4', field_key: 'NomineeName', field_type: 'text', label: 'Nominee Name (Land Loser / Family Member):', options: null, show_if: null, is_required: false, display_order: 4 },
+      { id: 'f3_5', field_key: 'NomineeRelation', field_type: 'select', label: 'Nominee Relationship with Land Loser:', options: ['Self (Land Loser)', 'Son', 'Daughter', 'Wife', 'Brother', 'Other Dependent'], show_if: null, is_required: false, display_order: 5 },
+      { id: 'f3_6', field_key: 'TotalCompensationAmount', field_type: 'text', label: 'Sanctioned Compensation Amount (Rs.):', options: null, show_if: null, is_required: false, display_order: 6 },
+      { id: 'f3_7', field_key: 'Remarks', field_type: 'text', label: 'Board / Area Sanction Recommendations & Remarks:', options: null, show_if: null, is_required: false, display_order: 7 },
+    ];
   } else {
-    // Remove Question 3 (PurposeOfPossession) for Form II from user input form since it is auto-derived dynamically from plot schedule
-    if (templateCode === 'FORM_II') {
-      parsedFields = parsedFields.filter((f: any) => f.field_key !== 'PurposeOfPossession' && f.field_key !== 'Q3_PurposeOfPossession');
-    }
     // Inject dynamic options for AdjacentCollieryName & AdjacentAreaName if present
     parsedFields = parsedFields.map((f: any) => {
       if (f.field_key === 'AdjacentCollieryName') {
@@ -107,9 +130,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
   }
 
   // 4. Fetch & Deduplicate signature rules for template via repository
-  const rawSigRules = templateCode === 'FORM_III' 
-    ? [] 
-    : (await documentTemplateRepository.findSignatureRules(templateCode)).filter((r: any) => r.is_required);
+  const rawSigRules = (await documentTemplateRepository.findSignatureRules(templateCode)).filter((r: any) => r.is_required);
 
   // 4b. Resolve current workflow state BEFORE signature selection — signature rules
   // are keyed by process phase codes (e.g. DP_PREPARATION), so the mode-aware dedup
@@ -250,6 +271,8 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     userPermissions: user?.permissions || [],
     userName: user?.name || 'Authorized Signee',
   });
+  }
+  );
 }
 
 export async function GET(req: NextRequest) {

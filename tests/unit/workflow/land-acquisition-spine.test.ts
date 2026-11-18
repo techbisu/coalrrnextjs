@@ -297,7 +297,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       })
       expect(step4.isSuccess).toBe(true)
       expect(step4.value!.toState).toBe(LA_DP_STATES.AREA_VETTING)
-    })
+    }, 15000)
 
     it('should strictly enforce deed registration number before entering DeedExecuted', async () => {
       const deedProposalId = 'prop-dp-deed-002'

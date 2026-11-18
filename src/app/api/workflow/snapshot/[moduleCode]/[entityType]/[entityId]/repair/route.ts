@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { workflowRepairService } from '@/core/workflow/services/WorkflowRepairService';
 import { normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
+import { z } from 'zod';
 
 /**
  * POST /api/workflow/snapshot/[moduleCode]/[entityType]/[entityId]/repair
@@ -26,6 +27,13 @@ export async function POST(
     const authUser = await getCurrentUser();
     if (!authUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Body-safeParse (empty body expected)
+    const body = await req.json().catch(() => ({}))
+    const parsed = z.object({}).optional().safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
 
     const userId = authUser.id && !isNaN(Number(authUser.id)) ? Number(authUser.id) : undefined;

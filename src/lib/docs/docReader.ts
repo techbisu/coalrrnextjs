@@ -35,9 +35,99 @@ export interface DocDetail {
   nextDoc: DocItem | null;
 }
 
-const DOCS_DIR = path.join(process.cwd(), 'docs');
-const AGENTS_DIR = path.join(process.cwd(), '.agents', 'rules');
-const ROOT_AGENTS_FILE = path.join(process.cwd(), 'AGENTS.md');
+/**
+ * Resilient directory and file resolution for production standalone & dev environments.
+ * Checks process.cwd(), parent directories (when running from .next/standalone), and relative paths.
+ */
+export function getDocsDir(): string {
+  const candidates = [
+    path.join(process.cwd(), 'docs'),
+    path.join(process.cwd(), '..', 'docs'),
+    path.join(process.cwd(), '..', '..', 'docs'),
+    path.resolve(__dirname, '..', '..', '..', '..', 'docs'),
+    path.resolve(__dirname, '..', '..', '..', 'docs'),
+  ];
+  for (const dir of candidates) {
+    try {
+      if (fs.existsSync(dir)) {
+        return dir;
+      }
+    } catch {
+      // ignore access error
+    }
+  }
+  return path.join(process.cwd(), 'docs');
+}
+
+export function getAgentsDir(): string {
+  const candidates = [
+    path.join(process.cwd(), '.agents', 'rules'),
+    path.join(process.cwd(), '..', '.agents', 'rules'),
+    path.join(process.cwd(), '..', '..', '.agents', 'rules'),
+    path.resolve(__dirname, '..', '..', '..', '..', '.agents', 'rules'),
+  ];
+  for (const dir of candidates) {
+    try {
+      if (fs.existsSync(dir)) {
+        return dir;
+      }
+    } catch {
+      // ignore access error
+    }
+  }
+  return path.join(process.cwd(), '.agents', 'rules');
+}
+
+export function getRootAgentsFile(): string {
+  const candidates = [
+    path.join(process.cwd(), 'AGENTS.md'),
+    path.join(process.cwd(), '..', 'AGENTS.md'),
+    path.join(process.cwd(), '..', '..', 'AGENTS.md'),
+    path.resolve(__dirname, '..', '..', '..', '..', 'AGENTS.md'),
+  ];
+  for (const file of candidates) {
+    try {
+      if (fs.existsSync(file)) {
+        return file;
+      }
+    } catch {
+      // ignore access error
+    }
+  }
+  return path.join(process.cwd(), 'AGENTS.md');
+}
+
+export const DOCS_DIR = getDocsDir();
+export const AGENTS_DIR = getAgentsDir();
+export const ROOT_AGENTS_FILE = getRootAgentsFile();
+
+let cachedDocs: DocItem[] | null = null;
+let cachedTree: { files: DocItem[]; subfolders: DocFolder[] } | null = null;
+let lastCacheTime = 0;
+
+/**
+ * Invalidate in-memory docs cache (used during tests or hot reload)
+ */
+export function clearDocCache(): void {
+  cachedDocs = null;
+  cachedTree = null;
+  lastCacheTime = 0;
+}
+
+/**
+ * Read the first few KB of a file for title extraction without reading the full file into memory
+ */
+function getFileHeader(fullPath: string, maxBytes: number = 4096): string {
+  try {
+    const fd = fs.openSync(fullPath, 'r');
+    const buf = Buffer.alloc(maxBytes);
+    const bytesRead = fs.readSync(fd, buf, 0, maxBytes, 0);
+    fs.closeSync(fd);
+    return buf.toString('utf-8', 0, bytesRead);
+  } catch {
+    return '';
+  }
+}
 
 /**
  * Format raw file or folder name into human-readable title
@@ -144,7 +234,7 @@ function scanDirectory(dirPath: string, relativeParent: string = ''): { files: D
       });
     } else if (entry.isFile() && (entry.name.endsWith('.md') || entry.name.endsWith('.txt'))) {
       const stats = fs.statSync(fullPath);
-      const content = fs.readFileSync(fullPath, 'utf-8');
+      const headerSnippet = getFileHeader(fullPath, 4096);
       const slug = relPath.replace(/\.md$/i, '').replace(/\.txt$/i, '').split('/');
       const slugPath = slug.join('/');
 
@@ -152,14 +242,14 @@ function scanDirectory(dirPath: string, relativeParent: string = ''): { files: D
 
       files.push({
         id: slugPath,
-        title: extractTitleFromContent(content, entry.name),
+        title: extractTitleFromContent(headerSnippet, entry.name),
         slug,
         slugPath,
         relativePath: `docs/${relPath}`,
         category,
         sizeBytes: stats.size,
         updatedAt: stats.mtime.toISOString(),
-        readingTimeMinutes: calculateReadingTime(content),
+        readingTimeMinutes: Math.max(1, Math.ceil(stats.size / 1200)),
       });
     }
   }
@@ -176,7 +266,16 @@ function scanDirectory(dirPath: string, relativeParent: string = ''): { files: D
  * Get all files flattened into a single list
  */
 export function getAllDocFiles(): DocItem[] {
-  const root = scanDirectory(DOCS_DIR);
+  const TTL = process.env.NODE_ENV === 'production' ? 3600000 : 5000;
+  if (cachedDocs && Date.now() - lastCacheTime < TTL) {
+    return cachedDocs;
+  }
+
+  const docsDir = getDocsDir();
+  const rootAgentsFile = getRootAgentsFile();
+  const agentsDir = getAgentsDir();
+
+  const root = scanDirectory(docsDir);
   const result: DocItem[] = [];
 
   function collect(files: DocItem[], subfolders: DocFolder[]) {
@@ -189,39 +288,49 @@ export function getAllDocFiles(): DocItem[] {
   collect(root.files, root.subfolders);
 
   // Add AGENTS.md if it exists
-  if (fs.existsSync(ROOT_AGENTS_FILE)) {
-    const stats = fs.statSync(ROOT_AGENTS_FILE);
-    const content = fs.readFileSync(ROOT_AGENTS_FILE, 'utf-8');
-    result.push({
-      id: 'AGENTS',
-      title: extractTitleFromContent(content, 'AGENTS.md'),
-      slug: ['AGENTS'],
-      slugPath: 'AGENTS',
-      relativePath: 'AGENTS.md',
-      category: 'Agent & System Rules',
-      sizeBytes: stats.size,
-      updatedAt: stats.mtime.toISOString(),
-      readingTimeMinutes: calculateReadingTime(content),
-    });
+  if (fs.existsSync(rootAgentsFile)) {
+    try {
+      const stats = fs.statSync(rootAgentsFile);
+      const headerSnippet = getFileHeader(rootAgentsFile, 4096);
+      result.push({
+        id: 'AGENTS',
+        title: extractTitleFromContent(headerSnippet, 'AGENTS.md'),
+        slug: ['AGENTS'],
+        slugPath: 'AGENTS',
+        relativePath: 'AGENTS.md',
+        category: 'Agent & System Rules',
+        sizeBytes: stats.size,
+        updatedAt: stats.mtime.toISOString(),
+        readingTimeMinutes: Math.max(1, Math.ceil(stats.size / 1200)),
+      });
+    } catch (err) {
+      console.warn('[DocReader] Failed to read AGENTS.md:', err);
+    }
   }
 
   // Add .agents/rules files
-  if (fs.existsSync(AGENTS_DIR)) {
-    const rulesScan = scanDirectory(AGENTS_DIR, 'agent-rules');
-    function collectRules(files: DocItem[], subfolders: DocFolder[]) {
-      for (const file of files) {
-        result.push({
-          ...file,
-          category: 'Agent & System Rules',
-        });
+  if (fs.existsSync(agentsDir)) {
+    try {
+      const rulesScan = scanDirectory(agentsDir, 'agent-rules');
+      function collectRules(files: DocItem[], subfolders: DocFolder[]) {
+        for (const file of files) {
+          result.push({
+            ...file,
+            category: 'Agent & System Rules',
+          });
+        }
+        for (const folder of subfolders) {
+          collectRules(folder.files, folder.subfolders);
+        }
       }
-      for (const folder of subfolders) {
-        collectRules(folder.files, folder.subfolders);
-      }
+      collectRules(rulesScan.files, rulesScan.subfolders);
+    } catch (err) {
+      console.warn('[DocReader] Failed to scan agent rules:', err);
     }
-    collectRules(rulesScan.files, rulesScan.subfolders);
   }
 
+  cachedDocs = result;
+  lastCacheTime = Date.now();
   return result;
 }
 
@@ -229,20 +338,32 @@ export function getAllDocFiles(): DocItem[] {
  * Get tree structure for left sidebar navigation
  */
 export function getDocTree(): { files: DocItem[]; subfolders: DocFolder[] } {
-  const docsTree = scanDirectory(DOCS_DIR);
-
-  // Add agent rules folder if exists
-  if (fs.existsSync(AGENTS_DIR)) {
-    const rulesScan = scanDirectory(AGENTS_DIR, 'agent-rules');
-    docsTree.subfolders.push({
-      name: 'agent-rules',
-      title: 'Agent & Architecture Rules',
-      slugPath: 'agent-rules',
-      files: rulesScan.files.map((f) => ({ ...f, category: 'Agent & System Rules' })),
-      subfolders: rulesScan.subfolders,
-    });
+  const TTL = process.env.NODE_ENV === 'production' ? 3600000 : 5000;
+  if (cachedTree && Date.now() - lastCacheTime < TTL) {
+    return cachedTree;
   }
 
+  const docsDir = getDocsDir();
+  const agentsDir = getAgentsDir();
+  const docsTree = scanDirectory(docsDir);
+
+  // Add agent rules folder if exists
+  if (fs.existsSync(agentsDir)) {
+    try {
+      const rulesScan = scanDirectory(agentsDir, 'agent-rules');
+      docsTree.subfolders.push({
+        name: 'agent-rules',
+        title: 'Agent & Architecture Rules',
+        slugPath: 'agent-rules',
+        files: rulesScan.files.map((f) => ({ ...f, category: 'Agent & System Rules' })),
+        subfolders: rulesScan.subfolders,
+      });
+    } catch (err) {
+      console.warn('[DocReader] Failed to add agent rules to tree:', err);
+    }
+  }
+
+  cachedTree = docsTree;
   return docsTree;
 }
 
@@ -263,35 +384,45 @@ export function getDocBySlug(slug: string[]): DocDetail | null {
     return null;
   }
 
+  const docsDir = getDocsDir();
+  const agentsDir = getAgentsDir();
+  const rootAgentsFile = getRootAgentsFile();
+
   // Determine physical path on disk
   let fullPath = '';
   if (docMeta.relativePath === 'AGENTS.md') {
-    fullPath = ROOT_AGENTS_FILE;
+    fullPath = rootAgentsFile;
   } else if (docMeta.relativePath.startsWith('docs/agent-rules/')) {
     const ruleSub = docMeta.relativePath.replace('docs/agent-rules/', '');
-    fullPath = path.join(AGENTS_DIR, ruleSub);
+    fullPath = path.join(agentsDir, ruleSub);
   } else {
     const relativeSub = docMeta.relativePath.replace(/^docs\//, '');
-    fullPath = path.join(DOCS_DIR, relativeSub);
+    fullPath = path.join(docsDir, relativeSub);
   }
 
   if (!fs.existsSync(fullPath)) {
+    console.warn(`[DocReader] Doc file not found on disk at: ${fullPath} (searched docsDir: ${docsDir})`);
     return null;
   }
 
-  const content = fs.readFileSync(fullPath, 'utf-8');
-  const headings = extractHeadings(content);
+  try {
+    const content = fs.readFileSync(fullPath, 'utf-8');
+    const headings = extractHeadings(content);
 
-  // Find previous and next documents for pagination
-  const index = allDocs.findIndex((d) => d.id === docMeta.id);
-  const prevDoc = index > 0 ? allDocs[index - 1] : null;
-  const nextDoc = index < allDocs.length - 1 ? allDocs[index + 1] : null;
+    // Find previous and next documents for pagination
+    const index = allDocs.findIndex((d) => d.id === docMeta.id);
+    const prevDoc = index > 0 ? allDocs[index - 1] : null;
+    const nextDoc = index < allDocs.length - 1 ? allDocs[index + 1] : null;
 
-  return {
-    meta: docMeta,
-    content,
-    headings,
-    prevDoc,
-    nextDoc,
-  };
+    return {
+      meta: docMeta,
+      content,
+      headings,
+      prevDoc,
+      nextDoc,
+    };
+  } catch (err) {
+    console.error(`[DocReader] Error reading doc at ${fullPath}:`, err);
+    return null;
+  }
 }

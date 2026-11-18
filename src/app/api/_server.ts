@@ -39,11 +39,12 @@ export async function withRequestContext<T>(
   const h = await headers()
   const user = await getCurrentUser().catch(() => null)
   const ipAddress = await getRealIp().catch(() => undefined)
+  const tenantId = user?.tenant_id || (user as any)?.scope?.tenant_id || (user?.id ? 'DEFAULT_TENANT' : undefined)
   return runWithRequestContext(
     {
       userId: user?.id ? String(user.id) : undefined,
-      tenantId: user?.tenant_id ?? undefined,
-      accessMode: user?.tenant_id ? 'user' : undefined,
+      tenantId: tenantId ?? undefined,
+      accessMode: user?.id ? 'user' : undefined,
       ipAddress: ipAddress ?? undefined,
       userAgent: h.get('user-agent') ?? undefined,
     },

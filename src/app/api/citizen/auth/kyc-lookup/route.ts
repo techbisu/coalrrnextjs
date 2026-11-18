@@ -1,21 +1,24 @@
-import { badRequest, ok, serverError, readJson } from '@/app/api/_lib'
+import { badRequest, ok, serverError } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { z } from 'zod'
+
+const KycLookupSchema = z.object({
+  pan_number: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Valid 10-digit PAN format (e.g. ABCDE1234F) is required'),
+  dob: z.string().min(1, 'Date of Birth is required for PAN KYC verification'),
+})
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await readJson<{ pan_number?: string; dob?: string }>(req)
-    const pan = body?.pan_number?.trim().toUpperCase()
-    const dob = body?.dob?.trim()
-
-    if (!pan || !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(pan)) {
-      return badRequest('Valid 10-digit PAN format (e.g. ABCDE1234F) is required')
+    const body = await req.json()
+    const parsed = KycLookupSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
     }
 
-    if (!dob) {
-      return badRequest('Date of Birth is required for PAN KYC verification')
-    }
+    const pan = parsed.data.pan_number.trim().toUpperCase()
+    const dob = parsed.data.dob.trim()
 
     const pan_hash = IdentityCryptoService.hashPAN(pan)!
 

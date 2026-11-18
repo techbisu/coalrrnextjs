@@ -8,6 +8,7 @@ describe('Environment Configuration & Epoch Standardization', () => {
     expect(env).toBeDefined()
     expect(['development', 'test', 'production']).toContain(env.NODE_ENV)
     expect(typeof env.ENABLE_DEV_ENDPOINTS).toBe('boolean')
+    expect(typeof env.ALLOW_TEST_OTP_EXPOSURE).toBe('boolean')
     // Optional secrets default to undefined if not set in environment
     expect(env.CRON_SECRET === undefined || typeof env.CRON_SECRET === 'string').toBe(true)
     expect(env.FILE_TOKEN_SECRET === undefined || typeof env.FILE_TOKEN_SECRET === 'string').toBe(true)

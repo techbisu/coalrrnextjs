@@ -18,6 +18,7 @@ import {
   possessionFlow,
   disbursementFlow,
   payrollFlow,
+  payrollDpFlow,
   employmentFlow,
   pafCensusFlow,
   pafFamilyFlow,
@@ -72,6 +73,7 @@ export const FLOWS: Readonly<Record<string, WorkflowStateMachine>> = {
   [MODULE_CODES.POSSESSION]: possessionFlow,
   [MODULE_CODES.DISBURSEMENT]: disbursementFlow,
   [MODULE_CODES.COMPENSATION_PAYROLL]: payrollFlow,
+  [MODULE_CODES.COMPENSATION_PAYROLL_DP]: payrollDpFlow,
   [MODULE_CODES.EMPLOYMENT_APP]: employmentFlow,
   [MODULE_CODES.PAF_CENSUS]: pafCensusFlow,
   [PAF_FAMILY_FLOW_CODE]: pafFamilyFlow,
@@ -102,19 +104,18 @@ export function resolveFlow(
   }
 
   const trimmed = moduleCode.trim()
-
-  // 1. Direct match in registry (exact flow code or specific machine code)
-  if (FLOWS[trimmed]) {
-    return FLOWS[trimmed]
-  }
-
-  // 2. Normalized check
   const upper = trimmed.toUpperCase()
-  if (FLOWS[upper]) {
-    return FLOWS[upper]
+
+  // 1. Dynamic Mode Resolution for modules partitioned by acquisition regime
+  if (upper === 'COMPENSATION_PAYROLL' || upper === 'PAYROLL') {
+    const mode = context?.acqModeId
+    if (mode === ACQ_MODE_ID.DIRECT_PURCHASE) {
+      return payrollDpFlow
+    }
+    return payrollFlow
   }
 
-  // 3. Handle Land Acquisition regime resolution
+  // 2. Handle Land Acquisition regime resolution
   if (upper === 'LAND_SCHEDULE' || upper === 'ACQ_LAND_SCHEDULE' || upper === 'LAND_ACQUISITION') {
     const mode = context?.acqModeId
     if (mode === undefined || mode === null) {
@@ -141,6 +142,15 @@ export function resolveFlow(
     throw new WorkflowFlowNotFoundError(
       `Unsupported acquisition mode acqModeId=${mode} for LAND_SCHEDULE flow resolution`
     )
+  }
+
+  // 3. Direct match in registry (exact flow code or specific machine code)
+  if (FLOWS[trimmed]) {
+    return FLOWS[trimmed]
+  }
+
+  if (FLOWS[upper]) {
+    return FLOWS[upper]
   }
 
   // 4. Try canonical module code normalization

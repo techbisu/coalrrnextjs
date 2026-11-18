@@ -660,22 +660,23 @@ function EclListView() {
       header: 'M10 Employment Link',
       render: (row) => {
         if (row.application) {
-          const navUrl = `/employment?id=${row.application.application_id}`
+          const appId = row.application.application_id || (row.application as any).id
+          const navUrl = `/employment?id=${appId}`
           return (
             <div className="flex flex-col items-start gap-1.5">
               <StateBadge state={row.application.state} />
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 gap-1.5 px-2 text-xs font-medium hover:bg-brand hover:text-white"
+                className="h-7.5 gap-1.5 px-2.5 text-xs font-medium border-brand/40 text-brand hover:bg-brand hover:text-white transition-colors shadow-2xs"
                 onClick={(e) => {
                   e.stopPropagation()
                   router.push(navUrl)
                 }}
               >
-                <Briefcase className="h-3.5 w-3.5 text-brand" />
-                <span>Open in M10</span>
-                <ExternalLink className="h-3 w-3 opacity-60" />
+                <Briefcase className="h-3.5 w-3.5" />
+                <span>Verify Application</span>
+                <ExternalLink className="h-3 w-3 opacity-70" />
               </Button>
             </div>
           )

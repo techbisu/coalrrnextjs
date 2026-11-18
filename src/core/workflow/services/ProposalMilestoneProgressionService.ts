@@ -276,6 +276,18 @@ export class ProposalMilestoneProgressionService {
       flowCode === 'compensation_payroll'
     ) {
       if (
+        code === 'DIRECTOR_CONSENT' ||
+        code === 'DIRECTOR_CONCURRENCE' ||
+        code === 'BOARD_CONCURRENCE'
+      ) {
+        return {
+          fromStates: [PAYROLL_STATES.DIRECTOR_CONSENT],
+          action: 'submit_cmd',
+          toState: PAYROLL_STATES.CMD_SANCTION,
+        }
+      }
+
+      if (
         code === 'CMD_SANCTION' ||
         code === 'CMD_SANCTION_COMPLETED' ||
         code === 'BOARD_SANCTION' ||
@@ -295,6 +307,18 @@ export class ProposalMilestoneProgressionService {
       flowCode === 'RNR' ||
       flowCode === 'rnr_payroll'
     ) {
+      if (
+        code === 'DIRECTOR_CONSENT' ||
+        code === 'DIRECTOR_CONCURRENCE' ||
+        code === 'BOARD_CONCURRENCE'
+      ) {
+        return {
+          fromStates: [RNR_STATES.DIRECTOR_CONSENT],
+          action: 'sanction_cmd',
+          toState: RNR_STATES.CMD_SANCTION,
+        }
+      }
+
       if (
         code === 'CMD_SANCTION' ||
         code === 'CMD_SANCTION_COMPLETED' ||
@@ -417,6 +441,27 @@ export class ProposalMilestoneProgressionService {
           }
           finalState = step.toState
         }
+      }
+
+      // Sync entity projection table
+      try {
+        if (flowCode.includes('COMPENSATION_PAYROLL') || flowCode === 'PAYROLL') {
+          if (typeof this.prisma.compensation_payroll?.update === 'function') {
+            await this.prisma.compensation_payroll.update({
+              where: { id: req.entityId },
+              data: { state: finalState },
+            })
+          }
+        } else if (flowCode.includes('RNR')) {
+          if (typeof this.prisma.payroll?.update === 'function') {
+            await this.prisma.payroll.update({
+              where: { id: req.entityId },
+              data: { state: finalState },
+            })
+          }
+        }
+      } catch (syncErr) {
+        console.error('[ProposalMilestoneProgressionService] sync projection error:', syncErr)
       }
 
       // 6. Publish domain event MILESTONE_PROGRESSION_COMPLETED

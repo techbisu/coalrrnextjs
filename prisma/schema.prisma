@@ -1289,10 +1289,11 @@ model acq_proposal {
   @@schema("acquisition")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model plot_schedule {
   schedule_id               BigInt                    @id(map: "plot_schedule_pk") @default(autoincrement())
   proposal_id               String                    @db.Uuid
-  plot_no                   String                    @unique(map: "uq_plot_schedule_active_plot", where: raw("((del_ts IS NULL) AND ((acq_status)::text <> ALL (ARRAY[('CANCELLED'::character varying)::text, ('WITHDRAWN'::character varying)::text, ('CLOSED'::character varying)::text])))")) @db.VarChar(30)
+  plot_no                   String                    @db.VarChar(30)
   mouza_lgd                 BigInt
   jl_no                     String?                   @db.VarChar(10)
   to_be_acquired_area       Decimal                   @db.Decimal(12, 4)
@@ -1343,6 +1344,7 @@ model plot_schedule {
   @@index([proposal_id], map: "idx_plot_schedule_proposal", where: raw("(del_ts IS NULL)"))
   @@index([state_lgd], map: "idx_plot_schedule_state", where: raw("(del_ts IS NULL)"))
   @@index([acq_status], map: "idx_plot_schedule_status")
+  @@index([proposal_id, mouza_lgd, plot_id, schedule_id], map: "idx_plot_schedule_tally_lookup", where: raw("(del_ts IS NULL)"))
   @@schema("acquisition")
 }
 
@@ -1389,10 +1391,15 @@ model outbox_events {
   updt_by        String?   @db.VarChar(64)
   updt_ts        DateTime? @default(now()) @db.Timestamptz(6)
   tenant_context Json?
+  tenant_id      String?   @db.VarChar(64)
+  user_id        String?   @db.VarChar(64)
+  access_mode    String?   @default("user") @db.VarChar(20)
 
   @@index([created_at], map: "idx_outbox_events_pending", where: raw("((status)::text = 'PENDING'::text)"))
   @@index([status, created_at], map: "idx_outbox_events_status", where: raw("((status)::text = 'PENDING'::text)"))
   @@index([tenant_context], map: "idx_outbox_events_tenant_context")
+  @@index([tenant_id], map: "idx_outbox_events_tenant_id", where: raw("((status)::text = 'PENDING'::text)"))
+  @@index([tenant_id, status, created_at], map: "idx_outbox_events_tenant_status_created", where: raw("((status)::text = 'PENDING'::text)"))
   @@schema("public")
 }
 
@@ -1673,6 +1680,7 @@ model paf_family {
   plot_allotments         plot_allotment?     @relation("plot_allotment_paf")
 
   @@unique([proposal_id, pan_hash], map: "uq_paf_pan_per_proposal", where: raw("(superseded_by IS NULL)"))
+  @@unique([proj_cd, pan_hash], map: "uq_paf_family_proj_pan_active", where: raw("(superseded_by IS NULL)"))
   @@index([proposal_id], map: "idx_paf_proposal")
   @@index([owner_id], map: "idx_paf_family_owner_id")
   @@index([proj_cd], map: "idx_paf_family_proj_cd")
@@ -1722,6 +1730,8 @@ model import_quarantine {
   resolution_notes String?
   acq_proposal     acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onDelete: Cascade, onUpdate: NoAction, map: "import_quarantine_proposal_id_fkey")
 
+  @@unique([proposal_id, batch_id, row_number], map: "uq_paf_import_quarantine_idempotency")
+  @@unique([batch_id, head_pan_hash], map: "uq_paf_import_quarantine_pan_batch", where: raw("(head_pan_hash IS NOT NULL)"))
   @@index([proposal_id], map: "idx_paf_import_quarantine_proposal")
   @@index([batch_id], map: "idx_paf_import_quarantine_batch")
   @@index([head_pan_hash], map: "idx_paf_import_quarantine_pan", where: raw("(head_pan_hash IS NOT NULL)"))
@@ -2119,6 +2129,7 @@ model payroll_line {
   paf_snapshot            Json?
   asset_type              asset_type? @relation(fields: [asset_type_id], references: [asset_type_id], onDelete: NoAction, onUpdate: NoAction, map: "payroll_line_asset_type_id_fkey")
 
+  @@unique([payroll_id, paf_id, asset_class], map: "uq_rnr_payroll_line_grant", where: raw("(((line_kind)::text = 'GRANT'::text) AND (supersedes_id IS NULL))"))
   @@index([payroll_id, line_kind], map: "idx_rnl_kind")
   @@index([paf_id], map: "idx_rnl_paf")
   @@index([payroll_id], map: "idx_rnl_payroll")
@@ -2395,6 +2406,7 @@ model employment_nominee_pool {
   nominee_pool_contribution   employment_nominee_pool_contribution[]
 
   @@unique([nominee_pan_hash, proj_cd], map: "uq_nominee_pool_pan_project")
+  @@unique([proj_cd, nominee_pan_hash], map: "uq_nominee_pool_proj_pan_active", where: raw("((status)::text <> 'REVOKED'::text)"))
   @@index([nominee_pan_hash], map: "idx_nominee_pool_pan")
   @@index([proj_cd, status], map: "idx_nominee_pool_proj_status")
   @@map("nominee_pool")
@@ -2630,10 +2642,12 @@ model share_register {
   nominee_pool_contribution employment_nominee_pool_contribution[]
 
   @@unique([proposal_id, share_id], map: "uq_share_register_proposal_slice")
+  @@unique([proposal_id, plot_id, share_id], map: "uq_share_register_active_slice", where: raw("((share_id IS NOT NULL) AND ((share_status)::text <> 'CANCELLED'::text))"))
   @@index([share_id], map: "idx_share_register_khatian_share_id")
   @@index([pan_hash], map: "idx_share_register_pan_hash")
   @@index([claim_id], map: "idx_share_register_claim_id", where: raw("(claim_id IS NOT NULL)"))
   @@index([proposal_id, plot_id], map: "idx_share_register_proposal_plot")
+  @@index([share_reg_id, proposal_id, plot_id, owner_id], map: "idx_share_register_tally_grain")
   @@schema("claims")
 }
 
@@ -2678,7 +2692,7 @@ model application {
   application_code           String                  @unique @db.VarChar(50)
   proj_cd                    String                  @db.VarChar(30)
   pool_id                    String                  @db.Uuid
-  nominee_pan_hash           String                  @db.Char(64)
+  nominee_pan_hash           String                  @unique(map: "uq_employment_application_appointed_pan_lifetime", where: raw("(((state)::text = 'APPOINTED'::text) OR (job_serial_no IS NOT NULL))")) @db.Char(64)
   nominee_owner_id           String?                 @db.Uuid
   nominee_name               String                  @db.VarChar(255)
   nominee_gender             String                  @default("M") @db.Char(1)
@@ -2714,6 +2728,7 @@ model application {
   @@schema("employment")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model khatian {
   khatian_id    String          @id @db.VarChar(64)
   khatian_no    String          @db.VarChar(50)
