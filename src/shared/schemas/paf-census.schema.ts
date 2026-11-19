@@ -234,6 +234,8 @@ export const RegisterPafCensusSchema = z.object({
   step5: PafCensusStep5Schema,
 })
 
+export const PAF_CENSUS_SCHEMA = RegisterPafCensusSchema
+
 export type RegisterPafCensusInput = z.infer<typeof RegisterPafCensusSchema>
 export type PafCensusStep1Input = z.infer<typeof PafCensusStep1Schema>
 export type PafCensusStep2Input = z.infer<typeof PafCensusStep2Schema>
