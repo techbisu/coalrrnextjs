@@ -1,16 +1,34 @@
-# Phase 11: PAF Family Detail View Modernization Summary
+# Phase 11 Plan 01 Summary: PAF Census Schema & Intake API
 
-## Objective
-Refactor `src/modules/paf/components/detail/PafFamilyDetailView.tsx` to use a 3/4 + 1/4 grid layout.
+## Completed Task
+- **Task 1:** PAF Census Schema & Intake API
 
-## Changes
-- Modified `src/modules/paf/components/detail/PafFamilyDetailView.tsx` to use `grid-cols-1 md:grid-cols-4`.
-- Moved action components to the 1/4 column.
-- Moved details/cards/tables to the 3/4 column.
+## Work Done
+1. **PAF Census Schema:**
+   - Standardized and exported `PAF_CENSUS_SCHEMA` in `src/shared/schemas/paf-census.schema.ts`.
+   - Built with strict compliance using Zod for 5-step registration:
+     - Step 1: Head of Family (PII, Bank Details with encryption/masking, PAN validation)
+     - Step 2: Family Members (dependents, relations, age, individual PAN validation)
+     - Step 3: Assets (structures, trees, wells, improvements)
+     - Step 4: Vulnerability & displacement assessment
+     - Step 5: Verification & consent declaration
+   - Zero hardcoded magic strings; uses translation keys (`validation.*`).
 
-## Verification
-- Code structure refactored.
-- Type check: Failed due to unrelated pre-existing errors in `src/infrastructure/di/modules/file.di.ts` and `src/modules/file-management/application/use-cases/UploadFileUseCase.ts`.
+2. **IntakePAFUseCase Implementation:**
+   - Implemented Clean Architecture Use Case `IntakePAFUseCase` in `src/application/use-cases/paf/IntakePAFUseCase.ts`.
+   - Enforces `PAF_CENSUS_SCHEMA.safeParse()` validation.
+   - Decoupled from service locator in domain layer; delegates cleanly via constructor injection to `RegisterPafCensusUseCase`.
+   - Wired and exported singleton `intakePAFUseCase` in `src/infrastructure/di/modules/paf.di.ts` and re-exported via `src/infrastructure/di/Container.ts`.
 
-## Blockers
-- Git commit failing due to "Permission denied" when writing to `.git/objects/`.
+3. **Intake API Endpoint:**
+   - Created route handler `POST /api/census/intake` in `src/app/api/census/intake/route.ts`.
+   - Guarded via `authorizeApi(['paf.create', 'paf.census', '*'])`.
+   - Returns standard `ok(result.value, { status: 201 })` on success or descriptive error codes.
+
+4. **Empirical Verification:**
+   - Unit tests added in `tests/unit/modules/paf/IntakePAFUseCase.test.ts`.
+   - Verified 3/3 unit tests passing in Vitest (schema validation, fast-fail rejection, delegation).
+   - Verified 11/11 tests passing in `tests/unit/modules/paf/RegisterPafCensusUseCase.test.ts`.
+
+## Commit
+- `f8fe1ef9` — `feat(phase-11): PAF Census Schema & Intake API`
