@@ -78,14 +78,18 @@ workflowTargetResolverRegistry.registerResolver({
   canResolve: (moduleCode, entityType) =>
     entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE || moduleCode === MODULE_CODES.LAND_SCHEDULE,
   resolveEntityStatus: async (_moduleCode, _entityType, entityId) => {
+    const isUuid = entityId.length === 36 && entityId.includes('-');
+    const whereClause: any = isUuid ? { proposal_id: entityId } : { proposal_no: entityId };
+
     const schedule = await db.acq_proposal.findUnique({
-      where: { proposal_id: entityId },
-      select: { overall_status: true, proposal_no: true, acq_mode_id: true },
+      where: whereClause,
+      select: { proposal_id: true, overall_status: true, proposal_no: true, acq_mode_id: true },
     })
     if (!schedule) return null
+    
     // Prefer the active process's state over the machine stage
     const activeProcess = await db.process.findFirst({
-      where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: entityId },
+      where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: schedule.proposal_id },
       select: { state: true },
     })
     return {

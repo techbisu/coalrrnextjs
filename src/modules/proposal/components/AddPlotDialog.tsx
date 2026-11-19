@@ -710,7 +710,7 @@ export function AddPlotDialog({
                         control={form.control as any}
                         name="plot_number"
                         render={({ field }) => (
-                          <InputGroupInput placeholder="No *" className="px-2 text-xs" {...field} />
+                          <InputGroupInput placeholder="No *" className="px-2 text-xs" {...field} value={field.value ?? ''} />
                         )}
                       />
 
@@ -719,7 +719,7 @@ export function AddPlotDialog({
                           control={form.control as any}
                           name="bata_no"
                           render={({ field }) => (
-                            <InputGroupInput placeholder="Bata" className="w-14 px-1.5 border-l border-input bg-muted/20 text-xs" {...field} />
+                            <InputGroupInput placeholder="Bata" className="w-14 px-1.5 border-l border-input bg-muted/20 text-xs" {...field} value={field.value ?? ''} />
                           )}
                         />
                       </InputGroupAddon>
@@ -781,10 +781,11 @@ export function AddPlotDialog({
                           control={form.control as any}
                           name="opt_bata"
                           render={({ field }) => (
-                            <InputGroupInput 
-                              placeholder="Bata" 
-                              className="w-14 px-1.5 border-l border-input bg-muted/20 text-xs" 
-                              {...field} 
+                            <InputGroupInput
+                              placeholder="Bata"
+                              className="w-14 px-1.5 border-l border-input bg-muted/20 text-xs"
+                              {...field}
+                              value={field.value ?? ''}
                               onChange={(e) => {
                                 userEditedOptRef.current = true
                                 field.onChange(e)

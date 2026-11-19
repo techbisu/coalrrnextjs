@@ -18,6 +18,11 @@ export interface TriggerM3ClaimsDTO {
   tenantId?: string | null
   tenantContext?: TenantTransactionContext
   userId?: string
+  // NEW: Official notification fields from milestone
+  notificationRefNo?: string      // Gazette/Deed ref no from newspaper
+  notificationDate?: string       // Publication date
+  notificationDocumentId?: string // Gazette/Deed PDF file ID
+  notificationAuthority?: string  // Issuing authority
 }
 
 export interface TriggerM3ClaimsResult {
@@ -369,6 +374,13 @@ export class TriggerM3ClaimsUseCase
             freeze_dt: new Date(),
             updt_ts: nowEpochTs,
             updt_by: String(actor).slice(0, 20),
+            // Store M3 trigger notification details
+            m3_notification_ref_no: dto.notificationRefNo || null,
+            m3_notification_date: dto.notificationDate ? new Date(dto.notificationDate) : null,
+            m3_notification_doc_id: dto.notificationDocumentId || null,
+            m3_notification_authority: dto.notificationAuthority || null,
+            m3_triggered_at: new Date(),
+            m3_triggered_by: String(actor),
           },
         })
 

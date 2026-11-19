@@ -320,15 +320,15 @@ export function resolveCurrentStatutoryStageOrder(
       const hasS4 = mNorm.some(m => m.includes('SEC_4') || m.includes('SECTION_4') || m.includes('S4'));
 
       let milestoneOrder = 1;
-      if (hasS11) {
-        milestoneOrder = 5; // SECTION_11
-      } else if (hasS9) {
-        milestoneOrder = 5; // Section 9 completed unlocks Section 11!
-      } else if (hasS7) {
-        milestoneOrder = 4; // Section 7 completed unlocks Section 9!
-      } else if (hasS4) {
-        milestoneOrder = 3; // Section 4 completed unlocks Section 7!
-      }
+            if (hasS11) {
+              milestoneOrder = 5; // SECTION_11
+            } else if (hasS9) {
+              milestoneOrder = 4; // Section 9 completed unlocks Section 11!
+            } else if (hasS7) {
+              milestoneOrder = 3; // Section 7 completed unlocks Section 9!
+            } else if (hasS4) {
+              milestoneOrder = 2; // Section 4 completed unlocks Section 7!
+            }
 
       if (milestoneOrder > baseOrder) {
         const target = stages.find(s => s.order === milestoneOrder);

@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { forwardRef, useImperativeHandle } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/components/ui/card'
 import { Button } from '@/shared/components/ui/button'
@@ -53,8 +54,13 @@ export interface ProposalCostSheetSectionProps {
 export function ProposalCostSheetSection({
   proposalId,
   readOnly = false,
-  initialOpen = false
-}: ProposalCostSheetSectionProps) {
+  initialOpen = false,
+  open: externalOpen,
+  onOpenChange: externalOnOpenChange,
+}: ProposalCostSheetSectionProps & {
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}) {
   const queryClient = useQueryClient()
   const t = useAppTranslation('land_acquisition')
   const [isDialogOpen, setIsDialogOpen] = React.useState(initialOpen)
@@ -140,6 +146,8 @@ export function ProposalCostSheetSection({
     return savedTotal > 0 || savedLand > 0
   }, [costSheetData])
 
+  const isOpen = externalOpen !== undefined ? externalOpen : isDialogOpen
+
   // Reset form on dialog close if not saved
   const handleOpenChange = (open: boolean) => {
     if (!open && costSheetData) {
@@ -156,7 +164,11 @@ export function ProposalCostSheetSection({
         rate_forest_land: Number(costSheetData.rate_forest_land) || 0,
       })
     }
-    setIsDialogOpen(open)
+    if (externalOnOpenChange) {
+      externalOnOpenChange(open)
+    } else {
+      setIsDialogOpen(open)
+    }
   }
 
   // Mutation to Save Cost Sheet
@@ -196,9 +208,20 @@ export function ProposalCostSheetSection({
   // Auto-Calculate Normative Figures from Mouza Abstract Acreages
   const handleAutoCalculateNormative = () => {
     const areas = abstractData?.grand_totals?.land_type_areas || {}
-    const tenancyAc = areas['Tenancy / Rayati'] || areas['Tenancy'] || 0
-    const govtAc = areas['Govt'] || areas['Govt Land'] || 0
-    const forestAc = areas['Forest'] || areas['Forest Land'] || 0
+    const tenancyAc = Number(areas['Tenancy / Rayati'] || areas['Tenancy'] || 0)
+    const govtAc = Number(areas['Govt'] || areas['Govt Land'] || 0)
+    const forestAc = Number(areas['Forest'] || areas['Forest Land'] || 0)
+
+    // Check if we have any acreage data to work with
+    const totalAcresFromAbstract = tenancyAc + govtAc + forestAc
+    if (totalAcresFromAbstract <= 0 && abstractData) {
+      toast.error(t('cost_sheet.auto_calc_no_data', 'No acreage data found in mouza abstract. Please ensure plot schedule is populated first.'))
+      return
+    }
+    if (!abstractData || totalAcresFromAbstract <= 0) {
+      toast.error(t('cost_sheet.auto_calc_no_data', 'Mouza abstract data not available. Please load plot schedule first.'))
+      return
+    }
 
     // Baseline rates fallback from statutory config if not set
     const tenancyRate = form.rate_tenancy_land_with_emp || defaultCompensationRates.privateRaiyatiRatePerAcre
@@ -641,7 +664,7 @@ export function ProposalCostSheetSection({
       </Card>
 
       {/* ─── Responsive Calculation Section Dialog Popup ───────────────────── */}
-      <Dialog open={isDialogOpen} onOpenChange={handleOpenChange}>
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
         <DialogContent
           size="xl"
           className="max-w-5xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden"

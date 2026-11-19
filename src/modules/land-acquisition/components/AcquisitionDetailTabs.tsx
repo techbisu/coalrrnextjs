@@ -30,7 +30,6 @@ import {
   DownloadDossierButton,
   type Milestone,
   useMilestoneDefinitions,
-  RequiredFormsPanel,
   DocumentWorkspaceModal,
 } from '@/shared/components/coalrr'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
@@ -189,7 +188,7 @@ export function ChecklistTab({
         title={t('tabs.checklist', 'Statutory Checklist')}
         description={t('tabs.checklist_desc', { mode: modeLabel })}
         onChanged={onChanged || (() => {})}
-        hideGeneratedForms={true} // Form XVI/XVII/XVIII handled by RequiredFormsPanel
+        hideGeneratedForms={false}
       />
     </div>
   )
@@ -777,10 +776,6 @@ export function AcquisitionDetailTabs({
           <FileCheck2 className="h-3.5 w-3.5" />
           <span>{t('tabs.forms', 'Forms')}</span>
         </TabsTrigger>
-        <TabsTrigger value="required-forms" className="gap-1.5">
-          <FileText className="h-3.5 w-3.5" />
-          <span>{t('tabs.required_forms', 'Required Forms')}</span>
-        </TabsTrigger>
         <TabsTrigger value="rates" className="gap-1.5">
           <Landmark className="h-3.5 w-3.5" />
           <span>{t('tabs.rates', 'Rates')}</span>
@@ -809,20 +804,6 @@ export function AcquisitionDetailTabs({
 
       <TabsContent value="forms" className="mt-4 space-y-6">
         <ProposalFormsTab schedule={schedule} />
-      </TabsContent>
-
-      <TabsContent value="required-forms" className="mt-4 space-y-6">
-        <RequiredFormsPanel
-          proposalId={schedule.id}
-          currentState={currentStateCode}
-          moduleCode={MODULE_CODES.LAND_SCHEDULE}
-          userPermissions={user?.permissions || []}
-          userRoles={user?.roles || []}
-          acqModeId={schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined}
-          onGenerateForm={(templateCode) => openDocWorkspace(templateCode, 'generate')}
-          onSignForm={(instanceId, templateCode) => openDocWorkspace(templateCode, 'sign', instanceId)}
-          onViewForm={(instanceId, templateCode) => openDocWorkspace(templateCode, 'view', instanceId)}
-        />
       </TabsContent>
 
       {docWorkspace.isOpen && (

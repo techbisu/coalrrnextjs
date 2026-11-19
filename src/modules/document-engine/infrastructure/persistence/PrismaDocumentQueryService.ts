@@ -3,8 +3,14 @@ import { db } from '@/lib/db'
 
 export class PrismaDocumentQueryService implements IDocumentQueryService {
   async getProposal(proposalId: string, includeRelations = true): Promise<any> {
+    const isUuid = proposalId.length === 36 && proposalId.includes('-');
+    
+    if (!isUuid) {
+        return await this.getProposalByProjectOrNumber(proposalId, includeRelations);
+    }
+
     return await db.acq_proposal.findUnique({
-      where: { proposal_id: proposalId },
+      where: { proposal_id: proposalId as any },
       include: includeRelations ? {
         acqu_mode: true,
         mine: true,

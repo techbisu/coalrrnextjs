@@ -263,19 +263,7 @@
 
 ---
 
-### BR-20: Mode-Specific State Machines as DB-Seeded SSoT
-- **Category**: Process Platform / Workflow Engine
-- **Rule Statement**: Workflow states and transitions for the three primary acquisition modes (CBA Act, Direct Purchase, RFCTLARR) are maintained in `public.workflow_states` and `public.workflow_transitions` as the authoritative Single Source of Truth. The workflow engine queries this configuration dynamically with multi-tier caching (`ConfigCacheService`), prohibiting hardcoded transition arrays in application code.
-- **Verification Status**: **HOLDS** (Verified 2026-09-28)
-- **Code & Catalog Evidence**:
-  - Database Tables: `public.workflow_states` (101 rows), `public.workflow_transitions` (116 rows)
-  - Engine: `src/core/workflow/TaskWorkflowEngine.ts`
-  - Cache: `src/core/config/cache/ConfigCacheService.ts`
-  - Unit Test: `tests/unit/modules/land-acquisition/LandAcqWorkflowDehardcoded.test.ts`
-- **Enforcement Layer**: TaskWorkflowEngine Dynamic DB Configuration
-- **Last Verified**: 2026-09-28
-
----
+### BR-20: Mode-Specific State Machines as DB-Seeded SSoT\n- **Category**: Process Platform / Workflow Engine\n- **Rule Statement**: Workflow states and transitions are managed by the WorkflowSpineEngine, which utilizes the database as the SSoT (public.workflow_states and public.workflow_transitions). The engine operates on a single-writer spine pattern where domain services (e.g., LandAcqWorkflowService) publish events to an EventBus, and the spine engine reacts to execute state transitions via a standardized routing pipeline (public.workflow_routing_action). Hardcoded workflow logic or manual manipulation of state/step groups is strictly forbidden.\n- **Verification Status**: **HOLDS** (Verified 2026-11-19)\n- **Code & Catalog Evidence**:\n  - Engine: src/core/workflow/TaskWorkflowEngine.ts\n  - Integration: src/modules/land-acquisition/services/LandAcqWorkflowService.ts\n  - Routing: public.workflow_routing_action\n- **Enforcement Layer**: Workflow Spine Engine Dynamic Engine Execution\n- **Last Verified**: 2026-11-19\n\n---
 
 ### BR-23: Statutory Organization Scope Isolation Gate
 - **Category**: Security / Multi-Tier Organizational Scope Isolation
@@ -985,4 +973,5 @@
   - View Component: `src/shared/components/coalrr/views/EmploymentView.tsx` (Milestones Tab)
 - **Enforcement Layer**: Milestone Tracking Subsystem + Scope Boundary Rule + Flow State Machine Role Constraints
 - **Last Verified**: 2026-11-18
+
 

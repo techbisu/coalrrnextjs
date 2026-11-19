@@ -145,7 +145,7 @@ export function SectionStatusCards({
           <Button
             size="sm"
             variant={sec.isComplete ? 'outline' : 'default'}
-            onClick={() => onNavigateTab?.('cost-sheet')}
+            onClick={() => onOpenRatesModal?.()}
             className="h-7 text-xs gap-1.5"
           >
             <Calculator className="h-3.5 w-3.5" />
@@ -200,7 +200,7 @@ export function SectionStatusCards({
   return (
     <div className="space-y-4">
       {/* Grid of Section Status Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {sections.map((sec) => {
           const Icon = getSectionIcon(sec.key)
           const isComplete = sec.isComplete
@@ -255,7 +255,7 @@ export function SectionStatusCards({
               </CardHeader>
 
               <CardContent className="p-3.5 pt-0 space-y-2.5">
-                <p className="text-xs text-muted-foreground line-clamp-2 min-h-[2rem]">
+                <p className="text-xs text-muted-foreground line-clamp-2">
                   {sec.summary || (isComplete ? t('verified', 'Verified') : t('pending_action', 'Action Required'))}
                 </p>
 

@@ -21,7 +21,7 @@ import {
   StatutoryDeclarationDialog,
   DocumentWorkspaceModal,
   CollapsibleSectionCard,
-  UnifiedWorkflowTimeline,
+  VerticalPhaseTimeline,
   type WorkflowWorkspaceTab,
   type AdditionalWorkflowAction,
   type StageStep,
@@ -41,9 +41,9 @@ import { STATUTORY_VESTING_STATES } from './sections/ProposalHeaderBar'
 import {
   ChecklistTab,
   MilestonesTab,
-  StageProgressLine,
   ProposalFormsTab,
   ProposalRatesTab,
+  StageProgressLine,
   mapUserRole,
 } from './AcquisitionDetailTabs'
 
@@ -79,6 +79,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
   const [workspaceTemplateCode, setWorkspaceTemplateCode] = useState<string>('FORM_XXII')
   const [isStatutoryDialogOpen, setIsStatutoryDialogOpen] = useState(false)
+  const [costSheetDialogOpen, setCostSheetDialogOpen] = useState(false)
   const [chosenTab, setChosenTab] = useState<string | null>(null)
 
   const actorRole = mapUserRole(user?.roles?.[0])
@@ -223,6 +224,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
             <SectionStatusCards
               proposalId={schedule.id}
               currentState={currentState}
+              onOpenRatesModal={() => setCostSheetDialogOpen(true)}
               onNavigateTab={(tab) => {
                 if (tab === 'plots' || tab === 'cost-sheet') handleTabChange('plots')
                 else if (tab === 'checklist') handleTabChange('checklist')
@@ -232,6 +234,8 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
               schedule={schedule}
               onChanged={handleProcessUpdated}
               costSheetFirst={promoteCostSheet}
+              open={costSheetDialogOpen}
+              onOpenChange={setCostSheetDialogOpen}
             />
           </div>
         ),
@@ -356,7 +360,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
               icon={History}
               defaultOpen={false}
             >
-              <UnifiedWorkflowTimeline
+              <VerticalPhaseTimeline
                 moduleCode={MODULE_CODES.LAND_SCHEDULE}
                 entityId={schedule.id}
                 stages={stages}

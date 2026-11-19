@@ -6,6 +6,7 @@ import { StorageProvider } from '../../storage/StorageProvider'
 import { IVirusScanner } from '../../security/IVirusScanner'
 import { uploadConfig } from '@/core/config/upload.config'
 import { normalizeCheckableEntityType } from '@/core/config/module-codes.config'
+import { IProposalRepository } from '@/modules/acquisition/domain/repositories/IProposalRepository'
 import crypto from 'crypto'
 import { randomUUID } from 'crypto'
 
@@ -27,11 +28,22 @@ export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord
   constructor(
     private readonly repo: IFileRepository,
     private readonly storage: StorageProvider,
-    private readonly scanner: IVirusScanner
+    private readonly scanner: IVirusScanner,
+    private readonly proposalRepo: IProposalRepository
   ) {}
 
   async execute(request: UploadFileRequest): Promise<Result<FileRecord>> {
     const ownerId = request.ownerId || 'system'
+
+    // Security: Workflow Lock Check
+    if (request.entityType === 'acq_land_schedule' && request.entityId) {
+      const isAllowed = await this.proposalRepo.checkPlotModificationAllowed(request.entityId, ownerId)
+      if (!isAllowed) {
+        const { Container } = await import('@/infrastructure/di/Container')
+        await Container.auditService.log('BLOCKED_UPLOAD_ATTEMPT', { entityId: request.entityId, userId: ownerId })
+        return Fail('Proposal is locked or claimed by another user')
+      }
+    }
 
     // Security: File Size Check
     const maxSize = uploadConfig.maxFileSizeMb * 1024 * 1024

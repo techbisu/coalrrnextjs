@@ -131,9 +131,11 @@ export type { ReadinessStatusCardProps } from './workflow/ReadinessStatusCard'
 export { StatutoryDeclarationDialog } from './proposals/StatutoryDeclarationDialog'
 export type { StatutoryDeclarationDialogProps } from './proposals/StatutoryDeclarationDialog'
 
-export { RequiredFormsPanel } from './required-forms/RequiredFormsPanel'
-export { useRequiredForms } from './required-forms/useRequiredForms'
-export type { UseRequiredFormsResult, UseRequiredFormsOptions, RequiredFormTemplate, RequiredFormInstance } from './required-forms/useRequiredForms'
+export { UniversalDataTable } from './UniversalDataTable';
+export type { UniversalColumn, UniversalDataTableProps } from './UniversalDataTable';
+
+export { VerticalPhaseTimeline } from './workflow/VerticalPhaseTimeline'
+export type { VerticalPhaseTimelineProps } from './workflow/VerticalPhaseTimeline'
 
 export {
   GenericWorkflowHeroHeader,

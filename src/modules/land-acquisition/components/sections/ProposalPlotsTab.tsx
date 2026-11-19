@@ -4,13 +4,14 @@ import * as React from 'react'
 import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query'
 import {
   Layers, Lock, MapPin, Pencil, Trash2, CheckCircle2, AlertCircle, BookmarkCheck,
-  Tag, Info, Scale, ShieldCheck
+  Tag, Info, Scale, ShieldCheck, Eye
 } from 'lucide-react'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
-import { DataTable } from '@/shared/components/coalrr'
+import { UniversalDataTable, type UniversalColumn } from '@/shared/components/coalrr'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
+import { Card, CardContent } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Textarea } from '@/shared/components/ui/textarea'
@@ -133,11 +134,14 @@ export function computeAnnexureSummary(items: ScheduleItem[]): AnnexureSummaryDa
 // ─── Tab 1: Plots & Annexures ────────────────────────────────────────────
 export function ProposalPlotsTab({
   schedule, onChanged, costSheetFirst = false,
+  open,
+  onOpenChange,
 }: {
   schedule: ScheduleDetail
   onChanged: () => void
-  /** True while the calculation-sheet submission is the pending DATA work. */
   costSheetFirst?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const qc = useQueryClient()
   const { user } = useAuth()
@@ -160,6 +164,8 @@ export function ProposalPlotsTab({
     hasAnyRole(user, ['adjacent', 'adjacent_colliery', 'surveyor', 'admin', 'Super Administrator'])
 
   const [editPlotId, setEditPlotId] = React.useState<string | null>(null)
+  const [viewPlotOpen, setViewPlotOpen] = React.useState(false)
+  const [viewPlotData, setViewPlotData] = React.useState<ScheduleItem | null>(null)
   const [activeTab, setActiveTab] = React.useState<'ALL' | 'A' | 'B' | 'C'>('ALL')
   const [taggingPlot, setTaggingPlot] = React.useState<ScheduleItem | null>(null)
 
@@ -219,10 +225,11 @@ export function ProposalPlotsTab({
     })
   }, [schedule.items, activeTab])
 
-  const columns: Column<ScheduleItem>[] = [
+  const columns: UniversalColumn<ScheduleItem>[] = [
     {
       key: 'plot_number',
       header: t('plots.col_plot'),
+      weight: 1,
       sortable: true,
       render: (r) => {
         const cleanPlot = (r.plot_number || '').replace(/^(LR\s+LR\s*)/i, 'LR ')
@@ -253,6 +260,7 @@ export function ProposalPlotsTab({
     {
       key: 'total_ror_area',
       header: t('plots.col_gross'),
+      weight: 2,
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -268,6 +276,7 @@ export function ProposalPlotsTab({
     {
       key: 'previously_purchased_area',
       header: t('plots.col_prior'),
+      weight: 3,
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -289,6 +298,7 @@ export function ProposalPlotsTab({
     {
       key: 'available_area',
       header: t('plots.col_net'),
+      weight: 3,
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -308,6 +318,7 @@ export function ProposalPlotsTab({
     {
       key: 'land_type',
       header: t('plots.col_land'),
+      weight: 4,
       render: (r) => {
         if (r.land_types_breakdown && r.land_types_breakdown.length > 0) {
           return (
@@ -334,7 +345,9 @@ export function ProposalPlotsTab({
     {
       key: 'annexure_state',
       header: t('plots.col_state'),
+      weight: 5,
       align: 'center',
+      hidden: true,
       render: (r) => {
         const T = Number(r.total_ror_area || Number(r.area_acres || 0))
         const P = Number(r.previously_purchased_area || 0)
@@ -360,89 +373,100 @@ export function ProposalPlotsTab({
         )
       },
     },
-    {
-      key: 'actions' as keyof ScheduleItem,
-      header: t('plots.col_actions'),
-      align: 'right',
-      render: (r: ScheduleItem) => (
-        <div className="flex items-center justify-end gap-1">
-          {canTagPriorPurchase && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setTaggingPlot(r)}
-              className="h-9 gap-1.5 px-2.5 text-xs text-foreground hover:bg-muted"
-              title={t('plots.tag_title')}
-            >
-              <Tag className="h-3.5 w-3.5 text-info" />
-              <span>{t('plots.tag_p')}</span>
-            </Button>
-          )}
+  ]
 
-          {canEdit ? (
-            <>
+  const plotActionRenderer = (row: ScheduleItem) => (
+    <div className="flex items-center justify-end gap-1">
+      {canTagPriorPurchase && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setTaggingPlot(row)}
+          className="h-8 gap-1.5 px-2 text-xs text-foreground hover:bg-muted"
+          title={t('plots.tag_title')}
+        >
+          <Tag className="h-3.5 w-3.5 text-info" />
+          <span>{t('plots.tag_p')}</span>
+        </Button>
+      )}
+
+      {canEdit ? (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setEditPlotId(row.plot_id || row.id)}
+            className="h-8 w-8 p-0 text-info hover:bg-info-soft dark:hover:bg-info/40"
+            title={t('plots.edit_title')}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setEditPlotId(r.plot_id || r.id)}
-                className="h-9 w-9 p-0 text-info hover:bg-info-soft dark:hover:bg-info/40"
-                title={t('plots.edit_title')}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                className="h-9 w-9 p-0 text-destructive hover:bg-destructive-soft dark:hover:bg-destructive/20"
+                className="h-8 w-8 p-0 text-destructive hover:bg-destructive-soft dark:hover:bg-destructive/20"
                 title={t('plots.remove_title')}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t('plots.remove_confirm_title', { plot: r.plot_number })}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t('plots.remove_confirm_desc', { plot: r.plot_number, code: schedule.schedule_code })}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t('plots.cancel')}</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() => deleteItem.mutate(r.plot_id || r.id)}
-                      className="bg-destructive hover:bg-destructive/90 text-white"
-                    >
-                      {t('plots.remove_confirm_btn')}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </>
-          ) : (
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex items-center gap-1">
-                    <Button variant="ghost" size="sm" disabled className="h-9 w-9 p-0 opacity-40 cursor-not-allowed">
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="sm" disabled className="h-9 w-9 p-0 opacity-40 cursor-not-allowed">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t('plots.locked_tooltip')}
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
-        </div>
-      ),
-    },
-  ]
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t('plots.remove_confirm_title', { plot: row.plot_number })}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t('plots.remove_confirm_desc', { plot: row.plot_number, code: schedule.schedule_code })}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t('plots.cancel')}</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => deleteItem.mutate(row.plot_id || row.id)}
+                  className="bg-destructive hover:bg-destructive/90 text-white"
+                >
+                  {t('plots.remove_confirm_btn')}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      ) : (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex items-center gap-1">
+                <Button variant="ghost" size="sm" disabled className="h-8 w-8 p-0 opacity-40 cursor-not-allowed">
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="ghost" size="sm" disabled className="h-8 w-8 p-0 opacity-40 cursor-not-allowed">
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t('plots.locked_tooltip')}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
+    </div>
+  )
+
+  const plotViewRenderer = (row: ScheduleItem) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => {
+        setViewPlotData(row)
+        setViewPlotOpen(true)
+      }}
+      className="h-8 w-8 p-0 text-brand hover:bg-brand/50"
+      title={t('plots.view_title', 'View Plot Details')}
+    >
+      <Eye className="h-3.5 w-3.5" />
+    </Button>
+  )
 
   return (
     <div className="space-y-4">
@@ -613,7 +637,7 @@ export function ProposalPlotsTab({
       {/* Cost sheet first while its submission is the pending stage task */}
       {costSheetFirst && (
         <div id="cost-sheet-anchor" className="scroll-mt-24">
-          <ProposalCostSheetSection proposalId={schedule.id} readOnly={!isEditable} />
+          <ProposalCostSheetSection proposalId={schedule.id} readOnly={!isEditable} open={open} onOpenChange={onOpenChange} />
         </div>
       )}
 
@@ -621,77 +645,86 @@ export function ProposalPlotsTab({
       <MouzaAbstractSection proposalId={schedule.id} />
 
       {/* ─── Plots Data Table Section ──────────────────────────────────── */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-border/40">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h3 className="text-sm font-semibold flex items-center gap-1.5">
-              <Layers className="h-4 w-4 text-info dark:text-info" /> {t('plots.section_title', 'Plot Schedule')}
-            </h3>
+      <Card className="border shadow-xs bg-card overflow-hidden">
+        <CardContent className="p-0">
+          <div className="space-y-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-border/40">
+              <div className="flex items-center gap-3 flex-wrap">
+                <h3 className="text-sm font-semibold flex items-center gap-1.5">
+                  <Layers className="h-4 w-4 text-info dark:text-info" /> {t('plots.section_title', 'Plot Schedule')}
+                </h3>
 
-            {/* Quick Filter Reset & Active Filter Indicator */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'ALL'}
-                onClick={() => setActiveTab('ALL')}
-                className={cn(
-                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer',
-                  activeTab === 'ALL'
-                    ? 'bg-foreground text-background shadow-xs'
-                    : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/50'
-                )}
-              >
-                <span>All</span>
-                <span className="font-mono text-[11px] opacity-80">({schedule.items.length})</span>
-              </button>
-
-              {activeTab !== 'ALL' && (
-                <Badge variant="outline" className="text-xs font-mono font-medium border-primary/50 text-foreground bg-primary/5">
-                  Filtered: Statement {activeTab}
+                {/* Quick Filter Reset & Active Filter Indicator */}
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'ALL'}
                     onClick={() => setActiveTab('ALL')}
-                    className="ml-1.5 text-muted-foreground hover:text-foreground font-bold cursor-pointer"
-                    title="Clear filter"
+                    className={cn(
+                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer',
+                      activeTab === 'ALL'
+                        ? 'bg-foreground text-background shadow-xs'
+                        : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/50'
+                    )}
                   >
-                    ×
+                    <span>All</span>
+                    <span className="font-mono text-[11px] opacity-80">({schedule.items.length})</span>
                   </button>
-                </Badge>
-              )}
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <PlotScheduleManager
-              proposalId={schedule.id}
-              isDrafting={isEditable}
-              projectStateLgd={schedule.project_state_lgd}
-              projectMouzas={schedule.projectMouzas}
-              editPlotId={editPlotId}
-              setEditPlotId={setEditPlotId}
-              onChanged={() => {
-                qc.invalidateQueries({ queryKey: ['annexures', schedule.id] })
-                onChanged()
-              }}
+                  {activeTab !== 'ALL' && (
+                    <Badge variant="outline" className="text-xs font-mono font-medium border-primary/50 text-foreground bg-primary/5">
+                      Filtered: Statement {activeTab}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('ALL')}
+                        className="ml-1.5 text-muted-foreground hover:text-foreground font-bold cursor-pointer"
+                        title="Clear filter"
+                      >
+                        ×
+                      </button>
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <PlotScheduleManager
+                  proposalId={schedule.id}
+                  isDrafting={isEditable}
+                  projectStateLgd={schedule.project_state_lgd}
+                  projectMouzas={schedule.projectMouzas}
+                  editPlotId={editPlotId}
+                  setEditPlotId={setEditPlotId}
+                  onChanged={() => {
+                    qc.invalidateQueries({ queryKey: ['annexures', schedule.id] })
+                    onChanged()
+                  }}
+                />
+              </div>
+            </div>
+
+            <UniversalDataTable
+              columns={columns}
+              data={displayedItems}
+              getRowId={(r) => r.id}
+              pageSize={10}
+              showRecordCount={true}
+              emptyMessage={t('plots.empty')}
+              actionRenderer={plotActionRenderer}
+              viewRenderer={plotViewRenderer}
+              actionHeader={t('plots.col_actions')}
+              actionWidth="140px"
+              showAllColumnsBreakpoint="lg"
             />
           </div>
-        </div>
-
-        <DataTable
-          columns={columns}
-          data={displayedItems}
-          getRowId={(r) => r.id}
-          pageSize={10}
-          showRecordCount={true}
-          emptyMessage={t('plots.empty')}
-        />
-      </div>
+        </CardContent>
+      </Card>
 
       {/* ─── Cost sheet after the table when it is not the pending task ──── */}
       {!costSheetFirst && (
         <div id="cost-sheet-anchor" className="scroll-mt-24">
-          <ProposalCostSheetSection proposalId={schedule.id} readOnly={!isEditable} />
+          <ProposalCostSheetSection proposalId={schedule.id} readOnly={!isEditable} open={open} onOpenChange={onOpenChange} />
         </div>
       )}
 
@@ -709,9 +742,49 @@ export function ProposalPlotsTab({
           onChanged()
         }}
       />
-    </div>
-  )
-}
+            {/* ─── View Plot Details Dialog ───────────────────────────────────── */}
+            {viewPlotOpen && viewPlotData && (
+              <Dialog open={viewPlotOpen} onOpenChange={setViewPlotOpen}>
+                <DialogContent className="sm:max-w-[560px] p-6">
+                  <DialogHeader>
+                    <DialogTitle className="text-sm font-bold">Plot Details</DialogTitle>
+                    <DialogDescription className="text-xs">{viewPlotData.plot_number}</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-3 text-sm">
+                    <div className="flex justify-between border-b border-border/40 pb-1">
+                      <span className="text-muted-foreground">Plot Number</span>
+                      <span className="font-mono font-bold">{viewPlotData.plot_number}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-border/40 pb-1">
+                      <span className="text-muted-foreground">Mouza / JL</span>
+                      <span className="font-medium">
+                        {viewPlotData.mouza}{viewPlotData.jl_no ? ` (JL: ${viewPlotData.jl_no})` : ''}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-b border-border/40 pb-1">
+                      <span className="text-muted-foreground">Gross RoR</span>
+                      <span className="font-mono font-bold text-foreground">
+                        {formatNumber(Number(viewPlotData.total_ror_area || Number(viewPlotData.area_acres || 0)), 4)} Ac
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-b border-border/40 pb-1">
+                      <span className="text-muted-foreground">Prior Purchased</span>
+                      <span className="font-mono font-bold text-destructive">
+                        {formatNumber(Number(viewPlotData.previously_purchased_area || 0), 4)} Ac
+                      </span>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" size="sm" onClick={() => setViewPlotOpen(false)}>
+                      Close
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
+        )
+      }
 
 // ─── Prior Purchase Tagging Modal (Adjacent Colliery Attestation) ────────
 function PriorPurchaseTagDialog({
@@ -790,7 +863,7 @@ function PriorPurchaseTagDialog({
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[480px]">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
@@ -920,5 +993,5 @@ function PriorPurchaseTagDialog({
         </form>
       </DialogContent>
     </Dialog>
-  )
-}
+      )
+    }

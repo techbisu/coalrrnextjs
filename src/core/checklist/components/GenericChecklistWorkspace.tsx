@@ -24,7 +24,7 @@ interface GenericChecklistWorkspaceProps {
   action?: (isComplete: boolean) => React.ReactNode;
   onChanged?: () => void;
   proposalContext?: Record<string, any>;
-  hideGeneratedForms?: boolean; // Hide Form XVI/XVII/XVIII items (handled by RequiredFormsPanel)
+  hideGeneratedForms?: boolean;
 }
 
 export function GenericChecklistWorkspace({

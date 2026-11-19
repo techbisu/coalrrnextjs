@@ -691,6 +691,7 @@ model file_record {
   document_instance document_instance[]
   file_attachment   file_attachment[]
   file_version      file_version[]
+  manual_milestones manual_milestone[]
 
   @@schema("public")
 }
@@ -1437,6 +1438,8 @@ model manual_milestone {
   entry_ts       DateTime  @default(now()) @db.Timestamptz(6)
   updt_ts        DateTime  @default(now()) @db.Timestamptz(6)
   updt_by        String?   @db.VarChar(64)
+
+  file_record    file_record? @relation(fields: [document_id], references: [file_id], onDelete: SetNull, map: "manual_milestone_document_id_fkey")
 
   @@index([entity_type, entity_id], map: "idx_manual_milestone_entity")
   @@index([milestone_type, outcome], map: "idx_manual_milestone_type")

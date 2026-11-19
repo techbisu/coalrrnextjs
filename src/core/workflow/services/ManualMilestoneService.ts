@@ -296,6 +296,37 @@ export class ManualMilestoneService {
         })
       }
 
+      // ── Ensure milestone document maps to file_attachment table ──
+      if (data.proof_document_id) {
+        try {
+          const existingAttachment = await db.file_attachment.findFirst({
+            where: {
+              file_id: data.proof_document_id,
+              entity_type: canonicalType,
+              entity_id: data.entity_id,
+            },
+          })
+          if (!existingAttachment) {
+            await db.file_attachment.create({
+              data: {
+                file_attachment_id: data.proof_document_id,
+                file_id: data.proof_document_id,
+                entity_type: canonicalType,
+                entity_id: data.entity_id,
+                module: MODULE_CODES.LAND_SCHEDULE,
+                attached_by: data.user_id,
+                entry_ts: new Date(),
+                updt_ts: new Date(),
+                entry_by: data.user_id,
+                updt_by: data.user_id,
+              },
+            })
+          }
+        } catch (attachErr) {
+          console.error('[ManualMilestoneService] file_attachment creation failed:', attachErr)
+        }
+      }
+
       Audit.logCustomAction({
         activity: `[MILESTONE_RECORDED] on MANUAL_MILESTONE (${milestone?.id ?? 'created'}) | ${JSON.stringify({ milestone: data.milestone_type, entity: data.entity_id, outcome: effectiveOutcome })}`,
         userId: data.user_id || 'system'
@@ -536,6 +567,37 @@ export class ManualMilestoneService {
         }
       })
 
+      // ── Ensure updated milestone document maps to file_attachment table ──
+      if (data.document_id && data.document_id !== existing.document_id) {
+        try {
+          const existingAttachment = await db.file_attachment.findFirst({
+            where: {
+              file_id: data.document_id,
+              entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+              entity_id: entityId,
+            },
+          })
+          if (!existingAttachment) {
+            await db.file_attachment.create({
+              data: {
+                file_attachment_id: data.document_id,
+                file_id: data.document_id,
+                entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+                entity_id: entityId,
+                module: MODULE_CODES.LAND_SCHEDULE,
+                attached_by: 'system',
+                entry_ts: new Date(),
+                updt_ts: new Date(),
+                entry_by: 'system',
+                updt_by: 'system',
+              },
+            })
+          }
+        } catch (attachErr) {
+          console.error('[ManualMilestoneService.updateMilestone] file_attachment creation failed:', attachErr)
+        }
+      }
+
       return Ok(updated)
     } catch (e: any) {
       console.error('ManualMilestoneService.updateMilestone error:', e)
@@ -548,9 +610,23 @@ export class ManualMilestoneService {
       const existing = await db.manual_milestone.findUnique({
         where: { id: milestoneId }
       })
-
       if (!existing || existing.entity_id !== entityId) {
         return Fail('Milestone not found')
+      }
+
+      // ── Clean up file_attachment entries for this milestone's document ──
+      if (existing.document_id) {
+        try {
+          await db.file_attachment.deleteMany({
+            where: {
+              file_id: existing.document_id,
+              entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+              entity_id: entityId,
+            },
+          })
+        } catch (attachErr) {
+          console.error('[ManualMilestoneService.deleteMilestone] file_attachment cleanup failed:', attachErr)
+        }
       }
 
       await db.manual_milestone.delete({

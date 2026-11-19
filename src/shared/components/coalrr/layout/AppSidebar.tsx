@@ -3,6 +3,8 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { hasPermission } from '@/core/authorization/utils/auth-user-guards'
+import { getCurrentUser } from '@/lib/auth'
 import {
   LayoutDashboard,
   Map,
@@ -55,6 +57,14 @@ export const APP_SIDEBAR_MODULE_ITEMS: AppSidebarNavItem[] = [
     module: 'M03',
     description: 'Landowner claim registry, inquiry records, and verification',
     requiredPermission: 'claim.view',
+  },
+  {
+    title: 'Form-I Verification',
+    href: '/claims/verification',
+    icon: ShieldCheck,
+    module: 'M03',
+    description: 'Form-I submission audit, verification, and statutory inquiry gate',
+    requiredPermission: 'claim.verify',
   },
   {
     title: 'Compensation Payroll',
@@ -122,7 +132,7 @@ export const APP_SIDEBAR_MODULE_ITEMS: AppSidebarNavItem[] = [
   },
 ]
 
-export function AppSidebar() {
+export function AppSidebar({ user }: { user?: any }) {
   const pathname = usePathname()
 
   return (
@@ -131,7 +141,7 @@ export function AppSidebar() {
         Lifecycle Modules
       </div>
       <nav className="flex flex-col gap-1">
-        {APP_SIDEBAR_MODULE_ITEMS.map((item) => {
+        {APP_SIDEBAR_MODULE_ITEMS.filter(item => !item.requiredPermission || (user && hasPermission(user, item.requiredPermission))).map((item) => {
           const Icon = item.icon
           const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
 

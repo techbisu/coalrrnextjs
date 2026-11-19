@@ -86,7 +86,7 @@ export function ProposalKpiStrip({ schedule }: ProposalKpiStripProps) {
   const effectiveQuota = limitsData?.employment?.project_quota ?? quota
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
       <StatTile
         label={t('kpi.gross_ror')}
         value={formatNumber(summary.gross_ror_area, 4)}
