@@ -21,42 +21,116 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
       }
     }
 
-    if (Object.keys(factContext).length === 0) {
-      const app = await db.application.findUnique({
-        where: { application_id: entityId },
-      })
+    // Resolve domain entities (application, nominee pool, project)
+    const app = await db.application.findUnique({
+      where: { application_id: entityId },
+      include: {
+        project: true,
+        nominee_pool: {
+          include: {
+            nominee_pool_contribution: {
+              where: { status: 'ACTIVE' },
+              include: {
+                share_register: true,
+              },
+            },
+          },
+        },
+      },
+    }).catch(() => null)
 
-      if (!app) {
-        // Fallback to checking process table for mock/temporary instances
-        const proc = await db.process.findFirst({
-          where: { entity_id: entityId },
-          select: { state: true, flow_code: true },
-        }).catch(() => null)
-
-        return {
-          application_id: entityId,
-          state: proc?.state || 'Draft',
-          current_stage_cd: proc?.state || 'Draft',
-          status: proc?.state || 'Draft',
-          current_state: proc?.state || 'Draft',
-        }
-      }
+    if (!app) {
+      // Fallback to checking process table for mock/temporary instances
+      const proc = await db.process.findFirst({
+        where: { entity_id: entityId },
+        select: { state: true, flow_code: true },
+      }).catch(() => null)
 
       return {
-        application_id: app.application_id,
-        application_code: app.application_code,
-        proj_cd: app.proj_cd,
-        pool_id: app.pool_id,
-        nominee_pan_hash: app.nominee_pan_hash,
-        nominee_name: app.nominee_name,
-        state: app.state,
-        current_stage_cd: app.state,
-        status: app.state,
-        current_state: app.state,
+        application_id: entityId,
+        state: proc?.state || 'Draft',
+        current_stage_cd: proc?.state || 'Draft',
+        status: proc?.state || 'Draft',
+        current_state: proc?.state || 'Draft',
+        has_patta_land: factContext.has_patta_land ?? false,
+        pool_has_patta_land: factContext.pool_has_patta_land ?? false,
+        ...factContext,
       }
     }
 
-    return factContext
+    // ── Derive has_patta_land ──
+    let hasPattaLand = factContext.has_patta_land !== undefined ? Boolean(factContext.has_patta_land) : false
+
+    if (!hasPattaLand) {
+      // 1. Check Project Master approved patta area
+      if (Number(app.project?.approved_patta_area || 0) > 0) {
+        hasPattaLand = true
+      }
+
+      // 2. Check active contributions in the nominee pool
+      const contributions = app.nominee_pool?.nominee_pool_contribution || []
+      for (const c of contributions) {
+        const sr = c.share_register
+        if (!sr) continue
+        const ownerType = sr.owner_type ? String(sr.owner_type).toUpperCase() : ''
+        if (ownerType === 'PATTA_HOLDER' || ownerType.includes('PATTA')) {
+          hasPattaLand = true
+          break
+        }
+      }
+
+      // 3. Check contributing plot schedule land type
+      if (!hasPattaLand && contributions.length > 0) {
+        const scheduleIds = contributions
+          .map((c: any) => c.share_register?.schedule_id)
+          .filter((id: any): id is bigint => id != null)
+
+        if (scheduleIds.length > 0) {
+          try {
+            const pattaPlot = await db.plot_schedule_land_type.findFirst({
+              where: {
+                schedule_id: { in: scheduleIds },
+                landtype: {
+                  land_type: { contains: 'PATTA', mode: 'insensitive' },
+                },
+              },
+            })
+            if (pattaPlot) {
+              hasPattaLand = true
+            }
+          } catch {
+            // Non-blocking fallback
+          }
+        }
+      }
+    }
+
+    const pool = app.nominee_pool
+    const pooledAcreage = Number(pool?.pooled_acreage || 0)
+    const isFemale = app.nominee_gender === 'F'
+
+    return {
+      application_id: app.application_id,
+      application_code: app.application_code,
+      proj_cd: app.proj_cd,
+      pool_id: app.pool_id,
+      nominee_pan_hash: app.nominee_pan_hash,
+      nominee_name: app.nominee_name,
+      nominee_gender: app.nominee_gender,
+      nominee_category: app.nominee_category,
+      is_female_nominee: isFemale,
+      has_female_nominee: isFemale,
+      has_patta_land: hasPattaLand,
+      pool_has_patta_land: hasPattaLand,
+      state: app.state,
+      current_stage_cd: app.state,
+      status: app.state,
+      current_state: app.state,
+      pool_threshold_met: pooledAcreage >= 2.0,
+      pool_pooled_acreage: pooledAcreage,
+      pool_status: pool?.status ?? 'FORMING',
+      ...factContext, // Overrides from entity_flag take highest precedence
+    }
   }
 }
 

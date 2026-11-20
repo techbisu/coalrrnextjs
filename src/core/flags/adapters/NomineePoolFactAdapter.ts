@@ -18,13 +18,25 @@ export class NomineePoolFactAdapter implements IFactSourceAdapter {
     if (app?.pool_id) {
       pool = await db.employment_nominee_pool.findUnique({
         where: { pool_id: app.pool_id },
-        include: { nominee_pool_contribution: true }
+        include: {
+          nominee_pool_contribution: {
+            include: {
+              share_register: true,
+            },
+          },
+        },
       })
     } else {
       // Try direct pool lookup by pool_id
       const directPool = await db.employment_nominee_pool.findUnique({
         where: { pool_id: entityId },
-        include: { nominee_pool_contribution: true }
+        include: {
+          nominee_pool_contribution: {
+            include: {
+              share_register: true,
+            },
+          },
+        },
       })
       if (directPool) {
         pool = directPool
@@ -39,10 +51,17 @@ export class NomineePoolFactAdapter implements IFactSourceAdapter {
     const contributions = pool.nominee_pool_contribution || []
 
     // Count only ACTIVE contributions — not REVOKED, not CONSUMED.
-    const activeCount  = contributions.filter((c: any) => c.status === employmentConfig.contributionStatuses.ACTIVE).length
+    const activeContributions = contributions.filter((c: any) => c.status === employmentConfig.contributionStatuses.ACTIVE)
+    const activeCount  = activeContributions.length
     const revokedCount = contributions.filter((c: any) => c.status === employmentConfig.contributionStatuses.REVOKED).length
     const consumedCount = contributions.filter((c: any) => c.status === employmentConfig.contributionStatuses.CONSUMED).length
     const hasExhaustedShare = contributions.some((c: any) => c.revoked_reason === 'MONETARY_PAYOUT')
+
+    // Detect Patta land among contributing shares
+    const hasPattaLand = activeContributions.some((c: any) => {
+      const ownerType = c.share_register?.owner_type ? String(c.share_register.owner_type).toUpperCase() : ''
+      return ownerType === 'PATTA_HOLDER' || ownerType.includes('PATTA')
+    })
 
     return {
       // Trust DB state — never recompute status or apply_button_unlocked from acreage.
@@ -58,6 +77,8 @@ export class NomineePoolFactAdapter implements IFactSourceAdapter {
       pool_consumed_contributions: consumedCount,
       pool_revoked_contributions: revokedCount,
       pool_has_exhausted_share:   hasExhaustedShare,
+      pool_has_patta_land:        hasPattaLand,
+      has_patta_land:             hasPattaLand,
     }
   }
 }
