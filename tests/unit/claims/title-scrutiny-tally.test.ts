@@ -198,6 +198,10 @@ describe('Title Scrutiny Tally Engine & First-Write-Wins Backfill', () => {
 
     beforeEach(() => {
       vi.clearAllMocks()
+      mockTx.land_owner.create.mockImplementation(async ({ data }: any) => ({
+        owner_id: data.owner_id || 'generated-owner-id',
+        ...data,
+      }))
     })
 
     it('rejects INHERITED claim when legal heir succession documents are missing (ERR_HEIR_DOCUMENT_REQUIRED)', async () => {
@@ -248,6 +252,78 @@ describe('Title Scrutiny Tally Engine & First-Write-Wins Backfill', () => {
 
       expect(result.isSuccess).toBe(true)
       expect(result.value!.ecl_approval_status).toBe('APPROVED')
+    })
+
+    it('approves INHERITED claim without ERR_IDENTITY_CONFLICT when recorded owner has different PAN, preserving ancestor PAN and creating heir land_owner', async () => {
+      const ancestorPanHash = '4'.repeat(64)
+      const claimantPlainPan = 'ABCDX1890T'
+
+      ;(db.form_i_claim.findUnique as any).mockResolvedValue({
+        id: 'claim-inherited-diff-pan',
+        claim_code: 'CLAIM-2026-INH-DIFF',
+        ownership_source: 'INHERITED',
+        magistrate_affidavit_doc_id: 'DOC-MAGISTRATE-AFFIDAVIT-88',
+        share_reg_id: 'SRG-INH-DIFF-01',
+        claimant_name: 'Rohit Soren',
+        meta: { pan: claimantPlainPan },
+        form_i_claim_plot: [{ id: 'p-diff-1', share_reg_id: 'SRG-INH-DIFF-01' }],
+      })
+
+      mockTx.share_register.findUnique.mockResolvedValue({
+        share_reg_id: 'SRG-INH-DIFF-01',
+        owner_id: 'ancestor-owner-4404',
+        share_status: 'UNCLAIMED',
+      })
+
+      mockTx.land_owner.findUnique.mockResolvedValue({
+        owner_id: 'ancestor-owner-4404',
+        full_name: 'Late Birendra Soren',
+        pan_hash: ancestorPanHash,
+        pan_last4: '4404',
+      })
+
+      mockTx.land_owner.findFirst.mockResolvedValue(null)
+
+      const useCase = new ApproveClaimUseCase(mockTxManager, mockMaterializeClaimUseCase)
+      const result = await useCase.execute({
+        claim_id: 'claim-inherited-diff-pan',
+        approved_by: 'LEGAL_OFFICER_HEIR',
+        heir_verified: true,
+      })
+
+      // Must succeed without throwing ERR_IDENTITY_CONFLICT
+      expect(result.isSuccess).toBe(true)
+      expect(result.value!.ecl_approval_status).toBe('APPROVED')
+      expect(result.value!.owner_id).not.toBe('ancestor-owner-4404')
+
+      // Recorded owner's record must NOT be updated (ancestor's PAN remains intact)
+      expect(mockTx.land_owner.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { owner_id: 'ancestor-owner-4404' },
+        })
+      )
+
+      // Legal heir's land_owner record must be created with heir's PAN ending in 890T
+      expect(mockTx.land_owner.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            pan_last4: '890T',
+            full_name: 'Rohit Soren',
+            owner_type: 'PERSON',
+          }),
+        })
+      )
+
+      // Share register must link to the legal heir's resolved owner_id
+      expect(mockTx.share_register.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { share_reg_id: 'SRG-INH-DIFF-01' },
+          data: expect.objectContaining({
+            owner_id: result.value!.owner_id,
+            share_status: 'CLAIMED',
+          }),
+        })
+      )
     })
 
     it('fails loud on PAN collision with ERR_IDENTITY_CONFLICT when recorded owner already has a different PAN', async () => {

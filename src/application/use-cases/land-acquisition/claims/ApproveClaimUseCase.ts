@@ -167,49 +167,14 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
           if (shareReg) primaryShareRegId = shareReg.share_reg_id
         }
 
-        let resolvedOwnerId = claim.owner_id || shareReg?.owner_id || ''
+        const isInherited = (claim.ownership_source || '').toUpperCase() === 'INHERITED'
+        let resolvedOwnerId = ''
 
-        // First-write-wins PAN backfill on master.land_owner
-        if (shareReg?.owner_id) {
-          const recordedOwner = await tx.land_owner.findUnique({
-            where: { owner_id: shareReg.owner_id },
-          })
-
-          if (recordedOwner) {
-            // Guard against PAN collisions on verified land owners
-            if (recordedOwner.pan_hash && recordedOwner.pan_hash !== panHash) {
-              throw new Error(
-                `ERR_IDENTITY_CONFLICT: Identity Conflict: Recorded owner (${recordedOwner.owner_id}) already bound to verified PAN ending in ` +
-                `${recordedOwner.pan_last4 || recordedOwner.pan_hash.slice(-4)}. Cannot overwrite with claimant PAN ending in ${panLast4}.`
-              )
-            }
-
-            // Atomic backfill on existing recorded owner
-            await tx.land_owner.update({
-              where: { owner_id: recordedOwner.owner_id },
-              data: {
-                pan_hash: panHash,
-                pan_last4: panLast4,
-                full_name: (!recordedOwner.full_name || recordedOwner.full_name === 'Land Owner')
-                  ? (claim.claimant_name || recordedOwner.full_name)
-                  : recordedOwner.full_name,
-                nationality: claim.nationality || recordedOwner.nationality || 'Indian',
-                religion: claim.religion ?? recordedOwner.religion,
-                caste_category: claim.caste_category ?? recordedOwner.caste_category,
-                occupation: claim.occupation ?? recordedOwner.occupation,
-                present_address: claim.present_address ?? recordedOwner.present_address,
-                permanent_address: claim.permanent_address ?? recordedOwner.permanent_address,
-                pincode: claim.pincode ?? recordedOwner.pincode,
-                updt_by: approver,
-                updt_ts: epochSeconds,
-              },
-            })
-            resolvedOwnerId = recordedOwner.owner_id
-          }
-        }
-
-        if (!resolvedOwnerId) {
-          // Find or create land_owner with claimant pan_hash
+        if (isInherited) {
+          // For INHERITED claims:
+          // The claimant is a legal heir claiming the estate of a deceased ancestor.
+          // The ancestor's row in master.land_owner (shareReg?.owner_id) must remain intact and NEVER be overwritten.
+          // Resolve or create master.land_owner for the legal heir by pan_hash.
           let ownerRecord = await tx.land_owner.findFirst({
             where: { pan_hash: panHash },
           })
@@ -217,7 +182,7 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
           if (!ownerRecord) {
             const newOwnerId = randomUUID()
             const ownerCode = `LO-${panLast4}-${newOwnerId.slice(0, 8).toUpperCase()}`
-            ownerRecord = await tx.land_owner.create({
+            const createdRecord = await tx.land_owner.create({
               data: {
                 owner_id: newOwnerId,
                 pan_hash: panHash,
@@ -230,8 +195,77 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
                 entry_ts: epochSeconds,
               },
             })
+            ownerRecord = createdRecord || { owner_id: newOwnerId }
           }
           resolvedOwnerId = ownerRecord.owner_id
+        } else {
+          // For RECORDED_OWNER claims: First-write-wins PAN backfill on master.land_owner
+          resolvedOwnerId = claim.owner_id || shareReg?.owner_id || ''
+
+          if (shareReg?.owner_id) {
+            const recordedOwner = await tx.land_owner.findUnique({
+              where: { owner_id: shareReg.owner_id },
+            })
+
+            if (recordedOwner) {
+              // Guard against PAN collisions on verified land owners
+              if (recordedOwner.pan_hash && recordedOwner.pan_hash !== panHash) {
+                throw new Error(
+                  `ERR_IDENTITY_CONFLICT: Identity Conflict: Recorded owner (${recordedOwner.owner_id}) already bound to verified PAN ending in ` +
+                  `${recordedOwner.pan_last4 || recordedOwner.pan_hash.slice(-4)}. Cannot overwrite with claimant PAN ending in ${panLast4}.`
+                )
+              }
+
+              // Atomic backfill on existing recorded owner
+              await tx.land_owner.update({
+                where: { owner_id: recordedOwner.owner_id },
+                data: {
+                  pan_hash: panHash,
+                  pan_last4: panLast4,
+                  full_name: (!recordedOwner.full_name || recordedOwner.full_name === 'Land Owner')
+                    ? (claim.claimant_name || recordedOwner.full_name)
+                    : recordedOwner.full_name,
+                  nationality: claim.nationality || recordedOwner.nationality || 'Indian',
+                  religion: claim.religion ?? recordedOwner.religion,
+                  caste_category: claim.caste_category ?? recordedOwner.caste_category,
+                  occupation: claim.occupation ?? recordedOwner.occupation,
+                  present_address: claim.present_address ?? recordedOwner.present_address,
+                  permanent_address: claim.permanent_address ?? recordedOwner.permanent_address,
+                  pincode: claim.pincode ?? recordedOwner.pincode,
+                  updt_by: approver,
+                  updt_ts: epochSeconds,
+                },
+              })
+              resolvedOwnerId = recordedOwner.owner_id
+            }
+          }
+
+          if (!resolvedOwnerId) {
+            // Find or create land_owner with claimant pan_hash
+            let ownerRecord = await tx.land_owner.findFirst({
+              where: { pan_hash: panHash },
+            })
+
+            if (!ownerRecord) {
+              const newOwnerId = randomUUID()
+              const ownerCode = `LO-${panLast4}-${newOwnerId.slice(0, 8).toUpperCase()}`
+              const createdRecord = await tx.land_owner.create({
+                data: {
+                  owner_id: newOwnerId,
+                  pan_hash: panHash,
+                  pan_last4: panLast4,
+                  full_name: claim.claimant_name || 'Land Owner',
+                  owner_type: 'PERSON',
+                  owner_code: ownerCode,
+                  nationality: claim.nationality || 'Indian',
+                  entry_by: approver,
+                  entry_ts: epochSeconds,
+                },
+              })
+              ownerRecord = createdRecord || { owner_id: newOwnerId }
+            }
+            resolvedOwnerId = ownerRecord.owner_id
+          }
         }
 
         // Update claims.share_register
