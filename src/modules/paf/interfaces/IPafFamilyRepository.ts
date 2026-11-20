@@ -113,6 +113,35 @@ export interface CreateMemberDto {
   entry_ts: bigint
 }
 
+export interface UpdateMemberDto {
+  member_name?: string
+  relation?: string
+  age?: number | null
+  gender?: string | null
+  aadhaar_hash?: string | null
+  aadhaar_last4?: string | null
+  pan_hash?: string | null
+  pan_last4?: string | null
+  is_dependent?: boolean
+  owner_id?: string | null
+}
+
+export interface UpdateAssetDto {
+  asset_class?: string
+  asset_type?: string
+  description?: string | null
+  quantity?: number
+  unit?: string
+  plot_no?: string | null
+  schedule_id?: number | bigint | null
+  mouza_lgd?: number | null
+  dimensions?: unknown
+  geometry?: unknown
+  justification?: string | null
+  updt_by?: string
+  updt_ts?: bigint
+}
+
 export interface IPafFamilyRepository {
   /**
    * Allocates a 16-digit numeric PAF ID (DEC-11, BR-36) with embedded area code.
@@ -180,11 +209,13 @@ export interface IPafFamilyRepository {
 
   /** Asset operations */
   addAsset(dto: CreateAssetDto): Promise<Result<PafAssetRow, string>>
+  updateAsset(assetId: string, dto: UpdateAssetDto): Promise<Result<PafAssetRow, string>>
   removeAsset(assetId: string, isLocked: boolean, removedBy: string, ts: bigint, reason?: string): Promise<Result<void, string>>
   updateAssetJustification(assetId: string, justification: string, updtBy: string): Promise<Result<void, string>>
 
   /** Member operations */
   addMember(dto: CreateMemberDto): Promise<Result<PafMemberRow, string>>
+  updateMember(memberId: string, dto: UpdateMemberDto): Promise<Result<PafMemberRow, string>>
   removeMember(memberId: string, removedBy: string): Promise<Result<void, string>>
   /** Bulk save members: delete existing, insert new set */
   saveMembers(pafId: string, members: CreateMemberDto[]): Promise<Result<void, string>>

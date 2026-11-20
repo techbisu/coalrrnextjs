@@ -31,6 +31,7 @@ import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useRole, usePermission } from '@/core/authorization/hooks'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config'
 import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
+import { resolveProposalTitle, resolveProposalSubtitle } from '@/shared/utils/proposal.utils'
 import { ScheduleDetail, MODE_META } from '../types'
 import { ProposalKpiStrip } from './sections/ProposalKpiStrip'
 import { ProposalMetaBreakdownCard } from './sections/ProposalMetaBreakdownCard'
@@ -207,6 +208,36 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
 
   const isLimitBreached = currentState === 'LimitBreached' || schedule.state === 'LimitBreached'
 
+  const title = useMemo(() => {
+    return resolveProposalTitle(
+      schedule.proposal_title,
+      schedule.projectName,
+      schedule.schedule_code
+    )
+  }, [schedule.proposal_title, schedule.projectName, schedule.schedule_code])
+
+  const subtitle = useMemo(() => {
+    return resolveProposalSubtitle({
+      title,
+      description: schedule.description,
+      proposalNo: schedule.schedule_code,
+      projectName: schedule.projectName,
+      areaOffice: schedule.area_office,
+      mineCd: schedule.mine_cd,
+      totalAreaAcres: schedule.total_area_acres,
+      plotsCount: schedule.items?.length,
+    })
+  }, [
+    title,
+    schedule.description,
+    schedule.schedule_code,
+    schedule.projectName,
+    schedule.area_office,
+    schedule.mine_cd,
+    schedule.total_area_acres,
+    schedule.items?.length,
+  ])
+
   // Define the 5 canonical WorkflowWorkspaceTab items
   const tabs: WorkflowWorkspaceTab[] = useMemo(() => {
     return [
@@ -291,8 +322,8 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
         entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
         entityId={schedule.id}
         entityCode={schedule.schedule_code}
-        title={schedule.proposal_title}
-        subtitle={schedule.description}
+        title={title}
+        subtitle={subtitle}
         initialState={currentState}
         breadcrumbs={[
           { label: t('detail.crumb_acquisition', 'Land Acquisition'), href: '/proposals' },

@@ -8,6 +8,7 @@ import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
 import { proposalConfig } from '@/core/config/proposal.config'
 import { PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService'
+import { resolveProposalTitle, resolveProposalDescription } from '@/shared/utils/proposal.utils'
 
 export interface GetProposalDetailsRequest {
   proposalId: string
@@ -228,22 +229,27 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       // Live workflow state is resolved through canonical Single Spine (BR-30)
       state: await resolveCurrentState(request.proposalId).catch(() => data.overall_status || 'Drafting'),
       overall_status: data.overall_status || 'Drafting',
-      proposal_title: data.proposal_no,
-      description: data.purpose_justification || '',
+      proposal_title: resolveProposalTitle(data.purpose_justification, data.project?.projNm, data.proposal_no),
+      description: resolveProposalDescription(data.purpose_justification, data.proposal_no),
       proposed_by: data.entry_by || '',
       proposed_by_role: 'Initiator',
       area_office: data.area?.area_en || data.area_cd,
       mine_cd: (() => {
-        const rawMine = data.mine?.mine_en || data.mine_cd;
-        const rawArea = data.area?.area_en || data.area_cd;
-        if (!rawMine || rawMine === 'UNK') return '';
-        if (rawMine === rawArea) return ''; // don't repeat exact area name
+        const rawMine = (data.mine?.mine_en || data.mine_cd || '').trim();
+        const rawArea = (data.area?.area_en || data.area_cd || '').trim();
+        if (!rawMine || rawMine.toUpperCase() === 'UNK') return '';
+        if (rawMine.toLowerCase() === rawArea.toLowerCase()) return '';
+        const cleanArea = rawArea.replace(/\b(area|area office|ao|office)\b/gi, '').trim().toLowerCase();
+        const cleanMine = rawMine.replace(/\b(area|area office|ao|office)\b/gi, '').trim().toLowerCase();
+        if (cleanMine && cleanMine === cleanArea && /\b(ao|area office|area)\b/i.test(rawMine)) {
+          return '';
+        }
         return rawMine;
       })(),
       adjacent_colliery: adjacentCollieryName,
       adjacent_collieries: resolvedAdjacentCollieries,
       adjacent_collieries_raw: rawAdjacentCollieries,
-      total_area_acres: totalArea.toString(),
+      total_area_acres: Number(totalArea.toFixed(4)).toString(),
       notification_date: null, // No notification_dt column exists yet, so it's always unpublished
       mode_specific_checklist: '{"items":[]}',
       rate_tenancy_with_emp: data.rate_tenancy_land_with_emp?.toString() || '0',

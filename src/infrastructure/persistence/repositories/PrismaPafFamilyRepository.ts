@@ -16,6 +16,8 @@ import type {
   PafMemberRow,
   CreateAssetDto,
   CreateMemberDto,
+  UpdateAssetDto,
+  UpdateMemberDto,
   PafDuplicatePanResult,
   PafCardRow,
   CreatePafCardDto,
@@ -310,7 +312,7 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
           updt_by           = ${patch.updt_by ?? null},
           updt_ts           = ${now}
         WHERE paf_id = ${pafId}
-          AND census_state IN ('INTAKE', 'FIELDSURVEY', 'AWAITING_CENSUS')
+          AND census_state != 'LOCKED'
           AND superseded_by IS NULL
       `
       return Ok(undefined)
@@ -601,6 +603,36 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
     }
   }
 
+  async updateAsset(assetId: string, dto: UpdateAssetDto): Promise<Result<PafAssetRow, string>> {
+    try {
+      const data: Record<string, any> = {}
+      if (dto.asset_class !== undefined) data.asset_class = dto.asset_class
+      if (dto.asset_type !== undefined) data.asset_type = dto.asset_type
+      if (dto.description !== undefined) data.description = dto.description
+      if (dto.quantity !== undefined) data.quantity = dto.quantity
+      if (dto.unit !== undefined) data.unit = dto.unit
+      if (dto.plot_no !== undefined) data.plot_no = dto.plot_no
+      if (dto.schedule_id !== undefined) data.schedule_id = dto.schedule_id ? BigInt(dto.schedule_id) : null
+      if (dto.mouza_lgd !== undefined) data.mouza_lgd = dto.mouza_lgd ? BigInt(dto.mouza_lgd) : null
+      if (dto.dimensions !== undefined) data.dimensions = dto.dimensions
+      if (dto.geometry !== undefined) data.geometry = dto.geometry
+      if (dto.justification !== undefined) data.justification = dto.justification
+      if (dto.updt_by !== undefined) data.updt_by = dto.updt_by
+      data.updt_ts = BigInt(Date.now())
+
+      await db.paf_asset.update({
+        where: { asset_id: assetId },
+        data,
+      })
+
+      const rows = await db.$queryRaw<any[]>`SELECT * FROM paf.paf_asset WHERE asset_id = ${assetId}`
+      if (!rows.length) return Fail('paf.asset_not_found')
+      return Ok(rowToAsset(rows[0]))
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   async removeAsset(assetId: string, isLocked: boolean, removedBy: string, ts: bigint, reason?: string): Promise<Result<void, string>> {
     try {
       if (isLocked) {
@@ -665,6 +697,33 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
       const msg = e instanceof Error ? e.message : String(e)
       if (msg.includes('uq_paf_member')) return Fail('paf.duplicate_member')
       return Fail(msg)
+    }
+  }
+
+  async updateMember(memberId: string, dto: UpdateMemberDto): Promise<Result<PafMemberRow, string>> {
+    try {
+      const data: Record<string, any> = {}
+      if (dto.member_name !== undefined) data.member_name = dto.member_name
+      if (dto.relation !== undefined) data.relation = dto.relation
+      if (dto.age !== undefined) data.age = dto.age
+      if (dto.gender !== undefined) data.gender = dto.gender
+      if (dto.is_dependent !== undefined) data.is_dependent = dto.is_dependent
+      if (dto.pan_hash !== undefined) data.pan_hash = dto.pan_hash
+      if (dto.pan_last4 !== undefined) data.pan_last4 = dto.pan_last4
+      if (dto.aadhaar_hash !== undefined) data.aadhaar_hash = dto.aadhaar_hash
+      if (dto.aadhaar_last4 !== undefined) data.aadhaar_last4 = dto.aadhaar_last4
+      if (dto.owner_id !== undefined) data.owner_id = dto.owner_id
+
+      await db.paf_family_member.update({
+        where: { member_id: memberId },
+        data,
+      })
+
+      const rows = await db.$queryRaw<any[]>`SELECT * FROM paf.paf_family_member WHERE member_id = ${memberId}`
+      if (!rows.length) return Fail('paf.member_not_found')
+      return Ok(rowToMember(rows[0]))
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
     }
   }
 

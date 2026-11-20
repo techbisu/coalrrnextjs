@@ -1959,6 +1959,30 @@ export async function seedTranslations(db: PrismaClient) {
       "en": "Step1 Upload Passbook",
       "hi": "अपलोड पासबुक"
     },
+    "dialogs.bank_details_title": {
+      "en": "Edit Bank Account Details",
+      "hi": "बैंक खाता विवरण संपादित करें"
+    },
+    "dialogs.bank_details_desc": {
+      "en": "Update direct benefit transfer (DBT) bank credentials and attach passbook/cancelled cheque.",
+      "hi": "प्रत्यक्ष लाभ अंतरण (DBT) बैंक क्रेडेंशियल अपडेट करें और पासबुक/रद्द चेक संलग्न करें।"
+    },
+    "messages.bank_details_updated": {
+      "en": "Bank account details updated successfully.",
+      "hi": "बैंक खाता विवरण सफलतापूर्वक अपडेट किया गया।"
+    },
+    "messages.file_attached": {
+      "en": "Passbook document uploaded and attached.",
+      "hi": "पासबुक दस्तावेज़ अपलोड और संलग्न किया गया।"
+    },
+    "actions.edit_bank_details": {
+      "en": "Edit Bank Details",
+      "hi": "बैंक विवरण संपादित करें"
+    },
+    "actions.save_bank_details": {
+      "en": "Save Bank Details",
+      "hi": "बैंक विवरण सहेजें"
+    },
     "modals.justification_title": {
       "en": "Modals Justification Title",
       "hi": "औचित्य शीर्षक"

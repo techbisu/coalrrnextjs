@@ -14,9 +14,12 @@ import { SavePafDraftUseCase } from '@/application/use-cases/paf/SavePafDraftUse
 import { CheckPanDuplicateUseCase } from '@/application/use-cases/paf/CheckPanDuplicateUseCase'
 import { GetPafFamilyUseCase } from '@/application/use-cases/paf/GetPafFamilyUseCase'
 import { ListPafFamiliesUseCase } from '@/application/use-cases/paf/ListPafFamiliesUseCase'
-import { AddPafAssetUseCase } from '@/application/use-cases/paf/AddPafAssetUseCase'
-import { RemovePafAssetUseCase } from '@/application/use-cases/paf/RemovePafAssetUseCase'
 import { AddPafMemberUseCase } from '@/application/use-cases/paf/AddPafMemberUseCase'
+import { UpdatePafMemberUseCase } from '@/application/use-cases/paf/UpdatePafMemberUseCase'
+import { RemovePafMemberUseCase } from '@/application/use-cases/paf/RemovePafMemberUseCase'
+import { AddPafAssetUseCase } from '@/application/use-cases/paf/AddPafAssetUseCase'
+import { UpdatePafAssetUseCase } from '@/application/use-cases/paf/UpdatePafAssetUseCase'
+import { RemovePafAssetUseCase } from '@/application/use-cases/paf/RemovePafAssetUseCase'
 import { SubmitPafForVerificationUseCase } from '@/application/use-cases/paf/SubmitPafForVerificationUseCase'
 import { VerifyPafUseCase } from '@/application/use-cases/paf/VerifyPafUseCase'
 import { LockPafCensusUseCase } from '@/application/use-cases/paf/LockPafCensusUseCase'
@@ -45,8 +48,11 @@ const globalForPafDI = globalThis as unknown as {
   getPafFamilyUseCase: GetPafFamilyUseCase | undefined
   listPafFamiliesUseCase: ListPafFamiliesUseCase | undefined
   addPafAssetUseCase: AddPafAssetUseCase | undefined
+  updatePafAssetUseCase: UpdatePafAssetUseCase | undefined
   removePafAssetUseCase: RemovePafAssetUseCase | undefined
   addPafMemberUseCase: AddPafMemberUseCase | undefined
+  updatePafMemberUseCase: UpdatePafMemberUseCase | undefined
+  removePafMemberUseCase: RemovePafMemberUseCase | undefined
   submitPafForVerificationUseCase: SubmitPafForVerificationUseCase | undefined
   verifyPafUseCase: VerifyPafUseCase | undefined
   lockPafCensusUseCase: LockPafCensusUseCase | undefined
@@ -100,11 +106,20 @@ export const listPafFamiliesUseCase =
 export const addPafAssetUseCase =
   globalForPafDI.addPafAssetUseCase ?? new AddPafAssetUseCase(pafRepository)
 
+export const updatePafAssetUseCase =
+  globalForPafDI.updatePafAssetUseCase ?? new UpdatePafAssetUseCase(pafRepository)
+
 export const removePafAssetUseCase =
   globalForPafDI.removePafAssetUseCase ?? new RemovePafAssetUseCase(pafRepository)
 
 export const addPafMemberUseCase =
   globalForPafDI.addPafMemberUseCase ?? new AddPafMemberUseCase(pafRepository)
+
+export const updatePafMemberUseCase =
+  globalForPafDI.updatePafMemberUseCase ?? new UpdatePafMemberUseCase(pafRepository)
+
+export const removePafMemberUseCase =
+  globalForPafDI.removePafMemberUseCase ?? new RemovePafMemberUseCase(pafRepository)
 
 export const submitPafForVerificationUseCase =
   globalForPafDI.submitPafForVerificationUseCase ?? new SubmitPafForVerificationUseCase(pafRepository)
@@ -148,8 +163,11 @@ if (process.env.NODE_ENV !== 'production') {
   globalForPafDI.getPafFamilyUseCase = getPafFamilyUseCase
   globalForPafDI.listPafFamiliesUseCase = listPafFamiliesUseCase
   globalForPafDI.addPafAssetUseCase = addPafAssetUseCase
+  globalForPafDI.updatePafAssetUseCase = updatePafAssetUseCase
   globalForPafDI.removePafAssetUseCase = removePafAssetUseCase
   globalForPafDI.addPafMemberUseCase = addPafMemberUseCase
+  globalForPafDI.updatePafMemberUseCase = updatePafMemberUseCase
+  globalForPafDI.removePafMemberUseCase = removePafMemberUseCase
   globalForPafDI.submitPafForVerificationUseCase = submitPafForVerificationUseCase
   globalForPafDI.verifyPafUseCase = verifyPafUseCase
   globalForPafDI.generatePafCardUseCase = generatePafCardUseCase

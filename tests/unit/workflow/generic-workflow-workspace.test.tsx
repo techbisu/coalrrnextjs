@@ -159,6 +159,24 @@ describe('Universal Workflow UI/UX Component Suite (GenericWorkflowWorkspace)', 
       expect(screen.getByLabelText('More Actions')).toBeDefined()
       expect(screen.getByText('File Repository')).toBeDefined()
     })
+
+    it('deduplicates entityCode chip when title matches entityCode', async () => {
+      const Wrapper = createWrapper()
+      render(
+        <GenericWorkflowHeroHeader
+          entityType="acq_land_schedule"
+          entityId="prop-uuid-1"
+          entityCode="PROP-2026-001"
+          title="PROP-2026-001"
+        />,
+        { wrapper: Wrapper }
+      )
+
+      // Title should be present
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('PROP-2026-001')
+      // Code chip in parentheses "(PROP-2026-001)" should NOT be rendered
+      expect(screen.queryByText('(PROP-2026-001)')).toBeNull()
+    })
   })
 
   describe('GenericWorkflowKpiStrip', () => {

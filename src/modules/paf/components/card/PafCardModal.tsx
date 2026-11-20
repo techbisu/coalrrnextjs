@@ -67,7 +67,10 @@ export function PafCardModal({
               </div>
               <div>
                 <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
-                  {t('card.modal_title', { defaultMessage: 'PAF Identity Card' })} — {formattedData.holderName}
+                  {t('card.modal_title', {
+                    holderName: formattedData.holderName || family.family_head_name || '',
+                    defaultMessage: 'PAF Identity Card — {holderName}',
+                  })}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-slate-500">
                   {t('card.modal_desc', { defaultMessage: 'Statutory CR-80 identification card with security verification token and A4 cutting docket.' })}

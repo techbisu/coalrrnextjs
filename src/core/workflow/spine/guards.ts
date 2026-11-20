@@ -534,6 +534,15 @@ export const GUARDS: Record<string, GuardFn> = {
     const { payrollGuards } = await import('@/modules/payrolls/workflow/payroll.guards')
     return payrollGuards.deedExecuted(ctx)
   },
+
+  /**
+   * 24. deedVerified (Module M2 Direct Purchase Proposal).
+   * Direct Purchase Deed Verification Gate (deed_reg_no required before DeedExecuted).
+   */
+  deedVerified: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { landAcquisitionGuards } = await import('@/modules/land-acquisition/workflow/landAcquisition.guards')
+    return landAcquisitionGuards.deedVerified(ctx)
+  },
 }
 
 

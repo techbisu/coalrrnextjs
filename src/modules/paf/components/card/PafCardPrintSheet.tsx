@@ -8,7 +8,6 @@ import { toast } from 'sonner'
 import { pafCardConfig } from '@/core/config/paf-card.config'
 import { PafDigitalCard } from './PafDigitalCard'
 import type { FormattedPafCardData } from '@/modules/paf/services/PafCardFormatter'
-import { downloadPafCardPdf } from '@/modules/paf/services/PafCardPdfGenerator'
 
 export interface PafCardPrintSheetProps {
   cardData: FormattedPafCardData
@@ -27,7 +26,25 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
   const handleDownloadPdf = async () => {
     try {
       setIsExporting(true)
-      await downloadPafCardPdf(cardData)
+      const sanitizedPafId = (cardData.pafId || 'PAF').replace(/[^a-zA-Z0-9_-]/g, '_')
+      const sanitizedCardNo = (cardData.cardNo || 'CARD').replace(/[^a-zA-Z0-9_-]/g, '_')
+      const filename = `ECL_PAF_Card_${sanitizedPafId}_${sanitizedCardNo}.pdf`
+
+      const res = await fetch(`/api/paf/family/${encodeURIComponent(cardData.pafId)}/card?format=pdf`)
+      if (!res.ok) {
+        throw new Error(`Failed to generate PDF (${res.status})`)
+      }
+
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+
       toast.success(t('messages.card_pdf_downloaded', { defaultMessage: 'PAF Card PDF downloaded successfully' }))
     } catch (err) {
       console.error('Failed to download PAF Card PDF:', err)

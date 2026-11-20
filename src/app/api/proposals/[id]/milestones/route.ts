@@ -49,7 +49,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   return withRequestContext(request, async () => {
-    const auth = await authorizeApi('proposal.view');
+    const auth = await authorizeApi('proposal.edit');
     if (!auth.success) return auth.response;
 
     const { id } = await params;
@@ -69,10 +69,14 @@ export async function POST(
         remarks,
         proof_document_id: document_id,
         user_id: String(auth.user?.id || 'system'),
-      });
+      }, auth.user);
 
       if (!result.isSuccess) {
-        return NextResponse.json({ error: 'Validation Error', message: result.error }, { status: 400 });
+        const isForbidden = result.error.includes('claimed') || result.error.includes('terminal state');
+        return NextResponse.json(
+          { error: isForbidden ? 'Forbidden' : 'Validation Error', message: result.error },
+          { status: isForbidden ? 403 : 400 }
+        );
       }
 
       return NextResponse.json(result.value, { status: 201 });

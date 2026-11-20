@@ -13,7 +13,7 @@ export async function uploadFileAction(formData: FormData) {
     const originalName = formData.get('original_name') as string || file.name;
     const mimeType = formData.get('mime_type') as string || file.type;
     const ownerId = formData.get('owner_id') as string || 'system';
-    const tagsString = formData.get('tags') as string;
+    const tagsString = (formData.get('tags') as string) || (formData.get('tag') as string);
     const tags = tagsString ? (safeParseTags(tagsString) ?? undefined) : undefined;
     
     const entityType = formData.get('entity_type') as string;

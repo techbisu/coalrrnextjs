@@ -25,9 +25,17 @@ export async function seedUsers(db: PrismaClient) {
     { email: 'gm.safety@coalrr.gov.in', name: 'GM Safety', designation: 'General Manager (Safety HQ)', tenant_id: 'ecl' },
 
     // ── Apex & Admin Roles ──────────────────────────────────────────────────
-    { email: 'cmd@coalrr.gov.in', name: 'CMD', designation: 'Director / CMD', tenant_id: 'ecl' },
+    // Apex authorities (CMD, Board, Functional Directors) are strictly offline with zero interactive accounts (DEC-40, AGENTS.md).
     { email: 'superadmin@coalrr.in', name: 'System Super Admin', designation: 'Super Admin', tenant_id: 'ecl' },
   ];
+
+  // Offline Apex Authority Invariant (DEC-40, AGENTS.md):
+  // Corporate apex authorities (CMD, Board, Functional Directors) have ZERO interactive login accounts.
+  // Deactivate any legacy cmd interactive account if present.
+  await db.user.updateMany({
+    where: { email: 'cmd@coalrr.gov.in' },
+    data: { is_active: false, updt_ts: new Date() },
+  }).catch(() => null);
 
   // Ensure baseline state, area, mine exist for scope assignment
   let state = await db.state.findFirst();

@@ -10,12 +10,23 @@ vi.mock('@/lib/auth', () => ({
   getCurrentUser: vi.fn(),
 }));
 
-vi.mock('@/infrastructure/di/Container', () => ({
-  authService: {
-    can: vi.fn(),
-    canAny: vi.fn(),
-  },
-}));
+vi.mock('@/infrastructure/di/Container', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    authService: {
+      can: vi.fn(),
+      canAny: vi.fn(),
+    },
+    Container: {
+      ...actual.Container,
+      authService: {
+        can: vi.fn(),
+        canAny: vi.fn(),
+      },
+    },
+  };
+});
 
 vi.mock('@/lib/db', () => ({
   db: {
@@ -131,7 +142,7 @@ describe('authorizeApi Contract & Milestone Routes', () => {
         id: '123',
         name: 'Guest',
         roles: ['GuestRole'],
-        permissions: ['proposal.view'],
+        permissions: ['proposal.edit'],
       } as any);
       vi.mocked(authService.canAny).mockResolvedValue(true);
 
@@ -154,7 +165,7 @@ describe('authorizeApi Contract & Milestone Routes', () => {
         id: '123',
         name: 'Area GM John',
         roles: ['Area General Manager'],
-        permissions: ['proposal.view'],
+        permissions: ['proposal.edit'],
       } as any);
       vi.mocked(authService.canAny).mockResolvedValue(true);
       vi.mocked(db.manual_milestone.findUnique).mockResolvedValue({

@@ -164,6 +164,23 @@ export class PafWorkflowService {
   }
 
   /**
+   * LOCKED -> FIELDSURVEY (unlock for authorized amendment).
+   */
+  async unlockPafForAmendment(
+    pafId: string,
+    actorUserId: string,
+    justification?: string
+  ): Promise<Result<void>> {
+    return this.advance(pafId, actorUserId, {
+      initialState: PAF_FAMILY_STATES.LOCKED,
+      action: 'PAF_UNLOCK_FOR_AMENDMENT',
+      toState: PAF_FAMILY_STATES.FIELDSURVEY,
+      justification: justification || 'Authorized recall/unlock for census amendment',
+      milestone: 'UNLOCKED_FOR_AMENDMENT',
+    })
+  }
+
+  /**
    * Shared hop: ensure the process exists, record the statutory milestone,
    * then hand the transition to the single-writer engine.
    *

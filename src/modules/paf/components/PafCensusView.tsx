@@ -29,6 +29,8 @@ import { Input } from '@/shared/components/ui/input'
 import { Separator } from '@/shared/components/ui/separator'
 import { Users, Plus, Loader2, AlertCircle, CheckCircle2, Lock, UploadCloud, Printer } from 'lucide-react'
 import { PafCardModal } from '@/modules/paf/components/card'
+import { FileUploader } from '@/modules/file-management/components/FileUploader'
+import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
@@ -308,8 +310,32 @@ export function PafCensusView() {
               </DialogHeader>
 
               <div className="space-y-4 py-2">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-foreground">
+                    {t('import.upload_file_label', { defaultMessage: 'Upload Agency Survey File (CSV / JSON)' })}
+                  </label>
+                  <FileUploader
+                    module="paf"
+                    entity_type="agency_import"
+                    entity_id={selectedProposal}
+                    tag={PAF_CENSUS_DOC_TYPES.AGENCY_SURVEY_DATA}
+                    tags={[PAF_CENSUS_DOC_TYPES.AGENCY_SURVEY_DATA]}
+                    accept=".csv,.json,text/csv,application/json"
+                    multiple={false}
+                    maxFiles={1}
+                    maxSizeMb={25}
+                    compact={true}
+                    onUploadComplete={(fileIds) => {
+                      if (fileIds.length > 0) {
+                        setImportFileId(fileIds[0])
+                        toast.success(t('messages.file_uploaded_ready', { defaultMessage: 'File uploaded. Ready for agency import.' }))
+                      }
+                    }}
+                  />
+                </div>
+
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">{t('import.file_id_label', { defaultMessage: 'File ID (Central File Manager)' })}</label>
+                  <label className="text-xs font-medium text-foreground">{t('import.file_id_label', { defaultMessage: 'Or Enter File ID Directly' })}</label>
                   <Input
                     placeholder={t('import.file_id_placeholder', { defaultMessage: 'Enter uploaded file UUID (optional)' })}
                     value={importFileId}
@@ -324,7 +350,7 @@ export function PafCensusView() {
                     placeholder="head_name,pan,category,gender&#10;Ram Kumar,ABCDE1234F,LANDOWNER,M"
                     value={importRawData}
                     onChange={(e) => setImportRawData(e.target.value)}
-                    rows={6}
+                    rows={5}
                     className="text-xs font-mono"
                   />
                   <p className="text-[11px] text-muted-foreground">

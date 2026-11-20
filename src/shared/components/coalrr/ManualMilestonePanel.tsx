@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
 import { CardContent } from '@/shared/components/ui/card'
 import { Button } from '@/shared/components/ui/button'
-import { Plus, Trash2, Paperclip, Pencil, Download, CheckCircle2, Clock, XCircle, AlertCircle, FileUp } from 'lucide-react'
+import { Plus, Trash2, Paperclip, Pencil, Download, CheckCircle2, Clock, XCircle, AlertCircle, FileUp, Lock } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import {
   Dialog,
@@ -28,6 +28,9 @@ import {
 import { DocumentUploader } from '@/shared/components/coalrr/DocumentUploader'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { useAuth } from '@/core/authorization/providers/AuthProvider'
+import { isPrivileged } from '@/core/authorization/privilege'
+import type { WorkflowHeaderSummary } from '@/core/workflow/services/WorkflowHeaderService'
 import { toast } from 'sonner'
 
 /** Shape of definitions served by GET /api/milestones/definitions (DB-driven). */
@@ -146,6 +149,43 @@ export function ManualMilestonePanel({
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [deletingId, setDeletingId] = React.useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(null)
+
+  const { user } = useAuth()
+  const currentUserId = user?.id ? Number(user.id) : null
+  const privileged = isPrivileged(user)
+
+  // Query workflow header summary if entityId is provided to verify desk claim exclusivity (BR-30)
+  const { data: headerResponse } = useQuery<{ data: WorkflowHeaderSummary }>({
+    queryKey: ['workflow-header', entityType, entityId],
+    queryFn: async () => {
+      if (!entityId) return null
+      const res = await fetch(
+        `/api/workflow/header-summary?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`
+      )
+      if (!res.ok) return null
+      return res.json()
+    },
+    enabled: Boolean(entityId),
+    staleTime: 15 * 1000,
+  })
+
+  const summary = headerResponse?.data
+  const hasActiveProcess = Boolean(summary?.processId)
+  const holderUsers = summary?.holder?.users || []
+  const isClaimed = Boolean(summary?.claim?.isClaimed || holderUsers.length > 0)
+  const claimantId = summary?.claim?.claimedBy ?? (holderUsers[0]?.id ? Number(holderUsers[0].id) : null)
+  const claimantName = summary?.claim?.claimantName ?? holderUsers[0]?.name ?? (claimantId ? `Officer #${claimantId}` : undefined)
+
+  const isTerminal = Boolean(
+    summary?.currentState?.stateCode &&
+    ['PUBLISHED', 'REJECTED', 'CLOSED', 'ARCHIVED'].includes(summary.currentState.stateCode.toUpperCase())
+  )
+
+  const isClaimedByMe = Boolean(
+    privileged || (!isTerminal && isClaimed && currentUserId !== null && claimantId === currentUserId)
+  )
+
+  const effectiveReadOnly = Boolean(readOnly || (hasActiveProcess && !isClaimedByMe))
 
   // Auto-resolve DB definitions if config prop is omitted
   const derivedModule =
@@ -347,7 +387,7 @@ export function ManualMilestonePanel({
             </Button>
           )}
 
-          {!readOnly && onAddSubmit && (
+          {!effectiveReadOnly && onAddSubmit && (
             <Button
               size="sm"
               onClick={() => {
@@ -363,6 +403,19 @@ export function ManualMilestonePanel({
           )}
         </div>
       </div>
+
+      {hasActiveProcess && !isClaimedByMe && (
+        <div className="flex items-center gap-2 p-3 text-xs bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 rounded-lg">
+          <Lock className="h-4 w-4 shrink-0" />
+          <span>
+            {isTerminal
+              ? t('milestones_ui.terminal_lock', { defaultValue: `Workflow is in terminal state (${summary?.currentState?.label || summary?.currentState?.stateCode}). Milestones cannot be added, edited, or deleted.` })
+              : !isClaimed
+              ? t('milestones_ui.unclaimed_lock', { defaultValue: 'Workflow process is not claimed. You must claim the workflow to your desk before adding, editing, or deleting milestones.' })
+              : t('milestones_ui.other_claimant_lock', { defaultValue: `Workflow process is claimed by ${claimantName}. Only the claimant or administrator can add, edit, or delete milestones.` })}
+          </span>
+        </div>
+      )}
 
       <CardContent className="p-0">
         {milestones.length === 0 ? (
@@ -462,7 +515,7 @@ export function ManualMilestonePanel({
                         </Button>
                       )}
 
-                      {!readOnly && onEditSubmit && (
+                      {!effectiveReadOnly && onEditSubmit && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -474,7 +527,7 @@ export function ManualMilestonePanel({
                         </Button>
                       )}
 
-                      {!readOnly && onDeleteSubmit && (
+                      {!effectiveReadOnly && onDeleteSubmit && (
                         <Button
                           variant="ghost"
                           size="icon"

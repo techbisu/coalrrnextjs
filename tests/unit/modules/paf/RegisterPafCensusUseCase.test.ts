@@ -3,6 +3,12 @@ import { RegisterPafCensusUseCase } from '@/application/use-cases/paf/RegisterPa
 import { validateVerhoeff } from '@/shared/utils/Verhoeff'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: {
+    publish: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
 describe('RegisterPafCensusUseCase (Wave 2 - M6 5-Step Stepper)', () => {
   let mockPrisma: any
   let useCase: RegisterPafCensusUseCase

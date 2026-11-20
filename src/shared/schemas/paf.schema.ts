@@ -11,7 +11,7 @@
 import { z } from 'zod'
 import { PAF_CATEGORIES, PAF_MEMBER_RELATIONS, PAF_ASSET_CLASSES, PAF_SC_ST_OBC_CATEGORIES } from '@/core/config/paf.config'
 
-export { PafCodeSchema, type PafCode } from './paf-code.schema'
+export { PafCodeSchema, type PafCode, PafIdParamSchema, type PafIdParam } from './paf-code.schema'
 
 // ============================================================
 // PAN SCHEMA (Part C spec — server-side ONLY transform/hash)
@@ -108,6 +108,39 @@ export const Step1Schema = Step1BaseSchema.superRefine((data, ctx) => {
 })
 
 export type Step1Input = z.infer<typeof Step1Schema>
+
+// ============================================================
+// PAF Bank Account Details (Modal Edit)
+// ============================================================
+
+export const PafBankDetailsSchema = z.object({
+  bank_name: z
+    .string({ message: 'validation.required' })
+    .trim()
+    .min(2, { message: 'validation.min_length_2' })
+    .max(150, { message: 'validation.max_length_150' }),
+  account_number: z
+    .string({ message: 'validation.required' })
+    .trim()
+    .min(5, { message: 'validation.min_length_5' })
+    .max(50, { message: 'validation.max_length_50' }),
+  ifsc_code: z
+    .string({ message: 'validation.required' })
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, { message: 'validation.invalid_ifsc' }),
+  branch_name: z.preprocess(
+    (v) => (v === '' ? null : v),
+    z.string().trim().max(150, { message: 'validation.max_length_150' }).optional().nullable()
+  ),
+  account_type: z.enum(['SAVINGS', 'CURRENT']).default('SAVINGS'),
+  passbook_file_id: z.preprocess(
+    (v) => (v === '' ? null : v),
+    z.string().trim().max(255).optional().nullable()
+  ),
+})
+
+export type PafBankDetailsInput = z.infer<typeof PafBankDetailsSchema>
 
 // ============================================================
 // STEP 2 — Family Members

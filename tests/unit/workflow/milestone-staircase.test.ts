@@ -301,6 +301,48 @@ describe('Milestone Lifecycle & CBA Notification Staircase Suite', () => {
         })
       )
     })
+
+    it('advances BoardEscalation to AreaVetting upon BOARD_SANCTION or BOARD_RESOLUTION milestone completion', async () => {
+      const mockRoute = vi.fn().mockResolvedValue({
+        isSuccess: true,
+        value: { toState: LA_CBA.AREA_VETTING, action: 'RESOLVE' },
+      })
+      const mockSpineEngine: any = { route: mockRoute }
+      const mockPrisma: any = {
+        process: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: 'proc-board-1',
+            flow_code: 'LAND_SCHEDULE_CBA',
+            state: LA_CBA.BOARD_ESCALATION,
+          }),
+        },
+      }
+      const mockEventBus: any = { publish: vi.fn().mockResolvedValue(undefined) }
+
+      const progression = new ProposalMilestoneProgressionService({
+        engine: mockSpineEngine,
+        prisma: mockPrisma,
+        eventBus: mockEventBus,
+      })
+
+      const res = await progression.handleMilestoneCompleted({
+        entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        entityId: 'prop-cba-board-1',
+        milestoneType: 'BOARD_SANCTION',
+        referenceNo: 'BR-402/2026',
+        userId: 25,
+      })
+
+      expect(res.isSuccess).toBe(true)
+      expect(mockRoute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          processId: 'proc-board-1',
+          action: 'RESOLVE',
+          toState: LA_CBA.AREA_VETTING,
+          actorRoles: expect.arrayContaining(['GMLre']),
+        })
+      )
+    })
   })
 
   describe('3. CBA Notification Staircase in Statutory Stage Resolution', () => {

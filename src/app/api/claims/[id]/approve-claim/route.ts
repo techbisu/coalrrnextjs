@@ -3,11 +3,8 @@ import { ok, badRequest, serverError } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 
 import { approveClaimUseCase } from '@/infrastructure/di/Container'
-
-import { db } from '@/lib/db'
-
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { z } from 'zod'
+import { approveClaimSchema } from '@/shared/schemas/claim.schema'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -22,11 +19,21 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       return badRequest('Claim ID is required')
     }
 
-    // Body-safeParse: optional remarks field for approval note
-    const body = await req.json()
-    const parsed = z.object({ remarks: z.string().optional() }).safeParse(body)
+    // Safely extract request body (handles omitted or empty body without throwing "Unexpected end of JSON input")
+    let rawBody: unknown = {}
+    const text = await req.text()
+    if (text && text.trim().length > 0) {
+      try {
+        rawBody = JSON.parse(text)
+      } catch {
+        return badRequest('Invalid JSON body')
+      }
+    }
+
+    // Body-safeParse: optional remarks field and heir_verified flag
+    const parsed = approveClaimSchema.safeParse(rawBody)
     if (!parsed.success) {
-      return badRequest('Invalid request body')
+      return badRequest('Invalid request body', parsed.error.flatten())
     }
 
     const approvedBy = String(auth.user.id || 'system')
@@ -34,6 +41,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const result = await approveClaimUseCase.execute({
       claim_id: id,
       approved_by: approvedBy,
+      heir_verified: parsed.data.heir_verified,
     })
 
     if (result.isFailure) {

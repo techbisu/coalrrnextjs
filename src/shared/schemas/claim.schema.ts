@@ -121,3 +121,11 @@ export const submitClaimSchema = z.object({
 
 export type SubmitClaimInput = z.infer<typeof submitClaimSchema>
 export type PlotEntryInput = z.infer<typeof plotEntrySchema>
+
+export const approveClaimSchema = z.object({
+  remarks: z.string().optional(),
+  heir_verified: z.boolean().optional(),
+})
+
+export type ApproveClaimInput = z.infer<typeof approveClaimSchema>
+

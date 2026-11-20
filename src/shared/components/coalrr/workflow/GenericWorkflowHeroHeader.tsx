@@ -324,7 +324,7 @@ export function GenericWorkflowHeroHeader({
           <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-xl font-bold tracking-tight text-foreground truncate">{title}</h1>
-              {entityCode && (
+              {entityCode && entityCode.trim() !== title?.trim() && (
                 <span className="font-mono text-xs text-muted-foreground shrink-0">({entityCode})</span>
               )}
               <StateBadge state={currentState} size="md" />

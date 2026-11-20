@@ -15,8 +15,15 @@ import { Step5Review } from './Step5Review'
 export function PafStepperForm({ proposalId, initialPafId }: { proposalId: string, initialPafId?: string }) {
   const t = useTranslations('paf_census')
   const [currentStep, setCurrentStep] = React.useState(0)
-  const [maxVisitedStep, setMaxVisitedStep] = React.useState(0)
+  const [maxVisitedStep, setMaxVisitedStep] = React.useState(initialPafId ? 4 : 0)
   const [pafId, setPafId] = React.useState<string | undefined>(initialPafId)
+
+  React.useEffect(() => {
+    if (initialPafId) {
+      setPafId(initialPafId)
+      setMaxVisitedStep(4)
+    }
+  }, [initialPafId])
 
   const steps: WizardStep[] = React.useMemo(() => [
     { key: 'identification', title: t('stepper.identification', { defaultMessage: 'Identification' }), icon: User },

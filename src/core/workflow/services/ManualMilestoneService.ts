@@ -11,6 +11,7 @@ import { Audit } from '@/core/audit/services/AuditService'
 import { getMilestoneHook } from '../interfaces/IWorkflowMilestoneHook'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, WORKFLOW_CODES, resolveWorkflowCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { EventBus } from '@/core/notifications/EventBus'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 export const MILESTONE_STATUS = {
   PENDING: 'PENDING',
@@ -59,10 +60,117 @@ export interface CompleteMilestoneDTO {
 
 export class ManualMilestoneService {
   /**
+   * Validate that the actor has working desk claim on the workflow process
+   * associated with the entity before allowing milestone add/edit/delete (BR-30).
+   *
+   * Invariants:
+   * 1. System actions (actorUserId === 'system' or 'system-cron') and privileged users bypass desk claim checks.
+   * 2. If no active workflow process exists for the entity, allow (unmanaged / non-spine).
+   * 3. If process is terminal (is_terminal or state is Published/Rejected/Closed/Archived), block.
+   * 4. If process is unclaimed (claimed_by === null), block (must claim to desk first).
+   * 5. If process is claimed by another user (claimed_by !== actorUserId), block (only claimant can modify).
+   * 6. If claimed by actorUserId, allow.
+   */
+  async validateWorkflowClaim(
+    entityType: string,
+    entityId: string,
+    actorUserId?: string | number,
+    user?: any
+  ): Promise<Result<boolean>> {
+    try {
+      // 1. Privileged users or system background jobs bypass desk claim checks
+      if (actorUserId === 'system' || actorUserId === 'system-cron') {
+        return Ok(true)
+      }
+      if (user && isPrivileged(user)) {
+        return Ok(true)
+      }
+
+      // 2. Safe check if Prisma db.process is available (handles unit testing mock environments)
+      if (!db || typeof (db as any).process?.findFirst !== 'function') {
+        return Ok(true)
+      }
+
+      const canonicalType = normalizeCheckableEntityType(entityType)
+      const targetTypes = Array.from(
+        new Set([
+          canonicalType,
+          entityType,
+          ...(canonicalType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+            ? ['acq_proposal', 'proposal']
+            : []),
+        ])
+      )
+
+      // Query the latest process for this entity
+      const proc = await (db as any).process.findFirst({
+        where: {
+          entity_type: { in: targetTypes },
+          entity_id: entityId,
+        },
+        orderBy: { created_at: 'desc' },
+      })
+
+      // If no workflow process exists, entity is not gated by a workflow engine
+      if (!proc) {
+        return Ok(true)
+      }
+
+      // 3. Check for terminal process state
+      const stateUpper = String(proc.state || '').toUpperCase()
+      const isTerminal =
+        Boolean(proc.is_terminal) ||
+        ['PUBLISHED', 'REJECTED', 'CLOSED', 'ARCHIVED'].includes(stateUpper)
+
+      if (isTerminal) {
+        return Fail(
+          `Workflow process is in terminal state (${proc.state}). Milestones cannot be added, edited, or deleted.`
+        )
+      }
+
+      // 4. Check if workflow process is unclaimed
+      if (proc.claimed_by === null || proc.claimed_by === undefined) {
+        return Fail(
+          'Workflow process is not claimed. You must claim the workflow to your desk before adding, editing, or deleting milestones.'
+        )
+      }
+
+      // 5. Check if claimed by another officer
+      const actorIdNum = Number(actorUserId)
+      if (!Number.isFinite(actorIdNum)) {
+        return Fail(
+          'A valid authenticated user ID is required to perform milestone operations on a claimed workflow process.'
+        )
+      }
+      if (Number(proc.claimed_by) !== actorIdNum) {
+        return Fail(
+          `Workflow process is claimed by Officer #${proc.claimed_by}. Only the claimant can add, edit, or delete milestones.`
+        )
+      }
+
+      // 6. Claim verified
+      return Ok(true)
+    } catch (err: any) {
+      console.error('[ManualMilestoneService.validateWorkflowClaim] error:', err)
+      return Fail(err.message ?? 'Failed to validate workflow claim')
+    }
+  }
+
+  /**
    * Start a milestone (transitions to IN_PROGRESS, records dispatch memo & date).
    */
-  async startMilestone(data: StartMilestoneDTO): Promise<Result<any>> {
+  async startMilestone(data: StartMilestoneDTO, user?: any): Promise<Result<any>> {
     try {
+      const claimCheck = await this.validateWorkflowClaim(
+        data.entity_type,
+        data.entity_id,
+        data.user_id,
+        user
+      )
+      if (!claimCheck.isSuccess) {
+        return Fail(claimCheck.error)
+      }
+
       const canonicalType = normalizeCheckableEntityType(data.entity_type)
 
       // ── DB-driven dependency check ──────────────────────────────────────
@@ -171,7 +279,7 @@ export class ManualMilestoneService {
   /**
    * Complete a milestone (records proof document, reference no, completion date, and triggers workflow progression).
    */
-  async completeMilestone(data: CompleteMilestoneDTO): Promise<Result<any>> {
+  async completeMilestone(data: CompleteMilestoneDTO, user?: any): Promise<Result<any>> {
     return this.recordMilestone({
       entity_type: data.entity_type,
       entity_id: data.entity_id,
@@ -183,14 +291,24 @@ export class ManualMilestoneService {
       remarks: data.remarks,
       proof_document_id: data.proof_document_id,
       user_id: data.user_id,
-    })
+    }, user)
   }
 
   /**
    * Record a milestone. Enforces prerequisite dependencies from `milestone_dependency` table.
    */
-  async recordMilestone(data: RecordMilestoneDTO): Promise<Result<any>> {
+  async recordMilestone(data: RecordMilestoneDTO, user?: any): Promise<Result<any>> {
     try {
+      const claimCheck = await this.validateWorkflowClaim(
+        data.entity_type,
+        data.entity_id,
+        data.user_id,
+        user
+      )
+      if (!claimCheck.isSuccess) {
+        return Fail(claimCheck.error)
+      }
+
       const canonicalType = normalizeCheckableEntityType(data.entity_type)
 
       // ── DB-driven dependency check ──────────────────────────────────────
@@ -544,7 +662,8 @@ export class ManualMilestoneService {
     outcome?: string;
     remarks?: string;
     document_id?: string;
-  }): Promise<Result<any>> {
+    user_id?: string;
+  }, user?: any): Promise<Result<any>> {
     try {
       const existing = await db.manual_milestone.findUnique({
         where: { id: milestoneId }
@@ -552,6 +671,16 @@ export class ManualMilestoneService {
 
       if (!existing || existing.entity_id !== entityId) {
         return Fail('Milestone not found')
+      }
+
+      const claimCheck = await this.validateWorkflowClaim(
+        existing.entity_type,
+        entityId,
+        data.user_id,
+        user
+      )
+      if (!claimCheck.isSuccess) {
+        return Fail(claimCheck.error)
       }
 
       const updated = await db.manual_milestone.update({
@@ -563,7 +692,8 @@ export class ManualMilestoneService {
           outcome: data.outcome || existing.outcome,
           remarks: data.remarks !== undefined ? data.remarks : existing.remarks,
           document_id: data.document_id !== undefined ? data.document_id : existing.document_id,
-          updt_ts: new Date()
+          updt_ts: new Date(),
+          updt_by: data.user_id,
         }
       })
 
@@ -585,11 +715,11 @@ export class ManualMilestoneService {
                 entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
                 entity_id: entityId,
                 module: MODULE_CODES.LAND_SCHEDULE,
-                attached_by: 'system',
+                attached_by: data.user_id || 'system',
                 entry_ts: new Date(),
                 updt_ts: new Date(),
-                entry_by: 'system',
-                updt_by: 'system',
+                entry_by: data.user_id || 'system',
+                updt_by: data.user_id || 'system',
               },
             })
           }
@@ -605,13 +735,23 @@ export class ManualMilestoneService {
     }
   }
 
-  async deleteMilestone(entityId: string, milestoneId: string): Promise<Result<boolean>> {
+  async deleteMilestone(entityId: string, milestoneId: string, actorUserId?: string | number, user?: any): Promise<Result<boolean>> {
     try {
       const existing = await db.manual_milestone.findUnique({
         where: { id: milestoneId }
       })
       if (!existing || existing.entity_id !== entityId) {
         return Fail('Milestone not found')
+      }
+
+      const claimCheck = await this.validateWorkflowClaim(
+        existing.entity_type,
+        entityId,
+        actorUserId,
+        user
+      )
+      if (!claimCheck.isSuccess) {
+        return Fail(claimCheck.error)
       }
 
       // ── Clean up file_attachment entries for this milestone's document ──

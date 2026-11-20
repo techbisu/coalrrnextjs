@@ -883,7 +883,7 @@ export async function seedRole(db: PrismaClient) {
   await db.model_has_role.deleteMany({})
 
   const userMappings: Record<string, string> = {
-    'cmd@coalrr.gov.in':         'Director',
+    // Note: cmd@coalrr.gov.in removed - apex authorities have zero interactive login accounts
     'gm.planning@coalrr.gov.in': 'GM Planning',
     'gm.lre@coalrr.gov.in':      'GM LRE',
     'gm.finance@coalrr.gov.in':  'GM Finance',

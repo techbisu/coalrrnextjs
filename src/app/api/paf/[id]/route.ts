@@ -1,23 +1,20 @@
 import { NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { PAF_PERMISSIONS } from '@/core/config/paf.config'
-import { PafCodeSchema } from '@/shared/schemas/paf-code.schema'
+import { resolvePafParam } from '@/modules/paf/services/PafIdParamResolver'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi(PAF_PERMISSIONS.VIEW)
   if (!auth.success) return auth.response
 
   const rawId = (await params).id
-  const parsed = PafCodeSchema.safeParse(rawId)
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || 'validation.paf_code_checksum' },
-      { status: 400 }
-    )
+  const resolved = await resolvePafParam(rawId)
+  if (resolved.isFailure) {
+    return NextResponse.json({ error: resolved.error }, { status: 400 })
   }
 
   const url = new URL(req.url)
-  url.pathname = `/api/paf/family/${parsed.data}`
+  url.pathname = `/api/paf/family/${resolved.value}`
   return NextResponse.redirect(url, 301)
 }
 
@@ -26,16 +23,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!auth.success) return auth.response
 
   const rawId = (await params).id
-  const parsed = PafCodeSchema.safeParse(rawId)
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || 'validation.paf_code_checksum' },
-      { status: 400 }
-    )
+  const resolved = await resolvePafParam(rawId)
+  if (resolved.isFailure) {
+    return NextResponse.json({ error: resolved.error }, { status: 400 })
   }
 
   const url = new URL(req.url)
-  url.pathname = `/api/paf/family/${parsed.data}`
+  url.pathname = `/api/paf/family/${resolved.value}`
   return NextResponse.redirect(url, 308)
 }
 
@@ -44,15 +38,12 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   if (!auth.success) return auth.response
 
   const rawId = (await params).id
-  const parsed = PafCodeSchema.safeParse(rawId)
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || 'validation.paf_code_checksum' },
-      { status: 400 }
-    )
+  const resolved = await resolvePafParam(rawId)
+  if (resolved.isFailure) {
+    return NextResponse.json({ error: resolved.error }, { status: 400 })
   }
 
   const url = new URL(req.url)
-  url.pathname = `/api/paf/family/${parsed.data}`
+  url.pathname = `/api/paf/family/${resolved.value}`
   return NextResponse.redirect(url, 308)
 }

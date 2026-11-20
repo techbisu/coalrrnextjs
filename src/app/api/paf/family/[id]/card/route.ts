@@ -9,7 +9,7 @@ import {
   generatePafCardDocketPdf,
   getPafCardPdfFilename,
 } from '@/modules/paf/services/PafCardPdfGenerator'
-import { PafCodeSchema } from '@/shared/schemas/paf-code.schema'
+import { resolvePafParam } from '@/modules/paf/services/PafIdParamResolver'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -29,15 +29,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     const rawId = (await params).id
-    const parsed = PafCodeSchema.safeParse(rawId)
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'validation.paf_code_checksum' },
-        { status: 400 }
-      )
+    const resolved = await resolvePafParam(rawId)
+    if (resolved.isFailure) {
+      return NextResponse.json({ error: resolved.error }, { status: 400 })
     }
 
-    const pafId = parsed.data
+    const pafId = resolved.value
 
     // 2. Fetch family record
     const familyResult = await getPafFamilyUseCase.execute({ paf_id: pafId })

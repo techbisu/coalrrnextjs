@@ -26,11 +26,13 @@ import {
   QrCode as QrCodeIcon,
   HelpCircle,
   Printer,
+  User,
 } from 'lucide-react'
 
 import { Button } from '@/shared/components/ui/button'
 import { BackButton } from '@/shared/components/ui/back-button'
 import { Badge } from '@/shared/components/ui/badge'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/shared/components/ui/tabs'
 import {
   Dialog,
   DialogContent,
@@ -40,15 +42,13 @@ import {
   DialogTitle,
 } from '@/shared/components/ui/dialog'
 import { Textarea } from '@/shared/components/ui/textarea'
-import { StateBadge, CollapsibleSectionCard } from '@/shared/components/coalrr'
+import { StateBadge } from '@/shared/components/coalrr'
+import { PafOverviewTab } from './PafOverviewTab'
 import { PafMembersSection } from './PafMembersSection'
 import { PafAssetsSection } from './PafAssetsSection'
-import { ProcessActionCenter, type AvailableTransition } from '@/shared/components/coalrr/ProcessActionCenter'
-import { GenericWorkflowActionCenter, UnifiedRoutingActionDialog } from '@/shared/components/coalrr/workflow'
+import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
-import { PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 import { PafCardModal } from '@/modules/paf/components/card'
 import { timeAgo } from '@/lib/utils/formatters'
 
@@ -62,11 +62,9 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
   const router = useRouter()
   const queryClient = useQueryClient()
 
-  // State for Justification Modal
+  // State for Modals
   const [justificationModalOpen, setJustificationModalOpen] = useState(false)
   const [cardModalOpen, setCardModalOpen] = useState(false)
-  const [isRoutingDialogOpen, setIsRoutingDialogOpen] = useState(false)
-  const [routingAction, setRoutingAction] = useState<'FORWARD' | 'RETURN'>('FORWARD')
   const [selectedAsset, setSelectedAsset] = useState<any | null>(null)
   const [justificationText, setJustificationText] = useState('')
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
@@ -137,13 +135,34 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         }
         toast.success(t('messages.locked_success', { defaultMessage: 'Census register locked and final FULL card generated!' }))
         refetch()
+      } else if (transitionName === 'UNLOCK_FOR_AMENDMENT') {
+        const res = await fetch(`/api/paf/family/${pafId}/unlock`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reason: t('comments.reverted_for_amendment', {
+              defaultMessage: 'Authorized recall to Field Survey for census amendment',
+            }),
+          }),
+        })
+        if (!res.ok) {
+          const errData = await res.json()
+          throw new Error(errData.error || 'Unlocking census failed')
+        }
+        toast.success(
+          t('messages.unlocked_success', {
+            defaultMessage: 'Census reopened for survey amendments.',
+          })
+        )
+        refetch()
       }
+      queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
     } catch (err: any) {
-      toast.error(err.message || t('errors.workflow_transition_failed', { defaultMessage: 'Workflow transition failed' }))
+      toast.error(err.message || 'Workflow transition failed')
     }
   }
 
-  // 3. Asset Justification Submission
+  // 3. Save Justification Mutation
   const saveJustificationMutation = useMutation({
     mutationFn: async ({ assetId, text }: { assetId: string; text: string }) => {
       const res = await fetch(`/api/paf/family/${pafId}/assets/${assetId}`, {
@@ -153,7 +172,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
       })
       if (!res.ok) {
         const err = await res.json()
-        throw new Error(err.error || t('errors.save_justification_failed', { defaultMessage: 'Failed to save justification' }))
+        throw new Error(err.error || 'Failed to update justification')
       }
       return res.json()
     },
@@ -175,7 +194,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
 
   if (isLoading) {
     return (
-      <div className="container py-12 max-w-7xl mx-auto flex flex-col items-center justify-center space-y-4 min-h-[400px]">
+      <div className="flex flex-col items-center justify-center space-y-4 min-h-[400px]">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary" />
         <p className="text-sm text-muted-foreground">{t('pages.loading_family', { defaultMessage: 'Loading PAF family record...' })}</p>
       </div>
@@ -184,7 +203,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
 
   if (isError || !family) {
     return (
-      <div className="container py-12 max-w-7xl mx-auto space-y-6">
+      <div className="space-y-6">
         <BackButton onClick={() => router.push('/paf-census')}>
           {t('pages.back_to_register', { defaultMessage: 'Back to Registry' })}
         </BackButton>
@@ -199,7 +218,6 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
 
   const assets = family.assets || []
   const members = family.members || []
-  const bank = family.socioeconomic?.bank_details || {}
   const card = family.card || null
 
   // Guard check: any FLAGGED asset lacking justification
@@ -207,35 +225,8 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
     (a: any) => a.freeze_status === 'FLAGGED' && (!a.justification || a.justification.trim() === '')
   )
 
-  // Configure Available Transitions
-  const transitions: AvailableTransition[] = []
-  if (family.census_state === 'INTAKE') {
-    transitions.push({
-      name: 'SUBMIT',
-      label: t('actions.submit_field_survey', { defaultMessage: 'Submit for Field Survey' }),
-      role: 'field_officer',
-    })
-  } else if (family.census_state === 'FIELDSURVEY') {
-    transitions.push({
-      name: 'VERIFY_PAN',
-      label: t('actions.verify_pan', { defaultMessage: 'Verify PAN & Authenticate' }),
-      role: 'area_officer',
-    })
-  } else if (family.census_state === 'VERIFICATION') {
-    transitions.push({
-      name: 'LOCK_CENSUS',
-      label: t('actions.lock_census', { defaultMessage: 'Lock Census Register (Final)' }),
-      role: 'area_gm',
-      guardFailed: !family.pan_verified
-        ? { reason: t('guards.pan_unverified', { defaultMessage: 'PAN must be verified by officer' }) }
-        : unresolvedFlagged
-        ? { reason: t('guards.flagged_unjustified', { defaultMessage: 'Flagged satellite freeze assets require officer justification' }) }
-        : null,
-    })
-  }
-
   return (
-    <div className="container py-6 max-w-7xl mx-auto space-y-8">
+    <div className="space-y-6">
       {/* 1. Header with Breadcrumb, Family Head, PAN, Category, StateBadge */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
@@ -243,11 +234,20 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
             {t('pages.back_to_register', { defaultMessage: 'Back to Registry' })}
           </BackButton>
 
-          {family.census_state !== 'LOCKED' && (
+          {family.census_state !== 'LOCKED' ? (
             <Button variant="outline" size="sm" asChild className="gap-1.5">
-              <Link href={`/paf-census/${proposalId}/new?pafId=${pafId}`}>
+              <Link href={`/paf-census/${proposalId || family.proposal_id}/new?pafId=${pafId}`}>
                 <Edit className="w-3.5 h-3.5" /> {t('actions.edit_census', { defaultMessage: 'Edit Census' })}
               </Link>
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 text-amber-600 dark:text-amber-400 border-amber-500/40 hover:bg-amber-500/10"
+              onClick={() => handleWorkflowAction('UNLOCK_FOR_AMENDMENT')}
+            >
+              <Edit className="w-3.5 h-3.5" /> {t('actions.unlock_amendment', { defaultMessage: 'Unlock for Amendment' })}
             </Button>
           )}
         </div>
@@ -269,8 +269,18 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                   <Clock className="w-3 h-3" /> {t('pan.unverified', { defaultMessage: 'PAN Unverified' })}
                 </Badge>
               )}
+              {family.is_displaced ? (
+                <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 gap-1 text-xs">
+                  <MapPin className="w-3 h-3" /> {t('status.displaced_title', { defaultMessage: 'Displaced PAF (M10 Colony Plot & House Grant Eligible)' })}
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-xs text-muted-foreground">
+                  {t('status.affected_title', { defaultMessage: 'Affected Family (Allowances Only)' })}
+                </Badge>
+              )}
             </div>
 
+            {/* Key Meta Strip — strictly PAN only, Aadhaar removed */}
             <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
               <span>
                 {t('pages.paf_id_label', { defaultMessage: 'PAF ID:' })}{' '}
@@ -281,15 +291,6 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                 {t('fields.pan', { defaultMessage: 'PAN:' })}{' '}
                 <strong className="font-mono text-foreground">••••••••{family.pan_last4}</strong>
               </span>
-              {family.aadhaar_last4 && (
-                <>
-                  <span>•</span>
-                  <span>
-                    {t('fields.aadhaar', { defaultMessage: 'Aadhaar:' })}{' '}
-                    <strong className="font-mono text-foreground">••••••••{family.aadhaar_last4}</strong>
-                  </span>
-                </>
-              )}
               <span>•</span>
               <span>{t('pages.project', { defaultMessage: 'Project:' })} <strong>{family.proj_cd}</strong></span>
               <span>•</span>
@@ -323,184 +324,182 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-        <div className="col-span-3 space-y-8">
-          {/* 3. PAF Card Display Component */}
-          <div className="rounded-xl border bg-gradient-to-br from-card via-card to-muted/20 shadow-sm p-6 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-primary/5 rounded-full -mr-16 -mt-16 pointer-events-none" />
-            
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-              <div className="space-y-3 max-w-xl">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <CreditCard className="w-5 h-5 text-primary" />
-                  <h3 className="text-base font-bold tracking-tight text-foreground">
-                    {card ? t('card.title_active', { defaultMessage: 'Project Affected Family (PAF) Card' }) : t('card.title_pending', { defaultMessage: 'PAF Identity Card (Pending Verification)' })}
-                  </h3>
-                  {card ? (
-                    <Badge className={card.card_type === 'ORIGINAL' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}>
-                      {card.card_type} · {card.card_status}
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-xs text-muted-foreground">
-                      {t('states.intake_stage', { defaultMessage: 'INTAKE STAGE' })}
-                    </Badge>
-                  )}
-                  {family.census_state === 'LOCKED' && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setCardModalOpen(true)}
-                      className="gap-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10 ml-auto"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      {t('card.print_card_btn', { defaultMessage: 'Print / Download Card' })}
-                    </Button>
-                  )}
-                </div>
+      {/* 2. 12-Column Responsive Workspace Grid (8 cols Main Tabs + 4 cols Action Sidebar) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Main Tabbed Area (8 cols) */}
+        <div className="col-span-12 lg:col-span-8 space-y-6">
+          <Tabs defaultValue="overview" className="w-full">
+            <TabsList className="w-fit flex-wrap">
+              <TabsTrigger value="overview" className="gap-1.5">
+                <User className="h-3.5 w-3.5" />
+                <span>{t('tabs.overview', { defaultMessage: 'Overview & Head' })}</span>
+              </TabsTrigger>
+              <TabsTrigger value="members" className="gap-1.5">
+                <Users className="h-3.5 w-3.5" />
+                <span>{t('tabs.members', { defaultMessage: 'Family Members' })}</span>
+                <Badge variant="outline" className="ml-1 text-[10px] font-mono">
+                  {members.length}
+                </Badge>
+              </TabsTrigger>
+              <TabsTrigger value="assets" className="gap-1.5">
+                <Layers className="h-3.5 w-3.5" />
+                <span>{t('tabs.assets', { defaultMessage: 'Assets & Property' })}</span>
+                <Badge variant="outline" className="ml-1 text-[10px] font-mono">
+                  {assets.length}
+                </Badge>
+              </TabsTrigger>
+              <TabsTrigger value="checklist" className="gap-1.5">
+                <FileCheck className="h-3.5 w-3.5" />
+                <span>{t('tabs.checklist', { defaultMessage: 'Statutory Checklist' })}</span>
+              </TabsTrigger>
+            </TabsList>
 
-                {card ? (
-                  <div className="space-y-1.5 text-sm">
-                    <p className="font-mono text-xs font-semibold text-primary">
-                      {card.card_no}
-                    </p>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
-                      <div>
-                        <span>{t('card.version', { defaultMessage: 'Version:' })} </span>
-                        <strong className="text-foreground">{family.census_state === 'LOCKED' ? t('card.version_full', { defaultMessage: 'FULL (Final)' }) : t('card.version_identity', { defaultMessage: 'IDENTITY (Field)' })}</strong>
-                      </div>
-                      <div>
-                        <span>{t('card.head_name', { defaultMessage: 'Family Head:' })} </span>
-                        <strong className="text-foreground">{family.family_head_name}</strong>
-                      </div>
-                      <div>
-                        <span>{t('card.verified_members', { defaultMessage: 'Members:' })} </span>
-                        <strong className="text-foreground">{members.length}</strong>
-                      </div>
-                      <div>
-                        <span>{t('card.assets_verified', { defaultMessage: 'Assets:' })} </span>
-                        <strong className="text-foreground">{assets.length}</strong>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    {t('card.not_issued_desc', { defaultMessage: 'Official Identity Card is generated automatically upon field survey submission and PAN verification. Final FULL card is locked at census completion.' })}
-                  </p>
-                )}
+            <TabsContent value="overview" className="mt-4 focus-visible:outline-none">
+              <PafOverviewTab family={family} t={t} onRefresh={refetch} />
+            </TabsContent>
+
+            <TabsContent value="members" className="mt-4 focus-visible:outline-none">
+              <PafMembersSection
+                pafId={pafId}
+                members={members}
+                censusState={family.census_state}
+                t={t}
+                onRefresh={refetch}
+              />
+            </TabsContent>
+
+            <TabsContent value="assets" className="mt-4 focus-visible:outline-none">
+              <PafAssetsSection
+                pafId={pafId}
+                proposalId={family.proposal_id}
+                assets={assets}
+                censusState={family.census_state}
+                t={t}
+                unresolvedFlagged={unresolvedFlagged}
+                openJustificationModal={openJustificationModal}
+                onRefresh={refetch}
+              />
+            </TabsContent>
+
+            <TabsContent value="checklist" className="mt-4 focus-visible:outline-none">
+              <GenericChecklistWorkspace
+                moduleCode={MODULE_CODES.PAF_CENSUS}
+                checkableType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
+                checkableId={family.paf_id}
+                title={t('checklist.workspace_title', { defaultMessage: 'PAF Census Clearances & Verification' })}
+                description={t('checklist.workspace_desc', {
+                  defaultMessage: 'Dynamic verification rules engine validating identity proofs, land dependency, and BPL certifications',
+                })}
+                readonly={family.census_state === 'PAF_LOCKED' || family.census_state === 'LOCKED'}
+                onChanged={() => {
+                  refetch()
+                  queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
+                }}
+              />
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {/* Right Sidebar Column (4 cols) */}
+        <div className="col-span-12 lg:col-span-4 space-y-6">
+          {/* PAF Card Display Preview */}
+          <div className="rounded-xl border bg-gradient-to-br from-card via-card to-muted/20 shadow-xs p-5 relative overflow-hidden space-y-4">
+            <div className="absolute top-0 right-0 w-36 h-36 bg-primary/5 rounded-full -mr-12 -mt-12 pointer-events-none" />
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-primary" />
+                <h3 className="text-sm font-bold tracking-tight text-foreground">
+                  {card
+                    ? t('card.title_active', { defaultMessage: 'PAF Identity Card' })
+                    : t('card.title_pending', { defaultMessage: 'PAF Identity Card (Pending)' })}
+                </h3>
               </div>
+              {card ? (
+                <Badge className={card.card_type === 'ORIGINAL' ? 'bg-primary text-primary-foreground text-[10px]' : 'bg-secondary text-secondary-foreground text-[10px]'}>
+                  {card.card_type} · {card.card_status}
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                  {t('states.intake_stage', { defaultMessage: 'INTAKE STAGE' })}
+                </Badge>
+              )}
+            </div>
 
-              {/* QR Code and Digital Verification Seal */}
-              <div className="flex items-center gap-4 border-t md:border-t-0 md:border-l pt-4 md:pt-0 md:pl-6">
-                {qrDataUrl ? (
-                  <div className="flex flex-col items-center space-y-1 bg-white dark:bg-card p-2 rounded-lg border shadow-sm">
-                    <img src={qrDataUrl} alt="PAF QR Code" className="w-24 h-24" />
-                    <span className="text-xs font-mono text-muted-foreground">{t('card.qr_verification', { defaultMessage: 'QR Verification' })}</span>
+            {card ? (
+              <div className="space-y-2 text-xs">
+                <p className="font-mono text-xs font-semibold text-primary">
+                  {card.card_no}
+                </p>
+                <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-muted-foreground pt-1">
+                  <div>
+                    <span>{t('card.version', { defaultMessage: 'Version:' })} </span>
+                    <strong className="text-foreground">
+                      {family.census_state === 'LOCKED'
+                        ? t('card.version_full', { defaultMessage: 'FULL' })
+                        : t('card.version_identity', { defaultMessage: 'FIELD' })}
+                    </strong>
                   </div>
-                ) : (
-                  <div className="w-24 h-24 border border-dashed rounded-lg flex flex-col items-center justify-center text-muted-foreground">
-                    <QrCodeIcon className="w-6 h-6 opacity-40" />
-                    <span className="text-xs mt-1">{t('common.pending', { defaultMessage: 'Pending' })}</span>
+                  <div>
+                    <span>{t('card.members', { defaultMessage: 'Members:' })} </span>
+                    <strong className="text-foreground">{members.length}</strong>
                   </div>
-                )}
-
-                <div className="space-y-1 text-xs">
-                  <div className="flex items-center gap-1.5 text-foreground font-medium">
-                    <ShieldCheck className="w-4 h-4 text-success" />
-                    <span>{t('card.cil_statutory_register', { defaultMessage: 'Coal India Statutory Register' })}</span>
+                  <div>
+                    <span>{t('card.assets', { defaultMessage: 'Assets:' })} </span>
+                    <strong className="text-foreground">{assets.length}</strong>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {t('card.statutory_act_notice', { defaultMessage: 'Sec 3(c) CBA Act 1957 & RFCTLARR 2013 Resettlement & Rehabilitation.' })}
-                  </p>
+                  <div>
+                    <span>{t('card.status', { defaultMessage: 'State:' })} </span>
+                    <strong className="text-foreground">{family.census_state}</strong>
+                  </div>
                 </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t('card.not_issued_desc', {
+                  defaultMessage: 'Official Identity Card is generated automatically upon field survey submission and PAN verification.',
+                })}
+              </p>
+            )}
+
+            {/* QR Code and Digital Seal */}
+            <div className="flex items-center gap-4 border-t pt-3">
+              {qrDataUrl ? (
+                <div className="flex flex-col items-center space-y-1 bg-white dark:bg-card p-1.5 rounded-lg border shadow-xs shrink-0">
+                  <img src={qrDataUrl} alt="PAF QR Code" className="w-20 h-20" />
+                  <span className="text-[10px] font-mono text-muted-foreground">QR Verification</span>
+                </div>
+              ) : (
+                <div className="w-20 h-20 border border-dashed rounded-lg flex flex-col items-center justify-center text-muted-foreground shrink-0">
+                  <QrCodeIcon className="w-5 h-5 opacity-40" />
+                  <span className="text-[10px] mt-0.5">{t('common.pending', { defaultMessage: 'Pending' })}</span>
+                </div>
+              )}
+
+              <div className="space-y-1.5 text-xs">
+                <div className="flex items-center gap-1.5 text-foreground font-medium text-[11px]">
+                  <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" />
+                  <span>{t('card.cil_statutory_register', { defaultMessage: 'CIL Statutory Register' })}</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-snug">
+                  {t('card.statutory_act_notice', { defaultMessage: 'Sec 3(c) CBA Act 1957 & RFCTLARR 2013 R&R.' })}
+                </p>
+                {family.census_state === 'LOCKED' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCardModalOpen(true)}
+                    className="gap-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10 w-full mt-1 h-7"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    {t('card.print_card_btn', { defaultMessage: 'Print / Download Card' })}
+                  </Button>
+                )}
               </div>
             </div>
           </div>
 
-          {/* 4. Family Members Table (CollapsibleSectionCard) */}
-          <PafMembersSection members={members} t={t} />
-
-          {/* 5. Assets with Freeze Status Badges, GPS Pin, & Officer Justification Dialog */}
-          <PafAssetsSection
-            assets={assets}
-            t={t}
-            unresolvedFlagged={unresolvedFlagged}
-            openJustificationModal={openJustificationModal}
-          />
-
-          {/* 6. Bank Account Display Card */}
-          <CollapsibleSectionCard
-            title={t('step1.bank_details_title', { defaultMessage: 'Bank Account Details' })}
-            subtitle={t('step1.bank_details_desc', { defaultMessage: 'Primary bank account for compensation & direct benefit transfers' })}
-            badge={<Badge variant="outline" className="text-xs bg-muted">{t('bank.dbt_badge', { defaultMessage: 'DIRECT BENEFIT TRANSFER' })}</Badge>}
-            icon={Landmark}
-            defaultOpen={true}
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-              <div className="p-3.5 rounded-lg border bg-card space-y-1">
-                <span className="text-muted-foreground">{t('fields.bank_name', { defaultMessage: 'Bank Name' })}</span>
-                <p className="font-semibold text-foreground text-sm">{bank.bank_name || family.bank_name || t('common.not_provided', { defaultMessage: 'Not Provided' })}</p>
-              </div>
-
-              <div className="p-3.5 rounded-lg border bg-card space-y-1">
-                <span className="text-muted-foreground">{t('fields.account_number', { defaultMessage: 'Account Number' })}</span>
-                <p className="font-mono font-semibold text-foreground text-sm">
-                  {bank.account_number || family.account_number
-                    ? (String(bank.account_number || family.account_number).includes('•')
-                        ? (bank.account_number || family.account_number)
-                        : `••••••••${String(bank.account_number || family.account_number).slice(-4)}`)
-                    : '—'}
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-lg border bg-card space-y-1">
-                <span className="text-muted-foreground">{t('fields.ifsc_code', { defaultMessage: 'IFSC Code' })}</span>
-                <p className="font-mono font-semibold text-foreground text-sm">{bank.ifsc_code || family.ifsc_code || '—'}</p>
-              </div>
-
-              <div className="p-3.5 rounded-lg border bg-card space-y-1">
-                <span className="text-muted-foreground">{t('fields.account_type', { defaultMessage: 'Account Type' })}</span>
-                <p className="font-medium text-foreground text-sm">{bank.account_type || family.account_type || 'SAVINGS'}</p>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-4 border-t flex items-center justify-between">
-              <div className="text-xs text-muted-foreground">
-                {t('fields.branch_name', { defaultMessage: 'Branch:' })} <strong>{bank.branch_name || family.branch_name || '—'}</strong>
-              </div>
-              <EntityFileManagerTrigger
-                entityType={PAF_FILE_ENTITY_TYPES.FAMILY}
-                entityId={pafId}
-                label={t('step1.upload_passbook', { defaultMessage: 'Passbook / Cheque Scan' })}
-                size="sm"
-              />
-            </div>
-          </CollapsibleSectionCard>
-
-          {/* 7. Statutory Checklist & Clearances */}
-          <CollapsibleSectionCard
-            title={t('checklist.title', { defaultMessage: 'Statutory Intake & Census Checklist' })}
-            subtitle={t('checklist.subtitle', { defaultMessage: 'Mandatory documentation and verification gates required prior to census locking' })}
-            badge={<Badge variant="outline" className="text-xs bg-muted">{t('checklist.m6_badge', { defaultMessage: 'M6 CENSUS CLEARANCES' })}</Badge>}
-            icon={FileCheck}
-            defaultOpen={true}
-          >
-            <GenericChecklistWorkspace
-              moduleCode={MODULE_CODES.PAF_CENSUS}
-              checkableType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
-              checkableId={family.paf_id}
-              title={t('checklist.workspace_title', { defaultMessage: 'PAF Census Clearances & Verification' })}
-              description={t('checklist.workspace_desc', { defaultMessage: 'Dynamic verification rules engine validating identity proofs, land dependency, and BPL certifications' })}
-              readonly={family.census_state === 'PAF_LOCKED' || family.census_state === 'LOCKED'}
-              onChanged={() => {
-                refetch()
-                queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
-              }}
-            />
-          </CollapsibleSectionCard>
-        </div>
-
-        <div className="col-span-1 space-y-8">
-          {/* 2. Universal Workflow Action Center (Spine Routing & Unified Dialog) */}
+          {/* Universal Workflow Action Center (Spine Routing & Unified Dialog) */}
           <GenericWorkflowActionCenter
             entityType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
             entityId={family.paf_id}
@@ -508,27 +507,6 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
               refetch()
               queryClient.invalidateQueries({ queryKey: ['paf-family-detail', pafId] })
               queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
-            }}
-          />
-
-          {/* Process Action Center: Area Officer Workflow Transitions */}
-          <ProcessActionCenter
-            entityId={family.paf_id}
-            entityCode={family.paf_id}
-            entityTypeLabel="PAF Census Registration"
-            currentStage={family.census_state}
-            userRole="area_officer"
-            availableTransitions={transitions}
-            onAction={(action) => {
-              if (action === 'VIEW_CARD') {
-                setCardModalOpen(true)
-              } else if (action === 'RETURN' || action.includes('RETURN')) {
-                setRoutingAction('RETURN')
-                setIsRoutingDialogOpen(true)
-              } else {
-                setRoutingAction('FORWARD')
-                setIsRoutingDialogOpen(true)
-              }
             }}
           />
         </div>
@@ -597,20 +575,6 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         onOpenChange={setCardModalOpen}
         family={family}
         card={card}
-      />
-
-      {/* Universal Routing Action Dialog */}
-      <UnifiedRoutingActionDialog
-        open={isRoutingDialogOpen}
-        onOpenChange={setIsRoutingDialogOpen}
-        entityType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
-        entityId={family.paf_id}
-        defaultAction={routingAction}
-        onSuccess={() => {
-          refetch()
-          queryClient.invalidateQueries({ queryKey: ['paf-family-detail', pafId] })
-          queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
-        }}
       />
     </div>
   )

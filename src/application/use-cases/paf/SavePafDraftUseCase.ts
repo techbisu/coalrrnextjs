@@ -49,10 +49,12 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
       if (s1.income_source !== undefined) patch.income_source = s1.income_source
       if (s1.occupation !== undefined) patch.occupation = s1.occupation
       if (
-        s1.bank_name ||
-        s1.account_number ||
-        s1.ifsc_code ||
-        s1.branch_name ||
+        s1.bank_name !== undefined ||
+        s1.account_number !== undefined ||
+        s1.ifsc_code !== undefined ||
+        s1.branch_name !== undefined ||
+        s1.account_type !== undefined ||
+        s1.verification_file_id !== undefined ||
         s1.pan_card_file_id !== undefined ||
         s1.caste_cert_file_id !== undefined ||
         s1.bpl_cert_file_id !== undefined ||

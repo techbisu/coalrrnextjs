@@ -561,6 +561,21 @@ export function DocumentUploader({
                 ) : (
                   <Badge variant="destructive" className="text-xs">{t('infected', 'Infected')}</Badge>
                 )}
+                {doc.id && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 text-muted-foreground hover:text-primary transition-opacity"
+                    title="View / Download file"
+                    aria-label="View / Download file"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      window.open(`/api/files/${doc.id}/download`, '_blank')
+                    }}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </Button>
+                )}
                 {!disabled && (
                   <Button
                     variant="ghost"

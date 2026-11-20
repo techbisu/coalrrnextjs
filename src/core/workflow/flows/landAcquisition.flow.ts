@@ -250,7 +250,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       action: 'RESOLVE',
       from: LA_CBA_STATES.BOARD_ESCALATION,
       to: LA_CBA_STATES.AREA_VETTING,
-      requiredRoles: ['Board', 'CompanySecretary', 'Admin'],
+      requiredRoles: ['GMLre', 'Board', 'CompanySecretary', 'Admin'],
       metadata: { label: 'Board Approval Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
@@ -666,7 +666,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       action: 'RESOLVE',
       from: LA_DP_STATES.BOARD_ESCALATION,
       to: LA_DP_STATES.AREA_VETTING,
-      requiredRoles: ['Board', 'CompanySecretary', 'Admin'],
+      requiredRoles: ['GMLre', 'Board', 'CompanySecretary', 'Admin'],
       metadata: { label: 'Board Approval Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
@@ -798,6 +798,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.DEED_EXECUTION_PENDING,
       to: LA_DP_STATES.DEED_EXECUTED,
       requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      guards: ['deedVerified'],
       metadata: { label: 'Execute & Register Sale Deed at Sub-Registrar', variant: 'primary' },
     },
     {
@@ -1041,7 +1042,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       action: 'RESOLVE',
       from: LA_RFCTLARR_STATES.BOARD_ESCALATION,
       to: LA_RFCTLARR_STATES.AREA_VETTING,
-      requiredRoles: ['Board', 'CompanySecretary', 'Admin'],
+      requiredRoles: ['GMLre', 'Board', 'CompanySecretary', 'Admin'],
       metadata: { label: 'Board Approval Granted / Return to Area Vetting', variant: 'primary' },
     },
     {

@@ -35,6 +35,14 @@ export const PAF_CENSUS_DOC_TYPES = {
   MUTATION_CERT: 'MUTATION_CERT',          // Mutation certificate
   NOC_FROM_AUTHORITY: 'NOC_FROM_AUTHORITY', // NOC from relevant authority
   
+  // Asset & Structure Verification
+  STRUCTURE_PHOTO: 'STRUCTURE_PHOTO',      // Geo-tagged photo of surveyed structure
+  ASSET_PHOTO: 'ASSET_PHOTO',              // Photo of surveyed asset (tree, crop, water)
+  ASSET_VALUATION_DOC: 'ASSET_VALUATION_DOC', // Asset measurement/valuation document
+
+  // Agency Imports
+  AGENCY_SURVEY_DATA: 'AGENCY_SURVEY_DATA', // Field agency raw survey data file (CSV/JSON)
+  
   // Employment & Income
   EMPLOYMENT_CERT: 'EMPLOYMENT_CERT',      // Employment certificate
   SALARY_SLIP: 'SALARY_SLIP',              // Salary slip
@@ -72,6 +80,10 @@ export const PAF_CENSUS_DOC_TYPE_LABELS: Record<string, string> = {
   [PAF_CENSUS_DOC_TYPES.ROR_COPY]: 'Record of Rights (RoR) Copy',
   [PAF_CENSUS_DOC_TYPES.MUTATION_CERT]: 'Mutation Certificate',
   [PAF_CENSUS_DOC_TYPES.NOC_FROM_AUTHORITY]: 'NOC from Authority',
+  [PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO]: 'Structure Photo',
+  [PAF_CENSUS_DOC_TYPES.ASSET_PHOTO]: 'Asset Photo',
+  [PAF_CENSUS_DOC_TYPES.ASSET_VALUATION_DOC]: 'Asset Valuation Document',
+  [PAF_CENSUS_DOC_TYPES.AGENCY_SURVEY_DATA]: 'Agency Survey Data',
   [PAF_CENSUS_DOC_TYPES.EMPLOYMENT_CERT]: 'Employment Certificate',
   [PAF_CENSUS_DOC_TYPES.SALARY_SLIP]: 'Salary Slip',
   [PAF_CENSUS_DOC_TYPES.ITR_COPY]: 'Income Tax Return Copy',
@@ -153,6 +165,20 @@ export const PAF_CENSUS_DOC_TYPE_GROUPS = [
       PAF_CENSUS_DOC_TYPES.ROR_COPY,
       PAF_CENSUS_DOC_TYPES.MUTATION_CERT,
       PAF_CENSUS_DOC_TYPES.NOC_FROM_AUTHORITY,
+    ],
+  },
+  {
+    group: 'Asset & Structure Verification',
+    items: [
+      PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO,
+      PAF_CENSUS_DOC_TYPES.ASSET_PHOTO,
+      PAF_CENSUS_DOC_TYPES.ASSET_VALUATION_DOC,
+    ],
+  },
+  {
+    group: 'Agency Survey',
+    items: [
+      PAF_CENSUS_DOC_TYPES.AGENCY_SURVEY_DATA,
     ],
   },
   {

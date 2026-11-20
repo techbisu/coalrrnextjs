@@ -63,6 +63,21 @@ export class ProposalMilestoneProgressionService {
 
     // 1. Coal Bearing Areas (CBA) Act 1957 Machine
     if (flowCode.includes('CBA') || flowCode === 'LAND_SCHEDULE_CBA') {
+      // Board Escalation Resolution -> Area Vetting
+      if (code === 'BOARD_SANCTION' || code === 'BOARD_RESOLUTION') {
+        if (
+          currentState === LA_CBA_STATES.BOARD_ESCALATION ||
+          currentState === 'BoardEscalation' ||
+          currentState === 'BOARD_ESCALATION'
+        ) {
+          return {
+            fromStates: [LA_CBA_STATES.BOARD_ESCALATION],
+            action: 'RESOLVE',
+            toState: LA_CBA_STATES.AREA_VETTING,
+          }
+        }
+      }
+
       // CMD Sanction Completed -> AdministrativeApproval
       if (
         code === 'CMD_SANCTION' ||
@@ -207,6 +222,21 @@ export class ProposalMilestoneProgressionService {
 
     // 2. Direct Purchase (DP) Machine
     if (flowCode.includes('DP') || flowCode === 'LAND_SCHEDULE_DP') {
+      // Board Escalation Resolution -> Area Vetting
+      if (code === 'BOARD_SANCTION' || code === 'BOARD_RESOLUTION') {
+        if (
+          currentState === LA_DP_STATES.BOARD_ESCALATION ||
+          currentState === 'BoardEscalation' ||
+          currentState === 'BOARD_ESCALATION'
+        ) {
+          return {
+            fromStates: [LA_DP_STATES.BOARD_ESCALATION],
+            action: 'RESOLVE',
+            toState: LA_DP_STATES.AREA_VETTING,
+          }
+        }
+      }
+
       if (
         code === 'CMD_SANCTION' ||
         code === 'CMD_SANCTION_COMPLETED' ||
@@ -254,6 +284,21 @@ export class ProposalMilestoneProgressionService {
 
     // 3. RFCTLARR Machine
     if (flowCode.includes('RFCTLARR') || flowCode === 'LAND_SCHEDULE_RFCTLARR') {
+      // Board Escalation Resolution -> Area Vetting
+      if (code === 'BOARD_SANCTION' || code === 'BOARD_RESOLUTION') {
+        if (
+          currentState === LA_RFCTLARR_STATES.BOARD_ESCALATION ||
+          currentState === 'BoardEscalation' ||
+          currentState === 'BOARD_ESCALATION'
+        ) {
+          return {
+            fromStates: [LA_RFCTLARR_STATES.BOARD_ESCALATION],
+            action: 'RESOLVE',
+            toState: LA_RFCTLARR_STATES.AREA_VETTING,
+          }
+        }
+      }
+
       if (
         code === 'CMD_SANCTION' ||
         code === 'CMD_SANCTION_COMPLETED' ||

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { getPafFamilyUseCase, savePafDraftUseCase, removePafFamilyUseCase } from '@/infrastructure/di/Container'
 import { PAF_PERMISSIONS } from '@/core/config/paf.config'
-import { PafCodeSchema } from '@/shared/schemas/paf-code.schema'
+import { resolvePafParam } from '@/modules/paf/services/PafIdParamResolver'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -10,15 +10,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (!auth.success) return auth.response
 
     const rawId = (await params).id
-    const parsed = PafCodeSchema.safeParse(rawId)
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'validation.paf_code_checksum' },
-        { status: 400 }
-      )
+    const resolved = await resolvePafParam(rawId)
+    if (resolved.isFailure) {
+      return NextResponse.json({ error: resolved.error }, { status: 400 })
     }
 
-    const pafId = parsed.data
+    const pafId = resolved.value
     const result = await getPafFamilyUseCase.execute({ paf_id: pafId })
     if (result.isFailure) {
       if (result.error === 'paf.not_found') return NextResponse.json({ error: 'Not Found' }, { status: 404 })
@@ -42,15 +39,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!auth.success) return auth.response
 
     const rawId = (await params).id
-    const parsed = PafCodeSchema.safeParse(rawId)
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'validation.paf_code_checksum' },
-        { status: 400 }
-      )
+    const resolved = await resolvePafParam(rawId)
+    if (resolved.isFailure) {
+      return NextResponse.json({ error: resolved.error }, { status: 400 })
     }
 
-    const pafId = parsed.data
+    const pafId = resolved.value
     const body = await req.json()
     const result = await savePafDraftUseCase.execute({
       ...body,
@@ -73,15 +67,12 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     if (!auth.success) return auth.response
 
     const rawId = (await params).id
-    const parsed = PafCodeSchema.safeParse(rawId)
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'validation.paf_code_checksum' },
-        { status: 400 }
-      )
+    const resolved = await resolvePafParam(rawId)
+    if (resolved.isFailure) {
+      return NextResponse.json({ error: resolved.error }, { status: 400 })
     }
 
-    const pafId = parsed.data
+    const pafId = resolved.value
     const body = await req.json().catch(() => ({}))
     const result = await removePafFamilyUseCase.execute({
       paf_id: pafId,

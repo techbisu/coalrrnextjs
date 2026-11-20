@@ -62,8 +62,32 @@ describe('GetProposalsUseCase', () => {
     expect(dto.proposal_no).toBe('PROP/2024/ECL/001')
     expect(dto.proposal_code).toBe('PROP/2024/ECL/001')
     expect(dto.schedule_code).toBe('PROP/2024/ECL/001')
+    expect(dto.proposal_title).toBe('Coal extraction expansion')
     expect(dto.projectName).toBe('Bankola Colliery Expansion')
     expect(dto.state).toBe('Sanctioned')
+  })
+
+  it('should fallback proposal_title to Project Land Acquisition Proposal when purpose_justification is empty or code-like', async () => {
+    mockProposalRepo.getAllProposals.mockResolvedValue([
+      {
+        proposal_id: '550e8400-e29b-41d4-a716-446655440001',
+        proposal_no: 'PROP/2024/ECL/002',
+        proj_cd: 'PRJ-002',
+        project: {
+          projNm: 'Salanpur Colliery',
+        },
+        acq_mode_id: 1,
+        overall_status: 'Drafting',
+        purpose_justification: 'PROP/2024/ECL/002',
+        plot_schedule: [],
+      },
+    ])
+
+    const result = await useCase.execute()
+    expect(result.isSuccess).toBe(true)
+    const list = result.value!
+    expect(list[0].proposal_title).toBe('Salanpur Colliery Land Acquisition Proposal')
+    expect(list[0].description).toBe('')
   })
 
   it('should handle repository errors gracefully', async () => {

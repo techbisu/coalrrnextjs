@@ -96,8 +96,8 @@ The system defines 20 canonical statutory roles configured in `prisma/seed/role.
 | `gm.planning@coalrr.gov.in`| `gm_planning` | `HQ` | Company-wide |
 | `gm.finance@coalrr.gov.in`| `gm_finance` | `HQ` | Company-wide |
 | `gm.safety@coalrr.gov.in`| `gm_safety` | `HQ` | Company-wide |
-| `cmd@coalrr.gov.in` | `director` | `HQ` | Company-wide |
 | `admin@coalrr.gov.in` | `super_admin` | `HQ` | Company-wide |
+| *(CMD / Board / Directors)* | *(Offline Apex)* | *N/A* | *Offline statutory authority — zero interactive login accounts (sanctions recorded via Milestones)* |
 
 ---
 

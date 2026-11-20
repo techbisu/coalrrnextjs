@@ -14,6 +14,7 @@ import { ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { useRole, usePermission } from '@/core/authorization/hooks'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+import { resolveProposalTitle, resolveProposalSubtitle } from '@/shared/utils/proposal.utils'
 import { MODE_META, ScheduleDetail } from '../../types'
 
 export const STATUTORY_VESTING_STATES: ReadonlySet<string> = new Set<string>([
@@ -56,14 +57,30 @@ export function ProposalHeaderBar({ schedule }: ProposalHeaderBarProps) {
     })
   }
 
+  const title = resolveProposalTitle(
+    schedule.proposal_title,
+    schedule.projectName,
+    schedule.schedule_code
+  )
+  const subtitle = resolveProposalSubtitle({
+    title,
+    description: schedule.description,
+    proposalNo: schedule.schedule_code,
+    projectName: schedule.projectName,
+    areaOffice: schedule.area_office,
+    mineCd: schedule.mine_cd,
+    totalAreaAcres: schedule.total_area_acres,
+    plotsCount: schedule.items?.length,
+  })
+
   return (
     <>
       <GenericWorkflowHeroHeader
         entityType={ACQ_LAND_SCHEDULE}
         entityId={schedule.id}
         entityCode={schedule.schedule_code}
-        title={schedule.proposal_title}
-        subtitle={schedule.description}
+        title={title}
+        subtitle={subtitle}
         initialState={currentState}
         breadcrumbs={[
           { label: t('detail.crumb_acquisition', 'Land Acquisition'), href: '/proposals' },

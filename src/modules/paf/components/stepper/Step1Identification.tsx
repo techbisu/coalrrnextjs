@@ -22,8 +22,7 @@ import { PAF_CATEGORIES, PAF_SC_ST_OBC_CATEGORIES, PAF_DRAFT_AUTOSAVE_DEBOUNCE_M
 import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 import { usePafDraft } from '@/modules/paf/hooks/usePafDraft'
 import { usePanCheck } from '@/modules/paf/hooks/usePanCheck'
-import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
-import { GlobalFileUploader } from '@/shared/components/coalrr'
+import { FileUploader } from '@/modules/file-management/components/FileUploader'
 import { debounce } from '@/shared/utils/debounce'
 import { toast } from 'sonner'
 
@@ -358,19 +357,27 @@ export function Step1Identification({
               render={({ field }) => (
                 <FormItem className="col-span-1 md:col-span-2">
                   <FormLabel>{t('fields.pan_card_document', { defaultMessage: 'Attach PAN Card Scan / Photo' })}</FormLabel>
-                  <GlobalFileUploader
-                    checklist_item_key="paf_pan_card"
-                    mode="single"
-                    label={t('step1.upload_pan_card', { defaultMessage: 'Attach PAN Card (PDF/Image)' })}
+                  <FileUploader
+                    module="paf"
                     entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
                     entity_id={pafId || 'draft-pan'}
-                    module="paf"
                     tag={PAF_CENSUS_DOC_TYPES.PAN_CARD}
-                    onChange={(doc) => {
-                      const d = Array.isArray(doc) ? doc[0] : doc;
-                      form.setValue('pan_card_file_id', d?.id || '');
+                    tags={[PAF_CENSUS_DOC_TYPES.PAN_CARD]}
+                    fileId={field.value || undefined}
+                    accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
+                    multiple={false}
+                    maxFiles={1}
+                    maxSizeMb={10}
+                    compact
+                    label={t('step1.upload_pan_card', { defaultMessage: 'Attach PAN Card (PDF/Image)' })}
+                    onUploadComplete={(fileIds) => {
+                      if (fileIds && fileIds.length > 0) {
+                        form.setValue('pan_card_file_id', fileIds[0], { shouldValidate: true, shouldDirty: true })
+                      }
                     }}
-                    disabled={!!pafId && !!form.watch('pan_card_file_id')}
+                    onRemove={() => {
+                      form.setValue('pan_card_file_id', '', { shouldValidate: true, shouldDirty: true })
+                    }}
                   />
                   <span className="text-[11px] text-muted-foreground">
                     {t('step1.pan_document_hint', { defaultMessage: 'Required for verification officer authentication.' })}
@@ -474,19 +481,27 @@ export function Step1Identification({
                   <FormItem>
                     <FormLabel>{t('fields.caste_cert_document', { defaultMessage: 'Attach Caste Certificate (SC/ST/OBC)' })}</FormLabel>
                     <FormControl>
-                      <GlobalFileUploader
-                        checklist_item_key="paf_caste_cert"
-                        mode="single"
-                        label={t('step1.upload_caste_cert', { defaultMessage: 'Attach Caste Certificate' })}
+                      <FileUploader
+                        module="paf"
                         entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
                         entity_id={pafId || 'draft-caste'}
-                        module="paf"
                         tag={PAF_CENSUS_DOC_TYPES.CASTE_CERTIFICATE}
-                        onChange={(doc) => {
-                          const d = Array.isArray(doc) ? doc[0] : doc;
-                          form.setValue('caste_cert_file_id', d?.id || '');
+                        tags={[PAF_CENSUS_DOC_TYPES.CASTE_CERTIFICATE]}
+                        fileId={field.value || undefined}
+                        accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
+                        multiple={false}
+                        maxFiles={1}
+                        maxSizeMb={10}
+                        compact
+                        label={t('step1.upload_caste_cert', { defaultMessage: 'Attach Caste Certificate' })}
+                        onUploadComplete={(fileIds) => {
+                          if (fileIds && fileIds.length > 0) {
+                            form.setValue('caste_cert_file_id', fileIds[0], { shouldValidate: true, shouldDirty: true })
+                          }
                         }}
-                        disabled={!!pafId && !!form.watch('caste_cert_file_id')}
+                        onRemove={() => {
+                          form.setValue('caste_cert_file_id', '', { shouldValidate: true, shouldDirty: true })
+                        }}
                       />
                     </FormControl>
                     <span className="text-[11px] text-muted-foreground block">
@@ -552,19 +567,27 @@ export function Step1Identification({
                     name="bpl_cert_file_id"
                     render={({ field }) => (
                       <FormItem className="pt-1">
-                        <GlobalFileUploader
-                          checklist_item_key="paf_bpl_cert"
-                          mode="single"
-                          label={t('step1.upload_bpl_cert', { defaultMessage: 'Attach BPL Certificate' })}
+                        <FileUploader
+                          module="paf"
                           entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
                           entity_id={pafId || 'draft-bpl'}
-                          module="paf"
                           tag={PAF_CENSUS_DOC_TYPES.BPL_CERTIFICATE}
-                          onChange={(doc) => {
-                            const d = Array.isArray(doc) ? doc[0] : doc;
-                            form.setValue('bpl_cert_file_id', d?.id || '');
+                          tags={[PAF_CENSUS_DOC_TYPES.BPL_CERTIFICATE]}
+                          fileId={field.value || undefined}
+                          accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
+                          multiple={false}
+                          maxFiles={1}
+                          maxSizeMb={10}
+                          compact
+                          label={t('step1.upload_bpl_cert', { defaultMessage: 'Attach BPL Certificate' })}
+                          onUploadComplete={(fileIds) => {
+                            if (fileIds && fileIds.length > 0) {
+                              form.setValue('bpl_cert_file_id', fileIds[0], { shouldValidate: true, shouldDirty: true })
+                            }
                           }}
-                          disabled={!!pafId && !!form.watch('bpl_cert_file_id')}
+                          onRemove={() => {
+                            form.setValue('bpl_cert_file_id', '', { shouldValidate: true, shouldDirty: true })
+                          }}
                         />
                       </FormItem>
                     )}
@@ -614,19 +637,27 @@ export function Step1Identification({
                     name="disability_cert_file_id"
                     render={({ field }) => (
                       <FormItem className="pt-1">
-                        <GlobalFileUploader
-                          checklist_item_key="paf_disability_cert"
-                          mode="single"
-                          label={t('step1.upload_disability_cert', { defaultMessage: 'Attach Disability Certificate' })}
+                        <FileUploader
+                          module="paf"
                           entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
                           entity_id={pafId || 'draft-disability'}
-                          module="paf"
                           tag={PAF_CENSUS_DOC_TYPES.DISABILITY_CERTIFICATE}
-                          onChange={(doc) => {
-                            const d = Array.isArray(doc) ? doc[0] : doc;
-                            form.setValue('disability_cert_file_id', d?.id || '');
+                          tags={[PAF_CENSUS_DOC_TYPES.DISABILITY_CERTIFICATE]}
+                          fileId={field.value || undefined}
+                          accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
+                          multiple={false}
+                          maxFiles={1}
+                          maxSizeMb={10}
+                          compact
+                          label={t('step1.upload_disability_cert', { defaultMessage: 'Attach Disability Certificate' })}
+                          onUploadComplete={(fileIds) => {
+                            if (fileIds && fileIds.length > 0) {
+                              form.setValue('disability_cert_file_id', fileIds[0], { shouldValidate: true, shouldDirty: true })
+                            }
                           }}
-                          disabled={!!pafId && !!form.watch('disability_cert_file_id')}
+                          onRemove={() => {
+                            form.setValue('disability_cert_file_id', '', { shouldValidate: true, shouldDirty: true })
+                          }}
                         />
                       </FormItem>
                     )}
@@ -733,22 +764,33 @@ export function Step1Identification({
                     <FormLabel>{t('fields.passbook_upload', { defaultMessage: 'Passbook / Cheque Scan' })}</FormLabel>
                     <FormControl>
                       <div className="pt-0.5">
-                        <GlobalFileUploader
-                          checklist_item_key="paf_passbook"
-                          mode="single"
-                          label={t('step1.upload_passbook', { defaultMessage: 'Attach Passbook / Cancelled Cheque' })}
+                        <FileUploader
+                          module="paf"
                           entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
                           entity_id={pafId || 'draft-passbook'}
-                          module="paf"
                           tag={PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK}
-                          onChange={(doc) => {
-                            const d = Array.isArray(doc) ? doc[0] : doc;
-                            form.setValue('passbook_file_id', d?.id || '');
+                          tags={[PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK]}
+                          fileId={field.value || undefined}
+                          accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
+                          multiple={false}
+                          maxFiles={1}
+                          maxSizeMb={10}
+                          compact
+                          label={t('step1.upload_passbook', { defaultMessage: 'Attach Passbook / Cancelled Cheque' })}
+                          onUploadComplete={(fileIds) => {
+                            if (fileIds && fileIds.length > 0) {
+                              form.setValue('passbook_file_id', fileIds[0], { shouldValidate: true, shouldDirty: true })
+                            }
                           }}
-                          disabled={!!pafId && !!form.watch('passbook_file_id')}
+                          onRemove={() => {
+                            form.setValue('passbook_file_id', '', { shouldValidate: true, shouldDirty: true })
+                          }}
                         />
                       </div>
                     </FormControl>
+                    <span className="text-[11px] text-muted-foreground">
+                      {t('step1.passbook_document_hint', { defaultMessage: 'Copy of passbook front page or cancelled cheque for DBT account validation.' })}
+                    </span>
                     <FormMessage className="min-h-[1.25rem]" />
                   </FormItem>
                 )}

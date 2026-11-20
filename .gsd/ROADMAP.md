@@ -147,6 +147,29 @@ updated: 2026-10-28T16:10:00+05:30
 
 ---
 
+### Phase 10: Employment Dossier Generation & Form-V / Form-VI Document Engine Hydration
+**Status:** ✅ Complete
+**Objective:** Form-V/VI document generation, nomination validation, anti-fraud declarations, and dual-auth download endpoints.
+
+**Plans:**
+- [x] Plan 10.01: Form-V and Form-VI Document Engine Hydration & Download API (Wave 1)
+- [x] Plan 10.02: Form-VI Relationship Self-Declaration & ECL Witness Certification (Wave 1)
+- [x] Plan 10.03: Anti-Fraud Undertaking & Candidate Nomination Package (Wave 2)
+- [x] Plan 10.04: Cross-Module Verification & Verification Suite (Wave 3)
+
+---
+
+### Phase 11: PAF Census: 12-Column Responsive Workspace Grid, Standalone Member/Asset Modals & Route Lookup Resilience
+**Status:** ✅ Complete
+**Objective:** Deliver modernized PAF family detail view matching the Land Acquisition Proposal 12-column responsive layout (8-column tabs + 4-column action sidebar), standalone lightweight modal dialogs for member and asset management, robust 16-digit numeric PAF ID route lookup resilience, and DPDP-compliant Aadhaar suppression.
+
+**Plans:**
+- [x] Plan 11.01: PAF Family Detail View Modernization (Wave 1)
+- [x] Plan 11.02: PAF Family Detail View Logic Extraction (Wave 1)
+- [x] Plan 11.03: Modernized 12-Column Tabbed PAF Workspace, Standalone Member/Asset Modals & Route Lookup Resilience (Wave 2)
+
+---
+
 ## Progress Summary
 
 | Phase | Status | Plans | Complete |
@@ -161,3 +184,4 @@ updated: 2026-10-28T16:10:00+05:30
 | 8 | ✅ | 5/5 | 100% |
 | 9 | ✅ | 8/8 | 100% |
 | 10 | ✅ | 4/4 | 100% |
+| 11 | ✅ | 3/3 | 100% |

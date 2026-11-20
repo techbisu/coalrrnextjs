@@ -28,6 +28,7 @@ describe('IntakePAFUseCase & PAF_CENSUS_SCHEMA', () => {
     step5: {
       consent_declaration: true,
     },
+    census_state: 'SUBMITTED' as const,
   }
 
   it('PAF_CENSUS_SCHEMA is exported and validates valid intake payload', () => {

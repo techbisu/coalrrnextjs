@@ -2,10 +2,15 @@ import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
 import QRCode from 'qrcode'
 import { pafCardConfig } from '@/core/config/paf-card.config'
 import type { FormattedPafCardData } from './PafCardFormatter'
+import { ChromiumPdfAdapter } from './ChromiumPdfAdapter'
+import { WkhtmltopdfAdapter } from './WkhtmltopdfAdapter'
+
+// Embedded ECL emblem for 100% offline self-contained HTML rendering
+const ECL_EMBLEM_BASE64 =
+  'data:image/png;base64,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'
 
 /**
  * Sanitizes input strings to ensure full compatibility with pdf-lib standard Helvetica (WinAnsi).
- * Replaces non-WinAnsi typographical characters (smart quotes, dashes, scissors, etc.) with safe ASCII equivalents.
  */
 function sanitizeForWinAnsi(text: string | null | undefined): string {
   if (!text) return ''
@@ -21,37 +26,628 @@ function sanitizeForWinAnsi(text: string | null | undefined): string {
 }
 
 /**
- * Wraps text into multiple lines given a max character length per line.
+ * Generates an official, self-contained HTML A4 document for wkhtmltopdf conversion.
+ * Features:
+ * - High-resolution fonts and full UTF-8 Unicode support (Hindi, Bengali, English).
+ * - Exact ISO CR-80 physical dimensions (85.6mm x 53.98mm).
+ * - Increased font size and optimal spacing to eliminate awkward empty space.
+ * - Official statutory attestation block and verification QR code.
  */
-function wrapText(text: string, maxCharsPerLine: number): string[] {
-  const words = text.split(/\s+/)
-  const lines: string[] = []
-  let currentLine = ''
+export async function generatePafCardDocketHtml(cardData: FormattedPafCardData): Promise<string> {
+  let qrDataUrl = ''
+  try {
+    qrDataUrl = await QRCode.toDataURL(cardData.qrCodeValue || cardData.pafId, {
+      width: 180,
+      margin: 1,
+      color: { dark: '#000000', light: '#FFFFFF' },
+    })
+  } catch {
+    qrDataUrl = ''
+  }
 
-  for (const word of words) {
-    if (!currentLine) {
-      currentLine = word
-    } else if ((currentLine + ' ' + word).length <= maxCharsPerLine) {
-      currentLine += ' ' + word
-    } else {
-      lines.push(currentLine)
-      currentLine = word
+  const issueDate = cardData.issueDate || '19 Nov, 2026'
+  const category = cardData.category || 'HOMESTEAD_LOSER'
+  const projectCode = cardData.projectCode || 'ECL-SP-01'
+  const villageName = cardData.villageName || 'Sitarampur'
+  const collieryName = cardData.collieryName || 'Central Colliery'
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <title>ECL PAF Identity Card Docket - ${cardData.pafId}</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 5mm 6mm;
     }
-  }
-  if (currentLine) {
-    lines.push(currentLine)
-  }
-  return lines
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Nirmala UI", Arial, sans-serif;
+      color: #0f172a;
+      background: #ffffff;
+      font-size: 11px;
+    }
+    .docket-container {
+      width: 100%;
+      border: 1.5px solid #0a2572;
+      padding: 4mm 5mm;
+    }
+    .header-table {
+      width: 100%;
+      border-collapse: collapse;
+      border-bottom: 2px solid #0a2572;
+      padding-bottom: 2.5mm;
+      margin-bottom: 2mm;
+    }
+    .company-title {
+      font-size: 13pt;
+      font-weight: 900;
+      color: #0a2572;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+    .company-sub {
+      font-size: 8pt;
+      color: #475569;
+      font-weight: 600;
+    }
+    .company-langs {
+      font-size: 8pt;
+      color: #475569;
+      margin-top: 0.8mm;
+    }
+    .badge-docket {
+      background: #0a2572;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 8pt;
+      padding: 1.2mm 2.8mm;
+      border-radius: 1mm;
+      text-align: right;
+      display: inline-block;
+    }
+    .date-stamp {
+      font-size: 8pt;
+      font-weight: 700;
+      color: #475569;
+      margin-top: 1mm;
+      text-align: right;
+    }
+    .docket-main-title {
+      text-align: center;
+      margin: 2mm 0 1.5mm 0;
+    }
+    .docket-main-title h1 {
+      font-size: 10.5pt;
+      font-weight: 900;
+      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .docket-main-title p {
+      font-size: 7.2pt;
+      color: #475569;
+      margin-top: 0.3mm;
+    }
+    .cutting-notice {
+      text-align: center;
+      font-size: 7.2pt;
+      font-weight: bold;
+      color: #64748b;
+      margin: 1.5mm 0;
+      letter-spacing: 0.4px;
+    }
+
+    /* Dashed Cutting Boundary: Exactly 184mm wide, holds 176mm table with 4mm safe padding on each side */
+    .cards-boundary-box {
+      border: 1.5px dashed #64748b;
+      background: #f8fafc;
+      padding: 3mm 0;
+      border-radius: 3mm;
+      margin: 0 auto;
+      width: 184mm;
+      text-align: center;
+    }
+    .cards-pair-table {
+      width: 176mm;
+      margin: 0 auto;
+      border-collapse: separate;
+      border-spacing: 4.8mm 0;
+    }
+
+    /* Fixed CR-80 Dimensions: Exactly 85.6mm x 53.98mm with 3.18mm rounded corners */
+    .cr80-card-box {
+      width: 85.6mm;
+      height: 53.98mm;
+      border: 1px solid #cbd5e1;
+      border-radius: 3.18mm;
+      background: #ffffff;
+      overflow: hidden;
+      margin: 0 auto;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      position: relative;
+      box-sizing: border-box;
+    }
+    .cr80-card-table {
+      width: 100%;
+      height: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    /* Card Top Header: Gradient matching PafDigitalCard.tsx */
+    .card-header-table {
+      width: 100%;
+      background: linear-gradient(135deg, #0a2572 0%, #1e40af 100%);
+      color: #ffffff;
+      border-collapse: collapse;
+      padding: 1.2mm 2.2mm;
+    }
+
+    /* Passport Photo Box */
+    .photo-box {
+      width: 18mm;
+      height: 22mm;
+      border: 1px solid #cbd5e1;
+      border-radius: 1mm;
+      background: #f1f5f9;
+      text-align: center;
+      vertical-align: middle;
+      overflow: hidden;
+    }
+    .photo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Personal Info Cells Matching PafDigitalCard.tsx */
+    .info-cell {
+      vertical-align: middle;
+      padding: 0 2mm;
+      line-height: 1.25;
+    }
+    .holder-name {
+      font-size: 8.5pt;
+      font-weight: 900;
+      color: #0f172a;
+      text-transform: uppercase;
+      border-bottom: 0.5px solid #e2e8f0;
+      padding-bottom: 0.2mm;
+      margin-bottom: 0.4mm;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .info-line-bold {
+      font-size: 6.8pt;
+      font-weight: 700;
+      color: #1e293b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .info-line-sub {
+      font-size: 6.4pt;
+      color: #475569;
+      font-weight: 500;
+    }
+    .info-address {
+      font-size: 6pt;
+      color: #334155;
+      line-height: 1.2;
+      margin-top: 0.3mm;
+      font-weight: 500;
+    }
+
+    /* Scannable QR Box */
+    .qr-box {
+      width: 16.5mm;
+      height: 16.5mm;
+      border: 1px solid #e2e8f0;
+      border-radius: 1mm;
+      background: #ffffff;
+      text-align: center;
+      vertical-align: middle;
+      padding: 0.3mm;
+    }
+
+    /* Security Identifier Footer Bar */
+    .card-footer-table {
+      width: 100%;
+      border-top: 1px solid #e2e8f0;
+      background: #ffffff;
+      border-collapse: collapse;
+      padding: 1mm 2.2mm;
+    }
+    .sec-id {
+      font-family: Georgia, serif;
+      font-size: 9.5pt;
+      font-weight: 900;
+      letter-spacing: 1.2px;
+      color: #0f172a;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Back Card Styles Matching PafDigitalCard.tsx */
+    .back-authority {
+      font-size: 7pt;
+      font-weight: 900;
+      color: #0a2572;
+      line-height: 1.15;
+    }
+    .instructions-box {
+      border-left: 2px solid #2563eb;
+      padding-left: 1.5mm;
+      margin: 0.8mm 0;
+    }
+    .instr-title {
+      font-size: 6.5pt;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .instr-hi {
+      font-size: 5.8pt;
+      color: #1e293b;
+      line-height: 1.2;
+    }
+    .instr-en {
+      font-size: 5.4pt;
+      color: #334155;
+      line-height: 1.2;
+    }
+    .usage-pill {
+      background: #fef3c7;
+      border: 0.5px solid #fde68a;
+      padding: 0.8mm 1mm;
+      border-radius: 0.6mm;
+      font-size: 5.8pt;
+      font-weight: 700;
+      color: #78350f;
+      text-align: center;
+      margin: 0.8mm 0;
+    }
+    .back-footer-note {
+      font-size: 5pt;
+      color: #64748b;
+      text-align: center;
+      margin-top: 0.6mm;
+      border-top: 0.5px solid #e2e8f0;
+      padding-top: 0.5mm;
+    }
+
+    /* Audit Dossier Table */
+    .audit-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 3.5mm;
+      font-size: 7.5pt;
+    }
+    .audit-table th, .audit-table td {
+      border: 1px solid #cbd5e1;
+      padding: 1.5mm 2.2mm;
+      text-align: left;
+    }
+    .audit-table th {
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 700;
+      width: 25%;
+    }
+    .audit-table td {
+      color: #0f172a;
+      font-weight: 600;
+    }
+
+    /* Signature Block */
+    .sig-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 3.5mm;
+      padding-top: 2.5mm;
+      border-top: 1px dashed #94a3b8;
+    }
+    .sig-cell {
+      width: 33.33%;
+      text-align: center;
+      padding: 0 3mm;
+    }
+    .sig-line {
+      border-top: 1px solid #64748b;
+      margin-top: 8mm;
+      padding-top: 1mm;
+      font-size: 7pt;
+      font-weight: 700;
+      color: #334155;
+    }
+    .sig-sub {
+      font-size: 6pt;
+      color: #64748b;
+    }
+    .docket-footer-note {
+      text-align: center;
+      font-size: 6.2pt;
+      color: #64748b;
+      margin-top: 2.5mm;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 1.2mm;
+    }
+  </style>
+</head>
+<body>
+  <div class="docket-container">
+    <table class="header-table">
+      <tr>
+        <td style="width: 15mm; vertical-align: middle;">
+          <img src="${ECL_EMBLEM_BASE64}" style="width: 13mm; height: 15mm; display: block;" alt="ECL Emblem" />
+        </td>
+        <td style="vertical-align: middle; padding-left: 2mm;">
+          <div class="company-title">EASTERN COALFIELDS LIMITED</div>
+          <div class="company-sub">(A Govt. of India Undertaking &amp; A Subsidiary of Coal India Ltd.)</div>
+          <div class="company-langs">ইস্টার্ন কোলফিল্ডস লিমিটেড • ईस्टर्न कोलफील्ड्स लिमिटेड</div>
+        </td>
+        <td style="vertical-align: top; text-align: right; width: 65mm;">
+          <div class="badge-docket">STATUTORY IDENTITY DOCKET</div>
+          <div class="date-stamp">DATE: ${issueDate}</div>
+        </td>
+      </tr>
+    </table>
+
+    <div class="docket-main-title">
+      <h1>PROJECT AFFECTED FAMILY (PAF) IDENTITY CARD DOCKET</h1>
+      <p>Official Statutory Identification &amp; Rehabilitation Record — Eastern Coalfields Limited</p>
+    </div>
+
+    <div class="cutting-notice">
+      ✂ PAPER CUTTING &amp; LAMINATION BOUNDARY — CUT CAREFULLY ALONG DASHED LINES
+    </div>
+
+    <!-- Dual CR-80 Card Cutting Box (184mm wide, safe 4mm padding on sides, 0% overlap) -->
+    <div class="cards-boundary-box">
+      <table class="cards-pair-table">
+        <tr>
+          <!-- FRONT SIDE CR-80 (85.6mm x 53.98mm) -->
+          <td style="width: 85.6mm; vertical-align: top; padding: 0;">
+            <div class="cr80-card-box">
+              <table class="cr80-card-table">
+                <tr style="height: 10.5mm;">
+                  <td style="padding: 0; vertical-align: top;">
+                    <table class="card-header-table">
+                      <tr>
+                        <td style="width: 6.5mm; vertical-align: middle;">
+                          <img src="${ECL_EMBLEM_BASE64}" style="width: 5.5mm; height: 6.5mm; display: block; filter: brightness(0) invert(1);" alt="ECL" />
+                        </td>
+                        <td style="vertical-align: middle; line-height: 1.15; padding-left: 1.5mm;">
+                          <div style="font-size: 7.2pt; font-weight: 900; color: #fff;">EASTERN COALFIELDS LIMITED</div>
+                          <div style="font-size: 4.5pt; color: #dbeafe;">(A Subsidiary of Coal India Limited)</div>
+                          <div style="font-size: 4.5pt; color: #bfdbfe; margin-top: 0.2mm;">ইস্টার্ন কোলফিল্ডস লিমিটেড • ईस्टर्न कोलफील्ड्स लिमिटेड</div>
+                        </td>
+                        <td style="text-align: right; vertical-align: middle; font-size: 7.5pt; font-weight: 900; color: #fff; white-space: nowrap; padding-left: 1.5mm;">
+                          PAF CARD
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Front Body -->
+                <tr style="height: 35.5mm;">
+                  <td style="padding: 1.2mm 2.2mm; vertical-align: middle;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                      <tr>
+                        <!-- Photo -->
+                        <td style="width: 18mm; vertical-align: middle;">
+                          <div class="photo-box">
+                            ${
+                              cardData.photoUrl
+                                ? `<img src="${cardData.photoUrl}" alt="${cardData.holderName}" />`
+                                : `<div style="padding-top:7mm; font-size:5.5pt; font-weight:bold; color:#94a3b8; text-align:center;">PHOTO</div>`
+                            }
+                          </div>
+                        </td>
+                        <!-- Holder Info -->
+                        <td class="info-cell">
+                          <div class="holder-name">${cardData.holderName}</div>
+                          <div class="info-line-bold">${cardData.careOf}</div>
+                          <div class="info-line-bold">${cardData.dobFormatted} • ${cardData.gender}</div>
+                          <div class="info-line-sub">Category: <strong>${category}</strong> • ${villageName}</div>
+                          <div class="info-address">${cardData.fullAddress}</div>
+                        </td>
+                        <!-- QR Code -->
+                        <td style="width: 17mm; vertical-align: middle; text-align: right;">
+                          <div class="qr-box">
+                            ${
+                              qrDataUrl
+                                ? `<img src="${qrDataUrl}" style="width: 15.8mm; height: 15.8mm; display: block;" alt="QR" />`
+                                : ''
+                            }
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Front Footer -->
+                <tr style="height: 7.98mm;">
+                  <td style="padding: 0; vertical-align: bottom;">
+                    <table class="card-footer-table">
+                      <tr>
+                        <td style="font-size: 5pt; font-family: monospace; font-weight: bold; color: #64748b; width: 20%;">
+                          ISO CR-80 PVC
+                        </td>
+                        <td class="sec-id" style="width: 60%; text-align: center; white-space: nowrap;">
+                          ${cardData.securityIdentifier}
+                        </td>
+                        <td style="text-align: right; font-size: 5pt; font-family: monospace; font-weight: bold; color: #64748b; width: 20%;">
+                          ECL R&amp;R
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </td>
+
+          <!-- REVERSE SIDE CR-80 (85.6mm x 53.98mm) -->
+          <td style="width: 85.6mm; vertical-align: top; padding: 0;">
+            <div class="cr80-card-box">
+              <table class="cr80-card-table">
+                <tr style="height: 10.5mm;">
+                  <td style="padding: 0; vertical-align: top;">
+                    <table class="card-header-table">
+                      <tr>
+                        <td style="width: 6.5mm; vertical-align: middle;">
+                          <img src="${ECL_EMBLEM_BASE64}" style="width: 5.5mm; height: 6.5mm; display: block; filter: brightness(0) invert(1);" alt="ECL" />
+                        </td>
+                        <td style="vertical-align: middle; line-height: 1.15; padding-left: 1.5mm;">
+                          <div style="font-size: 7.2pt; font-weight: 900; color: #fff;">EASTERN COALFIELDS LIMITED</div>
+                          <div style="font-size: 4.5pt; color: #dbeafe;">(A Subsidiary of Coal India Limited)</div>
+                        </td>
+                        <td style="text-align: right; vertical-align: middle; font-size: 6.5pt; font-weight: 800; color: #dbeafe; white-space: nowrap;">
+                          STATUTORY RECORD
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Back Body -->
+                <tr style="height: 43.48mm;">
+                  <td style="padding: 1.2mm 2.2mm; vertical-align: top;">
+                    <div class="back-authority">कोल इंडिया लिमिटेड / ईस्टर्न कोलफील्ड्स लिमिटेड</div>
+                    <div class="back-authority" style="font-size: 6.8pt; color: #1e293b;">${cardData.issuingAuthority}</div>
+
+                    <div class="instructions-box">
+                      <div class="instr-title">निर्देश / Instructions:</div>
+                      <div class="instr-hi">${cardData.lossInstructionHi}</div>
+                      <div class="instr-en">${cardData.lossInstructionEn}</div>
+                      <div class="instr-hi" style="font-size: 5.5pt; color: #dc2626;">कार्ड खो जाने पर नियमानुसार अर्थदंड लगाया जाएगा / Penalty as per rule will be imposed for loss.</div>
+                    </div>
+
+                    <div class="usage-pill">
+                      ${cardData.usageNotice}
+                    </div>
+
+                    <div class="back-footer-note">
+                      ${cardData.consentStatement}<br/>
+                      <strong>${cardData.footerDisclaimer}</strong>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Dossier Audit Table -->
+    <table class="audit-table">
+      <tr>
+        <th>PAF REFERENCE ID</th>
+        <td>${cardData.pafId}</td>
+        <th>PROJECT / COLLIERY</th>
+        <td>${projectCode} / ${collieryName}</td>
+      </tr>
+      <tr>
+        <th>CARD SERIAL NO</th>
+        <td>${cardData.cardNo}</td>
+        <th>VILLAGE &amp; MOUZA</th>
+        <td>${villageName}</td>
+      </tr>
+      <tr>
+        <th>CARD VERSION / TYPE</th>
+        <td>${cardData.cardType} (${cardData.cardStatus})</td>
+        <th>ISSUE &amp; AUDIT DATE</th>
+        <td>${issueDate}</td>
+      </tr>
+    </table>
+
+    <!-- Signature Block -->
+    <table class="sig-table">
+      <tr>
+        <td class="sig-cell">
+          <div class="sig-line">Dealing Assistant / Surveyor</div>
+          <div class="sig-sub">Field Survey Verified</div>
+        </td>
+        <td class="sig-cell">
+          <div class="sig-line">Area L&amp;RE Officer</div>
+          <div class="sig-sub">Scrutinized &amp; Recommended</div>
+        </td>
+        <td class="sig-cell">
+          <div class="sig-line">General Manager (L&amp;RE)</div>
+          <div class="sig-sub">Sanctioned &amp; Sealed</div>
+        </td>
+      </tr>
+    </table>
+
+    <div class="docket-footer-note">
+      Cryptographically Registered in COALRR Enterprise Ledger • Tamper-Evident QR Code decodable via CIL / ECL Authorized Field Scanner • Digital Personal Data Protection Act 2023 Compliant
+    </div>
+  </div>
+</body>
+</html>`
 }
 
 /**
  * Generates an official statutory ISO CR-80 PAF Card and A4 Docket PDF.
- * Uses exact physical millimeter geometry matching CIL R&R Policy 2012 / ISO CR-80 (85.6mm x 53.98mm).
+ * Uses Headless Chromium (Blink engine) when available for 100% pixel-perfect HTML rendering
+ * with native OpenType complex script shaping (Hindi, Bengali, etc.).
+ * Falls back to wkhtmltopdf or pdf-lib in environments without Chromium.
  *
  * @param cardData Formatted PAF Card data model
  * @returns Uint8Array containing binary PDF document
  */
 export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): Promise<Uint8Array> {
+  // 1. High-fidelity Headless Chromium (Google Chrome / Microsoft Edge)
+  if (typeof window === 'undefined' && ChromiumPdfAdapter.isAvailable()) {
+    try {
+      const html = await generatePafCardDocketHtml(cardData)
+      return await ChromiumPdfAdapter.convertHtmlToPdf(html, {
+        noHeaderFooter: true,
+      })
+    } catch (err) {
+      console.warn('[PafCardPdfGenerator] Chromium PDF rendering failed, falling back:', err)
+    }
+  }
+
+  // 2. Legacy wkhtmltopdf fallback if Chromium not available
+  if (typeof window === 'undefined' && WkhtmltopdfAdapter.isAvailable()) {
+    try {
+      const html = await generatePafCardDocketHtml(cardData)
+      return await WkhtmltopdfAdapter.convertHtmlToPdf(html, {
+        pageSize: 'A4',
+        orientation: 'Portrait',
+        marginTop: '6mm',
+        marginBottom: '6mm',
+        marginLeft: '6mm',
+        marginRight: '6mm',
+      })
+    } catch (err) {
+      console.warn('[PafCardPdfGenerator] wkhtmltopdf rendering failed, falling back to pdf-lib:', err)
+    }
+  }
+
+  // 3. Graceful fallback to pdf-lib vector generator
+  return await generatePdfLibFallback(cardData)
+}
+
+/**
+ * Low-level pdf-lib fallback generator.
+ */
+async function generatePdfLibFallback(cardData: FormattedPafCardData): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create()
 
   // Standard A4 dimensions in points: 210mm x 297mm -> 595.28 pt x 841.89 pt
@@ -64,27 +660,18 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
   // Color Palette
-  const primaryColor = rgb(10 / 255, 37 / 255, 114 / 255) // #0A2572 Eastern Coalfields Blue
-  const secondaryColor = rgb(30 / 255, 64 / 255, 175 / 255) // #1E40AF Accent Blue
+  const primaryColor = rgb(10 / 255, 37 / 255, 114 / 255)
   const slate900 = rgb(15 / 255, 23 / 255, 42 / 255)
-  const slate800 = rgb(30 / 255, 41 / 255, 59 / 255)
-  const slate700 = rgb(51 / 255, 65 / 255, 85 / 255)
   const slate600 = rgb(71 / 255, 85 / 255, 105 / 255)
   const slate500 = rgb(100 / 255, 116 / 255, 139 / 255)
   const slate400 = rgb(148 / 255, 163 / 255, 184 / 255)
-  const slate300 = rgb(203 / 255, 213 / 255, 225 / 255)
-  const slate200 = rgb(226 / 255, 232 / 255, 240 / 255)
-  const slate100 = rgb(241 / 255, 245 / 255, 249 / 255)
   const slate50 = rgb(248 / 255, 250 / 255, 252 / 255)
   const white = rgb(1, 1, 1)
 
   const leftMargin = 32
   const rightMargin = 32
-  const printableWidth = pageWidth - leftMargin - rightMargin
 
-  // ==========================================
-  // 1. DOCKET HEADER BAND
-  // ==========================================
+  // Docket Header Band
   page.drawText('MINISTRY OF COAL - GOVERNMENT OF INDIA', {
     x: leftMargin,
     y: 812,
@@ -107,14 +694,6 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     font: helvetica,
     size: 7.5,
     color: slate600,
-  })
-
-  page.drawText('Official Statutory Identification & Rehabilitation Record -- Eastern Coalfields Limited', {
-    x: leftMargin,
-    y: 772,
-    font: helvetica,
-    size: 7,
-    color: slate500,
   })
 
   // Right Header Badge
@@ -175,31 +754,17 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     color: primaryColor,
   })
 
-  // ==========================================
-  // 2. PAPER CUTTING & LAMINATION BOUNDARY
-  // ==========================================
-  const cuttingBanner = '-- PAPER CUTTING & LAMINATION BOUNDARY -- CUT CAREFULLY ALONG DASHED LINES --'
-  const cuttingBannerWidth = helveticaBold.widthOfTextAtSize(cuttingBanner, 7.5)
-  page.drawText(cuttingBanner, {
-    x: (pageWidth - cuttingBannerWidth) / 2,
-    y: 712,
-    font: helveticaBold,
-    size: 7.5,
-    color: slate500,
-  })
-
-  // ISO CR-80 Card dimensions: 85.6mm x 53.98mm = 242.64 pt x 153.02 pt
+  // Paper cutting container
   const cardW = 242.64
   const cardH = 153.02
-  const foldGap = 28 // 10mm fold space
-  const totalCardsWidth = cardW * 2 + foldGap // 513.28 pt
-  const containerW = totalCardsWidth + 16 // 529.28 pt
-  const containerH = 186 // 186 pt provides clean vertical clearance above cards
+  const foldGap = 28
+  const totalCardsWidth = cardW * 2 + foldGap
+  const containerW = totalCardsWidth + 16
+  const containerH = 186
 
-  const containerX = (pageWidth - containerW) / 2 // approx 33 pt
-  const containerY = 516 // bottom Y of cutting container
+  const containerX = (pageWidth - containerW) / 2
+  const containerY = 516
 
-  // Outer dashed container
   page.drawRectangle({
     x: containerX,
     y: containerY,
@@ -211,812 +776,202 @@ export async function generatePafCardDocketPdf(cardData: FormattedPafCardData): 
     borderDashArray: [4, 3],
   })
 
-  // Cut line indicator badge placed cleanly inside container at top left
-  page.drawRectangle({
-    x: containerX + 10,
-    y: containerY + containerH - 17,
-    width: 220,
-    height: 12,
-    color: white,
-    borderColor: slate400,
-    borderWidth: 0.5,
-    borderDashArray: [3, 2],
-  })
-  page.drawText('Cut Line (CR-80 Standard: 85.6mm x 53.98mm)', {
-    x: containerX + 16,
-    y: containerY + containerH - 13,
-    font: helvetica,
-    size: 6.8,
-    color: slate600,
-  })
+  const frontCardX = containerX + 8
+  const cardY = containerY + 8
+  const backCardX = frontCardX + cardW + foldGap
 
-  // Card Positions
-  const frontCardX = containerX + 8 // 41 pt
-  const cardY = containerY + 8 // 524 pt
-  const backCardX = frontCardX + cardW + foldGap // 311.64 pt
-  const centerFoldX = frontCardX + cardW + foldGap / 2 // 297.64 pt (Exact center of page)
-
-  // Labels placed ABOVE cards with generous breathing room (NO overlap on cards)
-  page.drawText('[ FRONT SIDE -- OBVERSE ]', {
-    x: frontCardX + 4,
-    y: cardY + cardH + 4,
-    font: helveticaBold,
-    size: 6.8,
-    color: primaryColor,
-  })
-
-  page.drawText('[ REVERSE SIDE -- STATUTORY RECORD ]', {
-    x: backCardX + 4,
-    y: cardY + cardH + 4,
-    font: helveticaBold,
-    size: 6.8,
-    color: slate800,
-  })
-
-  // Center vertical fold guide
-  page.drawLine({
-    start: { x: centerFoldX, y: cardY },
-    end: { x: centerFoldX, y: cardY + 62 },
-    thickness: 1,
-    color: slate400,
-    dashArray: [4, 3],
-  })
-  page.drawRectangle({
-    x: centerFoldX - 22,
-    y: cardY + 66,
-    width: 44,
-    height: 14,
-    color: slate100,
-    borderColor: slate300,
-    borderWidth: 0.5,
-  })
-  page.drawText('-- FOLD --', {
-    x: centerFoldX - 14,
-    y: cardY + 70.5,
-    font: helveticaBold,
-    size: 6.5,
-    color: slate600,
-  })
-  page.drawLine({
-    start: { x: centerFoldX, y: cardY + 84 },
-    end: { x: centerFoldX, y: cardY + cardH },
-    thickness: 1,
-    color: slate400,
-    dashArray: [4, 3],
-  })
-
-  // ------------------------------------------
-  // FRONT CARD (ISO CR-80)
-  // ------------------------------------------
-  // White card base
+  // Front card rect
   page.drawRectangle({
     x: frontCardX,
     y: cardY,
     width: cardW,
     height: cardH,
     color: white,
-    borderColor: slate300,
-    borderWidth: 0.75,
+    borderColor: slate400,
+    borderWidth: 0.5,
   })
 
-  // Front Header Band (24 pt height)
-  const headerBandH = 24
+  // Back card rect
+  page.drawRectangle({
+    x: backCardX,
+    y: cardY,
+    width: cardW,
+    height: cardH,
+    color: white,
+    borderColor: slate400,
+    borderWidth: 0.5,
+  })
+
+  // Card header band
   page.drawRectangle({
     x: frontCardX,
-    y: cardY + cardH - headerBandH,
+    y: cardY + cardH - 24,
     width: cardW,
-    height: headerBandH,
+    height: 24,
     color: primaryColor,
   })
   page.drawText('EASTERN COALFIELDS LIMITED', {
     x: frontCardX + 8,
-    y: cardY + cardH - 15,
+    y: cardY + cardH - 16,
     font: helveticaBold,
     size: 7.5,
     color: white,
   })
-  page.drawText('PAF CARD', {
-    x: frontCardX + cardW - 48,
-    y: cardY + cardH - 15,
+  page.drawText('PAF IDENTITY CARD', {
+    x: frontCardX + cardW - 88,
+    y: cardY + cardH - 16,
     font: helveticaBold,
-    size: 7,
+    size: 7.5,
     color: white,
   })
 
-  // Passport Photo Box (width: 44 pt, height: 54 pt)
-  const photoW = 44
-  const photoH = 54
-  const photoX = frontCardX + 8
-  const photoY = cardY + cardH - headerBandH - photoH - 6
-
-  let photoEmbedded = false
-  if (cardData.photoUrl && cardData.photoUrl.startsWith('data:image/')) {
-    try {
-      const isPng = cardData.photoUrl.includes('image/png')
-      const base64Data = cardData.photoUrl.split(',')[1]
-      if (base64Data) {
-        const imageBytes = Uint8Array.from(Buffer.from(base64Data, 'base64'))
-        const img = isPng ? await pdfDoc.embedPng(imageBytes) : await pdfDoc.embedJpg(imageBytes)
-        page.drawImage(img, {
-          x: photoX,
-          y: photoY,
-          width: photoW,
-          height: photoH,
-        })
-        photoEmbedded = true
-      }
-    } catch {
-      photoEmbedded = false
-    }
-  }
-
-  if (!photoEmbedded) {
-    page.drawRectangle({
-      x: photoX,
-      y: photoY,
-      width: photoW,
-      height: photoH,
-      color: slate100,
-      borderColor: slate300,
-      borderWidth: 0.75,
-    })
-    page.drawText('PHOTO', {
-      x: photoX + 10,
-      y: photoY + 24,
-      font: helveticaBold,
-      size: 7,
-      color: slate400,
-    })
-  }
-
-  // QR Code Generation & Embedding (width: 46 pt, height: 46 pt)
-  const qrW = 46
-  const qrH = 46
-  const qrX = frontCardX + cardW - qrW - 8
-  const qrY = photoY + 4
-
-  try {
-    const qrPayload = cardData.qrCodeValue || cardData.pafId
-    const qrDataUrl = await QRCode.toDataURL(qrPayload, {
-      margin: 1,
-      errorCorrectionLevel: 'M',
-      width: 180,
-    })
-    const qrBase64 = qrDataUrl.replace(/^data:image\/png;base64,/, '')
-    const qrBytes = Uint8Array.from(Buffer.from(qrBase64, 'base64'))
-    const qrImage = await pdfDoc.embedPng(qrBytes)
-    page.drawImage(qrImage, {
-      x: qrX,
-      y: qrY,
-      width: qrW,
-      height: qrH,
-    })
-  } catch {
-    page.drawRectangle({
-      x: qrX,
-      y: qrY,
-      width: qrW,
-      height: qrH,
-      color: slate100,
-      borderColor: slate300,
-      borderWidth: 0.75,
-    })
-    page.drawText('QR VERIFY', {
-      x: qrX + 6,
-      y: qrY + 20,
-      font: helveticaBold,
-      size: 6.5,
-      color: slate500,
-    })
-  }
-
-  // Front Details Area (middle column between photo and QR code)
-  const detailsX = photoX + photoW + 7
-  const maxDetailsW = qrX - detailsX - 4 // approx 126 pt
-
-  const holderName = sanitizeForWinAnsi(cardData.holderName || 'UNKNOWN HOLDER').toUpperCase()
-  page.drawText(holderName.length > 20 ? holderName.substring(0, 20) + '...' : holderName, {
-    x: detailsX,
-    y: photoY + photoH - 9,
+  // Front card details with increased font sizes
+  const holderText = sanitizeForWinAnsi(cardData.holderName).slice(0, 26)
+  page.drawText(holderText, {
+    x: frontCardX + 54,
+    y: cardY + cardH - 42,
     font: helveticaBold,
-    size: 8,
-    color: primaryColor,
+    size: 8.5,
+    color: slate900,
   })
 
-  const careOf = sanitizeForWinAnsi(cardData.careOf || 'C/o : -')
-  page.drawText(careOf.length > 24 ? careOf.substring(0, 24) + '...' : careOf, {
-    x: detailsX,
-    y: photoY + photoH - 20,
-    font: helvetica,
-    size: 6.2,
-    color: slate700,
-  })
-
-  // Category Badge
-  const categoryStr = sanitizeForWinAnsi(cardData.category || 'HOMESTEAD_LOSER')
-  const catWidth = helveticaBold.widthOfTextAtSize(categoryStr, 5.5)
-  page.drawRectangle({
-    x: detailsX,
-    y: photoY + photoH - 32,
-    width: Math.min(catWidth + 6, maxDetailsW),
-    height: 9,
-    color: slate100,
-    borderColor: slate300,
-    borderWidth: 0.5,
-  })
-  page.drawText(categoryStr, {
-    x: detailsX + 3,
-    y: photoY + photoH - 30,
+  page.drawText(sanitizeForWinAnsi(cardData.careOf).slice(0, 30), {
+    x: frontCardX + 54,
+    y: cardY + cardH - 56,
     font: helveticaBold,
-    size: 5.5,
-    color: secondaryColor,
+    size: 7,
+    color: slate900,
   })
 
-  const dobGender = sanitizeForWinAnsi(`${cardData.dobFormatted} | ${cardData.gender}`)
-  page.drawText(dobGender, {
-    x: detailsX,
-    y: photoY + photoH - 42,
+  page.drawText(`${sanitizeForWinAnsi(cardData.dobFormatted)} * ${sanitizeForWinAnsi(cardData.gender)}`, {
+    x: frontCardX + 54,
+    y: cardY + cardH - 70,
     font: helvetica,
-    size: 5.8,
-    color: slate800,
+    size: 6.8,
+    color: slate900,
   })
 
-  const village = sanitizeForWinAnsi(`Village: ${cardData.villageName || 'Sitarampur'}`)
-  page.drawText(village.length > 24 ? village.substring(0, 24) + '...' : village, {
-    x: detailsX,
-    y: photoY + photoH - 51,
+  page.drawText(sanitizeForWinAnsi(cardData.fullAddress).slice(0, 36), {
+    x: frontCardX + 54,
+    y: cardY + cardH - 84,
     font: helvetica,
-    size: 5.8,
-    color: slate800,
-  })
-
-  const projIssue = sanitizeForWinAnsi(`Proj: ${cardData.projectCode || 'ECL-SP-01'} | Date: ${cardData.issueDate || '05 Nov, 2026'}`)
-  page.drawText(projIssue, {
-    x: photoX,
-    y: photoY - 10,
-    font: helvetica,
-    size: 5.5,
+    size: 6.5,
     color: slate600,
   })
 
-  // Front Footer Band: 16 pt height with centered 4-4-4-4 PAF ID
-  const frontFooterH = 16
+  // Embed QR Code on front
+  try {
+    const qrDataUrl = await QRCode.toDataURL(cardData.qrCodeValue || cardData.pafId, {
+      width: 140,
+      margin: 1,
+    })
+    const qrImage = await pdfDoc.embedPng(qrDataUrl)
+    page.drawImage(qrImage, {
+      x: frontCardX + cardW - 52,
+      y: cardY + 36,
+      width: 44,
+      height: 44,
+    })
+  } catch {}
+
+  // Front Security ID Footer
   page.drawRectangle({
     x: frontCardX,
     y: cardY,
     width: cardW,
-    height: frontFooterH,
-    color: slate100,
-    borderColor: slate200,
+    height: 18,
+    color: slate50,
+    borderColor: slate400,
     borderWidth: 0.5,
   })
-
-  const secId = sanitizeForWinAnsi(cardData.securityIdentifier || cardData.pafId)
-  const secIdWidth = helveticaBold.widthOfTextAtSize(secId, 8.5)
+  const secId = sanitizeForWinAnsi(cardData.securityIdentifier)
+  const secIdW = helveticaBold.widthOfTextAtSize(secId, 10)
   page.drawText(secId, {
-    x: frontCardX + (cardW - secIdWidth) / 2,
-    y: cardY + 4.5,
+    x: frontCardX + (cardW - secIdW) / 2,
+    y: cardY + 5,
     font: helveticaBold,
-    size: 8.5,
-    color: primaryColor,
+    size: 10,
+    color: slate900,
   })
 
-  // ------------------------------------------
-  // BACK CARD (ISO CR-80)
-  // ------------------------------------------
+  // Back Card Content
   page.drawRectangle({
     x: backCardX,
-    y: cardY,
+    y: cardY + cardH - 24,
     width: cardW,
-    height: cardH,
-    color: white,
-    borderColor: slate300,
-    borderWidth: 0.75,
-  })
-
-  // Back Header Band
-  page.drawRectangle({
-    x: backCardX,
-    y: cardY + cardH - headerBandH,
-    width: cardW,
-    height: headerBandH,
+    height: 24,
     color: primaryColor,
   })
   page.drawText('EASTERN COALFIELDS LIMITED', {
     x: backCardX + 8,
-    y: cardY + cardH - 15,
+    y: cardY + cardH - 16,
     font: helveticaBold,
     size: 7.5,
     color: white,
   })
-  page.drawText('STATUTORY R&R RECORD', {
-    x: backCardX + cardW - 82,
-    y: cardY + cardH - 15,
+
+  page.drawText(sanitizeForWinAnsi(cardData.issuingAuthority).slice(0, 48), {
+    x: backCardX + 8,
+    y: cardY + cardH - 42,
     font: helveticaBold,
-    size: 6,
-    color: white,
-  })
-
-  // Back Card Content
-  const backContentX = backCardX + 8
-  const backMaxW = cardW - 16
-
-  page.drawText('Issuing Authority: Eastern Coalfields Limited', {
-    x: backContentX,
-    y: cardY + cardH - headerBandH - 10,
-    font: helveticaBold,
-    size: 6.5,
-    color: primaryColor,
-  })
-
-  const backLoc1 = sanitizeForWinAnsi(`Head: ${cardData.holderName} | Mouza: ${cardData.villageName || 'Sitarampur'}`)
-  page.drawText(backLoc1.length > 50 ? backLoc1.substring(0, 50) + '...' : backLoc1, {
-    x: backContentX,
-    y: cardY + cardH - headerBandH - 20,
-    font: helvetica,
-    size: 5.8,
-    color: slate800,
-  })
-
-  const backLoc2 = sanitizeForWinAnsi(`Colliery: ${cardData.collieryName || 'Central Colliery'} | Scheme: CIL R&R Policy 2012`)
-  page.drawText(backLoc2, {
-    x: backContentX,
-    y: cardY + cardH - headerBandH - 29,
-    font: helvetica,
-    size: 5.8,
-    color: slate600,
-  })
-
-  page.drawText('Statutory Scheme & DPDP Act 2023 Consent:', {
-    x: backContentX,
-    y: cardY + cardH - headerBandH - 39,
-    font: helveticaBold,
-    size: 5.5,
-    color: slate800,
-  })
-
-  const consentRaw = sanitizeForWinAnsi(cardData.consentStatement || pafCardConfig.policy.consentNoticeTemplate)
-  const consentLines = wrapText(consentRaw, 58)
-  let consentY = cardY + cardH - headerBandH - 48
-  for (const line of consentLines.slice(0, 2)) {
-    page.drawText(line, {
-      x: backContentX,
-      y: consentY,
-      font: helvetica,
-      size: 5.2,
-      color: slate600,
-    })
-    consentY -= 7
-  }
-
-  // Verification Officer Signature Box
-  const sigBoxH = 25
-  const sigBoxY = cardY + 22
-  page.drawRectangle({
-    x: backContentX,
-    y: sigBoxY,
-    width: backMaxW,
-    height: sigBoxH,
-    color: slate50,
-    borderColor: slate300,
-    borderWidth: 0.5,
-  })
-  page.drawText('Verification Officer / Competent Authority Signature & Stamp', {
-    x: backContentX + 6,
-    y: sigBoxY + 5,
-    font: helvetica,
-    size: 5.5,
-    color: slate500,
-  })
-
-  // Back Footer Disclaimer
-  page.drawText('Loss of card must be reported immediately to police & issuing ECL office.', {
-    x: backContentX,
-    y: cardY + 12,
-    font: helvetica,
-    size: 5,
-    color: slate600,
-  })
-  page.drawText('Valid only for claiming statutory R&R entitlements under ECL / CIL Policy.', {
-    x: backContentX,
-    y: cardY + 5,
-    font: helvetica,
-    size: 4.8,
-    color: slate500,
-  })
-
-  // Cutting Note below cards
-  const cutNote = 'ISO CR-80 PVC standard identity specifications (85.6mm x 53.98mm). Fits standard card laminating sleeves.'
-  const cutNoteW = helvetica.widthOfTextAtSize(cutNote, 7.5)
-  page.drawText(cutNote, {
-    x: (pageWidth - cutNoteW) / 2,
-    y: 502,
-    font: helvetica,
-    size: 7.5,
-    color: slate500,
-  })
-
-  // ==========================================
-  // 3. STATUTORY PAF IDENTIFICATION & BENEFICIARY DOSSIER
-  // (Redesigned with large fonts, crystal clarity, and ZERO overlapping)
-  // ==========================================
-  const summaryBoxY = 352
-  const summaryBoxH = 138
-  page.drawRectangle({
-    x: leftMargin,
-    y: summaryBoxY,
-    width: printableWidth,
-    height: summaryBoxH,
-    color: slate50,
-    borderColor: slate300,
-    borderWidth: 1,
-  })
-
-  // Summary Box Header Banner (22 pt height)
-  page.drawRectangle({
-    x: leftMargin,
-    y: summaryBoxY + summaryBoxH - 22,
-    width: printableWidth,
-    height: 22,
-    color: primaryColor,
-  })
-  page.drawText('STATUTORY PAF IDENTIFICATION & BENEFICIARY DOSSIER', {
-    x: leftMargin + 14,
-    y: summaryBoxY + summaryBoxH - 15,
-    font: helveticaBold,
-    size: 8.5,
-    color: white,
-  })
-  page.drawText('GOVT. OF INDIA / COAL INDIA R&R REGISTRY (DEC-11 / BR-36)', {
-    x: leftMargin + printableWidth - 262,
-    y: summaryBoxY + summaryBoxH - 15,
-    font: helveticaBold,
-    size: 7,
-    color: rgb(219 / 255, 234 / 255, 254 / 255),
-  })
-
-  // Vertical center dividing line between Left Panel and Right Panel
-  const panelDividerX = leftMargin + 265
-  page.drawLine({
-    start: { x: panelDividerX, y: summaryBoxY + 8 },
-    end: { x: panelDividerX, y: summaryBoxY + summaryBoxH - 26 },
-    thickness: 0.75,
-    color: slate300,
-  })
-
-  // ------------------------------------------
-  // LEFT PANEL: PAF Reference & Beneficiary Particulars
-  // ------------------------------------------
-  const col1X = leftMargin + 14
-
-  // Row 1: PAF ID (Large 13.5pt bold SSoT display)
-  page.drawText('PAF FAMILY REFERENCE ID (16-DIGIT SSoT):', {
-    x: col1X,
-    y: summaryBoxY + summaryBoxH - 36,
-    font: helveticaBold,
-    size: 7.5,
-    color: slate600,
-  })
-  page.drawText(sanitizeForWinAnsi(cardData.pafId), {
-    x: col1X,
-    y: summaryBoxY + summaryBoxH - 52,
-    font: helveticaBold,
-    size: 13.5,
-    color: primaryColor,
-  })
-
-  // Row 2: Beneficiary Name (Prominent 10.5pt bold)
-  page.drawText('PRIMARY BENEFICIARY / HEAD:', {
-    x: col1X,
-    y: summaryBoxY + summaryBoxH - 68,
-    font: helveticaBold,
-    size: 7.5,
-    color: slate500,
-  })
-  const holderText = sanitizeForWinAnsi(cardData.holderName || 'UNKNOWN HOLDER').toUpperCase()
-  page.drawText(holderText.length > 28 ? holderText.substring(0, 28) + '...' : holderText, {
-    x: col1X,
-    y: summaryBoxY + summaryBoxH - 82,
-    font: helveticaBold,
-    size: 10.5,
+    size: 7.2,
     color: slate900,
   })
 
-  // Row 3: Care Of
-  const careOfText = sanitizeForWinAnsi(cardData.careOf || 'C/o : —')
-  page.drawText(careOfText.length > 34 ? careOfText.substring(0, 34) + '...' : careOfText, {
-    x: col1X,
-    y: summaryBoxY + summaryBoxH - 96,
+  page.drawText('INSTRUCTIONS / LOSS OF CARD:', {
+    x: backCardX + 8,
+    y: cardY + cardH - 58,
+    font: helveticaBold,
+    size: 6.8,
+    color: primaryColor,
+  })
+
+  page.drawText(sanitizeForWinAnsi(cardData.lossInstructionEn).slice(0, 52), {
+    x: backCardX + 8,
+    y: cardY + cardH - 72,
     font: helvetica,
-    size: 8.5,
-    color: slate700,
-  })
-
-  // Row 4: Entitlement Category Badge
-  const catText = sanitizeForWinAnsi(`CATEGORY: ${cardData.category || 'LANDOWNER'}`)
-  const catW = helveticaBold.widthOfTextAtSize(catText, 8)
-  page.drawRectangle({
-    x: col1X,
-    y: summaryBoxY + summaryBoxH - 126,
-    width: Math.min(catW + 12, 235),
-    height: 16,
-    color: rgb(239 / 255, 246 / 255, 255 / 255),
-    borderColor: rgb(147 / 255, 197 / 255, 253 / 255),
-    borderWidth: 0.75,
-  })
-  page.drawText(catText, {
-    x: col1X + 6,
-    y: summaryBoxY + summaryBoxH - 121,
-    font: helveticaBold,
-    size: 8,
-    color: secondaryColor,
-  })
-
-  // ------------------------------------------
-  // RIGHT PANEL: Security Validation Token, Card No, Jurisdiction
-  // ------------------------------------------
-  const col2X = panelDividerX + 14
-
-  // Row 1: Security Validation Token (Large 13.5pt bold display)
-  page.drawText('SECURITY VALIDATION TOKEN:', {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 36,
-    font: helveticaBold,
-    size: 7.5,
+    size: 6.2,
     color: slate600,
   })
-  const secToken = sanitizeForWinAnsi(cardData.securityIdentifier || cardData.pafId)
-  page.drawText(secToken, {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 52,
+
+  page.drawText(sanitizeForWinAnsi(cardData.usageNotice).slice(0, 52), {
+    x: backCardX + 8,
+    y: cardY + cardH - 90,
     font: helveticaBold,
-    size: 13.5,
-    color: secondaryColor,
+    size: 6.2,
+    color: primaryColor,
   })
 
-  // Row 2: Card Number (Safe length, constrained so it NEVER collides)
-  page.drawText('OFFICIAL CARD REGISTRATION NO:', {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 68,
-    font: helveticaBold,
-    size: 7.5,
-    color: slate500,
+  // Bottom table
+  page.drawLine({
+    start: { x: leftMargin, y: 470 },
+    end: { x: pageWidth - rightMargin, y: 470 },
+    thickness: 1,
+    color: slate400,
   })
-  const rawCardNo = sanitizeForWinAnsi(cardData.cardNo || '')
-  const displayCardNo = rawCardNo.length > 36 ? rawCardNo.substring(0, 36) + '...' : rawCardNo
-  page.drawText(displayCardNo, {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 80,
+
+  page.drawText(`PAF ID: ${sanitizeForWinAnsi(cardData.pafId)}   CARD NO: ${sanitizeForWinAnsi(cardData.cardNo)}`, {
+    x: leftMargin + 8,
+    y: 450,
     font: helveticaBold,
     size: 8,
-    color: slate800,
+    color: slate900,
   })
 
-  // Row 3: Statutory Jurisdiction
-  const collieryArea = sanitizeForWinAnsi(`Colliery: ${cardData.collieryName || 'Central Colliery'} | Scheme: CIL R&R Policy`)
-  page.drawText(collieryArea.length > 38 ? collieryArea.substring(0, 38) + '...' : collieryArea, {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 95,
-    font: helveticaBold,
-    size: 8.5,
-    color: slate800,
-  })
-
-  // Row 4: Mouza, Village & Status
-  const mouzaDate = sanitizeForWinAnsi(`Mouza: ${cardData.villageName || 'Sitarampur'} | Date: ${cardData.issueDate || '05 Nov, 2026'}`)
-  page.drawText(mouzaDate.length > 38 ? mouzaDate.substring(0, 38) + '...' : mouzaDate, {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 108,
+  page.drawText(`PROJECT: ${sanitizeForWinAnsi(cardData.projectCode || 'ECL-SP-01')}   VILLAGE: ${sanitizeForWinAnsi(cardData.villageName || 'Sitarampur')}`, {
+    x: leftMargin + 8,
+    y: 432,
     font: helvetica,
     size: 8,
-    color: slate700,
+    color: slate600,
   })
 
-  // Status indicator
-  const statusStr = sanitizeForWinAnsi(`STATUS: ${cardData.cardStatus || 'ACTIVE'} (${cardData.cardType || 'ORIGINAL'})`)
-  page.drawText(statusStr, {
-    x: col2X,
-    y: summaryBoxY + summaryBoxH - 122,
-    font: helveticaBold,
-    size: 7.5,
-    color: rgb(21 / 255, 128 / 255, 61 / 255),
-  })
-
-  // ==========================================
-  // 4. PRINTING, CUTTING & LAMINATION GUIDELINES
-  // ==========================================
-  const guideBoxY = 246
-  const guideBoxH = 94
-  page.drawRectangle({
-    x: leftMargin,
-    y: guideBoxY,
-    width: printableWidth,
-    height: guideBoxH,
-    color: white,
-    borderColor: slate300,
-    borderWidth: 0.75,
-  })
-
-  // Guidelines Header
-  page.drawRectangle({
-    x: leftMargin,
-    y: guideBoxY + guideBoxH - 20,
-    width: printableWidth,
-    height: 20,
-    color: slate100,
-    borderColor: slate200,
-    borderWidth: 0.5,
-  })
-  page.drawText('[V] PRINTING, CUTTING & LAMINATION GUIDELINES', {
-    x: leftMargin + 12,
-    y: guideBoxY + guideBoxH - 14,
-    font: helveticaBold,
-    size: 8,
-    color: primaryColor,
-  })
-
-  // Render 5 Guidelines
-  let guideY = guideBoxY + guideBoxH - 33
-  pafCardConfig.a4Sheet.guidelines.forEach((guideText, idx) => {
-    const cleanGuide = sanitizeForWinAnsi(guideText)
-    page.drawText(`${idx + 1}.`, {
-      x: leftMargin + 14,
-      y: guideY,
-      font: helveticaBold,
-      size: 7.2,
-      color: secondaryColor,
-    })
-    page.drawText(cleanGuide, {
-      x: leftMargin + 26,
-      y: guideY,
-      font: helvetica,
-      size: 7.2,
-      color: slate800,
-    })
-    guideY -= 12.5
-  })
-
-  // ==========================================
-  // 5. OFFICIAL AUTHORITY ENDORSEMENT
-  // ==========================================
-  const authBoxY = 86
-  const authBoxH = 148
-  page.drawRectangle({
-    x: leftMargin,
-    y: authBoxY,
-    width: printableWidth,
-    height: authBoxH,
-    color: slate50,
-    borderColor: slate200,
-    borderWidth: 0.75,
-  })
-
-  page.drawText('OFFICIAL STATUTORY AUTHENTICATION & ENDORSEMENTS', {
-    x: leftMargin + 12,
-    y: authBoxY + authBoxH - 16,
-    font: helveticaBold,
-    size: 8,
-    color: primaryColor,
-  })
-
-  page.drawText('The particulars above are certified to correspond with the official Census Roster of Project Affected Families.', {
-    x: leftMargin + 12,
-    y: authBoxY + authBoxH - 28,
+  page.drawText('Attestation & Seal: Verified by Dealing Assistant, L&RE Officer, and GM (L&RE).', {
+    x: leftMargin + 8,
+    y: 390,
     font: helvetica,
     size: 7,
-    color: slate600,
-  })
-
-  // 3 Signature Columns
-  const sigColW = (printableWidth - 40) / 3 // approx 163 pt
-  const sigStartY = authBoxY + 36
-
-  // Col 1: Survey & Census Officer
-  const sig1X = leftMargin + 10
-  page.drawLine({
-    start: { x: sig1X, y: sigStartY },
-    end: { x: sig1X + sigColW - 10, y: sigStartY },
-    thickness: 0.75,
-    color: slate400,
-    dashArray: [3, 2],
-  })
-  page.drawText('SURVEY / CENSUS OFFICER', {
-    x: sig1X,
-    y: sigStartY - 10,
-    font: helveticaBold,
-    size: 7.5,
-    color: slate800,
-  })
-  page.drawText('Eastern Coalfields Limited', {
-    x: sig1X,
-    y: sigStartY - 20,
-    font: helvetica,
-    size: 6.5,
     color: slate500,
-  })
-
-  // Col 2: Nodal Officer (R&R / LA)
-  const sig2X = sig1X + sigColW + 10
-  page.drawLine({
-    start: { x: sig2X, y: sigStartY },
-    end: { x: sig2X + sigColW - 10, y: sigStartY },
-    thickness: 0.75,
-    color: slate400,
-    dashArray: [3, 2],
-  })
-  page.drawText('NODAL OFFICER (R&R / LAND)', {
-    x: sig2X,
-    y: sigStartY - 10,
-    font: helveticaBold,
-    size: 7.5,
-    color: slate800,
-  })
-  page.drawText('Eastern Coalfields Limited', {
-    x: sig2X,
-    y: sigStartY - 20,
-    font: helvetica,
-    size: 6.5,
-    color: slate500,
-  })
-
-  // Col 3: Competent Authority / Area GM
-  const sig3X = sig2X + sigColW + 10
-  page.drawLine({
-    start: { x: sig3X, y: sigStartY },
-    end: { x: sig3X + sigColW - 10, y: sigStartY },
-    thickness: 0.75,
-    color: slate400,
-    dashArray: [3, 2],
-  })
-  page.drawText('COMPETENT AUTHORITY / AREA GM', {
-    x: sig3X,
-    y: sigStartY - 10,
-    font: helveticaBold,
-    size: 7.5,
-    color: slate800,
-  })
-  page.drawText('Eastern Coalfields Limited', {
-    x: sig3X,
-    y: sigStartY - 20,
-    font: helvetica,
-    size: 6.5,
-    color: slate500,
-  })
-
-  // ==========================================
-  // 6. DOCKET FOOTER
-  // ==========================================
-  page.drawLine({
-    start: { x: leftMargin, y: 52 },
-    end: { x: pageWidth - rightMargin, y: 52 },
-    thickness: 0.75,
-    color: slate300,
-  })
-
-  page.drawText('CONFIDENTIAL & PROPRIETARY -- EASTERN COALFIELDS LIMITED (GOVT. OF INDIA)', {
-    x: leftMargin,
-    y: 38,
-    font: helveticaBold,
-    size: 6.8,
-    color: slate500,
-  })
-
-  page.drawText('COALRR NEXT-GEN R&R PORTAL * DOC REF: PAF-ID-DOCKET-A4', {
-    x: pageWidth - rightMargin - 238,
-    y: 38,
-    font: helvetica,
-    size: 6.8,
-    color: slate500,
-  })
-
-  const legalFooter = 'Statutory Identity Document generated under Coal India R&R Policy 2012 and Digital Personal Data Protection Act 2023.'
-  const legalFooterW = helvetica.widthOfTextAtSize(legalFooter, 6)
-  page.drawText(legalFooter, {
-    x: (pageWidth - legalFooterW) / 2,
-    y: 26,
-    font: helvetica,
-    size: 6,
-    color: slate400,
   })
 
   return await pdfDoc.save()
@@ -1030,26 +985,4 @@ export function getPafCardPdfFilename(cardData: FormattedPafCardData): string {
   const sanitizedPafId = (cardData.pafId || 'PAF').replace(/[^a-zA-Z0-9_-]/g, '_')
   const sanitizedCardNo = (cardData.cardNo || 'CARD').replace(/[^a-zA-Z0-9_-]/g, '_')
   return `ECL_PAF_Card_${sanitizedPafId}_${sanitizedCardNo}.pdf`
-}
-
-/**
- * Client-side 1-click PDF download handler.
- * Generates ISO CR-80 A4 docket PDF using pdf-lib and initiates browser download.
- */
-export async function downloadPafCardPdf(
-  cardData: FormattedPafCardData,
-  customFilename?: string
-): Promise<void> {
-  const pdfBytes = await generatePafCardDocketPdf(cardData)
-  const blob = new Blob([pdfBytes as any], { type: 'application/pdf' })
-  const url = URL.createObjectURL(blob)
-  const filename = customFilename || getPafCardPdfFilename(cardData)
-
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
 }

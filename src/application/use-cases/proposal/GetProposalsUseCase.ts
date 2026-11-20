@@ -1,6 +1,7 @@
 import { IUseCase, Result, Ok, Fail } from '@/core'
 import { IProposalRepository, ProposalDTO } from '@/domain/entities/proposal';
 import { IProjectRepository } from '@/domain/entities/project'
+import { resolveProposalTitle, resolveProposalDescription } from '@/shared/utils/proposal.utils'
 
 export interface GetProposalsRequest {
   filter?: any;
@@ -64,14 +65,14 @@ export class GetProposalsUseCase implements IUseCase<GetProposalsRequest, any[]>
           acq_mode_id: Number(p.acq_mode_id),
           // Live workflow status from single spine (BR-30)
           state: p.overall_status || 'Drafting',
-          proposal_title: p.proposal_no,
-          description: p.purpose_justification,
+          proposal_title: resolveProposalTitle(p.purpose_justification, p.project?.projNm, p.proposal_no),
+          description: resolveProposalDescription(p.purpose_justification, p.proposal_no),
           proposed_by: p.entry_by,
           proposedByRole: 'Initiator',
           areaOffice: p.area_cd,
           collieryCode: p.mine_cd,
           adjacentCollieries: Array.isArray(p.cross_colliery_cds) ? p.cross_colliery_cds : [],
-          total_area_acres: totalArea.toString(),
+          total_area_acres: Number(totalArea.toFixed(4)).toString(),
           notificationDate: p.proposal_dt,
           itemSummary: { total, annexure_a: a, annexure_b: b, annexure_c: c },
           entryTs: p.proposal_dt, // using proposal_dt as entry timestamp fallback

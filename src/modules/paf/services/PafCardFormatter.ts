@@ -1,4 +1,5 @@
 import { pafCardConfig } from '@/core/config/paf-card.config'
+import { parseTimestamp } from '@/shared/utils/epoch'
 
 export interface FormattedPafCardData {
   // Front details
@@ -90,7 +91,8 @@ export class PafCardFormatter {
     let dobFormatted = 'DOB: —'
     if (rawDob) {
       try {
-        const d = new Date(rawDob)
+        const ms = parseTimestamp(rawDob)
+        const d = ms !== null && ms > 0 ? new Date(ms) : new Date(rawDob)
         if (!isNaN(d.getTime())) {
           const day = d.getDate()
           const month = d.toLocaleString('en-US', { month: 'short' })
@@ -152,12 +154,13 @@ export class PafCardFormatter {
       null
 
     // 9. Consent Timestamp
-    let consentDateStr = '11/03/2026 2:19 PM' // default reference style
+    let consentDateStr = '19/11/2026 2:19 PM' // default reference style
     const consentTs = family.citizen?.consent?.granted_at || family.entry_ts || family.pan_verified_ts
     if (consentTs) {
       try {
-        const dateObj = typeof consentTs === 'bigint' ? new Date(Number(consentTs)) : new Date(consentTs)
-        if (!isNaN(dateObj.getTime())) {
+        const ms = parseTimestamp(consentTs)
+        if (ms !== null && ms > 0) {
+          const dateObj = new Date(ms)
           const dd = String(dateObj.getDate()).padStart(2, '0')
           const mm = String(dateObj.getMonth() + 1).padStart(2, '0')
           const yyyy = dateObj.getFullYear()
@@ -180,11 +183,12 @@ export class PafCardFormatter {
     const collieryName = family.colliery_name || family.colliery?.colliery_name || cardData.colliery_name || 'Central Colliery'
     const villageName = family.mouza?.mouza_name || family.socioeconomic?.village || family.village || cardData.village_name || 'Sitarampur'
 
-    let issueDate = '05 Nov, 2026'
+    let issueDate = '19 Nov, 2026'
     const rawIssueDate = card?.issued_at || card?.created_at || family.entry_ts || family.created_at || new Date()
     try {
-      const idDate = typeof rawIssueDate === 'bigint' ? new Date(Number(rawIssueDate)) : new Date(rawIssueDate)
-      if (!isNaN(idDate.getTime())) {
+      const ms = parseTimestamp(rawIssueDate)
+      if (ms !== null && ms > 0) {
+        const idDate = new Date(ms)
         const day = String(idDate.getDate()).padStart(2, '0')
         const month = idDate.toLocaleString('en-US', { month: 'short' })
         const year = idDate.getFullYear()

@@ -22,7 +22,8 @@ import { MasterLookup } from '@/shared/components/coalrr/MasterLookup'
 import { Plus, Trash2, Home, TreePine, Wheat, Droplets, Box, MapPin, Ruler } from 'lucide-react'
 import { toast } from 'sonner'
 import { PAF_ASSET_CLASSES, PAF_ASSET_UNITS_BY_CLASS, PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
-import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
+import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
+import { FileUploader } from '@/modules/file-management/components/FileUploader'
 
 
 interface RegisteredPlotOption {
@@ -403,16 +404,22 @@ export function Step3Assets({
                         />
                       </div>
 
-                      <div className="md:col-span-2 pt-2 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                      <div className="md:col-span-2 pt-2 border-t space-y-2">
                         <div>
                           <p className="text-xs font-medium text-foreground">{t('fields.structure_photos', { defaultMessage: 'Structure Photos' })}</p>
                           <p className="text-xs text-muted-foreground">{t('fields.structure_photos_desc', { defaultMessage: 'Attach geo-tagged photos of the structure' })}</p>
                         </div>
-                        <EntityFileManagerTrigger
-                          entityType={PAF_FILE_ENTITY_TYPES.ASSET}
-                          entityId={field.asset_id || `draft-asset-${index}`}
-                          label={t('fields.upload_structure_photos', { defaultMessage: 'Upload Structure Photos' })}
-                          size="sm"
+                        <FileUploader
+                          module="paf"
+                          entity_type={PAF_FILE_ENTITY_TYPES.ASSET}
+                          entity_id={field.asset_id || `draft-asset-${index}`}
+                          tag={PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO}
+                          tags={[PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO]}
+                          accept="image/*,application/pdf"
+                          multiple
+                          maxFiles={5}
+                          maxSizeMb={10}
+                          compact
                         />
                       </div>
                     </>

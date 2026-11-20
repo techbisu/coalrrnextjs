@@ -38,10 +38,13 @@ export class RemovePafAssetUseCase implements IUseCase<RemovePafAssetRequest, vo
       return Fail('paf.flagged_asset_requires_justification')
     }
 
-    const isLocked = family.census_state === 'LOCKED'
+    if (family.census_state === 'LOCKED') {
+      return Fail('paf.locked_no_edit')
+    }
+
     return this.repo.removeAsset(
       request.asset_id,
-      isLocked,
+      false,
       request.actor_user_id,
       nowEpoch(),
       request.reason,

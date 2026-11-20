@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PafWorkflowService } from '@/modules/paf/services/PafWorkflowService'
+import { PafCodeSchema } from '@/shared/schemas/paf-code.schema'
 import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 import { db } from '@/lib/db'
 import { Ok } from '@/core/result/Result'
@@ -156,16 +157,30 @@ describe('Phase 4: API & Security Corrections', () => {
       expect(getPafFamilyUseCase.execute).toHaveBeenCalledWith({ paf_id: VALID_PAF_ID })
     })
 
-    it('rejects checksum failure with HTTP 400 and validation.paf_code_checksum', async () => {
-      const corruptedId = '4101847293051649' // bad check digit
-      const req = new Request(`http://localhost/api/paf/family/${corruptedId}`)
+    it('resolves 16-digit numeric PAF ID including seeded demo records in GET /api/paf/family/[id]', async () => {
+      const seededId = '4101847293051645'
+      vi.mocked(getPafFamilyUseCase.execute).mockResolvedValue(
+        Ok({
+          paf_id: seededId,
+          family_head_name: 'Nirmal Mondal',
+        } as any)
+      )
+      const req = new Request(`http://localhost/api/paf/family/${seededId}`)
       const res = await getFamilyById(req, {
-        params: Promise.resolve({ id: corruptedId }),
+        params: Promise.resolve({ id: seededId }),
       })
 
-      expect(res.status).toBe(400)
-      const data = await res.json()
-      expect(data.error).toBe('validation.paf_code_checksum')
+      expect(res.status).toBe(200)
+      expect(getPafFamilyUseCase.execute).toHaveBeenCalledWith({ paf_id: seededId })
+    })
+
+    it('rejects checksum failure with validation.paf_code_checksum in strict PafCodeSchema', () => {
+      const corruptedId = '4101847293051649' // bad check digit
+      const parsed = PafCodeSchema.safeParse(corruptedId)
+      expect(parsed.success).toBe(false)
+      if (!parsed.success) {
+        expect(parsed.error.issues[0]?.message).toBe('validation.paf_code_checksum')
+      }
     })
 
     it('rejects legacy format with HTTP 400 and validation.paf_code_unsupported_format', async () => {

@@ -6,7 +6,7 @@ import { StorageProvider } from '../../storage/StorageProvider'
 import { IVirusScanner } from '../../security/IVirusScanner'
 import { uploadConfig } from '@/core/config/upload.config'
 import { normalizeCheckableEntityType } from '@/core/config/module-codes.config'
-import { IProposalRepository } from '@/modules/acquisition/domain/repositories/IProposalRepository'
+import type { IProposalRepository } from '@/domain/entities/proposal/IProposalRepository'
 import crypto from 'crypto'
 import { randomUUID } from 'crypto'
 
@@ -29,18 +29,22 @@ export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord
     private readonly repo: IFileRepository,
     private readonly storage: StorageProvider,
     private readonly scanner: IVirusScanner,
-    private readonly proposalRepo: IProposalRepository
+    private readonly proposalRepo?: IProposalRepository
   ) {}
 
   async execute(request: UploadFileRequest): Promise<Result<FileRecord>> {
     const ownerId = request.ownerId || 'system'
 
     // Security: Workflow Lock Check
-    if (request.entityType === 'acq_land_schedule' && request.entityId) {
-      const isAllowed = await this.proposalRepo.checkPlotModificationAllowed(request.entityId, ownerId)
-      if (!isAllowed) {
+    if (request.entityType === 'acq_land_schedule' && request.entityId && this.proposalRepo) {
+      const lockCheck = await this.proposalRepo.checkPlotModificationAllowed(request.entityId)
+      if (!lockCheck.allowed) {
         const { Container } = await import('@/infrastructure/di/Container')
-        await Container.auditService.log('BLOCKED_UPLOAD_ATTEMPT', { entityId: request.entityId, userId: ownerId })
+        await Container.auditService.logCustomAction({
+          activity: 'BLOCKED_UPLOAD_ATTEMPT',
+          metadata: { entityId: request.entityId },
+          userId: ownerId,
+        })
         return Fail('Proposal is locked or claimed by another user')
       }
     }
