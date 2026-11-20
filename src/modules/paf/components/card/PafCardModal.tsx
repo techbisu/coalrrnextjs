@@ -58,15 +58,15 @@ export function PafCardModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto p-6">
-        <DialogHeader className="border-b pb-4">
+      <DialogContent className="max-w-[96vw] sm:max-w-[95vw] lg:max-w-[1280px] xl:max-w-[1440px] w-full max-h-[96vh] h-[95vh] flex flex-col p-0 overflow-hidden rounded-2xl border-slate-200 dark:border-slate-800 shadow-2xl bg-background">
+        <DialogHeader className="px-6 py-4 border-b shrink-0 bg-background/95 backdrop-blur z-20">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-xl">
                 <CreditCard className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
+                <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                   {t('card.modal_title', {
                     holderName: formattedData.holderName || family.family_head_name || '',
                     defaultMessage: 'PAF Identity Card — {holderName}',
@@ -96,56 +96,56 @@ export function PafCardModal({
           </div>
         </DialogHeader>
 
-        <div className="py-2">
-          <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as 'preview' | 'a4')}>
-            <div className="flex items-center justify-between mb-4">
-              <TabsList className="grid w-[320px] grid-cols-2">
-                <TabsTrigger value="preview" className="text-xs gap-1.5">
-                  <CreditCard className="w-3.5 h-3.5" />
-                  {t('card.tab_interactive', { defaultMessage: 'Interactive Card' })}
-                </TabsTrigger>
-                <TabsTrigger value="a4" className="text-xs gap-1.5">
-                  <Printer className="w-3.5 h-3.5" />
-                  {t('card.tab_a4', { defaultMessage: 'A4 Printable Docket' })}
-                </TabsTrigger>
-              </TabsList>
+        <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as 'preview' | 'a4')} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="px-6 py-2.5 border-b bg-muted/40 shrink-0 flex items-center justify-between flex-wrap gap-2">
+            <TabsList className="grid w-[320px] grid-cols-2">
+              <TabsTrigger value="preview" className="text-xs gap-1.5">
+                <CreditCard className="w-3.5 h-3.5" />
+                {t('card.tab_interactive', { defaultMessage: 'Interactive Card' })}
+              </TabsTrigger>
+              <TabsTrigger value="a4" className="text-xs gap-1.5">
+                <Printer className="w-3.5 h-3.5" />
+                {t('card.tab_a4', { defaultMessage: 'A4 Printable Docket' })}
+              </TabsTrigger>
+            </TabsList>
 
-              {activeTab === 'preview' && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setActiveTab('a4')}
-                  className="gap-2 text-xs"
-                >
-                  <Printer className="w-3.5 h-3.5 text-blue-600" />
-                  {t('card.print_download_a4', { defaultMessage: 'Print / Download A4 Page' })}
-                </Button>
-              )}
-            </div>
+            {activeTab === 'preview' && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveTab('a4')}
+                className="gap-2 text-xs"
+              >
+                <Printer className="w-3.5 h-3.5 text-blue-600" />
+                {t('card.print_download_a4', { defaultMessage: 'Print / Download A4 Page' })}
+              </Button>
+            )}
+          </div>
 
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100/70 dark:bg-slate-950/40">
             {/* TAB 1: Dual Card Interactive Preview */}
-            <TabsContent value="preview" className="mt-0 space-y-6">
-              <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+            <TabsContent value="preview" className="mt-0 space-y-6 max-w-5xl mx-auto">
+              <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col items-center justify-center">
                 <PafDigitalCard cardData={formattedData} side="both" />
               </div>
 
               {/* Card Metadata Details */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 bg-muted/40 rounded-lg border">
+                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
                   <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.card_number_label', { defaultMessage: 'Card Number' })}</span>
-                  <span className="font-mono font-bold text-foreground text-xs truncate block">{formattedData.cardNo}</span>
+                  <span className="font-mono font-bold text-foreground text-xs truncate block mt-0.5">{formattedData.cardNo}</span>
                 </div>
-                <div className="p-3 bg-muted/40 rounded-lg border">
+                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
                   <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.security_token_label', { defaultMessage: 'Security Token' })}</span>
-                  <span className="font-mono font-bold text-blue-700 dark:text-blue-400 text-xs truncate block">{formattedData.securityIdentifier}</span>
+                  <span className="font-mono font-bold text-blue-700 dark:text-blue-400 text-xs truncate block mt-0.5">{formattedData.securityIdentifier}</span>
                 </div>
-                <div className="p-3 bg-muted/40 rounded-lg border">
+                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
                   <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.family_reference_label', { defaultMessage: 'Family Reference' })}</span>
-                  <span className="font-mono font-bold text-foreground text-xs truncate block">{formattedData.pafId}</span>
+                  <span className="font-mono font-bold text-foreground text-xs truncate block mt-0.5">{formattedData.pafId}</span>
                 </div>
-                <div className="p-3 bg-muted/40 rounded-lg border">
+                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
                   <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.issuing_entity_label', { defaultMessage: 'Issuing Entity' })}</span>
-                  <span className="font-medium text-foreground text-xs truncate block">Eastern Coalfields Limited</span>
+                  <span className="font-medium text-foreground text-xs truncate block mt-0.5">Eastern Coalfields Limited</span>
                 </div>
               </div>
             </TabsContent>
@@ -154,8 +154,8 @@ export function PafCardModal({
             <TabsContent value="a4" className="mt-0">
               <PafCardPrintSheet cardData={formattedData} />
             </TabsContent>
-          </Tabs>
-        </div>
+          </div>
+        </Tabs>
       </DialogContent>
     </Dialog>
   )

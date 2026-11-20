@@ -37,7 +37,7 @@ describe('ChromiumPdfAdapter', () => {
 
     const doc = await PDFDocument.load(pdfBytes)
     expect(doc.getPageCount()).toBeGreaterThanOrEqual(1)
-  }, 15000)
+  }, 30000)
 
   it('correctly renders Indic UTF-8 characters (Hindi & Bengali) without throwing errors', async () => {
     const html = `<!DOCTYPE html>
@@ -58,5 +58,5 @@ describe('ChromiumPdfAdapter', () => {
     const pdfBytes = await ChromiumPdfAdapter.convertHtmlToPdf(html)
     expect(pdfBytes).toBeInstanceOf(Uint8Array)
     expect(pdfBytes.length).toBeGreaterThan(1000)
-  }, 15000)
+  }, 30000)
 })

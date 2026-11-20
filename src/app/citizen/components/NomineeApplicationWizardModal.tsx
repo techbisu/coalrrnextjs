@@ -64,6 +64,32 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { formatFixedNumber, calculateAge } from '@/lib/utils/formatters'
+import { NomineeSubmissionSuccessDialog } from '@/shared/components/coalrr/employment/NomineeSubmissionSuccessDialog'
+
+export interface ContributingPlotItem {
+  contribution_id: string
+  plot_no: string
+  khatian_no: string
+  mouza: string
+  jl_no: string
+  share_acres: number
+  status: string
+  landowner_name: string
+}
+
+export interface PrefillMeta {
+  pool_id?: string
+  proj_cd?: string
+  project_name?: string
+  pooled_acreage?: string
+  is_paf?: boolean
+  application_code?: string | null
+  state?: string | null
+  form_v?: any
+  form_vi?: any
+  contributing_plots?: ContributingPlotItem[]
+}
 
 export interface NomineeApplicationWizardModalProps {
   open: boolean
@@ -77,7 +103,7 @@ export interface NomineeApplicationWizardModalProps {
     pan_hash?: string | null
     kyc_status?: string | null
   }
-  onSuccess?: () => void
+  onSuccess?: (app?: any) => void
 }
 
 const wizardSteps: WizardStep[] = [
@@ -118,10 +144,12 @@ export function NomineeApplicationWizardModal({
   const [maxVisitedStep, setMaxVisitedStep] = useState(0)
   const [isLoadingPrefill, setIsLoadingPrefill] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [prefillMeta, setPrefillMeta] = useState<any>(null)
+  const [prefillMeta, setPrefillMeta] = useState<PrefillMeta | null>(null)
   const [hasRelative, setHasRelative] = useState(false)
   const [previewDoc, setPreviewDoc] = useState<'form-v' | 'form-vi' | null>(null)
   const [isFullscreenPreview, setIsFullscreenPreview] = useState(false)
+  const [submittedApp, setSubmittedApp] = useState<any | null>(null)
+  const [showSuccessDialog, setShowSuccessDialog] = useState(false)
 
   const form = useForm<CitizenEmploymentApplyInput>({
     resolver: zodResolver(CitizenEmploymentApplySchema),
@@ -397,11 +425,18 @@ export function NomineeApplicationWizardModal({
         throw new Error(resData.error || 'Failed to submit employment application')
       }
 
-      toast.success(
-        `Application ${resData.application?.application_code || ''} successfully submitted for scrutiny! Please download, physically sign, and upload your signed Form-V & Form-VI in the Statutory Document Center.`
-      )
-      onSuccess?.()
-      onOpenChange(false)
+      const createdApp = {
+        application_id: resData.application?.application_id || resData.application_id,
+        application_code: resData.application?.application_code || resData.application_code,
+        nominee_name: resData.application?.nominee_name || values.form_v.nominee_name,
+        pooled_acreage: resData.application?.pooled_acreage ?? prefillMeta?.pooled_acreage,
+        project_name: resData.application?.project_name ?? prefillMeta?.project_name,
+        state: resData.application?.state || 'SUBMITTED',
+        pool_id: resData.application?.pool_id || effectivePoolId,
+      }
+
+      setSubmittedApp(createdApp)
+      setShowSuccessDialog(true)
     } catch (err: any) {
       toast.error(err.message || 'Submission failed. Please check the entered data.')
     } finally {
@@ -411,10 +446,16 @@ export function NomineeApplicationWizardModal({
 
   const formData = form.watch()
   const effectivePoolId = poolId || prefillMeta?.pool_id || formData.pool_id || ''
+  const candidateAge = calculateAge(formData.form_v?.nominee_dob)
+  const contributingPlots = prefillMeta?.contributing_plots || []
+  const totalPooledAcres = contributingPlots.length > 0
+    ? contributingPlots.reduce((sum, p) => sum + Number(p.share_acres || 0), 0)
+    : Number(prefillMeta?.pooled_acreage || 0)
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto sm:max-w-4xl p-6">
+    <>
+      <Dialog open={open && !showSuccessDialog} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto sm:max-w-4xl p-6">
         <DialogHeader className="border-b border-border/60 pb-3">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -1184,7 +1225,14 @@ export function NomineeApplicationWizardModal({
                         </div>
                         <div>
                           <p className="text-[11px] text-muted-foreground">Date of Birth</p>
-                          <p className="font-medium text-foreground">{formData.form_v?.nominee_dob || '—'}</p>
+                          <p className="font-medium text-foreground">
+                            {formData.form_v?.nominee_dob || '—'}
+                            {candidateAge !== null && (
+                              <span className="ml-1.5 text-xs text-muted-foreground font-semibold">
+                                (Age: {candidateAge} Yrs)
+                              </span>
+                            )}
+                          </p>
                         </div>
                         <div>
                           <p className="text-[11px] text-muted-foreground">Caste Category</p>
@@ -1203,8 +1251,20 @@ export function NomineeApplicationWizardModal({
                           <p className="font-medium text-foreground">{formData.form_v?.nominee_education || '—'}</p>
                         </div>
                         <div>
+                          <p className="text-[11px] text-muted-foreground">Technical Skills</p>
+                          <p className="font-medium text-foreground">{formData.form_v?.technical_skills || 'None declared'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-muted-foreground">Work Experience</p>
+                          <p className="font-medium text-foreground">{formData.form_v?.work_experience || 'None declared'}</p>
+                        </div>
+                        <div>
                           <p className="text-[11px] text-muted-foreground">Identification Mark 1</p>
                           <p className="font-medium text-foreground">{formData.form_v?.identification_mark_1 || '—'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-muted-foreground">Identification Mark 2</p>
+                          <p className="font-medium text-foreground">{formData.form_v?.identification_mark_2 || '—'}</p>
                         </div>
                         <div>
                           <p className="text-[11px] text-muted-foreground">Medical Fitness</p>
@@ -1213,17 +1273,54 @@ export function NomineeApplicationWizardModal({
                           </p>
                         </div>
                       </div>
+
+                      {/* Close Relative Sub-Section */}
+                      <div className="pt-3 border-t border-border/60">
+                        {hasRelative && formData.form_v?.relative_ecl_employee?.name ? (
+                          <div className="rounded-lg border border-purple-200/80 bg-purple-50/40 dark:border-purple-900/40 dark:bg-purple-950/20 p-3 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                                <Building2 className="h-3.5 w-3.5 text-purple-600" />
+                                Close Relative Employed in ECL
+                              </span>
+                              <Badge variant="outline" className="text-[10px] border-purple-300 text-purple-700">
+                                {formData.form_v.relative_ecl_employee.relationship || 'Relative'}
+                              </Badge>
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                              <div>
+                                <p className="text-[11px] text-muted-foreground">Full Name</p>
+                                <p className="font-semibold text-foreground">{formData.form_v.relative_ecl_employee.name}</p>
+                              </div>
+                              <div>
+                                <p className="text-[11px] text-muted-foreground">Designation</p>
+                                <p className="font-medium text-foreground">{formData.form_v.relative_ecl_employee.designation}</p>
+                              </div>
+                              <div>
+                                <p className="text-[11px] text-muted-foreground">Colliery / Unit of Posting</p>
+                                <p className="font-medium text-foreground">{formData.form_v.relative_ecl_employee.colliery}</p>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-[11px] border-border text-muted-foreground bg-muted/40 font-normal py-1 px-2.5">
+                              No close relative currently employed in ECL/CIL
+                            </Badge>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     {/* Summary Card 2: Relationship & Declarations (Form-VI) */}
-                    <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
+                    <div className="rounded-xl border border-border/80 bg-card p-4 space-y-4">
                       <div className="flex items-center justify-between border-b border-border/60 pb-2">
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
                           <FileCheck2 className="h-4 w-4 text-purple-600" />
                           Declarations &amp; Plot Schedule (Form-VI)
                         </h4>
-                        <Badge variant="outline" className="text-[10px] border-emerald-300 text-emerald-700">
-                          Pooled: {prefillMeta?.pooled_acreage || '2.0000'} Acres
+                        <Badge variant="outline" className="text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/20">
+                          Total Pooled: {formatFixedNumber(totalPooledAcres, 4)} Acres
                         </Badge>
                       </div>
 
@@ -1246,6 +1343,76 @@ export function NomineeApplicationWizardModal({
                             <span>Mutual exclusivity (XOR burn of monetary compensation) confirmed.</span>
                           </div>
                         </div>
+                      </div>
+
+                      {/* Contributing Land Plots Table */}
+                      <div className="pt-2 space-y-2 border-t border-border/60">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-foreground">
+                            Itemized Contributing Land Plots
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            {contributingPlots.length} {contributingPlots.length === 1 ? 'Plot' : 'Plots'} Contributed
+                          </span>
+                        </div>
+
+                        {contributingPlots.length > 0 ? (
+                          <div className="overflow-x-auto rounded-lg border border-border/70">
+                            <table className="w-full text-left text-xs">
+                              <thead className="bg-muted/50 border-b border-border/70 text-[11px] text-muted-foreground font-semibold">
+                                <tr>
+                                  <th className="py-2 px-2.5 w-8">#</th>
+                                  <th className="py-2 px-2.5">Mouza (JL No)</th>
+                                  <th className="py-2 px-2.5">Khatian No</th>
+                                  <th className="py-2 px-2.5">Plot No</th>
+                                  <th className="py-2 px-2.5 text-right">Share Acreage (Acres)</th>
+                                  <th className="py-2 px-2.5">Landowner</th>
+                                  <th className="py-2 px-2.5 text-center">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-border/50 text-[11px]">
+                                {contributingPlots.map((plot, idx) => (
+                                  <tr key={plot.contribution_id || idx} className="hover:bg-muted/30 transition-colors">
+                                    <td className="py-2 px-2.5 font-medium text-muted-foreground">{idx + 1}</td>
+                                    <td className="py-2 px-2.5 font-medium text-foreground">
+                                      {plot.mouza} {plot.jl_no && plot.jl_no !== 'NA' ? `(${plot.jl_no})` : ''}
+                                    </td>
+                                    <td className="py-2 px-2.5 font-mono">{plot.khatian_no || 'NA'}</td>
+                                    <td className="py-2 px-2.5 font-mono font-medium">{plot.plot_no || 'NA'}</td>
+                                    <td className="py-2 px-2.5 text-right font-mono font-semibold text-foreground">
+                                      {formatFixedNumber(plot.share_acres, 4)}
+                                    </td>
+                                    <td className="py-2 px-2.5 text-muted-foreground">{plot.landowner_name}</td>
+                                    <td className="py-2 px-2.5 text-center">
+                                      <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-emerald-300 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/20">
+                                        {plot.status || 'ACTIVE'}
+                                      </Badge>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                              <tfoot className="bg-muted/40 border-t border-border/80 text-[11px] font-semibold">
+                                <tr>
+                                  <td colSpan={4} className="py-2 px-2.5 text-foreground">
+                                    Total Pooled Land Acreage:
+                                  </td>
+                                  <td className="py-2 px-2.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                    {formatFixedNumber(totalPooledAcres, 4)} Acres
+                                  </td>
+                                  <td colSpan={2} className="py-2 px-2.5 text-right">
+                                    <Badge className="text-[10px] bg-emerald-600 text-white font-medium">
+                                      Threshold Met (&gt;= 2.0000 Acres)
+                                    </Badge>
+                                  </td>
+                                </tr>
+                              </tfoot>
+                            </table>
+                          </div>
+                        ) : (
+                          <div className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+                            Pooled Acreage: <span className="font-semibold text-foreground">{prefillMeta?.pooled_acreage || '2.0000'} Acres</span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1338,6 +1505,17 @@ export function NomineeApplicationWizardModal({
                         <Badge variant="outline" className="text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30">
                           Real-Time DocxEngine
                         </Badge>
+                      </div>
+
+                      {/* Clarified Statutory Pre-filled Document Notice Banner */}
+                      <div className="rounded-lg border border-purple-200/80 bg-purple-50/60 dark:border-purple-900/50 dark:bg-purple-950/20 p-3 text-xs space-y-1">
+                        <div className="flex items-center gap-1.5 font-bold text-purple-900 dark:text-purple-200">
+                          <Info className="h-4 w-4 text-purple-600 shrink-0" />
+                          <span>Statutory Pre-filled Document Notice</span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          This preview is generated from official nomination pool data recorded in the system. Upon clicking &apos;Submit Application&apos;, all your newly entered bio-data, relative details, and witness declarations will be irrevocably compiled into your official Form-V &amp; Form-VI dossiers.
+                        </p>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1521,6 +1699,14 @@ export function NomineeApplicationWizardModal({
                             </span>
                           </div>
 
+                          {/* Pre-filled Notice Banner */}
+                          <div className="bg-purple-500/10 border-b border-purple-500/20 px-3.5 py-2 text-[11px] text-purple-900 dark:text-purple-200 flex items-center gap-2">
+                            <Info className="h-3.5 w-3.5 text-purple-600 shrink-0" />
+                            <span>
+                              <strong>Statutory Pre-filled Document Notice:</strong> This preview is generated from official nomination pool data recorded in the system. Upon clicking &apos;Submit Application&apos;, all your newly entered bio-data, relative details, and witness declarations will be irrevocably compiled into your official Form-V &amp; Form-VI dossiers.
+                            </span>
+                          </div>
+
                           {/* PDF View Frame */}
                           {effectivePoolId ? (
                             <div className="p-3 bg-muted/10">
@@ -1623,5 +1809,21 @@ export function NomineeApplicationWizardModal({
         )}
       </DialogContent>
     </Dialog>
+
+    <NomineeSubmissionSuccessDialog
+      open={showSuccessDialog}
+      application={submittedApp}
+      onClose={() => {
+        setShowSuccessDialog(false)
+        onOpenChange(false)
+        onSuccess?.(submittedApp)
+      }}
+      onProceedToUpload={(app) => {
+        setShowSuccessDialog(false)
+        onOpenChange(false)
+        onSuccess?.(app || submittedApp)
+      }}
+    />
+  </>
   )
 }

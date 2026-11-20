@@ -25,7 +25,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/shared/components/ui/dialog'
-import { Info, Loader2, CheckCircle2, Copy, Check, ArrowRight, FileCheck, FileX } from 'lucide-react'
+import { Info, Loader2, CheckCircle2, Copy, Check, ArrowRight, FileCheck, FileX, CreditCard, Users, Layers, Eye } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { PafCardFormatter } from '@/modules/paf/services/PafCardFormatter'
@@ -142,10 +142,10 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {/* Family Identification & PAN */}
-        <div className="p-4 border rounded-lg bg-card">
-          <h3 className="font-semibold mb-4 border-b pb-2">
+        <div className="p-4 border rounded-lg bg-card space-y-3">
+          <h3 className="font-semibold border-b pb-2">
             {t('step5.review.family_id', { defaultMessage: 'Family Identification' })}
           </h3>
           <dl className="space-y-2 text-sm">
@@ -155,13 +155,15 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
             </div>
             <div className="flex justify-between">
               <dt className="text-muted-foreground">{t('step5.review.pan', { defaultMessage: 'PAN' })}</dt>
-              <dd className="font-medium">{summaryData.pan_last4 ? `••••••••${summaryData.pan_last4}` : 'N/A'}</dd>
+              <dd className="font-medium font-mono">{summaryData.pan_last4 ? `••••••••${summaryData.pan_last4}` : 'N/A'}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-muted-foreground">{t('fields.pan_card_document', { defaultMessage: 'PAN Card Attached' })}</dt>
               <dd className="font-medium">
                 {summaryData.socioeconomic?.pan_card_file_id || summaryData.verification_file_id ? (
-                  <span className="text-success font-semibold">{t('status.attached_tick', { defaultMessage: '✓ Attached' })}</span>
+                  <span className="text-success font-semibold inline-flex items-center gap-1">
+                    <FileCheck className="w-3.5 h-3.5" /> {t('status.attached_tick', { defaultMessage: 'Attached' })}
+                  </span>
                 ) : (
                   <span className="text-muted-foreground">{t('status.not_attached', { defaultMessage: 'Not Attached' })}</span>
                 )}
@@ -180,9 +182,68 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
           </dl>
         </div>
 
+        {/* Bank Account Details */}
+        <div className="p-4 border rounded-lg bg-card space-y-3">
+          {(() => {
+            const bank = summaryData.socioeconomic?.bank_details || summaryData.bank_details || {}
+            const bankName = bank.bank_name || summaryData.bank_name || 'N/A'
+            const accountNumber = bank.account_number || summaryData.account_number || 'N/A'
+            const ifscCode = bank.ifsc_code || summaryData.ifsc_code || 'N/A'
+            const branchName = bank.branch_name || summaryData.branch_name || null
+            const accountType = bank.account_type || summaryData.account_type || 'SAVINGS'
+            const passbookFileId = bank.passbook_file_id || summaryData.socioeconomic?.passbook_file_id || summaryData.passbook_file_id
+
+            return (
+              <>
+                <h3 className="font-semibold border-b pb-2 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <CreditCard className="w-4 h-4 text-primary" />
+                    <span>{t('step1.bank_title', { defaultMessage: 'Bank Account' })}</span>
+                  </span>
+                  <Badge variant="outline" className="text-[10px]">
+                    {accountType}
+                  </Badge>
+                </h3>
+                <dl className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">{t('fields.bank_name', { defaultMessage: 'Bank Name' })}</dt>
+                    <dd className="font-medium">{bankName}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">{t('fields.account_number', { defaultMessage: 'Account No' })}</dt>
+                    <dd className="font-mono font-medium">{accountNumber}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">{t('fields.ifsc_code', { defaultMessage: 'IFSC Code' })}</dt>
+                    <dd className="font-mono font-medium">{ifscCode}</dd>
+                  </div>
+                  {branchName && (
+                    <div className="flex justify-between">
+                      <dt className="text-muted-foreground">{t('fields.branch_name', { defaultMessage: 'Branch' })}</dt>
+                      <dd className="font-medium">{branchName}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">{t('fields.bank_passbook', { defaultMessage: 'Passbook / Cheque' })}</dt>
+                    <dd className="font-medium">
+                      {passbookFileId ? (
+                        <span className="text-success font-semibold inline-flex items-center gap-1">
+                          <FileCheck className="w-3.5 h-3.5" /> {t('status.attached', { defaultMessage: 'Attached' })}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">{t('status.not_attached', { defaultMessage: 'Not Attached' })}</span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </>
+            )
+          })()}
+        </div>
+
         {/* Socio-Economic Data */}
-        <div className="p-4 border rounded-lg bg-card">
-          <h3 className="font-semibold mb-4 border-b pb-2">
+        <div className="p-4 border rounded-lg bg-card space-y-3">
+          <h3 className="font-semibold border-b pb-2">
             {t('step4.title', { defaultMessage: 'Socio-Economic Data' })}
           </h3>
           <dl className="space-y-2 text-sm">
@@ -211,8 +272,130 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
           </dl>
         </div>
 
+        {/* Step 2: Family Members Detailed Table */}
+        <div className="p-4 border rounded-lg bg-card md:col-span-2 lg:col-span-3 space-y-3">
+          <div className="flex items-center justify-between border-b pb-2">
+            <h3 className="font-semibold flex items-center gap-2">
+              <Users className="w-4 h-4 text-primary" />
+              <span>{t('stepper.members', { defaultMessage: 'Registered Family Members' })}</span>
+            </h3>
+            <Badge variant="outline" className="text-xs font-mono">
+              {summaryData.members?.length || 0} {t('common.members_count', { defaultMessage: 'members' })}
+            </Badge>
+          </div>
+          {summaryData.members && summaryData.members.length > 0 ? (
+            <div className="border rounded-md overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-muted/50 border-b text-muted-foreground font-medium">
+                  <tr>
+                    <th className="py-2 px-3">#</th>
+                    <th className="py-2 px-3">{t('fields.member_name', { defaultMessage: 'Member Name' })}</th>
+                    <th className="py-2 px-3">{t('fields.relation', { defaultMessage: 'Relation' })}</th>
+                    <th className="py-2 px-3">{t('fields.age_gender', { defaultMessage: 'Age / Gender' })}</th>
+                    <th className="py-2 px-3">{t('fields.dependency', { defaultMessage: 'Dependency' })}</th>
+                    <th className="py-2 px-3">{t('fields.aadhaar_pan', { defaultMessage: 'Aadhaar / PAN' })}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                  {summaryData.members.map((m: any, idx: number) => (
+                    <tr key={m.member_id || idx} className="hover:bg-muted/20">
+                      <td className="py-2 px-3 text-muted-foreground font-mono">{idx + 1}</td>
+                      <td className="py-2 px-3 font-medium text-foreground">{m.member_name}</td>
+                      <td className="py-2 px-3">{m.relation}</td>
+                      <td className="py-2 px-3">
+                        {m.age ? `${m.age} yrs` : '—'} {m.gender ? `(${m.gender})` : ''}
+                      </td>
+                      <td className="py-2 px-3">
+                        <Badge variant={m.is_dependent ? 'default' : 'outline'} className="text-[10px]">
+                          {m.is_dependent ? t('status.dependent', { defaultMessage: 'Dependent' }) : t('status.independent', { defaultMessage: 'Independent' })}
+                        </Badge>
+                      </td>
+                      <td className="py-2 px-3 font-mono text-muted-foreground">
+                        {m.aadhaar_last4 ? `Aadhaar: •••• ${m.aadhaar_last4}` : '—'}
+                        {m.pan_last4 ? ` · PAN: •••• ${m.pan_last4}` : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground italic py-2">{t('step2.no_members', { defaultMessage: 'No additional family members added.' })}</p>
+          )}
+        </div>
+
+        {/* Step 3: Assets & Property Detailed Table */}
+        <div className="p-4 border rounded-lg bg-card md:col-span-2 lg:col-span-3 space-y-3">
+          <div className="flex items-center justify-between border-b pb-2">
+            <h3 className="font-semibold flex items-center gap-2">
+              <Layers className="w-4 h-4 text-primary" />
+              <span>{t('step3.title', { defaultMessage: 'Surveyed Assets & Property' })}</span>
+            </h3>
+            <Badge variant="outline" className="text-xs font-mono">
+              {summaryData.assets?.length || 0} {t('common.assets_count', { defaultMessage: 'assets' })}
+            </Badge>
+          </div>
+          {summaryData.assets && summaryData.assets.length > 0 ? (
+            <div className="border rounded-md overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-muted/50 border-b text-muted-foreground font-medium">
+                  <tr>
+                    <th className="py-2 px-3">#</th>
+                    <th className="py-2 px-3">{t('fields.class_type', { defaultMessage: 'Asset Class / Type' })}</th>
+                    <th className="py-2 px-3">{t('fields.plot', { defaultMessage: 'Plot No' })}</th>
+                    <th className="py-2 px-3">{t('fields.quantity', { defaultMessage: 'Quantity / Dimensions' })}</th>
+                    <th className="py-2 px-3">{t('fields.structure_photos', { defaultMessage: 'Photo Attachment' })}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                  {summaryData.assets.map((a: any, idx: number) => {
+                    const dims = a.dimensions || {}
+                    const photoId = dims.photo_file_id || a.photo_file_id
+                    return (
+                      <tr key={a.asset_id || idx} className="hover:bg-muted/20">
+                        <td className="py-2 px-3 text-muted-foreground font-mono">{idx + 1}</td>
+                        <td className="py-2 px-3">
+                          <span className="font-medium text-foreground">{a.asset_type || a.asset_class}</span>
+                          <span className="text-[10px] text-muted-foreground ml-1.5">({a.asset_class})</span>
+                        </td>
+                        <td className="py-2 px-3 font-mono">{a.plot_no ? `Plot ${a.plot_no}` : '—'}</td>
+                        <td className="py-2 px-3">
+                          <span className="font-semibold">{a.quantity}</span> {a.unit}
+                          {dims.plinth_area_sqft && (
+                            <span className="text-muted-foreground ml-1.5">
+                              ({dims.plinth_area_sqft} sq.ft{dims.length_ft && dims.width_ft ? ` · ${dims.length_ft}' × ${dims.width_ft}'` : ''})
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 px-3">
+                          {photoId ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-6 text-[10px] px-2 gap-1 text-primary border-primary/30 hover:bg-primary/5"
+                              onClick={() => window.open(`/api/files/${photoId}/download`, '_blank')}
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>{t('actions.view', { defaultMessage: 'View Photo' })}</span>
+                            </Button>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground">{t('status.not_attached', { defaultMessage: 'None' })}</span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground italic py-2">{t('step3.no_assets', { defaultMessage: 'No assets surveyed.' })}</p>
+          )}
+        </div>
+
         {/* Census & Asset Counts */}
-        <div className="p-4 border rounded-lg bg-card md:col-span-2">
+        <div className="p-4 border rounded-lg bg-card md:col-span-2 lg:col-span-3">
           <h3 className="font-semibold mb-4 border-b pb-2">
             {t('step5.review.census_det', { defaultMessage: 'Census Inventory Details' })}
           </h3>

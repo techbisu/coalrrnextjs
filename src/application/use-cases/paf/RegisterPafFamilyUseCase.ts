@@ -115,6 +115,13 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
 
     // 6. Build family entity (validates business rules)
     const nowTs = nowEpoch()
+    const s1 = step1 as any
+    const isPanPreverified = Boolean(s1.pan_verified || dupCheck.is_preverified)
+    const panVerified = isPanPreverified
+    const panVerifiedBy = panVerified ? (request.actor_user_id || 'AUTO_CROSS_DB') : null
+    const panVerifiedTs = panVerified ? BigInt(nowTs) : null
+    const ownerId = dupCheck.matched_owner_id || s1.owner_id || null
+
     const familyResult = PafFamily.create({
       paf_id: pafId,
       proposal_id,
@@ -122,7 +129,10 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
       family_head_name: step1.family_head_name,
       pan_hash,
       pan_last4,
-      pan_verified: false,
+      pan_verified: panVerified,
+      pan_verified_by: panVerifiedBy,
+      pan_verified_ts: panVerifiedTs,
+      owner_id: ownerId,
       aadhaar_hash: aadhaarHashable?.aadhaar_hash ?? null,
       aadhaar_last4: aadhaarHashable?.aadhaar_last4 ?? null,
       category: step1.category,

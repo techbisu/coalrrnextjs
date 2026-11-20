@@ -93,7 +93,7 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
         return Result.fail('SINGLE_JOB_PER_PAN_VIOLATION')
       }
 
-      // f. Upsert employment.application with state 'SUBMITTED'
+      // f. Upsert employment.application with state 'FORM_V_SUBMITTED'
       const v = form_v_data || ({} as Partial<FormVInput>)
       const nomineeDob = v.nominee_dob ? new Date(v.nominee_dob) : null
 
@@ -110,7 +110,7 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
         nomineePhone: v.nominee_phone,
         formVData: form_v_data ? (form_v_data as Record<string, any>) : null,
         formVIData: form_vi_data ? (form_vi_data as Record<string, any>) : null,
-        state: is_citizen_submission ? 'SUBMITTED' : (form_v_data ? 'SUBMITTED' : (pool.application?.[0]?.state || 'POOLING')),
+        state: is_citizen_submission ? 'FORM_V_SUBMITTED' : (form_v_data ? 'FORM_V_SUBMITTED' : (pool.application?.[0]?.state || 'POOLING')),
         actorId: actor_id,
         nomineeOwnerId: pool.owner_id || null,
       })
@@ -130,7 +130,28 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
         // Non-blocking audit
       }
 
-      // i. Return Result.ok(application)
+      // i. Emit domain outbox event for citizen notification (SMS/Email/WhatsApp)
+      try {
+        const { EventBus } = await import('@/core/notifications/EventBus')
+        await EventBus.publish({
+          event_name: 'NOMINATION_SUBMITTED',
+          module: 'employment',
+          user_id: String(actor_id),
+          entity_id: application.id,
+          data: {
+            application_id: application.id,
+            application_code: application.application_code,
+            citizen_name: pool.nominee_name,
+            nominee_name: application.nominee_name || pool.nominee_name,
+            pool_id: pool.id,
+            project_name: pool.projectName,
+          },
+        }).catch((err) => console.warn('[ApplyEmploymentUseCase] EventBus.publish warning:', err))
+      } catch {
+        // Non-blocking event publish
+      }
+
+      // j. Return Result.ok(application)
       return Result.ok(application)
     } catch (e: any) {
       return Result.fail(e.message || String(e))

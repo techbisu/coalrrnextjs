@@ -41,58 +41,58 @@ import { headers } from 'next/headers'
 export async function authorizeApi(permission: string | string[]): Promise<AuthorizeApiResult> {
   const h = await headers().catch(() => null)
   const referer = h?.get('referer') || ''
-  const isCitizenPortal = referer.includes('/citizen')
+  const pathname = h?.get('x-pathname') || h?.get('x-invoke-path') || ''
+  const isCitizenContext =
+    referer.includes('/citizen') ||
+    referer.includes('/api/citizen') ||
+    pathname.startsWith('/citizen') ||
+    pathname.startsWith('/api/citizen')
 
   const { getCurrentCitizen } = await import('@/lib/citizen-auth')
   const citizen = await getCurrentCitizen().catch(() => null)
   const user = await getCurrentUser().catch(() => null)
 
-  if (citizen && (isCitizenPortal || !user)) {
-    if (citizen) {
-      const perms = Array.isArray(permission) ? permission : [permission]
-      const citizenAllowedPerms = [
-        'project.view',
-        'claim.view',
-        'claim.create',
-        'claim.submit',
-        'claim.edit',
-        'dashboard.view',
-        'document.view',
-        'document.generate',
-        'document.save',
-        '*',
-      ]
-      const hasAccess = perms.some(
-        (p) =>
-          citizenAllowedPerms.includes(p) ||
-          p.startsWith('claim.') ||
-          p.startsWith('document.') ||
-          p === 'project.view' ||
-          p === 'dashboard.view'
-      )
-      if (hasAccess) {
-        return {
-          success: true,
-          user: {
-            id: citizen.id,
-            email: `${citizen.pan_last4}@citizen.local`,
-            name: citizen.full_name,
-            mobile: citizen.mobile || '',
-            pan_hash: citizen.pan_hash || '',
-            pan_number: citizen.pan_number || null,
-            pan_last4: citizen.pan_last4 || null,
-            owner_id: citizen.owner_id || null,
-            aadhaar_hash: citizen.pan_hash || '',
-            roles: ['citizen'],
-            permissions: citizenAllowedPerms,
-            scope: { all: true, tenant_id: 'public' },
-            tenant_id: 'public',
-            is_citizen: true,
-          } as any,
-        }
+  // Explicit citizen routes/permissions: only authorized when visiting /citizen or /api/citizen/
+  if (citizen && isCitizenContext) {
+    const perms = Array.isArray(permission) ? permission : [permission]
+    const citizenAllowedPerms = [
+      'project.view',
+      'claim.view',
+      'claim.create',
+      'claim.submit',
+      'claim.edit',
+      'document.view',
+      'document.generate',
+      'document.save',
+    ]
+    const hasAccess = perms.every(
+      (p) =>
+        citizenAllowedPerms.includes(p) ||
+        p.startsWith('claim.') ||
+        p.startsWith('document.')
+    )
+    if (hasAccess) {
+      return {
+        success: true,
+        user: {
+          id: citizen.id,
+          email: `${citizen.pan_last4}@citizen.local`,
+          name: citizen.full_name,
+          mobile: citizen.mobile || '',
+          pan_hash: citizen.pan_hash || '',
+          pan_number: citizen.pan_number || null,
+          pan_last4: citizen.pan_last4 || null,
+          owner_id: citizen.owner_id || null,
+          aadhaar_hash: citizen.pan_hash || '',
+          roles: ['citizen'],
+          permissions: citizenAllowedPerms,
+          scope: { all: true, tenant_id: 'public' },
+          tenant_id: 'public',
+          is_citizen: true,
+        } as any,
       }
     }
-    const res = unauthorized()
+    const res = forbidden()
     return { success: false, response: res }
   }
 
@@ -122,22 +122,6 @@ export async function authorizeApi(permission: string | string[]): Promise<Autho
 export async function authorizeModuleApi(moduleCode: string, action: string = 'view'): Promise<AuthorizeApiResult> {
   const user = await getCurrentUser()
   if (!user) {
-    const { getCurrentCitizen } = await import('@/lib/citizen-auth')
-    const citizen = await getCurrentCitizen().catch(() => null)
-    if (citizen) {
-      return {
-        success: true,
-        user: {
-          id: citizen.id,
-          email: `${citizen.pan_last4}@citizen.local`,
-          name: citizen.full_name,
-          roles: ['citizen'],
-          permissions: ['*'],
-          scope: { all: true, tenant_id: 'public' },
-          is_citizen: true,
-        } as any,
-      }
-    }
     const res = unauthorized()
     return { success: false, response: res }
   }

@@ -117,10 +117,10 @@ export class ChromiumPdfAdapter {
           } catch {}
           reject(
             new Error(
-              `Chromium PDF rendering timed out after ${options.timeoutMs ?? 15000}ms`
+              `Chromium PDF rendering timed out after ${options.timeoutMs ?? 30000}ms`
             )
           )
-        }, options.timeoutMs ?? 15000)
+        }, options.timeoutMs ?? 30000)
 
         const child = spawn(binaryPath, args, { windowsHide: true })
         let stderrData = ''

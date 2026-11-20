@@ -1,6 +1,7 @@
 import 'server-only'
 import { db } from '@/lib/db'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { PAF_FAMILY_FLOW_CODE } from '@/core/workflow/flows/paf.flow'
 import {
   ROUTING_TIERS,
   CANONICAL_OPERATIONAL_ROLES,
@@ -455,7 +456,7 @@ export class TransitionRouter {
     const tier = await roleTier(role)
     let entityScope: EntityScope = { areaCd: null, mineCd: null, crossCollieryCds: [] }
     try {
-      entityScope = await loadEntityScope(entityId)
+      entityScope = await loadEntityScope(entityId, params.entityType)
     } catch {
       // Non-proposal or unresolvable entity scope falls back to empty scope
     }
@@ -540,10 +541,13 @@ export class TransitionRouter {
       }
     }
     if (!machineCode) {
-      machineCode =
-        entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
-          ? 'COMPENSATION_PAYROLL'
-          : 'LAND_SCHEDULE_CBA'
+      if (entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
+        machineCode = PAF_FAMILY_FLOW_CODE
+      } else if (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
+        machineCode = 'COMPENSATION_PAYROLL'
+      } else {
+        machineCode = 'LAND_SCHEDULE_CBA'
+      }
     }
     const targetState = targetStateOrPhase
 

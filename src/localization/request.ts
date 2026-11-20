@@ -19,6 +19,13 @@ export default getRequestConfig(async () => {
   // Provide minimum required namespaces if DB is completely empty
   if (!messages.common) messages.common = { fallback: 'true' };
 
+  // Bidirectionally unify paf and paf_census so both prefixes resolve seamlessly
+  if (messages.paf || messages.paf_census) {
+    const unifiedPaf = { ...(messages.paf || {}), ...(messages.paf_census || {}) };
+    messages.paf = unifiedPaf;
+    messages.paf_census = unifiedPaf;
+  }
+
   return {
     locale,
     messages,

@@ -131,23 +131,32 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
     const s3 = (request as any).step3
     if (s3?.assets && Array.isArray(s3.assets)) {
       const nowTs = nowEpoch()
-      const assetDtos = s3.assets.map((a: any) => ({
-        asset_id: a.asset_id || uuid(),
-        paf_id: request.paf_id,
-        asset_class: a.asset_class,
-        asset_type: a.asset_type,
-        description: a.description ?? null,
-        schedule_id: a.schedule_id ?? null,
-        mouza_lgd: a.mouza_lgd ?? null,
-        plot_no: a.plot_no ?? null,
-        geometry: a.geometry ?? undefined,
-        quantity: a.quantity ?? 1,
-        unit: a.unit ?? 'EACH',
-        dimensions: a.dimensions ?? undefined,
-        freeze_status: a.freeze_status ?? 'PENDING',
-        entry_by: request.actor_user_id,
-        entry_ts: nowTs,
-      }))
+      const assetDtos = s3.assets.map((a: any) => {
+        const photoFileId = a.photo_file_id || a.dimensions?.photo_file_id || null
+        const photoFileIds = a.photo_file_ids || a.dimensions?.photo_file_ids || (photoFileId ? [photoFileId] : [])
+        const dimensions = {
+          ...(a.dimensions || {}),
+          ...(photoFileId ? { photo_file_id: photoFileId } : {}),
+          ...(photoFileIds.length > 0 ? { photo_file_ids: photoFileIds } : {}),
+        }
+        return {
+          asset_id: a.asset_id || uuid(),
+          paf_id: request.paf_id,
+          asset_class: a.asset_class,
+          asset_type: a.asset_type,
+          description: a.description ?? null,
+          schedule_id: a.schedule_id ?? null,
+          mouza_lgd: a.mouza_lgd ?? null,
+          plot_no: a.plot_no ?? null,
+          geometry: a.geometry ?? undefined,
+          quantity: a.quantity ?? 1,
+          unit: a.unit ?? 'EACH',
+          dimensions: Object.keys(dimensions).length > 0 ? dimensions : undefined,
+          freeze_status: a.freeze_status ?? 'PENDING',
+          entry_by: request.actor_user_id,
+          entry_ts: nowTs,
+        }
+      })
       const assetResult = await this.repo.saveAssets(request.paf_id, assetDtos)
       if (assetResult.isFailure) return assetResult
     }

@@ -5,6 +5,7 @@ import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } fr
 import { acqProposalRepository, userOrgScopeRepositoryExport } from '@/infrastructure/di/Container'
 import { UserScopeService } from '@/core/authorization/services/UserScopeService'
 import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
+import { PAF_FAMILY_FLOW_CODE } from '@/core/workflow/flows/paf.flow'
 
 /**
  * GET /api/workflow/route-preview/[moduleCode]/[entityType]/[entityId]
@@ -165,16 +166,36 @@ export async function GET(
 
     const isReturn = transition === 'return_to_previous' || transition === 'return'
     if (isReturn) {
+      let currentState: string | null = null
+      let flowCode: string | null = null
+
       const proc = await db.process.findFirst({
         where: { entity_type: entityType, entity_id: entityId },
       })
-      if (!proc) {
+      if (proc) {
+        currentState = proc.state
+        flowCode = proc.flow_code
+      } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
+        const paf = await db.paf_family.findUnique({
+          where: { paf_id: entityId },
+          select: { census_state: true },
+        })
+        if (paf?.census_state) {
+          currentState = paf.census_state.startsWith('PAF_')
+            ? paf.census_state
+            : `PAF_${paf.census_state}`
+          flowCode = PAF_FAMILY_FLOW_CODE
+        }
+      }
+
+      if (!currentState) {
         return NextResponse.json({ error: 'No active workflow process' }, { status: 404 })
       }
+
       const { FLOWS } = await import('@/core/workflow/spine/registry')
-      const flow = FLOWS[proc.flow_code] || FLOWS[moduleCode]
-      const returnTrans = flow?.transitions.find((t: any) => t.from === proc.state && t.action === 'RETURN')
-      const target = returnTrans?.to || 'Drafting'
+      const flow = (flowCode && (FLOWS as any)[flowCode]) || (FLOWS as any)[moduleCode] || (FLOWS as any)[PAF_FAMILY_FLOW_CODE]
+      const returnTrans = flow?.transitions.find((t: any) => t.from === currentState && t.action === 'RETURN')
+      const target = returnTrans?.to || (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY ? 'PAF_INTAKE' : 'Drafting')
       const route = await router.resolveReturnRoute({
         entityId,
         targetStateOrPhase: target,
@@ -188,17 +209,37 @@ export async function GET(
     // to an explicit target state/phase (transition=<stateCode>).
     let targetStateOrPhase = transition
     if (transition === 'forward') {
+      let currentState: string | null = null
+      let flowCode: string | null = null
+
       const proc = await db.process.findFirst({
         where: { entity_type: entityType, entity_id: entityId },
       })
-      if (!proc) {
+      if (proc) {
+        currentState = proc.state
+        flowCode = proc.flow_code
+      } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
+        const paf = await db.paf_family.findUnique({
+          where: { paf_id: entityId },
+          select: { census_state: true },
+        })
+        if (paf?.census_state) {
+          currentState = paf.census_state.startsWith('PAF_')
+            ? paf.census_state
+            : `PAF_${paf.census_state}`
+          flowCode = PAF_FAMILY_FLOW_CODE
+        }
+      }
+
+      if (!currentState) {
         return NextResponse.json({ error: 'No active workflow process' }, { status: 404 })
       }
+
       const { FLOWS } = await import('@/core/workflow/spine/registry')
-      const flow = FLOWS[proc.flow_code] || FLOWS[moduleCode]
+      const flow = (flowCode && (FLOWS as any)[flowCode]) || (FLOWS as any)[moduleCode] || (FLOWS as any)[PAF_FAMILY_FLOW_CODE]
       const forwardTrans = flow?.transitions.find(
         (t: any) =>
-          t.from === proc.state &&
+          t.from === currentState &&
           t.action !== 'RETURN' &&
           t.action !== 'REJECT' &&
           !t.action.toLowerCase().includes('reject')

@@ -218,7 +218,7 @@ export const NAV_ITEMS: NavItem[] = [
     module: 'M10',
     icon: 'Briefcase',
     description: 'Form-V/VI bio-data application wizard and status tracking',
-    portals: ['public'],
+    portals: ['ecl'],
     requiredPermission: 'employment.view',
     section: 'modules',
   },

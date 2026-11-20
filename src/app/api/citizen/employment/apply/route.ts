@@ -111,15 +111,80 @@ export async function GET(request: NextRequest) {
       ? await db.form_i_claim.findMany({
           where: { id: { in: claimIds } },
           select: {
+            id: true,
             claimant_name: true,
             present_address: true,
             permanent_address: true,
             caste_category: true,
+            form_i_claim_plot: {
+              select: {
+                id: true,
+                plot_no: true,
+                khatian_no: true,
+              },
+            },
           },
         })
       : []
 
+    const claimMap = new Map(claimRows.map((c: any) => [c.id, c]))
     const primaryClaim: any = claimRows[0] || {}
+
+    // Contributing plots resolution
+    const plotKeys = (pool.nominee_pool_contribution || [])
+      .map((c: any) => c.plot_id || c.share_register?.plot_no)
+      .filter(Boolean) as string[]
+
+    const plotSchedules = plotKeys.length
+      ? await db.plot_schedule.findMany({
+          where: { plot_no: { in: plotKeys } },
+          select: {
+            plot_no: true,
+            jl_no: true,
+            mouza_lgd: true,
+            plot_number: true,
+          },
+        })
+      : []
+
+    const schedMap = new Map(plotSchedules.map((s: any) => [s.plot_no, s]))
+    const mouzaLgds = [...new Set(plotSchedules.map((s: any) => s.mouza_lgd).filter(Boolean))]
+
+    const mouzas = mouzaLgds.length
+      ? await db.mouza.findMany({
+          where: { mouza_lgd: { in: mouzaLgds } },
+          select: { mouza_lgd: true, mouza_en: true, jl_no: true },
+        })
+      : []
+    const mouzaMap = new Map(mouzas.map((m: any) => [String(m.mouza_lgd), m]))
+
+    const contributingPlots = (pool.nominee_pool_contribution || []).map((contrib: any) => {
+      const claim: any = claimMap.get(contrib.form_i_claim_id ?? contrib.share_register?.claim_id ?? '')
+      const matchedPlot = (claim?.form_i_claim_plot || []).find(
+        (p: any) => p.plot_no === contrib.plot_id || p.id === contrib.form_i_claim_plot_id
+      ) || claim?.form_i_claim_plot?.[0]
+
+      const rawPlotNo = contrib.plot_id || contrib.share_register?.plot_no || matchedPlot?.plot_no || 'NA'
+      const sched = schedMap.get(rawPlotNo)
+      const mouzaInfo = sched?.mouza_lgd ? mouzaMap.get(String(sched.mouza_lgd)) : null
+
+      const plotNo = sched?.plot_number || rawPlotNo
+      const khatianNo = contrib.share_register?.khatian_no || matchedPlot?.khatian_no || 'NA'
+      const mouza = mouzaInfo?.mouza_en || contrib.share_register?.mouza || contrib.share_register?.village_name || 'NA'
+      const jlNo = (sched?.jl_no ? String(sched.jl_no) : '') || (mouzaInfo?.jl_no ? String(mouzaInfo.jl_no) : '') || (contrib.share_register?.jl_no ? String(contrib.share_register.jl_no) : 'NA')
+      const landownerName = contrib.share_register?.landowner_name || claim?.claimant_name || pool.land_owner?.full_name || 'Landowner'
+
+      return {
+        contribution_id: contrib.id,
+        plot_no: plotNo,
+        khatian_no: khatianNo,
+        mouza: mouza,
+        jl_no: jlNo,
+        share_acres: Number(contrib.share_acres || 0),
+        status: contrib.status || 'ACTIVE',
+        landowner_name: landownerName,
+      }
+    })
 
     // Check existing application data if any
     const existingApp = pool.application?.[0]
@@ -185,6 +250,7 @@ export async function GET(request: NextRequest) {
       proj_cd: pool.proj_cd,
       project_name: (pool.project as any)?.projNm || pool.proj_cd,
       pooled_acreage: Number(pool.pooled_acreage).toFixed(4),
+      contributing_plots: contributingPlots,
       form_v: {
         nominee_name: nomineeName,
         nominee_father_name: nomineeFatherName,
@@ -221,6 +287,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       prefill_data: prefillData,
+      contributing_plots: contributingPlots,
       is_paf: isPaf,
     })
   } catch (error: any) {

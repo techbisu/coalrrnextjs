@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState } from 'react'
-import { Layers, Ruler, MapPin, AlertTriangle, Plus, Pencil, Trash2, Loader2, Camera } from 'lucide-react'
+import { Layers, Ruler, MapPin, AlertTriangle, Plus, Pencil, Trash2, Loader2, Camera, Eye, RefreshCw } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from '@/shared/components/ui/dialog'
 import { CollapsibleSectionCard } from '@/shared/components/coalrr'
-import { FileUploader } from '@/modules/file-management/components/FileUploader'
+import { DocumentUploader } from '@/shared/components/coalrr/DocumentUploader'
 import { PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 import { AssetFormDialog } from '@/modules/paf/components/dialogs/AssetFormDialog'
@@ -246,17 +246,52 @@ export function PafAssetsSection({
                           </div>
                         </td>
                         <td className="py-2 px-3">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 text-xs px-2.5 gap-1.5 border-border hover:bg-muted"
-                            onClick={() => setUploadAsset(a)}
-                            title={t('step3.upload_photos', { defaultMessage: 'Upload Asset Photos & Docs' })}
-                          >
-                            <Camera className="w-3.5 h-3.5 text-primary" />
-                            <span>{t('step3.photos', { defaultMessage: 'Photos & GPS' })}</span>
-                          </Button>
+                          {(() => {
+                            const photoId = a.dimensions?.photo_file_id || a.photo_file_id
+                            if (photoId) {
+                              return (
+                                <div className="flex items-center gap-1.5">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 text-xs px-2 gap-1 text-primary border-primary/30 hover:bg-primary/5"
+                                    onClick={() => window.open(`/api/files/${photoId}/download`, '_blank')}
+                                    title="View attached photo"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                    <span>{t('actions.view', { defaultMessage: 'View' })}</span>
+                                  </Button>
+                                  {!isLocked && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 text-xs px-2 gap-1 text-muted-foreground hover:text-foreground"
+                                      onClick={() => setUploadAsset(a)}
+                                      title="Replace / Manage Photos"
+                                    >
+                                      <RefreshCw className="w-3 h-3" />
+                                      <span>{t('actions.replace', { defaultMessage: 'Replace' })}</span>
+                                    </Button>
+                                  )}
+                                </div>
+                              )
+                            }
+                            return (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-xs px-2.5 gap-1.5 border-border hover:bg-muted"
+                                onClick={() => setUploadAsset(a)}
+                                title={t('step3.upload_photos', { defaultMessage: 'Upload Asset Photos & Docs' })}
+                              >
+                                <Camera className="w-3.5 h-3.5 text-primary" />
+                                <span>{t('step3.photos', { defaultMessage: 'Photos & GPS' })}</span>
+                              </Button>
+                            )
+                          })()}
                         </td>
                         {!isLocked && (
                           <td className="py-2 px-3 text-right">
@@ -369,20 +404,62 @@ export function PafAssetsSection({
 
           {uploadAsset && (
             <div className="py-2">
-              <FileUploader
-                module="paf"
+              <DocumentUploader
+                checklist_item_key={uploadAsset.asset_class === 'STRUCTURE' ? 'paf_structure_photo' : 'paf_asset_photo'}
+                label={
+                  uploadAsset.asset_class === 'STRUCTURE'
+                    ? t('fields.structure_photos', { defaultMessage: 'Structure Photo' })
+                    : t('fields.asset_photos', { defaultMessage: 'Asset Photo / Document' })
+                }
+                mode="single"
+                fileId={uploadAsset.dimensions?.photo_file_id || uploadAsset.photo_file_id || undefined}
                 entity_type={PAF_FILE_ENTITY_TYPES.ASSET}
                 entity_id={uploadAsset.asset_id}
+                module="paf"
                 tag={uploadAsset.asset_class === 'STRUCTURE' ? PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO : PAF_CENSUS_DOC_TYPES.ASSET_PHOTO}
-                tags={[uploadAsset.asset_class === 'STRUCTURE' ? PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO : PAF_CENSUS_DOC_TYPES.ASSET_PHOTO]}
-                accept="image/*,application/pdf"
-                multiple={true}
-                maxFiles={10}
-                maxSizeMb={10}
-                compact
                 disabled={isLocked}
-                onUploadComplete={() => {
-                  onRefresh?.()
+                onChange={async (doc) => {
+                  const d = Array.isArray(doc) ? doc[0] : doc
+                  if (d?.id && pafId) {
+                    try {
+                      await fetch(`/api/paf/family/${pafId}/assets/${uploadAsset.asset_id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          dimensions: {
+                            ...(uploadAsset.dimensions || {}),
+                            photo_file_id: d.id,
+                          },
+                        }),
+                      })
+                      toast.success(t('messages.photo_attached', { defaultMessage: 'Photo attached successfully' }))
+                      onRefresh?.()
+                      setUploadAsset(null)
+                    } catch {
+                      toast.error('Failed to attach photo')
+                    }
+                  }
+                }}
+                onRemove={async () => {
+                  if (pafId) {
+                    try {
+                      await fetch(`/api/paf/family/${pafId}/assets/${uploadAsset.asset_id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          dimensions: {
+                            ...(uploadAsset.dimensions || {}),
+                            photo_file_id: null,
+                          },
+                        }),
+                      })
+                      toast.success(t('messages.photo_removed', { defaultMessage: 'Photo removed' }))
+                      onRefresh?.()
+                      setUploadAsset(null)
+                    } catch {
+                      toast.error('Failed to remove photo')
+                    }
+                  }
                 }}
               />
             </div>

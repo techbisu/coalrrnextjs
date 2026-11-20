@@ -137,13 +137,49 @@ export const CANONICAL_OPERATIONAL_ROLES: readonly OperationalRoleDefinition[] =
     level: 'AREA',
     aliases: ['Area Office', 'AreaOffice', 'Area Officer', 'AreaOfficer'],
   },
+  {
+    canonicalRole: 'Area Personnel Manager',
+    tier: ROUTING_TIERS.AREA,
+    level: 'AREA',
+    aliases: [
+      'Area Personnel Manager',
+      'AreaPersonnelManager',
+      'Area PM',
+      'AreaPM',
+      'APM',
+    ],
+  },
 
   // HQ Tier
   {
     canonicalRole: 'GM LRE',
     tier: ROUTING_TIERS.HQ,
     level: 'HQ',
-    aliases: ['GM LRE', 'GMLre', 'GM Lre', 'Land Officer LRE', 'LandOfficerLRE'],
+    aliases: ['GM LRE', 'GMLre', 'GM Lre', 'GM_LRE', 'Land Officer LRE', 'LandOfficerLRE'],
+  },
+  {
+    canonicalRole: 'HQ Personnel Officer',
+    tier: ROUTING_TIERS.HQ,
+    level: 'HQ',
+    aliases: [
+      'HQ Personnel Officer',
+      'HQPersonnelOfficer',
+      'Personnel Officer',
+      'PersonnelOfficer',
+      'HQ Personnel Manager',
+      'HQPersonnelManager',
+    ],
+  },
+  {
+    canonicalRole: 'HQ Land Officer',
+    tier: ROUTING_TIERS.HQ,
+    level: 'HQ',
+    aliases: [
+      'HQ Land Officer',
+      'HQLandOfficer',
+      'HQ Revenue Officer',
+      'HQRevenueOfficer',
+    ],
   },
   {
     canonicalRole: 'GM Planning',
@@ -244,9 +280,17 @@ export const WORKFLOW_CODE_TO_MODE = {
   COMPENSATION_PAYROLL: 'comp_payroll',
   RNR_PAYROLL: 'rnr_payroll',
   POSSESSION: 'poss',
+  EMPLOYMENT_APP: 'employment',
 } as const
 
-export type AcquisitionModeCode = 'cba' | 'dp' | 'rfctlarr' | 'comp_payroll' | 'rnr_payroll' | 'poss'
+export type AcquisitionModeCode =
+  | 'cba'
+  | 'dp'
+  | 'rfctlarr'
+  | 'comp_payroll'
+  | 'rnr_payroll'
+  | 'poss'
+  | 'employment'
 
 export const ACQ_MODE_ID_TO_MODE: Record<number | string, AcquisitionModeCode> = {
   1: 'cba',
@@ -263,9 +307,21 @@ export const CANONICAL_MODE_PREFIXES = [
   'dp_',
   'rfctlarr_',
   'poss_',
+  'emp_',
 ] as const
 
 export const WORKFLOW_STATE_TO_DOC_PHASE: Record<string, Record<string, string>> = {
+  employment: {
+    POOLING: 'emp_pooling',
+    THRESHOLD_MET: 'emp_threshold',
+    FORM_V_SUBMITTED: 'emp_form_v',
+    UNIT_VERIFICATION: 'emp_unit_verification',
+    AREA_VERIFICATION: 'emp_area_verification',
+    HQ_SCREENING: 'emp_hq_screening',
+    WEBSITE_PUBLICATION: 'emp_publication',
+    APPOINTED: 'emp_appointed',
+    REJECTED: 'emp_rejected',
+  },
   cba: {
     Drafting: 'cba_preparation',
     UnitSubmitted: 'cba_unit_verification',
@@ -436,6 +492,7 @@ export function resolveModeFromWorkflowCode(code: string | null | undefined): Ac
   if (upper.includes('COMP_PAYROLL') || upper.includes('COMPENSATION_PAYROLL')) return 'comp_payroll'
   if (upper.includes('RNR_PAYROLL')) return 'rnr_payroll'
   if (upper.includes('POSSESSION')) return 'poss'
+  if (upper.includes('EMPLOYMENT')) return 'employment'
   return null
 }
 

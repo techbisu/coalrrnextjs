@@ -34,7 +34,7 @@ import {
 } from '@/shared/components/ui/select'
 import { Badge } from '@/shared/components/ui/badge'
 import { PafBankDetailsSchema, type PafBankDetailsInput } from '@/shared/schemas/paf.schema'
-import { FileUploader } from '@/modules/file-management/components/FileUploader'
+import { DocumentUploader } from '@/shared/components/coalrr'
 import { PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 
@@ -287,22 +287,20 @@ export function BankDetailsDialog({
                 })}
               </p>
 
-              <FileUploader
-                module="paf"
+              <DocumentUploader
+                checklist_item_key="paf_passbook"
+                mode="single"
+                label={t('step1.upload_passbook', { defaultMessage: 'Attach Passbook / Cancelled Cheque' })}
+                fileId={passbookFileId || undefined}
                 entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
                 entity_id={pafId || 'draft-passbook'}
+                module="paf"
                 tag={PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK}
                 tags={[PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK]}
-                fileId={passbookFileId || undefined}
-                accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
-                multiple={false}
-                maxFiles={1}
-                maxSizeMb={10}
-                compact
-                label={t('step1.upload_passbook', { defaultMessage: 'Attach Passbook / Cancelled Cheque' })}
-                onUploadComplete={(fileIds) => {
-                  if (fileIds && fileIds.length > 0) {
-                    form.setValue('passbook_file_id', fileIds[0], {
+                onChange={(doc) => {
+                  const d = Array.isArray(doc) ? doc[0] : doc
+                  if (d?.id) {
+                    form.setValue('passbook_file_id', d.id, {
                       shouldValidate: true,
                       shouldDirty: true,
                     })

@@ -32,7 +32,38 @@ function isStaticAssetRequest(pathname: string): boolean {
     pathname.startsWith('/_next/static') ||
     pathname.startsWith('/_next/image') ||
     pathname === '/favicon.ico' ||
+    pathname.startsWith('/images/') ||
+    pathname.startsWith('/locales/') ||
     STATIC_ASSET_REGEX.test(pathname)
+  )
+}
+
+const INTERNAL_STAFF_ROUTES = [
+  '/admin',
+  '/claims',
+  '/dashboard',
+  '/disbursement',
+  '/employment',
+  '/employment-wizard',
+  '/land-purchase-tally',
+  '/nomination',
+  '/paf',
+  '/paf-census',
+  '/payment-ledger',
+  '/payrolls',
+  '/possession',
+  '/profile',
+  '/projects',
+  '/proposals',
+  '/resettlement-colony',
+  '/rnr-asset',
+  '/workflows',
+] as const
+
+function isInternalStaffRoute(pathname: string): boolean {
+  if (pathname === '/') return true
+  return INTERNAL_STAFF_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(route + '/')
   )
 }
 
@@ -102,6 +133,7 @@ export function proxy(req: NextRequest): NextResponse {
   const citizenCookie = req.cookies.get(authConfig.cookies.citizenSession)?.value
   const hasActiveSession = Boolean(sessionCookie || citizenCookie)
   const isCitizen = Boolean(citizenCookie && !sessionCookie)
+  const isStaff = Boolean(sessionCookie && !citizenCookie)
 
   if (hasActiveSession) {
     const sessionTimestamp = getSessionTimestamp(req, isCitizen)
@@ -127,7 +159,7 @@ export function proxy(req: NextRequest): NextResponse {
         } else {
           const redirectUrl = new URL(
             isCitizen
-              ? '/?expired=1'
+              ? '/citizen?expired=1'
               : '/auth/login?expired=1',
             req.url
           )
@@ -142,7 +174,25 @@ export function proxy(req: NextRequest): NextResponse {
     }
   }
 
-  // 5. Rate Limiting on sensitive routes & APIs
+  // 5. Strict Realm Routing (DEC-3 & DEC-38 Separation)
+  // Ensure public assets and API routes (/api/**) are never intercepted by UI page redirects.
+  if (!pathname.startsWith('/api/')) {
+    // When isCitizen is true (has coalrr_citizen_session and no coalrr_session):
+    // If pathname === '/' or targets internal dashboard/staff routes, redirect immediately to /citizen
+    if (isCitizen && isInternalStaffRoute(pathname)) {
+      const redirectRes = NextResponse.redirect(new URL('/citizen', req.url))
+      return SecurityHeadersStage.apply(req, redirectRes)
+    }
+
+    // When an enterprise staff user has sessionCookie && !citizenCookie and requests /citizen or /citizen/:path*
+    // (except unauthenticated public assets), redirect to /
+    if (isStaff && (pathname === '/citizen' || pathname.startsWith('/citizen/'))) {
+      const redirectRes = NextResponse.redirect(new URL('/', req.url))
+      return SecurityHeadersStage.apply(req, redirectRes)
+    }
+  }
+
+  // 6. Rate Limiting on sensitive routes & APIs
   const rateLimitTier = edgeRateLimiter.getTierForPath(pathname, {
     hasEnterpriseSession: Boolean(sessionCookie),
     hasCitizenSession: isCitizen,
@@ -178,8 +228,14 @@ export function proxy(req: NextRequest): NextResponse {
     }
   }
 
-  // 6. Proceed with request
-  const response = NextResponse.next()
+  // 7. Proceed with request
+  const requestHeaders = new Headers(req.headers)
+  requestHeaders.set('x-pathname', pathname)
+  const response = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  })
 
   // Sliding window: refresh activity timestamp for active sessions
   if (hasActiveSession) {
@@ -196,7 +252,7 @@ export function proxy(req: NextRequest): NextResponse {
     })
   }
 
-  // 7. Apply Security Headers
+  // 8. Apply Security Headers
   return SecurityHeadersStage.apply(req, response)
 }
 

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" role="img" aria-labelledby="title desc">
+  <title id="title">ECL Coal Land Acquisition, Rehabilitation and Resettlement</title>
+  <desc id="desc">Transparent-background vector illustration with a coal mine, land parcel map, rehabilitation homes, family, handshake and a fade to transparent on the right.</desc>
+  <defs>
+    <linearGradient id="warmSky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF0D9"/><stop offset=".58" stop-color="#FFE0B5"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFF0D9" stop-opacity="0"/>
+      <stop offset=".42" stop-color="#FFF0D9" stop-opacity=".78"/>
+      <stop offset="1" stop-color="#FFF0D9" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#FFB347"/><stop offset="1" stop-color="#F47721"/>
+    </linearGradient>
+    <linearGradient id="earth" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#E9A35E"/><stop offset="1" stop-color="#A85C36"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+
+  <!-- Entire illustration is transparent outside the artwork. -->
+  <path d="M0 0H1120C1040 170 1120 260 1010 390S1080 700 900 1000H0Z" fill="url(#warmSky)"/>
+  <path d="M0 300Q180 205 350 300T700 295T1060 300" fill="none" stroke="#FFD49B" stroke-width="5" opacity=".55"/>
+  <g fill="#FFF9F0" opacity=".9">
+    <path d="M40 280q20-40 58-16 18-38 54-8 35-4 44 27H40z"/>
+    <path d="M735 290q18-35 52-17 16-32 47-7 30-2 38 24H735z"/>
+  </g>
+
+  <!-- ECL header / Coal India emblem rendered as generic geometric mark -->
+  <g transform="translate(70 55)">
+    <path d="M55 0 93 66 55 125 17 66Z" fill="#2F2A27"/>
+    <path d="M55 16V108M25 66H85M33 39 77 91M77 39 33 91" stroke="#FFF4E6" stroke-width="3" fill="none"/>
+    <text x="55" y="-8" font-family="Arial,sans-serif" font-size="17" text-anchor="middle" fill="#2F2A27">कोल इंडिया</text>
+    <text x="55" y="149" font-family="Arial,sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#2F2A27">Coal India</text>
+    <path d="M125 0V145" stroke="#4B3428" stroke-width="3"/>
+    <text x="155" y="82" font-family="Arial,sans-serif" font-size="78" font-weight="800" fill="#E85D16">ECL</text>
+    <path d="M330 0V145" stroke="#4B3428" stroke-width="3"/>
+    <text x="360" y="50" font-family="Arial,sans-serif" font-size="34" font-weight="700" fill="#302B27">Coal Land Acquisition,</text>
+    <text x="360" y="92" font-family="Arial,sans-serif" font-size="34" font-weight="700" fill="#302B27">Rehabilitation &amp; Resettlement</text>
+    <path d="M360 110H900" stroke="#F28A2E" stroke-width="4"/>
+    <text x="360" y="145" font-family="Arial,sans-serif" font-size="22" fill="#514033">Fair Compensation</text>
+    <text x="570" y="145" font-family="Arial,sans-serif" font-size="22" fill="#E87520">|</text>
+    <text x="600" y="145" font-family="Arial,sans-serif" font-size="22" fill="#514033">Better Tomorrow</text>
+  </g>
+
+  <!-- Mine terraces -->
+  <path d="M0 455 150 380 330 405 500 500 620 620 0 780Z" fill="#C9824D"/>
+  <path d="M0 500 150 430 330 450 490 535 0 650Z" fill="#E8A15F"/>
+  <path d="M0 550 170 485 340 505 480 570 0 690Z" fill="#B86C40"/>
+  <path d="M0 610 180 545 350 565 470 620 0 735Z" fill="#E8B17A"/>
+  <g fill="none" stroke="#F8D0A2" stroke-width="7" opacity=".9">
+    <path d="M0 500 150 430 330 450 490 535"/>
+    <path d="M0 550 170 485 340 505 480 570"/>
+    <path d="M0 610 180 545 350 565 470 620"/>
+  </g>
+
+  <!-- Excavator -->
+  <g transform="translate(48 350)">
+    <path d="M20 110h180l-15 28H38Z" fill="#3D3A36"/>
+    <path d="M42 96h118l25 24H30Z" fill="#252525"/>
+    <path d="M55 56h75l28 45H40Z" fill="#F28A16" stroke="#9B4B1B" stroke-width="5"/>
+    <path d="M72 61h42v31H72Z" fill="#BFE2E8" stroke="#75442A" stroke-width="4"/>
+    <path d="M110 55 165 8 190 18 148 76" fill="none" stroke="#F28A16" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M185 18 222 65 211 80 183 49" fill="none" stroke="#F28A16" stroke-width="15" stroke-linecap="round"/>
+    <path d="M211 80q22 10 8 28l-25-5Z" fill="#44403B"/>
+    <circle cx="60" cy="125" r="11" fill="#77716A"/><circle cx="155" cy="125" r="11" fill="#77716A"/>
+  </g>
+
+  <!-- Dump truck -->
+  <g transform="translate(285 505)">
+    <path d="M0 35 22 0h116l20 45H15Z" fill="#F59A19" stroke="#A9581D" stroke-width="5"/>
+    <path d="M125 38h58l25 42H125Z" fill="#E97817"/>
+    <path d="M143 45h25v25h-25Z" fill="#B9DDE5"/>
+    <path d="M10 82h190v16H10Z" fill="#393632"/>
+    <circle cx="48" cy="95" r="17" fill="#373431"/><circle cx="48" cy="95" r="7" fill="#B6A99A"/>
+    <circle cx="160" cy="95" r="17" fill="#373431"/><circle cx="160" cy="95" r="7" fill="#B6A99A"/>
+  </g>
+
+  <!-- Region map and location marker -->
+  <path d="M560 315 610 280 675 300 720 280 790 320 780 380 820 420 760 465 690 450 650 480 600 435 545 425 520 370Z" fill="#FFD49B" stroke="#FFF4E6" stroke-width="5"/>
+  <g transform="translate(650 340)">
+    <path d="M0 0c-23 0-40 18-40 40 0 30 40 75 40 75s40-45 40-75C40 18 23 0 0 0Z" fill="#E85D16"/>
+    <circle cy="40" r="13" fill="#FFF5E8"/>
+  </g>
+
+  <!-- Handshake symbol -->
+  <g transform="translate(865 340)">
+    <path d="M-65 15-20-25 18-7 52-25 92 16 62 48 20 28-8 52-40 35Z" fill="#F28A16" stroke="#C75C16" stroke-width="5" stroke-linejoin="round"/>
+    <path d="m-10 4 34 28q13 10 23-2l-27-27M10-7l28 28q12 11 22-1L38-18" fill="none" stroke="#FFF4E6" stroke-width="8" stroke-linecap="round"/>
+    <path d="M-70 5-95-20l35-36 35 22M95 4l25-25-35-36-35 22" fill="#E97817" stroke="#C75C16" stroke-width="5"/>
+    <path d="M-115-68Q0-160 115-68" fill="none" stroke="#F5A13B" stroke-width="7" opacity=".8"/>
+  </g>
+
+  <!-- Resettlement homes -->
+  <g transform="translate(650 555)">
+    <g transform="translate(0 38)">
+      <path d="M0 55 85 0l85 55v85H0Z" fill="#FFF7E9" stroke="#D98B4D" stroke-width="5"/>
+      <path d="M-12 58 85-10 182 58" fill="#F28A2E" stroke="#C65C1A" stroke-width="7"/>
+      <rect x="68" y="82" width="34" height="58" fill="#B66A3C"/>
+      <rect x="22" y="78" width="28" height="28" fill="#B9DDE5"/>
+      <rect x="125" y="78" width="28" height="28" fill="#B9DDE5"/>
+    </g>
+    <g transform="translate(205 70) scale(.82)">
+      <path d="M0 55 85 0l85 55v85H0Z" fill="#FFF7E9" stroke="#D98B4D" stroke-width="5"/>
+      <path d="M-12 58 85-10 182 58" fill="#F28A2E" stroke="#C65C1A" stroke-width="7"/>
+      <rect x="68" y="82" width="34" height="58" fill="#B66A3C"/>
+      <rect x="22" y="78" width="28" height="28" fill="#B9DDE5"/>
+      <rect x="125" y="78" width="28" height="28" fill="#B9DDE5"/>
+    </g>
+  </g>
+
+  <!-- Trees -->
+  <g fill="#91A83B">
+    <circle cx="620" cy="590" r="34"/><circle cx="605" cy="612" r="27"/><circle cx="635" cy="615" r="25"/>
+    <circle cx="1020" cy="600" r="38"/><circle cx="995" cy="620" r="27"/><circle cx="1045" cy="625" r="25"/>
+    <circle cx="1150" cy="630" r="34"/>
+  </g>
+  <g stroke="#9A5A2D" stroke-width="9" stroke-linecap="round"><path d="M620 610v65M1020 620v55M1150 645v45"/></g>
+
+  <!-- Family silhouettes -->
+  <g transform="translate(790 675)">
+    <g fill="#71391F">
+      <circle cx="0" cy="-55" r="23"/><path d="M-28-28q28-18 56 0l15 130h-86Z"/>
+      <circle cx="90" cy="-30" r="18"/><path d="M68-10q22-14 44 0l12 105H58Z"/>
+      <circle cx="155" cy="-20" r="16"/><path d="M136-2q19-12 38 0l10 96h-58Z"/>
+    </g>
+    <path d="M-38-5q-30 25-25 80" fill="none" stroke="#F6A23A" stroke-width="20" stroke-linecap="round"/>
+    <path d="M-20-15q-5 60 10 110" fill="none" stroke="#F5B04B" stroke-width="12" stroke-linecap="round"/>
+  </g>
+
+  <!-- Acquisition checklist -->
+  <g transform="translate(70 655) rotate(-8)">
+    <rect x="0" y="0" width="190" height="230" rx="16" fill="#FFFDF8" stroke="#D88B4D" stroke-width="8"/>
+    <rect x="65" y="-18" width="60" height="35" rx="10" fill="#F28A16"/>
+    <g fill="none" stroke="#E87520" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m30 65 12 12 22-28M30 115l12 12 22-28M30 165l12 12 22-28"/>
+    </g>
+    <g stroke="#E7B98D" stroke-width="7" stroke-linecap="round">
+      <path d="M88 65h70M88 115h70M88 165h70"/>
+    </g>
+  </g>
+
+  <!-- Parcel plan in foreground -->
+  <g transform="translate(250 785)">
+    <path d="M0 35 290-45 610 25 320 130Z" fill="#FFF8EA" stroke="#D98A42" stroke-width="7"/>
+    <g stroke="#FFFFFF" stroke-width="5">
+      <path d="m75 14 70-20 90 25-72 23Z" fill="#E8D68C"/>
+      <path d="m145-6 70-20 90 25-70 26Z" fill="#C6D17A"/>
+      <path d="m235 19 70-20 90 25-70 25Z" fill="#EFC58A"/>
+      <path d="m165 42 72-24 90 25-72 25Z" fill="#C9D77D"/>
+      <path d="m255 68 70-25 90 25-72 25Z" fill="#E9D18B"/>
+      <path d="m75 14 90 28-10 47M165 42l72 26M305-1l10 45"/>
+    </g>
+    <path d="M200 34 255 51 300 39" fill="none" stroke="#E85D16" stroke-width="5" stroke-dasharray="10 8"/>
+    <g transform="translate(300 -25)">
+      <path d="M0 0c-22 0-38 17-38 38 0 28 38 70 38 70s38-42 38-70C38 17 22 0 0 0Z" fill="#E85D16"/>
+      <circle cy="38" r="12" fill="#FFF6E8"/>
+    </g>
+  </g>
+
+  <!-- Flowing base bands -->
+  <path d="M0 910Q250 830 500 900T1000 900Q1120 865 1220 900V1000H0Z" fill="#F28A2E"/>
+  <path d="M0 935Q260 865 500 930T1000 920Q1120 890 1220 925" fill="none" stroke="#FFD18E" stroke-width="24"/>
+  <path d="M0 970Q260 900 500 965T1000 955Q1120 925 1220 960" fill="none" stroke="#FFF0D9" stroke-width="18"/>
+
+  <!-- Gentle fade to fully transparent on the right -->
+  <rect x="900" y="0" width="700" height="1000" fill="url(#fade)"/>
+</svg>

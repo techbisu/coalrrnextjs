@@ -8,10 +8,34 @@ import type { PafFamily, PafFamilyProps } from '@/domain/entities/paf/PafFamily'
 import type { Result } from '@/core/result/Result'
 import type { PafCensusState } from '@/core/config/paf.config'
 
+export type PafMatchedSource = 'LAND_OWNER' | 'CITIZEN' | 'NOMINEE' | 'CLAIM' | 'PAF'
+
+export interface PreverifiedProfile {
+  family_head_name?: string | null
+  gender?: string | null
+  contact_number?: string | null
+  address?: string | null
+  date_of_birth?: string | null
+  father_spouse_name?: string | null
+  caste_category?: string | null
+  occupation?: string | null
+  bank_details?: {
+    bank_name?: string | null
+    account_number?: string | null
+    ifsc_code?: string | null
+    branch_name?: string | null
+    account_type?: string | null
+  } | null
+}
+
 export interface PafDuplicatePanResult {
   status: 'ok' | 'DUPLICATE_IN_PROPOS' | 'WARNING_CROSS_PROJECT'
   existing_paf_id?: string
   existing_paf_ids?: string[]
+  is_preverified?: boolean
+  matched_source?: PafMatchedSource
+  matched_owner_id?: string | null
+  profile?: PreverifiedProfile
 }
 
 export interface PafFamilyListItem {

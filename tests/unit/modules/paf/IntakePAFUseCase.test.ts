@@ -12,6 +12,7 @@ describe('IntakePAFUseCase & PAF_CENSUS_SCHEMA', () => {
       date_of_birth: '1980-01-01',
       category: 'GEN' as const,
       pan: 'ABCPD1234E',
+      pan_verified: true,
       is_bpl: false,
       has_disabled_member: false,
     },

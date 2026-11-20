@@ -10,6 +10,7 @@ import {
   maskPan,
   timeAgo,
   daysUntil,
+  calculateAge,
 } from '@/lib/utils/formatters';
 
 describe('formatINR', () => {
@@ -134,3 +135,31 @@ describe('timeAgo / daysUntil', () => {
     expect(daysUntil(future)).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('calculateAge', () => {
+  it('calculates completed years accurately from DOB string', () => {
+    const today = new Date();
+    const birthYear = today.getFullYear() - 25;
+    const dob = `${birthYear}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    expect(calculateAge(dob)).toBe(25);
+  });
+
+  it('handles DOB Date object', () => {
+    const today = new Date();
+    const dob = new Date(today.getFullYear() - 30, today.getMonth(), today.getDate());
+    expect(calculateAge(dob)).toBe(30);
+  });
+
+  it('returns null for null, undefined, or invalid date string', () => {
+    expect(calculateAge(null)).toBeNull();
+    expect(calculateAge(undefined)).toBeNull();
+    expect(calculateAge('')).toBeNull();
+    expect(calculateAge('invalid-date')).toBeNull();
+  });
+
+  it('returns null for future date', () => {
+    const future = new Date(Date.now() + 86400000 * 365);
+    expect(calculateAge(future)).toBeNull();
+  });
+});
+

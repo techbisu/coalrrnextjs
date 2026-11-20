@@ -6,29 +6,28 @@ updated: 2026-11-17T22:15:00+05:30
 
 ## Current Position
 
-**Milestone:** module-2-land-acquisition-and-manuals
-**Phase:** 8 (Module 2 Land Acquisition Workflow Service & Gates) & Phase 6 (End-to-End Workflow Audit & User Manuals)
+**Milestone:** citizen-acknowledgments-and-receipts
+**Phase:** 13 (Citizen Acknowledgment Receipts for Form-I Claims & Form-V Employment Applications)
 **Status:** complete
-**Plan:** Plans 6.1–6.5 and Plans 8.01–8.05 executed, reconciled, and empirically verified
+**Plan:** Plans 13.01–13.04 executed, Chromium service integrated, and verified
 
 ## Last Action
 
-Phase 6 and Phase 8 Audit & Verification completed:
-- Reconciled Phase 6 and Phase 8 status in `.gsd/ROADMAP.md` (all 5 plans in Phase 6 and 5 plans in Phase 8 marked complete).
-- Fixed broken user manual table of contents links in `docs/usermanual/README.md` to relative `./M01_Project_Management.md` through `./M10_Resettlement_Colony.md`.
-- Isolated DB dependency in `CreateProposalUseCase.test.ts` unit test via mock to prevent timeout on offline DB.
-- Re-verified full Phase 8 test suite (5 test files, 58 tests passed, 100%):
-  - `transition-router-multitier.test.ts`: 12 passed.
-  - `proposal-gates-and-returns.test.ts`: 19 passed.
-  - `milestone-staircase.test.ts`: 11 passed.
-  - `land-acquisition-spine.test.ts`: 13 passed.
-  - `m2-to-m3-handoff.test.ts`: 3 passed.
-- Re-verified proposal unit tests:
-  - `CreateProposalUseCase.test.ts`: 3 passed.
-  - `Proposal.test.ts`: 10 passed.
-- Re-verified portal topbar scope badges:
-  - `UserScopeService.test.ts`: 11 passed.
-  - `UserScopeBadge.test.tsx`: 7 passed.
+Phase 13 Citizen Acknowledgment Receipts completed:
+- Implemented `ChromiumPdfService` (`src/lib/engines/pdf/ChromiumPdfService.ts`) providing cross-platform headless Chromium/Chrome/Edge HTML-to-PDF rendering with concurrency limiter and cleanup.
+- Integrated `renderHtmlToPdf` into `PdfService` top-level export (`src/lib/engines/pdf/index.ts`).
+- Implemented `ClaimAcknowledgmentPdfService` (`src/modules/claims/application/services/ClaimAcknowledgmentPdfService.ts`) with official CIL/ECL header, QR verification code, claimant bio-data, acquisition project/area details, itemized claimed plots schedule, and physical scrutiny notice.
+- Implemented `NomineeAcknowledgmentPdfService` (`src/modules/employment/application/services/NomineeAcknowledgmentPdfService.ts`) with ECL Personnel/L&RE header, QR verification code, candidate bio-data, nomination pool quota status ($\ge 2.0000$ acres), itemized contributing plots schedule, and mandatory 2 ECL witness execution instructions.
+- Implemented dual-authorized API download endpoints:
+  - `GET /api/claims/[id]/acknowledgment` (supporting `inline=true`, enterprise staff & citizen claimant dual-auth).
+  - `GET /api/employment/documents/download-acknowledgment` (supporting `inline=true`, `application_id`/`pool_id` routing, enterprise staff & candidate/contributing landowner dual-auth).
+- Wired download actions into citizen UI:
+  - `FormISubmissionSuccessDialog.tsx` & `CitizenDashboard.tsx` (claim table actions).
+  - `NomineeSubmissionSuccessDialog.tsx` & `NomineeDashboardView.tsx` (action cards).
+- Created automated Vitest test suites:
+  - `tests/unit/claims/ClaimAcknowledgment.test.ts`.
+  - `tests/unit/employment/NomineeAcknowledgment.test.ts`.
+- Reconciled Phase 13 in `.gsd/ROADMAP.md` (100% complete).
 
 ## Next Steps
 

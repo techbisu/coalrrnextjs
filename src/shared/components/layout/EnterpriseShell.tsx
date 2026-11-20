@@ -158,8 +158,6 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
     active.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' })
   }, [pathname, sidebarHidden])
 
-  const isPublicPortal = user?.tenant_id !== 'ecl'
-
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -351,10 +349,10 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
           </div>
           <div className="hidden sm:block">
             <p className="text-sm font-bold leading-tight">COALRR</p>
-            <p className="text-xs text-muted-foreground leading-tight">{user.tenant_id === 'ecl' ? 'ECL Internal Portal' : 'Public Citizen Portal'}</p>
+            <p className="text-xs text-muted-foreground leading-tight">ECL Internal Portal</p>
           </div>
         </Link>
-        {user.tenant_id === 'ecl' && (
+        {user.scope_details && (
           <>
             <div className="hidden sm:flex items-center ml-1 sm:ml-2 pl-2 sm:pl-3 border-l border-border/60">
               <UserScopeBadge scope={user.scope_details} user={user} />
@@ -562,10 +560,10 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
             <SidebarHeader className="border-b border-border/40 shrink-0 px-4 py-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {user.tenant_id === 'ecl' ? 'ECL Modules' : 'Citizen Portal'}
+                  ECL Modules
                 </p>
                 <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
-                  {user.tenant_id === 'ecl' ? 'Internal' : 'Public'}
+                  Internal
                 </Badge>
               </div>
             </SidebarHeader>
@@ -642,7 +640,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
         </main>
       </div>
       <footer className="mt-auto border-t border-border/60 bg-card px-4 py-3 text-center text-xs text-muted-foreground">
-        <p><span className="font-semibold text-foreground">COALRR</span> — {isPublicPortal ? 'Citizen Land Acquisition & Rehabilitation Portal' : 'Coal Land Acquisition, Rehabilitation & Resettlement Platform'}</p>
+        <p><span className="font-semibold text-foreground">COALRR</span> — Coal Land Acquisition, Rehabilitation & Resettlement Platform</p>
       </footer>
     </div>
   )

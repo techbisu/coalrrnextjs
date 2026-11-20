@@ -25,6 +25,7 @@ describe('RegisterPafFamilyUseCase', () => {
       step1: {
         family_head_name: 'John Doe',
         pan: VALID_PAN,
+        pan_verified: true,
         category: 'TENANT',
         is_bpl: false,
         is_female_headed: false,
@@ -60,6 +61,7 @@ describe('RegisterPafFamilyUseCase', () => {
       step1: {
         family_head_name: 'John Doe',
         pan: VALID_PAN,
+        pan_verified: true,
         category: 'TENANT',
         is_bpl: false,
         is_female_headed: false,
@@ -125,6 +127,7 @@ describe('RegisterPafFamilyUseCase', () => {
       step1: {
         family_head_name: 'John Doe',
         pan: VALID_PAN,
+        pan_verified: true,
         category: 'LANDOWNER',
         is_bpl: false,
         is_female_headed: false,

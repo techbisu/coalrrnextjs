@@ -10,6 +10,12 @@ vi.mock('@/core/audit/services/AuditService', () => ({
   },
 }))
 
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: {
+    publish: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
 describe('Citizen Employment Application Intake & Statutory Gating', () => {
   let useCase: ApplyEmploymentUseCase
   let mockRepo: Partial<IEmploymentRepository>
@@ -107,7 +113,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
   })
 
   // Test Case 4: Success Path
-  it('atomically creates employment.application with state SUBMITTED and updates pool', async () => {
+  it('atomically creates employment.application with state FORM_V_SUBMITTED and updates pool', async () => {
     const nomineePan = 'ABCDE1234F'
     const nomineePanHash = IdentityCryptoService.hashPAN(nomineePan)!
 
@@ -130,7 +136,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
       application_code: 'EMP/KOC/0001',
       pool_id: '11111111-1111-1111-1111-111111111111',
       proj_cd: 'KOC',
-      state: 'SUBMITTED',
+      state: 'FORM_V_SUBMITTED',
       nominee_pan_hash: nomineePanHash,
       nominee_name: 'Subhas Bose',
       entry_by: 'citizen-001',
@@ -165,7 +171,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
 
     expect(result.isSuccess).toBe(true)
     expect(result.value!.application_code).toBe('EMP/KOC/0001')
-    expect(result.value!.state).toBe('SUBMITTED')
+    expect(result.value!.state).toBe('FORM_V_SUBMITTED')
     expect(mockRepo.updatePoolStatus).toHaveBeenCalledWith(
       '11111111-1111-1111-1111-111111111111',
       'APPLICATION_SUBMITTED',

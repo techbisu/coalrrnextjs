@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { FormVResolver } from '@/modules/document-engine/application/resolvers/FormVResolver'
 import { DocxGeneratorEngine, PdfService } from '@/lib/engines'
 import { uploadFileUseCase } from '@/infrastructure/di/modules/file.di'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { db } from '@/lib/db'
@@ -144,7 +144,13 @@ export async function GET(req: NextRequest) {
       .replace(/[^a-zA-Z0-9_-]/g, '_')
 
     // 6. Deliver strictly as PDF (Statutory requirement: no editable DOCX downloads allowed)
-    const pdfBuffer = await PdfService.convertToPdf(docxBuffer)
+    let pdfBuffer: Buffer
+    try {
+      pdfBuffer = await PdfService.convertToPdf(docxBuffer)
+    } catch (pdfErr: any) {
+      console.error('[Download Form-V] PDF conversion error:', pdfErr?.message || pdfErr)
+      return new NextResponse('Failed to render statutory Form-V PDF document. Please contact system administrator.', { status: 500 })
+    }
 
     // 7. Persist generated PDF artifact in File Management Service (file_record + file_attachment)
     try {
@@ -156,7 +162,7 @@ export async function GET(req: NextRequest) {
         ownerId: app?.nominee_owner_id || pool?.owner_id || 'system',
         entityType: app ? CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION : CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
         entityId: app?.application_id || pool?.pool_id,
-        module: 'EMPLOYMENT_APPLICATION',
+        module: MODULE_CODES.EMPLOYMENT_APP,
       })
     } catch (uploadErr) {
       console.warn('[Download Form-V] File manager attachment non-fatal warning:', uploadErr)
@@ -170,8 +176,8 @@ export async function GET(req: NextRequest) {
       },
     })
   } catch (error: any) {
-    console.error('[Download Form-V] Error:', error)
-    return new NextResponse(error.message || 'Server Error generating Form-V', { status: 500 })
+    console.error('[Download Form-V] Error:', error?.message || error)
+    return new NextResponse('Server Error generating Form-V', { status: 500 })
   }
 }
 

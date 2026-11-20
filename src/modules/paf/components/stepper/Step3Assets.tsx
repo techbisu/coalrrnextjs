@@ -23,7 +23,7 @@ import { Plus, Trash2, Home, TreePine, Wheat, Droplets, Box, MapPin, Ruler } fro
 import { toast } from 'sonner'
 import { PAF_ASSET_CLASSES, PAF_ASSET_UNITS_BY_CLASS, PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
-import { FileUploader } from '@/modules/file-management/components/FileUploader'
+import { DocumentUploader } from '@/shared/components/coalrr/DocumentUploader'
 
 
 interface RegisteredPlotOption {
@@ -99,6 +99,11 @@ export function Step3Assets({
                   ...a,
                   schedule_id: a.schedule_id ? Number(a.schedule_id) : undefined,
                   quantity: a.quantity ? Number(a.quantity) : 0,
+                  photo_file_id: a.photo_file_id || a.dimensions?.photo_file_id || null,
+                  dimensions: {
+                    ...(a.dimensions || {}),
+                    photo_file_id: a.dimensions?.photo_file_id || a.photo_file_id || null,
+                  },
                 })),
               })
             }
@@ -130,16 +135,18 @@ export function Step3Assets({
     const defaultUnit = allowedUnits[0] || 'EACH'
     const defaultPlot = registeredPlots[0]
     append({
+      asset_id: crypto.randomUUID(),
       asset_class: assetClass as any,
       asset_type: '',
       quantity: 1,
       unit: defaultUnit,
       description: '',
+      photo_file_id: null,
       schedule_id: defaultPlot ? defaultPlot.schedule_id : undefined,
       mouza_lgd: defaultPlot ? defaultPlot.mouza_lgd : null,
       plot_no: defaultPlot ? defaultPlot.plot_no : '',
       ...(assetClass === 'STRUCTURE' ? {
-        dimensions: { length_ft: undefined, width_ft: undefined },
+        dimensions: { length_ft: undefined, width_ft: undefined, photo_file_id: null },
         geometry: { lat: undefined, lng: undefined },
       } : {}),
     } as any)
@@ -405,21 +412,43 @@ export function Step3Assets({
                       </div>
 
                       <div className="md:col-span-2 pt-2 border-t space-y-2">
-                        <div>
-                          <p className="text-xs font-medium text-foreground">{t('fields.structure_photos', { defaultMessage: 'Structure Photos' })}</p>
-                          <p className="text-xs text-muted-foreground">{t('fields.structure_photos_desc', { defaultMessage: 'Attach geo-tagged photos of the structure' })}</p>
-                        </div>
-                        <FileUploader
-                          module="paf"
-                          entity_type={PAF_FILE_ENTITY_TYPES.ASSET}
-                          entity_id={field.asset_id || `draft-asset-${index}`}
-                          tag={PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO}
-                          tags={[PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO]}
-                          accept="image/*,application/pdf"
-                          multiple
-                          maxFiles={5}
-                          maxSizeMb={10}
-                          compact
+                        <FormField
+                          control={form.control}
+                          name={`assets.${index}.photo_file_id`}
+                          render={({ field: photoField }) => (
+                            <FormItem>
+                              <FormControl>
+                                <DocumentUploader
+                                  checklist_item_key={`paf_structure_photo_${index + 1}`}
+                                  label={t('fields.structure_photos', { defaultMessage: 'Structure Photo' })}
+                                  mode="single"
+                                  fileId={photoField.value || form.watch(`assets.${index}.dimensions.photo_file_id`) || undefined}
+                                  entity_type={PAF_FILE_ENTITY_TYPES.ASSET}
+                                  entity_id={field.asset_id || pafId}
+                                  module="paf"
+                                  tag={PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO}
+                                  onChange={(doc) => {
+                                    const d = Array.isArray(doc) ? doc[0] : doc
+                                    if (d?.id) {
+                                      photoField.onChange(d.id)
+                                      form.setValue(`assets.${index}.dimensions.photo_file_id` as any, d.id, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      })
+                                    }
+                                  }}
+                                  onRemove={() => {
+                                    photoField.onChange(null)
+                                    form.setValue(`assets.${index}.dimensions.photo_file_id` as any, null, {
+                                      shouldValidate: true,
+                                      shouldDirty: true,
+                                    })
+                                  }}
+                                />
+                              </FormControl>
+                              <FormMessage className="min-h-[1.25rem] text-xs" />
+                            </FormItem>
+                          )}
                         />
                       </div>
                     </>

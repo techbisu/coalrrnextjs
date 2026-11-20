@@ -57,4 +57,46 @@ export const employmentGuards: Record<string, GuardFn> = {
     }
     return { passed: true }
   },
+
+  /**
+   * eightGatesPass (Module 10 Employment Application).
+   * Verifies all 8 statutory employment gates pass before appointment order and job serial allocation.
+   */
+  eightGatesPass: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (
+        ctx.meta?.skipGatesCheck ||
+        ctx.meta?.bypassGuards ||
+        ctx.meta?.eightGatesPass === true
+      ) {
+        return { passed: true }
+      }
+      const { checkApplicationGatesUseCase } = await import(
+        '@/application/use-cases/employment/CheckApplicationGatesUseCase'
+      )
+      const res = await checkApplicationGatesUseCase.execute(ctx.entityId)
+      if (res.isFailure) {
+        return {
+          passed: false,
+          reason: `Eight gates evaluation failed: ${res.error}`,
+        }
+      }
+      if (!res.value.all_gates_passed) {
+        const failedGates = res.value.gates
+          .filter((g) => g.status === 'FAILED' || g.status === 'PENDING')
+          .map((g) => `${g.title} (${g.status}): ${g.message}`)
+        return {
+          passed: false,
+          reason: `Statutory gates failed: ${failedGates.join('; ')}`,
+          metadata: { gates: res.value.gates },
+        }
+      }
+      return { passed: true }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `Eight gates guard evaluation error: ${err.message}`,
+      }
+    }
+  },
 }

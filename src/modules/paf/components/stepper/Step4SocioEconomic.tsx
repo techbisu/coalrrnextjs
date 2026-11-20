@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/shared/components/ui/switch'
 import { toast } from 'sonner'
 import { usePafDraft } from '../../hooks/usePafDraft'
-import { FileUploader } from '@/modules/file-management/components/FileUploader'
+import { DocumentUploader } from '@/shared/components/coalrr'
 import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 import { PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 
@@ -288,24 +288,22 @@ export function Step4SocioEconomic({
                   <FormItem className="col-span-1 md:col-span-2">
                     <FormLabel>{t('fields.residence_proof_document', { defaultMessage: 'Attach Residence / Dependency Proof (Affidavit / Certificate)' })}</FormLabel>
                     <FormControl>
-                      <FileUploader
-                        module="paf"
+                      <DocumentUploader
+                        checklist_item_key="paf_residence_proof"
+                        mode="single"
+                        label={t('step4.upload_residence_proof', { defaultMessage: 'Attach Residence Proof / Affidavit' })}
+                        fileId={field.value || undefined}
                         entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
                         entity_id={pafId || 'draft-residence'}
+                        module="paf"
                         tag={PAF_CENSUS_DOC_TYPES.RESIDENCE_PROOF}
                         tags={[PAF_CENSUS_DOC_TYPES.RESIDENCE_PROOF]}
-                        fileId={field.value || undefined}
-                        accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
-                        multiple={false}
-                        maxFiles={1}
-                        maxSizeMb={10}
-                        compact
-                        label={t('step4.upload_residence_proof', { defaultMessage: 'Attach Residence Proof / Affidavit' })}
-                        onUploadComplete={(fileIds) => {
-                          if (fileIds && fileIds.length > 0) {
-                            field.onChange(fileIds[0])
+                        onChange={(doc) => {
+                          const d = Array.isArray(doc) ? doc[0] : doc
+                          if (d?.id) {
+                            field.onChange(d.id)
                             const currSocio = form.getValues('socioeconomic') || {}
-                            form.setValue('socioeconomic', { ...currSocio, residence_proof_file_id: fileIds[0] })
+                            form.setValue('socioeconomic', { ...currSocio, residence_proof_file_id: d.id })
                           }
                         }}
                         onRemove={() => {

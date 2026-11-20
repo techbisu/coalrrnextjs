@@ -136,25 +136,34 @@ describe('Multi-Entity Scope Resolution & R&R Flow Harmonization', () => {
   })
 
   it('verifies employmentFlow has forward and return transitions across tiers', () => {
-    // Forward from DRAFT to NOMINEE_POOLED
-    const fwdDraft = employmentFlow.transitions.find(
-      (t) => t.from === EMPLOYMENT_STATES.DRAFT && t.to === EMPLOYMENT_STATES.NOMINEE_POOLED && t.action === 'FORWARD'
+    // Forward from POOLING to THRESHOLD_MET
+    const fwdPooling = employmentFlow.transitions.find(
+      (t) => t.from === EMPLOYMENT_STATES.POOLING && t.to === EMPLOYMENT_STATES.THRESHOLD_MET && t.action === 'FORWARD'
     )
-    expect(fwdDraft).toBeDefined()
+    expect(fwdPooling).toBeDefined()
 
-    // Return from SCRUTINY_PASSED to NOMINEE_POOLED
-    const retScrutiny = employmentFlow.transitions.find(
-      (t) => t.from === EMPLOYMENT_STATES.SCRUTINY_PASSED && t.to === EMPLOYMENT_STATES.NOMINEE_POOLED && t.action === 'RETURN'
+    // Return from AREA_VERIFICATION to UNIT_VERIFICATION
+    const retArea = employmentFlow.transitions.find(
+      (t) => t.from === EMPLOYMENT_STATES.AREA_VERIFICATION && t.to === EMPLOYMENT_STATES.UNIT_VERIFICATION && t.action === 'RETURN'
     )
-    expect(retScrutiny).toBeDefined()
+    expect(retArea).toBeDefined()
 
-    // Return from DIRECTOR_PERSONNEL_SANCTIONED to APPOINTMENT_LETTER_DRAFTED
-    const retDirector = employmentFlow.transitions.find(
+    // Return from HQ_SCREENING to AREA_VERIFICATION
+    const retHq = employmentFlow.transitions.find(
       (t) =>
-        t.from === EMPLOYMENT_STATES.DIRECTOR_PERSONNEL_SANCTIONED &&
-        t.to === EMPLOYMENT_STATES.APPOINTMENT_LETTER_DRAFTED &&
+        t.from === EMPLOYMENT_STATES.HQ_SCREENING &&
+        t.to === EMPLOYMENT_STATES.AREA_VERIFICATION &&
         t.action === 'RETURN'
     )
-    expect(retDirector).toBeDefined()
+    expect(retHq).toBeDefined()
+
+    // Return from WEBSITE_PUBLICATION to HQ_SCREENING
+    const retNotice = employmentFlow.transitions.find(
+      (t) =>
+        t.from === EMPLOYMENT_STATES.WEBSITE_PUBLICATION &&
+        t.to === EMPLOYMENT_STATES.HQ_SCREENING &&
+        t.action === 'RETURN'
+    )
+    expect(retNotice).toBeDefined()
   })
 })

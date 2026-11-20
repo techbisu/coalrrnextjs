@@ -178,6 +178,18 @@ const DP_STAGE_MAP: Record<string, string> = {
 };
 
 const EMPLOYMENT_STAGE_MAP: Record<string, string> = {
+  // Canonical uppercase states (DEC-56 / chk_app_state)
+  POOLING: 'UNIT_VERIFICATION',
+  THRESHOLD_MET: 'UNIT_VERIFICATION',
+  FORM_V_SUBMITTED: 'UNIT_VERIFICATION',
+  UNIT_VERIFICATION: 'UNIT_VERIFICATION',
+  AREA_VERIFICATION: 'AREA_SCRUTINY',
+  HQ_SCREENING: 'HQ_SANCTION',
+  WEBSITE_PUBLICATION: 'HQ_SANCTION',
+  APPOINTED: 'HQ_SANCTION',
+  REJECTED: 'HQ_SANCTION',
+
+  // Legacy mappings for backwards-compatibility
   Draft: 'UNIT_VERIFICATION',
   NomineePooled: 'UNIT_VERIFICATION',
   OneJobPerPanCleared: 'UNIT_VERIFICATION',

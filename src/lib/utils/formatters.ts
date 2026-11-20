@@ -182,3 +182,24 @@ export function roundToBankers(value: string | number | { toString(): string } |
     return Number(0).toFixed(decimals)
   }
 }
+
+/**
+ * Calculates current age in full completed years from a given date of birth.
+ * Returns null if dob is null, undefined, invalid, or in the future.
+ */
+export function calculateAge(dob: string | Date | null | undefined): number | null {
+  if (!dob) return null
+  const birthDate = typeof dob === 'string' ? new Date(dob) : dob
+  if (isNaN(birthDate.getTime())) return null
+
+  const today = new Date()
+  let age = today.getFullYear() - birthDate.getFullYear()
+  const monthDiff = today.getMonth() - birthDate.getMonth()
+
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+    age--
+  }
+
+  return age >= 0 ? age : null
+}
+

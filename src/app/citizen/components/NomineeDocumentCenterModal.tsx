@@ -13,24 +13,16 @@ import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Progress } from '@/shared/components/ui/progress'
 import {
-  FileText,
   Download,
   UploadCloud,
   CheckCircle2,
-  Clock,
-  Eye,
-  Loader2,
   AlertCircle,
   FileCheck2,
-  ShieldCheck,
-  Building2,
-  ArrowRight,
-  ExternalLink,
   Sparkles,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB } from '@/shared/schemas/document-upload.schema'
+import { DocumentUploader, type UploadedDoc } from '@/shared/components/coalrr'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export interface NomineeDocumentCenterModalProps {
@@ -86,6 +78,46 @@ const INITIAL_DOC_SLOTS: DocSlot[] = [
   },
 ]
 
+function getSlotConfig(
+  category: DocSlot['category'],
+  poolId?: string | null,
+  applicationId?: string | null,
+  effectiveEntityId?: string
+) {
+  switch (category) {
+    case 'FORM_A':
+      return {
+        tag: 'SIGNED_FORM_A',
+        entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
+        entity_id: poolId || effectiveEntityId || '',
+      }
+    case 'FORM_V':
+      return {
+        tag: 'SIGNED_FORM_V',
+        entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        entity_id: applicationId || effectiveEntityId || '',
+      }
+    case 'FORM_VI':
+      return {
+        tag: 'SIGNED_FORM_VI',
+        entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        entity_id: applicationId || effectiveEntityId || '',
+      }
+    case 'AGE_PROOF':
+      return {
+        tag: 'AGE_PROOF_MATRIC',
+        entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        entity_id: applicationId || effectiveEntityId || '',
+      }
+    case 'AFFIDAVIT':
+      return {
+        tag: 'LAND_LOSER_AFFIDAVIT',
+        entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        entity_id: applicationId || effectiveEntityId || '',
+      }
+  }
+}
+
 export function NomineeDocumentCenterModal({
   open,
   onOpenChange,
@@ -108,7 +140,6 @@ export function NomineeDocumentCenterModal({
       return slot
     })
   )
-  const [uploadingCategory, setUploadingCategory] = useState<string | null>(null)
 
   useEffect(() => {
     if (signedFormADocId) {
@@ -128,81 +159,71 @@ export function NomineeDocumentCenterModal({
 
   const effectiveEntityId = applicationId || poolId || ''
 
-  const handleFileUpload = async (category: string, file: File) => {
-    if (!effectiveEntityId) {
-      toast.error('No active nomination pool or application ID found')
-      return
-    }
-
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      toast.error(`File size exceeds maximum limit of ${MAX_FILE_SIZE_MB} MB`)
-      return
-    }
-
-    const allowedMime = ['application/pdf', 'image/jpeg', 'image/png']
-    if (!allowedMime.includes(file.type)) {
-      toast.error('Only PDF, JPG, and PNG files are accepted')
-      return
-    }
-
-    setUploadingCategory(category)
-    try {
-      const isFormA = category === 'FORM_A'
-      const uploadModule = MODULE_CODES.EMPLOYMENT_APP
-      const uploadEntityType = isFormA ? CHECKABLE_ENTITY_TYPES.NOMINEE_POOL : CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
-      const uploadEntityId = isFormA ? (poolId || effectiveEntityId) : effectiveEntityId
-
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append('module', uploadModule)
-      formData.append('entity_type', uploadEntityType)
-      formData.append('entity_id', uploadEntityId)
-
-      const res = await fetch('/api/files/upload', {
-        method: 'POST',
-        body: formData,
-      })
-
-      const data = await res.json()
-      if (!res.ok || !data.file_id) {
-        throw new Error(data.error || 'Upload failed')
-      }
-
-      if (isFormA) {
-        const poolTargetId = poolId || effectiveEntityId
-        if (poolTargetId) {
-          await fetch('/api/claims/nomination-form-a', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              pool_id: poolTargetId,
-              signed_form_a_doc_id: data.file_id,
-            }),
-          }).catch((err) => {
-            console.warn('[NomineeDocumentCenterModal] Failed to sync signed_form_a_doc_id:', err)
-          })
-        }
-      }
-
-      setDocSlots((prev) =>
-        prev.map((slot) =>
-          slot.category === category
-            ? { ...slot, uploadedFileId: data.file_id, uploadedFileName: file.name }
-            : slot
-        )
+  const handleSlotUploadComplete = async (category: DocSlot['category'], fileId: string, fileName?: string) => {
+    setDocSlots((prev) =>
+      prev.map((slot) =>
+        slot.category === category
+          ? {
+              ...slot,
+              uploadedFileId: fileId,
+              uploadedFileName: fileName || `${slot.title}.pdf`,
+            }
+          : slot
       )
+    )
 
-      toast.success('Document successfully uploaded and attached to application dossier!')
-      onUploadSuccess?.()
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to upload document')
-    } finally {
-      setUploadingCategory(null)
+    if (category === 'FORM_A') {
+      const poolTargetId = poolId || effectiveEntityId
+      if (poolTargetId) {
+        await fetch('/api/claims/nomination-form-a', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pool_id: poolTargetId,
+            signed_form_a_doc_id: fileId,
+          }),
+        }).catch((err) => console.warn('[NomineeDocumentCenterModal] Form-A sync error:', err))
+      }
     }
+
+    toast.success('Document uploaded and attached to application dossier!')
+    onUploadSuccess?.()
+  }
+
+  const handleSlotFileRemove = async (category: DocSlot['category']) => {
+    setDocSlots((prev) =>
+      prev.map((slot) =>
+        slot.category === category
+          ? {
+              ...slot,
+              uploadedFileId: null,
+              uploadedFileName: null,
+            }
+          : slot
+      )
+    )
+
+    if (category === 'FORM_A') {
+      const poolTargetId = poolId || effectiveEntityId
+      if (poolTargetId) {
+        await fetch('/api/claims/nomination-form-a', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pool_id: poolTargetId,
+            signed_form_a_doc_id: null,
+          }),
+        }).catch((err) => console.warn('[NomineeDocumentCenterModal] Form-A remove sync error:', err))
+      }
+    }
+
+    toast.info('Document removed from dossier')
+    onUploadSuccess?.()
   }
 
   const uploadedCount = docSlots.filter((s) => Boolean(s.uploadedFileId)).length
   const completionPercentage = Math.round((uploadedCount / docSlots.length) * 100)
+  const isDossierComplete = docSlots.every((s) => Boolean(s.uploadedFileId))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -357,7 +378,7 @@ export function NomineeDocumentCenterModal({
             </div>
           </div>
 
-          {/* ─── SECTION 2: UPLOAD SIGNED STATUTORY DOCUMENTS (4 Cards Grid) ─── */}
+          {/* ─── SECTION 2: UPLOAD SIGNED STATUTORY DOCUMENTS (5 Slots Grid) ─── */}
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-2">
               <div>
@@ -374,10 +395,25 @@ export function NomineeDocumentCenterModal({
               </Badge>
             </div>
 
+            {/* Dossier Completion & Scrutiny Readiness Banner */}
+            {isDossierComplete && (
+              <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-3.5 dark:border-emerald-800 dark:bg-emerald-950/30 flex items-center gap-3">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                <div>
+                  <h4 className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                    All Statutory Instruments &amp; Proofs Attached
+                  </h4>
+                  <p className="text-[11px] text-emerald-800/90 dark:text-emerald-300">
+                    Your application dossier is complete and ready for physical verification by the ECL Land Cell &amp; Scrutiny Committee.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {docSlots.map((slot, index) => {
-                const isUploadingThis = uploadingCategory === slot.category
                 const hasUploaded = Boolean(slot.uploadedFileId)
+                const slotConfig = getSlotConfig(slot.category, poolId, applicationId, effectiveEntityId)
 
                 return (
                   <div
@@ -425,77 +461,54 @@ export function NomineeDocumentCenterModal({
                       <p className="text-[11px] text-muted-foreground leading-relaxed">
                         {slot.sopRequirement}
                       </p>
-
-                      {hasUploaded && (
-                        <div className="rounded-lg border border-emerald-200 bg-emerald-50/80 p-2 dark:border-emerald-900/40 dark:bg-emerald-950/40 text-xs flex items-center justify-between">
-                          <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 truncate max-w-[200px]">
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                            <span className="truncate font-medium text-[11px]">{slot.uploadedFileName || 'Document Attached'}</span>
-                          </div>
-                          <a
-                            href={`/api/files/${slot.uploadedFileId}/download`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[11px] font-semibold text-emerald-700 hover:underline dark:text-emerald-300 flex items-center gap-1 shrink-0"
-                          >
-                            <Eye className="h-3 w-3" /> View
-                          </a>
-                        </div>
-                      )}
                     </div>
 
-                    {/* Upload / Replace Action */}
-                    <div className="pt-2 border-t border-border/40 flex items-center justify-between">
-                      <span className="text-[10px] text-muted-foreground">PDF, JPG, PNG &le; 10 MB</span>
-                      <div>
-                        <input
-                          id={`file-input-${slot.category}`}
-                          type="file"
-                          accept=".pdf,.jpg,.jpeg,.png"
-                          className="hidden"
-                          disabled={isUploadingThis}
-                          onChange={(e) => {
-                            const file = e.target.files?.[0]
-                            if (file) handleFileUpload(slot.category, file)
-                          }}
-                        />
-                        <Button
-                          size="sm"
-                          variant={hasUploaded ? 'outline' : 'default'}
-                          disabled={isUploadingThis}
-                          onClick={() => {
-                            if (slot.category === 'FORM_A' && onOpenFormAUpload) {
-                              onOpenFormAUpload()
-                            } else {
-                              document.getElementById(`file-input-${slot.category}`)?.click()
-                            }
-                          }}
-                          className={cn(
-                            'h-7 text-xs gap-1.5 cursor-pointer',
-                            hasUploaded
-                              ? 'border-border text-foreground hover:bg-muted'
-                              : 'bg-purple-600 hover:bg-purple-700 text-white'
-                          )}
-                        >
-                          {isUploadingThis ? (
-                            <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              Uploading…
-                            </>
-                          ) : (
-                            <>
-                              <UploadCloud className="h-3.5 w-3.5" />
-                              {hasUploaded
-                                ? slot.category === 'FORM_A'
-                                  ? 'Replace Signed Copy'
-                                  : 'Replace Document'
-                                : slot.category === 'FORM_A'
-                                ? 'Upload Signed Copy'
-                                : 'Upload Document'}
-                            </>
-                          )}
-                        </Button>
-                      </div>
+                    {/* Enterprise Global DocumentUploader with View / Replace / Remove */}
+                    <div className="pt-2 border-t border-border/40 space-y-1.5">
+                      <DocumentUploader
+                        checklist_item_key={slot.category}
+                        label={slot.title}
+                        mode="single"
+                        entity_type={slotConfig.entity_type}
+                        entity_id={slotConfig.entity_id}
+                        module={MODULE_CODES.EMPLOYMENT_APP}
+                        tag={slotConfig.tag}
+                        hideExisting={true} // Strict user directive: disable existing file select tab for citizen portal
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        maxSizeMb={10}
+                        className="[&>div:first-child]:hidden"
+                        documents={
+                          slot.uploadedFileId
+                            ? [
+                                {
+                                  id: slot.uploadedFileId,
+                                  file_name: slot.uploadedFileName || `${slot.title}.pdf`,
+                                  file_size_kb: 0,
+                                  mime_type: 'application/pdf',
+                                  virus_scan_status: 'clean' as const,
+                                },
+                              ]
+                            : []
+                        }
+                        onChange={(docs: any) => {
+                          const singleDoc = Array.isArray(docs) ? docs[0] : docs
+                          if (singleDoc?.id) {
+                            handleSlotUploadComplete(slot.category, singleDoc.id, singleDoc.file_name)
+                          }
+                        }}
+                        onRemove={() => handleSlotFileRemove(slot.category)}
+                      />
+                      {slot.category === 'FORM_A' && onOpenFormAUpload && !hasUploaded && (
+                        <div className="text-right">
+                          <button
+                            type="button"
+                            onClick={onOpenFormAUpload}
+                            className="text-[11px] text-purple-600 hover:text-purple-700 hover:underline dark:text-purple-400 font-medium cursor-pointer"
+                          >
+                            Or upload with witness details &rarr;
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )

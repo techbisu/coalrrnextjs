@@ -296,6 +296,24 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       storage_path: 'Attestation Form.docx',
       config: { category: 'VERIFICATION', module_code: 'EMPLOYMENT_APP' },
     },
+
+    // ── Form-XX: Agreement with Patta-Holder ──────────────────────────────
+    {
+      template_code: 'FORM_XX',
+      template_name: 'Form-XX: Agreement with Patta-Holder',
+      description: 'Statutory agreement executed with Government Patta-holder regarding relinquishment and employment nomination.',
+      storage_path: 'Form-XX-Template.docx',
+      config: { category: 'PATTA', module_code: 'EMPLOYMENT_APP' },
+    },
+
+    // ── Nominee Indemnity Bond ────────────────────────────────────────────
+    {
+      template_code: 'NOMINEE_INDEMNITY_BOND',
+      template_name: 'Nominee Indemnity Bond',
+      description: 'Statutory indemnity undertaking protecting ECL against any future third-party claims or dispute on offered land.',
+      storage_path: 'Nominee-Indemnity-Bond-Template.docx',
+      config: { category: 'INDEMNITY', module_code: 'EMPLOYMENT_APP' },
+    },
   ]
 
   for (const t of templates) {

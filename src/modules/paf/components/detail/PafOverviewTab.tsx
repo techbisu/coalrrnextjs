@@ -14,11 +14,11 @@ import {
   FileText,
   Edit,
   Eye,
+  ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
-import { CollapsibleSectionCard } from '@/shared/components/coalrr'
-import { FileUploader } from '@/modules/file-management/components/FileUploader'
+import { CollapsibleSectionCard, DocumentUploader } from '@/shared/components/coalrr'
 import { PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 import { BankDetailsDialog } from '../dialogs/BankDetailsDialog'
@@ -32,7 +32,32 @@ export interface PafOverviewTabProps {
 
 export function PafOverviewTab({ family, t, onRefresh }: PafOverviewTabProps) {
   const [isBankDialogOpen, setIsBankDialogOpen] = useState(false)
+  const [isVerifyingPan, setIsVerifyingPan] = useState(false)
   const isLocked = family.census_state === 'LOCKED'
+
+  const handleVerifyPan = async () => {
+    try {
+      setIsVerifyingPan(true)
+      const res = await fetch(`/api/paf/family/${family.paf_id}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pan_verified: true,
+          comments: t('comments.pan_verified_officer', { defaultMessage: 'Officer visually verified PAN and identity' }),
+        }),
+      })
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || 'PAN verification failed')
+      }
+      toast.success(t('messages.pan_verified_success', { defaultMessage: 'PAN and identity verified successfully.' }))
+      onRefresh?.()
+    } catch (err: any) {
+      toast.error(err.message || 'PAN verification failed')
+    } finally {
+      setIsVerifyingPan(false)
+    }
+  }
 
   const bank = family.socioeconomic?.bank_details || {}
   const socioeconomic = family.socioeconomic || {}
@@ -106,17 +131,31 @@ export function PafOverviewTab({ family, t, onRefresh }: PafOverviewTabProps) {
 
           <div className="p-3.5 rounded-lg border bg-card space-y-1">
             <span className="text-muted-foreground">{t('fields.pan_status', { defaultMessage: 'PAN Verification' })}</span>
-            <div className="flex items-center gap-1.5 pt-0.5">
-              {family.pan_verified ? (
-                <Badge className="bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground border-success gap-1 text-xs">
-                  <CheckCircle2 className="w-3 h-3" /> {t('pan.verified', { defaultMessage: 'Verified' })}
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground border-warning gap-1 text-xs">
-                  <Clock className="w-3 h-3" /> {t('pan.unverified', { defaultMessage: 'Pending' })}
-                </Badge>
+            <div className="flex items-center gap-1.5 pt-0.5 justify-between">
+              <div className="flex items-center gap-1.5">
+                {family.pan_verified ? (
+                  <Badge className="bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground border-success gap-1 text-xs">
+                    <CheckCircle2 className="w-3 h-3" /> {t('pan.verified', { defaultMessage: 'Verified' })}
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground border-warning gap-1 text-xs">
+                    <Clock className="w-3 h-3" /> {t('pan.unverified', { defaultMessage: 'Pending' })}
+                  </Badge>
+                )}
+                <span className="font-mono text-xs text-muted-foreground">••••{family.pan_last4}</span>
+              </div>
+              {!family.pan_verified && !isLocked && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-6 text-[10px] px-2 gap-1 text-primary border-primary/30 hover:bg-primary/5"
+                  onClick={handleVerifyPan}
+                  disabled={isVerifyingPan}
+                >
+                  <ShieldCheck className="w-3 h-3" />
+                  {isVerifyingPan ? t('common.verifying', { defaultMessage: 'Verifying...' }) : t('actions.verify_pan', { defaultMessage: 'Attest PAN' })}
+                </Button>
               )}
-              <span className="font-mono text-xs text-muted-foreground">••••{family.pan_last4}</span>
             </div>
           </div>
         </div>
@@ -279,28 +318,27 @@ export function PafOverviewTab({ family, t, onRefresh }: PafOverviewTabProps) {
             <p className="text-[11px] text-muted-foreground">
               {t('step1.passbook_desc', { defaultMessage: 'Attach a certified copy of the bank passbook or cancelled cheque for DBT account validation.' })}
             </p>
-            <FileUploader
-              module="paf"
+            <DocumentUploader
+              checklist_item_key="paf_passbook"
+              label={t('step1.upload_passbook', { defaultMessage: 'Attach Passbook / Cancelled Cheque' })}
+              mode="single"
+              fileId={passbookFileId || undefined}
               entity_type={PAF_FILE_ENTITY_TYPES.FAMILY}
               entity_id={family.paf_id}
+              module="paf"
               tag={PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK}
               tags={[PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK]}
-              fileId={passbookFileId || undefined}
-              accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
-              multiple={false}
-              maxFiles={1}
-              maxSizeMb={10}
-              compact
               disabled={isLocked}
-              onUploadComplete={async (fileIds) => {
-                if (fileIds.length > 0 && family.paf_id) {
+              onChange={async (doc) => {
+                const d = Array.isArray(doc) ? doc[0] : doc
+                if (d?.id && family.paf_id) {
                   try {
                     await fetch(`/api/paf/family/${family.paf_id}`, {
                       method: 'PATCH',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({
                         step1: {
-                          passbook_file_id: fileIds[0],
+                          passbook_file_id: d.id,
                         },
                       }),
                     })
@@ -310,8 +348,26 @@ export function PafOverviewTab({ family, t, onRefresh }: PafOverviewTabProps) {
                   } catch (e) {
                     console.error('Failed to link passbook_file_id', e)
                   }
+                  onRefresh?.()
                 }
-                onRefresh?.()
+              }}
+              onRemove={async () => {
+                if (family.paf_id) {
+                  try {
+                    await fetch(`/api/paf/family/${family.paf_id}`, {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        step1: {
+                          passbook_file_id: null,
+                        },
+                      }),
+                    })
+                  } catch (e) {
+                    console.error('Failed to unlink passbook_file_id', e)
+                  }
+                  onRefresh?.()
+                }
               }}
             />
           </div>

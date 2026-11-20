@@ -347,7 +347,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entityId: 'app-001',
           flowCode: 'EMPLOYMENT_APP',
-          initialState: EMPLOYMENT_STATES.NOMINEE_POOLED,
+          initialState: EMPLOYMENT_STATES.UNIT_VERIFICATION,
         },
         mockPrisma.client
       )
@@ -356,10 +356,10 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
       const res = await engine.route({
         processId: proc.value!.id,
         action: 'FORWARD',
-        toState: EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED,
+        toState: EMPLOYMENT_STATES.AREA_VERIFICATION,
         actorId: 101,
-        actorRoles: ['RevenueOfficer'],
-        justification: 'Attempting PAN clearance without required statutory Form-V/VI/B documents',
+        actorRoles: ['CollieryManager'],
+        justification: 'Attempting Area forwarding without required statutory Form-V/VI/B documents',
       })
 
       expect(res.isFailure).toBe(true)
@@ -390,7 +390,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entityId: 'app-002',
           flowCode: 'EMPLOYMENT_APP',
-          initialState: EMPLOYMENT_STATES.NOMINEE_POOLED,
+          initialState: EMPLOYMENT_STATES.UNIT_VERIFICATION,
         },
         mockPrisma.client
       )
@@ -398,10 +398,10 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
       const res = await engine.route({
         processId: proc.value!.id,
         action: 'FORWARD',
-        toState: EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED,
+        toState: EMPLOYMENT_STATES.AREA_VERIFICATION,
         actorId: 101,
-        actorRoles: ['RevenueOfficer'],
-        justification: 'Attempting PAN clearance with unsigned Form-V application',
+        actorRoles: ['CollieryManager'],
+        justification: 'Attempting Area forwarding with unsigned Form-V application',
       })
 
       expect(res.isFailure).toBe(true)
@@ -409,7 +409,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
       expect(res.error).toContain('pending Land Clerk and Colliery Manager signatures')
     })
 
-    it('ALLOWS transition from NomineePooled to OneJobPerPanCleared when all required forms and signatures are satisfied', async () => {
+    it('ALLOWS transition from UnitVerification to AreaVerification when all required forms and signatures are satisfied', async () => {
       const mockChecklistGuard: GuardFn = vi.fn().mockResolvedValue({
         passed: true,
       })
@@ -430,7 +430,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entityId: 'app-003',
           flowCode: 'EMPLOYMENT_APP',
-          initialState: EMPLOYMENT_STATES.NOMINEE_POOLED,
+          initialState: EMPLOYMENT_STATES.UNIT_VERIFICATION,
         },
         mockPrisma.client
       )
@@ -438,19 +438,19 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
       const res = await engine.route({
         processId: proc.value!.id,
         action: 'FORWARD',
-        toState: EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED,
+        toState: EMPLOYMENT_STATES.AREA_VERIFICATION,
         actorId: 101,
-        actorRoles: ['RevenueOfficer'],
+        actorRoles: ['CollieryManager'],
         justification: 'Form-V, Form-VI, and Form-B fully generated and signed by unit officials',
       })
 
       expect(res.isSuccess).toBe(true)
-      expect(res.value!.toState).toBe(EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED)
+      expect(res.value!.toState).toBe(EMPLOYMENT_STATES.AREA_VERIFICATION)
       const updatedProc = await mockPrisma.client.process.findUnique({ where: { id: proc.value!.id } })
-      expect(updatedProc!.state).toBe(EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED)
+      expect(updatedProc!.state).toBe(EMPLOYMENT_STATES.AREA_VERIFICATION)
     })
 
-    it('BLOCKS transition from ScrutinyPassed to MedicalScheduled when Form-C or Form-VIII is missing', async () => {
+    it('BLOCKS transition from AreaVerification to HqScreening when Form-C or Form-VIII is missing', async () => {
       const mockChecklistGuard: GuardFn = vi.fn().mockResolvedValue({
         passed: false,
         reason: 'Unsatisfied mandatory checklist items: 2 item(s) pending approval (Form-C: Certificate of Relationship Verification, Form-VIII: Land Utilisation Certificate)',
@@ -472,7 +472,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entityId: 'app-004',
           flowCode: 'EMPLOYMENT_APP',
-          initialState: EMPLOYMENT_STATES.SCRUTINY_PASSED,
+          initialState: EMPLOYMENT_STATES.AREA_VERIFICATION,
         },
         mockPrisma.client
       )
@@ -480,10 +480,10 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
       const res = await engine.route({
         processId: proc.value!.id,
         action: 'FORWARD',
-        toState: EMPLOYMENT_STATES.MEDICAL_SCHEDULED,
+        toState: EMPLOYMENT_STATES.HQ_SCREENING,
         actorId: 102,
-        actorRoles: ['PersonnelOfficer'],
-        justification: 'Attempting to schedule medical without Form-C/Form-VIII scrutiny clearance',
+        actorRoles: ['AreaLandOfficer'],
+        justification: 'Attempting to forward to HQ screening without Form-C/Form-VIII clearance',
       })
 
       expect(res.isFailure).toBe(true)
@@ -491,7 +491,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
       expect(res.error).toContain('Form-C')
     })
 
-    it('BLOCKS transition from AppointmentLetterDrafted to DirectorPersonnelSanctioned when Attestation Form is missing', async () => {
+    it('BLOCKS transition from HqScreening to WebsitePublication when Attestation Form is missing', async () => {
       const mockChecklistGuard: GuardFn = vi.fn().mockResolvedValue({
         passed: false,
         reason: 'Unsatisfied mandatory checklist items: 1 item(s) pending approval (Statutory Attestation & Verification Form)',
@@ -513,7 +513,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entityId: 'app-005',
           flowCode: 'EMPLOYMENT_APP',
-          initialState: EMPLOYMENT_STATES.APPOINTMENT_LETTER_DRAFTED,
+          initialState: EMPLOYMENT_STATES.HQ_SCREENING,
         },
         mockPrisma.client
       )
@@ -521,10 +521,10 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
       const res = await engine.route({
         processId: proc.value!.id,
         action: 'FORWARD',
-        toState: EMPLOYMENT_STATES.DIRECTOR_PERSONNEL_SANCTIONED,
+        toState: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
         actorId: 103,
-        actorRoles: ['DirectorPersonnel'],
-        justification: 'Attempting Director (P) sanction without signed statutory attestation form',
+        actorRoles: ['HQPersonnelOfficer'],
+        justification: 'Attempting Website publication without signed statutory attestation form',
       })
 
       expect(res.isFailure).toBe(true)

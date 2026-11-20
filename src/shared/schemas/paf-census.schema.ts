@@ -96,6 +96,10 @@ export const PafCensusStep1Schema = z.object({
     })
     .optional()
     .nullable(),
+  pan_verified: z.boolean().optional(),
+  is_preverified: z.boolean().optional(),
+  matched_source: z.string().optional().nullable(),
+  owner_id: z.string().optional().nullable(),
 })
 
 // ============================================================

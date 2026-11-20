@@ -25,6 +25,16 @@ export function PafDigitalCard({
 }: PafDigitalCardProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
 
+  // Split 16-digit security identifier into 4 chunks of 4 digits for uniform bold display
+  const secIdChunks = React.useMemo(() => {
+    const raw = (cardData.securityIdentifier || '').replace(/\s+/g, '')
+    if (raw.length === 16) {
+      return [raw.slice(0, 4), raw.slice(4, 8), raw.slice(8, 12), raw.slice(12, 16)]
+    }
+    const parts = (cardData.securityIdentifier || '').trim().split(/\s+/)
+    return parts.length > 0 ? parts : [cardData.securityIdentifier]
+  }, [cardData.securityIdentifier])
+
   useEffect(() => {
     if (cardData.qrCodeValue) {
       QRCode.toDataURL(cardData.qrCodeValue, {
@@ -215,9 +225,17 @@ export function PafDigitalCard({
                 <span>{cardData.gender}</span>
               </div>
 
-              <div className="text-[6.2pt] text-slate-600 font-medium">
-                Category: <strong className="text-slate-800">{cardData.category || 'PAF'}</strong>
-                {cardData.villageName ? ` • ${cardData.villageName}` : ''}
+              <div className="flex items-center gap-[1.5mm] text-[6.2pt] leading-none">
+                <span className="text-slate-500 font-medium">Category:</span>
+                <span className="font-bold text-slate-900 bg-blue-50 px-[1mm] py-[0.3mm] rounded border border-blue-200 uppercase">
+                  {(cardData.category || 'PAF').replace(/_/g, ' ')}
+                </span>
+                {cardData.villageName && (
+                  <>
+                    <span className="text-slate-300">•</span>
+                    <span className="font-semibold text-slate-800">{cardData.villageName}</span>
+                  </>
+                )}
               </div>
 
               <div className="text-[6.2pt] text-slate-700 leading-tight font-medium line-clamp-2">
@@ -239,9 +257,11 @@ export function PafDigitalCard({
           {/* Security Identifier Footer */}
           <div className="relative z-10 w-full py-[1.2mm] px-[2.5mm] bg-white border-t border-slate-200 flex items-center justify-between">
             <span className="text-[5.5pt] font-mono font-bold text-slate-500 uppercase">ISO CR-80 PVC</span>
-            <span className="font-serif font-black text-[10.5pt] tracking-[0.25em] text-slate-900 select-all">
-              {cardData.securityIdentifier}
-            </span>
+            <div className="flex items-center gap-[2mm] font-mono font-black text-[9.5pt] text-slate-900 tabular-nums select-all">
+              {secIdChunks.map((chunk, idx) => (
+                <span key={idx} className="tracking-wider">{chunk}</span>
+              ))}
+            </div>
             <span className="text-[5.5pt] font-mono text-slate-400">ECL R&amp;R</span>
           </div>
         </div>
@@ -295,9 +315,19 @@ export function PafDigitalCard({
               <span>{cardData.gender}</span>
             </div>
 
-            <div className="flex items-center gap-2 text-[11.5px] text-slate-700 font-medium">
-              <span>Category: <strong className="text-slate-900 font-semibold">{cardData.category || 'PAF'}</strong></span>
-              {cardData.villageName && <span>• <span>{cardData.villageName}</span></span>}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px]">
+              <div className="inline-flex items-center gap-1.5 min-w-0">
+                <span className="text-slate-500 font-medium text-[11px]">Category:</span>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-bold bg-blue-50 text-blue-900 border border-blue-200 uppercase tracking-wide">
+                  {(cardData.category || 'PAF').replace(/_/g, ' ')}
+                </span>
+              </div>
+              {cardData.villageName && (
+                <div className="inline-flex items-center gap-1 text-slate-600 font-medium text-[11.5px]">
+                  <span className="text-slate-300">•</span>
+                  <span className="text-slate-800 font-semibold">{cardData.villageName}</span>
+                </div>
+              )}
             </div>
 
             <div className="text-[11.5px] text-slate-700 leading-snug font-medium line-clamp-2 pt-0.5">
@@ -322,9 +352,11 @@ export function PafDigitalCard({
             <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-[9.5px] font-mono font-bold text-slate-500 uppercase">CR-80 PVC</span>
           </div>
-          <span className="font-serif font-black text-[18px] tracking-[0.25em] text-slate-900 select-all">
-            {cardData.securityIdentifier}
-          </span>
+          <div className="flex items-center gap-2.5 font-mono font-black text-[16px] text-slate-900 tabular-nums select-all">
+            {secIdChunks.map((chunk, idx) => (
+              <span key={idx} className="tracking-wider">{chunk}</span>
+            ))}
+          </div>
           <span className="text-[9.5px] font-mono text-slate-400">ECL R&amp;R</span>
         </div>
       </div>
@@ -380,13 +412,15 @@ export function PafDigitalCard({
             </div>
 
             {/* Footer Consent & Disclaimer Bar */}
-            <div className="pt-[1mm] border-t border-slate-200 space-y-[0.3mm]">
-              <div className="text-[5.5pt] text-slate-600 font-medium text-center">
+            <div className="pt-[0.8mm] pb-[0.5mm] border-t border-slate-200">
+              <div className="text-[5.2pt] text-slate-600 font-medium text-center truncate">
                 {cardData.consentStatement}
               </div>
-              <div className="text-[5.5pt] text-slate-800 font-bold text-center">
-                {cardData.footerDisclaimer}
-              </div>
+              {cardData.footerDisclaimer && cardData.footerDisclaimer !== cardData.usageNotice && (
+                <div className="text-[5.2pt] text-slate-800 font-bold text-center truncate">
+                  {cardData.footerDisclaimer}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -402,16 +436,16 @@ export function PafDigitalCard({
         {renderHeader(false)}
 
         {/* Main Policy Content Area */}
-        <div className="relative z-10 flex-1 px-4 py-3 flex flex-col justify-between text-[11px] text-slate-800 leading-tight">
+        <div className="relative z-10 flex-1 px-4 pt-2.5 pb-2.5 flex flex-col justify-between text-[11px] text-slate-800 leading-tight">
           {renderWatermark()}
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {/* Card Policy & Issuing Authority */}
             <div>
-              <div className="font-black text-[13px] text-slate-900 leading-snug">
+              <div className="font-black text-[12.5px] text-slate-900 leading-snug">
                 {cardData.issuingAuthority.startsWith('निर्गम') ? (
                   <>
-                    <span className="block font-semibold text-blue-900 text-[11.5px]">{pafCardConfig.policy.policyHeader}</span>
+                    <span className="block font-semibold text-blue-900 text-[11px]">{pafCardConfig.policy.policyHeader}</span>
                     <span className="font-bold">{cardData.issuingAuthority}</span>
                   </>
                 ) : (
@@ -421,32 +455,34 @@ export function PafDigitalCard({
             </div>
 
             {/* Instructions */}
-            <div className="space-y-1 border-l-2 border-primary/40 pl-2">
-              <div className="font-bold text-[12px] text-slate-900">
+            <div className="space-y-0.5 border-l-2 border-primary/40 pl-2">
+              <div className="font-bold text-[11.5px] text-slate-900">
                 {pafCardConfig.policy.instructionHeader}
               </div>
-              <p className="text-[11.5px] text-slate-800 leading-snug">
+              <p className="text-[11px] text-slate-800 leading-snug">
                 {cardData.lossInstructionHi}
               </p>
-              <p className="text-[11px] text-slate-700 leading-snug">
+              <p className="text-[10.5px] text-slate-700 leading-snug">
                 {cardData.lossInstructionEn}
               </p>
             </div>
 
             {/* R&R Notice */}
-            <div className="font-semibold text-[11px] text-slate-900 bg-amber-500/10 p-2 rounded-md border border-amber-500/20 leading-snug">
+            <div className="font-semibold text-[10.5px] text-slate-900 bg-amber-500/10 p-1.5 rounded-md border border-amber-500/20 leading-snug">
               {cardData.usageNotice}
             </div>
           </div>
 
           {/* Footer Consent & Disclaimer Bar */}
-          <div className="pt-2 border-t border-slate-200 mt-1 space-y-0.5">
-            <div className="text-[10px] text-slate-600 font-medium text-center">
+          <div className="pt-1.5 pb-1 border-t border-slate-200 mt-1 space-y-0.5">
+            <div className="text-[9.5px] text-slate-600 font-medium text-center truncate">
               {cardData.consentStatement}
             </div>
-            <div className="text-[10px] text-slate-800 font-bold text-center">
-              {cardData.footerDisclaimer}
-            </div>
+            {cardData.footerDisclaimer && cardData.footerDisclaimer !== cardData.usageNotice && (
+              <div className="text-[9.5px] text-slate-800 font-bold text-center truncate">
+                {cardData.footerDisclaimer}
+              </div>
+            )}
           </div>
         </div>
       </div>

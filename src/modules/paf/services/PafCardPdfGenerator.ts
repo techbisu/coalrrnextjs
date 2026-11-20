@@ -46,7 +46,7 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
   }
 
   const issueDate = cardData.issueDate || '19 Nov, 2026'
-  const category = cardData.category || 'HOMESTEAD_LOSER'
+  const category = (cardData.category || 'HOMESTEAD_LOSER').replace(/_/g, ' ')
   const projectCode = cardData.projectCode || 'ECL-SP-01'
   const villageName = cardData.villageName || 'Sitarampur'
   const collieryName = cardData.collieryName || 'Central Colliery'
@@ -182,25 +182,53 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
       table-layout: fixed;
     }
 
-    /* Card Top Header: Gradient matching PafDigitalCard.tsx */
+    /* Card Top Header: Gradient with Safe Margin Padding (3.8mm on cells) */
     .card-header-table {
       width: 100%;
       background: linear-gradient(135deg, #0a2572 0%, #1e40af 100%);
       color: #ffffff;
       border-collapse: collapse;
-      padding: 1.2mm 2.2mm;
+    }
+    .header-cell-left {
+      padding: 1.5mm 0 1.5mm 3.8mm;
+      vertical-align: middle;
+    }
+    .header-cell-right {
+      padding: 1.5mm 3.8mm 1.5mm 0;
+      text-align: right;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .emblem-disc {
+      width: 6.5mm;
+      height: 6.5mm;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 50%;
+      padding: 0.5mm;
+      border: 0.8px solid rgba(255, 255, 255, 0.35);
+      display: inline-block;
+      vertical-align: middle;
+      text-align: center;
+    }
+    .emblem-disc img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: brightness(0) invert(1);
+      display: block;
     }
 
     /* Passport Photo Box */
     .photo-box {
-      width: 18mm;
-      height: 22mm;
-      border: 1px solid #cbd5e1;
-      border-radius: 1mm;
-      background: #f1f5f9;
+      width: 19mm;
+      height: 23.5mm;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 1.5mm;
+      background: #f8fafc;
       text-align: center;
       vertical-align: middle;
       overflow: hidden;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
     }
     .photo-box img {
       width: 100%;
@@ -209,27 +237,27 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
       display: block;
     }
 
-    /* Personal Info Cells Matching PafDigitalCard.tsx */
+    /* Personal Info Cells with Safe Padding */
     .info-cell {
       vertical-align: middle;
-      padding: 0 2mm;
-      line-height: 1.25;
+      padding: 0 2.5mm;
+      line-height: 1.3;
     }
     .holder-name {
-      font-size: 8.5pt;
+      font-size: 9pt;
       font-weight: 900;
       color: #0f172a;
       text-transform: uppercase;
-      border-bottom: 0.5px solid #e2e8f0;
-      padding-bottom: 0.2mm;
-      margin-bottom: 0.4mm;
-      letter-spacing: 0.2px;
+      border-bottom: 1.2px solid #e2e8f0;
+      padding-bottom: 0.4mm;
+      margin-bottom: 0.6mm;
+      letter-spacing: 0.3px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .info-line-bold {
-      font-size: 6.8pt;
+      font-size: 7.2pt;
       font-weight: 700;
       color: #1e293b;
       white-space: nowrap;
@@ -237,93 +265,154 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
       text-overflow: ellipsis;
     }
     .info-line-sub {
-      font-size: 6.4pt;
-      color: #475569;
-      font-weight: 500;
+      font-size: 6.6pt;
+      color: #334155;
+      font-weight: 600;
+      margin-top: 0.2mm;
+    }
+    .cat-badge {
+      background: #e0e7ff;
+      color: #3730a3;
+      padding: 0.2mm 1.4mm;
+      border-radius: 0.6mm;
+      font-weight: 800;
+      font-size: 6pt;
+      display: inline-block;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
     }
     .info-address {
-      font-size: 6pt;
-      color: #334155;
+      font-size: 6.2pt;
+      color: #475569;
       line-height: 1.2;
-      margin-top: 0.3mm;
+      margin-top: 0.4mm;
       font-weight: 500;
     }
 
     /* Scannable QR Box */
     .qr-box {
-      width: 16.5mm;
-      height: 16.5mm;
-      border: 1px solid #e2e8f0;
-      border-radius: 1mm;
+      width: 17.5mm;
+      height: 17.5mm;
+      border: 1px solid #cbd5e1;
+      border-radius: 1.5mm;
       background: #ffffff;
       text-align: center;
       vertical-align: middle;
-      padding: 0.3mm;
+      padding: 0.4mm;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
 
-    /* Security Identifier Footer Bar */
+    /* Security Identifier Footer Bar with 4mm Safe Margin on TD cells */
     .card-footer-table {
       width: 100%;
       border-top: 1px solid #e2e8f0;
       background: #ffffff;
       border-collapse: collapse;
-      padding: 1mm 2.2mm;
     }
-    .sec-id {
-      font-family: Georgia, serif;
-      font-size: 9.5pt;
+    .footer-cell-left {
+      padding: 1.2mm 0 1.2mm 4mm;
+      font-size: 5.5pt;
+      font-family: monospace;
+      font-weight: 800;
+      color: #64748b;
+      width: 22%;
+      text-align: left;
+      text-transform: uppercase;
+    }
+    .footer-cell-center {
+      padding: 1.2mm 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 10pt;
       font-weight: 900;
+      font-variant-numeric: tabular-nums;
       letter-spacing: 1.2px;
       color: #0f172a;
       text-align: center;
       white-space: nowrap;
+      width: 56%;
+    }
+    .footer-cell-right {
+      padding: 1.2mm 4mm 1.2mm 0;
+      font-size: 5.5pt;
+      font-family: monospace;
+      font-weight: 800;
+      color: #64748b;
+      width: 22%;
+      text-align: right;
+      text-transform: uppercase;
     }
 
-    /* Back Card Styles Matching PafDigitalCard.tsx */
+    /* Back Card Styles with 3.8mm Safe Margin */
+    .back-body-cell {
+      padding: 1.5mm 3.8mm;
+      vertical-align: top;
+    }
+    .back-policy-hdr {
+      font-size: 5.8pt;
+      font-weight: 700;
+      color: #1e40af;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      margin-bottom: 0.2mm;
+    }
     .back-authority {
-      font-size: 7pt;
+      font-size: 7.2pt;
       font-weight: 900;
-      color: #0a2572;
+      color: #0f172a;
       line-height: 1.15;
     }
     .instructions-box {
-      border-left: 2px solid #2563eb;
-      padding-left: 1.5mm;
-      margin: 0.8mm 0;
+      border-left: 2.2px solid #2563eb;
+      padding-left: 2mm;
+      margin: 1.1mm 0;
     }
     .instr-title {
       font-size: 6.5pt;
       font-weight: 800;
       color: #0f172a;
+      margin-bottom: 0.2mm;
     }
     .instr-hi {
       font-size: 5.8pt;
       color: #1e293b;
-      line-height: 1.2;
+      line-height: 1.25;
     }
     .instr-en {
       font-size: 5.4pt;
-      color: #334155;
-      line-height: 1.2;
+      color: #475569;
+      line-height: 1.25;
+      margin-top: 0.3mm;
     }
     .usage-pill {
       background: #fef3c7;
-      border: 0.5px solid #fde68a;
-      padding: 0.8mm 1mm;
-      border-radius: 0.6mm;
+      border: 0.8px solid #fde68a;
+      padding: 0.9mm 1.4mm;
+      border-radius: 0.8mm;
       font-size: 5.8pt;
-      font-weight: 700;
-      color: #78350f;
+      font-weight: 800;
+      color: #92400e;
       text-align: center;
-      margin: 0.8mm 0;
+      margin: 1.1mm 0;
+      line-height: 1.2;
     }
     .back-footer-note {
-      font-size: 5pt;
-      color: #64748b;
+      border-top: 0.8px solid #e2e8f0;
+      padding-top: 0.8mm;
       text-align: center;
-      margin-top: 0.6mm;
-      border-top: 0.5px solid #e2e8f0;
-      padding-top: 0.5mm;
+      margin-top: 0.8mm;
+    }
+    .consent-line {
+      font-size: 5.2pt;
+      color: #64748b;
+      font-weight: 500;
+    }
+    .statutory-line {
+      font-size: 5.2pt;
+      color: #1e293b;
+      font-weight: 800;
+      margin-top: 0.2mm;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
     }
 
     /* Audit Dossier Table */
@@ -424,16 +513,18 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
                   <td style="padding: 0; vertical-align: top;">
                     <table class="card-header-table">
                       <tr>
-                        <td style="width: 6.5mm; vertical-align: middle;">
-                          <img src="${ECL_EMBLEM_BASE64}" style="width: 5.5mm; height: 6.5mm; display: block; filter: brightness(0) invert(1);" alt="ECL" />
+                        <td class="header-cell-left" style="width: 7.5mm;">
+                          <div class="emblem-disc">
+                            <img src="${ECL_EMBLEM_BASE64}" alt="ECL" />
+                          </div>
                         </td>
-                        <td style="vertical-align: middle; line-height: 1.15; padding-left: 1.5mm;">
-                          <div style="font-size: 7.2pt; font-weight: 900; color: #fff;">EASTERN COALFIELDS LIMITED</div>
+                        <td style="vertical-align: middle; line-height: 1.15; padding-left: 1.2mm;">
+                          <div style="font-size: 7.2pt; font-weight: 900; color: #fff; letter-spacing: 0.2px;">EASTERN COALFIELDS LIMITED</div>
                           <div style="font-size: 4.5pt; color: #dbeafe;">(A Subsidiary of Coal India Limited)</div>
                           <div style="font-size: 4.5pt; color: #bfdbfe; margin-top: 0.2mm;">ইস্টার্ন কোলফিল্ডস লিমিটেড • ईस्टर्न कोलफील्ड्स लिमिटेड</div>
                         </td>
-                        <td style="text-align: right; vertical-align: middle; font-size: 7.5pt; font-weight: 900; color: #fff; white-space: nowrap; padding-left: 1.5mm;">
-                          PAF CARD
+                        <td class="header-cell-right">
+                          <span style="font-size: 8pt; font-weight: 900; color: #fff; letter-spacing: 0.5px;">PAF CARD</span>
                         </td>
                       </tr>
                     </table>
@@ -442,16 +533,16 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
 
                 <!-- Front Body -->
                 <tr style="height: 35.5mm;">
-                  <td style="padding: 1.2mm 2.2mm; vertical-align: middle;">
+                  <td style="padding: 1.2mm 3.2mm; vertical-align: middle;">
                     <table style="width: 100%; border-collapse: collapse;">
                       <tr>
                         <!-- Photo -->
-                        <td style="width: 18mm; vertical-align: middle;">
+                        <td style="width: 18.5mm; vertical-align: middle;">
                           <div class="photo-box">
                             ${
                               cardData.photoUrl
                                 ? `<img src="${cardData.photoUrl}" alt="${cardData.holderName}" />`
-                                : `<div style="padding-top:7mm; font-size:5.5pt; font-weight:bold; color:#94a3b8; text-align:center;">PHOTO</div>`
+                                : `<div style="padding-top:7.5mm; font-size:5.5pt; font-weight:bold; color:#94a3b8; text-align:center;">PHOTO</div>`
                             }
                           </div>
                         </td>
@@ -460,7 +551,9 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
                           <div class="holder-name">${cardData.holderName}</div>
                           <div class="info-line-bold">${cardData.careOf}</div>
                           <div class="info-line-bold">${cardData.dobFormatted} • ${cardData.gender}</div>
-                          <div class="info-line-sub">Category: <strong>${category}</strong> • ${villageName}</div>
+                          <div class="info-line-sub">
+                            Category: <span class="cat-badge">${category}</span> • ${villageName}
+                          </div>
                           <div class="info-address">${cardData.fullAddress}</div>
                         </td>
                         <!-- QR Code -->
@@ -468,7 +561,7 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
                           <div class="qr-box">
                             ${
                               qrDataUrl
-                                ? `<img src="${qrDataUrl}" style="width: 15.8mm; height: 15.8mm; display: block;" alt="QR" />`
+                                ? `<img src="${qrDataUrl}" style="width: 16.2mm; height: 16.2mm; display: block;" alt="QR" />`
                                 : ''
                             }
                           </div>
@@ -483,13 +576,13 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
                   <td style="padding: 0; vertical-align: bottom;">
                     <table class="card-footer-table">
                       <tr>
-                        <td style="font-size: 5pt; font-family: monospace; font-weight: bold; color: #64748b; width: 20%;">
-                          ISO CR-80 PVC
+                        <td class="footer-cell-left">
+                          ISO CR-80
                         </td>
-                        <td class="sec-id" style="width: 60%; text-align: center; white-space: nowrap;">
-                          ${cardData.securityIdentifier}
+                        <td class="footer-cell-center">
+                          ${cardData.securityIdentifier ? cardData.securityIdentifier.replace(/\s+/g, '&nbsp;&nbsp;') : ''}
                         </td>
-                        <td style="text-align: right; font-size: 5pt; font-family: monospace; font-weight: bold; color: #64748b; width: 20%;">
+                        <td class="footer-cell-right">
                           ECL R&amp;R
                         </td>
                       </tr>
@@ -508,32 +601,33 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
                   <td style="padding: 0; vertical-align: top;">
                     <table class="card-header-table">
                       <tr>
-                        <td style="width: 6.5mm; vertical-align: middle;">
-                          <img src="${ECL_EMBLEM_BASE64}" style="width: 5.5mm; height: 6.5mm; display: block; filter: brightness(0) invert(1);" alt="ECL" />
+                        <td class="header-cell-left" style="width: 7.5mm;">
+                          <div class="emblem-disc">
+                            <img src="${ECL_EMBLEM_BASE64}" alt="ECL" />
+                          </div>
                         </td>
-                        <td style="vertical-align: middle; line-height: 1.15; padding-left: 1.5mm;">
-                          <div style="font-size: 7.2pt; font-weight: 900; color: #fff;">EASTERN COALFIELDS LIMITED</div>
+                        <td style="vertical-align: middle; line-height: 1.15; padding-left: 1.2mm;">
+                          <div style="font-size: 7.2pt; font-weight: 900; color: #fff; letter-spacing: 0.2px;">EASTERN COALFIELDS LIMITED</div>
                           <div style="font-size: 4.5pt; color: #dbeafe;">(A Subsidiary of Coal India Limited)</div>
                         </td>
-                        <td style="text-align: right; vertical-align: middle; font-size: 6.5pt; font-weight: 800; color: #dbeafe; white-space: nowrap;">
-                          STATUTORY RECORD
+                        <td class="header-cell-right">
+                          <span style="font-size: 6.8pt; font-weight: 900; color: #dbeafe; letter-spacing: 0.4px;">STATUTORY RECORD</span>
                         </td>
                       </tr>
                     </table>
                   </td>
                 </tr>
 
-                <!-- Back Body -->
+                <!-- Back Body with Safe Margins & No Duplicate Content -->
                 <tr style="height: 43.48mm;">
-                  <td style="padding: 1.2mm 2.2mm; vertical-align: top;">
-                    <div class="back-authority">कोल इंडिया लिमिटेड / ईस्टर्न कोलफील्ड्स लिमिटेड</div>
-                    <div class="back-authority" style="font-size: 6.8pt; color: #1e293b;">${cardData.issuingAuthority}</div>
+                  <td class="back-body-cell">
+                    <div class="back-policy-hdr">Card Policy &amp; Issuing Authority</div>
+                    <div class="back-authority">${cardData.issuingAuthority}</div>
 
                     <div class="instructions-box">
-                      <div class="instr-title">निर्देश / Instructions:</div>
+                      <div class="instr-title">अनुदेश / Instructions:</div>
                       <div class="instr-hi">${cardData.lossInstructionHi}</div>
                       <div class="instr-en">${cardData.lossInstructionEn}</div>
-                      <div class="instr-hi" style="font-size: 5.5pt; color: #dc2626;">कार्ड खो जाने पर नियमानुसार अर्थदंड लगाया जाएगा / Penalty as per rule will be imposed for loss.</div>
                     </div>
 
                     <div class="usage-pill">
@@ -541,8 +635,8 @@ export async function generatePafCardDocketHtml(cardData: FormattedPafCardData):
                     </div>
 
                     <div class="back-footer-note">
-                      ${cardData.consentStatement}<br/>
-                      <strong>${cardData.footerDisclaimer}</strong>
+                      <div class="consent-line">${cardData.consentStatement}</div>
+                      <div class="statutory-line">Official Identity Record • CIL R&amp;R Policy 2012 • DPDP Act 2023 Compliant</div>
                     </div>
                   </td>
                 </tr>

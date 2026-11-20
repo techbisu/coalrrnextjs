@@ -338,33 +338,70 @@ export class RegisterPafCensusUseCase
     }
 
     // 10. Execute Atomic Database Transaction
-        try {
-          await this.repo.saveCensusRecord({
-            familyData: {
-              paf_id: pafId,
-              proposal_id,
-              proj_cd,
-              family_head_name: step1.family_head_name,
-              pan_hash: headPanHash,
-              pan_last4: headPanLast4,
-              pan_verified: false,
-              aadhaar_hash: aadhaarHash,
-              aadhaar_last4: aadhaarLast4,
-              category: step1.category,
-              category_description: step1.category_description || null,
-              sc_st_obc: ['SC', 'ST', 'OBC'].includes(step1.category) ? step1.category : null,
-              is_bpl: step1.is_bpl,
-              is_female_headed: step1.gender === 'F',
-              has_disabled_member: step1.has_disabled_member,
-              socioeconomic: socioeconomicPayload,
-              census_state,
-              source: 'FIELD_APP',
-              entry_by: actor_user_id,
-              entry_ts: nowTs,
-            },
-            memberRows,
-            assetRows,
-          })
+    const s1 = step1 as any
+    let panVerified = Boolean(s1.pan_verified || s1.is_preverified)
+    let matchedOwnerId: string | null = s1.owner_id || null
+
+    if (!panVerified && typeof (this.repo as any).findDuplicatePan === 'function') {
+      try {
+        const dup = await (this.repo as any).findDuplicatePan(proposal_id, headPanHash)
+        if (dup?.is_preverified) {
+          panVerified = true
+          if (dup.matched_owner_id && !matchedOwnerId) {
+            matchedOwnerId = dup.matched_owner_id
+          }
+        }
+      } catch {
+        // fallback
+      }
+    }
+
+    if (!matchedOwnerId && typeof (this.repo as any).findLandOwnerByPanHash === 'function') {
+      try {
+        const lo = await (this.repo as any).findLandOwnerByPanHash(headPanHash)
+        if (lo?.owner_id) {
+          matchedOwnerId = lo.owner_id
+          panVerified = true
+        }
+      } catch {
+        // fallback
+      }
+    }
+
+    const panVerifiedBy = panVerified ? (actor_user_id || 'AUTO_CROSS_DB') : null
+    const panVerifiedTs = panVerified ? nowTs : null
+    const ownerId = matchedOwnerId || s1.owner_id || null
+
+    try {
+      await this.repo.saveCensusRecord({
+        familyData: {
+          paf_id: pafId,
+          proposal_id,
+          proj_cd,
+          family_head_name: step1.family_head_name,
+          pan_hash: headPanHash,
+          pan_last4: headPanLast4,
+          pan_verified: panVerified,
+          pan_verified_by: panVerifiedBy,
+          pan_verified_ts: panVerifiedTs,
+          owner_id: ownerId,
+          aadhaar_hash: aadhaarHash,
+          aadhaar_last4: aadhaarLast4,
+          category: step1.category,
+          category_description: step1.category_description || null,
+          sc_st_obc: ['SC', 'ST', 'OBC'].includes(step1.category) ? step1.category : null,
+          is_bpl: step1.is_bpl,
+          is_female_headed: step1.gender === 'F',
+          has_disabled_member: step1.has_disabled_member,
+          socioeconomic: socioeconomicPayload,
+          census_state,
+          source: 'FIELD_APP',
+          entry_by: actor_user_id,
+          entry_ts: nowTs,
+        },
+        memberRows,
+        assetRows,
+      })
 
           // Publish PAF_REGISTERED domain event
           try {

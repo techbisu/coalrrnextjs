@@ -95,6 +95,10 @@ export const Step1BaseSchema = z.object({
     disability_cert_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
     passbook_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
     caste_cert_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+    pan_verified: z.boolean().optional(),
+    is_preverified: z.boolean().optional(),
+    matched_source: z.string().optional().nullable(),
+    owner_id: z.string().optional().nullable(),
   })
 
 export const Step1Schema = Step1BaseSchema.superRefine((data, ctx) => {
@@ -193,6 +197,8 @@ const BaseAssetObjectSchema = z.object({
     .positive({ message: 'validation.positive_number' }),
   unit: z.string({ message: 'validation.required' }).min(1),
   description: z.string().max(500).optional().nullable(),
+  photo_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+  photo_file_ids: z.array(z.string()).optional().nullable(),
 })
 
 const BaseAssetSchema = BaseAssetObjectSchema.superRefine((data, ctx) => {
@@ -216,6 +222,8 @@ export const StructureAssetSchema = BaseAssetObjectSchema.extend({
       material: z.string().optional().nullable(),
       wall_type: z.string().optional().nullable(),
       roof_type: z.string().optional().nullable(),
+      photo_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+      photo_file_ids: z.array(z.string()).optional(),
     })
     .optional()
     .nullable(),
@@ -354,15 +362,52 @@ export const PanCheckRequestSchema = z.object({
 
 export type PanCheckRequestInput = z.infer<typeof PanCheckRequestSchema>
 
+export const PreverifiedProfileSchema = z.object({
+  family_head_name: z.string().nullable().optional(),
+  gender: z.string().nullable().optional(),
+  contact_number: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  date_of_birth: z.string().nullable().optional(),
+  father_spouse_name: z.string().nullable().optional(),
+  caste_category: z.string().nullable().optional(),
+  occupation: z.string().nullable().optional(),
+  bank_details: z
+    .object({
+      bank_name: z.string().nullable().optional(),
+      account_number: z.string().nullable().optional(),
+      ifsc_code: z.string().nullable().optional(),
+      branch_name: z.string().nullable().optional(),
+      account_type: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+})
+
+export type PreverifiedProfile = z.infer<typeof PreverifiedProfileSchema>
+
 export const PanCheckResponseSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('ok') }),
+  z.object({
+    status: z.literal('ok'),
+    is_preverified: z.boolean().optional(),
+    matched_source: z.enum(['LAND_OWNER', 'CITIZEN', 'NOMINEE', 'CLAIM', 'PAF']).optional(),
+    matched_owner_id: z.string().nullable().optional(),
+    profile: PreverifiedProfileSchema.optional(),
+  }),
   z.object({
     status: z.literal('DUPLICATE_IN_PROPOS'),
     existing_paf_id: z.string(),
+    is_preverified: z.boolean().optional(),
+    matched_source: z.enum(['LAND_OWNER', 'CITIZEN', 'NOMINEE', 'CLAIM', 'PAF']).optional(),
+    matched_owner_id: z.string().nullable().optional(),
+    profile: PreverifiedProfileSchema.optional(),
   }),
   z.object({
     status: z.literal('WARNING_CROSS_PROJECT'),
     existing_paf_ids: z.array(z.string()),
+    is_preverified: z.boolean().optional(),
+    matched_source: z.enum(['LAND_OWNER', 'CITIZEN', 'NOMINEE', 'CLAIM', 'PAF']).optional(),
+    matched_owner_id: z.string().nullable().optional(),
+    profile: PreverifiedProfileSchema.optional(),
   }),
 ])
 

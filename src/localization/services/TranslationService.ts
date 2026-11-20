@@ -57,6 +57,13 @@ export class TranslationService {
       }
     }
 
+    // Module namespace aliasing to support both canonical and domain prefix variants
+    if (messages.paf || messages.paf_census) {
+      const unifiedPaf = { ...(messages.paf || {}), ...(messages.paf_census || {}) };
+      messages.paf = unifiedPaf;
+      messages.paf_census = unifiedPaf;
+    }
+
     return messages;
   }
 }

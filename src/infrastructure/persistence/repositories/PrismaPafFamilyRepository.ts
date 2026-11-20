@@ -21,10 +21,13 @@ import type {
   PafDuplicatePanResult,
   PafCardRow,
   CreatePafCardDto,
+  PafMatchedSource,
+  PreverifiedProfile,
 } from '@/modules/paf/interfaces/IPafFamilyRepository'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import type { PafFamilyProps } from '@/domain/entities/paf/PafFamily'
 import type { PafCensusState } from '@/core/config/paf.config'
-import { PAF_EXEMPT_ASSET_CLASSES } from '@/core/config/paf.config'
+import { PAF_EXEMPT_ASSET_CLASSES, PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 import { PafId } from '@/domain/value-objects/PafId'
 import { randomUUID } from 'crypto'
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
@@ -560,11 +563,394 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
       LIMIT 5
     `
 
-    if (softRows.length > 0) {
-      return { status: 'WARNING_CROSS_PROJECT', existing_paf_ids: softRows.map((r) => r.paf_id) }
+    // Cross-DB Identity Verification & Auto-Attestation
+    let is_preverified = false
+    let matched_source: PafMatchedSource | undefined
+    let matched_owner_id: string | null = null
+    const profile: PreverifiedProfile = {}
+
+    // a) master.land_owner (where pan_hash = :panHash)
+    try {
+      const landOwners = await db.$queryRaw<
+        Array<{
+          owner_id: string
+          full_name: string
+          caste_category: string | null
+          occupation: string | null
+          present_address: string | null
+          permanent_address: string | null
+        }>
+      >`
+        SELECT owner_id, full_name, caste_category, occupation, present_address, permanent_address
+        FROM master.land_owner
+        WHERE pan_hash = ${panHash}::text
+        LIMIT 1
+      `
+      if (landOwners.length > 0) {
+        const lo = landOwners[0]
+        is_preverified = true
+        matched_source = 'LAND_OWNER'
+        matched_owner_id = lo.owner_id
+        if (lo.full_name) profile.family_head_name = lo.full_name
+        if (lo.caste_category) profile.caste_category = lo.caste_category
+        if (lo.occupation) profile.occupation = lo.occupation
+        const addr = lo.present_address || lo.permanent_address
+        if (addr) profile.address = addr
+      }
+    } catch {
+      // Continue next source
     }
 
-    return { status: 'ok' }
+    // b) citizen.account (where pan_hash = :panHash)
+    try {
+      const citizenAccounts = await db.$queryRaw<
+        Array<{
+          id: string
+          owner_id: string | null
+          full_name: string
+          mobile_number_enc: string | null
+          date_of_birth: string | null
+          father_husband_name: string | null
+          gender: string | null
+          status: string
+        }>
+      >`
+        SELECT id, owner_id, full_name, mobile_number_enc, date_of_birth, father_husband_name, gender, status
+        FROM citizen.account
+        WHERE pan_hash = ${panHash}::text
+        LIMIT 1
+      `
+      if (citizenAccounts.length > 0) {
+        const ca = citizenAccounts[0]
+        if (!is_preverified) {
+          is_preverified = true
+          matched_source = 'CITIZEN'
+        }
+        if (!matched_owner_id && ca.owner_id) {
+          matched_owner_id = ca.owner_id
+        }
+        if (!profile.family_head_name && ca.full_name) {
+          profile.family_head_name = ca.full_name
+        }
+        if (!profile.gender && ca.gender) {
+          profile.gender = ca.gender
+        }
+        if (ca.mobile_number_enc && !profile.contact_number) {
+          try {
+            profile.contact_number = IdentityCryptoService.decrypt(ca.mobile_number_enc)
+          } catch {
+            profile.contact_number = null
+          }
+        }
+        if (!profile.date_of_birth && ca.date_of_birth) {
+          profile.date_of_birth = ca.date_of_birth
+        }
+        if (!profile.father_spouse_name && ca.father_husband_name) {
+          profile.father_spouse_name = ca.father_husband_name
+        }
+      }
+    } catch {
+      // Continue next source
+    }
+
+    // c) employment.application / employment.nominee_pool (where nominee_pan_hash = :panHash)
+    try {
+      const empApps = await db.$queryRaw<
+        Array<{
+          application_id: string
+          nominee_name: string
+          nominee_gender: string | null
+          nominee_category: string | null
+          nominee_dob: Date | string | null
+          nominee_address: string | null
+          nominee_phone: string | null
+          nominee_owner_id: string | null
+        }>
+      >`
+        SELECT application_id, nominee_name, nominee_gender, nominee_category, nominee_dob, nominee_address, nominee_phone, nominee_owner_id
+        FROM employment.application
+        WHERE nominee_pan_hash = ${panHash}::text
+        LIMIT 1
+      `
+      if (empApps.length > 0) {
+        const ea = empApps[0]
+        if (!is_preverified) {
+          is_preverified = true
+          matched_source = 'NOMINEE'
+        }
+        if (!matched_owner_id && ea.nominee_owner_id) {
+          matched_owner_id = ea.nominee_owner_id
+        }
+        if (!profile.family_head_name && ea.nominee_name) {
+          profile.family_head_name = ea.nominee_name
+        }
+        if (!profile.gender && ea.nominee_gender) {
+          profile.gender = ea.nominee_gender
+        }
+        if (!profile.caste_category && ea.nominee_category) {
+          profile.caste_category = ea.nominee_category
+        }
+        if (!profile.date_of_birth && ea.nominee_dob) {
+          profile.date_of_birth =
+            ea.nominee_dob instanceof Date
+              ? ea.nominee_dob.toISOString().split('T')[0]
+              : String(ea.nominee_dob)
+        }
+        if (!profile.address && ea.nominee_address) {
+          profile.address = ea.nominee_address
+        }
+        if (!profile.contact_number && ea.nominee_phone) {
+          profile.contact_number = ea.nominee_phone
+        }
+      } else {
+        const nominees = await db.$queryRaw<
+          Array<{
+            pool_id: string
+            nominee_name: string
+            owner_id: string | null
+          }>
+        >`
+          SELECT pool_id, nominee_name, owner_id
+          FROM employment.nominee_pool
+          WHERE nominee_pan_hash = ${panHash}::text
+          LIMIT 1
+        `
+        if (nominees.length > 0) {
+          const np = nominees[0]
+          if (!is_preverified) {
+            is_preverified = true
+            matched_source = 'NOMINEE'
+          }
+          if (!matched_owner_id && np.owner_id) {
+            matched_owner_id = np.owner_id
+          }
+          if (!profile.family_head_name && np.nominee_name) {
+            profile.family_head_name = np.nominee_name
+          }
+        }
+      }
+    } catch {
+      // Continue next source
+    }
+
+    // d) claims.form_i_claim / claims.share_register (where pan_hash = :panHash)
+    try {
+      const claims = await db.$queryRaw<
+        Array<{
+          id: string | null
+          claimant_name: string | null
+          owner_id: string | null
+          caste_category: string | null
+          occupation: string | null
+          present_address: string | null
+          permanent_address: string | null
+          bank_name: string | null
+          bank_branch: string | null
+          bank_account_number: string | null
+          bank_ifsc: string | null
+          sr_claimant_name: string | null
+          sr_owner_id: string | null
+        }>
+      >`
+        SELECT c.id, c.claimant_name, c.owner_id, c.caste_category, c.occupation,
+               c.present_address, c.permanent_address, c.bank_name, c.bank_branch,
+               c.bank_account_number, c.bank_ifsc,
+               sr.claimant_name as sr_claimant_name, sr.owner_id as sr_owner_id
+        FROM claims.share_register sr
+        LEFT JOIN claims.form_i_claim c ON (sr.claim_id = c.id OR sr.share_reg_id = c.share_reg_id)
+        WHERE sr.pan_hash = ${panHash}::text
+        LIMIT 1
+      `
+      if (claims.length > 0) {
+        const cl = claims[0]
+        if (!is_preverified) {
+          is_preverified = true
+          matched_source = 'CLAIM'
+        }
+        if (!matched_owner_id && (cl.owner_id || cl.sr_owner_id)) {
+          matched_owner_id = cl.owner_id || cl.sr_owner_id
+        }
+        if (!profile.family_head_name && (cl.claimant_name || cl.sr_claimant_name)) {
+          profile.family_head_name = cl.claimant_name || cl.sr_claimant_name
+        }
+        if (!profile.caste_category && cl.caste_category) {
+          profile.caste_category = cl.caste_category
+        }
+        if (!profile.occupation && cl.occupation) {
+          profile.occupation = cl.occupation
+        }
+        const cAddr = cl.present_address || cl.permanent_address
+        if (!profile.address && cAddr) {
+          profile.address = cAddr
+        }
+        if (!profile.bank_details && (cl.bank_name || cl.bank_account_number || cl.bank_ifsc)) {
+          profile.bank_details = {
+            bank_name: cl.bank_name || null,
+            account_number: cl.bank_account_number || null,
+            ifsc_code: cl.bank_ifsc || null,
+            branch_name: cl.bank_branch || null,
+            account_type: 'SAVINGS',
+          }
+        }
+      }
+    } catch {
+      // Continue next source
+    }
+
+    // e) paf.paf_family (where pan_hash = :panHash AND pan_verified = true)
+    try {
+      const pafRows = await db.$queryRaw<
+        Array<{
+          paf_id: string
+          family_head_name: string
+          gender: string | null
+          sc_st_obc: string | null
+          occupation: string | null
+          owner_id: string | null
+          socioeconomic: any
+          is_female_headed: boolean | null
+        }>
+      >`
+        SELECT paf_id, family_head_name, gender, sc_st_obc, occupation, owner_id, socioeconomic, is_female_headed
+        FROM paf.paf_family
+        WHERE pan_hash = ${panHash}::text
+          AND pan_verified = true
+          AND superseded_by IS NULL
+        LIMIT 1
+      `
+      if (pafRows.length > 0) {
+        const pf = pafRows[0]
+        if (!is_preverified) {
+          is_preverified = true
+          matched_source = 'PAF'
+        }
+        if (!matched_owner_id && pf.owner_id) {
+          matched_owner_id = pf.owner_id
+        }
+        if (!profile.family_head_name && pf.family_head_name) {
+          profile.family_head_name = pf.family_head_name
+        }
+        if (!profile.gender && (pf.gender || pf.is_female_headed)) {
+          profile.gender = pf.gender || (pf.is_female_headed ? 'F' : 'M')
+        }
+        if (!profile.caste_category && pf.sc_st_obc) {
+          profile.caste_category = pf.sc_st_obc
+        }
+        if (!profile.occupation && pf.occupation) {
+          profile.occupation = pf.occupation
+        }
+        const socio = typeof pf.socioeconomic === 'object' && pf.socioeconomic !== null ? pf.socioeconomic : {}
+        if (!profile.contact_number && socio.contact_number) {
+          profile.contact_number = socio.contact_number
+        }
+        if (!profile.date_of_birth && socio.date_of_birth) {
+          profile.date_of_birth = socio.date_of_birth
+        }
+        if (!profile.father_spouse_name && socio.father_spouse_name) {
+          profile.father_spouse_name = socio.father_spouse_name
+        }
+        if (!profile.bank_details && socio.bank_details) {
+          const bd = socio.bank_details
+          let accNum = bd.account_number || null
+          if (!accNum && bd.bank_account_enc) {
+            try {
+              accNum = IdentityCryptoService.decrypt(bd.bank_account_enc)
+            } catch {
+              accNum = bd.bank_account_masked || null
+            }
+          }
+          profile.bank_details = {
+            bank_name: bd.bank_name || null,
+            account_number: accNum || bd.bank_account_masked || null,
+            ifsc_code: bd.ifsc_code || null,
+            branch_name: bd.branch_name || null,
+            account_type: bd.account_type || 'SAVINGS',
+          }
+        }
+      }
+    } catch {
+      // Continue next source
+    }
+
+    // f) public.bank_account (where pan_hash = :panHash)
+    try {
+      const bankAccounts = await db.$queryRaw<
+        Array<{
+          bank_name: string | null
+          branch_name: string | null
+          account_number_mask: string | null
+          account_number_enc: any
+          ifsc_code: string | null
+          account_type: string | null
+          account_holder_name: string | null
+        }>
+      >`
+        SELECT bank_name, branch_name, account_number_mask, account_number_enc, ifsc_code, account_type, account_holder_name
+        FROM public.bank_account
+        WHERE pan_hash = ${panHash}::text
+          AND is_active = true
+        LIMIT 1
+      `
+      if (bankAccounts.length > 0) {
+        const ba = bankAccounts[0]
+        if (!is_preverified) {
+          is_preverified = true
+          matched_source = 'LAND_OWNER'
+        }
+        if (!profile.family_head_name && ba.account_holder_name) {
+          profile.family_head_name = ba.account_holder_name
+        }
+        if (!profile.bank_details && (ba.bank_name || ba.account_number_mask || ba.ifsc_code)) {
+          let accNum = ba.account_number_mask || null
+          if (ba.account_number_enc) {
+            try {
+              const encStr = Buffer.isBuffer(ba.account_number_enc)
+                ? ba.account_number_enc.toString('utf8')
+                : String(ba.account_number_enc)
+              const dec = IdentityCryptoService.decrypt(encStr)
+              if (dec) accNum = dec
+            } catch {
+              // fallback
+            }
+          }
+          profile.bank_details = {
+            bank_name: ba.bank_name || null,
+            account_number: accNum,
+            ifsc_code: ba.ifsc_code || null,
+            branch_name: ba.branch_name || null,
+            account_type: ba.account_type || 'SAVINGS',
+          }
+        }
+      }
+    } catch {
+      // Continue
+    }
+
+    // If land_owner wasn't the first match, verify if land_owner exists to link matched_owner_id
+    if (!matched_owner_id) {
+      try {
+        const lo = await this.findLandOwnerByPanHash(panHash)
+        if (lo?.owner_id) {
+          matched_owner_id = lo.owner_id
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    const baseResult: PafDuplicatePanResult =
+      softRows.length > 0
+        ? { status: 'WARNING_CROSS_PROJECT', existing_paf_ids: softRows.map((r) => r.paf_id) }
+        : { status: 'ok' }
+
+    if (is_preverified) {
+      baseResult.is_preverified = true
+      baseResult.matched_source = matched_source
+      baseResult.matched_owner_id = matched_owner_id
+      baseResult.profile = profile
+    }
+
+    return baseResult
   }
 
   async addAsset(dto: CreateAssetDto): Promise<Result<PafAssetRow, string>> {
@@ -596,6 +982,35 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
           ${Number(dto.entry_ts)}
         )
       `
+
+      const dims = (dto.dimensions || {}) as Record<string, any>
+      const photoId = dims.photo_file_id
+      if (photoId && typeof photoId === 'string') {
+        try {
+          await db.file_attachment.upsert({
+            where: {
+              file_id_entity_type_entity_id: {
+                file_id: photoId,
+                entity_type: PAF_FILE_ENTITY_TYPES.ASSET,
+                entity_id: dto.asset_id,
+              },
+            },
+            create: {
+              file_attachment_id: randomUUID(),
+              file_id: photoId,
+              entity_type: PAF_FILE_ENTITY_TYPES.ASSET,
+              entity_id: dto.asset_id,
+              module: 'paf',
+              attached_by: dto.entry_by,
+              updt_ts: new Date(),
+            },
+            update: {
+              updt_ts: new Date(),
+            },
+          })
+        } catch {}
+      }
+
       const rows = await db.$queryRaw<any[]>`SELECT * FROM paf.paf_asset WHERE asset_id = ${dto.asset_id}`
       return Ok(rowToAsset(rows[0]))
     } catch (e) {
@@ -624,6 +1039,35 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
         where: { asset_id: assetId },
         data,
       })
+
+      if (dto.dimensions) {
+        const photoId = (dto.dimensions as any).photo_file_id
+        if (photoId && typeof photoId === 'string') {
+          try {
+            await db.file_attachment.upsert({
+              where: {
+                file_id_entity_type_entity_id: {
+                  file_id: photoId,
+                  entity_type: PAF_FILE_ENTITY_TYPES.ASSET,
+                  entity_id: assetId,
+                },
+              },
+              create: {
+                file_attachment_id: randomUUID(),
+                file_id: photoId,
+                entity_type: PAF_FILE_ENTITY_TYPES.ASSET,
+                entity_id: assetId,
+                module: 'paf',
+                attached_by: dto.updt_by || 'system',
+                updt_ts: new Date(),
+              },
+              update: {
+                updt_ts: new Date(),
+              },
+            })
+          } catch {}
+        }
+      }
 
       const rows = await db.$queryRaw<any[]>`SELECT * FROM paf.paf_asset WHERE asset_id = ${assetId}`
       if (!rows.length) return Fail('paf.asset_not_found')
@@ -872,6 +1316,36 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
             entry_ts: BigInt(a.entry_ts),
           })),
         })
+      }
+
+      for (const a of assets) {
+        const dims = (a.dimensions || {}) as Record<string, any>
+        const photoId = dims.photo_file_id
+        if (photoId && typeof photoId === 'string') {
+          try {
+            await tx.file_attachment.upsert({
+              where: {
+                file_id_entity_type_entity_id: {
+                  file_id: photoId,
+                  entity_type: PAF_FILE_ENTITY_TYPES.ASSET,
+                  entity_id: a.asset_id,
+                },
+              },
+              create: {
+                file_attachment_id: randomUUID(),
+                file_id: photoId,
+                entity_type: PAF_FILE_ENTITY_TYPES.ASSET,
+                entity_id: a.asset_id,
+                module: 'paf',
+                attached_by: a.entry_by,
+                updt_ts: new Date(),
+              },
+              update: {
+                updt_ts: new Date(),
+              },
+            })
+          } catch {}
+        }
       }
     })
     return Ok(undefined)

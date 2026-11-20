@@ -363,4 +363,56 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
       expect(matches('/api/auth/login')).toBe(true)
     })
   })
+
+  describe('6. Strict Realm Routing (DEC-3 & DEC-38)', () => {
+    it('redirects citizen visiting / or internal routes to /citizen', () => {
+      const citizenCookies = {
+        [authConfig.cookies.citizenSession]: 'cit-session-123',
+        [authConfig.cookies.citizenSessionTimestamp]: Date.now().toString(),
+      }
+
+      const rootReq = createRequest('http://localhost:3000/', { cookies: citizenCookies })
+      const rootRes = middleware(rootReq)
+      expect(rootRes.status).toBe(307)
+      expect(rootRes.headers.get('location')).toBe('http://localhost:3000/citizen')
+
+      const propReq = createRequest('http://localhost:3000/proposals', { cookies: citizenCookies })
+      const propRes = middleware(propReq)
+      expect(propRes.status).toBe(307)
+      expect(propRes.headers.get('location')).toBe('http://localhost:3000/citizen')
+
+      const pafReq = createRequest('http://localhost:3000/paf-census', { cookies: citizenCookies })
+      const pafRes = middleware(pafReq)
+      expect(pafRes.status).toBe(307)
+      expect(pafRes.headers.get('location')).toBe('http://localhost:3000/citizen')
+    })
+
+    it('redirects staff visiting /citizen to /', () => {
+      const staffCookies = {
+        [authConfig.cookies.session]: 'staff-session-456',
+        [authConfig.cookies.sessionTimestamp]: Date.now().toString(),
+      }
+
+      const citReq = createRequest('http://localhost:3000/citizen', { cookies: staffCookies })
+      const citRes = middleware(citReq)
+      expect(citRes.status).toBe(307)
+      expect(citRes.headers.get('location')).toBe('http://localhost:3000/')
+
+      const citSubReq = createRequest('http://localhost:3000/citizen/family', { cookies: staffCookies })
+      const citSubRes = middleware(citSubReq)
+      expect(citSubRes.status).toBe(307)
+      expect(citSubRes.headers.get('location')).toBe('http://localhost:3000/')
+    })
+
+    it('does not redirect API routes', () => {
+      const citizenCookies = {
+        [authConfig.cookies.citizenSession]: 'cit-session-123',
+        [authConfig.cookies.citizenSessionTimestamp]: Date.now().toString(),
+      }
+
+      const req = createRequest('http://localhost:3000/api/citizen/auth/me', { cookies: citizenCookies })
+      const res = middleware(req)
+      expect(res.status).toBe(200)
+    })
+  })
 })

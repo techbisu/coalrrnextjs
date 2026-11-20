@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { Printer, Download, Scissors, CheckCircle2, ShieldCheck, FileDown, Info, Loader2 } from 'lucide-react'
+import { Printer, Download, Scissors, CheckCircle2, ShieldCheck, FileDown, Info, Loader2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { toast } from 'sonner'
 import { pafCardConfig } from '@/core/config/paf-card.config'
@@ -18,6 +18,7 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
   const t = useTranslations('paf_census')
   const printContainerRef = useRef<HTMLDivElement>(null)
   const [isExporting, setIsExporting] = useState(false)
+  const [zoomScale, setZoomScale] = useState<number>(100)
 
   const handlePrint = () => {
     window.print()
@@ -55,9 +56,9 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
   }
 
   return (
-    <div className={`paf-card-print-container flex flex-col items-center gap-6 ${className}`}>
+    <div className={`paf-card-print-container flex flex-col items-center gap-6 w-full ${className}`}>
       {/* Top Action Toolbar (Hidden during print) */}
-      <div className="print:hidden w-full max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-xl shadow-xs">
+      <div className="print:hidden w-full max-w-5xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-xl shadow-xs">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-lg shrink-0">
             <ShieldCheck className="w-5 h-5" />
@@ -72,7 +73,42 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center flex-wrap gap-2.5 shrink-0">
+          {/* Zoom / Scale Controls */}
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-0.5 text-xs">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-slate-600 dark:text-slate-300"
+              onClick={() => setZoomScale((prev) => Math.max(prev - 10, 50))}
+              disabled={zoomScale <= 50}
+              title="Zoom out"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </Button>
+            <span className="w-11 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200 select-none">
+              {zoomScale}%
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-slate-600 dark:text-slate-300"
+              onClick={() => setZoomScale((prev) => Math.min(prev + 10, 130))}
+              disabled={zoomScale >= 130}
+              title="Zoom in"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-[10px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              onClick={() => setZoomScale(100)}
+            >
+              Reset
+            </Button>
+          </div>
+
           <Button
             onClick={handleDownloadPdf}
             variant="outline"
@@ -97,17 +133,26 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
         </div>
       </div>
 
-      {/* A4 Sheet Preview Area */}
-      <div
-        ref={printContainerRef}
-        id="paf-a4-print-sheet"
-        className="w-[210mm] min-h-[297mm] bg-white text-slate-900 p-[10mm] shadow-2xl border border-slate-200 mx-auto box-border flex flex-col justify-between print:shadow-none print:border-none print:m-0 print:p-[8mm]"
-        style={{
-          fontFamily: pafCardConfig.theme.fontFamily,
-          WebkitPrintColorAdjust: 'exact',
-          printColorAdjust: 'exact',
-        }}
-      >
+      {/* A4 Sheet Preview Area with responsive zoom scaling */}
+      <div className="w-full flex justify-center overflow-x-auto pb-8">
+        <div
+          className="transition-transform duration-150 ease-out"
+          style={{
+            transform: zoomScale === 100 ? undefined : `scale(${zoomScale / 100})`,
+            transformOrigin: 'top center',
+            marginBottom: zoomScale < 100 ? `-${(100 - zoomScale) * 2.8}mm` : undefined,
+          }}
+        >
+          <div
+            ref={printContainerRef}
+            id="paf-a4-print-sheet"
+            className="w-[210mm] min-h-[297mm] bg-white text-slate-900 p-[10mm] shadow-2xl border border-slate-200 mx-auto box-border flex flex-col justify-between print:shadow-none print:border-none print:m-0 print:p-[8mm]"
+            style={{
+              fontFamily: pafCardConfig.theme.fontFamily,
+              WebkitPrintColorAdjust: 'exact',
+              printColorAdjust: 'exact',
+            }}
+          >
         {/* Header Band */}
         <div className="border-b-2 border-blue-900 pb-3">
           <div className="flex items-center justify-between">
@@ -331,6 +376,8 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
             COALRR NEXT-GEN R&amp;R PORTAL · DOC REF: PAF-ID-DOCKET-A4
           </div>
         </div>
+      </div>
+      </div>
       </div>
 
       {/* Embedded High-Precision Print Styling */}

@@ -67,8 +67,8 @@ export class AdvanceEmploymentWorkflowUseCase
         )
       }
 
-      // 2. Gate OneJobPerPanCleared: BR-1 "One Job per PAN" Lifetime Limit
-      if (toState === EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED) {
+      // 2. Gate BR-1 "One Job per PAN" Lifetime Limit
+      if (toState === EMPLOYMENT_STATES.UNIT_VERIFICATION || (toState as string) === 'OneJobPerPanCleared') {
         if (meta?.isPanDuplicate === true || meta?.jobConsumed === true) {
           return Fail(
             'DUPLICATE_JOB_REJECTED: Nominee PAN has already consumed lifetime employment appointment across CIL/ECL (BR-1)'
@@ -76,9 +76,9 @@ export class AdvanceEmploymentWorkflowUseCase
         }
       }
 
-      // 3. Gate JobSerialLocked: Atomic Job Serial Allocation (BR-7)
+      // 3. Gate BR-7: Atomic Job Serial Allocation
       let allocatedSerialCode = meta?.job_serial_code
-      if (toState === EMPLOYMENT_STATES.JOB_SERIAL_LOCKED) {
+      if (toState === EMPLOYMENT_STATES.APPOINTED || (toState as string) === 'JobSerialLocked') {
         if (!allocatedSerialCode) {
           const projCd = meta?.projCd || 'PRJ'
           const seq = meta?.sequenceNo ?? 1
@@ -102,7 +102,7 @@ export class AdvanceEmploymentWorkflowUseCase
             entityType: MODULE_CODES.EMPLOYMENT_APP,
             entityId: applicationId,
             flowCode: 'EMPLOYMENT_APP',
-            initialState: EMPLOYMENT_STATES.DRAFT,
+            initialState: EMPLOYMENT_STATES.POOLING,
           })
           if (createResult.isFailure) {
             return Fail(createResult.error)
@@ -149,6 +149,34 @@ export class AdvanceEmploymentWorkflowUseCase
           }
         } catch (syncErr) {
           console.error('[AdvanceEmploymentWorkflowUseCase] failed to sync application.state:', syncErr)
+        }
+
+        // Emit NOMINEE_APPOINTED event when transitioning to APPOINTED terminal state
+        if (toState === EMPLOYMENT_STATES.APPOINTED) {
+          try {
+            const eventPayload = {
+              event_name: 'NOMINEE_APPOINTED',
+              module: 'employment',
+              user_id: String(user.id || 'system'),
+              entity_id: applicationId,
+              data: {
+                application_id: applicationId,
+                nominee_name: meta?.nominee_name || meta?.candidate_name || 'Nominee',
+                appointment_order_no: allocatedSerialCode || `APT-${applicationId}`,
+                job_serial_code: allocatedSerialCode,
+              },
+            }
+            if ((this.engine as any).eventBus?.publish) {
+              await (this.engine as any).eventBus.publish(eventPayload)
+            } else {
+              const { EventBus } = await import('@/core/notifications/EventBus')
+              await EventBus.publish(eventPayload).catch((err) =>
+                console.warn('[AdvanceEmploymentWorkflowUseCase] EventBus.publish warning:', err)
+              )
+            }
+          } catch {
+            // Non-blocking event publish
+          }
         }
       }
 

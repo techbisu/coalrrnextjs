@@ -19,8 +19,9 @@ import {
   FormDescription,
 } from '@/shared/components/ui/form'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { SectionCard, StateBadge, StatusTimeline, DocumentUploader } from '@/shared/components/coalrr'
-import type { TimelineNode } from '@/shared/components/coalrr'
+import { SectionCard, StateBadge, DocumentUploader } from '@/shared/components/coalrr'
+import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { formatNumber, timeAgo } from '@/lib/utils/formatters'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useUiState } from '@/providers/UiStateProvider'
@@ -157,60 +158,6 @@ const WIZARD_STEPS = [
 ] as const
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function buildTimelineNodes(app: employment_application, exception_flags: Record<string, unknown> | null): TimelineNode[] {
-  const nodes: TimelineNode[] = [
-    {
-      state: 'Submitted',
-      label: 'Application Submitted',
-      status: ['Submitted', 'MathVerification', 'CL4Checklist', 'HQApproval', 'TransparencyWindow', 'AppointmentLetter'].includes(app.state) ? 'done' : 'pending',
-      timestamp: app.submitted_at ?? undefined,
-    },
-    {
-      state: 'MathVerification',
-      label: 'Math Engine Verification',
-      status: ['MathVerification', 'CL4Checklist', 'HQApproval', 'TransparencyWindow', 'AppointmentLetter'].includes(app.state) ? 'done' : app.state === 'Submitted' ? 'current' : 'pending',
-      actor: 'System',
-    },
-    {
-      state: 'CL4Checklist',
-      label: 'CL-4 Checklist',
-      status: ['CL4Checklist', 'HQApproval', 'TransparencyWindow', 'AppointmentLetter'].includes(app.state) ? 'done' : app.state === 'MathVerification' ? 'current' : 'pending',
-      actor: 'CL-4 Officer',
-    },
-    {
-      state: 'HQApproval',
-      label: 'HQ Approval',
-      status: ['HQApproval', 'TransparencyWindow', 'AppointmentLetter'].includes(app.state) ? 'done' : app.state === 'CL4Checklist' ? 'current' : 'pending',
-      actor: 'HQ Manager',
-      timestamp: app.hqApprovedAt ?? undefined,
-    },
-    {
-      state: 'TransparencyWindow',
-      label: 'Transparency Window (21 days)',
-      status: ['TransparencyWindow', 'AppointmentLetter'].includes(app.state) ? (app.state === 'TransparencyWindow' ? 'current' : 'done') : app.state === 'HQApproval' ? 'current' : 'pending',
-      timestamp: app.transparency_window_ends_at ?? undefined,
-    },
-    {
-      state: 'AppointmentLetter',
-      label: 'Appointment Letter',
-      status: app.state === 'AppointmentLetter' ? 'current' : 'pending',
-    },
-  ]
-
-  // Insert conditional branch node for female nominee counseling (Form-XXIII)
-  if (exception_flags?.femaleNomineeCounseling) {
-    nodes.splice(4, 0, {
-      state: 'FormXXIII_Counseling',
-      label: 'Form-XXIII Female Counseling',
-      status: 'done',
-      isBranch: true,
-      note: 'Conditional exception — female nominee counseling completed',
-    })
-  }
-
-  return nodes
-}
 
 function daysRemaining(endIso: string): number {
   return Math.ceil((new Date(endIso).getTime() - Date.now()) / 86400000)
@@ -1395,12 +1342,6 @@ function StatusTrackerStep({
   }
 
   const flags = exception_flags ? JSON.parse(exception_flags) as Record<string, unknown> : null
-  const timelineNodes = buildTimelineNodes(application, flags).map((n) => ({
-    ...n,
-    label: t(`tl.${n.state}`, n.label),
-    actor: n.actor ? t(`actor.${n.actor}`, n.actor) : undefined,
-    note: n.note ? t(`note.${n.state}`, n.note) : undefined,
-  }))
 
   return (
     <div className="space-y-4">
@@ -1439,7 +1380,7 @@ function StatusTrackerStep({
           </div>
 
           {/* Countdown widget for Transparency Window */}
-          {countdown && application.state === 'TransparencyWindow' && (
+          {countdown && (application.state === 'TransparencyWindow' || application.state === 'WEBSITE_PUBLICATION') && (
             <div className="rounded-lg border border-warning bg-warning-soft p-4 dark:bg-warning-soft/30">
               <div className="flex items-center gap-2 mb-3">
                 <Clock className="h-4 w-4 text-warning" />
@@ -1475,8 +1416,13 @@ function StatusTrackerStep({
             </div>
           )}
 
-          {/* Timeline */}
-          <StatusTimeline nodes={timelineNodes} maxheight={420} />
+          {/* Modern Single-Writer Workflow Spine Timeline */}
+          <UnifiedWorkflowTimeline
+            entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
+            entityId={application.id}
+            moduleCode={MODULE_CODES.EMPLOYMENT_APP}
+            defaultOpen={true}
+          />
 
           {/* Exception flags note */}
           {flags && Object.keys(flags).length > 0 && (

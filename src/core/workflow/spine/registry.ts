@@ -35,7 +35,7 @@ import { possessionPlugin } from '@/modules/possession/workflow'
 import { disbursementPlugin } from '@/modules/disbursement/workflow'
 import { payrollPlugin } from '@/modules/payrolls/workflow'
 import { employmentPlugin } from '@/modules/employment/workflow'
-import { pafCensusPlugin } from '@/modules/paf/workflow'
+import { pafCensusPlugin, pafFamilyPlugin } from '@/modules/paf/workflow'
 import { rnrPayrollPlugin, rnrAllotmentPlugin } from '@/modules/rnr-payrolls/workflow'
 import { claimsPlugin } from '@/modules/claims/workflow'
 import { landAcquisitionPlugins } from '@/modules/land-acquisition/workflow'
@@ -57,6 +57,7 @@ export const MODULE_PLUGINS: readonly WorkflowModulePlugin[] = [
   payrollPlugin,
   employmentPlugin,
   pafCensusPlugin,
+  pafFamilyPlugin,
   rnrPayrollPlugin,
   rnrAllotmentPlugin,
   claimsPlugin,

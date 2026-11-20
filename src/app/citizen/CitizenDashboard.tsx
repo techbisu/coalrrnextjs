@@ -1223,6 +1223,16 @@ export function CitizenDashboard({
                                 >
                                   <Eye className="h-3 w-3" /> {t('actions.view', 'View')}
                                 </Button>
+
+                                <a
+                                  href={`/api/claims/${encodeURIComponent(r.id)}/acknowledgment`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-1 h-7 px-2 text-[11px] border border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:border-emerald-700 dark:hover:bg-emerald-950/40 shadow-2xs font-semibold rounded-md cursor-pointer"
+                                  title={t('actions.download_ack', 'Download Claim Acknowledgment Receipt')}
+                                >
+                                  <FileText className="h-3 w-3" /> {t('actions.ack_slip', 'Acknowledgment Slip')}
+                                </a>
                               </div>
                             )
                           },

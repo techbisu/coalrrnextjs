@@ -205,9 +205,9 @@ export function FileUploader({
         if (res.fileRecord) {
           const newAtt: AttachedFileMeta = {
             file_id: fid,
-            file_name: res.fileRecord.original_name || file.name,
+            file_name: res.fileRecord.originalName || file.name,
             file_size_kb: Math.round(file.size / 1024),
-            mime_type: res.fileRecord.mime_type || file.type,
+            mime_type: file.type,
             tags: effectiveTags,
             entry_ts: new Date().toISOString(),
           };

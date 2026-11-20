@@ -88,6 +88,7 @@ export function NomineeDashboardView({
   // Checklist modal
   const [checklistOpen, setChecklistOpen] = useState(false)
   const [medicalSlipOpen, setMedicalSlipOpen] = useState(false)
+  const [submittedApp, setSubmittedApp] = useState<any | null>(null)
 
   // Pick active pool
   const activePool = nomineePools[selectedPoolIndex] || nomineePools[0] || null
@@ -643,6 +644,16 @@ export function NomineeDashboardView({
                   </a>
                 </Button>
 
+                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-300">
+                  <a
+                    href={`/api/employment/documents/download-acknowledgment?application_id=${encodeURIComponent(activeApp?.application_id || activeApp?.id || '')}&pool_id=${encodeURIComponent(activePool?.pool_id || activeApp?.pool_id || '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-purple-600" /> Acknowledgment Slip (PDF)
+                  </a>
+                </Button>
+
                 <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer">
                   <a
                     href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=docx`}
@@ -1119,10 +1130,15 @@ export function NomineeDashboardView({
         onOpenChange={setIsApplicationWizardOpen}
         poolId={activePool?.pool_id || activePool?.id}
         citizen={citizen}
-        onSuccess={() => {
+        onSuccess={(app) => {
           setIsApplicationWizardOpen(false)
+          if (app) {
+            setSubmittedApp(app)
+          }
           onRefresh?.()
-          setIsDocumentCenterOpen(true)
+          if (app?.application_id || app?.application_code) {
+            setIsDocumentCenterOpen(true)
+          }
         }}
       />
 
@@ -1130,9 +1146,17 @@ export function NomineeDashboardView({
       <NomineeDocumentCenterModal
         open={isDocumentCenterOpen}
         onOpenChange={setIsDocumentCenterOpen}
-        poolId={activePool?.pool_id || activePool?.id}
-        applicationId={activeApp?.application_id || activePool?.applications?.[0]?.application_id}
-        applicationCode={activeApp?.application_code || activePool?.applications?.[0]?.application_code}
+        poolId={activePool?.pool_id || activePool?.id || submittedApp?.pool_id}
+        applicationId={
+          activeApp?.application_id ||
+          activePool?.applications?.[0]?.application_id ||
+          submittedApp?.application_id
+        }
+        applicationCode={
+          activeApp?.application_code ||
+          activePool?.applications?.[0]?.application_code ||
+          submittedApp?.application_code
+        }
         signedFormADocId={activePool?.signed_form_a_doc_id}
         onOpenFormAUpload={() => {
           setIsDocumentCenterOpen(false)

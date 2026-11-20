@@ -56,14 +56,27 @@ export class ResolverRegistry {
     this.resolvers.set('FORM_IV', formIvResolver)
     this.resolvers.set('FORM_IV_POSSESSION', formIvResolver)
 
+    const formViResolver = new FormVIResolver()
+    this.resolvers.set('FORM_VI', formViResolver)
+    this.resolvers.set('NOMINEE_INDEMNITY_BOND', formViResolver)
+
     this.resolvers.set('FORM_VIII', new FormVIIIResolver())
     this.resolvers.set('FORM_IX', new FormIXResolver())
     this.resolvers.set('FORM_X', new FormXResolver())
     this.resolvers.set('FORM_XIII', new FormXIIIResolver())
     this.resolvers.set('FORM_XIV', new FormXIVResolver())
-    this.resolvers.set('FORM_XV', new FormXVResolver())
+
+    const formXvResolver = new FormXVResolver()
+    this.resolvers.set('FORM_XV', formXvResolver)
+    this.resolvers.set('FORM_XVA', formXvResolver)
+
     this.resolvers.set('FORM_XVII', new FormXVIIResolver())
-    this.resolvers.set('FORM_XVIII', new FormXVIIIResolver())
+
+    const formXviiiResolver = new FormXVIIIResolver()
+    this.resolvers.set('FORM_XVIII', formXviiiResolver)
+    this.resolvers.set('FORM_XIX', formXviiiResolver)
+    this.resolvers.set('FORM_XX', formXviiiResolver)
+
     this.resolvers.set('FORM_XXI', new FormXXIResolver())
     this.resolvers.set('FORM_XXIII', new FormXXIIIResolver())
     this.resolvers.set('FORM_XXIV', new FormXXIVResolver())

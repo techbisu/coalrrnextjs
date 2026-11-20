@@ -18,7 +18,7 @@ import { Input } from "@/shared/components/ui/input"
 import { Checkbox } from "@/shared/components/ui/checkbox"
 
 import { cn } from '@/lib/utils'
-import { UploadCloud, FileText, Loader2, X, Search, FileDown, ShieldCheck, CheckCircle2, Eye } from 'lucide-react'
+import { UploadCloud, FileText, Loader2, X, Search, FileDown, ShieldCheck, CheckCircle2, Eye, RefreshCw } from 'lucide-react'
 import { useDropzone, FileRejection } from 'react-dropzone'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { MAX_FILE_SIZE_BYTES } from '@/shared/schemas/document-upload.schema'
@@ -39,6 +39,11 @@ export interface DocumentUploaderProps {
   label?: string
   mode?: 'single' | 'multiple'
   documents?: UploadedDoc[]
+  fileId?: string
+  fileIds?: string[]
+  fileName?: string
+  accept?: Record<string, string[]> | string
+  maxSizeMb?: number
   onChange?: (docs: UploadedDoc | UploadedDoc[]) => void
   onRemove?: (doc: UploadedDoc) => void
   onUploadingChange?: (isUploading: boolean) => void
@@ -59,6 +64,11 @@ export function DocumentUploader({
   label,
   mode = 'single',
   documents = [],
+  fileId,
+  fileIds,
+  fileName,
+  accept,
+  maxSizeMb,
   onChange,
   onRemove,
   onUploadingChange,
@@ -74,7 +84,36 @@ export function DocumentUploader({
 }: DocumentUploaderProps) {
   const t = useAppTranslation('documentUploader')
   const [open, setOpen] = React.useState(false)
+  const [lastUploadedDoc, setLastUploadedDoc] = React.useState<UploadedDoc | null>(null)
   const canShowExisting = allowExisting && !hideExisting
+
+  const effectiveDocuments = React.useMemo(() => {
+    if (documents && documents.length > 0) return documents
+    if (fileIds && fileIds.length > 0) {
+      return fileIds.map((id, idx) => ({
+        id,
+        file_name: fileName ? `${fileName} (${idx + 1})` : (label ? `${label} (${idx + 1})` : `Attached Document ${idx + 1}`),
+        file_size_kb: 0,
+        mime_type: 'application/octet-stream',
+        virus_scan_status: 'clean' as const,
+      }))
+    }
+    if (fileId) {
+      const match = lastUploadedDoc?.id === fileId ? lastUploadedDoc : null
+      return [
+        {
+          id: fileId,
+          file_name: fileName || match?.file_name || (label ? `${label}` : 'Attached Document'),
+          file_size_kb: match?.file_size_kb || 0,
+          mime_type: match?.mime_type || 'application/pdf',
+          virus_scan_status: 'clean' as const,
+        },
+      ]
+    }
+    return []
+  }, [documents, fileIds, fileId, fileName, label, lastUploadedDoc])
+
+  const activeSingleDoc = mode === 'single' && effectiveDocuments.length > 0 ? effectiveDocuments[0] : null
   
   // Pending files to be uploaded (New Uploads)
   const [pendingFiles, setPendingFiles] = React.useState<{ file: File; id: string; progress: number; status: 'pending' | 'uploading' | 'success' | 'error'; doc?: UploadedDoc; errorMsg?: string }[]>([])
@@ -152,6 +191,7 @@ export function DocumentUploader({
 
         setPendingFiles(prev => prev.map(p => p.id === item.id ? { ...p, status: 'success', progress: 100, doc } : p))
         finalDoc = doc
+        setLastUploadedDoc(doc)
 
       } catch (err: any) {
         setPendingFiles(prev => prev.map(p => p.id === item.id ? { ...p, status: 'error', progress: 0, errorMsg: err.message } : p))
@@ -168,6 +208,39 @@ export function DocumentUploader({
     }
   }
 
+  const resolvedAccept = React.useMemo(() => {
+    if (!accept) {
+      return {
+        'application/pdf': ['.pdf'],
+        'image/jpeg': ['.jpg', '.jpeg'],
+        'image/png': ['.png'],
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+      }
+    }
+    if (typeof accept === 'object') return accept
+
+    const acc: Record<string, string[]> = {}
+    const parts = accept.split(',').map((s) => s.trim().toLowerCase())
+    for (const part of parts) {
+      if (part === '.csv' || part === 'text/csv') {
+        acc['text/csv'] = ['.csv']
+      } else if (part === '.json' || part === 'application/json') {
+        acc['application/json'] = ['.json']
+      } else if (part.startsWith('image/')) {
+        acc['image/jpeg'] = ['.jpg', '.jpeg']
+        acc['image/png'] = ['.png']
+        acc['image/webp'] = ['.webp']
+      } else if (part === 'application/pdf' || part === '.pdf') {
+        acc['application/pdf'] = ['.pdf']
+      } else if (part.startsWith('.')) {
+        acc[`application/x-${part.slice(1)}`] = [part]
+      }
+    }
+    return Object.keys(acc).length > 0 ? acc : undefined
+  }, [accept])
+
+  const maxSizeBytes = (maxSizeMb ?? 10) * 1024 * 1024
+
   const onDrop = React.useCallback(async (acceptedFiles: File[], fileRejections: FileRejection[]) => {
     if (disabled) return
     
@@ -178,8 +251,8 @@ export function DocumentUploader({
 
     if (mode === 'single' && acceptedFiles.length > 0) {
       const file = acceptedFiles[0]
-      if (file.size > MAX_FILE_SIZE_BYTES) {
-        toast.error(t('error_size', 'File size exceeds the 10MB limit.'))
+      if (file.size > maxSizeBytes) {
+        toast.error(t('error_size', 'File size exceeds the allowed limit.'))
         return
       }
       const newFile = { file, id: Math.random().toString(), progress: 0, status: 'pending' as const }
@@ -187,31 +260,26 @@ export function DocumentUploader({
       await uploadFiles([newFile], true)
     } else {
       const newFiles = acceptedFiles.map(file => {
-        if (file.size > MAX_FILE_SIZE_BYTES) {
-          toast.error(t('error_size', 'File size exceeds the 10MB limit.'))
+        if (file.size > maxSizeBytes) {
+          toast.error(t('error_size', 'File size exceeds the allowed limit.'))
         }
         return {
           file,
           id: Math.random().toString(),
           progress: 0,
           status: 'pending' as const,
-          errorMsg: file.size > MAX_FILE_SIZE_BYTES ? t('error_size', 'File size exceeds the 10MB limit.') : undefined
+          errorMsg: file.size > maxSizeBytes ? t('error_size', 'File size exceeds the allowed limit.') : undefined
         }
       })
       setPendingFiles(prev => [...prev, ...newFiles])
       await uploadFiles(newFiles, false)
     }
-  }, [mode, disabled, t])
+  }, [mode, disabled, t, maxSizeBytes])
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: {
-      'application/pdf': ['.pdf'],
-      'image/jpeg': ['.jpg', '.jpeg'],
-      'image/png': ['.png'],
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx']
-    },
-    maxSize: MAX_FILE_SIZE_BYTES,
+    accept: resolvedAccept,
+    maxSize: maxSizeBytes,
     multiple: mode === 'multiple',
   })
 
@@ -320,6 +388,70 @@ export function DocumentUploader({
         <Badge variant="outline" className="font-mono text-xs ">{checklist_item_key}</Badge>
       </div>
 
+      {activeSingleDoc ? (
+        <div className="flex items-center justify-between p-2.5 rounded-lg border bg-card text-xs shadow-2xs">
+          <div className="flex items-center gap-2.5 min-w-0 pr-2">
+            <div className="p-1.5 rounded-md bg-primary/10 text-primary shrink-0">
+              <FileText className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="font-semibold text-foreground truncate block">
+                {activeSingleDoc.file_name}
+              </span>
+              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                {activeSingleDoc.file_size_kb > 0 && (
+                  <span>{activeSingleDoc.file_size_kb} KB • </span>
+                )}
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
+                  <ShieldCheck className="h-3 w-3" /> Attached
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {activeSingleDoc.id && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2.5 text-xs gap-1"
+                onClick={() => window.open(`/api/files/${activeSingleDoc.id}/download`, '_blank')}
+                title="View document"
+              >
+                <Eye className="h-3.5 w-3.5 text-primary" />
+                <span>View</span>
+              </Button>
+            )}
+            {!disabled && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2.5 text-xs gap-1"
+                onClick={() => setOpen(true)}
+                title="Replace document"
+              >
+                <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>Replace</span>
+              </Button>
+            )}
+            {!disabled && onRemove && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                onClick={() => onRemove(activeSingleDoc)}
+                title="Remove document"
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : null}
+
       <Dialog open={open} onOpenChange={(v) => {
         if (isUploadingAny) return // Lock modal while uploading
         if (!v) {
@@ -330,16 +462,18 @@ export function DocumentUploader({
         }
         setOpen(v)
       }}>
-        <DialogTrigger asChild>
-          <Button variant="outline" className="w-full justify-start text-muted-foreground" disabled={disabled || isUploadingAny}>
-            {isUploadingAny ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin text-emerald-600" />
-            ) : (
-              <UploadCloud className="mr-2 h-4 w-4" />
-            )}
-            {isUploadingAny ? 'Uploading...' : (label || t('btn_browse', 'Browse Files'))}
-          </Button>
-        </DialogTrigger>
+        {!activeSingleDoc && (
+          <DialogTrigger asChild>
+            <Button variant="outline" className="w-full justify-start text-muted-foreground" disabled={disabled || isUploadingAny}>
+              {isUploadingAny ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin text-emerald-600" />
+              ) : (
+                <UploadCloud className="mr-2 h-4 w-4" />
+              )}
+              {isUploadingAny ? 'Uploading...' : (label || t('btn_browse', 'Browse Files'))}
+            </Button>
+          </DialogTrigger>
+        )}
         <DialogContent
           className="sm:max-w-[600px] max-h-[85vh] flex flex-col"
           onPointerDownOutside={(e) => {
@@ -543,10 +677,10 @@ export function DocumentUploader({
         </DialogContent>
       </Dialog>
 
-      {/* Display previously uploaded or selected documents */}
-      {documents && documents.length > 0 && (
+      {/* Display previously uploaded or selected documents for multiple mode */}
+      {mode !== 'single' && effectiveDocuments && effectiveDocuments.length > 0 && (
         <div className="grid gap-2">
-          {documents.map((doc, idx) => (
+          {effectiveDocuments.map((doc, idx) => (
             <div key={doc.id || idx} className="flex items-center justify-between p-2 text-sm border rounded bg-muted/30 group">
               <div className="flex items-center space-x-2 truncate pr-4">
                 <FileText className="h-4 w-4 text-muted-foreground shrink-0" />

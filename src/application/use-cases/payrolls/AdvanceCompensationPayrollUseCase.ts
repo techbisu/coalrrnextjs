@@ -279,6 +279,31 @@ export class AdvanceCompensationPayrollUseCase
                     award_no: awardNo,
                   },
                 })
+
+                // Publish COMPENSATION_AWARD_PUBLISHED domain event for citizen notifications
+                try {
+                  const eventPayload = {
+                    event_name: 'COMPENSATION_AWARD_PUBLISHED',
+                    module: MODULE_CODES.COMPENSATION_PAYROLL,
+                    entity_id: payrollId,
+                    user_id: user.id ? String(user.id) : 'system',
+                    data: {
+                      payroll_id: payrollId,
+                      award_no: awardNo,
+                      project_id: payroll.project_id,
+                    },
+                  }
+                  if ((this.engine as any).eventBus?.publish) {
+                    await (this.engine as any).eventBus.publish(eventPayload)
+                  } else {
+                    const { EventBus } = await import('@/core/notifications/EventBus')
+                    await EventBus.publish(eventPayload).catch((err) =>
+                      console.warn('[AdvanceCompensationPayrollUseCase] EventBus.publish warning:', err)
+                    )
+                  }
+                } catch {
+                  // Non-blocking event publish
+                }
               }
             }
           } catch {

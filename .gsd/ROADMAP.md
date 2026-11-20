@@ -98,6 +98,8 @@ updated: 2026-10-28T16:10:00+05:30
 - [x] Plan 6.4: Comprehensive Software User Manual — Overview & M1 Master Data Setup (Wave 3)
 - [x] Plan 6.5: Comprehensive Software User Manual — M2 Land Acquisition Proposal Workflow Guide (Wave 3)
 
+---
+
 ### Phase 7: Workflow Spine Rebuild, 100% 10-Module Integration, UI/UX Modernization & Legacy Decommissioning
 **Status:** ✅ Complete
 **Objective:** Replace fragmented legacy workflow state machines with a unified, single-writer workflow spine (`public.process` and `public.workflow_action`), integrate 100% of all 10 modules across 11 discrete state machines (117 states), deliver a modernized responsive UI/UX (routing action dialog, real-time readiness cards, unified timeline, live inbox), and decommission all obsolete legacy workflow tables and engines with zero regressions.
@@ -170,6 +172,34 @@ updated: 2026-10-28T16:10:00+05:30
 
 ---
 
+### Phase 12: Nominee Stepper Form UI/UX & Form-V End-to-End Workflow Enhancement
+**Status:** ✅ Complete
+**Objective:** Enhance the Nominee Application Stepper Wizard UI/UX and Form-V statutory lifecycle: celebratory post-submission modal (parity with Form-I), review step refactor with itemized contributing plots and relative details, global enterprise FileUploader integration in the Document Center, and hardened DocxEngine PDF download routes.
+**Requirements:** NOMINEE-SUCCESS-DIALOG, NOMINEE-REVIEW-ENHANCEMENT, NOMINEE-FILE-UPLOADER, NOMINEE-DOC-ENGINE
+**Depends on:** Phase 10
+
+**Plans:**
+- [x] Plan 12.01: Post-Submission Success Dialog & Form-V Manual Sign Flow (Parity with Form-I) (Wave 1)
+- [x] Plan 12.02: Review Step Refactor & Contributing Plots Itemization in Wizard (Wave 2)
+- [x] Plan 12.03: Global FileUploader Integration for Nominee Document Center (Wave 1)
+- [x] Plan 12.04: Document Engine & Verification (Wave 3)
+
+---
+
+### Phase 13: Citizen Acknowledgment Receipts for Form-I Claims & Form-V Employment Applications
+**Status:** ✅ Complete
+**Objective:** Deliver official computer-generated Citizen Acknowledgment Receipts (PDF) with verification QR codes rendered via Chromium service (with vector fallback) for both Land Loser Form-I Claims intake and Form-V Nominee Employment Applications intake. Support dual-authentication (enterprise staff and citizen applicants), itemized plot schedules, bio-data summaries, and statutory scrutiny/execution notices. Wire download actions directly into post-submission celebratory dialogs and citizen dashboards.
+**Requirements:** FORMI-ACK-PDF, FORMI-ACK-API, FORMV-ACK-PDF, FORMV-ACK-API, CITIZEN-UI-ACK-DOWNLOAD, ACK-TEST-SUITE
+**Depends on:** Phase 9, Phase 10, Phase 12
+
+**Plans:**
+- [x] Plan 13.01: Form-I Claim Acknowledgment Slip PDF Generation & API Endpoint (Wave 1)
+- [x] Plan 13.02: Form-V & Form-VI Nominee Application Acknowledgment Slip PDF Generation & API Endpoint (Wave 1)
+- [x] Plan 13.03: Citizen UI Integration — Download Acknowledgment Actions in Post-Submission Modals & Citizen Dashboards (Wave 2)
+- [x] Plan 13.04: End-to-End Automated Test Suite & Empirical Verification (Wave 3)
+
+---
+
 ## Progress Summary
 
 | Phase | Status | Plans | Complete |
@@ -185,3 +215,5 @@ updated: 2026-10-28T16:10:00+05:30
 | 9 | ✅ | 8/8 | 100% |
 | 10 | ✅ | 4/4 | 100% |
 | 11 | ✅ | 3/3 | 100% |
+| 12 | ✅ | 4/4 | 100% |
+| 13 | ✅ | 4/4 | 100% |

@@ -40,7 +40,7 @@ import {
   type PafAssetClass,
 } from '@/core/config/paf.config'
 import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
-import { FileUploader } from '@/modules/file-management/components/FileUploader'
+import { DocumentUploader } from '@/shared/components/coalrr/DocumentUploader'
 import { z } from 'zod'
 
 const AssetFormSchema = z.object({
@@ -56,6 +56,7 @@ const AssetFormSchema = z.object({
   lat: z.number().optional().nullable(),
   lng: z.number().optional().nullable(),
   description: z.string().optional().nullable(),
+  photo_file_id: z.string().optional().nullable(),
 })
 
 type AssetFormInput = z.infer<typeof AssetFormSchema>
@@ -99,6 +100,7 @@ export function AssetFormDialog({
       lat: null,
       lng: null,
       description: '',
+      photo_file_id: null,
     },
   })
 
@@ -144,6 +146,7 @@ export function AssetFormDialog({
           lat: geo.lat != null ? Number(geo.lat) : null,
           lng: geo.lng != null ? Number(geo.lng) : null,
           description: asset.description || '',
+          photo_file_id: dims.photo_file_id || asset.photo_file_id || null,
         })
       } else {
         form.reset({
@@ -159,6 +162,7 @@ export function AssetFormDialog({
           lat: null,
           lng: null,
           description: '',
+          photo_file_id: null,
         })
       }
     }
@@ -194,6 +198,10 @@ export function AssetFormDialog({
       if (values.lat != null) geometry.lat = values.lat
       if (values.lng != null) geometry.lng = values.lng
 
+      if (values.photo_file_id !== undefined) {
+        dimensions.photo_file_id = values.photo_file_id
+      }
+
       const payload: Record<string, any> = {
         asset_class: values.asset_class,
         asset_type: values.asset_type,
@@ -202,6 +210,7 @@ export function AssetFormDialog({
         plot_no: values.plot_no || undefined,
         schedule_id: values.schedule_id || undefined,
         description: values.description || undefined,
+        photo_file_id: values.photo_file_id || undefined,
         dimensions: Object.keys(dimensions).length > 0 ? dimensions : undefined,
         geometry: Object.keys(geometry).length > 0 ? geometry : undefined,
       }
@@ -520,28 +529,42 @@ export function AssetFormDialog({
               )}
             />
 
-            {isEdit && asset?.asset_id && (
-              <div className="p-3 border rounded-lg bg-muted/10 space-y-2">
-                <FormLabel className="text-xs font-semibold">
-                  {t('fields.asset_photos', { defaultMessage: 'Asset Photos & Field Documentation' })}
-                </FormLabel>
-                <p className="text-[11px] text-muted-foreground">
-                  {t('fields.asset_photos_desc', { defaultMessage: 'Upload geo-tagged photographs, site valuation memos, or measurement sheets for this asset.' })}
-                </p>
-                <FileUploader
-                  module="paf"
-                  entity_type={PAF_FILE_ENTITY_TYPES.ASSET}
-                  entity_id={asset.asset_id}
-                  tag={selectedClass === 'STRUCTURE' ? PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO : PAF_CENSUS_DOC_TYPES.ASSET_PHOTO}
-                  tags={[selectedClass === 'STRUCTURE' ? PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO : PAF_CENSUS_DOC_TYPES.ASSET_PHOTO]}
-                  accept="image/*,application/pdf"
-                  multiple={true}
-                  maxFiles={5}
-                  maxSizeMb={10}
-                  compact={true}
-                />
-              </div>
-            )}
+            <div className="p-3 border rounded-lg bg-muted/10 space-y-2">
+              <FormField
+                control={form.control}
+                name="photo_file_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <DocumentUploader
+                        checklist_item_key={selectedClass === 'STRUCTURE' ? 'paf_structure_photo' : 'paf_asset_photo'}
+                        label={
+                          selectedClass === 'STRUCTURE'
+                            ? t('fields.structure_photos', { defaultMessage: 'Structure Photo' })
+                            : t('fields.asset_photos', { defaultMessage: 'Asset Photo / Field Documentation' })
+                        }
+                        mode="single"
+                        fileId={field.value || undefined}
+                        entity_type={PAF_FILE_ENTITY_TYPES.ASSET}
+                        entity_id={asset?.asset_id || pafId}
+                        module="paf"
+                        tag={selectedClass === 'STRUCTURE' ? PAF_CENSUS_DOC_TYPES.STRUCTURE_PHOTO : PAF_CENSUS_DOC_TYPES.ASSET_PHOTO}
+                        onChange={(doc) => {
+                          const d = Array.isArray(doc) ? doc[0] : doc
+                          if (d?.id) {
+                            field.onChange(d.id)
+                          }
+                        }}
+                        onRemove={() => {
+                          field.onChange(null)
+                        }}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <DialogFooter className="pt-2">
               <Button

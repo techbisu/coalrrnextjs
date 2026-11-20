@@ -398,6 +398,17 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
         mockPrisma.formDLedger.set(data.idempotency_key, data)
         return { ...data }
       }),
+      appendLedgerEntry: vi.fn(async (data: any) => {
+        const id = `tx-${Date.now()}`
+        const already_paid = mockPrisma.formDLedger.has(data.idempotency_key)
+        mockPrisma.formDLedger.set(data.idempotency_key, data)
+        return {
+          success: true,
+          entry_id: id,
+          already_paid,
+          ledger_entry: { ...data, id },
+        }
+      }),
     }
     formDLedgerService = new FormDLedgerService(mockRepo)
   })
@@ -537,6 +548,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
     const releaseLines = [
       {
         line_id: 'LINE-01',
+        payroll_line_id: 'LINE-01',
         claim_id: 'CLM-01',
         amount: 500000.5,
         ifsc: 'SBIN0001234',
@@ -548,6 +560,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
       },
       {
         line_id: 'LINE-02',
+        payroll_line_id: 'LINE-02',
         claim_id: 'CLM-02',
         amount: 350000.0,
         ifsc: 'PUNB0005678',
@@ -622,15 +635,15 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
         entity_type: 'EMPLOYMENT_APP',
         entity_id: 'EMP-APP-001',
         flow_code: 'EMPLOYMENT_APP',
-        state: EMPLOYMENT_STATES.NOMINEE_POOLED,
+        state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
       },
     })
 
     const result = await useCase.execute({
       applicationId: 'EMP-APP-001',
-      action: 'CLEAR_PAN',
-      toState: EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED,
-      user: { id: 10, roles: ['RevenueOfficer'] },
+      action: 'FORWARD',
+      toState: EMPLOYMENT_STATES.UNIT_VERIFICATION,
+      user: { id: 10, roles: ['CollieryManager'] },
       justification: 'Attempting PAN verification on candidate with prior lifetime job consumption',
       meta: {
         pan: 'ABCDE1234F',
@@ -642,31 +655,32 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
     expect(result.error).toContain('DUPLICATE_JOB_REJECTED')
   })
 
-  it('gates JobSerialLocked with atomic serial allocation JOB/<proj_cd>/<seq> (BR-7)', async () => {
+  it('gates Appointed with atomic serial allocation JOB/<proj_cd>/<seq> (BR-7)', async () => {
     const useCase = new AdvanceEmploymentWorkflowUseCase({ engine })
     await mockPrisma.client.process.create({
       data: {
         entity_type: 'EMPLOYMENT_APP',
         entity_id: 'EMP-APP-002',
         flow_code: 'EMPLOYMENT_APP',
-        state: EMPLOYMENT_STATES.APPOINTED,
+        state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       },
     })
 
     const result = await useCase.execute({
       applicationId: 'EMP-APP-002',
-      action: 'LOCK_SERIAL',
-      toState: EMPLOYMENT_STATES.JOB_SERIAL_LOCKED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      action: 'APPOINT',
+      toState: EMPLOYMENT_STATES.APPOINTED,
+      user: { id: 20, roles: ['GM_LRE'] },
       justification: 'Allocating permanent corporate employment serial number under project lock',
       meta: {
         projCd: 'KJD',
         sequenceNo: 42,
+        eightGatesPass: true,
       },
     })
 
     expect(result.isSuccess).toBe(true)
-    expect(result.value!.toState).toBe(EMPLOYMENT_STATES.JOB_SERIAL_LOCKED)
+    expect(result.value!.toState).toBe(EMPLOYMENT_STATES.APPOINTED)
     expect((result.value!.meta as any)?.job_serial_code).toBe('JOB/KJD/0042')
   })
 })

@@ -30,6 +30,7 @@ export interface StateDefinition {
   assignedRole?: string
   isInitial?: boolean
   isTerminal?: boolean
+  isFinal?: boolean
   phase_category?: string
   metadata?: Record<string, unknown>
 }

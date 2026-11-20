@@ -29,7 +29,7 @@ import { Input } from '@/shared/components/ui/input'
 import { Separator } from '@/shared/components/ui/separator'
 import { Users, Plus, Loader2, AlertCircle, CheckCircle2, Lock, UploadCloud, Printer } from 'lucide-react'
 import { PafCardModal } from '@/modules/paf/components/card'
-import { FileUploader } from '@/modules/file-management/components/FileUploader'
+import { DocumentUploader } from '@/shared/components/coalrr/DocumentUploader'
 import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
@@ -314,22 +314,26 @@ export function PafCensusView() {
                   <label className="text-xs font-semibold text-foreground">
                     {t('import.upload_file_label', { defaultMessage: 'Upload Agency Survey File (CSV / JSON)' })}
                   </label>
-                  <FileUploader
-                    module="paf"
+                  <DocumentUploader
+                    checklist_item_key="paf_agency_survey_data"
+                    label={t('import.upload_file_label', { defaultMessage: 'Upload Agency Survey File (CSV / JSON)' })}
+                    mode="single"
+                    fileId={importFileId || undefined}
                     entity_type="agency_import"
                     entity_id={selectedProposal}
+                    module="paf"
                     tag={PAF_CENSUS_DOC_TYPES.AGENCY_SURVEY_DATA}
-                    tags={[PAF_CENSUS_DOC_TYPES.AGENCY_SURVEY_DATA]}
                     accept=".csv,.json,text/csv,application/json"
-                    multiple={false}
-                    maxFiles={1}
                     maxSizeMb={25}
-                    compact={true}
-                    onUploadComplete={(fileIds) => {
-                      if (fileIds.length > 0) {
-                        setImportFileId(fileIds[0])
+                    onChange={(doc) => {
+                      const d = Array.isArray(doc) ? doc[0] : doc
+                      if (d?.id) {
+                        setImportFileId(d.id)
                         toast.success(t('messages.file_uploaded_ready', { defaultMessage: 'File uploaded. Ready for agency import.' }))
                       }
+                    }}
+                    onRemove={() => {
+                      setImportFileId('')
                     }}
                   />
                 </div>

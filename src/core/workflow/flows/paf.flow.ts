@@ -48,19 +48,23 @@ export const pafFamilyFlow: FlowDefinition = {
     [PAF_FAMILY_STATES.INTAKE]: {
       code: PAF_FAMILY_STATES.INTAKE,
       label: 'PAF Intake',
+      assignedRole: 'Surveyor',
       isInitial: true,
     },
     [PAF_FAMILY_STATES.FIELDSURVEY]: {
       code: PAF_FAMILY_STATES.FIELDSURVEY,
       label: 'Field Survey Submitted',
+      assignedRole: 'Surveyor',
     },
     [PAF_FAMILY_STATES.VERIFICATION]: {
       code: PAF_FAMILY_STATES.VERIFICATION,
       label: 'Area Officer Verification',
+      assignedRole: 'Area Land Officer',
     },
     [PAF_FAMILY_STATES.LOCKED]: {
       code: PAF_FAMILY_STATES.LOCKED,
       label: 'Census Locked',
+      assignedRole: 'Area General Manager',
       isTerminal: true,
     },
   },
@@ -93,14 +97,14 @@ export const pafFamilyFlow: FlowDefinition = {
       action: 'PAF_FORWARD_VERIFICATION',
       from: PAF_FAMILY_STATES.FIELDSURVEY,
       to: PAF_FAMILY_STATES.VERIFICATION,
-      guards: ['pafPanVerified', 'pafAssetsRecorded', 'pafNoUnresolvedFlaggedAssets', 'checklistComplete'],
+      guards: ['pafAssetsRecorded', 'pafNoUnresolvedFlaggedAssets', 'checklistComplete'],
       metadata: { label: 'Forward for Area Officer Statutory Verification', variant: 'primary' },
     },
     {
       action: 'FORWARD',
       from: PAF_FAMILY_STATES.FIELDSURVEY,
       to: PAF_FAMILY_STATES.VERIFICATION,
-      guards: ['pafPanVerified', 'pafAssetsRecorded', 'pafNoUnresolvedFlaggedAssets', 'checklistComplete'],
+      guards: ['pafAssetsRecorded', 'pafNoUnresolvedFlaggedAssets', 'checklistComplete'],
       metadata: { label: 'Forward for Area Officer Statutory Verification', variant: 'primary' },
     },
     {

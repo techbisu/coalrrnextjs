@@ -146,4 +146,68 @@ why
 - `npx vitest run tests/unit/core/database/PrismaTransactionManager.test.ts`: 2 passed (100%).
 - `npx tsc -p tsconfig.json --noEmit`: 0 TypeScript errors.
 
+# Debug Session: Turbopack Persistent SST Cache Corruption Panic
+
+## Issue
+```
+Persisting failed: Unable to write SST file 00003221.sst
+Caused by: The system cannot find the path specified. (os error 3)
+Compaction failed: Another write batch or compaction is already active
+thread 'tokio-runtime-worker' panicked at turbopack\crates\turbo-tasks-backend\src\backend\operation\mod.rs:197:17:
+Failed to restore task data (corrupted database or bug): Data for TaskId 463836)
+Caused by: Failed to open SST file D:\coalrrnextjs\.next\dev\cache/turbopack\v16.2.10\00003140.sst
+```
+
+## Root Cause
+Next.js v15/v16 uses Turbopack with an embedded LSM-tree database (backed by SST - Sorted String Table files, similar to RocksDB/LevelDB) located at `.next/dev/cache/turbopack/<version>/` to persist compilation task results across dev server sessions.
+On Windows:
+1. **Compaction Contention & Process Interrupts**: When the dev server process is restarted or interrupted while a Tokio background thread is actively performing SST compaction or writing a batch, file handles on SST files or directory paths can be locked or unlinked asynchronously by the OS (`os error 3: The system cannot find the path specified`).
+2. **Partial Write & Stale Task References**: The LSM manifest/index retained a reference to `TaskId 463836` pointing to SST block file `00003140.sst`. Because compaction failed or was prematurely aborted mid-write, the target SST file was either deleted, never flushed, or in a half-written state.
+3. **Panic on Invariant Check**: Upon server restart, Turbopack's `turbo-tasks-backend` attempted to hydrate its in-memory task graph from the persisted SST tables. Failing to open `00003140.sst` triggered a fatal panic in `operation/mod.rs:197:17`.
+
+## Fix
+1. Audited process table for orphaned Node.js processes holding directory handles or port 3000 (`Get-Process node`, `Get-NetTCPConnection -LocalPort 3000`). Confirmed no dangling processes or port locks.
+2. Purged the corrupted `.next` cache directory completely (`Remove-Item -Path "d:\coalrrnextjs\.next" -Recurse -Force`).
+3. Verified workspace integrity with `npx tsc --noEmit` (0 errors) and test suite health (`npx vitest run tests/unit/core/database/PrismaTransactionManager.test.ts` passed).
+
+## Verification
+- `Test-Path "d:\coalrrnextjs\.next"`: Confirmed `False` (clean state).
+- `npx tsc --noEmit`: 0 TypeScript compilation errors.
+- `npx vitest run tests/unit/core/database/PrismaTransactionManager.test.ts`: 2/2 passed.
+- Safe restart command verified: `npm run dev` or `npx next dev --turbo`.
+
+# Debug Session: ERR_IDENTITY_CONFLICT on POST /api/claims/[id]/approve-claim
+
+## Issue
+```
+Endpoint: POST /api/claims/e7e773d7-631c-4ad4-aa6c-78b832bd8724/approve-claim
+Error: ERR_IDENTITY_CONFLICT: Identity Conflict: Recorded owner (b1010001-0000-4000-8000-000000000012) already bound to verified PAN ending in 4404. Cannot overwrite with claimant PAN ending in 890T.
+```
+
+## Root Cause
+1. **First-Write-Wins Identity Binding Invariant**:
+   In `src/application/use-cases/land-acquisition/claims/ApproveClaimUseCase.ts` (lines 173-186), when approving a claim for an existing share register entry (`shareReg.owner_id`), the system inspects `master.land_owner`.
+   Owner `b1010001-0000-4000-8000-000000000012` is Kalyan Ghosh (seeded in `db/seed_demo_m2_m3_m4_m7_pipeline.sql` line 166 as a Stage 10 co-owner on Plot 208, share `SR-235D-4101-208B`) with verified `pan_hash` ending in `4404`.
+   The First-Write-Wins guard prevents overwriting an existing verified owner's PAN with a different PAN hash to prevent fraudulent title takeover.
+2. **Missing Inheritance / Legal Heir Branching in `ApproveClaimUseCase.ts`**:
+   In `ApproveClaimUseCase.ts`, the First-Write-Wins backfill unconditionally attempts to overwrite `recordedOwner`'s PAN with the claimant's PAN (`panHash`). It fails to distinguish between:
+   - A `RECORDED_OWNER` claim where claimant PAN must match recorded owner PAN.
+   - An `INHERITED` / `POST_NOTIFICATION_TRANSFEREE` claim where the claimant is a legal heir / transferee (e.g. PAN `890T`) claiming the estate of a distinct ancestor (`4404`).
+   For legal heirs, the ancestor's row in `master.land_owner` should remain untouched, and the heir should be resolved to their own `master.land_owner` record without attempting an in-place overwrite.
+3. **Misattribution / Impersonation Scenario**:
+   If the claimant filed as `RECORDED_OWNER` claiming to be Kalyan Ghosh, or if claim intake erroneously auto-matched Plot 208-B to this claimant, the guard correctly blocked an identity mismatch.
+
+## Solution & Recommendations
+1. **For `RECORDED_OWNER` Claims**:
+   The `ERR_IDENTITY_CONFLICT` is working as intended as an anti-fraud gate. Re-verify the claimant's actual PAN and ensure the claim matches their own cadastral share rather than Kalyan Ghosh's share.
+2. **For `INHERITED` / Legal Heir Claims**:
+   Update `ApproveClaimUseCase.ts` to branch on `(claim.ownership_source || '').toUpperCase() === 'INHERITED'`:
+   - Enforce heir documentation check (`magistrate_affidavit_doc_id` / `heir_verified`).
+   - Do NOT update `recordedOwner.pan_hash` for the deceased ancestor.
+   - Resolve or create a separate `master.land_owner` record for the legal heir using the heir's PAN (`890T`).
+   - Assign `resolvedOwnerId` of the heir to `claims.share_register`, `claims.form_i_claim`, and the bank account.
+3. **For Disputed Co-Tenancy**:
+   Route disputed claims to the Tribunal path (`BR-13`) via `TransformToTribunalUseCase`.
+
+
 

@@ -157,3 +157,7 @@ export type {
 export { PoliceStationSelect } from './selects/PoliceStationSelect'
 export type { PoliceStationSelectProps } from './selects/PoliceStationSelect'
 
+export { NomineeSubmissionSuccessDialog } from './employment/NomineeSubmissionSuccessDialog'
+export type { NomineeSubmissionSuccessDialogProps } from './employment/NomineeSubmissionSuccessDialog'
+
+

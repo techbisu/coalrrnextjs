@@ -736,166 +736,6 @@ export async function seedTranslations(db: PrismaClient) {
           validation: {
             rate_required: { en: 'At least one compensation rate must be greater than 0 for Standard LAP proposals', hi: 'मानक LAP प्रस्तावों के लिए कम से कम एक मुआवज़ा दर 0 से अधिक होनी चाहिए' },
           },
-          paf_census: {
-      step1: {
-        title: { en: 'Family Identification', hi: 'परिवार पहचान' },
-        description: { en: 'Enter basic demographics and PAN information.', hi: 'मूल जनसांख्यिकीय और पैन विवरण दर्ज करें।' },
-        flags: { en: 'Demographic Flags', hi: 'जनसांख्यिकीय विवरण' },
-        statutory_baseline: { en: 'Statutory Baseline', hi: 'वैधानिक आधार' },
-        baseline_active: { en: 'Active', hi: 'सक्रिय' },
-        cut_off_pending: { en: 'Gazette Preliminary Notification Pending', hi: 'राजपत्र प्रारंभिक अधिसूचना लंबित' },
-        cut_off_description: { en: 'All eligibility criteria (major member age, non-titleholder 3-year dependency, asset baseline) evaluate against this date.', hi: 'सभी पात्रता मानदंड (वयस्क सदस्य आयु, गैर-भूमिधारक 3-वर्षीय निर्भरता, संपत्ति आधार) इस तिथि के विरुद्ध मूल्यांकित होते हैं।' },
-        upload_pan_card: { en: 'Attach PAN Card (PDF/Image)', hi: 'पैन कार्ड संलग्न करें (पीडीएफ/छवि)' },
-        pan_document_hint: { en: 'Required for verification officer authentication.', hi: 'सत्यापन अधिकारी प्रमाणीकरण के लिए आवश्यक।' },
-      },
-      step2: {
-        title: { en: 'Family Members', hi: 'परिवार के सदस्य' },
-        description: { en: 'Add dependent or co-resident family members.', hi: 'आश्रित या सह-निवासी परिवार के सदस्यों को जोड़ें।' },
-        no_members: { en: 'No members added yet.', hi: 'अभी तक कोई सदस्य नहीं जोड़ा गया।' },
-        cut_off_notice: { en: 'Baseline Cut-off Date: ', hi: 'आधार कट-ऑफ तिथि: ' },
-        cut_off_major_hint: { en: 'Members age 18 or above at Cut-off Date count as separate Major entitlement units.', hi: 'कट-ऑफ तिथि पर 18 वर्ष या उससे अधिक आयु के सदस्य अलग वयस्क पात्रता इकाई माने जाते हैं।' },
-        major_unit: { en: 'Major (Age ≥ 18)', hi: 'वयस्क (आयु ≥ 18)' },
-        minor_dependent: { en: 'Minor (< 18)', hi: 'नाबालिग (< 18)' },
-      },
-      step3: {
-        title: { en: 'Family Assets', hi: 'पारिवारिक संपत्ति' },
-        description: { en: 'Add structures, trees, crops, and other assets.', hi: 'संरचनाएं, पेड़, फसलें और अन्य संपत्तियां जोड़ें।' },
-        no_assets: { en: 'No assets added for this category.', hi: 'इस श्रेणी के लिए कोई संपत्ति नहीं जोड़ी गई।' },
-      },
-      step4: {
-        title: { en: 'Socio-Economic Data', hi: 'सामाजिक-आर्थिक डेटा' },
-        description: { en: 'Enter additional socio-economic details for R&R planning.', hi: 'आरएंडआर योजना के लिए अतिरिक्त सामाजिक-आर्थिक विवरण दर्ज करें।' },
-        cut_off_baseline_note: { en: 'Statutory Cut-off Date Baseline: ', hi: 'वैधानिक कट-ऑफ तिथि आधार: ' },
-        dependency_hint: { en: 'Statutory requirement: Non-landowner categories require minimum 3 continuous years prior to cut-off date to qualify as PAF.', hi: 'वैधानिक आवश्यकता: गैर-भूमिस्वामी श्रेणियों को पीएएफ के रूप में अर्हता प्राप्त करने के लिए कट-ऑफ तिथि से पहले न्यूनतम 3 निरंतर वर्षों की आवश्यकता होती है।' },
-      },
-      step5: {
-        title: { en: 'Review & Submit', hi: 'समीक्षा करें और जमा करें' },
-        description: { en: 'Review the collected information and submit the census.', hi: 'एकत्र की गई जानकारी की समीक्षा करें और जनगणना जमा करें।' },
-        declaration: { en: 'I declare that the information provided is true and correct to the best of my knowledge.', hi: 'मैं घोषणा करता/करती हूं कि प्रदान की गई जानकारी मेरी सर्वोत्तम जानकारी के अनुसार सत्य और सही है।' },
-        review: {
-          family_id: { en: 'Family Identification', hi: 'पारिवारिक पहचान' },
-          head_name: { en: 'Head Name', hi: 'मुखिया का नाम' },
-          pan: { en: 'PAN', hi: 'पैन' },
-          category: { en: 'Category', hi: 'श्रेणी' },
-          census_det: { en: 'Census Details', hi: 'जनगणना विवरण' },
-          total_members: { en: 'Total Members', hi: 'कुल सदस्य' },
-          total_assets: { en: 'Total Assets', hi: 'कुल संपत्तियां' },
-          status: { en: 'Status', hi: 'स्थिति' },
-        },
-        alert: {
-          title: { en: 'Almost Done', hi: 'लगभग पूरा' },
-          desc: { en: 'Once submitted, this census will be moved to FIELDSURVEY state and locked for surveyor edits pending verification.', hi: 'एक बार जमा करने के बाद, यह जनगणना फ़ील्ड सर्वे स्थिति में स्थानांतरित हो जाएगी और सत्यापन लंबित रहने तक सर्वेक्षक संपादनों के लिए लॉक हो जाएगी।' },
-        },
-      },
-      validation: {
-        plot_required: { en: 'Registered plot is mandatory for every family asset', hi: 'प्रत्येक पारिवारिक संपत्ति के लिए पंजीकृत भूखंड अनिवार्य है' },
-      },
-      fields: {
-        family_head_name: { en: 'Family Head Name', hi: 'परिवार के मुखिया का नाम' },
-        pan: { en: 'PAN Number', hi: 'पैन नंबर' },
-        aadhaar: { en: 'Aadhaar (Optional)', hi: 'आधार (वैकल्पिक)' },
-        category: { en: 'Category', hi: 'श्रेणी' },
-        category_description: { en: 'Description for OTHER Category', hi: 'अन्य श्रेणी विवरण' },
-        sc_st_obc: { en: 'Social Category (SC/ST/OBC)', hi: 'सामाजिक श्रेणी (एससी/एसटी/ओबीसी)' },
-        income_source: { en: 'Primary Income Source', hi: 'प्राथमिक आय स्रोत' },
-        occupation: { en: 'Primary Occupation', hi: 'प्राथमिक व्यवसाय' },
-        is_bpl: { en: 'Below Poverty Line (BPL)', hi: 'गरीबी रेखा से नीचे (बीपीएल)' },
-        is_female_headed: { en: 'Female-Headed', hi: 'महिला प्रमुख' },
-        has_disabled_member: { en: 'Disabled Member', hi: 'दिव्यांग सदस्य' },
-        member_name: { en: 'Name', hi: 'नाम' },
-        relation: { en: 'Relation', hi: 'संबंध' },
-        age: { en: 'Age', hi: 'आयु' },
-        gender: { en: 'Gender', hi: 'लिंग' },
-        is_dependent: { en: 'Dependent?', hi: 'आश्रित?' },
-        asset_type: { en: 'Asset Type', hi: 'संपत्ति का प्रकार' },
-        quantity: { en: 'Quantity', hi: 'मात्रा' },
-        unit: { en: 'Unit', hi: 'इकाई' },
-        plot_no: { en: 'Registered Plot *', hi: 'पंजीकृत भूखंड *' },
-        registered_plot: { en: 'Registered Plot *', hi: 'पंजीकृत भूखंड *' },
-        cut_off_date: { en: 'Statutory Cut-off Date', hi: 'वैधानिक कट-ऑफ तिथि' },
-        pan_card_document: { en: 'Attach PAN Card Scan / Photo', hi: 'पैन कार्ड स्कैन / फोटो संलग्न करें' },
-        land_elsewhere_details_placeholder: { en: 'Specify location and land area (e.g., 1.5 Ac in Village X)', hi: 'स्थान और भूमि क्षेत्र निर्दिष्ट करें (उदा. ग्राम X में 1.5 एकड़)' },
-        description: { en: 'Description', hi: 'विवरण' },
-        dependency_years: { en: 'Years of Dependency', hi: 'निर्भरता के वर्ष' },
-        monthly_income_band: { en: 'Monthly Income Band', hi: 'मासिक आय सीमा' },
-        house_type: { en: 'House Type', hi: 'मकान का प्रकार' },
-        land_elsewhere: { en: 'Has Land Elsewhere?', hi: 'कहीं और जमीन है?' },
-      },
-      categories: {
-        LANDOWNER: { en: 'Landowner', hi: 'भूमिस्वामी' },
-        SHARECROPPER: { en: 'Sharecropper', hi: 'बटाईदार' },
-        TENANT: { en: 'Tenant', hi: 'किराएदार' },
-        AGRILABOUR: { en: 'Agricultural Labourer', hi: 'कृषि मजदूर' },
-        ARTISAN: { en: 'Artisan', hi: 'कारीगर' },
-        TRADER: { en: 'Trader', hi: 'व्यापारी' },
-        LANDLESS_TRIBAL: { en: 'Landless Tribal', hi: 'भूमिहीन आदिवासी' },
-        OTHER: { en: 'Other', hi: 'अन्य' },
-      },
-      relations: {
-        SPOUSE: { en: 'Spouse', hi: 'पति/पत्नी' },
-        SON: { en: 'Son', hi: 'पुत्र' },
-        DAUGHTER: { en: 'Daughter', hi: 'पुत्री' },
-        FATHER: { en: 'Father', hi: 'पिता' },
-        MOTHER: { en: 'Mother', hi: 'माता' },
-        SIBLING: { en: 'Sibling', hi: 'भाई/बहन' },
-        DAUGHTER_IN_LAW: { en: 'Daughter-in-Law', hi: 'बहू' },
-        SON_IN_LAW: { en: 'Son-in-Law', hi: 'दामाद' },
-        GRANDCHILD: { en: 'Grandchild', hi: 'पोता/पोती' },
-        OTHER: { en: 'Other', hi: 'अन्य' },
-      },
-      gender: {
-        m: { en: 'Male', hi: 'पुरुष' },
-        f: { en: 'Female', hi: 'महिला' },
-        o: { en: 'Other', hi: 'अन्य' },
-      },
-      actions: {
-        add_member: { en: 'Add Member', hi: 'सदस्य जोड़ें' },
-        add_asset: { en: 'Add Asset', hi: 'संपत्ति जोड़ें' },
-        remove: { en: 'Remove', hi: 'हटाएं' },
-        next: { en: 'Next', hi: 'आगे' },
-        previous: { en: 'Previous', hi: 'पीछे' },
-        submit_census: { en: 'Submit Census', hi: 'जनगणना जमा करें' },
-        submit_field_survey: { en: 'Submit for Field Survey', hi: 'फ़ील्ड सर्वे के लिए जमा करें' },
-        verify_pan: { en: 'Verify PAN & Authenticate', hi: 'पैन सत्यापित करें और प्रमाणीकृत करें' },
-        lock_census: { en: 'Lock Census Register (Final)', hi: 'जनगणना रजिस्टर लॉक करें (अंतिम)' },
-        edit_census: { en: 'Edit Census', hi: 'जनगणना संपादित करें' },
-        edit_justification: { en: 'Edit Note', hi: 'नोट संपादित करें' },
-        add_justification: { en: 'Justify', hi: 'औचित्य बताएं' },
-        cancel: { en: 'Cancel', hi: 'रद्द करें' },
-        save_justification: { en: 'Save Justification', hi: 'औचित्य सहेजें' },
-        import: { en: 'Import', hi: 'आयात करें' },
-      },
-      registry: {
-        title: { en: 'PAF Census Register', hi: 'पीएएफ जनगणना रजिस्टर' },
-        desc: { en: 'Statutory Project Affected Families census & verification roster', hi: 'सांविधिक परियोजना प्रभावित परिवार जनगणना एवं सत्यापन रोस्टर' },
-        select_proposal: { en: 'Select Proposal', hi: 'प्रस्ताव चुनें' },
-        add_record: { en: 'Add Family', hi: 'परिवार जोड़ें' },
-        overview: { en: 'Overview', hi: 'अवलोकन' },
-        load_failed: { en: 'Failed to load records', hi: 'रिकॉर्ड लोड करने में विफल' },
-        error: { en: 'Unknown error', hi: 'अज्ञात त्रुटि' },
-        entries_title: { en: 'PAF Census Records', hi: 'पीएएफ जनगणना रिकॉर्ड' },
-        entries_desc_active: { en: 'Showing families for proposal: {code}', hi: 'प्रस्ताव के लिए परिवार प्रदर्शित: {code}' },
-        entries_desc_inactive: { en: 'Select a proposal above to view records', hi: 'रिकॉर्ड देखने के लिए ऊपर एक प्रस्ताव चुनें' },
-        no_records: { en: 'No PAF records found for this proposal.', hi: 'इस प्रस्ताव के लिए कोई पीएएफ रिकॉर्ड नहीं मिला।' },
-        col_paf_id: { en: 'PAF ID', hi: 'पीएएफ आईडी' },
-        col_family_name: { en: 'Family Head', hi: 'परिवार का मुखिया' },
-        col_pan: { en: 'PAN', hi: 'पैन' },
-        col_category: { en: 'Category', hi: 'श्रेणी' },
-        col_stats: { en: 'Assets / Members', hi: 'संपत्ति / सदस्य' },
-        col_status: { en: 'Status', hi: 'स्थिति' },
-        col_created: { en: 'Registered', hi: 'पंजीकृत' },
-        col_actions: { en: 'Actions', hi: 'कार्रवाई' },
-        assets: { en: 'Assets', hi: 'संपत्तियां' },
-        members: { en: 'Members', hi: 'सदस्य' },
-        view: { en: 'View', hi: 'देखें' },
-        stats_total: { en: 'Total Families', hi: 'कुल परिवार' },
-        stats_verified: { en: 'Verified Families', hi: 'सत्यापित परिवार' },
-        stats_locked: { en: 'Locked Records', hi: 'लॉक किए गए रिकॉर्ड' },
-        filter_all_states: { en: 'All States', hi: 'सभी स्थितियां' },
-        filter_state: { en: 'Filter by State', hi: 'स्थिति अनुसार फ़िल्टर करें' },
-        import_agency: { en: 'Bulk Agency Import', hi: 'एजेंसी बल्क आयात' },
-        import_agency_desc: { en: 'Import field agency census CSV/JSON data into this proposal', hi: 'इस प्रस्ताव में फील्ड एजेंसी जनगणना सीएसवी/जेएसओएन डेटा आयात करें' },
-      },
       payroll_builder: {
       'transitioned_to': { en: 'Transitioned to {state}', hi: '{state} में स्थानांतरित किया गया' },
       'spawned_tasks': { en: '{count} workflow task(s) spawned', hi: '{count} कार्य उत्पन्न किए गए' },
@@ -1174,7 +1014,8 @@ export async function seedTranslations(db: PrismaClient) {
       'bank.linked_badge': { en: 'Bank Linked', hi: 'बैंक लिंक्ड' },
       'bank.col_bank_status': { en: 'Bank Account & Proof', hi: 'बैंक खाता एवं प्रमाण' },
     },
-    pages: {
+    paf_census: {
+      pages: {
         wizard_title: { en: 'PAF Census Wizard', hi: 'पीएएफ जनगणना विज़ार्ड' },
         wizard_desc: { en: 'Project Affected Family (PAF) enumeration and asset registration.', hi: 'परियोजना प्रभावित परिवार (पीएएफ) गणना और संपत्ति पंजीकरण।' },
         back_to_list: { en: 'Back to Register', hi: 'रजिस्टर पर वापस जाएं' },
@@ -1806,7 +1647,1971 @@ export async function seedTranslations(db: PrismaClient) {
       "hi": "प्रस्ताव फ़ाइल डाउनलोड करें (ZIP)"
     }
   },
-  "paf_census": {
+"paf_census": {
+    "actions.add_asset": {
+      "en": "Add Asset",
+      "hi": "संपत्ति जोड़ें"
+    },
+    "actions.add_justification": {
+      "en": "Add Justification",
+      "hi": "औचित्य"
+    },
+    "actions.add_member": {
+      "en": "Add Member",
+      "hi": "सदस्य जोड़ें"
+    },
+    "actions.back_to_list": {
+      "en": "Return to Census List",
+      "hi": "जनगणना सूची पर वापस जाएं"
+    },
+    "actions.cancel": {
+      "en": "Cancel",
+      "hi": "रद्द करें"
+    },
+    "actions.close": {
+      "en": "Close",
+      "hi": "बंद करें"
+    },
+    "actions.copied": {
+      "en": "Copied",
+      "hi": "कॉपी किया गया"
+    },
+    "actions.copy_id": {
+      "en": "Copy ID",
+      "hi": "आईडी कॉपी करें"
+    },
+    "actions.dispatching": {
+      "en": "Dispatching…",
+      "hi": "प्रेषित किया जा रहा है…"
+    },
+    "actions.download_pdf": {
+      "en": "Download PDF",
+      "hi": "पीडीएफ डाउनलोड करें"
+    },
+    "actions.edit": {
+      "en": "Edit Asset",
+      "hi": "संपादित करें"
+    },
+    "actions.edit_bank_details": {
+      "en": "Edit Bank Details",
+      "hi": "बैंक विवरण संपादित करें"
+    },
+    "actions.edit_census": {
+      "en": "Edit Census",
+      "hi": "संपादित करें जनगणना"
+    },
+    "actions.edit_justification": {
+      "en": "Edit Justification",
+      "hi": "संपादित करें औचित्य"
+    },
+    "actions.generating_pdf": {
+      "en": "Generating PDF...",
+      "hi": "पीडीएफ तैयार किया जा रहा है..."
+    },
+    "actions.import": {
+      "en": "Import",
+      "hi": "Import"
+    },
+    "actions.lock_census": {
+      "en": "Lock Census Register (Final)",
+      "hi": "जनगणना रजिस्टर लॉक करें (अंतिम)"
+    },
+    "actions.next": {
+      "en": "Next",
+      "hi": "आगे"
+    },
+    "actions.next_assets": {
+      "en": "Next: Assets →",
+      "hi": "आगे: संपत्तियां →"
+    },
+    "actions.next_members": {
+      "en": "Next: Members →",
+      "hi": "आगे: सदस्य →"
+    },
+    "actions.next_review": {
+      "en": "Next: Review →",
+      "hi": "आगे: समीक्षा →"
+    },
+    "actions.next_socioeconomic": {
+      "en": "Next: Socio-Economic →",
+      "hi": "आगे: सामाजिक-आर्थिक →"
+    },
+    "actions.previous": {
+      "en": "Previous",
+      "hi": "पीछे"
+    },
+    "actions.print_docket": {
+      "en": "Print Docket",
+      "hi": "डॉकेट प्रिंट करें"
+    },
+    "actions.remove": {
+      "en": "Remove",
+      "hi": "हटाएं"
+    },
+    "actions.replace": {
+      "en": "Replace",
+      "hi": "बदलें"
+    },
+    "actions.save_bank_details": {
+      "en": "Save Bank Details",
+      "hi": "बैंक विवरण सहेजें"
+    },
+    "actions.save_changes": {
+      "en": "Save Changes",
+      "hi": "परिवर्तन सहेजें"
+    },
+    "actions.save_justification": {
+      "en": "Save Justification",
+      "hi": "सहेजें औचित्य"
+    },
+    "actions.saving": {
+      "en": "Saving...",
+      "hi": "सहेजा जा रहा है..."
+    },
+    "actions.submit_census": {
+      "en": "Submit Census",
+      "hi": "जनगणना जमा करें"
+    },
+    "actions.submit_field_survey": {
+      "en": "Submit Field Survey",
+      "hi": "सबमिट करें सर्वेक्षण"
+    },
+    "actions.unlock_amendment": {
+      "en": "Unlock for Amendment",
+      "hi": "संशोधन हेतु अनलॉक करें"
+    },
+    "actions.verify_pan": {
+      "en": "Verify PAN & Authenticate",
+      "hi": "पैन सत्यापित करें और प्रमाणीकृत करें"
+    },
+    "actions.view": {
+      "en": "View",
+      "hi": "देखें"
+    },
+    "actions.view_detail": {
+      "en": "View Family Details",
+      "hi": "परिवार विवरण देखें"
+    },
+    "alert.desc": {
+      "en": "Once submitted, this census will be moved to FIELDSURVEY state and locked for surveyor edits pending verification.",
+      "hi": "एक बार जमा करने के बाद, यह जनगणना फ़ील्ड सर्वे स्थिति में स्थानांतरित हो जाएगी और सत्यापन लंबित रहने तक सर्वेक्षक संपादनों के लिए लॉक हो जाएगी।"
+    },
+    "alert.title": {
+      "en": "Almost Done",
+      "hi": "लगभग पूरा"
+    },
+    "already_submitted": {
+      "en": "Already Submitted",
+      "hi": "जनगणना रिकॉर्ड पहले ही सत्यापन के लिए जमा किया जा चुका है"
+    },
+    "asset_classes.CROP": {
+      "en": "Crop",
+      "hi": "फसल"
+    },
+    "asset_classes.OTHER": {
+      "en": "Other",
+      "hi": "अन्य परिसंपत्ति"
+    },
+    "asset_classes.STRUCTURE": {
+      "en": "Structure",
+      "hi": "संरचना / मकान"
+    },
+    "asset_classes.TREE": {
+      "en": "Tree",
+      "hi": "वृक्ष / पेड़"
+    },
+    "asset_classes.WATER_SOURCE": {
+      "en": "Water",
+      "hi": "जल स्रोत / कुआं"
+    },
+    "asset_not_found": {
+      "en": "Asset Not Found",
+      "hi": "परिसंपत्ति रिकॉर्ड नहीं मिला"
+    },
+    "bank.dbt_badge": {
+      "en": "DIRECT BENEFIT TRANSFER",
+      "hi": "DIRECT BENEFIT TRANSFER"
+    },
+    "cannot_lock_with_unresolved_flagged_assets": {
+      "en": "Cannot Lock With Unresolved Flagged Assets",
+      "hi": "फ़्लैग की गई संपत्तियों का औचित्य दिए बिना जनगणना लॉक नहीं की जा सकती"
+    },
+    "card.action_card": {
+      "en": "Card",
+      "hi": "Card"
+    },
+    "card.assets": {
+      "en": "Assets:",
+      "hi": "Assets:"
+    },
+    "card.assets_verified": {
+      "en": "Card Assets Verified",
+      "hi": "परिसंपत्तियां सत्यापित"
+    },
+    "card.card_number_label": {
+      "en": "Card Number",
+      "hi": "कार्ड संख्या"
+    },
+    "card.cil_statutory_register": {
+      "en": "CIL Statutory Register",
+      "hi": "CIL Statutory Register"
+    },
+    "card.family_reference_label": {
+      "en": "Family Reference",
+      "hi": "पारिवारिक संदर्भ"
+    },
+    "card.head_name": {
+      "en": "Card Head Name",
+      "hi": "मुखिया"
+    },
+    "card.issuing_entity_label": {
+      "en": "Issuing Entity",
+      "hi": "जारीकर्ता निकाय"
+    },
+    "card.members": {
+      "en": "Members:",
+      "hi": "Members:"
+    },
+    "card.modal_desc": {
+      "en": "Statutory CR-80 identification card with security verification token and A4 cutting docket.",
+      "hi": "सुरक्षा सत्यापन टोकन और ए4 कटिंग डॉकेट के साथ सांविधिक सीआर-80 पहचान पत्र।"
+    },
+    "card.modal_title": {
+      "en": "PAF Identity Card — {holderName}",
+      "hi": "पीएएफ पहचान पत्र — {holderName}"
+    },
+    "card.not_issued_desc": {
+      "en": "Card Not Issued Description",
+      "hi": "Card Not Issued Description"
+    },
+    "card.official_docket_title": {
+      "en": "Official A4 Statutory Card Docket & Cutting Sheet",
+      "hi": "आधिकारिक ए4 सांविधिक कार्ड डॉकेट एवं कटिंग शीट"
+    },
+    "card.print_card_btn": {
+      "en": "Print / Download Card",
+      "hi": "Print / Download Card"
+    },
+    "card.print_download_a4": {
+      "en": "Print / Download A4 Page",
+      "hi": "ए4 पृष्ठ प्रिंट / डाउनलोड करें"
+    },
+    "card.print_save_pdf": {
+      "en": "Print / Save PDF",
+      "hi": "प्रिंट / पीडीएफ सहेजें"
+    },
+    "card.print_tooltip": {
+      "en": "Print / Download PAF Identity Card",
+      "hi": "Print / Download PAF Identity Card"
+    },
+    "card.security_token_label": {
+      "en": "Security Token",
+      "hi": "सुरक्षा टोकन"
+    },
+    "card.status": {
+      "en": "State:",
+      "hi": "State:"
+    },
+    "card.statutory_act_notice": {
+      "en": "Sec 3(c) CBA Act 1957 & RFCTLARR 2013 R&R.",
+      "hi": "Sec 3(c) CBA Act 1957 & RFCTLARR 2013 R&R."
+    },
+    "card.tab_a4": {
+      "en": "A4 Printable Docket",
+      "hi": "ए4 मुद्रण योग्य डॉकेट"
+    },
+    "card.tab_interactive": {
+      "en": "Interactive Card",
+      "hi": "इंटरैक्टिव कार्ड"
+    },
+    "card.title_active": {
+      "en": "Card Title Active",
+      "hi": "शीर्षक सक्रिय"
+    },
+    "card.title_pending": {
+      "en": "Card Title Pending",
+      "hi": "शीर्षक लंबित"
+    },
+    "card.verified_members": {
+      "en": "Card Verified Members",
+      "hi": "सत्यापित सदस्य"
+    },
+    "card.version": {
+      "en": "Version:",
+      "hi": "Version:"
+    },
+    "card.version_full": {
+      "en": "FULL",
+      "hi": "FULL"
+    },
+    "card.version_identity": {
+      "en": "FIELD",
+      "hi": "FIELD"
+    },
+    "categories.AGRILABOUR": {
+      "en": "Agricultural Labourer",
+      "hi": "कृषि मजदूर"
+    },
+    "categories.ARTISAN": {
+      "en": "Artisan",
+      "hi": "कारीगर"
+    },
+    "categories.LANDLESS_TRIBAL": {
+      "en": "Landless Tribal",
+      "hi": "भूमिहीन आदिवासी"
+    },
+    "categories.LANDOWNER": {
+      "en": "Landowner",
+      "hi": "भूमिस्वामी"
+    },
+    "categories.OTHER": {
+      "en": "Other",
+      "hi": "अन्य"
+    },
+    "categories.SHARECROPPER": {
+      "en": "Sharecropper",
+      "hi": "बटाईदार"
+    },
+    "categories.TENANT": {
+      "en": "Tenant",
+      "hi": "किराएदार"
+    },
+    "categories.TRADER": {
+      "en": "Trader",
+      "hi": "व्यापारी"
+    },
+    "checklist.workspace_desc": {
+      "en": "Dynamic verification rules engine validating identity proofs, land dependency, and BPL certifications",
+      "hi": "Dynamic verification rules engine validating identity proofs, land dependency, and BPL certifications"
+    },
+    "checklist.workspace_title": {
+      "en": "PAF Census Clearances & Verification",
+      "hi": "PAF Census Clearances & Verification"
+    },
+    "comments.final_census_lock_approved": {
+      "en": "Final census lock approved by Area Officer",
+      "hi": "Final census lock approved by Area Officer"
+    },
+    "comments.pan_verified_officer": {
+      "en": "Officer verified PAN and identity",
+      "hi": "Officer verified PAN and identity"
+    },
+    "comments.reverted_for_amendment": {
+      "en": "Authorized recall to Field Survey for census amendment",
+      "hi": "Authorized recall to Field Survey for census amendment"
+    },
+    "comments.submitted_survey": {
+      "en": "Submitted for Field Survey",
+      "hi": "Submitted for Field Survey"
+    },
+    "common.actions": {
+      "en": "Actions",
+      "hi": "कार्रवाई"
+    },
+    "common.agriculture": {
+      "en": "Agriculture / Allied",
+      "hi": "Agriculture / Allied"
+    },
+    "common.assets_count": {
+      "en": "assets",
+      "hi": "परिसंपत्तियां"
+    },
+    "common.members_count": {
+      "en": "members",
+      "hi": "सदस्य"
+    },
+    "common.no": {
+      "en": "No",
+      "hi": "No"
+    },
+    "common.not_provided": {
+      "en": "Not Provided",
+      "hi": "Not Provided"
+    },
+    "common.not_specified": {
+      "en": "Cultivator / Landowner",
+      "hi": "Cultivator / Landowner"
+    },
+    "common.pending": {
+      "en": "Pending",
+      "hi": "Pending"
+    },
+    "common.verifying": {
+      "en": "Verifying...",
+      "hi": "Verifying..."
+    },
+    "common.yes": {
+      "en": "Yes",
+      "hi": "Yes"
+    },
+    "dialog.paf_id_label": {
+      "en": "Allocated PAF ID",
+      "hi": "Allocated PAF ID"
+    },
+    "dialog.success_desc": {
+      "en": "The Project Affected Family census has been registered and assigned a unique 16-digit Verhoeff ID.",
+      "hi": "The Project Affected Family census has been registered and assigned a unique 16-digit Verhoeff ID."
+    },
+    "dialog.success_title": {
+      "en": "PAF Census Submitted Successfully",
+      "hi": "PAF Census Submitted Successfully"
+    },
+    "dialogs.bank_details_desc": {
+      "en": "Update direct benefit transfer (DBT) bank credentials and attach passbook/cancelled cheque.",
+      "hi": "प्रत्यक्ष लाभ अंतरण (DBT) बैंक क्रेडेंशियल अपडेट करें और पासबुक/रद्द चेक संलग्न करें।"
+    },
+    "dialogs.bank_details_title": {
+      "en": "Edit Bank Account Details",
+      "hi": "बैंक खाता विवरण संपादित करें"
+    },
+    "duplicate_pan_among_members": {
+      "en": "Duplicate Pan Among Members",
+      "hi": "परिवार के सदस्यों के बीच डुप्लिकेट पैन पाया गया"
+    },
+    "duplicate_pan_in_family": {
+      "en": "Duplicate Pan In Family",
+      "hi": "यह पैन इस परिवार के किसी अन्य सदस्य द्वारा पहले से उपयोग में है"
+    },
+    "errors.already_submitted": {
+      "en": "Already Submitted",
+      "hi": "जनगणना रिकॉर्ड पहले ही सत्यापन के लिए जमा किया जा चुका है"
+    },
+    "errors.asset_not_found": {
+      "en": "Asset Not Found",
+      "hi": "परिसंपत्ति रिकॉर्ड नहीं मिला"
+    },
+    "errors.cannot_lock_with_unresolved_flagged_assets": {
+      "en": "Cannot Lock With Unresolved Flagged Assets",
+      "hi": "फ़्लैग की गई संपत्तियों का औचित्य दिए बिना जनगणना लॉक नहीं की जा सकती"
+    },
+    "errors.duplicate_pan_among_members": {
+      "en": "Duplicate Pan Among Members",
+      "hi": "परिवार के सदस्यों के बीच डुप्लिकेट पैन पाया गया"
+    },
+    "errors.duplicate_pan_in_family": {
+      "en": "Duplicate Pan In Family",
+      "hi": "यह पैन इस परिवार के किसी अन्य सदस्य द्वारा पहले से उपयोग में है"
+    },
+    "errors.flagged_asset_requires_justification": {
+      "en": "Flagged Asset Requires Justification",
+      "hi": "कार्रवाई से पहले फ़्लैग की गई परिसंपत्ति का औचित्य आवश्यक है"
+    },
+    "errors.flagged_assets_require_justification": {
+      "en": "Flagged Assets Require Justification",
+      "hi": "सत्यापन से पहले सभी फ़्लैग परिसंपत्तियों का औचित्य दर्ज करें"
+    },
+    "errors.generate_card_pdf_failed": {
+      "en": "Failed to generate PAF Card PDF",
+      "hi": "पीएएफ कार्ड पीडीएफ तैयार करने में विफल"
+    },
+    "errors.import_failed": {
+      "en": "Errors Import Failed",
+      "hi": "Errors Import Failed"
+    },
+    "errors.in_verification_no_delete": {
+      "en": "In Verification No Delete",
+      "hi": "सत्यापन चरण के दौरान परिवार रिकॉर्ड हटाया नहीं जा सकता"
+    },
+    "errors.invalid_state_for_lock": {
+      "en": "Invalid State For Lock",
+      "hi": "लॉक करने के लिए अमान्य जनगणना स्थिति"
+    },
+    "errors.invalid_state_for_merge": {
+      "en": "Invalid State For Merge",
+      "hi": "एजेंसी डेटा विलय हेतु अमान्य स्थिति"
+    },
+    "errors.invalid_state_for_verify": {
+      "en": "Invalid State For Verify",
+      "hi": "सत्यापन के लिए अमान्य जनगणना स्थिति"
+    },
+    "errors.load_failed": {
+      "en": "Failed to load family details",
+      "hi": "Failed to load family details"
+    },
+    "errors.locked_no_edit": {
+      "en": "Locked No Edit",
+      "hi": "जनगणना रिकॉर्ड लॉक है और इसे संपादित नहीं किया जा सकता"
+    },
+    "errors.locked_without_active_card": {
+      "en": "Locked Without Active Card",
+      "hi": "सक्रिय पीएएफ कार्ड के बिना जनगणना लॉक नहीं की जा सकती"
+    },
+    "errors.member_not_found": {
+      "en": "Member Not Found",
+      "hi": "परिवार के सदस्य का रिकॉर्ड नहीं मिला"
+    },
+    "errors.not_found": {
+      "en": "Not Found",
+      "hi": "पीएएफ परिवार रिकॉर्ड नहीं मिला या अधिक्रमित है"
+    },
+    "errors.paf_id_allocation_collision_exhausted": {
+      "en": "Paf Id Allocation Collision Exhausted",
+      "hi": "पीएएफ आईडी आवंटन प्रयास समाप्त हो गए"
+    },
+    "errors.pan_not_verified": {
+      "en": "Pan Not Verified",
+      "hi": "आगे बढ़ने से पहले परिवार के मुखिया का पैन सत्यापित करें"
+    },
+    "errors.pan_required": {
+      "en": "Pan Required",
+      "hi": "परिवार के मुखिया का पैन सत्यापन अनिवार्य है"
+    },
+    "errors.pan_verification_required": {
+      "en": "Pan Verification Required",
+      "hi": "जनगणना लॉक करने से पहले पैन सत्यापन आवश्यक है"
+    },
+    "errors.save_asset_failed": {
+      "en": "Failed to save asset",
+      "hi": "Failed to save asset"
+    },
+    "errors.save_justification_failed": {
+      "en": "Failed to save justification",
+      "hi": "Failed to save justification"
+    },
+    "errors.save_member_failed": {
+      "en": "Failed to save family member",
+      "hi": "Failed to save family member"
+    },
+    "errors.submit_failed": {
+      "en": "Failed to submit census",
+      "hi": "Failed to submit census"
+    },
+    "fields.aadhaar": {
+      "en": "Aadhaar (Optional)",
+      "hi": "आधार (वैकल्पिक)"
+    },
+    "fields.aadhaar_optional": {
+      "en": "Aadhaar (Optional)",
+      "hi": "Aadhaar (Optional)"
+    },
+    "fields.aadhaar_pan": {
+      "en": "Aadhaar / PAN",
+      "hi": "Aadhaar / PAN"
+    },
+    "fields.account_number": {
+      "en": "Account Number",
+      "hi": "खाता"
+    },
+    "fields.account_type": {
+      "en": "Account Type",
+      "hi": "खाता"
+    },
+    "fields.account_type_current": {
+      "en": "Account Type Current",
+      "hi": "खाता"
+    },
+    "fields.account_type_savings": {
+      "en": "Account Type Savings",
+      "hi": "खाता"
+    },
+    "fields.actions": {
+      "en": "Fields Actions",
+      "hi": "Fields Actions"
+    },
+    "fields.age": {
+      "en": "Age",
+      "hi": "आयु"
+    },
+    "fields.age_gender": {
+      "en": "Age / Gender",
+      "hi": "Age / Gender"
+    },
+    "fields.annual_income": {
+      "en": "Reported Annual Income",
+      "hi": "Reported Annual Income"
+    },
+    "fields.asset_class": {
+      "en": "Asset Class",
+      "hi": "परिसंपत्ति"
+    },
+    "fields.asset_photos": {
+      "en": "Asset Photo / Document",
+      "hi": "Asset Photo / Document"
+    },
+    "fields.asset_type": {
+      "en": "Asset Type",
+      "hi": "संपत्ति का प्रकार"
+    },
+    "fields.bank_name": {
+      "en": "Bank Name",
+      "hi": "बैंक"
+    },
+    "fields.bank_passbook": {
+      "en": "Passbook / Cheque",
+      "hi": "Passbook / Cheque"
+    },
+    "fields.bpl_cert_document": {
+      "en": "BPL Certificate",
+      "hi": "BPL Certificate"
+    },
+    "fields.branch_name": {
+      "en": "Branch Name",
+      "hi": "शाखा"
+    },
+    "fields.caste_cert_document": {
+      "en": "Attach Caste Certificate (SC/ST/OBC)",
+      "hi": "Attach Caste Certificate (SC/ST/OBC)"
+    },
+    "fields.category": {
+      "en": "Category",
+      "hi": "श्रेणी"
+    },
+    "fields.category_description": {
+      "en": "Description for OTHER Category",
+      "hi": "अन्य श्रेणी विवरण"
+    },
+    "fields.child_exempt": {
+      "en": "Child Exempt",
+      "hi": "Child Exempt"
+    },
+    "fields.class_type": {
+      "en": "Asset Class / Type",
+      "hi": "Asset Class / Type"
+    },
+    "fields.cut_off_date": {
+      "en": "Cut Off Date",
+      "hi": "तिथि"
+    },
+    "fields.dependency": {
+      "en": "Status",
+      "hi": "Status"
+    },
+    "fields.dependency_years": {
+      "en": "Years of Dependency",
+      "hi": "निर्भरता के वर्ष"
+    },
+    "fields.dependent": {
+      "en": "Dependent",
+      "hi": "Dependent"
+    },
+    "fields.dependent_help": {
+      "en": "Eligible for R&R allowance",
+      "hi": "Eligible for R&R allowance"
+    },
+    "fields.description": {
+      "en": "Description",
+      "hi": "विवरण"
+    },
+    "fields.disability_cert_document": {
+      "en": "Disability Certificate",
+      "hi": "Disability Certificate"
+    },
+    "fields.documents": {
+      "en": "Photos & Docs",
+      "hi": "Photos & Docs"
+    },
+    "fields.family_head_name": {
+      "en": "Family Head Name",
+      "hi": "परिवार के मुखिया का नाम"
+    },
+    "fields.freeze_status": {
+      "en": "Freeze Status",
+      "hi": "स्थिति"
+    },
+    "fields.gender": {
+      "en": "Gender",
+      "hi": "लिंग"
+    },
+    "fields.has_disabled_member": {
+      "en": "Disabled Member",
+      "hi": "दिव्यांग सदस्य"
+    },
+    "fields.head_name": {
+      "en": "Family Head",
+      "hi": "Family Head"
+    },
+    "fields.house_type": {
+      "en": "House Type",
+      "hi": "मकान का प्रकार"
+    },
+    "fields.ifsc_code": {
+      "en": "IFSC Code",
+      "hi": "आईएफएससी"
+    },
+    "fields.income_source": {
+      "en": "Primary Income Source",
+      "hi": "प्राथमिक आय स्रोत"
+    },
+    "fields.independent": {
+      "en": "Independent",
+      "hi": "Independent"
+    },
+    "fields.is_bpl": {
+      "en": "Below Poverty Line (BPL)",
+      "hi": "गरीबी रेखा से नीचे (बीपीएल)"
+    },
+    "fields.is_dependent": {
+      "en": "Dependent?",
+      "hi": "आश्रित?"
+    },
+    "fields.is_female_headed": {
+      "en": "Female-Headed",
+      "hi": "महिला प्रमुख"
+    },
+    "fields.justification_notes": {
+      "en": "Justification Notes",
+      "hi": "औचित्य"
+    },
+    "fields.land_elsewhere": {
+      "en": "Has Land Elsewhere?",
+      "hi": "कहीं और जमीन है?"
+    },
+    "fields.land_elsewhere_details_placeholder": {
+      "en": "Land Elsewhere Details Placeholder",
+      "hi": "भूमि विवरण"
+    },
+    "fields.latitude": {
+      "en": "Latitude",
+      "hi": "अक्षांश"
+    },
+    "fields.length_ft": {
+      "en": "Length ft",
+      "hi": "लंबाई"
+    },
+    "fields.location": {
+      "en": "Location",
+      "hi": "Location"
+    },
+    "fields.longitude": {
+      "en": "Longitude",
+      "hi": "देशांतर"
+    },
+    "fields.member_name": {
+      "en": "Name",
+      "hi": "नाम"
+    },
+    "fields.monthly_income_band": {
+      "en": "Monthly Income Band",
+      "hi": "मासिक आय सीमा"
+    },
+    "fields.name": {
+      "en": "Name",
+      "hi": "Name"
+    },
+    "fields.occupation": {
+      "en": "Primary Occupation",
+      "hi": "प्राथमिक व्यवसाय"
+    },
+    "fields.pan": {
+      "en": "PAN Number",
+      "hi": "पैन नंबर"
+    },
+    "fields.pan_card_document": {
+      "en": "PAN Card Document",
+      "hi": "पैन दस्तावेज़"
+    },
+    "fields.pan_exempt_child": {
+      "en": "PAN Exempt Child",
+      "hi": "पैन"
+    },
+    "fields.pan_status": {
+      "en": "PAN Verification",
+      "hi": "PAN Verification"
+    },
+    "fields.passbook_document": {
+      "en": "Bank Passbook",
+      "hi": "Bank Passbook"
+    },
+    "fields.passbook_upload": {
+      "en": "Passbook Upload",
+      "hi": "पासबुक अपलोड"
+    },
+    "fields.plinth_area_sqft": {
+      "en": "Plinth Area (sqft)",
+      "hi": "Plinth Area (sqft)"
+    },
+    "fields.plot": {
+      "en": "Plot / Mouza",
+      "hi": "Plot / Mouza"
+    },
+    "fields.plot_no": {
+      "en": "Registered Plot *",
+      "hi": "पंजीकृत भूखंड *"
+    },
+    "fields.primary_income_source": {
+      "en": "Primary Income Source",
+      "hi": "Primary Income Source"
+    },
+    "fields.quantity": {
+      "en": "Quantity",
+      "hi": "मात्रा"
+    },
+    "fields.registered_plot": {
+      "en": "Registered Plot",
+      "hi": "प्लॉट"
+    },
+    "fields.relation": {
+      "en": "Relation",
+      "hi": "संबंध"
+    },
+    "fields.residence_proof_document": {
+      "en": "Attach Residence / Dependency Proof (Affidavit / Certificate)",
+      "hi": "Attach Residence / Dependency Proof (Affidavit / Certificate)"
+    },
+    "fields.sc_st_obc": {
+      "en": "Social Category (SC/ST/OBC)",
+      "hi": "सामाजिक श्रेणी (एससी/एसटी/ओबीसी)"
+    },
+    "fields.structure_dims": {
+      "en": "Structure Dims",
+      "hi": "संरचना"
+    },
+    "fields.structure_photos": {
+      "en": "Structure Photos",
+      "hi": "संरचना तस्वीरें"
+    },
+    "fields.structure_photos_desc": {
+      "en": "Structure Photos Description",
+      "hi": "संरचना तस्वीरें"
+    },
+    "fields.unit": {
+      "en": "Unit",
+      "hi": "इकाई"
+    },
+    "fields.upload_structure_photos": {
+      "en": "Upload Structure Photos",
+      "hi": "अपलोड संरचना तस्वीरें"
+    },
+    "fields.width_ft": {
+      "en": "Width ft",
+      "hi": "चौड़ाई"
+    },
+    "flagged_asset_requires_justification": {
+      "en": "Flagged Asset Requires Justification",
+      "hi": "कार्रवाई से पहले फ़्लैग की गई परिसंपत्ति का औचित्य आवश्यक है"
+    },
+    "flagged_assets_require_justification": {
+      "en": "Flagged Assets Require Justification",
+      "hi": "सत्यापन से पहले सभी फ़्लैग परिसंपत्तियों का औचित्य दर्ज करें"
+    },
+    "flags.bpl_family": {
+      "en": "BPL Family",
+      "hi": "BPL Family"
+    },
+    "flags.disabled_member": {
+      "en": "Disabled Member",
+      "hi": "Disabled Member"
+    },
+    "flags.female_headed": {
+      "en": "Female-Headed",
+      "hi": "Female-Headed"
+    },
+    "flags.non_bpl": {
+      "en": "Non-BPL",
+      "hi": "Non-BPL"
+    },
+    "flags.resettlement_priority": {
+      "en": "R&R Colony Priority",
+      "hi": "R&R Colony Priority"
+    },
+    "flags.rnr_baseline": {
+      "en": "R&R BASELINE",
+      "hi": "R&R BASELINE"
+    },
+    "flags.vulnerability": {
+      "en": "Statutory Markers:",
+      "hi": "Statutory Markers:"
+    },
+    "freeze.exempt": {
+      "en": "Exempt Asset",
+      "hi": "छूट प्राप्त"
+    },
+    "freeze.flagged": {
+      "en": "Post-Freeze Flagged",
+      "hi": "फ़्रीज़ के बाद (फ़्लैग किया गया)"
+    },
+    "freeze.flagged_action_required_desc": {
+      "en": "One or more assets are flagged as post-freeze construction. An officer justification note is required before the census register can be locked.",
+      "hi": "एक या अधिक संपत्तियां फ़्रीज़ के बाद के निर्माण के रूप में चिह्नित हैं। जनगणना लॉक करने से पहले अधिकारी औचित्य नोट आवश्यक है।"
+    },
+    "freeze.flagged_action_required_title": {
+      "en": "Satellite Freeze Discrepancies Detected",
+      "hi": "सैटेलाइट फ़्रीज़ विसंगति पाई गई"
+    },
+    "freeze.justified": {
+      "en": "Justified",
+      "hi": "औचित्य स्वीकृत"
+    },
+    "freeze.match": {
+      "en": "Pre-Freeze Verified",
+      "hi": "फ़्रीज़ से पूर्व (सत्यापित)"
+    },
+    "freeze.pending": {
+      "en": "Pending Verification",
+      "hi": "सत्यापन लंबित"
+    },
+    "gender.f": {
+      "en": "Female",
+      "hi": "महिला"
+    },
+    "gender.female": {
+      "en": "Female",
+      "hi": "Female"
+    },
+    "gender.m": {
+      "en": "Male",
+      "hi": "पुरुष"
+    },
+    "gender.male": {
+      "en": "Male",
+      "hi": "Male"
+    },
+    "gender.o": {
+      "en": "Other",
+      "hi": "अन्य"
+    },
+    "gender.other": {
+      "en": "Other (O)",
+      "hi": "Other (O)"
+    },
+    "guards.flagged_unjustified": {
+      "en": "Guards Flagged Unjustified",
+      "hi": "Guards Flagged Unjustified"
+    },
+    "guards.pan_unverified": {
+      "en": "Guards PAN Unverified",
+      "hi": "पैन असत्यापित"
+    },
+    "house_types.GOVT_QUARTERS": {
+      "en": "Govt Quarters",
+      "hi": "Govt Quarters"
+    },
+    "house_types.HOMELESS": {
+      "en": "Homeless / No Structure",
+      "hi": "Homeless / No Structure"
+    },
+    "house_types.OWNED_KUTCHA": {
+      "en": "Owned (Kutcha / Kaccha)",
+      "hi": "Owned (Kutcha / Kaccha)"
+    },
+    "house_types.OWNED_PACCA": {
+      "en": "Owned (Pucca / Pacca)",
+      "hi": "Owned (Pucca / Pacca)"
+    },
+    "house_types.RENTED": {
+      "en": "Rented",
+      "hi": "Rented"
+    },
+    "house_types.SEMI_PUCCA": {
+      "en": "Semi-Pucca",
+      "hi": "Semi-Pucca"
+    },
+    "import.file_id_label": {
+      "en": "Or Enter File ID Directly",
+      "hi": "Or Enter File ID Directly"
+    },
+    "import.file_id_placeholder": {
+      "en": "Enter uploaded file UUID (optional)",
+      "hi": "Enter uploaded file UUID (optional)"
+    },
+    "import.raw_data_desc": {
+      "en": "Accepts standard CSV with headers (head_name/family_head_name, pan, category) or JSON family objects.",
+      "hi": "Accepts standard CSV with headers (head_name/family_head_name, pan, category) or JSON family objects."
+    },
+    "import.raw_data_label": {
+      "en": "Or Paste CSV / JSON Data",
+      "hi": "Or Paste CSV / JSON Data"
+    },
+    "import.upload_file_label": {
+      "en": "Upload Agency Survey File (CSV / JSON)",
+      "hi": "Upload Agency Survey File (CSV / JSON)"
+    },
+    "in_verification_no_delete": {
+      "en": "In Verification No Delete",
+      "hi": "सत्यापन चरण के दौरान परिवार रिकॉर्ड हटाया नहीं जा सकता"
+    },
+    "income_bands.0_5000": {
+      "en": "Less than ₹5,000",
+      "hi": "Less than ₹5,000"
+    },
+    "income_bands.10000_25000": {
+      "en": "₹10,000 – ₹25,000",
+      "hi": "₹10,000 – ₹25,000"
+    },
+    "income_bands.25000_50000": {
+      "en": "₹25,000 – ₹50,000",
+      "hi": "₹25,000 – ₹50,000"
+    },
+    "income_bands.50000_PLUS": {
+      "en": "More than ₹50,000",
+      "hi": "More than ₹50,000"
+    },
+    "income_bands.5000_10000": {
+      "en": "₹5,000 – ₹10,000",
+      "hi": "₹5,000 – ₹10,000"
+    },
+    "invalid_state_for_lock": {
+      "en": "Invalid State For Lock",
+      "hi": "लॉक करने के लिए अमान्य जनगणना स्थिति"
+    },
+    "invalid_state_for_merge": {
+      "en": "Invalid State For Merge",
+      "hi": "एजेंसी डेटा विलय हेतु अमान्य स्थिति"
+    },
+    "invalid_state_for_verify": {
+      "en": "Invalid State For Verify",
+      "hi": "सत्यापन के लिए अमान्य जनगणना स्थिति"
+    },
+    "locked_no_edit": {
+      "en": "Locked No Edit",
+      "hi": "जनगणना रिकॉर्ड लॉक है और इसे संपादित नहीं किया जा सकता"
+    },
+    "locked_without_active_card": {
+      "en": "Locked Without Active Card",
+      "hi": "सक्रिय पीएएफ कार्ड के बिना जनगणना लॉक नहीं की जा सकती"
+    },
+    "member_not_found": {
+      "en": "Member Not Found",
+      "hi": "परिवार के सदस्य का रिकॉर्ड नहीं मिला"
+    },
+    "messages.asset_added": {
+      "en": "Asset added successfully.",
+      "hi": "Asset added successfully."
+    },
+    "messages.asset_deleted": {
+      "en": "Asset removed from census register.",
+      "hi": "परिसंपत्ति जनगणना रजिस्टर से हटा दी गई।"
+    },
+    "messages.asset_updated": {
+      "en": "Asset updated successfully.",
+      "hi": "Asset updated successfully."
+    },
+    "messages.bank_details_updated": {
+      "en": "Bank account details updated successfully.",
+      "hi": "बैंक खाता विवरण सफलतापूर्वक अपडेट किया गया।"
+    },
+    "messages.card_pdf_downloaded": {
+      "en": "PAF Card PDF downloaded successfully",
+      "hi": "पीएएफ कार्ड पीडीएफ सफलतापूर्वक डाउनलोड किया गया"
+    },
+    "messages.file_attached": {
+      "en": "Passbook document uploaded and attached.",
+      "hi": "पासबुक दस्तावेज़ अपलोड और संलग्न किया गया।"
+    },
+    "messages.file_uploaded_ready": {
+      "en": "File uploaded. Ready for agency import.",
+      "hi": "File uploaded. Ready for agency import."
+    },
+    "messages.id_copied": {
+      "en": "PAF ID copied to clipboard",
+      "hi": "PAF ID copied to clipboard"
+    },
+    "messages.import_input_required": {
+      "en": "Please enter a File ID or paste CSV/JSON survey data.",
+      "hi": "Please enter a File ID or paste CSV/JSON survey data."
+    },
+    "messages.import_success": {
+      "en": "Import Success",
+      "hi": "सफल"
+    },
+    "messages.justification_saved": {
+      "en": "Justification Saved",
+      "hi": "औचित्य"
+    },
+    "messages.locked_success": {
+      "en": "Locked Success",
+      "hi": "लॉक किया गया सफल"
+    },
+    "messages.member_added": {
+      "en": "Family member added successfully.",
+      "hi": "Family member added successfully."
+    },
+    "messages.member_deleted": {
+      "en": "Member removed from census record.",
+      "hi": "परिवार का सदस्य सफलतापूर्वक हटा दिया गया।"
+    },
+    "messages.member_updated": {
+      "en": "Family member updated successfully.",
+      "hi": "Family member updated successfully."
+    },
+    "messages.pan_verified_success": {
+      "en": "PAN Verified Success",
+      "hi": "पैन सत्यापित सफल"
+    },
+    "messages.photo_attached": {
+      "en": "Photo attached successfully",
+      "hi": "Photo attached successfully"
+    },
+    "messages.photo_removed": {
+      "en": "Photo removed",
+      "hi": "Photo removed"
+    },
+    "messages.submit_success": {
+      "en": "Submit Success",
+      "hi": "सबमिट करें सफल"
+    },
+    "messages.submitted_success": {
+      "en": "Submitted Success",
+      "hi": "प्रस्तुत सफल"
+    },
+    "messages.unlocked_success": {
+      "en": "Census reopened for survey amendments.",
+      "hi": "Census reopened for survey amendments."
+    },
+    "modals.add_asset_desc": {
+      "en": "Record immovable structures, trees, water sources, or crops verified during survey.",
+      "hi": "Record immovable structures, trees, water sources, or crops verified during survey."
+    },
+    "modals.add_asset_title": {
+      "en": "Add Affected Asset",
+      "hi": "Add Affected Asset"
+    },
+    "modals.add_member_desc": {
+      "en": "Add a household member dependent on this affected family for R&R assessment.",
+      "hi": "Add a household member dependent on this affected family for R&R assessment."
+    },
+    "modals.add_member_title": {
+      "en": "Add Family Member",
+      "hi": "Add Family Member"
+    },
+    "modals.edit_asset_desc": {
+      "en": "Update asset specifications, dimensions, and plot location.",
+      "hi": "Update asset specifications, dimensions, and plot location."
+    },
+    "modals.edit_asset_title": {
+      "en": "Edit Asset Record",
+      "hi": "Edit Asset Record"
+    },
+    "modals.edit_member_desc": {
+      "en": "Update member identity and relationship details for statutory PAF census register.",
+      "hi": "Update member identity and relationship details for statutory PAF census register."
+    },
+    "modals.edit_member_title": {
+      "en": "Edit Family Member",
+      "hi": "Edit Family Member"
+    },
+    "modals.justification_desc": {
+      "en": "Modals Justification Description",
+      "hi": "औचित्य"
+    },
+    "modals.justification_title": {
+      "en": "Modals Justification Title",
+      "hi": "औचित्य शीर्षक"
+    },
+    "not_found": {
+      "en": "Not Found",
+      "hi": "पीएएफ परिवार रिकॉर्ड नहीं मिला या अधिक्रमित है"
+    },
+    "paf.already_submitted": {
+      "en": "Already Submitted",
+      "hi": "जनगणना रिकॉर्ड पहले ही सत्यापन के लिए जमा किया जा चुका है"
+    },
+    "paf.asset_not_found": {
+      "en": "Asset Not Found",
+      "hi": "परिसंपत्ति रिकॉर्ड नहीं मिला"
+    },
+    "paf.cannot_lock_with_unresolved_flagged_assets": {
+      "en": "Cannot Lock With Unresolved Flagged Assets",
+      "hi": "फ़्लैग की गई संपत्तियों का औचित्य दिए बिना जनगणना लॉक नहीं की जा सकती"
+    },
+    "paf.duplicate_pan_among_members": {
+      "en": "Duplicate Pan Among Members",
+      "hi": "परिवार के सदस्यों के बीच डुप्लिकेट पैन पाया गया"
+    },
+    "paf.duplicate_pan_in_family": {
+      "en": "Duplicate Pan In Family",
+      "hi": "यह पैन इस परिवार के किसी अन्य सदस्य द्वारा पहले से उपयोग में है"
+    },
+    "paf.flagged_asset_requires_justification": {
+      "en": "Flagged Asset Requires Justification",
+      "hi": "कार्रवाई से पहले फ़्लैग की गई परिसंपत्ति का औचित्य आवश्यक है"
+    },
+    "paf.flagged_assets_require_justification": {
+      "en": "Flagged Assets Require Justification",
+      "hi": "सत्यापन से पहले सभी फ़्लैग परिसंपत्तियों का औचित्य दर्ज करें"
+    },
+    "paf.in_verification_no_delete": {
+      "en": "In Verification No Delete",
+      "hi": "सत्यापन चरण के दौरान परिवार रिकॉर्ड हटाया नहीं जा सकता"
+    },
+    "paf.invalid_state_for_lock": {
+      "en": "Invalid State For Lock",
+      "hi": "लॉक करने के लिए अमान्य जनगणना स्थिति"
+    },
+    "paf.invalid_state_for_merge": {
+      "en": "Invalid State For Merge",
+      "hi": "एजेंसी डेटा विलय हेतु अमान्य स्थिति"
+    },
+    "paf.invalid_state_for_verify": {
+      "en": "Invalid State For Verify",
+      "hi": "सत्यापन के लिए अमान्य जनगणना स्थिति"
+    },
+    "paf.locked_no_edit": {
+      "en": "Locked No Edit",
+      "hi": "जनगणना रिकॉर्ड लॉक है और इसे संपादित नहीं किया जा सकता"
+    },
+    "paf.locked_without_active_card": {
+      "en": "Locked Without Active Card",
+      "hi": "सक्रिय पीएएफ कार्ड के बिना जनगणना लॉक नहीं की जा सकती"
+    },
+    "paf.member_not_found": {
+      "en": "Member Not Found",
+      "hi": "परिवार के सदस्य का रिकॉर्ड नहीं मिला"
+    },
+    "paf.not_found": {
+      "en": "Not Found",
+      "hi": "पीएएफ परिवार रिकॉर्ड नहीं मिला या अधिक्रमित है"
+    },
+    "paf.paf_id_allocation_collision_exhausted": {
+      "en": "Paf Id Allocation Collision Exhausted",
+      "hi": "पीएएफ आईडी आवंटन प्रयास समाप्त हो गए"
+    },
+    "paf.pan_not_verified": {
+      "en": "Pan Not Verified",
+      "hi": "आगे बढ़ने से पहले परिवार के मुखिया का पैन सत्यापित करें"
+    },
+    "paf.pan_required": {
+      "en": "Pan Required",
+      "hi": "परिवार के मुखिया का पैन सत्यापन अनिवार्य है"
+    },
+    "paf.pan_verification_required": {
+      "en": "Pan Verification Required",
+      "hi": "जनगणना लॉक करने से पहले पैन सत्यापन आवश्यक है"
+    },
+    "paf_id_allocation_collision_exhausted": {
+      "en": "Paf Id Allocation Collision Exhausted",
+      "hi": "पीएएफ आईडी आवंटन प्रयास समाप्त हो गए"
+    },
+    "pages.back_to_register": {
+      "en": "Back to Registry",
+      "hi": "Back to Registry"
+    },
+    "pages.error_loading": {
+      "en": "Failed to load record",
+      "hi": "Failed to load record"
+    },
+    "pages.loading_family": {
+      "en": "Loading PAF family record...",
+      "hi": "Loading PAF family record..."
+    },
+    "pages.paf_id_label": {
+      "en": "PAF ID:",
+      "hi": "PAF ID:"
+    },
+    "pages.project": {
+      "en": "Project:",
+      "hi": "Project:"
+    },
+    "pages.registered": {
+      "en": "Registered:",
+      "hi": "Registered:"
+    },
+    "pan.available": {
+      "en": "PAN Available",
+      "hi": "पैन"
+    },
+    "pan.checking": {
+      "en": "PAN Checking",
+      "hi": "पैन"
+    },
+    "pan.cross_project_warning": {
+      "en": "PAN Cross Project Warning",
+      "hi": "पैन चेतावनी"
+    },
+    "pan.duplicate": {
+      "en": "PAN Duplicate",
+      "hi": "पैन"
+    },
+    "pan.unverified": {
+      "en": "PAN Unverified",
+      "hi": "पैन असत्यापित"
+    },
+    "pan.verified": {
+      "en": "PAN Verified",
+      "hi": "पैन सत्यापित"
+    },
+    "pan_not_verified": {
+      "en": "Pan Not Verified",
+      "hi": "आगे बढ़ने से पहले परिवार के मुखिया का पैन सत्यापित करें"
+    },
+    "pan_required": {
+      "en": "Pan Required",
+      "hi": "परिवार के मुखिया का पैन सत्यापन अनिवार्य है"
+    },
+    "pan_verification_required": {
+      "en": "Pan Verification Required",
+      "hi": "जनगणना लॉक करने से पहले पैन सत्यापन आवश्यक है"
+    },
+    "placeholders.account_number": {
+      "en": "Account Number",
+      "hi": "Account Number"
+    },
+    "placeholders.asset_description": {
+      "en": "Material condition, age of structure, species of tree, or field notes...",
+      "hi": "Material condition, age of structure, species of tree, or field notes..."
+    },
+    "placeholders.bank_name": {
+      "en": "e.g. State Bank of India",
+      "hi": "e.g. State Bank of India"
+    },
+    "placeholders.branch_name": {
+      "en": "Branch Name / Location",
+      "hi": "Branch Name / Location"
+    },
+    "placeholders.dependency_years": {
+      "en": "e.g. 5 (Non-landowners require minimum 3 years)",
+      "hi": "e.g. 5 (Non-landowners require minimum 3 years)"
+    },
+    "placeholders.desc_required_other": {
+      "en": "Required if type is OTHER",
+      "hi": "Required if type is OTHER"
+    },
+    "placeholders.enter_plot_no": {
+      "en": "Enter Plot No",
+      "hi": "Enter Plot No"
+    },
+    "placeholders.ifsc_code": {
+      "en": "e.g. SBIN0001234",
+      "hi": "e.g. SBIN0001234"
+    },
+    "placeholders.income_source": {
+      "en": "e.g. Agriculture / Daily Wage / Business",
+      "hi": "e.g. Agriculture / Daily Wage / Business"
+    },
+    "placeholders.justification_notes": {
+      "en": "State ground verification findings, date of inspection, and reasons why discrepancy is resolved...",
+      "hi": "State ground verification findings, date of inspection, and reasons why discrepancy is resolved..."
+    },
+    "placeholders.member_name": {
+      "en": "Full legal name as per ID",
+      "hi": "Full legal name as per ID"
+    },
+    "placeholders.relation": {
+      "en": "Relation",
+      "hi": "Relation"
+    },
+    "placeholders.select": {
+      "en": "Select",
+      "hi": "Select"
+    },
+    "placeholders.select_category": {
+      "en": "Select a category",
+      "hi": "Select a category"
+    },
+    "placeholders.select_gender": {
+      "en": "Select gender",
+      "hi": "Select gender"
+    },
+    "placeholders.select_house_type": {
+      "en": "Select House Type",
+      "hi": "Select House Type"
+    },
+    "placeholders.select_income_band": {
+      "en": "Select Income Band",
+      "hi": "Select Income Band"
+    },
+    "placeholders.select_plot": {
+      "en": "Select Registered Plot",
+      "hi": "Select Registered Plot"
+    },
+    "placeholders.select_relation": {
+      "en": "Select relation",
+      "hi": "Select relation"
+    },
+    "placeholders.select_type": {
+      "en": "Select type",
+      "hi": "Select type"
+    },
+    "placeholders.select_unit": {
+      "en": "Select Unit",
+      "hi": "Select Unit"
+    },
+    "registry.add_record": {
+      "en": "Add Family",
+      "hi": "परिवार जोड़ें"
+    },
+    "registry.assets": {
+      "en": "Assets",
+      "hi": "संपत्तियां"
+    },
+    "registry.col_actions": {
+      "en": "Actions",
+      "hi": "कार्रवाई"
+    },
+    "registry.col_category": {
+      "en": "Category",
+      "hi": "श्रेणी"
+    },
+    "registry.col_created": {
+      "en": "Registered",
+      "hi": "पंजीकृत"
+    },
+    "registry.col_family_name": {
+      "en": "Family Head",
+      "hi": "परिवार का मुखिया"
+    },
+    "registry.col_paf_id": {
+      "en": "PAF ID",
+      "hi": "पीएएफ आईडी"
+    },
+    "registry.col_pan": {
+      "en": "PAN",
+      "hi": "पैन"
+    },
+    "registry.col_stats": {
+      "en": "Assets / Members",
+      "hi": "संपत्ति / सदस्य"
+    },
+    "registry.col_status": {
+      "en": "Status",
+      "hi": "स्थिति"
+    },
+    "registry.desc": {
+      "en": "Statutory Project Affected Families census & verification roster",
+      "hi": "सांविधिक परियोजना प्रभावित परिवार जनगणना एवं सत्यापन रोस्टर"
+    },
+    "registry.entries_desc_active": {
+      "en": "Showing families for proposal: {code}",
+      "hi": "प्रस्ताव के लिए परिवार प्रदर्शित: {code}"
+    },
+    "registry.entries_desc_inactive": {
+      "en": "Select a proposal above to view records",
+      "hi": "रिकॉर्ड देखने के लिए ऊपर एक प्रस्ताव चुनें"
+    },
+    "registry.entries_title": {
+      "en": "PAF Census Records",
+      "hi": "पीएएफ जनगणना रिकॉर्ड"
+    },
+    "registry.error": {
+      "en": "Unknown error",
+      "hi": "अज्ञात त्रुटि"
+    },
+    "registry.filter_all_states": {
+      "en": "Registry Filter All States",
+      "hi": "फ़िल्टर"
+    },
+    "registry.filter_state": {
+      "en": "Registry Filter State",
+      "hi": "फ़िल्टर राज्य"
+    },
+    "registry.import_agency": {
+      "en": "Registry Import Agency",
+      "hi": "Registry Import Agency"
+    },
+    "registry.import_agency_desc": {
+      "en": "Registry Import Agency Description",
+      "hi": "Registry Import Agency Description"
+    },
+    "registry.load_failed": {
+      "en": "Failed to load records",
+      "hi": "रिकॉर्ड लोड करने में विफल"
+    },
+    "registry.members": {
+      "en": "Members",
+      "hi": "सदस्य"
+    },
+    "registry.no_records": {
+      "en": "No PAF records found for this proposal.",
+      "hi": "इस प्रस्ताव के लिए कोई पीएएफ रिकॉर्ड नहीं मिला।"
+    },
+    "registry.overview": {
+      "en": "Overview",
+      "hi": "अवलोकन"
+    },
+    "registry.select_proposal": {
+      "en": "Select Proposal",
+      "hi": "प्रस्ताव चुनें"
+    },
+    "registry.stats_locked": {
+      "en": "Registry Statistics Locked",
+      "hi": "लॉक किया गया"
+    },
+    "registry.stats_total": {
+      "en": "Registry Statistics Total",
+      "hi": "कुल"
+    },
+    "registry.stats_verified": {
+      "en": "Registry Statistics Verified",
+      "hi": "सत्यापित"
+    },
+    "registry.title": {
+      "en": "PAF Census Register",
+      "hi": "पीएएफ जनगणना रजिस्टर"
+    },
+    "registry.view": {
+      "en": "View",
+      "hi": "देखें"
+    },
+    "relations.DAUGHTER": {
+      "en": "Daughter",
+      "hi": "पुत्री"
+    },
+    "relations.DAUGHTER_IN_LAW": {
+      "en": "Daughter-in-Law",
+      "hi": "बहू"
+    },
+    "relations.FATHER": {
+      "en": "Father",
+      "hi": "पिता"
+    },
+    "relations.GRANDCHILD": {
+      "en": "Grandchild",
+      "hi": "पोता/पोती"
+    },
+    "relations.MOTHER": {
+      "en": "Mother",
+      "hi": "माता"
+    },
+    "relations.OTHER": {
+      "en": "Other",
+      "hi": "अन्य"
+    },
+    "relations.SIBLING": {
+      "en": "Sibling",
+      "hi": "भाई/बहन"
+    },
+    "relations.SON": {
+      "en": "Son",
+      "hi": "पुत्र"
+    },
+    "relations.SON_IN_LAW": {
+      "en": "Son-in-Law",
+      "hi": "दामाद"
+    },
+    "relations.SPOUSE": {
+      "en": "Spouse",
+      "hi": "पति/पत्नी"
+    },
+    "review.category": {
+      "en": "Category",
+      "hi": "श्रेणी"
+    },
+    "review.census_det": {
+      "en": "Census Details",
+      "hi": "जनगणना विवरण"
+    },
+    "review.family_id": {
+      "en": "Family Identification",
+      "hi": "पारिवारिक पहचान"
+    },
+    "review.head_name": {
+      "en": "Head Name",
+      "hi": "मुखिया का नाम"
+    },
+    "review.pan": {
+      "en": "PAN",
+      "hi": "पैन"
+    },
+    "review.status": {
+      "en": "Status",
+      "hi": "स्थिति"
+    },
+    "review.total_assets": {
+      "en": "Total Assets",
+      "hi": "कुल संपत्तियां"
+    },
+    "review.total_members": {
+      "en": "Total Members",
+      "hi": "कुल सदस्य"
+    },
+    "states.fieldsurvey": {
+      "en": "FIELDSURVEY",
+      "hi": "फ़ील्ड सर्वे (सत्यापन लंबित)"
+    },
+    "states.intake": {
+      "en": "INTAKE (Draft)",
+      "hi": "प्रारंभिक (ड्राफ्ट)"
+    },
+    "states.intake_stage": {
+      "en": "INTAKE STAGE",
+      "hi": "INTAKE STAGE"
+    },
+    "states.locked": {
+      "en": "LOCKED (Final)",
+      "hi": "अंतिम रूप से लॉक"
+    },
+    "states.submitted": {
+      "en": "SUBMITTED",
+      "hi": "SUBMITTED"
+    },
+    "states.verification": {
+      "en": "VERIFICATION",
+      "hi": "क्षेत्र स्तरीय संवीक्षा"
+    },
+    "status.affected": {
+      "en": "Affected Family",
+      "hi": "Affected Family"
+    },
+    "status.affected_title": {
+      "en": "Affected Family (Allowances Only)",
+      "hi": "Affected Family (Allowances Only)"
+    },
+    "status.attached": {
+      "en": "Document Attached",
+      "hi": "Document Attached"
+    },
+    "status.attached_tick": {
+      "en": "Attached",
+      "hi": "Attached"
+    },
+    "status.dependent": {
+      "en": "Dependent",
+      "hi": "Dependent"
+    },
+    "status.displaced": {
+      "en": "Displaced Family",
+      "hi": "Displaced Family"
+    },
+    "status.displaced_title": {
+      "en": "Displaced PAF (M10 Colony Plot & House Grant Eligible)",
+      "hi": "Displaced PAF (M10 Colony Plot & House Grant Eligible)"
+    },
+    "status.independent": {
+      "en": "Independent",
+      "hi": "Independent"
+    },
+    "status.missing": {
+      "en": "Missing",
+      "hi": "Missing"
+    },
+    "status.not_attached": {
+      "en": "Not Attached",
+      "hi": "Not Attached"
+    },
+    "status.optional": {
+      "en": "Passbook Attachment Pending",
+      "hi": "Passbook Attachment Pending"
+    },
+    "status.pending": {
+      "en": "Pending",
+      "hi": "Pending"
+    },
+    "status.required": {
+      "en": "Required",
+      "hi": "Required"
+    },
+    "step1.bank_details_desc": {
+      "en": "Step1 Bank Details Description",
+      "hi": "बैंक विवरण"
+    },
+    "step1.bank_details_title": {
+      "en": "Step1 Bank Details Title",
+      "hi": "बैंक विवरण शीर्षक"
+    },
+    "step1.bank_title": {
+      "en": "Bank Account",
+      "hi": "Bank Account"
+    },
+    "step1.baseline_active": {
+      "en": "Step1 Baseline Active",
+      "hi": "आधारभूत रेखा सक्रिय"
+    },
+    "step1.caste_document_hint": {
+      "en": "Required for statutory reservation and special R&R entitlement verification.",
+      "hi": "Required for statutory reservation and special R&R entitlement verification."
+    },
+    "step1.cut_off_description": {
+      "en": "Step1 Cut Off Description",
+      "hi": "विवरण"
+    },
+    "step1.cut_off_pending": {
+      "en": "Step1 Cut Off Pending",
+      "hi": "लंबित"
+    },
+    "step1.demographics_subtitle": {
+      "en": "Primary claimant personal profile, social category, and statutory entitlement status",
+      "hi": "Primary claimant personal profile, social category, and statutory entitlement status"
+    },
+    "step1.demographics_title": {
+      "en": "Head of Family Demographics & Eligibility",
+      "hi": "Head of Family Demographics & Eligibility"
+    },
+    "step1.description": {
+      "en": "Enter basic demographics and PAN information.",
+      "hi": "मूल जनसांख्यिकीय और पैन विवरण दर्ज करें।"
+    },
+    "step1.flags": {
+      "en": "Demographic Flags",
+      "hi": "जनसांख्यिकीय विवरण"
+    },
+    "step1.pan_document_hint": {
+      "en": "Step1 PAN Document Hint",
+      "hi": "पैन दस्तावेज़"
+    },
+    "step1.passbook_desc": {
+      "en": "Attach a certified copy of the bank passbook or cancelled cheque for DBT account validation.",
+      "hi": "Attach a certified copy of the bank passbook or cancelled cheque for DBT account validation."
+    },
+    "step1.passbook_document_hint": {
+      "en": "Copy of passbook front page or cancelled cheque for DBT account validation.",
+      "hi": "Copy of passbook front page or cancelled cheque for DBT account validation."
+    },
+    "step1.socioeconomic_desc": {
+      "en": "Livelihood dependence, primary income, and occupation assessed for rehabilitation",
+      "hi": "Livelihood dependence, primary income, and occupation assessed for rehabilitation"
+    },
+    "step1.socioeconomic_title": {
+      "en": "Socio-Economic Profile & Livelihood",
+      "hi": "Socio-Economic Profile & Livelihood"
+    },
+    "step1.statutory_baseline": {
+      "en": "Step1 Statutory Baseline",
+      "hi": "वैधानिक आधारभूत रेखा"
+    },
+    "step1.title": {
+      "en": "Family Identification",
+      "hi": "परिवार पहचान"
+    },
+    "step1.upload_bpl_cert": {
+      "en": "Step1 Upload BPL Cert",
+      "hi": "अपलोड बीपीएल"
+    },
+    "step1.upload_caste_cert": {
+      "en": "Attach Caste Certificate",
+      "hi": "Attach Caste Certificate"
+    },
+    "step1.upload_disability_cert": {
+      "en": "Step1 Upload Disability Cert",
+      "hi": "अपलोड"
+    },
+    "step1.upload_pan_card": {
+      "en": "Step1 Upload PAN Card",
+      "hi": "अपलोड पैन"
+    },
+    "step1.upload_passbook": {
+      "en": "Step1 Upload Passbook",
+      "hi": "अपलोड पासबुक"
+    },
+    "step2.cut_off_major_hint": {
+      "en": "Step2 Cut Off Major Hint",
+      "hi": "Step2 Cut Off Major Hint"
+    },
+    "step2.cut_off_notice": {
+      "en": "Step2 Cut Off Notice",
+      "hi": "Step2 Cut Off Notice"
+    },
+    "step2.delete_confirm": {
+      "en": "Are you sure you want to remove this family member from the PAF census record?",
+      "hi": "Are you sure you want to remove this family member from the PAF census record?"
+    },
+    "step2.delete_title": {
+      "en": "Remove Member",
+      "hi": "Remove Member"
+    },
+    "step2.desc_detail": {
+      "en": "Step2 Description Detail",
+      "hi": "Step2 Description Detail"
+    },
+    "step2.description": {
+      "en": "Add dependent or co-resident family members.",
+      "hi": "आश्रित या सह-निवासी परिवार के सदस्यों को जोड़ें।"
+    },
+    "step2.empty_state": {
+      "en": "No additional family members registered yet.",
+      "hi": "अभी तक कोई सदस्य पंजीकृत नहीं किया गया है।"
+    },
+    "step2.major_unit": {
+      "en": "Step2 Major Unit",
+      "hi": "इकाई"
+    },
+    "step2.minor_dependent": {
+      "en": "Step2 Minor Dependent",
+      "hi": "Step2 Minor Dependent"
+    },
+    "step2.no_members": {
+      "en": "No members added yet.",
+      "hi": "अभी तक कोई सदस्य नहीं जोड़ा गया।"
+    },
+    "step2.subtitle": {
+      "en": "All co-resident household members and legal heirs assessed for R&R entitlements",
+      "hi": "पात्रता एवं पुनर्वास लाभों के लिए सह-निवासी और आश्रित पारिवारिक इकाइयां"
+    },
+    "step2.title": {
+      "en": "Family Members",
+      "hi": "परिवार के सदस्य"
+    },
+    "step3.asset_docs_desc": {
+      "en": "Attach geo-tagged field photos, measurement sheets, or valuation documents.",
+      "hi": "Attach geo-tagged field photos, measurement sheets, or valuation documents."
+    },
+    "step3.asset_docs_title": {
+      "en": "Asset Photos & Verification Documents",
+      "hi": "Asset Photos & Verification Documents"
+    },
+    "step3.delete_confirm": {
+      "en": "Are you sure you want to remove this asset from the PAF census record?",
+      "hi": "Are you sure you want to remove this asset from the PAF census record?"
+    },
+    "step3.delete_title": {
+      "en": "Remove Asset",
+      "hi": "Remove Asset"
+    },
+    "step3.desc_detail": {
+      "en": "Step3 Description Detail",
+      "hi": "Step3 Description Detail"
+    },
+    "step3.description": {
+      "en": "Add structures, trees, crops, and other assets.",
+      "hi": "संरचनाएं, पेड़, फसलें और अन्य संपत्तियां जोड़ें।"
+    },
+    "step3.dimensions_title": {
+      "en": "Structure Measurements",
+      "hi": "Structure Measurements"
+    },
+    "step3.empty_state": {
+      "en": "No assets recorded for this family record.",
+      "hi": "इस परिवार रिकॉर्ड के लिए कोई परिसंपत्ति दर्ज नहीं है।"
+    },
+    "step3.no_assets": {
+      "en": "No assets added for this category.",
+      "hi": "इस श्रेणी के लिए कोई संपत्ति नहीं जोड़ी गई।"
+    },
+    "step3.photos": {
+      "en": "Photos & GPS",
+      "hi": "Photos & GPS"
+    },
+    "step3.subtitle": {
+      "en": "Structures, trees, crops, and water sources surveyed within project acquisition boundary",
+      "hi": "परियोजना अधिग्रहण सीमा के भीतर सर्वेक्षित संरचनाएं, वृक्ष, फसलें और जल स्रोत"
+    },
+    "step3.title": {
+      "en": "Family Assets",
+      "hi": "पारिवारिक संपत्ति"
+    },
+    "step3.upload_photos": {
+      "en": "Upload Asset Photos & Docs",
+      "hi": "Upload Asset Photos & Docs"
+    },
+    "step4.cut_off_baseline_note": {
+      "en": "Step4 Cut Off Baseline Note",
+      "hi": "आधारभूत रेखा"
+    },
+    "step4.dependency_hint": {
+      "en": "Step4 Dependency Hint",
+      "hi": "Step4 Dependency Hint"
+    },
+    "step4.description": {
+      "en": "Enter additional socio-economic details for R&R planning.",
+      "hi": "आरएंडआर योजना के लिए अतिरिक्त सामाजिक-आर्थिक विवरण दर्ज करें।"
+    },
+    "step4.residence_document_hint": {
+      "en": "Upload proof of continuous residence/dependency prior to cut-off date (e.g., voter slip, local authority cert, affidavit).",
+      "hi": "Upload proof of continuous residence/dependency prior to cut-off date (e.g., voter slip, local authority cert, affidavit)."
+    },
+    "step4.title": {
+      "en": "Socio-Economic Data",
+      "hi": "सामाजिक-आर्थिक डेटा"
+    },
+    "step4.upload_residence_proof": {
+      "en": "Attach Residence Proof / Affidavit",
+      "hi": "Attach Residence Proof / Affidavit"
+    },
+    "step5.alert.desc": {
+      "en": "Once submitted, this census will be moved to FIELDSURVEY state and locked for surveyor edits pending verification.",
+      "hi": "Once submitted, this census will be moved to FIELDSURVEY state and locked for surveyor edits pending verification."
+    },
+    "step5.alert.title": {
+      "en": "Almost Done",
+      "hi": "Almost Done"
+    },
+    "step5.declaration": {
+      "en": "I declare that the information provided is true and correct to the best of my knowledge.",
+      "hi": "मैं घोषणा करता/करती हूं कि प्रदान की गई जानकारी मेरी सर्वोत्तम जानकारी के अनुसार सत्य और सही है।"
+    },
+    "step5.description": {
+      "en": "Review the collected information and submit the census.",
+      "hi": "एकत्र की गई जानकारी की समीक्षा करें और जनगणना जमा करें।"
+    },
+    "step5.paf_id_label": {
+      "en": "16-Digit Verhoeff PAF ID (BR-36)",
+      "hi": "16-Digit Verhoeff PAF ID (BR-36)"
+    },
+    "step5.review.category": {
+      "en": "Category",
+      "hi": "Category"
+    },
+    "step5.review.census_det": {
+      "en": "Census Inventory Details",
+      "hi": "Census Inventory Details"
+    },
+    "step5.review.family_id": {
+      "en": "Family Identification",
+      "hi": "Family Identification"
+    },
+    "step5.review.head_name": {
+      "en": "Head Name",
+      "hi": "Head Name"
+    },
+    "step5.review.pan": {
+      "en": "PAN",
+      "hi": "PAN"
+    },
+    "step5.review.status": {
+      "en": "Status",
+      "hi": "Status"
+    },
+    "step5.review.statutory_docs_notice": {
+      "en": "Documents categorized under PAF_CENSUS_DOC_TYPES",
+      "hi": "Documents categorized under PAF_CENSUS_DOC_TYPES"
+    },
+    "step5.review.supporting_docs": {
+      "en": "Supporting Documents Verification",
+      "hi": "Supporting Documents Verification"
+    },
+    "step5.review.total_assets": {
+      "en": "Total Assets (Plots Assigned)",
+      "hi": "Total Assets (Plots Assigned)"
+    },
+    "step5.review.total_members": {
+      "en": "Total Members",
+      "hi": "Total Members"
+    },
+    "step5.title": {
+      "en": "Review & Submit",
+      "hi": "समीक्षा करें और जमा करें"
+    },
+    "stepper.assets": {
+      "en": "Stepper Assets",
+      "hi": "परिसंपत्तियां"
+    },
+    "stepper.identification": {
+      "en": "Stepper Identification",
+      "hi": "Stepper Identification"
+    },
+    "stepper.members": {
+      "en": "Stepper Members",
+      "hi": "सदस्य"
+    },
+    "stepper.return_to_step1": {
+      "en": "Stepper Return To Step1",
+      "hi": "Stepper Return To Step1"
+    },
+    "stepper.review": {
+      "en": "Stepper Review",
+      "hi": "समीक्षा"
+    },
+    "stepper.socioeconomic": {
+      "en": "Stepper Socioeconomic",
+      "hi": "Stepper Socioeconomic"
+    },
+    "stepper.step1_required": {
+      "en": "Stepper Step1 Required",
+      "hi": "Stepper Step1 Required"
+    },
+    "submitting": {
+      "en": "Submitting — please do not close or refresh…",
+      "hi": "Submitting — please do not close or refresh…"
+    },
+    "tabs.assets": {
+      "en": "Assets & Property",
+      "hi": "Assets & Property"
+    },
+    "tabs.checklist": {
+      "en": "Statutory Checklist",
+      "hi": "Statutory Checklist"
+    },
+    "tabs.members": {
+      "en": "Family Members",
+      "hi": "Family Members"
+    },
+    "tabs.overview": {
+      "en": "Overview & Head",
+      "hi": "Overview & Head"
+    },
+    "validation.duplicate_paf_id_in_batch": {
+      "en": "Duplicate PAF ID found within upload batch",
+      "hi": "अपलोड बैच में डुप्लिकेट पीएएफ संख्या पाई गई"
+    },
     "validation.paf_code_checksum": {
       "en": "Possible transcription error — please re-check the PAF number",
       "hi": "प्रतिलेखन त्रुटि हो सकती है - कृपया पीएएफ संख्या पुनः जांचें"
@@ -1819,397 +3624,13 @@ export async function seedTranslations(db: PrismaClient) {
       "en": "Legacy PAF format is no longer supported",
       "hi": "पुराना पीएएफ प्रारूप अब समर्थित नहीं है"
     },
-    "validation.duplicate_paf_id_in_batch": {
-      "en": "Duplicate PAF ID found within upload batch",
-      "hi": "अपलोड बैच में डुप्लिकेट पीएएफ संख्या पाई गई"
-    },
-    "messages.submitted_success": {
-      "en": "Submitted Success",
-      "hi": "प्रस्तुत सफल"
-    },
-    "messages.pan_verified_success": {
-      "en": "PAN Verified Success",
-      "hi": "पैन सत्यापित सफल"
-    },
-    "messages.locked_success": {
-      "en": "Locked Success",
-      "hi": "लॉक किया गया सफल"
-    },
-    "messages.justification_saved": {
-      "en": "Justification Saved",
-      "hi": "औचित्य"
-    },
-    "actions.submit_field_survey": {
-      "en": "Submit Field Survey",
-      "hi": "सबमिट करें सर्वेक्षण"
-    },
-    "guards.pan_unverified": {
-      "en": "Guards PAN Unverified",
-      "hi": "पैन असत्यापित"
-    },
-    "guards.flagged_unjustified": {
-      "en": "Guards Flagged Unjustified",
-      "hi": "Guards Flagged Unjustified"
-    },
-    "actions.edit_census": {
-      "en": "Edit Census",
-      "hi": "संपादित करें जनगणना"
-    },
-    "pan.verified": {
-      "en": "PAN Verified",
-      "hi": "पैन सत्यापित"
-    },
-    "pan.unverified": {
-      "en": "PAN Unverified",
-      "hi": "पैन असत्यापित"
-    },
-    "card.title_active": {
-      "en": "Card Title Active",
-      "hi": "शीर्षक सक्रिय"
-    },
-    "card.title_pending": {
-      "en": "Card Title Pending",
-      "hi": "शीर्षक लंबित"
-    },
-    "card.head_name": {
-      "en": "Card Head Name",
-      "hi": "मुखिया"
-    },
-    "card.verified_members": {
-      "en": "Card Verified Members",
-      "hi": "सत्यापित सदस्य"
-    },
-    "card.assets_verified": {
-      "en": "Card Assets Verified",
-      "hi": "परिसंपत्तियां सत्यापित"
-    },
-    "card.not_issued_desc": {
-      "en": "Card Not Issued Description",
-      "hi": "Card Not Issued Description"
-    },
-    "step2.desc_detail": {
-      "en": "Step2 Description Detail",
-      "hi": "Step2 Description Detail"
-    },
-    "step3.desc_detail": {
-      "en": "Step3 Description Detail",
-      "hi": "Step3 Description Detail"
-    },
-    "fields.asset_class": {
-      "en": "Asset Class",
-      "hi": "परिसंपत्ति"
-    },
-    "fields.location": {
-      "en": "Location",
-      "hi": "Location"
-    },
-    "fields.structure_dims": {
-      "en": "Structure Dims",
-      "hi": "संरचना"
-    },
-    "fields.freeze_status": {
-      "en": "Freeze Status",
-      "hi": "स्थिति"
-    },
-    "fields.actions": {
-      "en": "Fields Actions",
-      "hi": "Fields Actions"
-    },
-    "actions.edit_justification": {
-      "en": "Edit Justification",
-      "hi": "संपादित करें औचित्य"
-    },
-    "actions.add_justification": {
-      "en": "Add Justification",
-      "hi": "औचित्य"
+    "validation.plot_required": {
+      "en": "Registered plot is mandatory for every family asset",
+      "hi": "प्रत्येक पारिवारिक संपत्ति के लिए पंजीकृत भूखंड अनिवार्य है"
     },
     "warnings.flagged_assets_block_lock": {
       "en": "Warnings Flagged Assets Block Lock",
       "hi": "परिसंपत्तियां लॉक"
-    },
-    "step1.bank_details_title": {
-      "en": "Step1 Bank Details Title",
-      "hi": "बैंक विवरण शीर्षक"
-    },
-    "step1.bank_details_desc": {
-      "en": "Step1 Bank Details Description",
-      "hi": "बैंक विवरण"
-    },
-    "fields.bank_name": {
-      "en": "Bank Name",
-      "hi": "बैंक"
-    },
-    "fields.account_number": {
-      "en": "Account Number",
-      "hi": "खाता"
-    },
-    "fields.ifsc_code": {
-      "en": "IFSC Code",
-      "hi": "आईएफएससी"
-    },
-    "fields.account_type": {
-      "en": "Account Type",
-      "hi": "खाता"
-    },
-    "fields.branch_name": {
-      "en": "Branch Name",
-      "hi": "शाखा"
-    },
-    "step1.upload_passbook": {
-      "en": "Step1 Upload Passbook",
-      "hi": "अपलोड पासबुक"
-    },
-    "dialogs.bank_details_title": {
-      "en": "Edit Bank Account Details",
-      "hi": "बैंक खाता विवरण संपादित करें"
-    },
-    "dialogs.bank_details_desc": {
-      "en": "Update direct benefit transfer (DBT) bank credentials and attach passbook/cancelled cheque.",
-      "hi": "प्रत्यक्ष लाभ अंतरण (DBT) बैंक क्रेडेंशियल अपडेट करें और पासबुक/रद्द चेक संलग्न करें।"
-    },
-    "messages.bank_details_updated": {
-      "en": "Bank account details updated successfully.",
-      "hi": "बैंक खाता विवरण सफलतापूर्वक अपडेट किया गया।"
-    },
-    "messages.file_attached": {
-      "en": "Passbook document uploaded and attached.",
-      "hi": "पासबुक दस्तावेज़ अपलोड और संलग्न किया गया।"
-    },
-    "actions.edit_bank_details": {
-      "en": "Edit Bank Details",
-      "hi": "बैंक विवरण संपादित करें"
-    },
-    "actions.save_bank_details": {
-      "en": "Save Bank Details",
-      "hi": "बैंक विवरण सहेजें"
-    },
-    "modals.justification_title": {
-      "en": "Modals Justification Title",
-      "hi": "औचित्य शीर्षक"
-    },
-    "modals.justification_desc": {
-      "en": "Modals Justification Description",
-      "hi": "औचित्य"
-    },
-    "fields.justification_notes": {
-      "en": "Justification Notes",
-      "hi": "औचित्य"
-    },
-    "actions.cancel": {
-      "en": "Cancel",
-      "hi": "रद्द करें"
-    },
-    "actions.save_justification": {
-      "en": "Save Justification",
-      "hi": "सहेजें औचित्य"
-    },
-    "messages.import_success": {
-      "en": "Import Success",
-      "hi": "सफल"
-    },
-    "errors.import_failed": {
-      "en": "Errors Import Failed",
-      "hi": "Errors Import Failed"
-    },
-    "registry.import_agency": {
-      "en": "Registry Import Agency",
-      "hi": "Registry Import Agency"
-    },
-    "registry.import_agency_desc": {
-      "en": "Registry Import Agency Description",
-      "hi": "Registry Import Agency Description"
-    },
-    "actions.import": {
-      "en": "Import",
-      "hi": "Import"
-    },
-    "registry.stats_total": {
-      "en": "Registry Statistics Total",
-      "hi": "कुल"
-    },
-    "registry.stats_verified": {
-      "en": "Registry Statistics Verified",
-      "hi": "सत्यापित"
-    },
-    "registry.stats_locked": {
-      "en": "Registry Statistics Locked",
-      "hi": "लॉक किया गया"
-    },
-    "registry.filter_state": {
-      "en": "Registry Filter State",
-      "hi": "फ़िल्टर राज्य"
-    },
-    "registry.filter_all_states": {
-      "en": "Registry Filter All States",
-      "hi": "फ़िल्टर"
-    },
-    "stepper.identification": {
-      "en": "Stepper Identification",
-      "hi": "Stepper Identification"
-    },
-    "stepper.members": {
-      "en": "Stepper Members",
-      "hi": "सदस्य"
-    },
-    "stepper.assets": {
-      "en": "Stepper Assets",
-      "hi": "परिसंपत्तियां"
-    },
-    "stepper.socioeconomic": {
-      "en": "Stepper Socioeconomic",
-      "hi": "Stepper Socioeconomic"
-    },
-    "stepper.review": {
-      "en": "Stepper Review",
-      "hi": "समीक्षा"
-    },
-    "stepper.step1_required": {
-      "en": "Stepper Step1 Required",
-      "hi": "Stepper Step1 Required"
-    },
-    "stepper.return_to_step1": {
-      "en": "Stepper Return To Step1",
-      "hi": "Stepper Return To Step1"
-    },
-    "step1.statutory_baseline": {
-      "en": "Step1 Statutory Baseline",
-      "hi": "वैधानिक आधारभूत रेखा"
-    },
-    "step1.baseline_active": {
-      "en": "Step1 Baseline Active",
-      "hi": "आधारभूत रेखा सक्रिय"
-    },
-    "fields.cut_off_date": {
-      "en": "Cut Off Date",
-      "hi": "तिथि"
-    },
-    "step1.cut_off_pending": {
-      "en": "Step1 Cut Off Pending",
-      "hi": "लंबित"
-    },
-    "step1.cut_off_description": {
-      "en": "Step1 Cut Off Description",
-      "hi": "विवरण"
-    },
-    "pan.checking": {
-      "en": "PAN Checking",
-      "hi": "पैन"
-    },
-    "pan.available": {
-      "en": "PAN Available",
-      "hi": "पैन"
-    },
-    "pan.duplicate": {
-      "en": "PAN Duplicate",
-      "hi": "पैन"
-    },
-    "pan.cross_project_warning": {
-      "en": "PAN Cross Project Warning",
-      "hi": "पैन चेतावनी"
-    },
-    "fields.pan_card_document": {
-      "en": "PAN Card Document",
-      "hi": "पैन दस्तावेज़"
-    },
-    "step1.upload_pan_card": {
-      "en": "Step1 Upload PAN Card",
-      "hi": "अपलोड पैन"
-    },
-    "step1.pan_document_hint": {
-      "en": "Step1 PAN Document Hint",
-      "hi": "पैन दस्तावेज़"
-    },
-    "step1.upload_bpl_cert": {
-      "en": "Step1 Upload BPL Cert",
-      "hi": "अपलोड बीपीएल"
-    },
-    "step1.upload_disability_cert": {
-      "en": "Step1 Upload Disability Cert",
-      "hi": "अपलोड"
-    },
-    "fields.account_type_savings": {
-      "en": "Account Type Savings",
-      "hi": "खाता"
-    },
-    "fields.account_type_current": {
-      "en": "Account Type Current",
-      "hi": "खाता"
-    },
-    "fields.passbook_upload": {
-      "en": "Passbook Upload",
-      "hi": "पासबुक अपलोड"
-    },
-    "step2.cut_off_notice": {
-      "en": "Step2 Cut Off Notice",
-      "hi": "Step2 Cut Off Notice"
-    },
-    "step2.cut_off_major_hint": {
-      "en": "Step2 Cut Off Major Hint",
-      "hi": "Step2 Cut Off Major Hint"
-    },
-    "step2.major_unit": {
-      "en": "Step2 Major Unit",
-      "hi": "इकाई"
-    },
-    "step2.minor_dependent": {
-      "en": "Step2 Minor Dependent",
-      "hi": "Step2 Minor Dependent"
-    },
-    "fields.pan_exempt_child": {
-      "en": "PAN Exempt Child",
-      "hi": "पैन"
-    },
-    "fields.child_exempt": {
-      "en": "Child Exempt",
-      "hi": "Child Exempt"
-    },
-    "fields.registered_plot": {
-      "en": "Registered Plot",
-      "hi": "प्लॉट"
-    },
-    "fields.length_ft": {
-      "en": "Length ft",
-      "hi": "लंबाई"
-    },
-    "fields.width_ft": {
-      "en": "Width ft",
-      "hi": "चौड़ाई"
-    },
-    "fields.latitude": {
-      "en": "Latitude",
-      "hi": "अक्षांश"
-    },
-    "fields.longitude": {
-      "en": "Longitude",
-      "hi": "देशांतर"
-    },
-    "fields.structure_photos": {
-      "en": "Structure Photos",
-      "hi": "संरचना तस्वीरें"
-    },
-    "fields.structure_photos_desc": {
-      "en": "Structure Photos Description",
-      "hi": "संरचना तस्वीरें"
-    },
-    "fields.upload_structure_photos": {
-      "en": "Upload Structure Photos",
-      "hi": "अपलोड संरचना तस्वीरें"
-    },
-    "step4.cut_off_baseline_note": {
-      "en": "Step4 Cut Off Baseline Note",
-      "hi": "आधारभूत रेखा"
-    },
-    "fields.land_elsewhere_details_placeholder": {
-      "en": "Land Elsewhere Details Placeholder",
-      "hi": "भूमि विवरण"
-    },
-    "step4.dependency_hint": {
-      "en": "Step4 Dependency Hint",
-      "hi": "Step4 Dependency Hint"
-    },
-    "messages.submit_success": {
-      "en": "Submit Success",
-      "hi": "सबमिट करें सफल"
     }
   },
   "payroll_builder": {

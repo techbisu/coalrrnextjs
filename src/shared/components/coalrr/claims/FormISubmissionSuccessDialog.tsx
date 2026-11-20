@@ -19,6 +19,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Sparkles,
+  Download,
 } from "lucide-react";
 
 export interface FormISubmissionSuccessDialogProps {
@@ -51,6 +52,12 @@ export function FormISubmissionSuccessDialog({
     } catch {
       toast.info(claim.claim_code);
     }
+  };
+
+  const handleDownloadAcknowledgment = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!claim?.id) return;
+    window.open(`/api/claims/${encodeURIComponent(claim.id)}/acknowledgment`, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -174,6 +181,16 @@ export function FormISubmissionSuccessDialog({
 
           {/* Action Buttons */}
           <div className="space-y-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleDownloadAcknowledgment}
+              className="w-full h-9 text-xs font-semibold border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 gap-2 cursor-pointer shadow-xs"
+            >
+              <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span>{t("success_dialog.btn_download_ack", "Download Acknowledgment Receipt (PDF)")}</span>
+            </Button>
+
             <Button
               type="button"
               onClick={() => onProceedToUpload(claim)}

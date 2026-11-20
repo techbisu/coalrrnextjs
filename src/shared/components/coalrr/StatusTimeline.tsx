@@ -17,6 +17,12 @@ export interface TimelineNode {
   isBranch?: boolean
 }
 
+/**
+ * @deprecated Use `UnifiedWorkflowTimeline` (@/shared/components/coalrr/UnifiedWorkflowTimeline)
+ * instead. UnifiedWorkflowTimeline connects directly to the single-writer workflow spine
+ * (`useWorkflowSnapshot`) and renders live state transitions, actor badges, attachments,
+ * and review history.
+ */
 export interface StatusTimelineProps {
   nodes: TimelineNode[]
   className?: string

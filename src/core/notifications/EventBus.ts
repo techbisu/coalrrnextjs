@@ -41,10 +41,18 @@ export class EventBus {
 
     // 1. Write atomically via IOutboxRepository
     // Include tenant_context as a separate field (not in payload)
+    const { event_name, module, entity_id, user_id, data, ...rest } = payload as any
+    const mergedPayload = {
+      ...(data || {}),
+      ...rest,
+      ...(entity_id !== undefined ? { entity_id } : {}),
+      ...(user_id !== undefined ? { user_id } : {}),
+    }
+
     const outboxEvent: any = {
-      event_name: payload.event_name,
-      module: payload.module,
-      payload: { ...payload.data, entity_id: payload.entity_id, user_id: payload.user_id },
+      event_name,
+      module,
+      payload: mergedPayload,
       status: NOTIFICATION_STATUSES.PENDING,
     }
     if (tenantContext) {

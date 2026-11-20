@@ -22,6 +22,12 @@ vi.mock('@/lib/db', () => ({
     form_i_claim: {
       findMany: vi.fn(),
     },
+    plot_schedule: {
+      findMany: vi.fn(),
+    },
+    mouza: {
+      findMany: vi.fn(),
+    },
   },
 }))
 
@@ -164,7 +170,21 @@ describe('Citizen Employment Apply Route (GET & POST)', () => {
         status: 'THRESHOLD_MET',
         pooled_acreage: '2.5000',
         apply_button_unlocked: true,
-        nominee_pool_contribution: [],
+        nominee_pool_contribution: [
+          {
+            id: 'contrib-1',
+            plot_id: 'P101',
+            share_acres: '1.5000',
+            status: 'ACTIVE',
+            share_register: {
+              plot_no: '101',
+              khatian_no: 'K202',
+              mouza: 'Salpur',
+              jl_no: '12',
+              landowner_name: 'John Doe',
+            },
+          },
+        ],
         application: [],
         land_owner: { full_name: 'John Doe', caste_category: 'General' },
         project: { projCd: 'PRJ001', projNm: 'Project One' },
@@ -172,6 +192,8 @@ describe('Citizen Employment Apply Route (GET & POST)', () => {
 
       vi.mocked(db.paf_family_member.findFirst).mockResolvedValue(null)
       vi.mocked(db.form_i_claim.findMany).mockResolvedValue([])
+      vi.mocked(db.plot_schedule.findMany).mockResolvedValue([])
+      vi.mocked(db.mouza.findMany).mockResolvedValue([])
 
       const req = new NextRequest('http://localhost/api/citizen/employment/apply?pool_id=a0000000-0000-4000-8000-000000000001')
       const res = await GET(req)
@@ -181,6 +203,13 @@ describe('Citizen Employment Apply Route (GET & POST)', () => {
       expect(data.prefill_data.form_v.nominee_name).toBe('John Doe')
       expect(data.prefill_data.form_v.nominee_pan).toBe(pan)
       expect(data.is_paf).toBe(false)
+      expect(data.prefill_data.contributing_plots).toBeDefined()
+      expect(data.prefill_data.contributing_plots).toHaveLength(1)
+      expect(data.prefill_data.contributing_plots[0].plot_no).toBe('P101')
+      expect(data.prefill_data.contributing_plots[0].share_acres).toBe(1.5)
+      expect(data.prefill_data.contributing_plots[0].mouza).toBe('Salpur')
+      expect(data.prefill_data.contributing_plots[0].landowner_name).toBe('John Doe')
+      expect(data.contributing_plots).toBeDefined()
     })
   })
 

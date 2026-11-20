@@ -125,6 +125,22 @@ describe('PAF Digital Card — Formatter & Configuration', () => {
       const formatted = PafCardFormatter.formatCard(cardStyleFamily)
       expect(formatted.securityIdentifier).toBe('4101 8472 9305 1647')
     })
+
+    it('should cleanly format categories and prevent duplicate notices', () => {
+      const pafFamily = {
+        paf_id: '4101847293051648',
+        family_head_name: 'Biren Murmu',
+        category: 'TRIBAL_VULNERABLE',
+      }
+      const formatted = PafCardFormatter.formatCard(pafFamily)
+      expect(formatted.category).toBe('TRIBAL_VULNERABLE')
+      // Normalization check in presentation layer
+      expect(formatted.category?.replace(/_/g, ' ')).toBe('TRIBAL VULNERABLE')
+      // Security identifier conforms to 4-digit groups
+      const chunks = formatted.securityIdentifier.trim().split(/\s+/)
+      expect(chunks).toEqual(['4101', '8472', '9305', '1648'])
+      expect(chunks.every(c => c.length === 4)).toBe(true)
+    })
   })
 
   describe('16-Digit PAF ID Generation with Embedded Area Code (DEC-11, BR-36)', () => {

@@ -38,6 +38,12 @@ export class AddPafAssetUseCase implements IUseCase<AddPafAssetRequest, PafAsset
     const currentCount = family.assets.length
     const assetId = AssetId.fromParts(request.paf_id, currentCount + 1).toString()
 
+    const photoFileId = (data as any).photo_file_id || (data as any).dimensions?.photo_file_id || null
+    const dimensions = {
+      ...((data as any).dimensions ?? {}),
+      ...(photoFileId ? { photo_file_id: photoFileId } : {}),
+    }
+
     const result = await this.repo.addAsset({
       asset_id: assetId,
       paf_id: request.paf_id,
@@ -50,7 +56,7 @@ export class AddPafAssetUseCase implements IUseCase<AddPafAssetRequest, PafAsset
       geometry: (data as any).geometry ?? null,
       quantity: data.quantity,
       unit: data.unit,
-      dimensions: (data as any).dimensions ?? null,
+      dimensions: Object.keys(dimensions).length > 0 ? dimensions : null,
       freeze_status: 'PENDING',
       entry_by: request.actor_user_id,
       entry_ts: nowEpoch(),
