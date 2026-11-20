@@ -241,7 +241,36 @@ To streamline administrative workflow between land acquisition cells and collier
 
 ---
 
-### Step 3.5: Mandatory Female Nominee Counselling (BR-11 / Form-XXIII)
+### Step 3.5: Area Verification & Government Patta Land Processing (`has_patta_land`)
+
+During the **`AREA_VERIFICATION`** stage, the Area Land Cell scrutinizes the title origin of all plots contributed toward the candidate's pool quota.
+
+#### 3.5.1 Raiyati Land vs Government Patta Land
+- **Standard Raiyati (Tenancy) Land**: Freehold land belonging to private citizens. The title is directly surrendered by the raiyat in exchange for employment nomination.
+- **Government Patta Land**: State Government vested or gair-majurwa land leased or assigned to landless cultivators on long-term "Patta". When ECL acquires such land:
+  1. The State Revenue Authority must annul/cancel the patta and resume the land to ECL.
+  2. The patta-holder must execute a formal surrender affidavit before a First-Class Magistrate and enter into a bipartite agreement with ECL under Section 14(1) of the CBA Act 1957.
+  3. Formal Forest Clearance (FC Stage I & II) and Environmental Clearance (EC) must be verified.
+
+#### 3.5.2 How the System Detects `has_patta_land` (4-Tier Audit)
+The platform evaluates `has_patta_land` automatically across 4 layers:
+1. **Nominee Pool Contributed Shares**: Evaluates `claims.share_register` for all active contributions. If `owner_type === 'PATTA_HOLDER'` or contains `'PATTA'`, the contribution originates from patta land.
+2. **Plot Schedule Classification**: Inspects `acquisition.plot_schedule_land_type` joining `master.landtype`. If the land type category resolves to `'PATTA'` via `buildLandCategoryMap()`, `has_patta_land` resolves to `true`.
+3. **Project Master Scope**: Checks `master.project.approved_patta_area`. If $> 0$, the project contains sanctioned Patta land.
+4. **Entity Flag Overrides**: Land Cell officers can explicitly set or override `flag_code = 'has_patta_land'` in `public.entity_flag`.
+
+#### 3.5.3 Conditional Statutory Documents Triggered
+When `has_patta_land === true`, the statutory checklist dynamically activates three mandatory instruments:
+- **FORM-XVIII (Certificate for Government Patta Land Employment)**: Prepared by the Land Clerk and countersigned by the Colliery Manager, ALDO, and Area GM, certifying that statutory FC/EC clearances are in order and the patta has been annulled by State authorities.
+- **FORM-XIX (Affidavit by Patta-Holder)**: Sworn by the patta-holder before a **First-Class Executive Magistrate**, affirming physical possession handover to ECL, absence of boundary or title disputes, and voluntary acceptance of employment nomination in lieu of land.
+- **FORM-XX (Agreement with Patta-Holder)**: Formal bipartite agreement executed between the patta-holder and the Area General Manager under Section 14(1) of the CBA Act 1957.
+
+> [!NOTE]
+> If `has_patta_land === false` (purely raiyati land), the checklist engine automatically bypasses Forms XVIII, XIX, and XX, allowing standard raiyati applications to proceed directly without artificial blockers.
+
+---
+
+### Step 3.6: Mandatory Female Nominee Counselling (BR-11 / Form-XXIII)
 
 If the nominated candidate is female (`gender = 'F'`), the platform enforces statutory gender protections:
 
@@ -266,21 +295,41 @@ If the nominated candidate is female (`gender = 'F'`), the platform enforces sta
 
 ---
 
-### Step 3.6: 21-Day Publication Notice Window (BR-08)
+### Step 3.7: 21-Day Publication Notice Window & Active Workflow Freeze Trigger
 
-To ensure community transparency and prevent fraudulent nominations:
+To ensure community transparency, identify undisclosed co-sharers, and prevent fraudulent nominations:
 
-1. In the Application Detail view, click **Publish in Provisional Employment Roll**.
-2. The candidate's name, parentage, mouza, contributing plots, and nomination grounds are published on the official noticeboard.
-3. The platform initiates the statutory **21-Day Workflow Freeze**:
-   - Any objection received from co-heirs or villagers is investigated by the Land Officer.
-   - If zero objections are received when the 21 days expire, the background job `employmentPublicationSweep.job.ts` lifts the freeze, transitioning status to `VETTING_COMPLETED`.
+1. When the application passes Area Verification and enters `HQ_SCREENING`, the General Manager (L&RE) or authorized HQ Officer navigates to the application console and clicks **Publish in Official 21-Day Provisional Roll**.
+2. **Automated Workflow Freeze Trigger**:
+   - The platform dispatches `PublishEmploymentApplicationUseCase.ts`.
+   - The application advances from `HQ_SCREENING` to **`WEBSITE_PUBLICATION`**.
+   - A formal freeze record is inserted into `disbursement.workflow_freeze`:
+     ```json
+     {
+       "freeze_type": "WEBSITE_PUBLICATION",
+       "entity_type": "EMPLOYMENT_APP",
+       "entity_id": "<application_id>",
+       "status": "ACTIVE",
+       "start_ts": "<current_epoch>",
+       "end_ts": "<current_epoch + (21 * 86400)>",
+       "reason": "21-Day Statutory Website Publication Notice"
+     }
+     ```
+   - The provisional candidate roll is published on the official company portal and physical noticeboards.
+3. **Objection Handling & Automated Sweep**:
+   - During the 21-day window, any public objection is investigated by the Land Cell.
+   - The platform runs an automated background cron sweep job (`employmentPublicationSweep.job.ts`).
+   - Once the statutory 21 calendar days elapse ($now \ge end\_ts$) and zero unresolved objections exist:
+     - The workflow freeze status transitions from `ACTIVE` to `CLEARED`.
+     - `application.publication_data.publication_cleared` is set to `true`.
+     - Gate ④ unlocks automatically, permitting the application to advance to final appointment.
 
 ---
 
-### Step 3.7: Screening Committee Review & Medical Examination
+### Step 3.8: Screening Committee Review & Statutory Milestone Recording
 
-1. The **Colliery Screening Committee** convenes:
+#### 3.8.1 The Colliery Screening Committee
+1. The **3-Member Colliery Screening Committee** convenes:
    - Member 1: Sub-Area Manager.
    - Member 2: Area Personnel Manager (APM).
    - Member 3: Area Medical Officer.
@@ -291,9 +340,22 @@ To ensure community transparency and prevent fraudulent nominations:
 3. Each committee member clicks **Endorse Screening Finding**.
 4. Application status updates to `SCREENING_APPROVED`.
 
+#### 3.8.2 Offline Corporate Sanctions Recorded as Statutory Milestones
+Because apex corporate authorities (Director Personnel, CMD, Corporate Board) do not operate interactive software accounts, their statutory approvals are recorded into the dossier via the **Milestones** tab (`manual_milestone` records):
+
+| Milestone Code | Official Milestone Description | Offline Statutory Authority | Required Proof & Attachment |
+|:---|:---|:---|:---|
+| **`BOARD_RESOLUTION`** | Corporate Board Sanction Order | ECL Corporate Board | Scanned copy of Board Resolution Extract (PDF) |
+| **`CMD_SANCTION`** | CMD Executive Sanction Order | Chairman-cum-Managing Director | CMD Approval Note Sheet & Sanction Order Number |
+| **`DIRECTOR_PERSONNEL_SANCTION`** | Administrative Sanction for Employment | Director (Personnel) | Director (P) Sanction Order Letter Ref. No. |
+| **`SCREENING_COMMITTEE_CLEARANCE`** | HQ 3-Member Screening Committee Clearance | HQ Screening Committee | Minutes of Screening Committee Meeting |
+| **`GAZETTE_PUBLICATION`** | 21-Day Statutory Notice Gazette Publication | Central / State Govt Gazette | Gazette Notification Copy / URL Ref |
+| **`MEDICAL_FITNESS_CERTIFICATE`** | Colliery Medical Board Fitness (Form-XXII) | Colliery Medical Board | Form-O Medical Fitness Examination Certificate |
+| **`POLICE_VERIFICATION_CLEARANCE`** | District Police Verification & Character Clearance | District Superintendent of Police | Police Verification Report & Dispatch Ref. |
+
 ---
 
-### Step 3.8: Atomic Job Serial Allocation & Appointment Order (BR-07)
+### Step 3.9: Atomic Job Serial Allocation & Appointment Order (BR-07)
 
 When the Area General Manager executes the final appointment:
 

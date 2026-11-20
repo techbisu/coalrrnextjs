@@ -35,11 +35,66 @@ All 8 statutory gates are evaluated in real-time prior to and within the atomic 
 | **①** | **Pool Threshold Met** | Nominee pool must have achieved threshold status (`status = 'THRESHOLD_MET'`) with accumulated acreage $\ge 2.0000$ acres. | `employment.nominee_pool` (`status`, `pooled_acreage`) |
 | **②** | **All Contributions Active** | Zero contributions in `REVOKED` or `CONSUMED` state. Every contributing plot share must remain valid and unencumbered. | `employment.nominee_pool_contribution` (`status = 'ACTIVE'`) |
 | **③** | **Canonical Application State** | Application must be at the final pre-appointment stage: `state = 'WEBSITE_PUBLICATION'`. Direct skips from earlier stages are rejected. | `employment.application` (`state`) |
-| **④** | **21-Day Notice Window Cleared** | The statutory public notice window must have expired without unresolved disputes. There must be no active `EMPLOYMENT_FROZEN` freeze. | `disbursement.workflow_freeze` (`freeze_type = 'EMPLOYMENT_FROZEN'`, `status != 'ACTIVE'`) |
+| **④** | **21-Day Notice Window Cleared** | The statutory 21-day public notice window must have expired without unresolved disputes. There must be no active `WEBSITE_PUBLICATION` or `EMPLOYMENT_FROZEN` freeze in `disbursement.workflow_freeze`. | `disbursement.workflow_freeze` (`status != 'ACTIVE'`), `application.publication_data` |
 | **⑤** | **Female Nominee Counselling** | If nominee is female (`nominee_gender = 'F'`), Form-XXIII pre-employment counselling must be executed and recorded (`female_counselling_data IS NOT NULL`). N/A for male/transgender. | `employment.application` (`nominee_gender`, `female_counselling_data`) |
 | **⑥** | **Cross-Project PAN Uniqueness** | The nominee's SHA-256 hashed PAN (`payee_pan_hash`) must have **0** prior `JOB_CONSUMED` records across all projects for all time. | `disbursement.entitlement_ledger` (`delta_type = 'JOB_CONSUMED'`) |
 | **⑦** | **Sanctioned Quota Available** | Project must have unconsumed employment quota: `total_emp_sanctioned - COUNT(JOB_CONSUMED) >= 1`. | `master.project` + `disbursement.entitlement_ledger` |
-| **⑧** | **Patta Land Possession** | For any contributing shares classified as patta land, physical possession must be formally taken (`poss_status = 'TAKEN'`). | `acquisition.plot_schedule` (`poss_status`) |
+| **⑧** | **Patta Land Possession** | For any contributing shares classified as patta land (`has_patta_land = true`), physical possession must be formally taken (`poss_status = 'TAKEN'`). | `acquisition.plot_schedule` (`poss_status`), `claims.share_register` |
+
+---
+
+## 2.1 The 28 Statutory Nomination SOP Forms & Checklist Cross-Walk
+
+To align with Eastern Coalfields Limited (ECL) SOP and statutory mandates, the platform integrates 28 nomination-to-employment instruments governed by declarative AST rules in `prisma/seed/statutory_compliance_checklist.seed.ts` and document resolvers in `src/modules/document-engine/application/resolvers/`:
+
+1. **`FORM-A`**: Application for Employment against Land / Joint Nomination (`FORM_V_SUBMITTED`).
+2. **`FORM-V`**: Bio-Data Proforma (20 fields, candidate + gazetted officer attestation) (`FORM_V_SUBMITTED`).
+3. **`FORM-VI`**: Self-Declaration & Contributing Plots Schedule (2 permanent ECL employee witnesses) (`FORM_V_SUBMITTED`).
+4. **`Standard Attestation Form`**: Antecedent and personal background verification (`UNIT_VERIFICATION`).
+5. **`Magistrate Affidavits`**: Landowner & Nominee First-Class Executive Magistrate affidavits (`UNIT_VERIFICATION`).
+6. **`Nominee Indemnity Bond`**: Indemnity undertaking against double nomination or title challenges (`UNIT_VERIFICATION`).
+7. **`FORM-B`**: Certificate of Possession of Land by Unit (`UNIT_VERIFICATION`).
+8. **`FORM-C`**: Certificate of Relationship Verification (`UNIT_VERIFICATION`).
+9. **`FORM-VII`**: Reconciliation Certificate (Anti-Duplication of Land/Shares) (`UNIT_VERIFICATION`).
+10. **`FORM-VIII`**: Land Utilisation Certificate (`UNIT_VERIFICATION`).
+11. **`FORM-IX`**: Area Exhaustion Tracking Sheet (Circular 984) (`AREA_VERIFICATION`).
+12. **`FORM-X`**: Employment Quota Tracking Sheet (Circular 983) (`AREA_VERIFICATION`).
+13. **`FORM-XI`**: Composite Summary Sheet (`AREA_VERIFICATION`).
+14. **`FORM-XII`**: Quantum-Wise Land Offered Sheet (`AREA_VERIFICATION`).
+15. **`FORM-XVI`**: Five-Point Certificate (`AREA_VERIFICATION`).
+16. **`FORM-XIII`**: 18-Point Proforma Recommendation of Area Land Cell (`AREA_VERIFICATION`).
+17. **`FORM-XV`**: Field Verification Report by Area Officials (`AREA_VERIFICATION`).
+18. **`FORM-XVA`**: On-the-Spot Declaration by Landowner during Field Visit (`AREA_VERIFICATION`).
+19. **`FORM-XXI`**: Certificate for Verification of Original Documents (`AREA_VERIFICATION`).
+20. **`FORM-XVII`**: Certificate for Compliance of Conditions (`AREA_VERIFICATION`).
+21. **`FORM-XVIII`**: Certificate for Government Patta Land Employment (Conditional: `has_patta_land = true`) (`AREA_VERIFICATION`).
+22. **`FORM-XIX`**: Affidavit by Patta-Holder before 1st Class Magistrate (Conditional: `has_patta_land = true`) (`AREA_VERIFICATION`).
+23. **`FORM-XX`**: Agreement with Patta-Holder under CBA Act Section 14(1) (Conditional: `has_patta_land = true`) (`AREA_VERIFICATION`).
+24. **`FORM-XXII`**: Area Land Cell Clearance & Baseline Deviation Report (`AREA_VERIFICATION`).
+25. **`FORM-XXIII`**: Report of Counseling for Female Nominee (Conditional: `nominee_gender = 'F'`) (`HQ_SCREENING`).
+26. **`FORM-XXIV`**: Agreement under Section 14(1) of CBA Act (`HQ_SCREENING`).
+27. **`FORM-XIV`**: Synopsis / Gist of Employment Proposed Against Land (`HQ_SCREENING`).
+28. **`Appointment Letter`**: Formal Appointment & Colliery Posting Order with `JOB/<proj_cd>/<seq>` (`APPOINTED`).
+
+### 2.2 Patta Land Resolution Architecture (`has_patta_land`)
+Patta land is determined in `EmploymentChecklistResolver.ts` via a 4-tier check:
+1. `claims.share_register.owner_type` = `'PATTA_HOLDER'` or includes `'PATTA'`.
+2. `acquisition.plot_schedule_land_type` linking `master.landtype` where category is `'PATTA'`.
+3. `master.project.approved_patta_area > 0`.
+4. Explicit entity flag overrides in `public.entity_flag('has_patta_land')`.
+When active, `has_patta_land: true` activates Forms XVIII, XIX, and XX. When false, these rules are bypassed.
+
+---
+
+## 2.3 Mandatory Scope Boundary & Milestone Recording
+Operational user logins are strictly **`UNIT`**, **`AREA`**, and **`HQ (LRE)`**. All apex corporate authorities (Director Personnel, CMD, Corporate Board, Ministry of Coal) are **OFFLINE**. Their physical approvals are recorded into `master.manual_milestone`:
+- `BOARD_RESOLUTION`: Corporate Board Sanction Order
+- `CMD_SANCTION`: CMD Executive Sanction Order
+- `DIRECTOR_PERSONNEL_SANCTION`: Director (Personnel) Administrative Sanction for Employment
+- `SCREENING_COMMITTEE_CLEARANCE`: HQ 3-Member Screening Committee Clearance
+- `GAZETTE_PUBLICATION`: 21-Day Statutory Notice Gazette Publication
+- `MEDICAL_FITNESS_CERTIFICATE`: Colliery Medical Board Fitness (Form-XXII)
+- `POLICE_VERIFICATION_CLEARANCE`: District Police Verification & Character Clearance
 
 ---
 

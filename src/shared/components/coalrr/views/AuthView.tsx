@@ -364,7 +364,7 @@ export function AuthView() {
           </Button>
         </div>
 
-        <div className="rounded-2xl border border-border/60 bg-card/95 backdrop-blur-md p-6 sm:p-8 shadow-2xl overflow-hidden min-h-[520px] flex flex-col justify-between">
+        <div className="rounded-2xl border border-border/60 bg-card/95 backdrop-blur-md p-6 sm:p-8 shadow-2xl overflow-hidden transition-all duration-200">
           <AnimatePresence mode="wait">
             {authStep === 'credentials' && (
               <motion.div
@@ -927,42 +927,67 @@ export function AuthView() {
             {authStep === 'otp' && (
               <motion.div
                 key="otp"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                transition={{ duration: 0.3 }}
-                className="space-y-4"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-5"
               >
-                <div className="text-center space-y-1">
-                  <h3 className="text-lg font-medium text-foreground">Verification Required</h3>
-                  <p className="text-xs text-muted-foreground">Please enter the 6-digit OTP sent to your contact.</p>
+                <div className="text-center space-y-2">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <ShieldCheck className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold tracking-tight text-foreground">Verification Required</h3>
+                    <p className="text-xs text-muted-foreground mt-1">Please enter the 6-digit OTP sent to your contact.</p>
+                  </div>
                   {expiresIn > 0 ? (
-                    <p className="text-[11px] text-primary font-medium">Code expires in {Math.floor(expiresIn / 60)}:{(expiresIn % 60).toString().padStart(2, '0')}</p>
+                    <span className="inline-flex items-center text-[11px] text-primary bg-primary/10 px-2.5 py-0.5 rounded-full font-mono font-medium">
+                      Code expires in {Math.floor(expiresIn / 60)}:{(expiresIn % 60).toString().padStart(2, '0')}
+                    </span>
                   ) : (
-                    <p className="text-[11px] text-destructive font-medium">Code expired. Please request a new one.</p>
+                    <span className="inline-flex items-center text-[11px] text-destructive bg-destructive/10 px-2.5 py-0.5 rounded-full font-mono font-medium">
+                      Code expired. Please request a new one.
+                    </span>
                   )}
                 </div>
-                <div className="flex justify-center py-2">
+
+                <div className="flex justify-center py-1">
                   <InputOTP maxLength={6} value={otpValue} onChange={setOtpValue} autoFocus>
                     <InputOTPGroup>
-                      <InputOTPSlot index={0} className="w-10 h-12 text-lg font-medium bg-muted/20 border-border" />
-                      <InputOTPSlot index={1} className="w-10 h-12 text-lg font-medium bg-muted/20 border-border" />
-                      <InputOTPSlot index={2} className="w-10 h-12 text-lg font-medium bg-muted/20 border-border" />
-                      <InputOTPSlot index={3} className="w-10 h-12 text-lg font-medium bg-muted/20 border-border" />
-                      <InputOTPSlot index={4} className="w-10 h-12 text-lg font-medium bg-muted/20 border-border" />
-                      <InputOTPSlot index={5} className="w-10 h-12 text-lg font-medium bg-muted/20 border-border" />
+                      <InputOTPSlot index={0} className="w-10 h-12 text-lg font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={1} className="w-10 h-12 text-lg font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={2} className="w-10 h-12 text-lg font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={3} className="w-10 h-12 text-lg font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={4} className="w-10 h-12 text-lg font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={5} className="w-10 h-12 text-lg font-bold bg-muted/30 border-border focus:border-primary" />
                     </InputOTPGroup>
                   </InputOTP>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <Button onClick={submitOTP} disabled={loading || otpValue.length !== 6 || expiresIn === 0} className="w-full bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition-all">
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} Verify &amp; Sign In
+
+                <div className="flex flex-col gap-2 pt-1">
+                  <Button
+                    onClick={submitOTP}
+                    disabled={loading || otpValue.length !== 6 || expiresIn === 0}
+                    className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md transition-all"
+                  >
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
+                    Verify &amp; Sign In
                   </Button>
-                  <Button variant="ghost" onClick={handleResendOTP} disabled={resending || resendCooldown > 0 || expiresIn === 0} className="w-full text-xs text-muted-foreground hover:text-foreground">
+                  <Button
+                    variant="ghost"
+                    onClick={handleResendOTP}
+                    disabled={resending || resendCooldown > 0 || expiresIn === 0}
+                    className="w-full text-xs text-muted-foreground hover:text-foreground h-9"
+                  >
                     {resending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
                     {resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend OTP'}
                   </Button>
-                  <Button variant="link" onClick={() => { setAuthStep('credentials'); setOtpValue('') }} className="w-full text-xs text-muted-foreground">
+                  <Button
+                    variant="link"
+                    onClick={() => { setAuthStep('credentials'); setOtpValue('') }}
+                    className="w-full text-xs text-muted-foreground hover:text-foreground"
+                  >
                     Back to login
                   </Button>
                 </div>
