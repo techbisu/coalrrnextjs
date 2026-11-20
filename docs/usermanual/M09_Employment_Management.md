@@ -29,16 +29,60 @@ Module 09 enables Area Personnel Managers, General Managers, and Screening Commi
 
 ## 2. Prerequisites & User Permissions
 
+> [!IMPORTANT]
+> **Mandatory User Scope Boundary**:
+> Operational user login accounts in this application are strictly scoped to **`UNIT`**, **`AREA`**, and **`HQ (LRE)`**. At Corporate Headquarters (HQ), **only operating officers of the Land & Revenue / Land & Estate (L&RE) Department and the General Manager (GM L&RE)** log in and operate within the software. All other apex corporate authorities (Director Personnel, Director Technical, Director Finance, CMD, Corporate Board, Ministry of Coal) are strictly **OFFLINE** with zero interactive login accounts. Their formal approvals, sanctions, and resolutions are recorded into the software exclusively as **Statutory Milestones** (`manual_milestone` records with official letter reference numbers, dates, and scanned PDF attachments) by operating HQ/Area officers. Never model CMD, Corporate Board, or Functional Directors as interactive software users or workflow transition blockers.
+
 | Operational Step | Authorized Roles | Required Permission | Menu Navigation Path |
 |:---|:---|:---|:---|
-| View Employment Register | Personnel Manager, AGM, GM Personnel | `employment.view` | Sidebar > **Employment** (`/employment`) |
+| View Employment Register | Personnel Manager, AGM, GM L&RE | `employment.view` | Sidebar > **Employment** (`/employment`) |
 | Create Nominee Application | Citizen, Personnel Clerk, Liaison Officer | `employment.apply` | `/employment-wizard` or `/citizen/portal` |
 | Create / Manage Nominee Pool | Area Land Officer, Personnel Officer | `employment.pool.manage` | Sidebar > **Nomination** > **Nominee Pools** |
 | Statutory Document Center & Upload | Candidate Nominee, Personnel Clerk, Land Officer | `employment.apply`, `employment.pool.manage` | Candidate Dossier > **Document Center** |
 | Verification Console Direct Review | Screening Committee, APM, Area GM | `employment.view`, `employment.screening.approve` | Sidebar > **Nomination** > **Verify Application** (`/employment?id=...`) |
-| Conduct Female Counselling | Area General Manager, GM Personnel | `employment.counsel.female` | Candidate Detail > **Form-XXIII Counselling** |
+| Conduct Female Counselling | Area General Manager, GM L&RE | `employment.counsel.female` | Candidate Detail > **Form-XXIII Counselling** |
+| Form-XVIII / XIX / XX Patta Vetting | Area Land Dealing Officer, Area GM | `employment.verify` | Candidate Detail > **Patta Land Verification** |
+| Publish Provisional Roll (21-Day Notice)| GM L&RE, Admin | `employment.edit`, `tier.hq_office` | Candidate Detail > **Publish Notice** |
+| Record Apex Corporate Milestones | Area Land Officer, HQ L&RE Officer, GM L&RE | `milestone.manage` | Candidate Dossier > **Statutory Milestones** |
 | Screening Committee Approval | Sub-Area Manager, Area Personnel Mgr, AGM | `employment.screening.approve` | Candidate Detail > **Screening Committee** |
-| Issue Appointment Order | Area General Manager, Director (Personnel) | `employment.appoint` | Candidate Detail > **Issue Appointment** |
+| Issue Formal Appointment Order | Area General Manager, GM L&RE | `employment.appoint` | Candidate Detail > **Issue Appointment** |
+
+---
+
+## 2.5 Master Index of 28 Statutory Nomination-to-Employment Forms
+
+The following canonical master schedule reflects the standard operating procedure (SOP) for land loser employment nomination under the Coal India Limited (CIL) R&R Policy 2012, mapping each instrument to its statutory stage, dynamic gating condition, and responsible signatories:
+
+| # | SOP Form Identifier | Official Statutory Title | Workflow Stage | System Trigger & Gating Condition | Mandatory Signatories & Authority |
+|---|:---|:---|:---|:---|:---|
+| **1** | **FORM-A** | Application for Employment against Land / Joint Nomination | `FORM_V_SUBMITTED` | All employment applications | Candidate, All Landowners, 2 Village Witnesses |
+| **2** | **FORM-V** | Application of Nominee (Bio-Data Proforma - 20 Fields) | `FORM_V_SUBMITTED` | All candidate registrations | Candidate, Gazetted Officer (Attestation), Landowner |
+| **3** | **FORM-VI** | Self-Declaration Certificate (Anti-Duplication & Lineage) | `FORM_V_SUBMITTED` | All candidate registrations | Candidate, 2 Permanent ECL Employee Witnesses (UM #) |
+| **4** | **Standard Attestation Form** | Background, Antecedent & Personal History Verification | `UNIT_VERIFICATION` | All applications | Candidate, Colliery Welfare Officer, Unit Land Clerk |
+| **5** | **Magistrate Affidavits** | Landowner & Nominee Affidavits | `UNIT_VERIFICATION` | All applications | Landowner & Nominee (Sworn before 1st Class Magistrate) |
+| **6** | **Nominee Indemnity Bond** | Indemnity Undertaking against Subsequent Claims | `UNIT_VERIFICATION` | All applications | Nominee & Landowners (Sworn on Stamp Paper) |
+| **7** | **FORM-B** | Certificate of Possession of Land by Unit | `UNIT_VERIFICATION` | All applications | Colliery Surveyor, Unit Land Clerk, Colliery Manager |
+| **8** | **FORM-C** | Certificate of Relationship Verification | `UNIT_VERIFICATION` | All applications | Unit Land Clerk, Village Pradhan/Mukhiya, ALDO |
+| **9** | **FORM-VII** | Reconciliation Certificate (Anti-Duplication of Land/Shares) | `UNIT_VERIFICATION` | All applications | Unit Land Clerk, Amin, Area Revenue Inspector |
+| **10** | **FORM-VIII** | Land Utilisation Certificate | `UNIT_VERIFICATION` | All applications | Project Officer / Colliery Agent, Colliery Manager |
+| **11** | **FORM-IX** | Area Exhaustion Tracking Sheet (Circular 984) | `AREA_VERIFICATION` | All applications | Area Land Dealing Officer (ALDO), Area Finance Mgr |
+| **12** | **FORM-X** | Employment Quota Tracking Sheet (Circular 983) | `AREA_VERIFICATION` | All applications | Area Personnel Manager (APM), ALDO |
+| **13** | **FORM-XI** | Composite Summary Sheet | `AREA_VERIFICATION` | All applications | Area Land Dealing Officer, Area Survey Officer |
+| **14** | **FORM-XII** | Quantum-Wise Land Offered Sheet | `AREA_VERIFICATION` | All applications | Area Land Dealing Officer, Area Revenue Inspector |
+| **15** | **FORM-XVI** | Five-Point Certificate | `AREA_VERIFICATION` | All applications | Area Survey Officer, ALDO, Area General Manager |
+| **16** | **FORM-XIII** | 18-Point Proforma Recommendation of Area Land Cell | `AREA_VERIFICATION` | All applications | 4-Member Area Land Cell Committee, Area GM |
+| **17** | **FORM-XV** | Field Verification Report by Area Officials | `AREA_VERIFICATION` | All applications | Area Land Cell Inspection Team, ALDO |
+| **18** | **FORM-XVA** | On-the-Spot Declaration by Landowner during Field Visit | `AREA_VERIFICATION` | All applications | Landowner, Area Field Verification Team |
+| **19** | **FORM-XXI** | Certificate for Verification of Original Documents | `AREA_VERIFICATION` | All applications | Area Land Dealing Officer, Area Personnel Manager |
+| **20** | **FORM-XVII** | Certificate for Compliance of Conditions | `AREA_VERIFICATION` | All applications | Area Land Dealing Officer, Area General Manager |
+| **21** | **FORM-XVIII** | Certificate for Government Patta Land Employment | `AREA_VERIFICATION` | **Conditional**: `has_patta_land = true` | Land Clerk, Colliery Manager, ALDO, Area GM |
+| **22** | **FORM-XIX** | Affidavit by Patta-Holder | `AREA_VERIFICATION` | **Conditional**: `has_patta_land = true` | Patta-Holder (1st Class Executive Magistrate) |
+| **23** | **FORM-XX** | Agreement with Patta-Holder under CBA Act Sec. 14(1) | `AREA_VERIFICATION` | **Conditional**: `has_patta_land = true` | Patta-Holder & Area General Manager (ECL) |
+| **24** | **FORM-XXII** | Area Land Cell Clearance & Baseline Deviation Report | `AREA_VERIFICATION` | All applications | Area Land Cell Committee, Area Finance Manager |
+| **25** | **FORM-XXIII** | Report of Counseling for Female Nominee | `HQ_SCREENING` | **Conditional**: `nominee_gender = 'F'` | Female Nominee, Landowner, ALDO, Area GM |
+| **26** | **FORM-XXIV** | Agreement under Section 14(1) of the CBA Act | `HQ_SCREENING` | All CBA Mode 1 proposals | Landowner/Nominee & General Manager (L&RE) |
+| **27** | **FORM-XIV** | Synopsis / Gist of Employment Proposed Against Land | `HQ_SCREENING` | All applications | HQ Land & Revenue Officer, GM (L&RE) |
+| **28** | **Appointment Order** | Formal Appointment & Colliery Posting Order | `APPOINTED` | All approved applications | Area General Manager, GM (L&RE) |
 
 ---
 

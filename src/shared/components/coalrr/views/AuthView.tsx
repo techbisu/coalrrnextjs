@@ -332,24 +332,7 @@ export function AuthView() {
   }
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col justify-between p-4 sm:p-6 lg:p-8 xl:px-12 bg-background [scrollbar-gutter:stable]">
-      {/* Top Floating Controls: Language Switcher & Theme Switcher (No Navbar, clean layout without overlap) */}
-      <div className="w-full z-20 flex items-center justify-end gap-2 shrink-0">
-        <LanguageSwitcher compact />
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="h-8 w-8 rounded-md bg-card/80 backdrop-blur-xs border-border/60 text-muted-foreground hover:text-foreground shrink-0 shadow-xs"
-          onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-          aria-label="Toggle theme"
-          title="Toggle theme"
-        >
-          <Sun className="h-4 w-4 hidden dark:block" />
-          <Moon className="h-4 w-4 block dark:hidden" />
-        </Button>
-      </div>
-
+    <div className="relative min-h-screen w-full flex items-center justify-center lg:justify-end p-4 sm:p-6 lg:p-12 xl:pr-24 bg-background [scrollbar-gutter:stable]">
       {/* Fixed Viewport-Locked SVG Background (immune to card height changes) */}
       <div className="fixed inset-0 z-0 pointer-events-none select-none hidden lg:block overflow-hidden">
         <Image
@@ -362,9 +345,25 @@ export function AuthView() {
         />
       </div>
 
-      {/* Main Content: Floating Auth Card */}
-      <div className="relative z-10 w-full flex-1 flex items-center justify-center lg:justify-end xl:pr-12 py-4">
-        <div className="w-full max-w-md my-auto">
+      {/* Floating Auth Card Column on the Right Side */}
+      <div className="relative z-10 w-full max-w-md my-auto flex flex-col gap-2.5">
+        {/* Top Controls: Language Switcher & Theme Switcher (Vertically aligned with login card right side spacing) */}
+        <div className="flex items-center justify-end gap-2">
+          <LanguageSwitcher compact />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="h-8 w-8 rounded-md bg-card/80 backdrop-blur-xs border-border/60 text-muted-foreground hover:text-foreground shrink-0 shadow-xs"
+            onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+            aria-label="Toggle theme"
+            title="Toggle theme"
+          >
+            <Sun className="h-4 w-4 hidden dark:block" />
+            <Moon className="h-4 w-4 block dark:hidden" />
+          </Button>
+        </div>
+
         <div className="rounded-2xl border border-border/60 bg-card/95 backdrop-blur-md p-6 sm:p-8 shadow-2xl overflow-hidden min-h-[520px] flex flex-col justify-between">
           <AnimatePresence mode="wait">
             {authStep === 'credentials' && (
@@ -974,7 +973,6 @@ export function AuthView() {
         <p className="mt-4 text-center text-[11px] text-muted-foreground">Two portals per spec §1: <strong>ECL Internal</strong> (Unit/Area/HQ officers) &amp; <strong>Public Citizen</strong> (landowners/nominees).</p>
       </div>
     </div>
-  </div>
   )
 }
 
