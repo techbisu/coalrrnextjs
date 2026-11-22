@@ -28,12 +28,18 @@ export default async function CitizenLayout({
       isPublicManualRoute = true
     }
   } catch {
-    // In environments where headers() is not available (e.g. some isolated unit tests)
+    // In environments where headers() is not available (e.g. unit tests)
   }
 
   // Allow public visitors to view the citizen manual even without logging in
   if (!citizen && !isPublicManualRoute) {
     redirect('/')
+  }
+
+  // If on the citizen manual route, return children directly without CitizenHeader and CitizenFooter
+  // to prevent duplicate headers (the DocsLayoutClient provides its own full app-shell layout).
+  if (isPublicManualRoute) {
+    return <>{children}</>
   }
 
   return (

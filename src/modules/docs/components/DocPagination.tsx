@@ -8,16 +8,18 @@ import type { DocItem } from '@/lib/docs/docReader';
 interface DocPaginationProps {
   prevDoc: DocItem | null;
   nextDoc: DocItem | null;
+  basePath?: string;
 }
 
-export function DocPagination({ prevDoc, nextDoc }: DocPaginationProps) {
+export function DocPagination({ prevDoc, nextDoc, basePath = '/docs' }: DocPaginationProps) {
   if (!prevDoc && !nextDoc) return null;
+  const prefix = basePath.endsWith('/') ? basePath : `${basePath}/`;
 
   return (
     <div className="mt-12 pt-6 border-t border-border dark:border-border grid grid-cols-1 sm:grid-cols-2 gap-4">
       {prevDoc ? (
         <Link
-          href={`/docs/${prevDoc.slugPath}`}
+          href={`${prefix}${prevDoc.slugPath}`}
           className="flex flex-col p-4 rounded-xl border border-border dark:border-border hover:border-brand/50 bg-muted/50 dark:bg-muted/40 hover:bg-muted dark:hover:bg-muted transition-all group"
         >
           <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1 uppercase tracking-wider mb-1">
@@ -37,7 +39,7 @@ export function DocPagination({ prevDoc, nextDoc }: DocPaginationProps) {
 
       {nextDoc ? (
         <Link
-          href={`/docs/${nextDoc.slugPath}`}
+          href={`${prefix}${nextDoc.slugPath}`}
           className="flex flex-col items-end text-right p-4 rounded-xl border border-border dark:border-border hover:border-brand/50 bg-muted/50 dark:bg-muted/40 hover:bg-muted dark:hover:bg-muted transition-all group"
         >
           <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1 uppercase tracking-wider mb-1">

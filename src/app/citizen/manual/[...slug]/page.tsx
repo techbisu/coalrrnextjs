@@ -7,7 +7,7 @@ import {
 } from '@/lib/docs/citizenManualReader';
 import { DocMarkdownViewer } from '@/modules/docs/components/DocMarkdownViewer';
 import { DocToc } from '@/modules/docs/components/DocToc';
-import { CitizenDocPagination } from '@/modules/citizen/manuals/components/CitizenDocPagination';
+import { DocPagination } from '@/modules/docs/components/DocPagination';
 import { Badge } from '@/shared/components/ui/badge';
 import { Clock, FileText, Printer, Scale, Landmark } from 'lucide-react';
 import Link from 'next/link';
@@ -90,7 +90,7 @@ export default async function CitizenManualSlugPage({ params }: CitizenDocPagePr
         </article>
 
         {/* Pagination to next and previous guide */}
-        <CitizenDocPagination prevDoc={prevDoc} nextDoc={nextDoc} />
+        <DocPagination prevDoc={prevDoc} nextDoc={nextDoc} basePath="/citizen/manual" />
       </div>
 
       {/* Right Column Sticky Table of Contents */}

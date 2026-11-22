@@ -13,6 +13,7 @@ import {
 import { proxy as middleware } from '@/proxy'
 import { authConfig } from '@/core/config/auth.config'
 import CitizenLayout from '@/app/citizen/layout'
+import CitizenManualLayout from '@/app/citizen/manual/layout'
 import CitizenManualHubPage from '@/app/citizen/manual/page'
 import CitizenManualSlugPage, {
   generateMetadata,
@@ -272,6 +273,17 @@ describe('Citizen Portal Application-Wise User Manual (Markdown & UI/UX)', () =>
     it('CitizenManualHubPage renders all available guides successfully', async () => {
       const hubPage = await CitizenManualHubPage()
       expect(hubPage).toBeDefined()
+    })
+
+    it('CitizenManualLayout renders canonical DocsLayoutClient with citizen config', async () => {
+      const layout = await CitizenManualLayout({
+        children: 'Manual Page Content',
+      })
+      expect(layout).toBeDefined()
+      expect(layout.props.basePath).toBe('/citizen/manual')
+      expect(layout.props.brandTitle).toBe('Citizen User Manual')
+      expect(layout.props.homeHref).toBe('/citizen')
+      expect(layout.props.allDocs.length).toBeGreaterThanOrEqual(6)
     })
 
     it('CitizenManualSlugPage renders valid document and generates correct metadata', async () => {

@@ -10,9 +10,23 @@ interface DocsLayoutClientProps {
   tree: { files: DocItem[]; subfolders: DocFolder[] };
   allDocs: DocItem[];
   children: React.ReactNode;
+  basePath?: string;
+  brandTitle?: string;
+  homeHref?: string;
+  homeLabel?: string;
+  brandFooterText?: string;
 }
 
-export function DocsLayoutClient({ tree, allDocs, children }: DocsLayoutClientProps) {
+export function DocsLayoutClient({
+  tree,
+  allDocs,
+  children,
+  basePath = '/docs',
+  brandTitle = 'COALRR Docs',
+  homeHref,
+  homeLabel,
+  brandFooterText = 'COALRR Framework',
+}: DocsLayoutClientProps) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
 
@@ -33,6 +47,10 @@ export function DocsLayoutClient({ tree, allDocs, children }: DocsLayoutClientPr
         allDocsCount={allDocs.length}
         onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
         onOpenSearch={() => setIsSearchOpen(true)}
+        basePath={basePath}
+        brandTitle={brandTitle}
+        homeHref={homeHref}
+        homeLabel={homeLabel}
       />
 
       {/* Height-constrained row: the page itself never scrolls — the sidebar,
@@ -40,7 +58,12 @@ export function DocsLayoutClient({ tree, allDocs, children }: DocsLayoutClientPr
       <div className="flex-1 flex min-h-0">
         {/* Desktop Sidebar (Left Panel) */}
         <div className="hidden lg:flex w-72 shrink-0 flex-col border-r border-border bg-card">
-          <DocSidebar tree={tree} allDocsCount={allDocs.length} />
+          <DocSidebar
+            tree={tree}
+            allDocsCount={allDocs.length}
+            basePath={basePath}
+            brandFooterText={brandFooterText}
+          />
         </div>
 
         {/* Mobile Sidebar Overlay Drawer */}
@@ -55,6 +78,8 @@ export function DocsLayoutClient({ tree, allDocs, children }: DocsLayoutClientPr
                 tree={tree}
                 allDocsCount={allDocs.length}
                 onSelectDoc={() => setIsMobileSidebarOpen(false)}
+                basePath={basePath}
+                brandFooterText={brandFooterText}
               />
             </div>
           </div>
@@ -70,6 +95,7 @@ export function DocsLayoutClient({ tree, allDocs, children }: DocsLayoutClientPr
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
         allDocs={allDocs}
+        basePath={basePath}
       />
     </div>
   );

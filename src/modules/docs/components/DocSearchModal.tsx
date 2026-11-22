@@ -12,9 +12,15 @@ interface DocSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   allDocs: DocItem[];
+  basePath?: string;
 }
 
-export function DocSearchModal({ isOpen, onClose, allDocs }: DocSearchModalProps) {
+export function DocSearchModal({
+  isOpen,
+  onClose,
+  allDocs,
+  basePath = '/docs',
+}: DocSearchModalProps) {
   const router = useRouter();
   const [query, setQuery] = React.useState('');
 
@@ -47,7 +53,8 @@ export function DocSearchModal({ isOpen, onClose, allDocs }: DocSearchModalProps
 
   const handleSelect = (slugPath: string) => {
     onClose();
-    router.push(`/docs/${slugPath}`);
+    const prefix = basePath.endsWith('/') ? basePath : `${basePath}/`;
+    router.push(`${prefix}${slugPath}`);
   };
 
   return (

@@ -26,9 +26,17 @@ interface DocSidebarProps {
   tree: { files: DocItem[]; subfolders: DocFolder[] };
   allDocsCount: number;
   onSelectDoc?: () => void;
+  basePath?: string;
+  brandFooterText?: string;
 }
 
-export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps) {
+export function DocSidebar({
+  tree,
+  allDocsCount,
+  onSelectDoc,
+  basePath = '/docs',
+  brandFooterText = 'COALRR Framework',
+}: DocSidebarProps) {
   const pathname = usePathname();
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -38,10 +46,12 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
     architecture: true,
   });
 
+  const basePrefix = basePath.endsWith('/') ? basePath : `${basePath}/`;
+
   // Auto-expand every folder on the active doc's path so the selection is always visible.
   let activeSlug = '';
-  if (pathname.startsWith('/docs/')) {
-    const raw = pathname.slice('/docs/'.length);
+  if (pathname.startsWith(basePrefix)) {
+    const raw = pathname.slice(basePrefix.length);
     try {
       activeSlug = decodeURIComponent(raw);
     } catch {
@@ -161,7 +171,7 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
 
             <div className="space-y-0.5">
               {rootFiles.map((file) => {
-                const href = `/docs/${file.slugPath}`;
+                const href = `${basePrefix}${file.slugPath}`;
                 const isActive = activeSlug === file.slugPath;
 
                 return (
@@ -239,7 +249,7 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
                   {isExpanded && (
                     <div className="pl-2 ml-2 border-l border-border dark:border-border space-y-0.5">
                       {folder.files.map((file) => {
-                        const href = `/docs/${file.slugPath}`;
+                        const href = `${basePrefix}${file.slugPath}`;
                         const isActive = activeSlug === file.slugPath;
 
                         return (
@@ -275,6 +285,7 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
                           toggleFolder={toggleFolder}
                           isSearching={isSearching}
                           onSelectDoc={onSelectDoc}
+                          basePath={basePath}
                         />
                       ))}
                     </div>
@@ -288,8 +299,10 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
 
       {/* Sidebar Footer */}
       <div className="p-2.5 border-t border-border dark:border-border bg-card/60 dark:bg-muted/60 backdrop-blur text-xs text-muted-foreground dark:text-muted-foreground flex items-center justify-between font-mono shrink-0">
-        <span>COALRR Framework</span>
-        <span className="text-xs text-brand-foreground-strong dark:text-brand-soft-foreground font-bold">{allDocsCount} docs</span>
+        <span>{brandFooterText}</span>
+        <span className="text-xs text-brand-foreground-strong dark:text-brand-soft-foreground font-bold">
+          {allDocsCount} {allDocsCount === 1 ? 'guide' : 'docs'}
+        </span>
       </div>
     </aside>
   );
@@ -302,6 +315,7 @@ function RenderSubfolder({
   toggleFolder,
   isSearching,
   onSelectDoc,
+  basePath = '/docs',
 }: {
   folder: DocFolder;
   activeSlug: string;
@@ -309,8 +323,10 @@ function RenderSubfolder({
   toggleFolder: (path: string) => void;
   isSearching: boolean;
   onSelectDoc?: () => void;
+  basePath?: string;
 }) {
   const isExpanded = isSearching || isFolderExpanded(folder.slugPath);
+  const basePrefix = basePath.endsWith('/') ? basePath : `${basePath}/`;
 
   return (
     <div className="space-y-0.5 pt-0.5">
@@ -332,7 +348,7 @@ function RenderSubfolder({
       {isExpanded && (
         <div className="pl-2 ml-1 border-l border-border dark:border-border space-y-0.5">
           {folder.files.map((file) => {
-            const href = `/docs/${file.slugPath}`;
+            const href = `${basePrefix}${file.slugPath}`;
             const isActive = activeSlug === file.slugPath;
             return (
               <Link

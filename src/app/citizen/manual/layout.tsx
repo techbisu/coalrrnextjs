@@ -1,7 +1,7 @@
 import * as React from 'react';
 import type { Metadata } from 'next';
-import { getAllCitizenManualDocs } from '@/lib/docs/citizenManualReader';
-import { CitizenDocsLayoutClient } from '@/modules/citizen/manuals/components/CitizenDocsLayoutClient';
+import { getAllCitizenManualDocs, getCitizenManualTree } from '@/lib/docs/citizenManualReader';
+import { DocsLayoutClient } from '@/modules/docs/components/DocsLayoutClient';
 
 export const metadata: Metadata = {
   title: 'Citizen Portal User Manual & Statutory Guides | COALRR',
@@ -17,10 +17,19 @@ export default async function CitizenManualLayout({
   children: React.ReactNode;
 }) {
   const allDocs = getAllCitizenManualDocs();
+  const tree = getCitizenManualTree();
 
   return (
-    <CitizenDocsLayoutClient allDocs={allDocs}>
+    <DocsLayoutClient
+      tree={tree}
+      allDocs={allDocs}
+      basePath="/citizen/manual"
+      brandTitle="Citizen User Manual"
+      homeHref="/citizen"
+      homeLabel="Citizen Portal"
+      brandFooterText="Citizen Public Portal"
+    >
       {children}
-    </CitizenDocsLayoutClient>
+    </DocsLayoutClient>
   );
 }

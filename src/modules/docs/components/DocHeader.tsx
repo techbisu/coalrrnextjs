@@ -15,6 +15,7 @@ import {
   Share2,
   Sun,
   Moon,
+  Landmark,
 } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
@@ -27,9 +28,22 @@ interface DocHeaderProps {
   allDocsCount?: number;
   onToggleSidebar?: () => void;
   onOpenSearch?: () => void;
+  basePath?: string;
+  brandTitle?: string;
+  homeHref?: string;
+  homeLabel?: string;
 }
 
-export function DocHeader({ meta, allDocsCount = 130, onToggleSidebar, onOpenSearch }: DocHeaderProps) {
+export function DocHeader({
+  meta,
+  allDocsCount = 130,
+  onToggleSidebar,
+  onOpenSearch,
+  basePath = '/docs',
+  brandTitle = 'COALRR Docs',
+  homeHref,
+  homeLabel,
+}: DocHeaderProps) {
   const { resolvedTheme, setTheme } = useTheme()
 
   const handleCopyPath = () => {
@@ -48,17 +62,17 @@ export function DocHeader({ meta, allDocsCount = 130, onToggleSidebar, onOpenSea
     <header className="sticky top-0 z-30 flex items-center h-14 bg-card/90 dark:bg-muted/90 backdrop-blur border-b border-border dark:border-border text-foreground dark:text-foreground">
       {/* Left Brand Area (Matches w-72 Sidebar) */}
       <div className="w-72 shrink-0 hidden lg:flex items-center justify-between px-4 h-full border-r border-border dark:border-border bg-muted/90 dark:bg-background">
-        <Link href="/docs" className="flex items-center gap-2.5 group">
+        <Link href={basePath} className="flex items-center gap-2.5 group">
           <div className="p-1.5 rounded-lg bg-brand-soft border border-brand/30 text-brand dark:text-brand group-hover:bg-brand-soft/80 transition-colors shadow-xs">
             <BookOpen className="w-4 h-4" />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-foreground dark:text-foreground">COALRR Docs</span>
+            <span className="text-sm font-bold text-foreground dark:text-foreground">{brandTitle}</span>
             <Badge
               variant="outline"
               className="text-xs py-0 px-1.5 bg-brand-soft dark:bg-brand-soft/50 border-brand/40 dark:border-brand/60 text-brand-soft-foreground dark:text-brand-soft-foreground font-mono"
             >
-              {allDocsCount} files
+              {allDocsCount} {allDocsCount === 1 ? 'guide' : 'guides'}
             </Badge>
           </div>
         </Link>
@@ -79,16 +93,18 @@ export function DocHeader({ meta, allDocsCount = 130, onToggleSidebar, onOpenSea
           </Button>
 
           <Link
-            href="/docs"
+            href={basePath}
             className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-foreground flex items-center gap-1 shrink-0 lg:hidden"
           >
             <BookOpen className="w-3.5 h-3.5 text-brand" />
-            <span>Docs</span>
+            <span>{brandTitle}</span>
           </Link>
 
           {meta ? (
             <>
-              <span className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground hidden sm:inline">Docs</span>
+              <span className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground hidden sm:inline">
+                {brandTitle}
+              </span>
               <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               {meta.slug.length > 1 && (
                 <span className="text-xs text-muted-foreground dark:text-muted-foreground truncate hidden sm:inline font-medium">
@@ -102,13 +118,23 @@ export function DocHeader({ meta, allDocsCount = 130, onToggleSidebar, onOpenSea
             </>
           ) : (
             <span className="text-xs font-bold text-foreground dark:text-foreground">
-              Developer Documentation Hub
+              {brandTitle} Hub
             </span>
           )}
         </div>
 
         {/* Right Search & Actions */}
         <div className="flex items-center gap-2 shrink-0">
+          {homeHref && (
+            <Link
+              href={homeHref}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold hover:bg-muted transition-colors text-muted-foreground hover:text-foreground shadow-2xs"
+            >
+              <Landmark className="w-3.5 h-3.5 text-brand" />
+              <span>{homeLabel || 'Portal Home'}</span>
+            </Link>
+          )}
+
           {onOpenSearch && (
             <Button
               variant="outline"
