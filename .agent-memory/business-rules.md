@@ -974,4 +974,29 @@
 - **Enforcement Layer**: Milestone Tracking Subsystem + Scope Boundary Rule + Flow State Machine Role Constraints
 - **Last Verified**: 2026-11-18
 
+---
+
+### BR-56: Statutory Multi-Landowner Separate Form-A Deeds Execution Invariant
+- **Category**: Statutory Employment / Multi-Landowner Pooling / Document Engine
+- **Rule Statement**:
+  1. **Separate Form-A Deeds for Pooled Contributions**:
+     Under statutory CIL R&R Policy 2012, when multiple land losers pool their land holdings to sponsor a single employment candidate to meet the $\ge 2.0000$ acre eligibility threshold, each contributing landowner must execute a separate, distinct statutory Form-A deed for their contributed land share.
+  2. **Landowner-Specific Deed Generation**:
+     When downloading Form-A with `contribution_id` specified, `FormAResolver` resolves the deed fields (Landloser Name, Father's Name, PAN, photo, voter ID, address, offered land share, and plot schedule) specifically for that contributing landowner rather than defaulting to the first claim in the pool.
+  3. **Contribution-Level Document Storage & Isolation**:
+     Signed Form-A deeds are stored in `public.file_attachment` under `entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION` (`'nominee_pool_contribution'`) linked by `entity_id = contribution_id`. Uploading or updating one landowner's signed deed must never overwrite another landowner's signed instrument.
+  4. **Backward Compatibility & Pool-Level Attachment**:
+     For single-owner nomination pools and primary creator submissions, the system also maintains an attachment at `entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL` (`'nominee_pool'`) linked by `entity_id = pool_id`.
+  5. **Enterprise FileUploader Integration**:
+     All file attachment workflows for Form-A deeds in the Citizen Portal must utilize the enterprise reusable `<FileUploader>` component (`src/modules/file-management/components/FileUploader.tsx`) with real-time validation, progress indication, and token-safe upload actions.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/employment/MultiLandownerFormA.test.ts`)
+- **Code & Catalog Evidence**:
+  - Config: `src/core/config/module-codes.config.ts` (`CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION`)
+  - Endpoints: `src/app/api/claims/nomination-form-a/route.ts` (GET & PATCH), `src/app/api/claims/nomination-form-a/download/route.ts`
+  - Resolver: `src/modules/document-engine/application/resolvers/FormAResolver.ts`
+  - UI Component: `src/app/citizen/nomination/CitizenNominationView.tsx`
+  - Tests: `tests/unit/employment/MultiLandownerFormA.test.ts`
+- **Enforcement Layer**: Document Engine Resolver + API Route Handlers + Entity Type Validation + Enterprise FileUploader
+- **Last Verified**: 2026-11-22
+
 
