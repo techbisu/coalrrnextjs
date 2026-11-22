@@ -118,7 +118,7 @@ export function CitizenFooter() {
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
               <FileText className="h-4 w-4 text-teal-400" />
-              {t('footer.col2_title', 'Citizen Services')}
+              {t('footer.col2_title', 'Citizen Services & Manuals')}
             </h3>
             <ul className="space-y-2 text-xs text-slate-400">
               <li>
@@ -139,7 +139,73 @@ export function CitizenFooter() {
                   <span className="text-slate-600 group-hover:text-slate-300">→</span>
                 </Link>
               </li>
-              <li>
+              <li className="pt-1 border-t border-slate-800">
+                <Link
+                  href="/citizen/manual"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-emerald-400 hover:text-emerald-300 transition-colors flex items-center justify-between group font-semibold"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <span>Citizen User Manual (5 Guides)</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </span>
+                  <span className="text-emerald-600 group-hover:text-emerald-300">↗</span>
+                </Link>
+              </li>
+              <li className="pl-3 space-y-1 text-[11px] text-slate-400">
+                <div>
+                  <Link
+                    href="/citizen/manual/form-i-claims"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition-colors block"
+                  >
+                    • Form-I Land Compensation Claims
+                  </Link>
+                </div>
+                <div>
+                  <Link
+                    href="/citizen/manual/employment-nomination"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition-colors block"
+                  >
+                    • Form-A &amp; V Employment Nomination
+                  </Link>
+                </div>
+                <div>
+                  <Link
+                    href="/citizen/manual/paf-census"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition-colors block"
+                  >
+                    • PAF Census &amp; Digital Card
+                  </Link>
+                </div>
+                <div>
+                  <Link
+                    href="/citizen/manual/compensation-tracking"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition-colors block"
+                  >
+                    • Compensation Award &amp; DBT Tracking
+                  </Link>
+                </div>
+                <div>
+                  <Link
+                    href="/citizen/manual/grievances-objections"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition-colors block"
+                  >
+                    • 21-Day Public Notices &amp; Objections
+                  </Link>
+                </div>
+              </li>
+              <li className="pt-1 border-t border-slate-800">
                 <a
                   href={citizenConfig.statutory.cpgramsUrl}
                   target="_blank"

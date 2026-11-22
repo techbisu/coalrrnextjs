@@ -1,5 +1,6 @@
 import React from 'react'
 import { redirect } from 'next/navigation'
+import { headers } from 'next/headers'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { CitizenHeader } from './components/CitizenHeader'
 import { CitizenFooter } from './components/CitizenFooter'
@@ -12,7 +13,26 @@ export default async function CitizenLayout({
   children: React.ReactNode
 }) {
   const citizen = await getCurrentCitizen()
-  if (!citizen) {
+
+  let isPublicManualRoute = false
+  try {
+    const headersList = await headers()
+    const pathname =
+      headersList.get('x-pathname') ||
+      headersList.get('next-url') ||
+      headersList.get('x-invoke-path') ||
+      headersList.get('referer') ||
+      ''
+
+    if (pathname.includes('/citizen/manual')) {
+      isPublicManualRoute = true
+    }
+  } catch {
+    // In environments where headers() is not available (e.g. some isolated unit tests)
+  }
+
+  // Allow public visitors to view the citizen manual even without logging in
+  if (!citizen && !isPublicManualRoute) {
     redirect('/')
   }
 

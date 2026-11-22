@@ -52,6 +52,7 @@ export interface CitizenPortalConfig {
     grievanceRedressal: string
     rnrPolicy: string
     cbaAct: string
+    userManual: string
   }
 }
 
@@ -98,5 +99,6 @@ export const citizenConfig: CitizenPortalConfig = {
     grievanceRedressal: '/citizen/grievance',
     rnrPolicy: 'https://www.coalindia.in/sustainability/rehabilitation-and-resettlement/',
     cbaAct: 'https://coal.nic.in/en/acts-rules-policies/acts',
+    userManual: '/citizen/manual',
   },
 } as const

@@ -185,8 +185,12 @@ export function proxy(req: NextRequest): NextResponse {
     }
 
     // When an enterprise staff user has sessionCookie && !citizenCookie and requests /citizen or /citizen/:path*
-    // (except unauthenticated public assets), redirect to /
-    if (isStaff && (pathname === '/citizen' || pathname.startsWith('/citizen/'))) {
+    // (except unauthenticated public assets and public citizen manual), redirect to /
+    if (
+      isStaff &&
+      !pathname.startsWith('/citizen/manual') &&
+      (pathname === '/citizen' || pathname.startsWith('/citizen/'))
+    ) {
       const redirectRes = NextResponse.redirect(new URL('/', req.url))
       return SecurityHeadersStage.apply(req, redirectRes)
     }

@@ -8,7 +8,7 @@ import {
   Plus, ChevronRight, AlertCircle, CheckCircle2, Clock, HelpCircle,
   Briefcase, Users, BarChart3, ArrowRight, ArrowLeft, Info, User, MapPin,
   FilePlus2, BookOpen, Phone, RefreshCw, Star, Eye, Pencil, UploadCloud,
-  PenTool, Search, X, Sparkles
+  PenTool, Search, X, Sparkles, ExternalLink
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -845,24 +845,40 @@ export function CitizenDashboard({
                 </div>
               </div>
 
-              {/* Help & Guides */}
-              <div className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-border/80">
+              {/* Help & Guides (Public Citizen User Manual) */}
+              <Link
+                href="/citizen/manual"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-emerald-500/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-500 block"
+              >
                 <div className="flex items-start gap-3">
-                  <div className="rounded-lg bg-slate-100 p-2.5 dark:bg-slate-800 shrink-0">
-                    <BookOpen className="h-6 w-6 text-slate-600" />
+                  <div className="rounded-lg bg-emerald-50 p-2.5 dark:bg-emerald-950/60 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0 group-hover:scale-105 transition-transform">
+                    <BookOpen className="h-6 w-6" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-foreground">Help & Guides</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-sm font-bold text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                        Help &amp; Guides
+                      </p>
+                      <ExternalLink className="h-3.5 w-3.5 text-muted-foreground opacity-60 group-hover:opacity-100 transition-opacity" />
+                    </div>
                     <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
-                      Learn about the land acquisition process, your rights, and the compensation framework.
+                      Learn about the land acquisition process, your statutory rights, and the compensation framework.
                     </p>
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between">
-                  <Badge variant="outline" className="text-[10px]">Documentation</Badge>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-slate-600 transition-colors" />
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] bg-emerald-50/80 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 flex items-center gap-1 font-semibold"
+                  >
+                    <span>Public Citizen Manual</span>
+                    <ExternalLink className="h-2.5 w-2.5" />
+                  </Badge>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
                 </div>
-              </div>
+              </Link>
             </div>
 
             {/* Claims Section */}

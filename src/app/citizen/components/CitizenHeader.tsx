@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { LogOut, ShieldCheck, Phone } from 'lucide-react'
+import { LogOut, ShieldCheck, Phone, BookOpen, ExternalLink, LogIn } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -91,36 +91,60 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
                   variant="outline"
                   className={cn(
                     'text-[10px] font-semibold py-0 px-1.5 h-4',
-                    isKycVerified
+                    !citizen
+                      ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+                      : isKycVerified
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                       : 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                   )}
                 >
                   <ShieldCheck className="h-2.5 w-2.5 mr-0.5 inline" />
-                  {kycStatus}
+                  {citizen ? kycStatus : 'PUBLIC'}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground leading-tight">
-                {fullName} {panLast4 ? `(PAN •••• ${panLast4})` : ''}
+                {citizen ? `${fullName} ${panLast4 ? `(PAN •••• ${panLast4})` : ''}` : 'Public Citizen Portal'}
               </p>
             </div>
           </Link>
         </div>
 
-        {/* Right action: Logout only (Clean & minimal) */}
+        {/* Right actions: User Manual (opens in new tab) + Citizen Login or Logout */}
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="gap-1.5 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+          <Link
+            href="/citizen/manual"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground/80 hover:bg-muted hover:text-foreground transition-colors shadow-2xs"
+            title="Open Citizen User Manual in a new tab"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">
-              {isLoggingOut ? t('actions.logging_out', 'Logging out…') : t('actions.logout', 'Logout')}
-            </span>
-          </Button>
+            <BookOpen className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span className="hidden sm:inline">User Manual</span>
+            <ExternalLink className="h-3 w-3 text-muted-foreground opacity-70" />
+          </Link>
+
+          {citizen ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="gap-1.5 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {isLoggingOut ? t('actions.logging_out', 'Logging out…') : t('actions.logout', 'Logout')}
+              </span>
+            </Button>
+          ) : (
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Citizen Login</span>
+            </Link>
+          )}
         </div>
       </div>
     </header>
