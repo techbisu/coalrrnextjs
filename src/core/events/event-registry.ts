@@ -139,6 +139,7 @@ export const KNOWN_EVENTS = {
   DOCUMENT_VOIDED: 'DOCUMENT_VOIDED',
   DOCUMENT_DELETED: 'DOCUMENT_DELETED',
   DOCUMENT_GENERATED: 'DOCUMENT_GENERATED',
+  DOCUMENT_PDF_READY: 'DOCUMENT_PDF_READY',
   FILE_UPLOADED: 'FILE_UPLOADED',
   FILE_ASSIGNED: 'FILE_ASSIGNED',
 
@@ -158,6 +159,7 @@ export const KNOWN_EVENTS = {
   CHECKLIST_ITEM_SUBMITTED: 'CHECKLIST_ITEM_SUBMITTED',
   CHECKLIST_STAGE_SATISFIED: 'CHECKLIST_STAGE_SATISFIED',
   CHECKLIST_UPDATED: 'CHECKLIST_UPDATED',
+  CHECKLIST_DEADLINE_APPROACHING: 'CHECKLIST_DEADLINE_APPROACHING',
 } as const
 
 export type KnownEventName = (typeof KNOWN_EVENTS)[keyof typeof KNOWN_EVENTS]
@@ -620,6 +622,14 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     sseBroadcast: true,
     description: 'Fired when document PDF generation completes.',
   },
+  DOCUMENT_PDF_READY: {
+    name: KNOWN_EVENTS.DOCUMENT_PDF_READY,
+    module: 'document-engine',
+    category: 'FILE',
+    delivery: 'IN_TX_NOTIFY_ONLY',
+    sseBroadcast: true,
+    description: 'Fired when document PDF generation completes and file is ready for download/preview.',
+  },
   FILE_UPLOADED: {
     name: KNOWN_EVENTS.FILE_UPLOADED,
     module: 'file-management',
@@ -746,5 +756,13 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     sseBroadcast: true,
     description: 'Broadcasts checklist status refresh to client workspaces',
     _type: undefined as unknown as ChecklistUpdatedPayload,
+  },
+  CHECKLIST_DEADLINE_APPROACHING: {
+    name: KNOWN_EVENTS.CHECKLIST_DEADLINE_APPROACHING,
+    module: 'checklist',
+    category: 'DOMAIN',
+    delivery: 'NOTIFICATION_RULE',
+    sseBroadcast: true,
+    description: 'Fired when a statutory checklist requirement deadline approaches.',
   },
 }
