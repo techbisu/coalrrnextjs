@@ -18,11 +18,21 @@ vi.mock('@/lib/citizen-auth', () => ({
   getCurrentCitizen: vi.fn(),
 }))
 
-vi.mock('@/infrastructure/di/Container', () => ({
-  getClaimsUseCase: {
-    execute: vi.fn(),
-  },
-}))
+vi.mock('@/infrastructure/di/Container', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, any>>()
+  return {
+    ...actual,
+    getClaimsUseCase: {
+      execute: vi.fn(),
+    },
+    Container: {
+      ...(actual?.Container || {}),
+      jobDispatcher: {
+        dispatch: vi.fn().mockResolvedValue(undefined),
+      },
+    },
+  }
+})
 
 vi.mock('@/lib/engines', () => ({
   DocxGeneratorEngine: {

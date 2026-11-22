@@ -16,6 +16,14 @@ vi.mock('@/lib/db', () => ({
     workflow_reaction: {
       findMany: vi.fn(),
     },
+    event_registry: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    process: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({ id: 'proc-1' }),
+      update: vi.fn().mockResolvedValue({ id: 'proc-1' }),
+    },
     acq_proposal: {
       findUnique: vi.fn(),
     },
@@ -23,6 +31,12 @@ vi.mock('@/lib/db', () => ({
       create: vi.fn(),
     }
   }
+}))
+
+vi.mock('@/core/workflow/services/ProposalMilestoneProgressionService', () => ({
+  proposalMilestoneProgressionService: {
+    handleMilestoneCompleted: vi.fn().mockResolvedValue({ success: true }),
+  },
 }))
 
 vi.mock('@/infrastructure/di/modules/core.di', () => ({

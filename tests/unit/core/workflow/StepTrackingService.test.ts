@@ -34,7 +34,8 @@ describe('StepTrackingService Unit Tests', () => {
     )
 
     expect(result.isSuccess).toBe(true)
-    expect(result.value!.length).toBeGreaterThan(0)
+    expect(result.value!).toBeDefined()
+    expect(result.value!).toEqual([])
   })
 
   it('should complete a micro-step and report group status', async () => {

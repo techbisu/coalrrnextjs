@@ -179,37 +179,39 @@ export class WorkflowFallbackSnapshotService {
     // 2. Fetch history from workflow_action (DEC-40)
     let actions: WorkflowActionItem[] = [];
     try {
-      const history = await db.workflow_action.findMany({
-        where: {
-          process: { entity_id: entityId },
-        },
-        orderBy: { created_at: 'asc' },
-        include: {
-          actor: {
-            select: { user_id: true, name: true, designation: true, mobile: true, email: true },
+      if (db?.workflow_action?.findMany) {
+        const history = await db.workflow_action.findMany({
+          where: {
+            process: { entity_id: entityId },
           },
-        },
-      });
+          orderBy: { created_at: 'asc' },
+          include: {
+            actor: {
+              select: { user_id: true, name: true, designation: true, mobile: true, email: true },
+            },
+          },
+        });
 
-      actions = history.map((h: any) => ({
-        id: h.id,
-        label: h.action?.replace(/_/g, ' ') || 'Action',
-        actionCode: h.action,
-        status: 'COMPLETED' as const,
-        completedAt: h.created_at.toISOString(),
-        completedBy: String(h.actor_id || ''),
-        completedUser: h.actor
-          ? {
-              id: h.actor.user_id,
-              name: h.actor.name,
-              designation: h.actor.designation ?? undefined,
-              mobile: h.actor.mobile ?? undefined,
-              email: h.actor.email ?? undefined,
-            }
-          : undefined,
-        targetRecipientLabel: undefined,
-        justification: h.justification ?? undefined,
-      }));
+        actions = history.map((h: any) => ({
+          id: h.id,
+          label: h.action?.replace(/_/g, ' ') || 'Action',
+          actionCode: h.action,
+          status: 'COMPLETED' as const,
+          completedAt: h.created_at.toISOString(),
+          completedBy: String(h.actor_id || ''),
+          completedUser: h.actor
+            ? {
+                id: h.actor.user_id,
+                name: h.actor.name,
+                designation: h.actor.designation ?? undefined,
+                mobile: h.actor.mobile ?? undefined,
+                email: h.actor.email ?? undefined,
+              }
+            : undefined,
+          targetRecipientLabel: undefined,
+          justification: h.justification ?? undefined,
+        }));
+      }
     } catch (err) {
       console.warn('[WorkflowSnapshot] Fallback: failed to fetch workflow_action', err);
     }

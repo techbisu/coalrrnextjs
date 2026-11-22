@@ -170,12 +170,36 @@ export class WorkflowSpineEngine {
         )
       }
 
-      // Check if process already exists
+      // Check if process already exists (supporting canonical and module code casing)
+      const altType =
+        params.entityType === 'EMPLOYMENT_APP'
+          ? 'employment_application'
+          : params.entityType === 'employment_application'
+          ? 'EMPLOYMENT_APP'
+          : params.entityType === 'COMPENSATION_PAYROLL'
+          ? 'compensation_payroll'
+          : params.entityType === 'compensation_payroll'
+          ? 'COMPENSATION_PAYROLL'
+          : null
+
       const existing = await client.process.findFirst({
         where: {
-          entity_type: params.entityType,
-          entity_id: params.entityId,
-          flow_code: params.flowCode,
+          OR: [
+            {
+              entity_type: params.entityType,
+              entity_id: params.entityId,
+              flow_code: params.flowCode,
+            },
+            ...(altType
+              ? [
+                  {
+                    entity_type: altType,
+                    entity_id: params.entityId,
+                    flow_code: params.flowCode,
+                  },
+                ]
+              : []),
+          ],
         },
       })
 
@@ -521,6 +545,8 @@ export class WorkflowSpineEngine {
     }
 
     const actionDTO = mapActionToDTO(actionRecord)
+    actionDTO.entityId = proc.entity_id
+    actionDTO.entityType = proc.entity_type
 
     // 11. Trigger module plugin lifecycle hooks (if registered)
     const plugin = this.plugins.get(proc.flow_code)
@@ -647,7 +673,26 @@ export class WorkflowSpineEngine {
       const where: any = { entity_type: entityType, entity_id: entityId }
       if (flowCode) where.flow_code = flowCode
 
-      const proc = await client.process.findFirst({ where })
+      let proc = await client.process.findFirst({ where })
+      if (!proc) {
+        const altType =
+          entityType === 'EMPLOYMENT_APP'
+            ? 'employment_application'
+            : entityType === 'employment_application'
+            ? 'EMPLOYMENT_APP'
+            : entityType === 'COMPENSATION_PAYROLL'
+            ? 'compensation_payroll'
+            : entityType === 'compensation_payroll'
+            ? 'COMPENSATION_PAYROLL'
+            : null
+
+        if (altType) {
+          const altWhere: any = { entity_type: altType, entity_id: entityId }
+          if (flowCode) altWhere.flow_code = flowCode
+          proc = await client.process.findFirst({ where: altWhere })
+        }
+      }
+
       if (!proc) {
         return Fail(
           `PROCESS_NOT_FOUND: Process for entity "${entityType}:${entityId}" not found`

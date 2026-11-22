@@ -23,6 +23,9 @@ import { IWorkflowReactionService, WorkflowReactionRule } from '../interfaces/IW
 export class WorkflowReactionService implements IWorkflowReactionService {
   async findReactions(triggerEvent: string, context: Record<string, unknown> = {}): Promise<WorkflowReactionRule[]> {
     try {
+      if (!db?.event_registry?.findMany) {
+        return [];
+      }
       const rows = await db.event_registry.findMany({
         where: { event_name: triggerEvent },
       });

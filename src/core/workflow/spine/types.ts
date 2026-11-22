@@ -123,6 +123,8 @@ export interface ProcessDTO {
 export interface WorkflowActionDTO {
   id: string
   processId: string
+  entityId?: string
+  entityType?: string
   action: string
   fromState: string
   toState: string

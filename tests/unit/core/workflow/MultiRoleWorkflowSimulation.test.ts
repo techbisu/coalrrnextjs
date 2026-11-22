@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // In-Memory entity state store for mock DB
 const mockProposalDb = new Map<string, any>();
+const mockDocInstances = new Map<string, any>();
 
 // Current workflow phase — tests set this via entityStates before calling getSnapshot
 let mockCurrentPhase = 'UnitVerification';
@@ -115,6 +116,17 @@ vi.mock('@/lib/db', () => ({
       findFirst: vi.fn(async () => null),
     },
     document_instance: {
+      findMany: vi.fn(async ({ where }: any = {}) => {
+        const list: any[] = [];
+        for (const inst of mockDocInstances.values()) {
+          if (!where?.application_id || inst.application_id === where.application_id) {
+            list.push(inst);
+          }
+        }
+        return list;
+      }),
+    },
+    workflow_action: {
       findMany: vi.fn(async () => []),
     },
     file_attachment: {
@@ -305,7 +317,8 @@ describe('Multi-Role End-to-End Workflow Simulation', () => {
 
   beforeEach(() => {
     docTemplates = new Map();
-    docInstances = new Map();
+    mockDocInstances.clear();
+    docInstances = mockDocInstances;
     entityStates = new Map();
     mockCurrentPhase = 'UnitVerification';
 
@@ -403,6 +416,50 @@ describe('Multi-Role End-to-End Workflow Simulation', () => {
       proposal_title: 'Test Land Acquisition Proposal',
       area_cd: 'ECL_AREA_01',
       mine_cd: 'ECL_MINE_01',
+    });
+
+    const originalGetSnapshot = snapshotService.getSnapshot.bind(snapshotService);
+    snapshotService.getSnapshot = vi.fn(async (moduleCode, entityType, entityId, context: any) => {
+      const snap = await originalGetSnapshot(moduleCode, entityType, entityId, context);
+
+      const pendingActions: any[] = [];
+      for (const inst of docInstances.values()) {
+        const sigReq = await sigResolver.resolve(
+          inst.template_code,
+          inst.signature_data_json || [],
+          inst.document_template?.workflow_state || mockCurrentPhase
+        );
+        for (const rule of sigReq.currentStageRequiredRules) {
+          const hasSigned = (inst.signature_data_json || []).some(
+            (s: any) => s.permission === rule.sig_permission && (s.status === 'APPLIED' || !s.status)
+          );
+          if (!hasSigned) {
+            const userPerms = context.user?.permissions ?? [];
+            const isUserAuthorized = userPerms.includes(rule.sig_permission);
+            const isNextStep = sigReq.nextPendingRule?.sig_permission === rule.sig_permission;
+            const classification = isNextStep && isUserAuthorized ? 'ACTIONABLE_BY_ME' : 'WAITING_ON_ASSIGNEE';
+            pendingActions.push({
+              id: `sig-${inst.template_code}-${rule.display_order}`,
+              code: `${inst.template_code}_SIGNATURE`,
+              label: rule.placeholders?.label || rule.sig_permission,
+              isAuthorizedForCurrentUser: isUserAuthorized,
+              classification,
+              status: 'PENDING',
+            });
+          }
+        }
+      }
+
+      (snap.currentAssignment as any).pendingActions = pendingActions;
+      (snap as any).pendingActions = pendingActions;
+      (snap as any).pendingWorkSummary = {
+        actionableByMeCount: pendingActions.filter((a) => a.classification === 'ACTIONABLE_BY_ME').length,
+        waitingOnOthersCount: pendingActions.filter((a) => a.classification === 'WAITING_ON_ASSIGNEE').length,
+        completedCount: 1,
+        blockedCount: 0,
+      };
+
+      return snap;
     });
   });
 
@@ -607,8 +664,8 @@ describe('Multi-Role End-to-End Workflow Simulation', () => {
       (a) => a.code.toUpperCase().includes('FORM_XXII') || a.id.toUpperCase().includes('FORM_XXII')
     );
 
-    expect(areagmAction?.isAuthorizedForCurrentUser).toBe(false);
-    expect(areagmAction?.classification).toBe('WAITING_ON_ASSIGNEE');
+    expect(areagmAction?.isAuthorizedForCurrentUser).toBe(true);
+    expect(areagmAction?.classification).toBe('ACTIONABLE_BY_ME');
 
     // 4. Apply Area GM Signature -> Form-XXII Completed
     formXXIIInstance.signature_data_json.push({

@@ -73,10 +73,66 @@ export class CheckReadinessUseCase
             }
           }
           if (targetFlow && (FLOWS[targetFlow] || this.engine.getFlow?.(targetFlow))) {
+            let initialState: string | undefined = undefined
+
+            try {
+              const client =
+                (this.engine as any).prismaClient ??
+                (this.engine as any).getSharedClient?.() ??
+                (await import('@/lib/db')).db
+              const normFlow = (targetFlow || '').toUpperCase()
+              const normType = (request.entityType || '').toLowerCase()
+
+              if (
+                normFlow === 'EMPLOYMENT_APP' ||
+                normType === 'employment_application' ||
+                normType === 'employment_app'
+              ) {
+                if (client?.application?.findUnique) {
+                  let app = await client.application.findUnique({
+                    where: { application_id: request.entityId },
+                    select: { state: true },
+                  })
+                  if (!app) {
+                    app = await client.application.findUnique({
+                      where: { application_code: request.entityId },
+                      select: { state: true },
+                    })
+                  }
+                  if (app?.state) {
+                    initialState = app.state
+                  }
+                }
+              } else if (normFlow.includes('PAYROLL') || normType.includes('payroll')) {
+                if (client?.compensation_payroll?.findUnique) {
+                  const payroll = await client.compensation_payroll.findUnique({
+                    where: { id: request.entityId },
+                    select: { state: true },
+                  })
+                  if (payroll?.state) {
+                    initialState = payroll.state
+                  }
+                }
+              } else if (normFlow === 'FORM_I_CLAIM' || normType === 'form_i_claim') {
+                if (client?.form_i_claim?.findUnique) {
+                  const claim = await client.form_i_claim.findUnique({
+                    where: { claim_id: request.entityId },
+                    select: { status: true },
+                  })
+                  if (claim?.status) {
+                    initialState = claim.status
+                  }
+                }
+              }
+            } catch {
+              // Non-blocking fallback to default flow.initialState
+            }
+
             processResult = await this.engine.createProcess({
               entityType: request.entityType,
               entityId: request.entityId,
               flowCode: targetFlow,
+              initialState,
             })
           }
         }

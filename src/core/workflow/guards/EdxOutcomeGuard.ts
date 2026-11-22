@@ -161,6 +161,16 @@ const RETURN_TARGETS_BY_PHASE: Record<string, string[]> = {
   BoardEscalation: ['AreaVetting', 'return_to_previous'],
 }
 
+const MICRO_TO_MACRO_MAPPING: Record<string, string> = {
+  Section4Hq: 'GazetteS4Pending',
+  Sec4Preparation: 'GazetteS4Pending',
+  Section7Hq: 'GazetteS7Pending',
+  Sec7Preparation: 'GazetteS7Pending',
+  Section9Hq: 'GazetteS9Pending',
+  CensusInProgress: 'GazetteS9Pending',
+  Section11Hq: 'GazetteS11Pending',
+}
+
 export class EdxOutcomeGuard {
   constructor(private readonly loader: EdxFactsLoader = edxFactsLoader) {}
 
@@ -168,7 +178,8 @@ export class EdxOutcomeGuard {
    * Retrieves the statutory exchange requirement for a given phase if one exists.
    */
   getRequirement(phase: string): PhaseEdxRule | undefined {
-    return PHASE_EDX_REQUIREMENTS[phase]
+    const macro = MICRO_TO_MACRO_MAPPING[phase] ?? phase
+    return PHASE_EDX_REQUIREMENTS[macro]
   }
 
   /**
@@ -194,7 +205,8 @@ export class EdxOutcomeGuard {
     // (Section4Hq, CBA_PREPARATION, …) while the statutory requirements are
     // keyed by the MACRO FSM state (GazetteS4Pending, Drafting, …). Resolve
     // group → required_for_transition first; fall back to the literal key.
-    const requirement = PHASE_EDX_REQUIREMENTS[currentPhase]
+    const macroPhase = MICRO_TO_MACRO_MAPPING[currentPhase] ?? currentPhase
+    const requirement = PHASE_EDX_REQUIREMENTS[macroPhase]
     if (!requirement) {
       return Ok(true)
     }

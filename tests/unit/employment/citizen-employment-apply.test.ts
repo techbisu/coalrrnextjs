@@ -19,6 +19,7 @@ vi.mock('@/core/notifications/EventBus', () => ({
 describe('Citizen Employment Application Intake & Statutory Gating', () => {
   let useCase: ApplyEmploymentUseCase
   let mockRepo: Partial<IEmploymentRepository>
+  let mockPrisma: any
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -30,7 +31,14 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
       updatePoolStatus: vi.fn().mockResolvedValue({}),
       createApplicationForPool: vi.fn(),
     }
-    useCase = new ApplyEmploymentUseCase(mockRepo as IEmploymentRepository)
+    mockPrisma = {
+      process: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: 'proc-123' }),
+        update: vi.fn().mockResolvedValue({ id: 'proc-123' }),
+      },
+    }
+    useCase = new ApplyEmploymentUseCase(mockRepo as IEmploymentRepository, mockPrisma)
   })
 
   // Test Case 1: Threshold Gate

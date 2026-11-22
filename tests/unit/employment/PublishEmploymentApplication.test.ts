@@ -5,6 +5,7 @@ import {
 } from '@/application/use-cases/employment/PublishEmploymentApplicationUseCase'
 import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { employmentConfig } from '@/core/config/employment.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { Ok, Fail } from '@/core'
 import { POST } from '@/app/api/employment/[id]/publish/route'
 import { NextRequest } from 'next/server'
@@ -120,7 +121,7 @@ describe('PublishEmploymentApplicationUseCase', () => {
     const mockFreezeId = 'freeze-uuid-777'
     mockPrisma.workflow_freeze.create.mockResolvedValue({
       freeze_id: mockFreezeId,
-      entity_type: 'EMPLOYMENT_APP',
+      entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
       entity_id: 'app-999',
       freeze_type: 'WEBSITE_PUBLICATION',
       reason: '21-Day Statutory Website Publication Notice',
@@ -169,7 +170,7 @@ describe('PublishEmploymentApplicationUseCase', () => {
     expect(mockPrisma.workflow_freeze.create).toHaveBeenCalledWith({
       data: {
         freeze_type: 'WEBSITE_PUBLICATION',
-        entity_type: 'EMPLOYMENT_APP',
+        entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
         entity_id: 'app-999',
         reason: '21-Day Statutory Website Publication Notice',
         status: 'ACTIVE',

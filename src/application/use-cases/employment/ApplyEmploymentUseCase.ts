@@ -4,6 +4,7 @@ import { IEmploymentRepository, ApplicationDTO } from '@/modules/employment/inte
 import { FormVInput, FormVIInput } from '@/shared/schemas/employment-application.schema'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { employmentConfig } from '@/core/config/employment.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { Audit } from '@/core/audit/services/AuditService'
 
 export interface ApplyEmploymentDTO {
@@ -18,7 +19,14 @@ export interface ApplyEmploymentDTO {
 export type ApplyEmploymentRequest = ApplyEmploymentDTO
 
 export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, ApplicationDTO, string> {
-  constructor(private readonly employmentRepo: IEmploymentRepository) {}
+  private prismaClient?: any
+
+  constructor(
+    private readonly employmentRepo: IEmploymentRepository,
+    prismaClient?: any
+  ) {
+    this.prismaClient = prismaClient
+  }
 
   async execute(request: ApplyEmploymentDTO): Promise<Result<ApplicationDTO, string>> {
     const { pool_id, actor_id, citizen_pan, is_citizen_submission, form_v_data, form_vi_data } = request
@@ -118,6 +126,54 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
       // g. Update employment.nominee_pool status
       if ((is_citizen_submission || form_v_data) && typeof this.employmentRepo.updatePoolStatus === 'function') {
         await this.employmentRepo.updatePoolStatus(pool_id, 'APPLICATION_SUBMITTED', actor_id).catch(() => {})
+      }
+
+      // g2. Synchronize process table for Form-V submission (public.process)
+      const targetState = application.state
+      const targetAppId = application.application_id || (application as any).id
+
+      if (targetState === 'FORM_V_SUBMITTED' && targetAppId) {
+        try {
+          const client = this.prismaClient ?? (await import('@/lib/db')).db
+          if (client?.process) {
+            const entityType = CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
+            const flowCode = 'EMPLOYMENT_APP'
+
+            const existingProc = client.process.findFirst
+              ? await client.process.findFirst({
+                  where: {
+                    OR: [
+                      { entity_type: entityType, entity_id: targetAppId, flow_code: flowCode },
+                      { entity_type: 'EMPLOYMENT_APP', entity_id: targetAppId, flow_code: flowCode },
+                    ],
+                  },
+                })
+              : null
+
+            if (existingProc && client.process.update) {
+              await client.process.update({
+                where: { id: existingProc.id },
+                data: {
+                  state: 'FORM_V_SUBMITTED',
+                  state_entered_at: new Date(),
+                },
+              })
+            } else if (client.process.create) {
+              await client.process.create({
+                data: {
+                  entity_type: entityType,
+                  entity_id: targetAppId,
+                  flow_code: flowCode,
+                  state: 'FORM_V_SUBMITTED',
+                },
+              })
+            }
+          }
+        } catch (procErr) {
+          if (process.env.NODE_ENV !== 'test') {
+            console.warn('[ApplyEmploymentUseCase] process table sync warning:', procErr)
+          }
+        }
       }
 
       // h. Emit audit log / timeline event recording candidate submission

@@ -16,6 +16,7 @@ import { Result } from '@/core/result/Result'
 import { db } from '@/lib/db'
 import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { employmentConfig } from '@/core/config/employment.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
 import { AdvanceEmploymentWorkflowUseCase } from './AdvanceEmploymentWorkflowUseCase'
 
@@ -95,7 +96,7 @@ export class PublishEmploymentApplicationUseCase
       const freeze = await this.prisma.workflow_freeze.create({
         data: {
           freeze_type: 'WEBSITE_PUBLICATION',
-          entity_type: 'EMPLOYMENT_APP',
+          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entity_id: app.application_id,
           reason: '21-Day Statutory Website Publication Notice',
           status: 'ACTIVE',
