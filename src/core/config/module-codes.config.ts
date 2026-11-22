@@ -33,6 +33,7 @@ export const CHECKABLE_ENTITY_TYPES = {
   COMPENSATION_PAYROLL: 'compensation_payroll',
   EMPLOYMENT_APPLICATION: 'employment_application',
   NOMINEE_POOL: 'nominee_pool',
+  NOMINEE_POOL_CONTRIBUTION: 'nominee_pool_contribution',
   FORM_I_CLAIM: 'form_i_claim',
   PROJECT: 'project',
   PAF_FAMILY: 'paf_family',
@@ -95,6 +96,9 @@ export function normalizeCheckableEntityType(rawType?: string | null): Checkable
   }
   if (upper === 'EMPLOYMENT_APP' || upper === 'EMPLOYMENT_APPLICATION' || upper === 'EMPLOYMENT') {
     return CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
+  }
+  if (upper === 'NOMINEE_POOL_CONTRIBUTION' || lower === 'nominee_pool_contribution' || upper === 'POOL_CONTRIBUTION' || lower === 'pool_contribution') {
+    return CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION
   }
   if (upper === 'NOMINEE_POOL' || lower === 'nominee_pool' || upper === 'POOL') {
     return CHECKABLE_ENTITY_TYPES.NOMINEE_POOL

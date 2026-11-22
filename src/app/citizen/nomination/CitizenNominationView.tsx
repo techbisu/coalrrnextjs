@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation } from '@tanstack/react-query'
 import {
   Briefcase,
   Users,
@@ -21,23 +21,16 @@ import {
   FileCheck,
   Eye,
   Landmark,
-  CheckSquare,
   Info,
-  Lock,
   Plus,
-  Phone,
   Sparkles,
   FileDown,
-  Building2,
-  MapPin,
-  Calendar,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Badge } from '@/shared/components/ui/badge'
 import { Progress } from '@/shared/components/ui/progress'
-import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import {
   Dialog,
   DialogContent,
@@ -56,7 +49,8 @@ import {
 } from '@/shared/components/ui/select'
 import { formatNumber } from '@/lib/utils/formatters'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
-import { citizenConfig } from '@/core/config/citizen.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { FileUploader } from '@/modules/file-management/components/FileUploader'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -95,11 +89,24 @@ interface PlotRecord {
   } | null
 }
 
-interface SubmittedNomination {
+export interface NomineePoolContributionDetail {
+  id: string
+  share_acres: number
+  owner_name: string
+  owner_id: string | null
+  claim_code: string | null
+  signed_form_a_doc_id: string | null
+  is_my_contribution: boolean
+}
+
+export interface SubmittedNomination {
   id: string
   nominee_name: string
   relationship_with_landloser: string
   signed_form_a_doc_id?: string | null
+  my_contribution_id?: string | null
+  my_signed_form_a_doc_id?: string | null
+  contributions?: NomineePoolContributionDetail[]
   pooled_acreage: number
   apply_button_unlocked: boolean
   claimant_name: string
@@ -116,7 +123,6 @@ export function CitizenNominationView({
   citizen,
   initialFamilyMembers,
 }: CitizenNominationViewProps) {
-  const queryClient = useQueryClient()
   const [activeMainTab, setActiveMainTab] = useState<'wizard' | 'list'>('wizard')
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1)
 
@@ -127,7 +133,6 @@ export function CitizenNominationView({
   // Step 2: Nominee Particulars
   const [nomineeName, setNomineeName] = useState('')
   const [relationship, setRelationship] = useState('Son')
-  const [fatherHusbandName, setFatherHusbandName] = useState('')
   const [nomineeAadhaarEpic, setNomineeAadhaarEpic] = useState('')
   const [nomineePan, setNomineePan] = useState('')
   const [dob, setDob] = useState('2000-01-01')
@@ -137,15 +142,15 @@ export function CitizenNominationView({
   const [presentAddress, setPresentAddress] = useState('')
   const [declarationAccepted, setDeclarationAccepted] = useState(false)
 
-  // Step 3 & 4 Active Pool ID
+  // Step 3 & 4 Active Pool ID & Contribution ID
   const [activePoolId, setActivePoolId] = useState<string | null>(null)
+  const [activeContributionId, setActiveContributionId] = useState<string | null>(null)
   const [activeNomineeName, setActiveNomineeName] = useState<string>('')
 
   // Quick upload modal for Submitted Nominations list
   const [uploadModalOpen, setUploadModalOpen] = useState(false)
   const [modalTargetPool, setModalTargetPool] = useState<SubmittedNomination | null>(null)
-  const [uploadFile, setUploadFile] = useState<File | null>(null)
-  const [isUploading, setIsUploading] = useState(false)
+  const [modalTargetContributionId, setModalTargetContributionId] = useState<string | null>(null)
 
   // Fetch nomination claims & submitted pools
   const { data, isLoading, refetch } = useQuery<{
@@ -277,8 +282,10 @@ export function CitizenNominationView({
     onSuccess: (data) => {
       toast.success('Form-A Nomination Act successfully recorded!')
       const poolId = data.pool?.pool_id || data.contribution?.pool_id
+      const contribId = data.contribution?.id || null
       if (poolId) {
         setActivePoolId(poolId)
+        setActiveContributionId(contribId)
         setActiveNomineeName(nomineeName)
         setWizardStep(3)
       }
@@ -289,31 +296,17 @@ export function CitizenNominationView({
     },
   })
 
-  // Upload physically signed Form-A
-  const handleUploadSignedDocument = async (poolId: string, file: File) => {
-    setIsUploading(true)
+  // Attach physically signed Form-A
+  const handleAttachSignedDoc = async (poolId: string, contributionId?: string, fileId?: string) => {
+    if (!fileId) return
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append('entity_type', 'nominee_pool')
-      formData.append('entity_id', poolId)
-      formData.append('module', 'NOMINEE_POOL')
-
-      const uploadRes = await fetch('/api/files/upload', {
-        method: 'POST',
-        body: formData,
-      })
-      const uploadData = await uploadRes.json()
-      if (!uploadRes.ok || !uploadData.file_id) {
-        throw new Error(uploadData.error || 'File upload failed')
-      }
-
       const patchRes = await fetch('/api/claims/nomination-form-a', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           pool_id: poolId,
-          signed_form_a_doc_id: uploadData.file_id,
+          contribution_id: contributionId || undefined,
+          signed_form_a_doc_id: fileId,
         }),
       })
       const patchData = await patchRes.json()
@@ -323,12 +316,9 @@ export function CitizenNominationView({
 
       toast.success('Physically signed Form-A successfully attached!')
       setUploadModalOpen(false)
-      setUploadFile(null)
       refetch()
     } catch (err: any) {
-      toast.error(err.message || 'Upload failed')
-    } finally {
-      setIsUploading(false)
+      toast.error(err.message || 'Attachment failed')
     }
   }
 
@@ -901,11 +891,25 @@ export function CitizenNominationView({
                       className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 text-xs"
                     >
                       <a
-                        href={`/api/claims/nomination-form-a/download?pool_id=${activePoolId}&format=pdf`}
+                        href={`/api/claims/nomination-form-a/download?pool_id=${activePoolId}${activeContributionId ? `&contribution_id=${activeContributionId}` : ''}&format=pdf`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
                         <Download className="h-4 w-4" /> Download Form-A (PDF)
+                      </a>
+                    </Button>
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 gap-2 text-xs"
+                    >
+                      <a
+                        href={`/api/claims/nomination-form-a/download?pool_id=${activePoolId}${activeContributionId ? `&contribution_id=${activeContributionId}` : ''}&format=docx`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Download className="h-4 w-4" /> Download Form-A (DOCX)
                       </a>
                     </Button>
                   </div>
@@ -954,61 +958,35 @@ export function CitizenNominationView({
                     Step 4: Upload Physically Signed Form-A
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Attach the scanned copy signed by Landowner, Nominee, and Witnesses.
+                    Attach the scanned deed signed by Landowner, Nominee, and 2 Witnesses using the official uploader.
                   </p>
                 </div>
+                <Badge variant="outline" className="border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+                  Pool ID: {activePoolId?.slice(0, 8)}…
+                </Badge>
               </div>
 
-              {/* Drag and Drop Upload Zone */}
-              <div className="rounded-2xl border-2 border-dashed border-border p-8 text-center hover:border-emerald-500 transition-colors">
-                <input
-                  type="file"
-                  id="form-a-file-input"
+              {/* Enterprise FileUploader */}
+              <div className="space-y-4">
+                <FileUploader
+                  module="EMPLOYMENT_APPLICATION"
+                  entity_type={CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION}
+                  entity_id={activeContributionId || activePoolId || undefined}
+                  tag="SIGNED_FORM_A"
                   accept=".pdf,.png,.jpg,.jpeg"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0]
-                    if (f) setUploadFile(f)
+                  maxSizeMb={10}
+                  multiple={false}
+                  showExisting={true}
+                  disabled={!activePoolId}
+                  label="Statutory Signed Form-A Deed"
+                  onUploadComplete={async (fileIds) => {
+                    const fileId = fileIds[0]
+                    if (fileId && activePoolId) {
+                      await handleAttachSignedDoc(activePoolId, activeContributionId || undefined, fileId)
+                    }
                   }}
                 />
-                <label
-                  htmlFor="form-a-file-input"
-                  className="cursor-pointer flex flex-col items-center justify-center gap-3"
-                >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600">
-                    <UploadCloud className="h-7 w-7" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-foreground">
-                      {uploadFile ? uploadFile.name : 'Click to Select or Drag and Drop Scanned Form-A'}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Supported formats: PDF, PNG, JPG (Maximum 10 MB)
-                    </p>
-                  </div>
-                </label>
               </div>
-
-              {uploadFile && (
-                <div className="flex items-center justify-between rounded-xl border border-border bg-muted/20 p-4 text-xs">
-                  <div className="flex items-center gap-3">
-                    <FileText className="h-6 w-6 text-emerald-600" />
-                    <div>
-                      <p className="font-bold text-foreground">{uploadFile.name}</p>
-                      <p className="text-muted-foreground">{(uploadFile.size / 1024).toFixed(1)} KB</p>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    disabled={isUploading || !activePoolId}
-                    onClick={() => activePoolId && handleUploadSignedDocument(activePoolId, uploadFile)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
-                  >
-                    {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                    Confirm &amp; Attach to Pool
-                  </Button>
-                </div>
-              )}
 
               {/* Step 4 Actions */}
               <div className="flex items-center justify-between pt-4 border-t border-border">
@@ -1108,24 +1086,93 @@ export function CitizenNominationView({
                       </Badge>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
-                      <div>
-                        <p className="text-[11px] text-muted-foreground">Plots Included:</p>
-                        <p className="font-semibold text-foreground truncate">{nom.plot_numbers || 'N/A'}</p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] text-muted-foreground">Signed Form-A Status:</p>
-                        {nom.signed_form_a_doc_id ? (
-                          <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Attached
+                    {nom.contributions && nom.contributions.length > 0 ? (
+                      <div className="space-y-2 border-t border-b border-border/50 py-2.5">
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                          <span className="font-semibold text-foreground">
+                            Contributing Landowner{nom.contributions.length > 1 ? `s (${nom.contributions.length})` : ''}:
                           </span>
-                        ) : (
-                          <span className="text-amber-600 font-semibold flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5" /> Pending Upload
-                          </span>
-                        )}
+                          <span>Total: {formatNumber(nom.pooled_acreage, 4)} Ac</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {nom.contributions.map((c) => (
+                            <div
+                              key={c.id}
+                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 border border-border/50 text-[11px]"
+                            >
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-foreground">{c.owner_name}</span>
+                                <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-mono">
+                                  {formatNumber(c.share_acres, 4)} Ac
+                                </Badge>
+                                {c.is_my_contribution && (
+                                  <Badge className="text-[9px] py-0 px-1 bg-emerald-600 text-white">Your Share</Badge>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {c.signed_form_a_doc_id ? (
+                                  <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center gap-1">
+                                    <CheckCircle2 className="h-3 w-3" /> Signed
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300 bg-amber-50/50 dark:bg-amber-950/20 flex items-center gap-1">
+                                    <Clock className="h-3 w-3" /> Pending
+                                  </Badge>
+                                )}
+                                <Button
+                                  asChild
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 px-1.5 text-[10px] gap-1 hover:text-emerald-600"
+                                >
+                                  <a
+                                    href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}&contribution_id=${c.id}&format=pdf`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`Download Form-A for ${c.owner_name}`}
+                                  >
+                                    <Download className="h-3 w-3" /> Deed
+                                  </a>
+                                </Button>
+                                {(c.is_my_contribution || nom.role_in_pool === 'STAFF' || nom.role_in_pool === 'NOMINEE') && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-6 px-1.5 text-[10px] gap-1 border-emerald-500/50 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                    onClick={() => {
+                                      setModalTargetPool(nom)
+                                      setModalTargetContributionId(c.id)
+                                      setUploadModalOpen(true)
+                                    }}
+                                  >
+                                    <UploadCloud className="h-3 w-3" /> {c.signed_form_a_doc_id ? 'Replace' : 'Upload'}
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
+                        <div>
+                          <p className="text-[11px] text-muted-foreground">Plots Included:</p>
+                          <p className="font-semibold text-foreground truncate">{nom.plot_numbers || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-muted-foreground">Signed Form-A Status:</p>
+                          {nom.my_signed_form_a_doc_id || nom.signed_form_a_doc_id ? (
+                            <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Attached
+                            </span>
+                          ) : (
+                            <span className="text-amber-600 font-semibold flex items-center gap-1">
+                              <Clock className="h-3.5 w-3.5" /> Pending Upload
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <Button
@@ -1135,11 +1182,11 @@ export function CitizenNominationView({
                         className="h-8 text-xs gap-1.5"
                       >
                         <a
-                          href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}&format=pdf`}
+                          href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}${nom.my_contribution_id ? `&contribution_id=${nom.my_contribution_id}` : ''}&format=pdf`}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          <Download className="h-3.5 w-3.5" /> Pre-filled Form-A
+                          <Download className="h-3.5 w-3.5" /> {nom.my_contribution_id ? 'My Pre-filled Form-A' : 'Pre-filled Form-A'}
                         </a>
                       </Button>
 
@@ -1147,12 +1194,15 @@ export function CitizenNominationView({
                         size="sm"
                         onClick={() => {
                           setModalTargetPool(nom)
+                          setModalTargetContributionId(
+                            nom.my_contribution_id || (nom.contributions && nom.contributions.length === 1 ? nom.contributions[0].id : null)
+                          )
                           setUploadModalOpen(true)
                         }}
                         className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
                       >
                         <UploadCloud className="h-3.5 w-3.5" />
-                        {nom.signed_form_a_doc_id ? 'Replace Signed Copy' : 'Upload Signed Copy'}
+                        {(nom.my_signed_form_a_doc_id || nom.signed_form_a_doc_id) ? 'Replace Signed Copy' : 'Upload Signed Copy'}
                       </Button>
                     </div>
                   </div>
@@ -1177,43 +1227,57 @@ export function CitizenNominationView({
           </DialogHeader>
 
           <div className="space-y-4 py-3 text-xs">
-            <div className="rounded-xl border-2 border-dashed border-border p-6 text-center hover:border-emerald-500 transition-colors">
-              <input
-                type="file"
-                id="modal-form-a-input"
+            {modalTargetPool?.contributions && modalTargetPool.contributions.length > 1 && (
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground font-medium">Select Contributing Share Deed:</Label>
+                <Select
+                  value={modalTargetContributionId || ''}
+                  onValueChange={(val) => setModalTargetContributionId(val)}
+                >
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Select contributing landowner share" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {modalTargetPool.contributions.map((c) => (
+                      <SelectItem key={c.id} value={c.id} className="text-xs">
+                        {c.owner_name} ({formatNumber(c.share_acres, 4)} Ac) {c.is_my_contribution ? '— (Your Share)' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {modalTargetPool && (
+              <FileUploader
+                key={`${modalTargetPool.id}-${modalTargetContributionId || 'pool'}`}
+                compact
+                module="EMPLOYMENT_APPLICATION"
+                entity_type={modalTargetContributionId ? CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION : CHECKABLE_ENTITY_TYPES.NOMINEE_POOL}
+                entity_id={modalTargetContributionId || modalTargetPool?.id}
+                fileId={(modalTargetContributionId ? modalTargetPool?.contributions?.find(c => c.id === modalTargetContributionId)?.signed_form_a_doc_id : undefined) || modalTargetPool?.my_signed_form_a_doc_id || modalTargetPool?.signed_form_a_doc_id || undefined}
+                tag="SIGNED_FORM_A"
                 accept=".pdf,.png,.jpg,.jpeg"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  if (f) setUploadFile(f)
+                maxSizeMb={10}
+                multiple={false}
+                showExisting={true}
+                onUploadComplete={async (fileIds) => {
+                  const fileId = fileIds[0]
+                  if (fileId && modalTargetPool) {
+                    await handleAttachSignedDoc(
+                      modalTargetPool.id,
+                      modalTargetContributionId || modalTargetPool.my_contribution_id || undefined,
+                      fileId
+                    )
+                  }
                 }}
               />
-              <label htmlFor="modal-form-a-input" className="cursor-pointer space-y-2">
-                <UploadCloud className="mx-auto h-8 w-8 text-emerald-600" />
-                <p className="font-semibold text-foreground">
-                  {uploadFile ? uploadFile.name : 'Select or drop signed Form-A document'}
-                </p>
-                <p className="text-[11px] text-muted-foreground">PDF, PNG, or JPG up to 10 MB</p>
-              </label>
-            </div>
+            )}
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" size="sm" onClick={() => setUploadModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              disabled={isUploading || !uploadFile || !modalTargetPool}
-              onClick={() => {
-                if (modalTargetPool && uploadFile) {
-                  handleUploadSignedDocument(modalTargetPool.id, uploadFile)
-                }
-              }}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
-            >
-              {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-              Upload &amp; Attach
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

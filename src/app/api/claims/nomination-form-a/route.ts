@@ -201,15 +201,41 @@ export async function GET() {
     })
 
     const poolIds = submittedPools.map((p) => p.pool_id)
-    const signedAttachments = poolIds.length > 0
+    const allContribIds = submittedPools
+      .flatMap((p) => (p.nominee_pool_contribution ?? []).map((c) => c.id))
+      .filter(Boolean)
+
+    const signedAttachments = (poolIds.length > 0 || allContribIds.length > 0)
       ? await db.file_attachment.findMany({
           where: {
-            entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
-            entity_id: { in: poolIds },
+            OR: [
+              ...(poolIds.length > 0
+                ? [{
+                    entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL', 'nominee_pool'] },
+                    entity_id: { in: poolIds },
+                  }]
+                : []),
+              ...(allContribIds.length > 0
+                ? [{
+                    entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION, 'nominee_pool_contribution', 'NOMINEE_POOL_CONTRIBUTION'] },
+                    entity_id: { in: allContribIds },
+                  }]
+                : []),
+            ],
           },
         })
       : []
-    const signedDocMap = new Map(signedAttachments.map((a) => [a.entity_id, a.file_id]))
+
+    const signedDocMap = new Map<string, string>()
+    const contribSignedDocMap = new Map<string, string>()
+    for (const a of signedAttachments) {
+      const et = String(a.entity_type || '').toLowerCase()
+      if (et === CHECKABLE_ENTITY_TYPES.NOMINEE_POOL || et === 'nominee_pool') {
+        signedDocMap.set(a.entity_id, a.file_id)
+      } else if (et === CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION || et === 'nominee_pool_contribution') {
+        contribSignedDocMap.set(a.entity_id, a.file_id)
+      }
+    }
 
     // Batched claim lookup (contribution.form_i_claim_id ?? share_register.claim_id).
     const ndAllContribs = submittedPools.flatMap((p) => p.nominee_pool_contribution ?? [])
@@ -275,11 +301,43 @@ export async function GET() {
           isCitizenScoped && pool.nominee_pan_hash && allowedHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
         )
 
+        const poolContribDetails = contributions.map((c: any) => {
+          const cl = c.form_i_claim
+          const o: any = cl ? ownerMap.get(cl.citizen_id_hash) : null
+          const ownerName = o?.full_name || cl?.claimant_name || 'Landowner'
+          const cSignedDocId = contribSignedDocMap.get(c.id) || null
+          const clHash = (cl?.citizen_id_hash || '').toLowerCase().trim()
+          const isMyContribution = Boolean(
+            isCitizenScoped && (
+              (clHash && allowedHashes.has(clHash)) ||
+              (citizenId && cl?.citizen_id === citizenId) ||
+              (citizenOwnerId && cl?.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId) ||
+              (citizenOwnerId && pool.owner_id && pool.owner_id.toLowerCase() === citizenOwnerId)
+            )
+          )
+          return {
+            id: c.id,
+            share_acres: Number(c.share_acres ?? 0),
+            owner_name: ownerName,
+            owner_id: cl?.owner_id || pool.owner_id || null,
+            claim_code: cl?.claim_code || null,
+            signed_form_a_doc_id: cSignedDocId,
+            is_my_contribution: isMyContribution,
+          }
+        })
+
+        const myContrib = poolContribDetails.find((c) => c.is_my_contribution)
+        const poolSignedDocId = signedDocMap.get(pool.pool_id) || (pool as any).signed_form_a_doc_id || null
+        const mySignedDocId = myContrib?.signed_form_a_doc_id || (poolContribDetails.length <= 1 ? poolSignedDocId : null)
+
         return {
           id: pool.pool_id,
           nominee_name: pool.nominee_name,
           relationship_with_landloser: pool.relationship_with_landloser || 'Son',
-          signed_form_a_doc_id: signedDocMap.get(pool.pool_id) || (pool as any).signed_form_a_doc_id || null,
+          signed_form_a_doc_id: poolSignedDocId,
+          my_contribution_id: myContrib?.id || null,
+          my_signed_form_a_doc_id: mySignedDocId,
+          contributions: poolContribDetails,
           pooled_acreage: Number(pool.pooled_acreage ?? 0),
           apply_button_unlocked: pool.apply_button_unlocked,
           claimant_name: claimantNames,
@@ -505,7 +563,7 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    const body = await readJson<{ pool_id: string; signed_form_a_doc_id: string }>(req)
+    const body = await readJson<{ pool_id: string; contribution_id?: string; signed_form_a_doc_id: string }>(req)
     if (!body || !body.pool_id || !body.signed_form_a_doc_id) {
       return badRequest('pool_id and signed_form_a_doc_id are required')
     }
@@ -525,6 +583,16 @@ export async function PATCH(req: NextRequest) {
       return badRequest('Nominee pool not found')
     }
 
+    const poolContributions = pool.nominee_pool_contribution ?? []
+    let targetContributionId = (body.contribution_id || '').trim()
+
+    if (targetContributionId) {
+      const match = poolContributions.some((c) => c.id === targetContributionId)
+      if (!match) {
+        return badRequest(`Contribution '${targetContributionId}' does not belong to nomination pool '${body.pool_id}'`)
+      }
+    }
+
     if (citizen) {
       const allowedPanHashes = new Set<string>()
       if (citizen.pan_hash) allowedPanHashes.add(citizen.pan_hash.toLowerCase().trim())
@@ -534,8 +602,38 @@ export async function PATCH(req: NextRequest) {
         allowedPanHashes.add(citizen.pan_number.toLowerCase().trim())
       }
 
+      // Auto-detect citizen's contribution if contribution_id was not explicitly specified
+      if (!targetContributionId) {
+        for (const c of poolContributions) {
+          const claimId = c.form_i_claim_id ?? c.share_register?.claim_id
+          if (claimId) {
+            const cl = await db.form_i_claim.findUnique({
+              where: { id: claimId },
+              select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
+            })
+            if (cl) {
+              const clHash = (cl.citizen_id_hash || '').toLowerCase()
+              const matches = (
+                (clHash && allowedPanHashes.has(clHash)) ||
+                (cl.citizen_id && cl.citizen_id.toLowerCase() === (citizen.id || '').toLowerCase()) ||
+                (citizen.owner_id && cl.owner_id && cl.owner_id.toLowerCase() === citizen.owner_id.toLowerCase())
+              )
+              if (matches) {
+                targetContributionId = c.id
+                break
+              }
+            }
+          }
+        }
+        if (!targetContributionId && pool.owner_id && citizen.owner_id && pool.owner_id.toLowerCase() === citizen.owner_id.toLowerCase()) {
+          if (poolContributions.length > 0) {
+            targetContributionId = poolContributions[0].id
+          }
+        }
+      }
+
       // 1. Is nominee candidate?
-      const isNominee = pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
+      const isNominee = Boolean(pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim()))
 
       // 2. Is landowner?
       let isLandowner = false
@@ -543,7 +641,7 @@ export async function PATCH(req: NextRequest) {
         isLandowner = true
       }
       if (!isLandowner) {
-        const contribClaimIds = (pool.nominee_pool_contribution ?? [])
+        const contribClaimIds = poolContributions
           .map((c) => c.form_i_claim_id ?? c.share_register?.claim_id)
           .filter(Boolean) as string[]
 
@@ -569,26 +667,89 @@ export async function PATCH(req: NextRequest) {
       if (!isNominee && !isLandowner) {
         return badRequest('Unauthorized: You can only upload signed Form-A documents for your own nomination pool')
       }
+
+      // If targeting a specific contribution and citizen is not the candidate, ensure they own that contribution
+      if (targetContributionId && !isNominee) {
+        const targetContrib = poolContributions.find((c) => c.id === targetContributionId)
+        if (targetContrib) {
+          const claimId = targetContrib.form_i_claim_id ?? targetContrib.share_register?.claim_id
+          if (claimId) {
+            const cl = await db.form_i_claim.findUnique({
+              where: { id: claimId },
+              select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
+            })
+            if (cl) {
+              const clHash = (cl.citizen_id_hash || '').toLowerCase()
+              const matches = (
+                (clHash && allowedPanHashes.has(clHash)) ||
+                (cl.citizen_id && cl.citizen_id.toLowerCase() === (citizen.id || '').toLowerCase()) ||
+                (citizen.owner_id && cl.owner_id && cl.owner_id.toLowerCase() === citizen.owner_id.toLowerCase()) ||
+                (citizen.owner_id && pool.owner_id && pool.owner_id.toLowerCase() === citizen.owner_id.toLowerCase())
+              )
+              if (!matches) {
+                return badRequest('Unauthorized: You can only upload signed Form-A documents for your own contributed share')
+              }
+            }
+          }
+        }
+      }
     }
 
     const actorId = staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'system')
 
-    const existing = await db.file_attachment.findFirst({
+    // 1. If contribution_id is determined, attach at contribution level
+    if (targetContributionId) {
+      const existingContrib = await db.file_attachment.findFirst({
+        where: {
+          entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION, 'nominee_pool_contribution', 'NOMINEE_POOL_CONTRIBUTION'] },
+          entity_id: targetContributionId,
+        },
+      })
+      if (existingContrib) {
+        await db.file_attachment.update({
+          where: { file_attachment_id: existingContrib.file_attachment_id },
+          data: {
+            file_id: body.signed_form_a_doc_id,
+            updt_ts: new Date(),
+            updt_by: actorId,
+          },
+        })
+      } else {
+        await db.file_attachment.create({
+          data: {
+            file_attachment_id: randomUUID(),
+            entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION,
+            entity_id: targetContributionId,
+            file_id: body.signed_form_a_doc_id,
+            entry_ts: new Date(),
+            updt_ts: new Date(),
+            entry_by: actorId,
+          },
+        })
+      }
+    }
+
+    // 2. Attach at pool level for backward compatibility
+    const existingPoolAtt = await db.file_attachment.findFirst({
       where: {
-        entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
+        entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL', 'nominee_pool'] },
         entity_id: body.pool_id,
       },
     })
 
-    if (existing) {
-      await db.file_attachment.update({
-        where: { file_attachment_id: existing.file_attachment_id },
-        data: {
-          file_id: body.signed_form_a_doc_id,
-          updt_ts: new Date(),
-          updt_by: actorId,
-        },
-      })
+    const isPrimaryOrOnly = !existingPoolAtt || !targetContributionId || (poolContributions.length <= 1) || (poolContributions[0]?.id === targetContributionId)
+
+    if (existingPoolAtt) {
+      if (isPrimaryOrOnly) {
+        await db.file_attachment.update({
+          where: { file_attachment_id: existingPoolAtt.file_attachment_id },
+          data: {
+            file_id: body.signed_form_a_doc_id,
+            updt_ts: new Date(),
+            updt_by: actorId,
+          },
+        })
+      }
     } else {
       await db.file_attachment.create({
         data: {
@@ -603,7 +764,12 @@ export async function PATCH(req: NextRequest) {
       })
     }
 
-    return ok({ success: true, pool_id: body.pool_id, signed_form_a_doc_id: body.signed_form_a_doc_id })
+    return ok({
+      success: true,
+      pool_id: body.pool_id,
+      contribution_id: targetContributionId || null,
+      signed_form_a_doc_id: body.signed_form_a_doc_id,
+    })
   } catch (e: any) {
     return serverError('Failed to update signed Form-A document', e.message || String(e))
   }

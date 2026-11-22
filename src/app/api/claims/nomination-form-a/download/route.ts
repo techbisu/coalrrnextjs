@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const poolId = url.searchParams.get('pool_id') || url.searchParams.get('id') || ''
+    const contributionId = url.searchParams.get('contribution_id') || ''
     const format = (url.searchParams.get('format') || 'pdf').toLowerCase() // 'docx' or 'pdf'
 
     if (!poolId) {
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest) {
     }
 
     const resolver = new FormAResolver()
-    const resolved = await resolver.resolve(poolId)
+    const resolved = await resolver.resolve(poolId, { contribution_id: contributionId || undefined })
 
     if (!resolved.fields || resolved.fields.Status === 'NOT_FOUND') {
       return new NextResponse('Nomination pool record not found for Form-A generation', { status: 404 })
@@ -108,15 +109,16 @@ export async function GET(req: NextRequest) {
     const safeCode = String(resolved.fields.ApplicationCode || poolId)
       .replace(/[^a-zA-Z0-9_-]/g, '_')
 
+    const contribSuffix = contributionId ? `_contrib-${contributionId.slice(0, 6)}` : ''
     let fileBuffer: Buffer = docxBuffer
     let mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    let fileName = `Form-A_${nomineeName}_${safeCode}.docx`
+    let fileName = `Form-A_${nomineeName}_${safeCode}${contribSuffix}.docx`
 
     if (format === 'pdf') {
       try {
         fileBuffer = await PdfService.convertToPdf(docxBuffer)
         mimeType = 'application/pdf'
-        fileName = `Form-A_${nomineeName}_${safeCode}.pdf`
+        fileName = `Form-A_${nomineeName}_${safeCode}${contribSuffix}.pdf`
       } catch (pdfErr) {
         console.warn('[Form-A Download] PDF conversion failed, falling back to DOCX download:', pdfErr)
       }

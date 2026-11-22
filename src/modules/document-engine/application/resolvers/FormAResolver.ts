@@ -75,9 +75,15 @@ export class FormAResolver implements IDocumentResolver {
       }))
       const plotContributions = p.nomineePlotContributions || p.nominee_plot_contribution || []
 
+      // Target contribution resolution (if contribution_id is passed in context for multi-owner separate Form-A)
+      const targetContributionId = context?.contribution_id ? String(context.contribution_id).trim() : ''
+      const targetContrib = targetContributionId
+        ? contributions.find((c: any) => c.id === targetContributionId)
+        : null
+
       // Primary claim and claimant information
       const claims = contributions.map((c: any) => c.form_i_claim).filter(Boolean)
-      const primaryClaim = (claims[0] || {}) as any
+      const primaryClaim = (targetContrib?.form_i_claim || claims[0] || {}) as any
 
       // Land Loser profile
       const landloserName = primaryClaim.claimant_name || 'N/A'
@@ -152,9 +158,25 @@ export class FormAResolver implements IDocumentResolver {
       const mouzaSet = new Set<string>()
       const plotNoSet = new Set<string>()
 
-      if (plotContributions.length > 0) {
+      const targetClaimPlots = primaryClaim?.form_i_claim_plot || []
+      const targetPlotIds = new Set(targetClaimPlots.map((tp: any) => tp.id))
+      const targetPlotNos = new Set(targetClaimPlots.map((tp: any) => tp.plot_no || tp.plot_number))
+
+      const activePlotContributions = targetContrib
+        ? (plotContributions.filter((pc: any) =>
+            (pc.form_i_claim_plot_id && targetPlotIds.has(pc.form_i_claim_plot_id)) ||
+            (pc.plot_number && targetPlotNos.has(pc.plot_number))
+          ).length > 0
+            ? plotContributions.filter((pc: any) =>
+                (pc.form_i_claim_plot_id && targetPlotIds.has(pc.form_i_claim_plot_id)) ||
+                (pc.plot_number && targetPlotNos.has(pc.plot_number))
+              )
+            : plotContributions)
+        : plotContributions
+
+      if (activePlotContributions.length > 0) {
         let slIdx = 1
-        for (const pc of plotContributions) {
+        for (const pc of activePlotContributions) {
           const plotNo = pc.plot_number || 'N/A'
           const shareAcres = Number(pc.nominated_share_acres ?? 0)
           
@@ -263,8 +285,9 @@ export class FormAResolver implements IDocumentResolver {
         }
       } else {
         // Fallback to contribution claims plots
+        const activeClaims = targetContrib && primaryClaim?.id ? [primaryClaim] : claims
         let slIdx = 1
-        for (const c of claims) {
+        for (const c of activeClaims) {
           const plots = c.form_i_claim_plot || []
           const cProfile = c.owner?.pan_hash ? claimantMap.get(c.owner.pan_hash) : null
           const cOwnerName = cProfile?.full_name || c.claimant_name || landloserName
@@ -403,8 +426,9 @@ export class FormAResolver implements IDocumentResolver {
           DirectPurchaseReference: tableRows.some(r => r.DirectPurchaseArea !== 'NA' && r.DirectPurchaseArea !== '0.0000') ? 'Direct Purchase' : 'NA',
           CBALAReference: tableRows.some(r => r.CBAArea !== 'NA' && r.CBAArea !== '0.0000') ? 'CBA Act' : (tableRows.some(r => r.LAArea !== 'NA' && r.LAArea !== '0.0000') ? 'LA Act' : 'NA'),
           Remarks: 'NA',
-          TotalOfferedArea: pooledAcreage.toFixed(4),
-          GrandTotalLand: pooledAcreage.toFixed(4),
+          TotalOfferedArea: (targetContrib ? Number(targetContrib.share_acres ?? 0) : pooledAcreage).toFixed(4),
+          GrandTotalLand: (targetContrib ? Number(targetContrib.share_acres ?? 0) : pooledAcreage).toFixed(4),
+          TotalPooledArea: pooledAcreage.toFixed(4),
           NomineeFatherName: nomineeFatherNameUpper,
           NomineeDOB: formatDOB(p.date_of_birth),
           NomineeAddress: nomineeAddress,
