@@ -45,9 +45,35 @@ export async function GET(req: NextRequest) {
             allowedPanHashes.add(citizen.pan_number.toLowerCase().trim())
           }
 
-          if (pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim())) {
+          let citizenOwnerId = (citizen.owner_id || '').toLowerCase().trim()
+          if (!citizenOwnerId && allowedPanHashes.size > 0) {
+            try {
+              const owner = await db.land_owner.findFirst({
+                where: { pan_hash: { in: Array.from(allowedPanHashes) } },
+                select: { owner_id: true },
+              })
+              if (owner?.owner_id) {
+                citizenOwnerId = owner.owner_id.toLowerCase().trim()
+              }
+            } catch {}
+          }
+
+          const candidateHashMatch = Boolean(
+            pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
+          )
+          const candidateFallbackMatch = Boolean(
+            pool.nominee_pan_last4 &&
+            citizen.pan_last4 &&
+            pool.nominee_pan_last4.toLowerCase() === citizen.pan_last4.toLowerCase() &&
+            pool.nominee_name &&
+            citizen.full_name &&
+            pool.nominee_name.toLowerCase().trim() === citizen.full_name.toLowerCase().trim()
+          )
+          const isCandidate = candidateHashMatch || candidateFallbackMatch
+
+          if (isCandidate) {
             isAllowed = true
-          } else if (citizen.owner_id && pool.owner_id && citizen.owner_id.toLowerCase() === pool.owner_id.toLowerCase()) {
+          } else if (citizenOwnerId && pool.owner_id && citizenOwnerId === pool.owner_id.toLowerCase()) {
             isAllowed = true
           } else {
             const contribClaimIds = (pool.nominee_pool_contribution ?? [])
@@ -60,7 +86,6 @@ export async function GET(req: NextRequest) {
                 select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
               })
               const citizenId = (citizen.id || '').toLowerCase()
-              const citizenOwnerId = (citizen.owner_id || '').toLowerCase()
 
               isAllowed = matchedClaims.some((c) => {
                 const cHash = (c.citizen_id_hash || '').toLowerCase()
@@ -70,6 +95,56 @@ export async function GET(req: NextRequest) {
                   (citizenOwnerId && c.owner_id && c.owner_id.toLowerCase() === citizenOwnerId)
                 )
               })
+            }
+
+            // Also check contribution entries directly (entry_by, share_register owner)
+            if (!isAllowed) {
+              const citizenId = (citizen.id || '').toLowerCase()
+              const poolContribs = pool.nominee_pool_contribution ?? []
+              isAllowed = poolContribs.some((c) => {
+                if (citizenId && c.entry_by && c.entry_by.toLowerCase() === citizenId) return true
+                if (citizenOwnerId && c.share_register?.owner_id && c.share_register.owner_id.toLowerCase() === citizenOwnerId) return true
+                if (c.share_register?.pan_hash && allowedPanHashes.has(c.share_register.pan_hash.toLowerCase().trim())) return true
+                return false
+              })
+            }
+          }
+
+          // If targeting a specific contribution and requester is not candidate, ensure ownership of that contribution
+          if (isAllowed && contributionId && !isCandidate) {
+            const targetContrib = (pool.nominee_pool_contribution ?? []).find((c) => c.id === contributionId)
+            if (targetContrib) {
+              let ownsThisContrib = false
+              const claimId = targetContrib.form_i_claim_id ?? targetContrib.share_register?.claim_id
+              if (claimId) {
+                const cl = await db.form_i_claim.findUnique({
+                  where: { id: claimId },
+                  select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
+                })
+                if (cl) {
+                  const clHash = (cl.citizen_id_hash || '').toLowerCase()
+                  ownsThisContrib = Boolean(
+                    (clHash && allowedPanHashes.has(clHash)) ||
+                    (cl.citizen_id && cl.citizen_id.toLowerCase() === (citizen.id || '').toLowerCase()) ||
+                    (citizenOwnerId && cl.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId)
+                  )
+                }
+              }
+              if (!ownsThisContrib) {
+                const citizenId = (citizen.id || '').toLowerCase()
+                if (targetContrib.entry_by && citizenId && targetContrib.entry_by.toLowerCase() === citizenId) {
+                  ownsThisContrib = true
+                } else if (targetContrib.share_register?.owner_id && citizenOwnerId && targetContrib.share_register.owner_id.toLowerCase() === citizenOwnerId) {
+                  ownsThisContrib = true
+                } else if (targetContrib.share_register?.pan_hash && allowedPanHashes.has(targetContrib.share_register.pan_hash.toLowerCase().trim())) {
+                  ownsThisContrib = true
+                } else if ((pool.nominee_pool_contribution ?? []).length <= 1 && citizenOwnerId && pool.owner_id && pool.owner_id.toLowerCase() === citizenOwnerId) {
+                  ownsThisContrib = true
+                }
+              }
+              if (!ownsThisContrib) {
+                return new NextResponse('Unauthorized to download this landowner contribution Form-A deed', { status: 403 })
+              }
             }
           }
 

@@ -38,15 +38,57 @@ export async function GET() {
     const allowedHashes = new Set<string>()
     let citizenOwnerId = ''
     let citizenId = ''
+    let citizenPanLast4 = ''
+    let citizenFullName = ''
 
     if (citizen) {
       citizenId = (citizen.id || '').toLowerCase().trim()
       citizenOwnerId = (citizen.owner_id || '').toLowerCase().trim()
+      citizenPanLast4 = (citizen.pan_last4 || '').toLowerCase().trim()
+      citizenFullName = (citizen.full_name || citizen.name || '').trim()
       if (citizen.pan_hash) allowedHashes.add(citizen.pan_hash.toLowerCase().trim())
       if (citizen.pan_number) {
         const canonical = IdentityCryptoService.hashPAN(citizen.pan_number)?.toLowerCase()
         if (canonical) allowedHashes.add(canonical)
         allowedHashes.add(citizen.pan_number.toLowerCase().trim())
+        if (!citizenPanLast4) citizenPanLast4 = citizen.pan_number.slice(-4).toLowerCase()
+      }
+
+      // Fallback owner_id resolution from db.account or db.land_owner if citizen.owner_id was null
+      if (!citizenOwnerId) {
+        try {
+          const acc = await db.account.findUnique({
+            where: { id: citizen.id },
+            select: { owner_id: true, pan_hash: true, pan_number_enc: true },
+          })
+          if (acc) {
+            if (acc.owner_id) citizenOwnerId = acc.owner_id.toLowerCase().trim()
+            if (acc.pan_hash) allowedHashes.add(acc.pan_hash.toLowerCase().trim())
+            if (acc.pan_number_enc && !citizen.pan_number) {
+              const plain = IdentityCryptoService.decrypt(acc.pan_number_enc)
+              if (plain) {
+                const canon = IdentityCryptoService.hashPAN(plain)?.toLowerCase()
+                if (canon) allowedHashes.add(canon)
+                allowedHashes.add(plain.toLowerCase().trim())
+                if (!citizenPanLast4) citizenPanLast4 = plain.slice(-4).toLowerCase()
+              }
+            }
+          }
+        } catch {}
+      }
+
+      if (!citizenOwnerId && allowedHashes.size > 0) {
+        try {
+          const owner = await db.land_owner.findFirst({
+            where: { pan_hash: { in: Array.from(allowedHashes) } },
+            select: { owner_id: true, full_name: true, pan_last4: true },
+          })
+          if (owner) {
+            if (owner.owner_id) citizenOwnerId = owner.owner_id.toLowerCase().trim()
+            if (!citizenPanLast4 && owner.pan_last4) citizenPanLast4 = owner.pan_last4.toLowerCase()
+            if (!citizenFullName && owner.full_name) citizenFullName = owner.full_name.trim()
+          }
+        } catch {}
       }
     } else if (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin'))) {
       const citizenUser = user as any
@@ -54,6 +96,8 @@ export async function GET() {
       let userPanHash = (citizenUser.pan_hash || citizenUser.aadhaar_hash || '').toLowerCase().trim()
       let userPlainPan = (citizenUser.pan_number || '').trim().toUpperCase()
       if (citizenUser.owner_id) citizenOwnerId = citizenUser.owner_id.toLowerCase().trim()
+      if (citizenUser.pan_last4) citizenPanLast4 = citizenUser.pan_last4.toLowerCase().trim()
+      if (citizenUser.name || citizenUser.full_name) citizenFullName = (citizenUser.name || citizenUser.full_name).trim()
 
       try {
         const acc = await db.account.findUnique({
@@ -62,6 +106,7 @@ export async function GET() {
         })
         if (acc) {
           if (acc.owner_id) citizenOwnerId = acc.owner_id.toLowerCase().trim()
+          if (acc.pan_hash) allowedHashes.add(acc.pan_hash.toLowerCase().trim())
           if (acc.pan_number_enc && !userPlainPan) {
             userPlainPan = IdentityCryptoService.decrypt(acc.pan_number_enc) || ''
           }
@@ -74,8 +119,23 @@ export async function GET() {
         const canonicalPanHash = IdentityCryptoService.hashPAN(userPlainPan)?.toLowerCase()
         if (canonicalPanHash) allowedHashes.add(canonicalPanHash)
         allowedHashes.add(userPlainPan.toLowerCase())
+        if (!citizenPanLast4) citizenPanLast4 = userPlainPan.slice(-4).toLowerCase()
       }
       if (userPanHash) allowedHashes.add(userPanHash)
+
+      if (!citizenOwnerId && allowedHashes.size > 0) {
+        try {
+          const owner = await db.land_owner.findFirst({
+            where: { pan_hash: { in: Array.from(allowedHashes) } },
+            select: { owner_id: true, full_name: true, pan_last4: true },
+          })
+          if (owner) {
+            if (owner.owner_id) citizenOwnerId = owner.owner_id.toLowerCase().trim()
+            if (!citizenPanLast4 && owner.pan_last4) citizenPanLast4 = owner.pan_last4.toLowerCase()
+            if (!citizenFullName && owner.full_name) citizenFullName = owner.full_name.trim()
+          }
+        } catch {}
+      }
     }
 
     // Filter claims if scoped to citizen
@@ -260,23 +320,48 @@ export async function GET() {
         if (!isCitizenScoped) return true
 
         // 1. Is nominee candidate?
-        if (pool.nominee_pan_hash && allowedHashes.has(pool.nominee_pan_hash.toLowerCase().trim())) {
-          return true
-        }
+        const candidateHashMatch = Boolean(
+          pool.nominee_pan_hash && allowedHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
+        )
+        const candidateFallbackMatch = Boolean(
+          pool.nominee_pan_last4 &&
+          citizenPanLast4 &&
+          pool.nominee_pan_last4.toLowerCase() === citizenPanLast4.toLowerCase() &&
+          pool.nominee_name &&
+          citizenFullName &&
+          pool.nominee_name.toLowerCase().trim() === citizenFullName.toLowerCase().trim()
+        )
+        const isCandidate = candidateHashMatch || candidateFallbackMatch
+        if (isCandidate) return true
 
         // 2. Is contributing landowner?
         if (pool.owner_id && citizenOwnerId && pool.owner_id.toLowerCase() === citizenOwnerId) {
           return true
         }
+        if (pool.entry_by && citizenId && pool.entry_by.toLowerCase() === citizenId) {
+          return true
+        }
 
         const poolContribs = pool.nominee_pool_contribution ?? []
         for (const c of poolContribs) {
+          if (citizenId && c.entry_by && c.entry_by.toLowerCase() === citizenId) {
+            return true
+          }
+          if (c.share_register) {
+            if (citizenOwnerId && c.share_register.owner_id && c.share_register.owner_id.toLowerCase() === citizenOwnerId) {
+              return true
+            }
+            if (c.share_register.pan_hash && allowedHashes.has(c.share_register.pan_hash.toLowerCase().trim())) {
+              return true
+            }
+          }
           const cl = ndClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '')
           if (cl) {
             const clHash = (cl.citizen_id_hash || '').toLowerCase().trim()
             if (clHash && allowedHashes.has(clHash)) return true
-            if (citizenId && (cl.citizen_id === citizenId)) return true
+            if (citizenId && cl.citizen_id && cl.citizen_id.toLowerCase() === citizenId) return true
             if (citizenOwnerId && cl.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId) return true
+            if (citizenId && (cl as any).entry_by && (cl as any).entry_by.toLowerCase() === citizenId) return true
           }
         }
 
@@ -297,9 +382,18 @@ export async function GET() {
         const claimCodes = Array.from(new Set(claims.map((c) => c?.claim_code).filter(Boolean))).join(', ') || 'N/A'
         const plotNumbers = Array.from(new Set(allPlots.map((p: any) => getDisplayPlotNo(p.plot_no)).filter(Boolean))).join(', ') || 'N/A'
 
-        const isCandidate = Boolean(
-          isCitizenScoped && pool.nominee_pan_hash && allowedHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
+        const candidateHashMatch = Boolean(
+          pool.nominee_pan_hash && allowedHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
         )
+        const candidateFallbackMatch = Boolean(
+          pool.nominee_pan_last4 &&
+          citizenPanLast4 &&
+          pool.nominee_pan_last4.toLowerCase() === citizenPanLast4.toLowerCase() &&
+          pool.nominee_name &&
+          citizenFullName &&
+          pool.nominee_name.toLowerCase().trim() === citizenFullName.toLowerCase().trim()
+        )
+        const isCandidate = Boolean(isCitizenScoped && (candidateHashMatch || candidateFallbackMatch))
 
         const poolContribDetails = contributions.map((c: any) => {
           const cl = c.form_i_claim
@@ -310,9 +404,12 @@ export async function GET() {
           const isMyContribution = Boolean(
             isCitizenScoped && (
               (clHash && allowedHashes.has(clHash)) ||
-              (citizenId && cl?.citizen_id === citizenId) ||
+              (citizenId && cl?.citizen_id && cl.citizen_id.toLowerCase() === citizenId) ||
+              (citizenId && c.entry_by && c.entry_by.toLowerCase() === citizenId) ||
               (citizenOwnerId && cl?.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId) ||
-              (citizenOwnerId && pool.owner_id && pool.owner_id.toLowerCase() === citizenOwnerId)
+              (citizenOwnerId && c.share_register?.owner_id && c.share_register.owner_id.toLowerCase() === citizenOwnerId) ||
+              (c.share_register?.pan_hash && allowedHashes.has(c.share_register.pan_hash.toLowerCase().trim())) ||
+              (contributions.length <= 1 && citizenOwnerId && pool.owner_id && pool.owner_id.toLowerCase() === citizenOwnerId)
             )
           )
           return {
@@ -390,6 +487,7 @@ export async function POST(req: NextRequest) {
       nominee_name,
       relationship_with_landloser,
       nominee_aadhaar_epic,
+      nominee_pan_no,
       date_of_birth,
       educational_qualification,
       nomination_share_percentage,
@@ -447,8 +545,12 @@ export async function POST(req: NextRequest) {
 
     const totalShareAcres = nominatedShareInput > 0 ? nominatedShareInput : (maxAvailablePlotShare || 1.0)
 
+    const rawPan = (nominee_pan_no || '').trim().toUpperCase()
     const cleanNomineeId = nominee_aadhaar_epic.trim().toUpperCase()
-    const nomineeHash = IdentityCryptoService.hashPAN(cleanNomineeId)!
+    const isEpicPan = /^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(cleanNomineeId)
+    const effectivePan = rawPan || (isEpicPan ? cleanNomineeId : '')
+    const nomineeHash = effectivePan ? IdentityCryptoService.hashPAN(effectivePan)! : IdentityCryptoService.hashPAN(cleanNomineeId)!
+    const nomineePanLast4 = effectivePan ? effectivePan.slice(-4) : cleanNomineeId.slice(-4)
 
     const actorId = staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'PORTAL')
 
@@ -457,11 +559,18 @@ export async function POST(req: NextRequest) {
       where: { nominee_pan_hash: nomineeHash },
     })
 
+    if (!pool && effectivePan && cleanNomineeId !== effectivePan) {
+      pool = await db.employment_nominee_pool.findFirst({
+        where: { nominee_pan_hash: IdentityCryptoService.hashPAN(cleanNomineeId)! },
+      })
+    }
+
     if (!pool) {
       pool = await db.employment_nominee_pool.create({
         data: {
           pool_id: randomUUID(),
           nominee_pan_hash: nomineeHash,
+          nominee_pan_last4: nomineePanLast4,
           proj_cd: (claim as any).proj_cd || 'DEFAULT',
           nominee_name,
           relationship_with_landloser: relationship_with_landloser || 'Son',
@@ -476,6 +585,8 @@ export async function POST(req: NextRequest) {
       pool = await db.employment_nominee_pool.update({
         where: { pool_id: pool.pool_id },
         data: {
+          nominee_pan_hash: nomineeHash,
+          nominee_pan_last4: pool.nominee_pan_last4 || nomineePanLast4,
           pooled_acreage: newPooled as any,
           apply_button_unlocked: newPooled >= 2.0,
           updt_by: actorId,
@@ -602,6 +713,19 @@ export async function PATCH(req: NextRequest) {
         allowedPanHashes.add(citizen.pan_number.toLowerCase().trim())
       }
 
+      let citizenOwnerId = (citizen.owner_id || '').toLowerCase().trim()
+      if (!citizenOwnerId && allowedPanHashes.size > 0) {
+        try {
+          const owner = await db.land_owner.findFirst({
+            where: { pan_hash: { in: Array.from(allowedPanHashes) } },
+            select: { owner_id: true },
+          })
+          if (owner?.owner_id) {
+            citizenOwnerId = owner.owner_id.toLowerCase().trim()
+          }
+        } catch {}
+      }
+
       // Auto-detect citizen's contribution if contribution_id was not explicitly specified
       if (!targetContributionId) {
         for (const c of poolContributions) {
@@ -616,7 +740,7 @@ export async function PATCH(req: NextRequest) {
               const matches = (
                 (clHash && allowedPanHashes.has(clHash)) ||
                 (cl.citizen_id && cl.citizen_id.toLowerCase() === (citizen.id || '').toLowerCase()) ||
-                (citizen.owner_id && cl.owner_id && cl.owner_id.toLowerCase() === citizen.owner_id.toLowerCase())
+                (citizenOwnerId && cl.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId)
               )
               if (matches) {
                 targetContributionId = c.id
@@ -625,7 +749,7 @@ export async function PATCH(req: NextRequest) {
             }
           }
         }
-        if (!targetContributionId && pool.owner_id && citizen.owner_id && pool.owner_id.toLowerCase() === citizen.owner_id.toLowerCase()) {
+        if (!targetContributionId && pool.owner_id && citizenOwnerId && pool.owner_id.toLowerCase() === citizenOwnerId) {
           if (poolContributions.length > 0) {
             targetContributionId = poolContributions[0].id
           }
@@ -633,11 +757,22 @@ export async function PATCH(req: NextRequest) {
       }
 
       // 1. Is nominee candidate?
-      const isNominee = Boolean(pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim()))
+      const candidateHashMatch = Boolean(
+        pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
+      )
+      const candidateFallbackMatch = Boolean(
+        pool.nominee_pan_last4 &&
+        citizen.pan_last4 &&
+        pool.nominee_pan_last4.toLowerCase() === citizen.pan_last4.toLowerCase() &&
+        pool.nominee_name &&
+        citizen.full_name &&
+        pool.nominee_name.toLowerCase().trim() === citizen.full_name.toLowerCase().trim()
+      )
+      const isNominee = candidateHashMatch || candidateFallbackMatch
 
       // 2. Is landowner?
       let isLandowner = false
-      if (citizen.owner_id && pool.owner_id && citizen.owner_id.toLowerCase() === pool.owner_id.toLowerCase()) {
+      if (citizenOwnerId && pool.owner_id && citizenOwnerId === pool.owner_id.toLowerCase()) {
         isLandowner = true
       }
       if (!isLandowner) {
@@ -651,7 +786,6 @@ export async function PATCH(req: NextRequest) {
             select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
           })
           const citizenId = (citizen.id || '').toLowerCase()
-          const citizenOwnerId = (citizen.owner_id || '').toLowerCase()
 
           isLandowner = matchedClaims.some((c) => {
             const cHash = (c.citizen_id_hash || '').toLowerCase()
@@ -683,8 +817,10 @@ export async function PATCH(req: NextRequest) {
               const matches = (
                 (clHash && allowedPanHashes.has(clHash)) ||
                 (cl.citizen_id && cl.citizen_id.toLowerCase() === (citizen.id || '').toLowerCase()) ||
-                (citizen.owner_id && cl.owner_id && cl.owner_id.toLowerCase() === citizen.owner_id.toLowerCase()) ||
-                (citizen.owner_id && pool.owner_id && pool.owner_id.toLowerCase() === citizen.owner_id.toLowerCase())
+                (citizenOwnerId && cl.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId) ||
+                (targetContrib.entry_by && (citizen.id || '') && targetContrib.entry_by.toLowerCase() === (citizen.id || '').toLowerCase()) ||
+                (targetContrib.share_register?.owner_id && citizenOwnerId && targetContrib.share_register.owner_id.toLowerCase() === citizenOwnerId) ||
+                (poolContributions.length <= 1 && citizenOwnerId && pool.owner_id && pool.owner_id.toLowerCase() === citizenOwnerId)
               )
               if (!matches) {
                 return badRequest('Unauthorized: You can only upload signed Form-A documents for your own contributed share')

@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import Link from 'next/link'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Briefcase,
   Users,
@@ -21,16 +21,23 @@ import {
   FileCheck,
   Eye,
   Landmark,
+  CheckSquare,
   Info,
+  Lock,
   Plus,
+  Phone,
   Sparkles,
   FileDown,
+  Building2,
+  MapPin,
+  Calendar,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Badge } from '@/shared/components/ui/badge'
 import { Progress } from '@/shared/components/ui/progress'
+import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import {
   Dialog,
   DialogContent,
@@ -49,6 +56,7 @@ import {
 } from '@/shared/components/ui/select'
 import { formatNumber } from '@/lib/utils/formatters'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { citizenConfig } from '@/core/config/citizen.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { FileUploader } from '@/modules/file-management/components/FileUploader'
 import { toast } from 'sonner'
@@ -123,6 +131,7 @@ export function CitizenNominationView({
   citizen,
   initialFamilyMembers,
 }: CitizenNominationViewProps) {
+  const queryClient = useQueryClient()
   const [activeMainTab, setActiveMainTab] = useState<'wizard' | 'list'>('wizard')
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1)
 
@@ -133,6 +142,7 @@ export function CitizenNominationView({
   // Step 2: Nominee Particulars
   const [nomineeName, setNomineeName] = useState('')
   const [relationship, setRelationship] = useState('Son')
+  const [fatherHusbandName, setFatherHusbandName] = useState('')
   const [nomineeAadhaarEpic, setNomineeAadhaarEpic] = useState('')
   const [nomineePan, setNomineePan] = useState('')
   const [dob, setDob] = useState('2000-01-01')
@@ -151,6 +161,7 @@ export function CitizenNominationView({
   const [uploadModalOpen, setUploadModalOpen] = useState(false)
   const [modalTargetPool, setModalTargetPool] = useState<SubmittedNomination | null>(null)
   const [modalTargetContributionId, setModalTargetContributionId] = useState<string | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
 
   // Fetch nomination claims & submitted pools
   const { data, isLoading, refetch } = useQuery<{
@@ -299,6 +310,7 @@ export function CitizenNominationView({
   // Attach physically signed Form-A
   const handleAttachSignedDoc = async (poolId: string, contributionId?: string, fileId?: string) => {
     if (!fileId) return
+    setIsUploading(true)
     try {
       const patchRes = await fetch('/api/claims/nomination-form-a', {
         method: 'PATCH',
@@ -319,11 +331,20 @@ export function CitizenNominationView({
       refetch()
     } catch (err: any) {
       toast.error(err.message || 'Attachment failed')
+    } finally {
+      setIsUploading(false)
     }
   }
 
   // Check if citizen is a nominee in any pool
   const candidatePools = submittedNominations.filter((n) => n.role_in_pool === 'NOMINEE')
+
+  // Auto-switch to list tab if citizen is a pure nominee candidate without land holdings
+  useEffect(() => {
+    if (!isLoading && plots.length === 0 && candidatePools.length > 0) {
+      setActiveMainTab('list')
+    }
+  }, [isLoading, plots.length, candidatePools.length])
 
   return (
     <div className="mx-auto max-w-7xl w-full px-4 py-6 sm:py-8 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
@@ -365,7 +386,13 @@ export function CitizenNominationView({
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
             <div className="rounded-xl border border-border/80 bg-background/80 p-3.5 backdrop-blur-xs text-xs space-y-1">
               <div className="flex justify-between items-center gap-4 text-muted-foreground">
-                <span>Verified Landowner:</span>
+                <span>
+                  {plots.length > 0
+                    ? 'Verified Landowner:'
+                    : candidatePools.length > 0
+                    ? 'Nominated Candidate:'
+                    : 'Verified Citizen:'}
+                </span>
                 <span className="font-semibold text-foreground">{citizen.full_name}</span>
               </div>
               <div className="flex justify-between items-center gap-4 text-muted-foreground">
@@ -898,20 +925,6 @@ export function CitizenNominationView({
                         <Download className="h-4 w-4" /> Download Form-A (PDF)
                       </a>
                     </Button>
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 gap-2 text-xs"
-                    >
-                      <a
-                        href={`/api/claims/nomination-form-a/download?pool_id=${activePoolId}${activeContributionId ? `&contribution_id=${activeContributionId}` : ''}&format=docx`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <Download className="h-4 w-4" /> Download Form-A (DOCX)
-                      </a>
-                    </Button>
                   </div>
                 </div>
 
@@ -970,19 +983,15 @@ export function CitizenNominationView({
               <div className="space-y-4">
                 <FileUploader
                   module="EMPLOYMENT_APPLICATION"
-                  entity_type={CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION}
-                  entity_id={activeContributionId || activePoolId || undefined}
-                  tag="SIGNED_FORM_A"
+                  entity_type={CHECKABLE_ENTITY_TYPES.NOMINEE_POOL}
+                  entity_id={activePoolId || undefined}
+                  tag="signed_form_a"
                   accept=".pdf,.png,.jpg,.jpeg"
                   maxSizeMb={10}
-                  multiple={false}
-                  showExisting={true}
-                  disabled={!activePoolId}
                   label="Statutory Signed Form-A Deed"
                   onUploadComplete={async (fileIds) => {
-                    const fileId = fileIds[0]
-                    if (fileId && activePoolId) {
-                      await handleAttachSignedDoc(activePoolId, activeContributionId || undefined, fileId)
+                    if (fileIds && fileIds.length > 0 && activePoolId) {
+                      await handleAttachSignedDoc(activePoolId, activeContributionId || undefined, fileIds[0])
                     }
                   }}
                 />
@@ -1086,12 +1095,10 @@ export function CitizenNominationView({
                       </Badge>
                     </div>
 
-                    {nom.contributions && nom.contributions.length > 0 ? (
+                    {nom.contributions && nom.contributions.length > 1 ? (
                       <div className="space-y-2 border-t border-b border-border/50 py-2.5">
                         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                          <span className="font-semibold text-foreground">
-                            Contributing Landowner{nom.contributions.length > 1 ? `s (${nom.contributions.length})` : ''}:
-                          </span>
+                          <span className="font-semibold text-foreground">Contributing Landowners ({nom.contributions.length}):</span>
                           <span>Total: {formatNumber(nom.pooled_acreage, 4)} Ac</span>
                         </div>
                         <div className="space-y-1.5">
@@ -1102,7 +1109,7 @@ export function CitizenNominationView({
                             >
                               <div className="flex items-center gap-1.5">
                                 <span className="font-semibold text-foreground">{c.owner_name}</span>
-                                <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-mono">
+                                <Badge variant="outline" className="text-[10px] py-0 px-1.5">
                                   {formatNumber(c.share_acres, 4)} Ac
                                 </Badge>
                                 {c.is_my_contribution && (
@@ -1186,7 +1193,7 @@ export function CitizenNominationView({
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          <Download className="h-3.5 w-3.5" /> {nom.my_contribution_id ? 'My Pre-filled Form-A' : 'Pre-filled Form-A'}
+                          <Download className="h-3.5 w-3.5" /> {nom.contributions && nom.contributions.length > 1 && nom.my_contribution_id ? 'My Pre-filled Form-A' : 'Pre-filled Form-A'}
                         </a>
                       </Button>
 
@@ -1251,23 +1258,20 @@ export function CitizenNominationView({
             {modalTargetPool && (
               <FileUploader
                 key={`${modalTargetPool.id}-${modalTargetContributionId || 'pool'}`}
-                compact
                 module="EMPLOYMENT_APPLICATION"
-                entity_type={modalTargetContributionId ? CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION : CHECKABLE_ENTITY_TYPES.NOMINEE_POOL}
-                entity_id={modalTargetContributionId || modalTargetPool?.id}
-                fileId={(modalTargetContributionId ? modalTargetPool?.contributions?.find(c => c.id === modalTargetContributionId)?.signed_form_a_doc_id : undefined) || modalTargetPool?.my_signed_form_a_doc_id || modalTargetPool?.signed_form_a_doc_id || undefined}
-                tag="SIGNED_FORM_A"
+                entity_type={CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION}
+                entity_id={modalTargetContributionId || modalTargetPool.id}
+                tag="signed_form_a"
                 accept=".pdf,.png,.jpg,.jpeg"
                 maxSizeMb={10}
-                multiple={false}
-                showExisting={true}
+                compact={true}
+                label="Signed Form-A Document"
                 onUploadComplete={async (fileIds) => {
-                  const fileId = fileIds[0]
-                  if (fileId && modalTargetPool) {
+                  if (fileIds && fileIds.length > 0 && modalTargetPool) {
                     await handleAttachSignedDoc(
                       modalTargetPool.id,
-                      modalTargetContributionId || modalTargetPool.my_contribution_id || undefined,
-                      fileId
+                      modalTargetContributionId || undefined,
+                      fileIds[0]
                     )
                   }
                 }}

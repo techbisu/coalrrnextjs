@@ -999,4 +999,28 @@
 - **Enforcement Layer**: Document Engine Resolver + API Route Handlers + Entity Type Validation + Enterprise FileUploader
 - **Last Verified**: 2026-11-22
 
+---
+
+### BR-57: Citizen Portal Nomination Record Visibility & Scope Isolation Invariant
+- **Category**: Security / Multi-Tenant Isolation / Citizen Portal Entitlements
+- **Rule Statement**:
+  1. **Nominated Candidate Visibility**:
+     A citizen authenticated in the Citizen Portal who is the nominated candidate in an employment nomination pool (`nominee_pan_hash` matches citizen's authenticated PAN or Aadhaar/EPIC hash, with fallback to `nominee_pan_last4` and case-insensitive full name match) can exclusively view and download nomination records for pools in which they are the designated nominee. They must never see nomination records belonging to other candidates or unrelated landowners.
+  2. **Landowner Visibility**:
+     A landowner citizen authenticated in the Citizen Portal can exclusively view nomination records for pools that they created (`pool.owner_id` or `pool.entry_by`) or contributed land shares to via their verified Form-I claims or share register records (`claim.citizen_id_hash`, `claim.citizen_id`, `claim.owner_id`, or `share_register.owner_id`).
+  3. **Zero Cross-Citizen Leakage**:
+     An unrelated citizen (neither the nominated candidate nor a contributing landowner of a pool) has zero visibility into that pool; `submitted_nominations` returns strictly empty (`[]`), and download/upload requests are rejected with HTTP 401 Unauthorized.
+  4. **Multi-Landowner Contribution Isolation & Deed Protection**:
+     In a multi-landowner pool where multiple landowners contribute distinct land shares, each landowner's view marks only their own contributed share as `is_my_contribution: true`. A landowner cannot upload, replace, or overwrite another landowner's signed Form-A deed, and cannot download another landowner's contribution deed with their personal particulars (rejected with HTTP 403 Forbidden).
+  5. **Nominee PAN Discovery Guarantee**:
+     When submitting a Form-A nomination via `POST /api/claims/nomination-form-a`, if `nominee_pan_no` is provided, `nominee_pan_hash` and `nominee_pan_last4` must be computed and persisted on the nominee pool so the candidate can immediately discover and access their nomination upon logging into the Citizen Portal using PAN OTP.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/employment/MultiLandownerFormA.test.ts`)
+- **Code & Catalog Evidence**:
+  - API Routes: `src/app/api/claims/nomination-form-a/route.ts` (GET, POST, PATCH), `src/app/api/claims/nomination-form-a/download/route.ts` (GET)
+  - UI Component: `src/app/citizen/nomination/CitizenNominationView.tsx` (Dynamic role badge & auto-switch to list tab for pure candidates)
+  - Tests: `tests/unit/employment/MultiLandownerFormA.test.ts`
+- **Enforcement Layer**: API Route RBAC & Scoping Filters + Citizen Identity Resolution + Download/Upload Guard Gates
+- **Last Verified**: 2026-11-22
+
+
 

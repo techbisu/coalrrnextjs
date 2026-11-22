@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { FormAResolver } from '@/modules/document-engine/application/resolvers/FormAResolver'
-import { GET, PATCH } from '@/app/api/claims/nomination-form-a/route'
+import { GET, POST, PATCH } from '@/app/api/claims/nomination-form-a/route'
+import { GET as downloadGET } from '@/app/api/claims/nomination-form-a/download/route'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { db } from '@/lib/db'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
@@ -22,6 +24,15 @@ vi.mock('@/infrastructure/di/Container', () => ({
   },
 }))
 
+vi.mock('@/lib/engines', () => ({
+  DocxGeneratorEngine: {
+    generate: vi.fn(() => Buffer.from('mock-docx')),
+  },
+  PdfService: {
+    convertToPdf: vi.fn(async () => Buffer.from('mock-pdf')),
+  },
+}))
+
 vi.mock('@/lib/db', () => ({
   db: {
     account: {
@@ -34,9 +45,16 @@ vi.mock('@/lib/db', () => ({
       findFirst: vi.fn(),
       findUnique: vi.fn(),
       findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
     },
     employment_nominee_pool_contribution: {
       findMany: vi.fn(),
+      upsert: vi.fn(),
+    },
+    share_register: {
+      findFirst: vi.fn(),
+      create: vi.fn(),
     },
     form_i_claim: {
       findMany: vi.fn(),
@@ -44,6 +62,7 @@ vi.mock('@/lib/db', () => ({
     },
     land_owner: {
       findMany: vi.fn(),
+      findFirst: vi.fn(),
     },
     file_attachment: {
       findMany: vi.fn(),
@@ -53,6 +72,8 @@ vi.mock('@/lib/db', () => ({
     },
     file_record: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
     },
     $queryRawUnsafe: vi.fn(),
   },
@@ -288,6 +309,394 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
           }),
         })
       )
+    })
+  })
+
+  describe('Citizen Portal Scoping & Record Isolation', () => {
+    const candidatePan = 'ABCDE1234F'
+    const candidatePanHash = IdentityCryptoService.hashPAN(candidatePan)!
+    const candidatePanLast4 = '1234'
+    const otherCandidatePanHash = IdentityCryptoService.hashPAN('ZZZZZ9999Z')!
+
+    const mockPool1 = {
+      pool_id: 'pool-cand-1',
+      nominee_name: 'Rahul Ghosh',
+      nominee_pan_hash: candidatePanHash,
+      nominee_pan_last4: candidatePanLast4,
+      relationship_with_landloser: 'Son',
+      pooled_acreage: 2.0000,
+      apply_button_unlocked: true,
+      owner_id: 'owner-uuid-1',
+      entry_by: 'citizen-owner-1',
+      entry_ts: new Date(),
+      updt_ts: new Date(),
+      nominee_pool_contribution: [
+        {
+          id: 'contrib-p1-1',
+          pool_id: 'pool-cand-1',
+          form_i_claim_id: 'claim-owner-1',
+          share_acres: 2.0000,
+          entry_by: 'citizen-owner-1',
+        },
+      ],
+      application: [],
+    }
+
+    const mockPool2 = {
+      pool_id: 'pool-other-2',
+      nominee_name: 'Other Nominee',
+      nominee_pan_hash: otherCandidatePanHash,
+      nominee_pan_last4: '9999',
+      relationship_with_landloser: 'Brother',
+      pooled_acreage: 2.1000,
+      apply_button_unlocked: true,
+      owner_id: 'owner-uuid-2',
+      entry_by: 'citizen-owner-2',
+      entry_ts: new Date(),
+      updt_ts: new Date(),
+      nominee_pool_contribution: [
+        {
+          id: 'contrib-p2-1',
+          pool_id: 'pool-other-2',
+          form_i_claim_id: 'claim-owner-2',
+          share_acres: 2.1000,
+          entry_by: 'citizen-owner-2',
+        },
+      ],
+      application: [],
+    }
+
+    beforeEach(() => {
+      vi.mocked(authorizeApi).mockResolvedValue({ success: false } as any)
+      vi.mocked(getClaimsUseCase.execute).mockResolvedValue({ isSuccess: true, value: [] } as any)
+      vi.mocked(db.document_instance.findMany).mockResolvedValue([])
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([])
+      vi.mocked(db.employment_nominee_pool.findMany).mockResolvedValue([mockPool1, mockPool2] as any)
+      vi.mocked(db.file_attachment.findMany).mockResolvedValue([])
+      vi.mocked(db.land_owner.findMany).mockResolvedValue([])
+      vi.mocked(db.form_i_claim.findMany).mockResolvedValue([
+        { id: 'claim-owner-1', claim_code: 'CLM-01', claimant_name: 'Owner 1', citizen_id_hash: 'hash-owner-1', owner_id: 'owner-uuid-1', citizen_id: 'citizen-owner-1' },
+        { id: 'claim-owner-2', claim_code: 'CLM-02', claimant_name: 'Owner 2', citizen_id_hash: 'hash-owner-2', owner_id: 'owner-uuid-2', citizen_id: 'citizen-owner-2' },
+      ] as any)
+    })
+
+    it('nominated candidate citizen sees ONLY the pool where they are nominated', async () => {
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'candidate-user-uuid',
+        name: 'Rahul Ghosh',
+        full_name: 'Rahul Ghosh',
+        pan_hash: candidatePanHash,
+        pan_last4: candidatePanLast4,
+        pan_number: candidatePan,
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: null,
+      })
+
+      const res = await GET()
+      expect(res.status).toBe(200)
+      const data = await res.json()
+
+      expect(data.submitted_nominations).toBeDefined()
+      expect(data.submitted_nominations.length).toBe(1)
+      expect(data.submitted_nominations[0].id).toBe('pool-cand-1')
+      expect(data.submitted_nominations[0].role_in_pool).toBe('NOMINEE')
+      // Pool 2 must be excluded
+      expect(data.submitted_nominations.some((n: any) => n.id === 'pool-other-2')).toBe(false)
+    })
+
+    it('landowner citizen sees ONLY the pools they created or contributed land to', async () => {
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'citizen-owner-1',
+        name: 'Owner 1',
+        full_name: 'Owner 1',
+        pan_hash: 'hash-owner-1',
+        pan_last4: '0001',
+        pan_number: 'OWNER0001A',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: 'owner-uuid-1',
+      })
+
+      const res = await GET()
+      expect(res.status).toBe(200)
+      const data = await res.json()
+
+      expect(data.submitted_nominations).toBeDefined()
+      expect(data.submitted_nominations.length).toBe(1)
+      expect(data.submitted_nominations[0].id).toBe('pool-cand-1')
+      expect(data.submitted_nominations[0].role_in_pool).toBe('LANDOWNER')
+      expect(data.submitted_nominations[0].contributions[0].is_my_contribution).toBe(true)
+      // Pool 2 must be excluded
+      expect(data.submitted_nominations.some((n: any) => n.id === 'pool-other-2')).toBe(false)
+    })
+
+    it('unrelated citizen sees ZERO nomination records', async () => {
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'unrelated-user-uuid',
+        name: 'Unrelated Citizen',
+        full_name: 'Unrelated Citizen',
+        pan_hash: IdentityCryptoService.hashPAN('UNRELATED1Z')!,
+        pan_last4: 'LE1Z',
+        pan_number: 'UNRELATED1Z',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: 'unrelated-owner-uuid',
+      })
+
+      const res = await GET()
+      expect(res.status).toBe(200)
+      const data = await res.json()
+
+      expect(data.submitted_nominations).toBeDefined()
+      expect(data.submitted_nominations.length).toBe(0)
+    })
+
+    it('in a multi-landowner pool, each landowner only sees is_my_contribution=true on their own contribution', async () => {
+      const multiOwnerPool = {
+        pool_id: 'pool-multi-1',
+        nominee_name: 'Joint Nominee',
+        nominee_pan_hash: IdentityCryptoService.hashPAN('JOINT0001A')!,
+        nominee_pan_last4: '001A',
+        relationship_with_landloser: 'Son',
+        pooled_acreage: 2.2000,
+        apply_button_unlocked: true,
+        owner_id: 'owner-uuid-A',
+        entry_by: 'citizen-owner-A',
+        entry_ts: new Date(),
+        updt_ts: new Date(),
+        nominee_pool_contribution: [
+          {
+            id: 'contrib-A',
+            pool_id: 'pool-multi-1',
+            form_i_claim_id: 'claim-A',
+            share_acres: 1.2000,
+            entry_by: 'citizen-owner-A',
+          },
+          {
+            id: 'contrib-B',
+            pool_id: 'pool-multi-1',
+            form_i_claim_id: 'claim-B',
+            share_acres: 1.0000,
+            entry_by: 'citizen-owner-B',
+          },
+        ],
+        application: [],
+      }
+
+      vi.mocked(db.employment_nominee_pool.findMany).mockResolvedValue([multiOwnerPool] as any)
+      vi.mocked(db.form_i_claim.findMany).mockResolvedValue([
+        { id: 'claim-A', claim_code: 'CLM-A', claimant_name: 'Owner A', citizen_id_hash: 'hash-owner-A', owner_id: 'owner-uuid-A', citizen_id: 'citizen-owner-A' },
+        { id: 'claim-B', claim_code: 'CLM-B', claimant_name: 'Owner B', citizen_id_hash: 'hash-owner-B', owner_id: 'owner-uuid-B', citizen_id: 'citizen-owner-B' },
+      ] as any)
+
+      // Landowner B logs in
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'citizen-owner-B',
+        name: 'Owner B',
+        full_name: 'Owner B',
+        pan_hash: 'hash-owner-B',
+        pan_last4: '000B',
+        pan_number: 'OWNER0002B',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: 'owner-uuid-B',
+      })
+
+      const res = await GET()
+      expect(res.status).toBe(200)
+      const data = await res.json()
+
+      expect(data.submitted_nominations.length).toBe(1)
+      const p = data.submitted_nominations[0]
+      expect(p.contributions.length).toBe(2)
+
+      // Contribution A is NOT Landowner B's
+      const contribA = p.contributions.find((c: any) => c.id === 'contrib-A')
+      expect(contribA.is_my_contribution).toBe(false)
+
+      // Contribution B IS Landowner B's
+      const contribB = p.contributions.find((c: any) => c.id === 'contrib-B')
+      expect(contribB.is_my_contribution).toBe(true)
+
+      // My contribution pointer maps to Landowner B's contribution
+      expect(p.my_contribution_id).toBe('contrib-B')
+    })
+  })
+
+  describe('POST /api/claims/nomination-form-a — Nominee PAN Identification', () => {
+    it('saves nominee_pan_hash and nominee_pan_last4 from nominee_pan_no so candidate can discover nomination', async () => {
+      vi.mocked(authorizeApi).mockResolvedValue({ success: false } as any)
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'citizen-creator-uuid',
+        name: 'Landowner X',
+        full_name: 'Landowner X',
+        pan_hash: 'hash-landowner-x',
+        pan_last4: '1111',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: 'owner-x-uuid',
+      })
+
+      const mockClaim = {
+        id: 'claim-x-1',
+        owner_id: 'owner-x-uuid',
+        citizen_id: 'citizen-creator-uuid',
+        citizen_id_hash: 'hash-landowner-x',
+        form_i_claim_plot: [{ own_share_acres: 2.5000 }],
+      }
+
+      vi.mocked(db.form_i_claim.findUnique).mockResolvedValue(mockClaim as any)
+      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(null)
+      ;(vi.mocked(db.employment_nominee_pool.create) as any).mockImplementation(async ({ data }: any) => ({
+        ...data,
+      }))
+      vi.mocked(db.share_register.findFirst).mockResolvedValue({ share_reg_id: 'share-reg-1' } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.upsert).mockResolvedValue({ id: 'contrib-new' } as any)
+
+      const candidatePan = 'PQRST5678K'
+      const expectedHash = IdentityCryptoService.hashPAN(candidatePan)!
+
+      const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          claim_id: 'claim-x-1',
+          nominee_name: 'Pooja Verma',
+          relationship_with_landloser: 'Daughter',
+          nominee_aadhaar_epic: 'WB/01/001/123456',
+          nominee_pan_no: candidatePan,
+          date_of_birth: '1998-05-15',
+          educational_qualification: 'Graduate',
+          nomination_share_percentage: 100,
+          form_d_declaration: true,
+        }),
+      })
+
+      const res = await POST(req)
+      expect(res.status).toBe(200)
+
+      expect(db.employment_nominee_pool.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            nominee_pan_hash: expectedHash,
+            nominee_pan_last4: candidatePan.slice(-4),
+            nominee_name: 'Pooja Verma',
+          }),
+        })
+      )
+    })
+  })
+
+  describe('GET /api/claims/nomination-form-a/download — Form-A Download Authorization Scoping', () => {
+    const candidatePanHash = IdentityCryptoService.hashPAN('CANDI1234X')!
+    const poolData = {
+      pool_id: 'pool-dl-1',
+      nominee_name: 'Download Candidate',
+      nominee_pan_hash: candidatePanHash,
+      nominee_pan_last4: '1234',
+      owner_id: 'owner-dl-A',
+      nominee_pool_contribution: [
+        {
+          id: 'contrib-dl-A',
+          pool_id: 'pool-dl-1',
+          form_i_claim_id: 'claim-dl-A',
+          share_acres: 1.5000,
+          entry_by: 'citizen-dl-A',
+        },
+        {
+          id: 'contrib-dl-B',
+          pool_id: 'pool-dl-1',
+          form_i_claim_id: 'claim-dl-B',
+          share_acres: 1.0000,
+          entry_by: 'citizen-dl-B',
+        },
+      ],
+    }
+
+    beforeEach(() => {
+      vi.mocked(authorizeApi).mockResolvedValue({ success: false } as any)
+      vi.mocked(db.employment_nominee_pool.findUnique).mockResolvedValue(poolData as any)
+      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(poolData as any)
+      vi.mocked(db.form_i_claim.findMany).mockResolvedValue([
+        { id: 'claim-dl-A', claimant_name: 'Landowner A', citizen_id_hash: 'hash-dl-A', owner_id: 'owner-dl-A', citizen_id: 'citizen-dl-A', form_i_claim_plot: [] },
+        { id: 'claim-dl-B', claimant_name: 'Landowner B', citizen_id_hash: 'hash-dl-B', owner_id: 'owner-dl-B', citizen_id: 'citizen-dl-B', form_i_claim_plot: [] },
+      ] as any)
+      ;(vi.mocked(db.form_i_claim.findUnique) as any).mockImplementation(async ({ where }: any) => {
+        if (where.id === 'claim-dl-A') return { id: 'claim-dl-A', citizen_id_hash: 'hash-dl-A', owner_id: 'owner-dl-A', citizen_id: 'citizen-dl-A' } as any
+        if (where.id === 'claim-dl-B') return { id: 'claim-dl-B', citizen_id_hash: 'hash-dl-B', owner_id: 'owner-dl-B', citizen_id: 'citizen-dl-B' } as any
+        return null
+      })
+      vi.mocked(db.$queryRawUnsafe).mockResolvedValue([])
+    })
+
+    it('rejects unrelated citizen from downloading Form-A with 401', async () => {
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'unrelated-citizen-id',
+        name: 'Stranger',
+        full_name: 'Stranger',
+        pan_hash: 'stranger-pan-hash',
+        pan_last4: '9999',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: 'stranger-owner-id',
+      })
+
+      const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a/download?pool_id=pool-dl-1')
+      const res = await downloadGET(req)
+      expect(res.status).toBe(401)
+    })
+
+    it('allows candidate to download Form-A', async () => {
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'candidate-user-id',
+        name: 'Download Candidate',
+        full_name: 'Download Candidate',
+        pan_hash: candidatePanHash,
+        pan_last4: '1234',
+        pan_number: 'CANDI1234X',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: null,
+      })
+
+      const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a/download?pool_id=pool-dl-1')
+      const res = await downloadGET(req)
+      expect(res.status).toBe(200)
+    })
+
+    it('allows contributing Landowner A to download their own deed (contrib-dl-A)', async () => {
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'citizen-dl-A',
+        name: 'Landowner A',
+        full_name: 'Landowner A',
+        pan_hash: 'hash-dl-A',
+        pan_last4: '000A',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: 'owner-dl-A',
+      })
+
+      const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a/download?pool_id=pool-dl-1&contribution_id=contrib-dl-A')
+      const res = await downloadGET(req)
+      expect(res.status).toBe(200)
+    })
+
+    it('blocks Landowner A from downloading Landowner B contribution deed (contrib-dl-B) with 403', async () => {
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'citizen-dl-A',
+        name: 'Landowner A',
+        full_name: 'Landowner A',
+        pan_hash: 'hash-dl-A',
+        pan_last4: '000A',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: 'owner-dl-A',
+      })
+
+      const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a/download?pool_id=pool-dl-1&contribution_id=contrib-dl-B')
+      const res = await downloadGET(req)
+      expect(res.status).toBe(403)
     })
   })
 })
