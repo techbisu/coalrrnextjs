@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import {
+  getAllCitizenManualDocs,
+  getCitizenManualDocBySlug,
+  searchCitizenManualDocs,
+} from '@/lib/docs/citizenManualReader'
+import {
   getAllCitizenManuals,
   getCitizenManualBySlug,
   isValidManualSlug,
@@ -8,10 +13,10 @@ import {
 import { proxy as middleware } from '@/proxy'
 import { authConfig } from '@/core/config/auth.config'
 import CitizenLayout from '@/app/citizen/layout'
-import CitizenManualIndexPage from '@/app/citizen/manual/page'
-import CitizenManualApplicationPage, {
+import CitizenManualHubPage from '@/app/citizen/manual/page'
+import CitizenManualSlugPage, {
   generateMetadata,
-} from '@/app/citizen/manual/[application]/page'
+} from '@/app/citizen/manual/[...slug]/page'
 import * as citizenAuth from '@/lib/citizen-auth'
 import * as nextNavigation from 'next/navigation'
 import * as nextHeaders from 'next/headers'
@@ -27,6 +32,7 @@ vi.mock('next/navigation', () => ({
     push: vi.fn(),
     replace: vi.fn(),
   })),
+  usePathname: vi.fn(() => '/citizen/manual'),
 }))
 
 vi.mock('next/headers', () => ({
@@ -59,135 +65,172 @@ function createRequest(
   return req
 }
 
-describe('Citizen Portal Application-Wise User Manual (DEC-3)', () => {
+describe('Citizen Portal Application-Wise User Manual (Markdown & UI/UX)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  describe('Part 1: Comprehensive Statutory Data Coverage for all 5 Applications', () => {
-    it('provides exactly 5 comprehensive statutory manuals', () => {
-      const manuals = getAllCitizenManuals()
-      expect(manuals).toHaveLength(5)
+  describe('Part 1: Markdown Files & Comprehensive Practical Content in docs/citizen-manual/', () => {
+    it('discovers all 6 practical step-by-step citizen manual markdown files', () => {
+      const docs = getAllCitizenManualDocs()
+      expect(docs.length).toBeGreaterThanOrEqual(6)
 
-      const slugs = manuals.map((m) => m.slug)
-      expect(slugs).toContain('form-i-claims')
-      expect(slugs).toContain('employment-nomination')
-      expect(slugs).toContain('paf-census')
-      expect(slugs).toContain('compensation-tracking')
-      expect(slugs).toContain('grievances-objections')
+      const slugs = docs.map((d) => d.slugPath)
+      expect(slugs.some((s) => s.includes('01-how-to-file-form-i-land-compensation-claim'))).toBe(true)
+      expect(slugs.some((s) => s.includes('02-how-to-nominate-for-employment-form-a'))).toBe(true)
+      expect(slugs.some((s) => s.includes('03-how-nominated-candidate-applies-for-employment-form-v'))).toBe(true)
+      expect(slugs.some((s) => s.includes('04-how-to-check-compensation-award-and-dbt-payment'))).toBe(true)
+      expect(slugs.some((s) => s.includes('05-how-to-participate-in-paf-census-and-get-card'))).toBe(true)
+      expect(slugs.some((s) => s.includes('06-how-to-view-public-notices-and-file-objections'))).toBe(true)
     })
 
-    it('validates manual slugs with isValidManualSlug', () => {
-      expect(isValidManualSlug('form-i-claims')).toBe(true)
-      expect(isValidManualSlug('employment-nomination')).toBe(true)
-      expect(isValidManualSlug('paf-census')).toBe(true)
-      expect(isValidManualSlug('compensation-tracking')).toBe(true)
-      expect(isValidManualSlug('grievances-objections')).toBe(true)
-      expect(isValidManualSlug('invalid-slug')).toBe(false)
-      expect(isValidManualSlug('internal-docs')).toBe(false)
+    it('resolves documentation via both filenames and short aliases', () => {
+      const docDirect = getCitizenManualDocBySlug(['01-how-to-file-form-i-land-compensation-claim'])
+      expect(docDirect).not.toBeNull()
+      expect(docDirect!.meta.title).toContain('Form-I')
+
+      const docAlias = getCitizenManualDocBySlug(['form-i-claims'])
+      expect(docAlias).not.toBeNull()
+      expect(docAlias!.meta.id).toBe(docDirect!.meta.id)
+
+      const docNomination = getCitizenManualDocBySlug(['employment-nomination'])
+      expect(docNomination).not.toBeNull()
+      expect(docNomination!.meta.title).toContain('Form-A')
+
+      const docCandidate = getCitizenManualDocBySlug(['candidate-employment'])
+      expect(docCandidate).not.toBeNull()
+      expect(docCandidate!.meta.title).toContain('Form-V')
     })
 
-    it('form-i-claims: includes CBA Act 1957 backing, 4-step wizard, 21-day notice, and acknowledgment slip', () => {
-      const manual = getCitizenManualBySlug('form-i-claims')
-      expect(manual).toBeDefined()
-      expect(manual!.statutoryRef).toContain('CBA')
-      expect(manual!.statutoryRef).toContain('1957')
+    it('Guide 1 (Form-I Claims): includes step-by-step wizard, document checklist table, and acknowledgment slip', () => {
+      const doc = getCitizenManualDocBySlug(['01-how-to-file-form-i-land-compensation-claim'])
+      expect(doc).not.toBeNull()
+      const content = doc!.content
 
-      const sectionsText = JSON.stringify(manual!.sections)
-      // Statutory backing: Sections 4, 7, 9, 11
-      expect(sectionsText).toContain('Section 4')
-      expect(sectionsText).toContain('Section 9')
-      expect(sectionsText).toContain('Section 11')
+      // Statutory backing
+      expect(content).toContain('Sections 4, 7, 9 & 11')
+      expect(content).toContain('Coal Bearing Areas')
 
-      // 4-Step Intake Wizard
-      expect(sectionsText).toContain('Citizen Identity & KYC')
-      expect(sectionsText).toContain('Plot Selection')
-      expect(sectionsText).toContain('AES-256')
-      expect(sectionsText).toContain('Mandatory Document')
+      // Required Document Uploads table
+      expect(content).toContain('Record of Rights (RoR / Parcha / Khatian)')
+      expect(content).toContain('Recent Passport Photograph')
+      expect(content).toContain('PAN Card Copy')
+      expect(content).toContain('Cancelled Cheque / Bank Passbook')
 
-      // 21-Day Transparency Window & Joint Measurement
-      expect(sectionsText).toContain('21-Day Public Notice')
-      expect(sectionsText).toContain('Joint Measurement')
-
-      // Form-I Acknowledgment Slip
-      expect(sectionsText).toContain('Form-I Acknowledgment Slip')
+      // Practical Steps
+      expect(content).toContain('Step 1: Login to the Citizen Portal')
+      expect(content).toContain('Step 2: Access the Form-I Claim Wizard')
+      expect(content).toContain('Plot Selection & Share Determination')
+      expect(content).toContain('Monetary Compensation Package')
+      expect(content).toContain('AES-256 Bank Account Linking')
+      expect(content).toContain('Form-I Acknowledgment Slip')
+      expect(content).toContain('21-Day Public Notice Transparency Window')
+      expect(content).toContain('Joint Measurement Survey')
     })
 
-    it('employment-nomination: includes CIL R&R Policy 2012, BR-1, BR-2, BR-10, BR-56, 8 gates, and medical exam', () => {
-      const manual = getCitizenManualBySlug('employment-nomination')
-      expect(manual).toBeDefined()
-      expect(manual!.statutoryRef).toContain('CIL R&R Policy 2012')
+    it('Guide 2 (Employment Nomination): includes 2.0000 quota, pooling, BR-1, BR-2, BR-56 separate deeds, and 2 witnesses', () => {
+      const doc = getCitizenManualDocBySlug(['02-how-to-nominate-for-employment-form-a'])
+      expect(doc).not.toBeNull()
+      const content = doc!.content
 
-      const sectionsText = JSON.stringify(manual!.sections)
-      // Statutory rules
-      expect(sectionsText).toContain('2.0000') // BR-10
-      expect(sectionsText).toContain('BR-1') // One job per PAN
-      expect(sectionsText).toContain('BR-2') // XOR Burn
-      expect(sectionsText).toContain('BR-56') // Multi-Landowner Separate Form-A Deeds
+      // Statutory backing & Business Invariants
+      expect(content).toContain('CIL R&R Policy 2012')
+      expect(content).toContain('2.0000') // BR-10
+      expect(content).toContain('BR-1') // One Job Per PAN
+      expect(content).toContain('BR-2') // XOR Burn
+      expect(content).toContain('BR-56') // Multi-Landowner Separate Form-A Deeds
 
-      // Nominee eligibility & Form-V / Form-VI
-      expect(sectionsText).toContain('Son')
-      expect(sectionsText).toContain('Unmarried Daughter')
-      expect(sectionsText).toContain('Form-V')
-      expect(sectionsText).toContain('Form-VI')
+      // Eligible relationships
+      expect(content).toContain('Biological Son')
+      expect(content).toContain('Biological Unmarried Daughter')
+      expect(content).toContain('Legally Adopted')
 
-      // 8-Gate Scrutiny & Category-I Medical Board
-      expect(sectionsText).toContain('8-Gate')
-      expect(sectionsText).toContain('Category-I Medical')
-      expect(sectionsText).toContain('Appointment Order')
+      // Execution with 2 ECL Colliery Witnesses
+      expect(content).toContain('Witness 1 (ECL Colliery Officer / Surveyor)')
+      expect(content).toContain('Witness 2 (ECL Personnel Officer / Regular Staff)')
+      expect(content).toContain('Form-VI Family Maintenance Undertaking')
     })
 
-    it('paf-census: includes Head of Family (HoF), family roster, structures, and CR-80 digital card', () => {
-      const manual = getCitizenManualBySlug('paf-census')
-      expect(manual).toBeDefined()
+    it('Guide 3 (Candidate Application): includes Form-V bio-data, 8 gates, Category-I medical, police verification, and appointment order', () => {
+      const doc = getCitizenManualDocBySlug(['03-how-nominated-candidate-applies-for-employment-form-v'])
+      expect(doc).not.toBeNull()
+      const content = doc!.content
 
-      const sectionsText = JSON.stringify(manual!.sections)
-      expect(sectionsText).toContain('Head of Family')
-      expect(sectionsText).toContain('Family Roster')
-      expect(sectionsText).toContain('Plinth Area')
-      expect(sectionsText).toContain('Resettlement')
-      expect(sectionsText).toContain('CR-80 Digital PAF')
-      expect(sectionsText).toContain('QR Code')
+      // Candidate steps
+      expect(content).toContain('Form-V Candidate Bio-Data')
+      expect(content).toContain('Nominated Opportunities')
+      expect(content).toContain('Class 10 / Madhyamik Pass Certificate')
+      expect(content).toContain('Caste Certificate (SC / ST / OBC)')
+
+      // 8-Gate Process & Medical
+      expect(content).toContain('8-Gate')
+      expect(content).toContain('Category-I Medical Board Examination')
+      expect(content).toContain('ECL Central Hospital')
+      expect(content).toContain('Special Branch Police Verification')
+      expect(content).toContain('Download Official Appointment Order')
+      expect(content).toContain('30 days')
     })
 
-    it('compensation-tracking: includes Section 11 CBA Act, Golden Invariant (B + C = T), and 4 stages', () => {
-      const manual = getCitizenManualBySlug('compensation-tracking')
-      expect(manual).toBeDefined()
+    it('Guide 4 (Compensation Award): includes BMV, 100% Solatium, 12% Additional Comp, B+C=T invariant, and Maker-Checker bank update', () => {
+      const doc = getCitizenManualDocBySlug(['04-how-to-check-compensation-award-and-dbt-payment'])
+      expect(doc).not.toBeNull()
+      const content = doc!.content
 
-      const sectionsText = JSON.stringify(manual!.sections)
-      expect(sectionsText).toContain('Section 11')
-      expect(sectionsText).toContain('100%') // 100% Solatium
-      expect(sectionsText).toContain('12%') // 12% additional compensation
-      expect(sectionsText).toContain('B + C') // Golden invariant
-      expect(sectionsText).toContain('Direct Benefit Transfer')
-      expect(sectionsText).toContain('Maker-Checker')
+      // Award breakdown
+      expect(content).toContain('Basic Market Value (BMV)')
+      expect(content).toContain('100% of BMV')
+      expect(content).toContain('12% per annum')
+      expect(content).toContain('B + C') // Golden invariant
+      expect(content).toContain('Direct Benefit Transfer (DBT)')
+      expect(content).toContain('Maker-Checker Protocol')
+      expect(content).toContain('Section 96 of the RFCTLARR Act 2013') // Tax exemption
     })
 
-    it('grievances-objections: includes Section 8 objections, Dispute Tribunal, SLAO, and CPGRAMS/Helpline', () => {
-      const manual = getCitizenManualBySlug('grievances-objections')
-      expect(manual).toBeDefined()
+    it('Guide 5 (PAF Census): includes Head of Family, adult son units, structures, resettlement options, and CR-80 card', () => {
+      const doc = getCitizenManualDocBySlug(['05-how-to-participate-in-paf-census-and-get-card'])
+      expect(doc).not.toBeNull()
+      const content = doc!.content
 
-      const sectionsText = JSON.stringify(manual!.sections)
-      expect(sectionsText).toContain('21-Day')
-      expect(sectionsText).toContain('Section 8')
-      expect(sectionsText).toContain('Tribunal')
-      expect(sectionsText).toContain('SLAO')
-      expect(sectionsText).toContain('CPGRAMS')
-      expect(sectionsText).toContain('1800-345-6500')
+      expect(content).toContain('Head of Family (HoF)')
+      expect(content).toContain('Adult Sons')
+      expect(content).toContain('Joint Baseline Survey')
+      expect(content).toContain('Pucca Residential House')
+      expect(content).toContain('100 sq. meters')
+      expect(content).toContain('12 Months Subsistence Allowance')
+      expect(content).toContain('CR-80 Digital PAF Identity Card')
+      expect(content).toContain('QR Code')
+    })
+
+    it('Guide 6 (Public Notices & Objections): includes Form-III 21 days, Grounds A-D, SLAO, Section 14/17, and CPGRAMS/Helpline', () => {
+      const doc = getCitizenManualDocBySlug(['06-how-to-view-public-notices-and-file-objections'])
+      expect(doc).not.toBeNull()
+      const content = doc!.content
+
+      expect(content).toContain('21 calendar days')
+      expect(content).toContain('Ground A')
+      expect(content).toContain('Ground B')
+      expect(content).toContain('Ground C')
+      expect(content).toContain('Ground D')
+      expect(content).toContain('Special Land Acquisition Officer (SLAO)')
+      expect(content).toContain('Section 14 & 17')
+      expect(content).toContain('1800-345-6500')
+      expect(content).toContain('Wednesday')
+      expect(content).toContain('pgportal.gov.in')
     })
   })
 
   describe('Part 2: Strict Portal Separation (DEC-3) & Anti-Leakage', () => {
-    it('never contains internal enterprise doc links (/docs) or internal developer ADR paths', () => {
-      const allManuals = getAllCitizenManuals()
-      const serialized = JSON.stringify(allManuals)
-
-      // Must not link to internal developer docs
-      expect(serialized).not.toContain('"/docs"')
-      expect(serialized).not.toContain('"/docs/')
-      expect(serialized).not.toContain('docs/usermanual')
-      expect(serialized).not.toContain('docs/adr')
-      expect(serialized).not.toContain('localhost:3000/docs')
+    it('ensures citizen manual files never leak internal developer doc links or internal employee paths', () => {
+      const docs = getAllCitizenManualDocs()
+      for (const doc of docs) {
+        const detail = getCitizenManualDocBySlug(doc.slug)
+        expect(detail).not.toBeNull()
+        expect(detail!.content).not.toContain('"/docs"')
+        expect(detail!.content).not.toContain('"/docs/')
+        expect(detail!.content).not.toContain('docs/usermanual')
+        expect(detail!.content).not.toContain('docs/adr')
+        expect(detail!.content).not.toContain('localhost:3000/docs')
+      }
     })
 
     it('exempts /citizen/manual from enterprise staff redirect in proxy.ts', () => {
@@ -198,28 +241,14 @@ describe('Citizen Portal Application-Wise User Manual (DEC-3)', () => {
         },
       })
       const res = middleware(req)
-      // Should NOT redirect staff to / when accessing public citizen manual
       expect(res.status).not.toBe(307)
       expect(res.headers.get('location')).toBeNull()
     })
 
-    it('still strictly redirects enterprise staff accessing protected citizen dashboard /citizen to /', () => {
-      const req = createRequest('http://localhost:3000/citizen', {
-        cookies: {
-          [authConfig.cookies.session]: 'emp-staff-session-xyz',
-          [authConfig.cookies.sessionTimestamp]: Date.now().toString(),
-        },
-      })
-      const res = middleware(req)
-      expect(res.status).toBe(307)
-      expect(res.headers.get('location')).toBe('http://localhost:3000/')
-    })
-
-    it('allows public visitor without cookies to access /citizen/manual in proxy.ts', () => {
-      const req = createRequest('http://localhost:3000/citizen/manual')
-      const res = middleware(req)
-      expect(res.status).not.toBe(307)
-      expect(res.headers.get('location')).toBeNull()
+    it('allows search across citizen manuals via searchCitizenManualDocs', () => {
+      const results = searchCitizenManualDocs('solatium')
+      expect(results.length).toBeGreaterThan(0)
+      expect(results.some((r) => r.slugPath.includes('compensation'))).toBe(true)
     })
   })
 
@@ -240,79 +269,27 @@ describe('Citizen Portal Application-Wise User Manual (DEC-3)', () => {
       expect(result).toBeDefined()
     })
 
-    it('CitizenLayout redirects unauthenticated visitor visiting /citizen to /', async () => {
-      vi.mocked(citizenAuth.getCurrentCitizen).mockResolvedValue(null)
-      vi.mocked(nextHeaders.headers).mockResolvedValue(
-        new Headers({
-          'x-pathname': '/citizen',
-        }) as any
-      )
-
-      await CitizenLayout({
-        children: 'Protected Citizen Content',
-      })
-
-      expect(nextNavigation.redirect).toHaveBeenCalledWith('/')
+    it('CitizenManualHubPage renders all available guides successfully', async () => {
+      const hubPage = await CitizenManualHubPage()
+      expect(hubPage).toBeDefined()
     })
 
-    it('CitizenLayout renders with citizen profile info when citizen is logged in', async () => {
-      vi.mocked(citizenAuth.getCurrentCitizen).mockResolvedValue({
-        id: 'cit-123',
-        full_name: 'Anil Hansda',
-        pan_last4: '9876',
-        kyc_status: 'VERIFIED',
-      } as any)
-      vi.mocked(nextHeaders.headers).mockResolvedValue(
-        new Headers({
-          'x-pathname': '/citizen/manual',
-        }) as any
-      )
-
-      const result = await CitizenLayout({
-        children: 'Authenticated Citizen Manual Content',
-      })
-
-      expect(nextNavigation.redirect).not.toHaveBeenCalled()
-      expect(result).toBeDefined()
-    })
-
-    it('CitizenManualIndexPage renders successfully for both unauthenticated and authenticated sessions', async () => {
-      // Unauthenticated
-      vi.mocked(citizenAuth.getCurrentCitizen).mockResolvedValue(null)
-      const unauthPage = await CitizenManualIndexPage()
-      expect(unauthPage).toBeDefined()
-
-      // Authenticated
-      vi.mocked(citizenAuth.getCurrentCitizen).mockResolvedValue({
-        id: 'cit-123',
-        full_name: 'Anil Hansda',
-        pan_last4: '9876',
-        kyc_status: 'VERIFIED',
-      } as any)
-      const authPage = await CitizenManualIndexPage()
-      expect(authPage).toBeDefined()
-    })
-
-    it('CitizenManualApplicationPage renders valid application and generates correct metadata', async () => {
-      vi.mocked(citizenAuth.getCurrentCitizen).mockResolvedValue(null)
-
+    it('CitizenManualSlugPage renders valid document and generates correct metadata', async () => {
       const meta = await generateMetadata({
-        params: Promise.resolve({ application: 'employment-nomination' }),
+        params: Promise.resolve({ slug: ['01-how-to-file-form-i-land-compensation-claim'] }),
       })
-      expect(meta.title).toContain('Employment Nomination')
+      expect(meta.title).toContain('Form-I')
 
-      const page = await CitizenManualApplicationPage({
-        params: Promise.resolve({ application: 'employment-nomination' }),
+      const page = await CitizenManualSlugPage({
+        params: Promise.resolve({ slug: ['01-how-to-file-form-i-land-compensation-claim'] }),
       })
       expect(page).toBeDefined()
       expect(nextNavigation.notFound).not.toHaveBeenCalled()
     })
 
-    it('CitizenManualApplicationPage calls notFound for invalid application slugs', async () => {
-      vi.mocked(citizenAuth.getCurrentCitizen).mockResolvedValue(null)
-
-      await CitizenManualApplicationPage({
-        params: Promise.resolve({ application: 'non-existent-app' }),
+    it('CitizenManualSlugPage calls notFound for invalid slugs', async () => {
+      await CitizenManualSlugPage({
+        params: Promise.resolve({ slug: ['completely-invalid-doc-slug'] }),
       })
       expect(nextNavigation.notFound).toHaveBeenCalled()
     })

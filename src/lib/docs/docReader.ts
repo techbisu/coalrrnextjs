@@ -222,7 +222,7 @@ function scanDirectory(dirPath: string, relativeParent: string = ''): { files: D
     const relPath = relativeParent ? `${relativeParent}/${entry.name}` : entry.name;
 
     if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+      if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'citizen-manual') continue;
 
       const child = scanDirectory(fullPath, relPath);
       subfolders.push({
