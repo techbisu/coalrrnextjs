@@ -29,6 +29,8 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
       updtTs: record.updt_ts,
       role: roleStr,
       otpEnabled: record.otp_enabled ?? false,
+      employeeId: record.employee_id || null,
+      username: record.username || null,
       scope: record.user_org_scopes?.[0] ? {
         scopeLevel: record.user_org_scopes[0].scope_level,
         areaCd: record.user_org_scopes[0].area_cd,
@@ -75,6 +77,8 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
         { name: { contains: search, mode: 'insensitive' } },
         { email: { contains: search, mode: 'insensitive' } },
         { mobile: { contains: search, mode: 'insensitive' } },
+        { employee_id: { contains: search, mode: 'insensitive' } },
+        { username: { contains: search, mode: 'insensitive' } },
       ];
     }
 
@@ -149,9 +153,14 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
     return this.mapToDomain({ ...userRecord, userRoles: roles })
   }
 
-  async findByEmail(email: string): Promise<AdminUser | null> {
-    const userRecord = await db.user.findUnique({ 
-      where: { email },
+  async findByEmail(identifier: string): Promise<AdminUser | null> {
+    const userRecord = await db.user.findFirst({ 
+      where: {
+        OR: [
+          { email: identifier },
+          { username: identifier }
+        ]
+      },
       include: {
         auth_session: {
           where: { expires_at: { gt: new Date() } },

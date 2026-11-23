@@ -23,6 +23,8 @@ export interface AdminUserProps {
   scope?: { scopeLevel: string; areaCd?: string | null; mineCd?: string | null }
   role?: string
   otpEnabled?: boolean
+  employeeId?: string | null
+  username?: string | null
 }
 
 export interface CreateAdminUserProps {
@@ -59,6 +61,8 @@ export class AdminUser extends AggregateRoot<number> {
   private _scope?: { scopeLevel: string; areaCd?: string | null; mineCd?: string | null }
   private _role?: string
   private _otpEnabled?: boolean
+  private _employeeId?: string | null
+  private _username?: string | null
 
   private constructor(props: AdminUserProps) {
     super(props.id)
@@ -80,6 +84,8 @@ export class AdminUser extends AggregateRoot<number> {
     this._scope = props.scope
     this._role = props.role
     this._otpEnabled = props.otpEnabled || false
+    this._employeeId = props.employeeId || null
+    this._username = props.username || null
   }
 
   static create(props: CreateAdminUserProps): Result<AdminUser> {
@@ -137,6 +143,8 @@ export class AdminUser extends AggregateRoot<number> {
   get role(): string | undefined { return this._role }
   get passwordHash(): string | null { return this._passwordHash }
   get otpEnabled(): boolean { return this._otpEnabled || false }
+  get employeeId(): string | null { return this._employeeId || null }
+  get username(): string | null { return this._username || null }
 
   updatePasswordHash(newHash: string) {
     this._passwordHash = newHash
@@ -177,6 +185,8 @@ export class AdminUser extends AggregateRoot<number> {
       aadhaar_hash: this._aadhaarHash,
       verified_at: this._verifiedAt,
       is_active: this._isActive,
+      employee_id: this._employeeId,
+      username: this._username,
       entry_by: this._entryBy,
       updt_by: this._updtBy,
       entry_ts: this._entryTs,

@@ -30,7 +30,9 @@ export class GetAdminUsersUseCase implements IUseCase<{ page?: number, limit?: n
         is_online: user.isOnline,
         verified_at: user.verifiedAt,
         scope: user.scope,
-        role: user.role
+        role: user.role,
+        employee_id: user.employeeId,
+        username: user.username
       }))
       return Ok({ data: dtos, total, unverifiedCount })
     } catch (e: any) {
