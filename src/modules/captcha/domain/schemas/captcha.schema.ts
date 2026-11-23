@@ -7,6 +7,7 @@ export const generateCaptchaSchema = z.object({
 export const validateCaptchaSchema = z.object({
   id: z.string().min(1, 'ID is required'),
   answer: z.string().min(1, 'Answer is required'),
+  consume: z.boolean().optional(),
 });
 
 export const refreshCaptchaSchema = z.object({

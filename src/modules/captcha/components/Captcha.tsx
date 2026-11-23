@@ -114,14 +114,21 @@ export function solveCaptchaChallenge(rawChallenge: string): string | null {
 
 interface CaptchaProps {
   purpose: string
-  onVerified?: (captchaId: string) => void
+  onVerified?: (captchaId: string, solution: string) => void
   className?: string
   autoFillEnabled?: boolean
+  consumeOnVerify?: boolean
 }
 
 type CaptchaState = 'loading' | 'idle' | 'validating' | 'success' | 'error'
 
-export function Captcha({ purpose, onVerified, className, autoFillEnabled = true }: CaptchaProps) {
+export function Captcha({
+  purpose,
+  onVerified,
+  className,
+  autoFillEnabled = true,
+  consumeOnVerify,
+}: CaptchaProps) {
   const t = useAppTranslation('common')
   const [captchaId, setCaptchaId] = React.useState<string | null>(null)
   const [challenge, setChallenge] = React.useState<string>('')
@@ -190,17 +197,18 @@ export function Captcha({ purpose, onVerified, className, autoFillEnabled = true
     lastValidatedAnswer.current = val
 
     try {
+      const shouldConsume = consumeOnVerify ?? (purpose === 'ecl-registration' ? false : true)
       const res = await fetch('/api/captcha/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: captchaId, answer: val })
+        body: JSON.stringify({ id: captchaId, answer: val, consume: shouldConsume })
       })
       const data = await res.json()
 
       if (data.valid) {
         isVerifiedRef.current = true
         setState('success')
-        onVerified?.(captchaId)
+        onVerified?.(captchaId, val)
       } else {
         isVerifiedRef.current = false
         setState('error')

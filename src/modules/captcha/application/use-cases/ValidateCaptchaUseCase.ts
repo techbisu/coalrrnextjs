@@ -10,7 +10,12 @@ export class ValidateCaptchaUseCase {
     private auditRepository: ICaptchaAuditRepository
   ) {}
 
-  async execute(id: string, answer: string, ip_address?: string): Promise<{ valid: boolean; reason?: string }> {
+  async execute(
+    id: string,
+    answer: string,
+    ip_address?: string,
+    options?: { consume?: boolean }
+  ): Promise<{ valid: boolean; reason?: string }> {
     const config = await this.configRepository.getConfig();
     const challenge = await this.captchaRepository.getChallenge(id);
 
@@ -30,9 +35,12 @@ export class ValidateCaptchaUseCase {
     }
 
     const hashedIncoming = crypto.createHash('sha256').update(answer.trim()).digest('hex');
+    const shouldConsume = options?.consume ?? true;
 
     if (hashedIncoming === challenge.expected_answer) {
-      await this.captchaRepository.deleteChallenge(id);
+      if (shouldConsume) {
+        await this.captchaRepository.deleteChallenge(id);
+      }
       await this.auditRepository.logAudit('Validated', challenge.purpose, ip_address);
       return { valid: true };
     } else {

@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useUiState } from '@/providers/UiStateProvider'
@@ -10,7 +11,7 @@ import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { toast } from 'sonner'
-import { Mountain, ShieldCheck, Users, Mail, Phone, Lock, Fingerprint, Loader2, CheckCircle2, ArrowRight, Building2, Smartphone, CreditCard, Sun, Moon } from 'lucide-react'
+import { Mountain, ShieldCheck, Users, Mail, Phone, Lock, Fingerprint, Loader2, CheckCircle2, ArrowRight, Building2, Smartphone, CreditCard, Sun, Moon, UserPlus } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { LanguageSwitcher } from '@/localization/components/LanguageSwitcher'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
@@ -460,6 +461,15 @@ export function AuthView() {
                       <ul className="space-y-0.5 font-mono">
                         <li>superadmin@coalrr.in — Super Admin</li>
                       </ul>
+                    </div>
+                    <div className="pt-2 text-center border-t border-border/50">
+                      <Link
+                        href="/register/ecl"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline hover:text-primary/80 transition-colors"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" />
+                        <span>New ECL Officer? Self-Register Official Account</span>
+                      </Link>
                     </div>
                   </div>
                 )}
