@@ -10,6 +10,8 @@ import { getCurrentUser } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { authorize } from '@/core/authorization/middleware/authorize'
 import { userSchema, updateUserSchema } from '@/shared/schemas/user.schema'
+import { Audit } from '@/core/audit/services/AuditService'
+import { PermissionCache } from '@/core/authorization/cache/PermissionCache'
 
 export async function fetchTenantsAction(): Promise<{ data?: any[], error?: string }> {
   try {
@@ -134,6 +136,135 @@ export async function toggleUserStatusAction(
       data: updateData
     })
     
+    return { success: true }
+  } catch (error: any) {
+    return { error: error.message }
+  }
+}
+
+export async function approveUserRegistrationAction(
+  userId: string,
+  roleNames: string[]
+): Promise<{ success?: boolean; error?: string }> {
+  try {
+    await authorize('admin.users.update')
+    const currentUser = await getCurrentUser()
+
+    const numericId = parseInt(userId, 10)
+    if (isNaN(numericId)) throw new Error('Invalid user ID')
+
+    const user = await db.user.findUnique({
+      where: { user_id: numericId }
+    })
+    if (!user) throw new Error('User not found')
+
+    const targetRoles = roleNames.length > 0 ? await db.role.findMany({
+      where: {
+        OR: [
+          { name: { in: roleNames } },
+          { role_id: { in: roleNames } }
+        ]
+      }
+    }) : []
+
+    const adminId = currentUser?.id ? String(currentUser.id) : 'system'
+    const now = new Date()
+
+    await db.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { user_id: numericId },
+        data: {
+          is_active: true,
+          verified_at: now,
+          updt_by: adminId,
+          updt_ts: now,
+        }
+      })
+
+      for (const role of targetRoles) {
+        await tx.model_has_role.upsert({
+          where: {
+            role_id_model_type_model_id: {
+              role_id: role.role_id,
+              model_type: 'user',
+              model_id: String(numericId),
+            }
+          },
+          create: {
+            role_id: role.role_id,
+            model_type: 'user',
+            model_id: String(numericId),
+            entry_ts: now,
+            updt_ts: now,
+            entry_by: adminId,
+            updt_by: adminId,
+          },
+          update: {
+            updt_ts: now,
+            updt_by: adminId,
+          }
+        })
+      }
+    })
+
+    await PermissionCache.invalidate(String(numericId))
+
+    await Audit.logCustomAction({
+      activity: 'Approve ECL Employee Registration',
+      userId: adminId,
+      metadata: {
+        target_user_id: numericId,
+        employee_id: user.employee_id,
+        username: user.username,
+        assigned_roles: targetRoles.map((r) => r.name),
+      }
+    })
+
+    return { success: true }
+  } catch (error: any) {
+    return { error: error.message }
+  }
+}
+
+export async function rejectUserRegistrationAction(
+  userId: string,
+  reason: string
+): Promise<{ success?: boolean; error?: string }> {
+  try {
+    await authorize('admin.users.update')
+    const currentUser = await getCurrentUser()
+
+    const numericId = parseInt(userId, 10)
+    if (isNaN(numericId)) throw new Error('Invalid user ID')
+
+    const user = await db.user.findUnique({
+      where: { user_id: numericId }
+    })
+    if (!user) throw new Error('User not found')
+
+    const adminId = currentUser?.id ? String(currentUser.id) : 'system'
+    const now = new Date()
+
+    await db.user.update({
+      where: { user_id: numericId },
+      data: {
+        is_active: false,
+        updt_by: adminId,
+        updt_ts: now,
+      }
+    })
+
+    await Audit.logCustomAction({
+      activity: 'Reject ECL Employee Registration',
+      userId: adminId,
+      metadata: {
+        target_user_id: numericId,
+        employee_id: user.employee_id,
+        username: user.username,
+        rejection_reason: reason,
+      }
+    })
+
     return { success: true }
   } catch (error: any) {
     return { error: error.message }
