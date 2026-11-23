@@ -33,7 +33,7 @@ import {
 import { projectMasterPlugin } from '@/modules/project-master/workflow'
 import { possessionPlugin } from '@/modules/possession/workflow'
 import { disbursementPlugin } from '@/modules/disbursement/workflow'
-import { payrollPlugin } from '@/modules/payrolls/workflow'
+import { payrollPlugin, payrollDpPlugin } from '@/modules/payrolls/workflow'
 import { employmentPlugin } from '@/modules/employment/workflow'
 import { pafCensusPlugin, pafFamilyPlugin } from '@/modules/paf/workflow'
 import { rnrPayrollPlugin, rnrAllotmentPlugin } from '@/modules/rnr-payrolls/workflow'
@@ -55,6 +55,7 @@ export const MODULE_PLUGINS: readonly WorkflowModulePlugin[] = [
   possessionPlugin,
   disbursementPlugin,
   payrollPlugin,
+  payrollDpPlugin,
   employmentPlugin,
   pafCensusPlugin,
   pafFamilyPlugin,

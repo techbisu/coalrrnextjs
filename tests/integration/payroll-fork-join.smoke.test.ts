@@ -126,10 +126,6 @@ class InMemoryPayrollsRepo implements IPayrollsRepository {
     }));
   }
 
-  async findReviewTasksForType(_type: string, _id?: string): Promise<any[]> {
-    return [];
-  }
-
   async findPlotSchedule(_plotNo: string, _proposalId?: string) {
     return null;
   }

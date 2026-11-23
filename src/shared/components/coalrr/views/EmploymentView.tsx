@@ -51,6 +51,7 @@ import {
   FileCheck2,
   Scale,
   ShieldCheck,
+  Download,
 } from 'lucide-react'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { cn } from '@/lib/utils'
@@ -484,6 +485,55 @@ export function EmploymentView() {
                     })}
                   </div>
                 </div>
+
+                {/* Statutory Document Quick Downloads */}
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/50 text-xs">
+                  <span className="text-[11px] font-semibold text-muted-foreground mr-1 flex items-center gap-1">
+                    <FileText className="h-3.5 w-3.5" /> Statutory Documents:
+                  </span>
+                  <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium">
+                    <a
+                      href={`/api/employment/documents/download-form-v?application_id=${selected.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download className="h-3.5 w-3.5 text-brand" />
+                      Download Form-V (PDF)
+                    </a>
+                  </Button>
+                  <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium">
+                    <a
+                      href={`/api/employment/documents/download-form-vi?application_id=${selected.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download className="h-3.5 w-3.5 text-brand" />
+                      Download Form-VI (PDF)
+                    </a>
+                  </Button>
+                  <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium">
+                    <a
+                      href={`/api/employment/documents/download-acknowledgment?application_id=${selected.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download className="h-3.5 w-3.5 text-brand" />
+                      Download Acknowledgment (PDF)
+                    </a>
+                  </Button>
+                  {isAppointed && (
+                    <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium border-emerald-500/50 bg-emerald-50/50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300 hover:bg-emerald-100">
+                      <a
+                        href={`/api/employment/documents/download-appointment-letter?application_id=${selected.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Download className="h-3.5 w-3.5 text-emerald-600" />
+                        Download Appointment Order (PDF)
+                      </a>
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {/* 5 Tabs: Dossier, Checklist, 8-Gates, Milestones, Timeline */}
@@ -872,12 +922,23 @@ export function EmploymentView() {
             >
               <div className="space-y-4">
                 {isAppointed ? (
-                  <Alert className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300">
-                      <strong>Nominee Appointed.</strong> This application has reached the terminal APPOINTED stage. Quota and land acreage have been consumed.
-                    </AlertDescription>
-                  </Alert>
+                  <div className="space-y-3">
+                    <Alert className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300">
+                        <strong>Nominee Appointed.</strong> This application has reached the terminal APPOINTED stage. Quota and land acreage have been consumed.
+                      </AlertDescription>
+                    </Alert>
+                    <Button asChild className="w-full bg-emerald-600 hover:bg-emerald-700 text-white gap-2 font-semibold">
+                      <a
+                        href={`/api/employment/documents/download-appointment-letter?application_id=${selected.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Download className="h-4 w-4" /> Download Official Appointment Order (PDF)
+                      </a>
+                    </Button>
+                  </div>
                 ) : (
                   <>
                     {/* Live Gate Status Banner */}

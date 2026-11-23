@@ -44,17 +44,6 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
     }));
   }
 
-  async findReviewTasksForType(type: string, id?: string): Promise<any[]> {
-    const where: { entity_type: string; entity_id?: string } = { entity_type: type };
-    if (id) {
-      where.entity_id = id;
-    }
-    return []; // db.workflow_review_task dropped
-
-
-
-  }
-
   async findProjectById(id: string): Promise<any | null> {
     return db.project.findUnique({ where: { projCd: id } });
   }

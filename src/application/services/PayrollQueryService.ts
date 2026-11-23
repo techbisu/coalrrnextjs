@@ -1,7 +1,6 @@
 import { Result, Ok, Fail } from '@/core/result/Result';
 import { IPayrollsRepository, EligibleShare } from '@/modules/payrolls/interfaces/IPayrollsRepository';
 import { ScopeEnforcement, type EffectiveScope } from '@/core/authorization/services/ScopeEnforcement';
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 
 export interface GetPayrollsContext {
   /** Org scope of the requesting user (from auth.user.scope). Omitted = unrestricted. */
@@ -21,15 +20,6 @@ export class PayrollQueryService {
         'acq_proposal.mine_cd'
       );
       const payrolls = await this.repo.findAllPayrollsWithDetails(where);
-      const allReviewTasks = await this.repo.findReviewTasksForType(CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL);
-
-      const tasksByPayroll = new Map<string, typeof allReviewTasks>();
-      for (const t of allReviewTasks) {
-        const payrollId = t.entity_id ?? t.reviewable_id;
-        const arr = tasksByPayroll.get(payrollId) ?? [];
-        arr.push(t);
-        tasksByPayroll.set(payrollId, arr);
-      }
 
       const result = payrolls.map((p: any) => ({
         id: p.id,
@@ -55,14 +45,6 @@ export class PayrollQueryService {
           years_since_notification: l.years_since_notification,
           formula_snapshot: l.formula_snapshot,
         })),
-        reviewTasks: (tasksByPayroll.get(p.id) ?? []).map((r: any) => ({
-          id: r.review_task_id ?? r.id,
-          role: r.role,
-          status: r.status,
-          decided_by: r.decided_by,
-          decided_at: r.decided_at ? new Date(r.decided_at).toISOString() : null,
-          comment: r.comment,
-        })),
         entry_ts: p.entry_ts ? new Date(p.entry_ts).toISOString() : new Date().toISOString(),
       }));
 
@@ -80,7 +62,6 @@ export class PayrollQueryService {
       const p = await this.repo.findPayrollByIdWithDetails(id);
       if (!p) return Fail('Payroll not found');
 
-      const reviewTasks = await this.repo.findReviewTasksForType(CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL, id);
       const rawLines = p.compensation_payroll_line || [];
 
       const result = {
@@ -122,15 +103,6 @@ export class PayrollQueryService {
           rate_snapshot: l.rate_snapshot,
           valuation_cert_file_ids: l.valuation_cert_file_ids,
           entry_ts: l.entry_ts ? new Date(l.entry_ts).toISOString() : new Date().toISOString(),
-        })),
-        reviewTasks: reviewTasks.map((r: any) => ({
-          id: r.review_task_id ?? r.id,
-          role: r.role,
-          status: r.status,
-          decided_by: r.decided_by,
-          decided_at: r.decided_at ? new Date(r.decided_at).toISOString() : null,
-          comment: r.comment,
-          entry_ts: r.entry_ts ? new Date(r.entry_ts).toISOString() : new Date().toISOString(),
         })),
         entry_ts: p.entry_ts ? new Date(p.entry_ts).toISOString() : new Date().toISOString(),
       };

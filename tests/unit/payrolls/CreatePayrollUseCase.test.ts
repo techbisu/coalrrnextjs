@@ -32,7 +32,6 @@ describe('CreatePayrollUseCase Unit Tests', () => {
   beforeEach(() => {
     mockRepo = {
       findAllPayrollsWithDetails: vi.fn(),
-      findReviewTasksForType: vi.fn(),
       findProjectById: vi.fn(),
       createPayroll: vi.fn().mockImplementation((data: Partial<PayrollHeader>) =>
         Promise.resolve({

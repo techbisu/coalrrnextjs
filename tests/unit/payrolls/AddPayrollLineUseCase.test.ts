@@ -63,7 +63,6 @@ describe('AddPayrollLineUseCase Unit Tests', () => {
   beforeEach(() => {
     mockRepo = {
       findAllPayrollsWithDetails: vi.fn(),
-      findReviewTasksForType: vi.fn(),
       findProjectById: vi.fn().mockResolvedValue(sampleProject),
       createPayroll: vi.fn(),
       findPayrollByIdWithDetails: vi.fn(),

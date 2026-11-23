@@ -383,7 +383,6 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
   // Dedicated mock repository for M4 payroll read integration
   const mockPayrollsRepo: IPayrollsRepository = {
     findAllPayrollsWithDetails: vi.fn(),
-    findReviewTasksForType: vi.fn(),
     findProjectById: vi.fn(async () => ({
       projCd: 'PROJ-E2E-TEST',
       total_budget_ceiling: 100000000, // 10 Cr

@@ -112,7 +112,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
         !baseMarketValue && 'base_market_value',
         (body.own_share_acres == null || Number(body.own_share_acres) <= 0) && 'own_share_acres (> 0)',
       ].filter(Boolean)
-      if (!shareRegId || !ownerId || !plotNo || baseMarketValue == null || body.own_share_acres == null || Number(body.own_share_acres) <= 0) {
+      if (!ownerId || !plotNo || baseMarketValue == null || body.own_share_acres == null || Number(body.own_share_acres) <= 0) {
         return badRequest(
           `Missing required payee fields: ${missing.join(', ')}. Select an eligible share from the Land Share Register or provide the statutory valuation inputs.`
         )

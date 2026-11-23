@@ -100,7 +100,6 @@ export interface CompRateConfigMap {
 export interface IPayrollsRepository {
   /** Optional Prisma `where` (e.g. org-scope fragment from ScopeEnforcement). */
   findAllPayrollsWithDetails(where?: Record<string, unknown>): Promise<PayrollHeader[]>;
-  findReviewTasksForType(type: string, id?: string): Promise<any[]>;
   findProjectById(id: string): Promise<any | null>;
   createPayroll(data: Partial<PayrollHeader>): Promise<PayrollHeader>;
   findPayrollByIdWithDetails(id: string): Promise<PayrollHeader | null>;

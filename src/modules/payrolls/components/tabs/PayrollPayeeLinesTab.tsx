@@ -20,7 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/components/ui/alert-dialog'
-import { formatINR, formatNumber } from '@/lib/utils/formatters'
+import { formatINR } from '@/lib/utils/formatters'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { AddPayrollLineSchema } from '@/shared/schemas/compensation-payroll.schema'
 import { PAN_LAST4_LENGTH } from '@/shared/schemas/compensation-payroll.schema'
@@ -33,11 +33,7 @@ import {
   FileSpreadsheet,
   Info,
   AlertTriangle,
-  UserCheck,
   ShieldCheck,
-  CheckCircle2,
-  Search,
-  ExternalLink,
   CreditCard,
 } from 'lucide-react'
 import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'

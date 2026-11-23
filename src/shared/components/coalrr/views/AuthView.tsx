@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { Mountain, ShieldCheck, Users, Mail, Phone, Lock, Fingerprint, Loader2, CheckCircle2, ArrowRight, Building2, Smartphone, CreditCard, Sun, Moon } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { LanguageSwitcher } from '@/localization/components/LanguageSwitcher'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { cn } from '@/lib/utils'
 import { Captcha } from '@/modules/captcha/components/Captcha'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/shared/components/ui/input-otp'
@@ -22,6 +23,7 @@ type Portal = 'ecl' | 'public'
 type Mode = 'login' | 'register'
 
 export function AuthView() {
+  const t = useAppTranslation('auth')
   const { resolvedTheme, setTheme } = useTheme()
   const [portal, setPortal] = React.useState<Portal>('ecl')
   const [mode, setMode] = React.useState<Mode>('login')
@@ -384,7 +386,7 @@ export function AuthView() {
                         : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
                     )}
                   >
-                    <Building2 className="h-4 w-4 text-primary" /> ECL Official Portal
+                    <Building2 className="h-4 w-4 text-primary" /> {t('portal_ecl', 'ECL Official Portal')}
                   </button>
                   <button
                     onClick={() => setPortal('public')}
@@ -395,7 +397,7 @@ export function AuthView() {
                         : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
                     )}
                   >
-                    <Users className="h-4 w-4 text-primary" /> Public Citizen
+                    <Users className="h-4 w-4 text-primary" /> {t('portal_public', 'Public Citizen')}
                   </button>
                 </div>
 
@@ -410,7 +412,7 @@ export function AuthView() {
                           : 'text-muted-foreground hover:text-foreground'
                       )}
                     >
-                      <Phone className="h-3.5 w-3.5" /> Citizen Login
+                      <Phone className="h-3.5 w-3.5" /> {t('citizen_login', 'Citizen Login')}
                     </button>
                     <button
                       onClick={() => setMode('register')}
@@ -421,7 +423,7 @@ export function AuthView() {
                           : 'text-muted-foreground hover:text-foreground'
                       )}
                     >
-                      <CreditCard className="h-3.5 w-3.5" /> New Registration
+                      <CreditCard className="h-3.5 w-3.5" /> {t('citizen_register', 'New Registration')}
                     </button>
                   </div>
                 )}
@@ -429,7 +431,7 @@ export function AuthView() {
                 {portal === 'ecl' && (
                   <div className="space-y-3">
                     <div>
-                      <Label className="text-xs">Official Email</Label>
+                      <Label className="text-xs">{t('official_email', 'Official Email')}</Label>
                       <div className="relative mt-1">
                         <Mail className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input type="email" value={eclForm.email} onChange={(e) => setEclForm({ ...eclForm, email: e.target.value })} placeholder="unit@coalrr.gov.in" className="pl-9" />
@@ -437,8 +439,8 @@ export function AuthView() {
                     </div>
                     <div>
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs">Password</Label>
-                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-[10px] text-primary hover:underline">Forgot password?</button>
+                        <Label className="text-xs">{t('password', 'Password')}</Label>
+                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-[10px] text-primary hover:underline">{t('forgot_password', 'Forgot password?')}</button>
                       </div>
                       <div className="relative mt-1">
                         <Lock className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -451,10 +453,10 @@ export function AuthView() {
                     </Alert>
                     <Captcha purpose="ecl-login" onVerified={() => setEclCaptchaVerified(true)} />
                     <Button onClick={submitCredentials} disabled={loading || !eclForm.email || !eclForm.password || !eclCaptchaVerified} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md">
-                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} Sign in to ECL Portal
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />} {t('sign_in_ecl', 'Sign in to ECL Portal')}
                     </Button>
                     <div className="rounded-md bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
-                      <p className="mb-1 font-medium">Demo accounts:</p>
+                      <p className="mb-1 font-medium">{t('demo_accounts', 'Demo accounts:')}</p>
                       <ul className="space-y-0.5 font-mono">
                         <li>superadmin@coalrr.in — Super Admin</li>
                       </ul>
@@ -475,7 +477,7 @@ export function AuthView() {
                           : 'text-muted-foreground'
                       )}>
                         <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">1</span>
-                        <span>Mobile</span>
+                        <span>{t('step_mobile', 'Mobile')}</span>
                       </div>
 
                       <div className={cn('h-0.5 flex-1 mx-1 rounded-full', citizenStep > 1 ? 'bg-primary' : 'bg-muted')} />
@@ -489,7 +491,7 @@ export function AuthView() {
                           : 'text-muted-foreground'
                       )}>
                         <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">2</span>
-                        <span>PAN &amp; DOB</span>
+                        <span>{t('step_pan_dob', 'PAN & DOB')}</span>
                       </div>
 
                       <div className={cn('h-0.5 flex-1 mx-1 rounded-full', citizenStep > 2 ? 'bg-primary' : 'bg-muted')} />
@@ -501,7 +503,7 @@ export function AuthView() {
                           : 'text-muted-foreground'
                       )}>
                         <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">3</span>
-                        <span>Confirm</span>
+                        <span>{t('step_confirm', 'Confirm')}</span>
                       </div>
                     </div>
 
@@ -513,15 +515,15 @@ export function AuthView() {
                             <Smartphone className="h-4 w-4" />
                           </div>
                           <div>
-                            <h4 className="text-xs font-bold text-foreground">Mobile Verification</h4>
+                            <h4 className="text-xs font-bold text-foreground">{t('mobile_verification', 'Mobile Verification')}</h4>
                             <p className="text-[11px] text-muted-foreground mt-0.5">
-                              Enter your active 10-digit mobile number to receive an instant authentication OTP.
+                              {t('mobile_desc', 'Enter your active 10-digit mobile number to receive an instant authentication OTP.')}
                             </p>
                           </div>
                         </div>
 
                         <div>
-                          <Label className="text-xs font-medium">Mobile Number</Label>
+                          <Label className="text-xs font-medium">{t('mobile_number', 'Mobile Number')}</Label>
                           <div className="relative mt-1">
                             <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs font-bold text-foreground pointer-events-none pr-2 border-r border-border">
                               <span className="text-sm">🇮🇳</span>
@@ -536,7 +538,7 @@ export function AuthView() {
                             />
                           </div>
                           <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-1">
-                            <span>10 digits required</span>
+                            <span>{t('digits_required', '10 digits required')}</span>
                             <span>{citMobile.length}/10</span>
                           </div>
                         </div>
@@ -544,8 +546,8 @@ export function AuthView() {
                         {citOtpSent && (
                           <div className="space-y-1.5 rounded-xl border border-primary/30 bg-primary/5 p-3 animate-in fade-in duration-200">
                             <div className="flex justify-between items-center">
-                              <Label className="text-xs font-semibold text-foreground">Enter Received OTP</Label>
-                              <span className="text-[10px] font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">Sent to +91 {citMobile}</span>
+                              <Label className="text-xs font-semibold text-foreground">{t('enter_received_otp', 'Enter Received OTP')}</Label>
+                              <span className="text-[10px] font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">{t('sent_to_mobile', { mobile: citMobile }, `Sent to +91 ${citMobile}`)}</span>
                             </div>
                             <Input
                               value={citOtp}
@@ -568,7 +570,7 @@ export function AuthView() {
                             className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
                           >
                             {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Smartphone className="h-4 w-4 mr-2" />}
-                            Send Verification OTP
+                            {t('send_otp_btn', 'Send Verification OTP')}
                           </Button>
                         ) : (
                           <Button
@@ -578,7 +580,7 @@ export function AuthView() {
                             className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
                           >
                             {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
-                            Verify OTP &amp; Continue
+                            {t('verify_otp_continue', 'Verify OTP & Continue')}
                           </Button>
                         )}
                       </div>
@@ -590,7 +592,7 @@ export function AuthView() {
                         <div className="flex justify-between items-center text-xs px-3 py-2 rounded-xl bg-primary/5 border border-primary/20">
                           <div className="flex items-center gap-1.5">
                             <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                            <span className="text-muted-foreground">Verified Mobile:</span>
+                            <span className="text-muted-foreground">{t('verified_mobile', 'Verified Mobile:')}</span>
                             <span className="font-bold text-foreground">+91 {citMobile}</span>
                           </div>
                           <button
@@ -602,7 +604,7 @@ export function AuthView() {
                             }}
                             className="text-[11px] text-primary hover:underline font-semibold"
                           >
-                            Edit
+                            {t('edit', 'Edit')}
                           </button>
                         </div>
 
@@ -611,13 +613,13 @@ export function AuthView() {
                           <div className="flex items-center justify-between border-b border-sky-200 dark:border-sky-900/40 pb-2">
                             <div className="flex items-center gap-2">
                               <CreditCard className="h-4 w-4 text-sky-600" />
-                              <span className="text-[11px] font-bold tracking-wider uppercase text-sky-900 dark:text-sky-300">Income Tax Department PAN</span>
+                              <span className="text-[11px] font-bold tracking-wider uppercase text-sky-900 dark:text-sky-300">{t('itd_pan', 'Income Tax Department PAN')}</span>
                             </div>
-                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-200/70 dark:bg-sky-900/60 text-sky-900 dark:text-sky-200 font-bold">GOVT OF INDIA</span>
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-200/70 dark:bg-sky-900/60 text-sky-900 dark:text-sky-200 font-bold">{t('govt_of_india', 'GOVT OF INDIA')}</span>
                           </div>
 
                           <div>
-                            <Label className="text-xs font-semibold text-foreground">Permanent Account Number (PAN)</Label>
+                            <Label className="text-xs font-semibold text-foreground">{t('pan_label', 'Permanent Account Number (PAN)')}</Label>
                             <Input
                               value={citPan}
                               onChange={(e) => setCitPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
@@ -625,11 +627,11 @@ export function AuthView() {
                               className="font-mono uppercase tracking-widest text-base font-bold mt-1 bg-background"
                               maxLength={10}
                             />
-                            <p className="text-[10px] text-muted-foreground mt-0.5">Format: 5 letters, 4 numbers, 1 letter (e.g. ABCDE1234F)</p>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">{t('pan_format_hint', 'Format: 5 letters, 4 numbers, 1 letter (e.g. ABCDE1234F)')}</p>
                           </div>
 
                           <div>
-                            <Label className="text-xs font-semibold text-foreground">Date of Birth (DOB as per PAN)</Label>
+                            <Label className="text-xs font-semibold text-foreground">{t('dob_label', 'Date of Birth (DOB as per PAN)')}</Label>
                             <Input
                               type="date"
                               value={citDob}
@@ -648,7 +650,7 @@ export function AuthView() {
                             onClick={() => setCitizenStep(1)}
                             className="flex-1 h-10"
                           >
-                            Back
+                            {t('btn_back', 'Back')}
                           </Button>
                           <Button
                             type="button"
@@ -657,7 +659,7 @@ export function AuthView() {
                             className="flex-2 h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
                           >
                             {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ArrowRight className="h-4 w-4 mr-2" />}
-                            Fetch Official KYC Record
+                            {t('fetch_kyc_btn', 'Fetch Official KYC Record')}
                           </Button>
                         </div>
                       </div>
@@ -669,26 +671,26 @@ export function AuthView() {
                         <div className="rounded-xl border border-primary/20 bg-primary/5 dark:bg-primary/10 p-3 flex items-start gap-2.5">
                           <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                           <div>
-                            <h4 className="text-xs font-bold text-foreground">KYC Verified Successfully</h4>
+                            <h4 className="text-xs font-bold text-foreground">{t('kyc_verified_title', 'KYC Verified Successfully')}</h4>
                             <p className="text-[11px] text-muted-foreground mt-0.5">
-                              {citKycSource ? `Verified via ${citKycSource}` : 'Official Land Records & ITD database match found.'}
+                              {citKycSource ? `Verified via ${citKycSource}` : t('kyc_verified_desc', 'Official Land Records & ITD database match found.')}
                             </p>
                           </div>
                         </div>
 
                         <div>
                           <div className="flex justify-between items-center">
-                            <Label className="text-xs font-semibold">Legal Full Name</Label>
+                            <Label className="text-xs font-semibold">{t('legal_full_name', 'Legal Full Name')}</Label>
                             {citReadOnlyFields.includes('name') && (
                               <span className="text-[10px] text-primary bg-primary/10 font-bold px-1.5 py-0.5 rounded border border-primary/20">
-                                Verified via PAN
+                                {t('verified_via_pan', 'Verified via PAN')}
                               </span>
                             )}
                           </div>
                           <Input
                             value={citLegalName}
                             onChange={(e) => setCitLegalName(e.target.value)}
-                            placeholder="Enter your full legal name"
+                            placeholder={t('enter_legal_name', 'Enter your full legal name')}
                             readOnly={citReadOnlyFields.includes('name')}
                             className={cn(
                               'mt-1 font-semibold text-sm h-10',
@@ -702,17 +704,17 @@ export function AuthView() {
 
                         <div>
                           <div className="flex justify-between items-center">
-                            <Label className="text-xs font-semibold">Father / Husband Name</Label>
+                            <Label className="text-xs font-semibold">{t('father_husband_name', 'Father / Husband Name')}</Label>
                             {citReadOnlyFields.includes('father_husband_name') && (
                               <span className="text-[10px] text-primary bg-primary/10 font-bold px-1.5 py-0.5 rounded border border-primary/20">
-                                Verified via PAN
+                                {t('verified_via_pan', 'Verified via PAN')}
                               </span>
                             )}
                           </div>
                           <Input
                             value={citFatherHusband}
                             onChange={(e) => setCitFatherHusband(e.target.value)}
-                            placeholder="Enter father or husband name"
+                            placeholder={t('enter_father_husband', 'Enter father or husband name')}
                             readOnly={citReadOnlyFields.includes('father_husband_name')}
                             className={cn(
                               'mt-1 font-semibold text-sm h-10',
@@ -725,18 +727,18 @@ export function AuthView() {
 
                         <div>
                           <div className="flex justify-between items-center">
-                            <Label className="text-xs font-semibold">Gender</Label>
+                            <Label className="text-xs font-semibold">{t('gender', 'Gender')}</Label>
                             {citReadOnlyFields.includes('gender') && (
                               <span className="text-[10px] text-primary bg-primary/10 font-bold px-1.5 py-0.5 rounded border border-primary/20">
-                                Verified via PAN
+                                {t('verified_via_pan', 'Verified via PAN')}
                               </span>
                             )}
                           </div>
                           <div className="grid grid-cols-3 gap-2 mt-1">
                             {[
-                              { label: 'Male', val: 'M' },
-                              { label: 'Female', val: 'F' },
-                              { label: 'Other', val: 'O' },
+                              { label: t('gender_male', 'Male'), val: 'M' },
+                              { label: t('gender_female', 'Female'), val: 'F' },
+                              { label: t('gender_other', 'Other'), val: 'O' },
                             ].map((g) => {
                               const isSelected = citGender === g.val || citGender?.toUpperCase() === g.label.toUpperCase()
                               const isReadOnly = citReadOnlyFields.includes('gender')
@@ -764,15 +766,15 @@ export function AuthView() {
 
                         <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs space-y-2">
                           <div className="flex justify-between items-center py-1 border-b border-border/40">
-                            <span className="text-muted-foreground">Permanent Account Number (PAN):</span>
+                            <span className="text-muted-foreground">{t('pan_summary', 'Permanent Account Number (PAN):')}</span>
                             <span className="font-mono font-bold tracking-wider text-foreground">{citPan}</span>
                           </div>
                           <div className="flex justify-between items-center py-1 border-b border-border/40">
-                            <span className="text-muted-foreground">Date of Birth:</span>
+                            <span className="text-muted-foreground">{t('dob_summary', 'Date of Birth:')}</span>
                             <span className="font-semibold text-foreground">{citDob}</span>
                           </div>
                           <div className="flex justify-between items-center py-1">
-                            <span className="text-muted-foreground">Verified Mobile:</span>
+                            <span className="text-muted-foreground">{t('verified_mobile', 'Verified Mobile:')}</span>
                             <span className="font-bold text-foreground">+91 {citMobile}</span>
                           </div>
                         </div>
@@ -785,7 +787,7 @@ export function AuthView() {
                             className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary accent-primary"
                           />
                           <span className="text-[11px] leading-relaxed">
-                            I declare under DPDP Act that the PAN, Date of Birth, and mobile number provided are true, correct, and belong to me.
+                            {t('dpdp_declaration', 'I declare under DPDP Act that the PAN, Date of Birth, and mobile number provided are true, correct, and belong to me.')}
                           </span>
                         </label>
 
@@ -799,7 +801,7 @@ export function AuthView() {
                             disabled={loading}
                             className="flex-1 h-10"
                           >
-                            Back
+                            {t('btn_back', 'Back')}
                           </Button>
                           <Button
                             type="button"
@@ -808,20 +810,20 @@ export function AuthView() {
                             className="flex-2 h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
                           >
                             {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
-                            Confirm &amp; Register
+                            {t('confirm_register_btn', 'Confirm & Register')}
                           </Button>
                         </div>
                       </div>
                     )}
 
                     <p className="text-center text-[11px] text-muted-foreground pt-1">
-                      Already have an account?{' '}
+                      {t('already_have_account', 'Already have an account?')}{' '}
                       <button
                         type="button"
                         onClick={() => setMode('login')}
                         className="font-bold text-primary hover:underline cursor-pointer"
                       >
-                        Sign In with Mobile OTP
+                        {t('sign_in_mobile_otp', 'Sign In with Mobile OTP')}
                       </button>
                     </p>
                   </div>
@@ -834,15 +836,15 @@ export function AuthView() {
                         <Smartphone className="h-4 w-4" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-foreground">Public Citizen Login</h4>
+                        <h4 className="text-xs font-bold text-foreground">{t('public_citizen_login', 'Public Citizen Login')}</h4>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Enter your registered 10-digit mobile number to log in via one-time password (OTP).
+                          {t('citizen_login_desc', 'Enter your registered 10-digit mobile number to log in via one-time password (OTP).')}
                         </p>
                       </div>
                     </div>
 
                     <div>
-                      <Label className="text-xs font-medium">Registered Mobile Number</Label>
+                      <Label className="text-xs font-medium">{t('registered_mobile_number', 'Registered Mobile Number')}</Label>
                       <div className="relative mt-1">
                         <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs font-bold text-foreground pointer-events-none pr-2 border-r border-border">
                           <span className="text-sm">🇮🇳</span>
@@ -859,7 +861,7 @@ export function AuthView() {
                         />
                       </div>
                       <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-1">
-                        <span>Direct OTP authentication</span>
+                        <span>{t('direct_otp_auth', 'Direct OTP authentication')}</span>
                         <span>{pubForm.mobile.length}/10</span>
                       </div>
                     </div>
@@ -872,18 +874,18 @@ export function AuthView() {
                       className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
                     >
                       {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ArrowRight className="h-4 w-4 mr-2" />}
-                      Continue to OTP
+                      {t('continue_to_otp', 'Continue to OTP')}
                     </Button>
 
                     <div className="rounded-xl border border-border/60 bg-muted/20 p-2.5 text-center">
                       <p className="text-[11px] text-muted-foreground">
-                        New land owner / citizen?{' '}
+                        {t('new_citizen_prompt', 'New land owner / citizen?')}{' '}
                         <button
                           type="button"
                           onClick={() => setMode('register')}
                           className="font-bold text-primary hover:underline cursor-pointer"
                         >
-                          Register in 3 easy steps
+                          {t('register_3_steps', 'Register in 3 easy steps')}
                         </button>
                       </p>
                     </div>
@@ -902,12 +904,12 @@ export function AuthView() {
                 className="space-y-4"
               >
                 <div className="text-center space-y-1">
-                  <h3 className="text-lg font-medium text-foreground">Reset Password</h3>
-                  <p className="text-xs text-muted-foreground">Enter your email to receive a password reset link.</p>
+                  <h3 className="text-lg font-medium text-foreground">{t('reset_password_title', 'Reset Password')}</h3>
+                  <p className="text-xs text-muted-foreground">{t('reset_password_desc', 'Enter your email to receive a password reset link.')}</p>
                 </div>
                 <div className="space-y-3 mt-4">
                   <div>
-                    <Label className="text-xs">Official Email</Label>
+                    <Label className="text-xs">{t('official_email', 'Official Email')}</Label>
                     <div className="relative mt-1">
                       <Mail className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input type="email" value={eclForm.email} onChange={(e) => setEclForm({ ...eclForm, email: e.target.value })} placeholder="unit@coalrr.gov.in" className="pl-9" />
@@ -915,10 +917,10 @@ export function AuthView() {
                   </div>
                   <Captcha purpose="ecl-forget-password" onVerified={() => setEclCaptchaVerified(true)} />
                   <Button onClick={submitForgetPassword} disabled={loading || !eclForm.email || !eclCaptchaVerified} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md">
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Send Reset Link
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} {t('send_reset_link_btn', 'Send Reset Link')}
                   </Button>
                   <Button variant="ghost" onClick={() => setAuthStep('credentials')} className="w-full text-xs">
-                    Back to Login
+                    {t('back_to_login', 'Back to Login')}
                   </Button>
                 </div>
               </motion.div>
@@ -938,16 +940,16 @@ export function AuthView() {
                     <ShieldCheck className="h-6 w-6" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold tracking-tight text-foreground">Verification Required</h3>
-                    <p className="text-xs text-muted-foreground mt-1">Please enter the 6-digit OTP sent to your contact.</p>
+                    <h3 className="text-lg font-bold tracking-tight text-foreground">{t('verification_required_title', 'Verification Required')}</h3>
+                    <p className="text-xs text-muted-foreground mt-1">{t('otp_verification_desc', 'Please enter the 6-digit OTP sent to your contact.')}</p>
                   </div>
                   {expiresIn > 0 ? (
                     <span className="inline-flex items-center text-[11px] text-primary bg-primary/10 px-2.5 py-0.5 rounded-full font-mono font-medium">
-                      Code expires in {Math.floor(expiresIn / 60)}:{(expiresIn % 60).toString().padStart(2, '0')}
+                      {t('code_expires_in', { time: `${Math.floor(expiresIn / 60)}:${(expiresIn % 60).toString().padStart(2, '0')}` }, `Code expires in ${Math.floor(expiresIn / 60)}:${(expiresIn % 60).toString().padStart(2, '0')}`)}
                     </span>
                   ) : (
                     <span className="inline-flex items-center text-[11px] text-destructive bg-destructive/10 px-2.5 py-0.5 rounded-full font-mono font-medium">
-                      Code expired. Please request a new one.
+                      {t('code_expired', 'Code expired. Please request a new one.')}
                     </span>
                   )}
                 </div>
@@ -972,7 +974,7 @@ export function AuthView() {
                     className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md transition-all"
                   >
                     {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
-                    Verify &amp; Sign In
+                    {t('verify_sign_in_btn', 'Verify & Sign In')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -981,21 +983,21 @@ export function AuthView() {
                     className="w-full text-xs text-muted-foreground hover:text-foreground h-9"
                   >
                     {resending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
-                    {resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend OTP'}
+                    {resendCooldown > 0 ? t('resend_cooldown', { seconds: resendCooldown }, `Resend available in ${resendCooldown}s`) : t('resend_otp', 'Resend OTP')}
                   </Button>
                   <Button
                     variant="link"
                     onClick={() => { setAuthStep('credentials'); setOtpValue('') }}
                     className="w-full text-xs text-muted-foreground hover:text-foreground"
                   >
-                    Back to login
+                    {t('back_to_login_link', 'Back to login')}
                   </Button>
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-        <p className="mt-4 text-center text-[11px] text-muted-foreground">Two portals per spec §1: <strong>ECL Internal</strong> (Unit/Area/HQ officers) &amp; <strong>Public Citizen</strong> (landowners/nominees).</p>
+        <p className="mt-4 text-center text-[11px] text-muted-foreground">{t('portal_spec_footnote', 'Two portals per spec §1: ECL Internal (Unit/Area/HQ officers) & Public Citizen (landowners/nominees).')}</p>
       </div>
     </div>
   )

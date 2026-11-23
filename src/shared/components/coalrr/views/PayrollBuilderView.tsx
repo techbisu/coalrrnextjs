@@ -17,10 +17,9 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/sha
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { DownloadDossierButton } from '@/shared/components/coalrr/dossier/DownloadDossierButton'
 import { ManualMilestonePanel, type Milestone } from '@/shared/components/coalrr/ManualMilestonePanel'
-import { formatINR, formatNumber } from '@/lib/utils/formatters'
+import { formatINR } from '@/lib/utils/formatters'
 import { useUiState } from '@/providers/UiStateProvider'
 import { routes } from '@/lib/url/UrlService'
-import { useRole, usePermission } from '@/core/authorization/hooks'
 import { toast } from 'sonner'
 import {
   Plus,
@@ -93,15 +92,6 @@ interface PayrollDetail {
   landowner_count: number
   total_award: string | number
   lines: PayrollLine[]
-  reviewTasks: Array<{
-    id: string
-    role: string
-    status: string
-    decided_by: string | null
-    decided_at: string | null
-    comment: string | null
-    entry_ts: string
-  }>
   entry_ts: string
 }
 
@@ -123,7 +113,6 @@ export function PayrollBuilderView() {
   const qc = useQueryClient()
   const router = useRouter()
   const { selectedPayrollId, selectPayroll } = useUiState()
-  const { roles } = useRole()
   const [isWizardOpen, setIsWizardOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('overview')
 
@@ -191,35 +180,6 @@ export function PayrollBuilderView() {
   })
   const limitDetails: LimitDetails | null = limitsQuery.data ?? null
   const limitsLoading = limitsQuery.isPending && limitsQuery.isEnabled !== false && !!limitsProjectId
-
-  // Award Publication Mutation
-  const publishAward = useMutation({
-    mutationFn: async () => {
-      if (!payroll) return
-      const r = await fetch(`/api/payrolls/${payroll.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'publish_award',
-          published_by: roles[0],
-          village_pasting_confirmed: true,
-        }),
-      })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error || 'Failed to publish award')
-      return data
-    },
-    onSuccess: (data) => {
-      toast.success(t('award_published', 'Award Published Successfully'), {
-        description: t('award_published_desc', { award_no: data.award_no }, 'Permanent Award No: {award_no}'),
-      })
-      qc.invalidateQueries({ queryKey: ['payroll', selectedPayrollId] })
-      qc.invalidateQueries({ queryKey: ['payrolls'] })
-    },
-    onError: (e: Error) => {
-      toast.error(t('publication_failed', 'Publication Failed'), { description: e.message })
-    },
-  })
 
   // Milestones Query & Mutation
   const { data: milestones = [], refetch: refetchMilestones } = useQuery<Milestone[]>({
@@ -447,7 +407,7 @@ export function PayrollBuilderView() {
                   {t('cmd_sanction_granted', 'CMD Sanction Granted')}
                 </CardTitle>
                 <CardDescription className="text-xs text-warning/90 dark:text-brand-soft-foreground">
-                  {t('cmd_sanction_desc', 'Issue official Gazette award number and launch 60-day public objection / payout window.')}
+                  {t('cmd_sanction_desc', 'CMD sanction recorded. Use the Action Center below to publish the award, allocate official award number, and open 60-day claim window.')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -460,13 +420,6 @@ export function PayrollBuilderView() {
                   size="sm"
                   className="w-full h-8 text-xs bg-white/80 dark:bg-card"
                 />
-                <Button
-                  className="w-full bg-brand hover:bg-brand/90 text-white text-xs h-9"
-                  disabled={publishAward.isPending}
-                  onClick={() => publishAward.mutate()}
-                >
-                  {publishAward.isPending ? t('publishing_award', 'Publishing Award...') : t('issue_award', 'Issue Award & Open Claim Window')}
-                </Button>
               </CardContent>
             </Card>
           )}
@@ -658,7 +611,7 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
             variant="outline"
             className="w-full text-xs h-8 border-success dark:border-success hover:bg-success-soft/50 dark:hover:bg-success-soft/40"
             onClick={() => {
-              window.open(`/api/payrolls/${encodeURIComponent(payroll.id)}/export?doc=award-schedule`, '_blank')
+              window.open(`/api/payrolls/${encodeURIComponent(payroll.id)}/export?doc=award-schedule&format=pdf`, '_blank')
             }}
           >
             {t('terminal_card.export_award_schedule', 'Export Award Schedule (PDF)')}

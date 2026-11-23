@@ -5,7 +5,6 @@ import { useQuery } from '@tanstack/react-query'
 import Decimal from 'decimal.js'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/components/ui/card'
 import { Badge } from '@/shared/components/ui/badge'
-import { Separator } from '@/shared/components/ui/separator'
 import { CollapsibleSectionCard } from '@/shared/components/coalrr/CollapsibleSectionCard'
 import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
@@ -19,7 +18,6 @@ import {
   Building,
   TreeDeciduous,
   FileSignature,
-  ShieldCheck,
 } from 'lucide-react'
 
 // Precision must match AddPayrollLineUseCase (financial compliance) — the ₹0.00

@@ -36,7 +36,6 @@ describe('PublishAwardUseCase Unit Tests', () => {
     vi.clearAllMocks();
     mockRepo = {
       findAllPayrollsWithDetails: vi.fn(),
-      findReviewTasksForType: vi.fn(),
       findProjectById: vi.fn(),
       createPayroll: vi.fn(),
       findPayrollByIdWithDetails: vi.fn(),

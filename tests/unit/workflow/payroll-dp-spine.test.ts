@@ -369,7 +369,6 @@ describe('AdvanceCompensationPayrollUseCase with Direct Purchase Lifecycle', () 
 
     mockPayrollRepo = {
       findAllPayrollsWithDetails: vi.fn(),
-      findReviewTasksForType: vi.fn(),
       findProjectById: vi.fn(),
       createPayroll: vi.fn(),
       findPayrollByIdWithDetails: vi.fn(),

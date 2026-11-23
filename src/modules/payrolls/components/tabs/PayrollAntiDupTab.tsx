@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/components/ui/card'
+import { Card, CardHeader, CardTitle, CardDescription } from '@/shared/components/ui/card'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { CollapsibleSectionCard } from '@/shared/components/coalrr/CollapsibleSectionCard'
@@ -12,12 +12,7 @@ import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import {
   ShieldCheck,
   CheckCircle2,
-  Clock,
   FileSignature,
-  Printer,
-  AlertCircle,
-  FileCheck,
-  UserCheck,
   Lock,
 } from 'lucide-react'
 

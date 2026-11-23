@@ -62,7 +62,7 @@ export const payrollGuards: Record<string, GuardFn> = {
         where: { id: ctx.entityId },
         include: {
           compensation_payroll_line: {
-            select: { total_compensation: true },
+            select: { total_award: true },
           },
         },
       })
@@ -75,7 +75,7 @@ export const payrollGuards: Record<string, GuardFn> = {
       const Decimal = (await import('decimal.js')).default
       let sumLines = new Decimal(0)
       for (const line of lines) {
-        sumLines = sumLines.plus(new Decimal(line.total_compensation ?? 0))
+        sumLines = sumLines.plus(new Decimal(line.total_award ?? 0))
       }
 
       const totalAward = new Decimal(payroll.total_award ?? 0)

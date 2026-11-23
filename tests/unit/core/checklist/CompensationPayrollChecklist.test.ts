@@ -145,7 +145,7 @@ describe('Module 4 (COMPENSATION_PAYROLL) Checklist & Fact Adapter Suite', () =>
     expect(facts.budget_exceeded).toBe(false)
   })
 
-  it('2. Returns all 5 checklist items in Drafting state when show_if is NULL', async () => {
+  it('2. Returns stage-gated checklist items: 2 in Drafting (Unit Stage) and all 5 in CmdSanction (HQ Stage)', async () => {
     const mockPayroll = {
       id: 'pay-001',
       payroll_code: 'PAY/2026/001',
@@ -165,16 +165,32 @@ describe('Module 4 (COMPENSATION_PAYROLL) Checklist & Fact Adapter Suite', () =>
       projNm: 'Rajmahal OCP',
     } as any)
 
-    const result = await useCase.execute({
+    const draftingResult = await useCase.execute({
       moduleCode: MODULE_CODES.COMPENSATION_PAYROLL,
       checkableType: CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
       checkableId: 'pay-001',
     })
 
-    expect(result.isSuccess).toBe(true)
-    const checklist = result.value
-    expect(checklist.items).toHaveLength(5)
-    expect(checklist.items.map((i: any) => i.chkCode)).toEqual([
+    expect(draftingResult.isSuccess).toBe(true)
+    const draftingChecklist = draftingResult.value
+    // In Drafting (Unit Stage), only the 2 Unit-level statutory requirements are active
+    expect(draftingChecklist.items).toHaveLength(2)
+    expect(draftingChecklist.items.map((i: any) => i.chkCode)).toEqual([
+      'COMP_PAYROLL_VALUATION_RECONCILED',
+      'COMP_PAYROLL_ANTI_DUP_SIGNED',
+    ])
+
+    // In CmdSanction (HQ Stage), all 5 statutory checklist requirements across all 3 stages are visible
+    mockPayroll.state = 'CmdSanction'
+    const hqResult = await useCase.execute({
+      moduleCode: MODULE_CODES.COMPENSATION_PAYROLL,
+      checkableType: CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
+      checkableId: 'pay-001',
+    })
+    expect(hqResult.isSuccess).toBe(true)
+    const hqChecklist = hqResult.value
+    expect(hqChecklist.items).toHaveLength(5)
+    expect(hqChecklist.items.map((i: any) => i.chkCode)).toEqual([
       'COMP_PAYROLL_VALUATION_RECONCILED',
       'COMP_PAYROLL_ANTI_DUP_SIGNED',
       'COMP_PAYROLL_PAN_VERIFIED',

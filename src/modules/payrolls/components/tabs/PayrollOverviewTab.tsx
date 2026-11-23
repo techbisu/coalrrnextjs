@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Badge } from '@/shared/components/ui/badge'
 import { Separator } from '@/shared/components/ui/separator'
 import { CollapsibleSectionCard } from '@/shared/components/coalrr/CollapsibleSectionCard'
@@ -15,12 +15,9 @@ import {
   Landmark,
   Users,
   Award,
-  Calendar,
   Layers,
   Scale,
   CheckCircle2,
-  AlertCircle,
-  FileCheck,
 } from 'lucide-react'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'

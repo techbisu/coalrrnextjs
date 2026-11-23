@@ -44,7 +44,6 @@ export class PayrollChecklistResolver implements IChecklistContextResolver {
         payroll_id: payroll.id,
         payroll_code: payroll.payroll_code,
         state: payroll.state,
-        current_stage_cd: payroll.state,
         status: payroll.state,
         total_award: Number(payroll.total_award || 0),
         landowner_count: payroll.landowner_count,

@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PayrollQueryService } from '@/application/services/PayrollQueryService';
 import { IPayrollsRepository, PayrollHeader } from '@/modules/payrolls/interfaces/IPayrollsRepository';
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 
-describe('PayrollQueryService Review Tasks & Query Tests', () => {
+describe('PayrollQueryService Query Tests', () => {
   let mockRepo: IPayrollsRepository;
 
   const samplePayroll: PayrollHeader = {
@@ -17,21 +16,6 @@ describe('PayrollQueryService Review Tasks & Query Tests', () => {
     landowner_count: 1,
     total_award: '100000.00',
   };
-
-  const sampleReviewTasks = [
-    {
-      review_task_id: 'task-uuid-1',
-      entity_type: CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
-      entity_id: 'pay-101',
-      role: 'gm_planning',
-      status: 'approved',
-      decided_by: 'GM-User',
-      decided_at: new Date('2026-09-01T10:00:00Z'),
-      comment: 'All good',
-      entry_ts: new Date('2026-09-01T09:00:00Z'),
-      updt_ts: new Date('2026-09-01T10:00:00Z'),
-    },
-  ];
 
   beforeEach(() => {
     mockRepo = {
@@ -47,7 +31,6 @@ describe('PayrollQueryService Review Tasks & Query Tests', () => {
         mst_project: { name: 'Test Project' },
         compensation_payroll_line: [],
       }),
-      findReviewTasksForType: vi.fn().mockResolvedValue(sampleReviewTasks),
       findProjectById: vi.fn(),
       createPayroll: vi.fn(),
       findPayrollById: vi.fn(),
@@ -78,34 +61,31 @@ describe('PayrollQueryService Review Tasks & Query Tests', () => {
     } as unknown as IPayrollsRepository;
   });
 
-  it('PayrollQueryService.getPayrolls correctly groups review tasks by entity_id and assigns review_task_id to id', async () => {
+  it('PayrollQueryService.getPayrolls returns formatted payroll headers with project name and lines', async () => {
     const service = new PayrollQueryService(mockRepo);
     const result = await service.getPayrolls();
 
     expect(result.isSuccess).toBe(true);
-    expect(mockRepo.findReviewTasksForType).toHaveBeenCalledWith(CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL);
 
     const payrolls = result.value;
     expect(payrolls).toHaveLength(1);
     expect(payrolls[0].id).toBe('pay-101');
-    expect(payrolls[0].reviewTasks).toHaveLength(1);
-    expect(payrolls[0].reviewTasks[0].id).toBe('task-uuid-1');
-    expect(payrolls[0].reviewTasks[0].role).toBe('gm_planning');
-    expect(payrolls[0].reviewTasks[0].status).toBe('approved');
+    expect(payrolls[0].payroll_code).toBe('PR-2026-001');
+    expect(payrolls[0].projectName).toBe('Test Project');
+    expect(payrolls[0].total_award).toBe('100000.00');
   });
 
-  it('PayrollQueryService.getPayrollById correctly maps review tasks with review_task_id as id', async () => {
+  it('PayrollQueryService.getPayrollById correctly maps payroll details', async () => {
     const service = new PayrollQueryService(mockRepo);
     const result = await service.getPayrollById('pay-101');
 
     expect(result.isSuccess).toBe(true);
-    expect(mockRepo.findReviewTasksForType).toHaveBeenCalledWith(CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL, 'pay-101');
 
     const payroll = result.value;
     expect(payroll.id).toBe('pay-101');
-    expect(payroll.reviewTasks).toHaveLength(1);
-    expect(payroll.reviewTasks[0].id).toBe('task-uuid-1');
-    expect(payroll.reviewTasks[0].role).toBe('gm_planning');
+    expect(payroll.payroll_code).toBe('PR-2026-001');
+    expect(payroll.projectName).toBe('Test Project');
+    expect(payroll.multiplication_factor).toBe('1.25');
   });
 
   it('PayrollQueryService.getEligibleShares returns eligible shares', async () => {
