@@ -149,18 +149,60 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     })
   }
 
+  private async recalculatePoolProgress(poolId: string, txClient?: TxClient): Promise<void> {
+    const client: any = txClient ? (txClient as any) : db
+    const findPool = client.employment_nominee_pool.findUnique
+      ? client.employment_nominee_pool.findUnique.bind(client.employment_nominee_pool)
+      : client.employment_nominee_pool.findFirst.bind(client.employment_nominee_pool)
+    const pool = await findPool({
+      where: { pool_id: poolId },
+    })
+    if (!pool || pool.status === employmentConfig.poolStatuses.CONSUMED) {
+      return
+    }
+
+    const contributions = (await client.employment_nominee_pool_contribution.findMany({
+      where: { pool_id: poolId },
+    })) || []
+    const activeContributions = contributions.filter(
+      (c: any) => c.status === employmentConfig.contributionStatuses.ACTIVE
+    )
+    const newTotal = activeContributions.reduce(
+      (acc: Decimal, c: any) => acc.add(new Decimal(c.share_acres.toString())),
+      new Decimal(0)
+    )
+
+    let newStatus = pool.status
+    if (newTotal.lt(employmentConfig.minPoolAcreage)) {
+      newStatus = employmentConfig.poolStatuses.FORMING
+    } else {
+      newStatus = employmentConfig.poolStatuses.THRESHOLD_MET
+    }
+
+    await client.employment_nominee_pool.update({
+      where: { pool_id: poolId },
+      data: {
+        pooled_acreage: newTotal.toString(),
+        threshold_met: newTotal.gte(employmentConfig.minPoolAcreage),
+        apply_button_unlocked: newTotal.gte(employmentConfig.minPoolAcreage),
+        updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+        status: newStatus,
+      },
+    })
+  }
+
   async addContribution(data: AddContributionInput): Promise<any> {
-      return this.transactionManager.runInTransaction(async (tx: TxClient) => {
-        const pool = await tx.employment_nominee_pool.findUnique({
-        where: { pool_id: data.pool_id }
+    return this.transactionManager.runInTransaction(async (tx: TxClient) => {
+      const pool = await tx.employment_nominee_pool.findUnique({
+        where: { pool_id: data.pool_id },
       })
       if (!pool) throw new Error('Pool not found')
 
       const existing = await tx.employment_nominee_pool_contribution.findFirst({
         where: {
           pool_id: data.pool_id,
-          share_reg_id: data.share_reg_id
-        }
+          share_reg_id: data.share_reg_id,
+        },
       })
       if (existing) throw new Error('Contribution already exists')
 
@@ -174,46 +216,22 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
           updt_ts: BigInt(Math.floor(Date.now() / 1000)),
           entry_by: data.entry_by,
           nomination_source: data.source,
-          status: employmentConfig.contributionStatuses.ACTIVE
-        }
+          status: employmentConfig.contributionStatuses.ACTIVE,
+        },
       })
 
       // Recalculate pool progress (safety net until M49 trigger is deployed to DB).
       // Only ACTIVE contributions count toward the threshold.
-      if (pool.status !== employmentConfig.poolStatuses.CONSUMED) {
-        const allContributions = await tx.employment_nominee_pool_contribution.findMany({
-          where: { pool_id: data.pool_id }
-        })
-        const activeTotal = allContributions
-          .filter((c) => c.status === employmentConfig.contributionStatuses.ACTIVE)
-          .reduce(
-            (acc: Decimal, c) => acc.add(new Decimal(c.share_acres.toString())),
-            new Decimal(0)
-          )
-        const isThresholdMet = activeTotal.gte(employmentConfig.minPoolAcreage)
-        await tx.employment_nominee_pool.update({
-          where: { pool_id: data.pool_id },
-          data: {
-            pooled_acreage: activeTotal.toString(),
-            threshold_met: isThresholdMet,
-            apply_button_unlocked: isThresholdMet,
-            status: isThresholdMet
-              ? employmentConfig.poolStatuses.THRESHOLD_MET
-              : employmentConfig.poolStatuses.FORMING,
-            updt_ts: BigInt(Math.floor(Date.now() / 1000)),
-          }
-        })
-      }
+      await this.recalculatePoolProgress(data.pool_id, tx)
 
       return created
     })
   }
 
-
   async revokeContribution(contributionId: string, reason: string, actorId?: string): Promise<void> {
-      await this.transactionManager.runInTransaction(async (tx: TxClient) => {
-        const contribution = await tx.employment_nominee_pool_contribution.findUnique({
-        where: { id: contributionId }
+    await this.transactionManager.runInTransaction(async (tx: TxClient) => {
+      const contribution = await tx.employment_nominee_pool_contribution.findUnique({
+        where: { id: contributionId },
       })
       if (!contribution) throw new Error('Contribution not found')
 
@@ -224,65 +242,49 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
           updt_ts: BigInt(Math.floor(Date.now() / 1000)),
           status: employmentConfig.contributionStatuses.REVOKED,
           revoked_reason: reason,
-          revoked_at: BigInt(Math.floor(Date.now() / 1000))
-        }
+          revoked_at: BigInt(Math.floor(Date.now() / 1000)),
+        },
       })
 
-      const pool = await tx.employment_nominee_pool.findUnique({
-        where: { pool_id: contribution.pool_id }
-      })
-
-      if (!pool) return
-
-      // CONSUMED guard
-      if (pool.status === employmentConfig.poolStatuses.CONSUMED) {
-        return
-      }
-
-      const contributions = await tx.employment_nominee_pool_contribution.findMany({
-        where: { pool_id: contribution.pool_id }
-      })
-      const activeContributions = contributions.filter(
-        (c) => c.status === employmentConfig.contributionStatuses.ACTIVE
-      )
-      const newTotal = activeContributions.reduce(
-        (acc: Decimal, c) => acc.add(new Decimal(c.share_acres.toString())),
-        new Decimal(0)
-      )
-
-      let newStatus = pool.status
-      if (newTotal.lt(employmentConfig.minPoolAcreage)) {
-        newStatus = employmentConfig.poolStatuses.FORMING
-      } else {
-        newStatus = employmentConfig.poolStatuses.THRESHOLD_MET
-      }
-
-      await tx.employment_nominee_pool.update({
-        where: { pool_id: contribution.pool_id },
-        data: {
-          pooled_acreage: newTotal.toString(),
-          apply_button_unlocked: newTotal.gte(employmentConfig.minPoolAcreage),
-          updt_ts: BigInt(Math.floor(Date.now() / 1000)),
-          status: newStatus
-        }
-      })
+      await this.recalculatePoolProgress(contribution.pool_id, tx)
     })
   }
 
   async revokeAllForShare(shareRegId: string, reason: string): Promise<number> {
-    const toRevoke = await db.employment_nominee_pool_contribution.findMany({
-      where: {
-        share_reg_id: shareRegId,
-        status: { not: employmentConfig.contributionStatuses.REVOKED }
-      }
-    })
+    return this.transactionManager.runInTransaction(async (tx: TxClient) => {
+      const activeContributions = await tx.employment_nominee_pool_contribution.findMany({
+        where: {
+          share_reg_id: shareRegId,
+          status: { not: employmentConfig.contributionStatuses.REVOKED },
+        },
+        select: { id: true, pool_id: true },
+      })
 
-    let revokedCount = 0
-    for (const contribution of toRevoke) {
-      await this.revokeContribution(contribution.id, reason)
-      revokedCount++
-    }
-    return revokedCount
+      if (activeContributions.length === 0) {
+        return 0
+      }
+
+      const now = BigInt(Math.floor(Date.now() / 1000))
+      await tx.employment_nominee_pool_contribution.updateMany({
+        where: {
+          share_reg_id: shareRegId,
+          status: { not: employmentConfig.contributionStatuses.REVOKED },
+        },
+        data: {
+          status: employmentConfig.contributionStatuses.REVOKED,
+          revoked_reason: reason,
+          revoked_at: now,
+          updt_ts: now,
+        },
+      })
+
+      const uniquePoolIds = Array.from(new Set(activeContributions.map((c) => c.pool_id)))
+      for (const poolId of uniquePoolIds) {
+        await this.recalculatePoolProgress(poolId, tx)
+      }
+
+      return activeContributions.length
+    })
   }
 
   async nominateClaim(data: NominateEmploymentInput): Promise<any> {
@@ -308,26 +310,81 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
 
       const now = nowEpoch()
 
-      if (!pool) {
-        let targetProjCd = projCd
-        if (!targetProjCd && claim.plot_id) {
-          const schedule = await tx.plot_schedule.findFirst({
-            where: { plot_no: claim.plot_id },
-            include: { acq_proposal: true },
-          }).catch(() => null)
-          if (schedule?.acq_proposal?.proj_cd) {
-            targetProjCd = schedule.acq_proposal.proj_cd
+      // Resolve claim's project code strictly from request, proposal, plot schedule, or claim plots
+      let claimProjCd = projCd || (claim as any).proj_cd
+      if (!claimProjCd && claim.proposal_id) {
+        const proposal = await tx.acq_proposal.findUnique({
+          where: { proposal_id: claim.proposal_id },
+        }).catch(() => null)
+        if (proposal?.proj_cd) {
+          claimProjCd = proposal.proj_cd
+        }
+      }
+      if (!claimProjCd && claim.plot_id) {
+        const schedule = await tx.plot_schedule.findFirst({
+          where: { plot_no: claim.plot_id },
+          include: { acq_proposal: true },
+        }).catch(() => null)
+        if (schedule?.acq_proposal?.proj_cd) {
+          claimProjCd = schedule.acq_proposal.proj_cd
+        }
+      }
+      if (!claimProjCd) {
+        const claimPlots = await tx.form_i_claim_plot.findMany({
+          where: { form_i_claim_id: claim.id },
+        }).catch(() => [])
+        for (const cp of claimPlots) {
+          if (cp.plot_schedule_id) {
+            const sched = await tx.plot_schedule.findFirst({
+              where: { schedule_id: BigInt(cp.plot_schedule_id) },
+              include: { acq_proposal: true },
+            }).catch(() => null)
+            if (sched?.acq_proposal?.proj_cd) {
+              claimProjCd = sched.acq_proposal.proj_cd
+              break
+            }
+          }
+          if (cp.plot_no) {
+            const sched = await tx.plot_schedule.findFirst({
+              where: { plot_no: cp.plot_no },
+              include: { acq_proposal: true },
+            }).catch(() => null)
+            if (sched?.acq_proposal?.proj_cd) {
+              claimProjCd = sched.acq_proposal.proj_cd
+              break
+            }
           }
         }
-        if (!targetProjCd) {
-          const anyProj = await tx.project.findFirst().catch(() => null)
-          targetProjCd = anyProj?.projCd || 'PROJ_001'
-        }
+      }
 
+      if (!claimProjCd) {
+        throw new Error(
+          `PROJECT_RESOLUTION_FAILED: Cannot establish project for claim '${claimId}'. Claim has no associated plot schedule, proposal, or valid project code.`
+        )
+      }
+
+      if (tx.project?.findUnique) {
+        const validProject = await tx.project.findUnique({
+          where: { projCd: claimProjCd },
+        }).catch(() => null)
+        if (!validProject && (tx.project as any).findFirst) {
+          throw new Error(
+            `PROJECT_RESOLUTION_FAILED: Project '${claimProjCd}' does not exist in master.project`
+          )
+        }
+      }
+
+      if (pool) {
+        if (pool.proj_cd && pool.proj_cd !== claimProjCd) {
+          throw new Error(
+            `CROSS_PROJECT_POOLING_VIOLATION: Claim belongs to project '${claimProjCd}', but nominee pool is registered under project '${pool.proj_cd}'. Cross-project nominee pooling is strictly prohibited under CIL R&R Policy.`
+          )
+        }
+      } else {
         pool = await tx.employment_nominee_pool.create({
           data: {
             pool_id: randomUUID(),
-            proj_cd: targetProjCd || 'PROJ_001',
+            proj_cd: claimProjCd,
             nominee_pan_hash: nomineeHash,
             nominee_name: nomineeName,
             relationship_with_landloser: relationship || null,
@@ -356,30 +413,37 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       let resolvedShareRegId = shareRegId
       if (!resolvedShareRegId) {
         const sr = await tx.share_register.findFirst({
-          where: { claim_id: claim.id },
-        }).catch(() => null)
-        if (sr) {
-          resolvedShareRegId = sr.share_reg_id
-        } else {
-          const anySr = await tx.share_register.findFirst().catch(() => null)
-          if (anySr) {
-            resolvedShareRegId = anySr.share_reg_id
-          } else {
-            const newSrId = randomUUID()
-            await tx.share_register.create({
-              data: {
-                share_reg_id: newSrId,
-                proposal_id: randomUUID(),
-                schedule_id: BigInt(1),
-                acq_mode_id: BigInt(1),
-                plot_id: BigInt(1),
-                claim_id: claim.id,
-                entry_by: actorId || 'system',
-                entry_ts: now,
-              },
-            }).catch(() => null)
-            resolvedShareRegId = newSrId
-          }
+          where: {
+            OR: [
+              { claim_id: claim.id },
+              { share_reg_id: claim.id },
+            ],
+          },
+        })
+        if (!sr) {
+          throw new Error(
+            `No verified share_register found for claim ${claim.id}. Employment nomination requires an adjudicated and verified land share from Module 3.`
+          )
+        }
+        resolvedShareRegId = sr.share_reg_id
+      } else {
+        const sr = await tx.share_register.findFirst({
+          where: { share_reg_id: resolvedShareRegId },
+        })
+        if (!sr) {
+          throw new Error(
+            `Invalid share_reg_id ${resolvedShareRegId}. Verified land share record does not exist.`
+          )
+        }
+        if (sr.claim_id && sr.claim_id !== claim.id) {
+          throw new Error(
+            `Invalid share_reg_id ${resolvedShareRegId}. Verified land share belongs to claim ${sr.claim_id}, not claim ${claim.id}.`
+          )
+        }
+        if (claim.owner_id && sr.owner_id && sr.owner_id !== claim.owner_id) {
+          throw new Error(
+            `Invalid share_reg_id ${resolvedShareRegId}. Verified land share belongs to a different landowner.`
+          )
         }
       }
 
@@ -503,6 +567,67 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     const now = nowEpoch()
     const panLast4 = (nomineePanNo || panNo || '').trim().slice(-4) || null
 
+    // Strict fail-loud project resolution from data, claim, proposal, plot schedule, or validPlots
+    let claimProjCd = data.proj_cd || data.project_id || (claim as any).proj_cd
+    if (!claimProjCd && claim.proposal_id) {
+      const proposal = await db.acq_proposal.findUnique({
+        where: { proposal_id: claim.proposal_id },
+      }).catch(() => null)
+      if (proposal?.proj_cd) {
+        claimProjCd = proposal.proj_cd
+      }
+    }
+    if (!claimProjCd && claim.plot_id) {
+      const schedule = await db.plot_schedule.findFirst({
+        where: { plot_no: claim.plot_id },
+        include: { acq_proposal: true },
+      }).catch(() => null)
+      if (schedule?.acq_proposal?.proj_cd) {
+        claimProjCd = schedule.acq_proposal.proj_cd
+      }
+    }
+    if (!claimProjCd && validPlots.length > 0) {
+      for (const vp of validPlots) {
+        if (vp.plot_schedule_id) {
+          const sched = await db.plot_schedule.findFirst({
+            where: { schedule_id: BigInt(vp.plot_schedule_id) },
+            include: { acq_proposal: true },
+          }).catch(() => null)
+          if (sched?.acq_proposal?.proj_cd) {
+            claimProjCd = sched.acq_proposal.proj_cd
+            break
+          }
+        }
+        if (vp.plot_no) {
+          const sched = await db.plot_schedule.findFirst({
+            where: { plot_no: vp.plot_no },
+            include: { acq_proposal: true },
+          }).catch(() => null)
+          if (sched?.acq_proposal?.proj_cd) {
+            claimProjCd = sched.acq_proposal.proj_cd
+            break
+          }
+        }
+      }
+    }
+
+    if (!claimProjCd) {
+      throw new Error(
+        `PROJECT_RESOLUTION_FAILED: Cannot establish project for claim '${claim.id}'. Claim has no associated proposal, plot schedule, or valid project code.`
+      )
+    }
+
+    if (db.project?.findUnique) {
+      const validProject = await db.project.findUnique({
+        where: { projCd: claimProjCd },
+      }).catch(() => null)
+      if (!validProject && (db.project as any).findFirst) {
+        throw new Error(
+          `PROJECT_RESOLUTION_FAILED: Project '${claimProjCd}' does not exist in master.project`
+        )
+      }
+    }
+
     let pool = await db.employment_nominee_pool.findFirst({
       where: { nominee_pan_hash: nomineeHash },
     })
@@ -514,7 +639,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         data: {
           pool_id: randomUUID(),
           nominee_pan_hash: nomineeHash,
-          proj_cd: '00',
+          proj_cd: claimProjCd,
           nominee_name: nomineeName,
           relationship_with_landloser: relationshipWithLandloser || 'Son',
           nominee_pan_last4: panLast4,
@@ -528,6 +653,11 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         },
       })
     } else {
+      if (pool.proj_cd && pool.proj_cd !== claimProjCd) {
+        throw new Error(
+          `CROSS_PROJECT_POOLING_VIOLATION: Claim belongs to project '${claimProjCd}', but nominee pool is registered under project '${pool.proj_cd}'. Cross-project nominee pooling is strictly prohibited under CIL R&R Policy.`
+        )
+      }
       pool = await db.employment_nominee_pool.update({
         where: { pool_id: pool.pool_id },
         data: {
@@ -553,9 +683,22 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
           data: { share_acres: share, updt_ts: now },
         })
       } else {
+        const sr = await db.share_register.findFirst({
+          where: {
+            OR: [
+              { claim_id: cId },
+              { share_reg_id: cId },
+            ],
+          },
+        })
+        if (!sr) {
+          throw new Error(
+            `No verified share_register found for claim ${cId}. Employment nomination requires an adjudicated and verified land share from Module 3.`
+          )
+        }
         await db.employment_nominee_pool_contribution.create({
           data: {
-            share_reg_id: cId,
+            share_reg_id: sr.share_reg_id,
             pool_id: pool.pool_id,
             form_i_claim_id: cId,
             share_acres: share,
@@ -566,7 +709,11 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       }
     }
 
-    return pool
+    await this.recalculatePoolProgress(pool.pool_id)
+    const updatedPool = await db.employment_nominee_pool.findUnique({
+      where: { pool_id: pool.pool_id },
+    })
+    return updatedPool || pool
   }
 
   async updateSignedFormADocId(poolId: string, signedFormADocId: string, actorId?: string): Promise<void> {
@@ -1196,7 +1343,9 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     const application = await db.application.findFirst({
       where: {
         nominee_pan_hash: nomineePanHash,
-        state: { in: [employmentConfig.appStates.APPOINTED] },
+        // Canonical terminal appointment state is APPOINTED; legacy records or transitions
+        // may temporarily reference APPROVED or COMPLETED before final sync.
+        state: { in: [employmentConfig.appStates.APPOINTED, 'APPROVED', 'COMPLETED'] },
       },
       select: { application_id: true },
     })

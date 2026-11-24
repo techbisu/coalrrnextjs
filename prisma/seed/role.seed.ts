@@ -3,6 +3,7 @@ import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { createRawPrismaClient } from '@/lib/prisma-client'
 import { randomUUID } from 'crypto'
 import { WILDCARD_PERMISSION, TIER_PERMISSION_CODES, TIER_CLOSURE, ROLE_NAMES } from '@/core/config/rbac.config'
+import { CITIZEN_CAPABILITIES } from '@/core/authorization/config/citizen-capabilities.config'
 
 /**
  * Hierarchy tier closure per canonical seeded role (role.name = identity key).
@@ -291,10 +292,13 @@ export const HOTFIX_PERMS = [
   'claim.edit',
   'claim.view',
   'claim.submit',
+  'claim.verify',
   'dashboard.view',
+  'document.*',
   'document.sign',
   'document.save',
   'document.view',
+  'document.generate',
   'mobile.sync.submit',
   'permission.manage',
   'possession.dispatch',
@@ -305,6 +309,8 @@ export const HOTFIX_PERMS = [
   'user.view',
   'workflow.approve',
   'workflow.view',
+  'workflow.edit',
+  'rnr.edit',
   // Workflow Inbox (task completion + inbox views)
   'workflow.manage',
   'workflow.view_all',
@@ -463,14 +469,7 @@ export const adminPerms = [
     'Citizen': {
       displayName: 'Citizen / Landowner Nominee',
       description: 'Citizen claimant, landowner, or nominee submitting Form-A or viewing personal pool',
-      permissions: [
-        'pool.view.own',
-        'citizen.formA.submit',
-        'citizen.pool.view.own',
-        'employment.view',
-        'employment.apply',
-        'employment.form_v.submit',
-      ],
+      permissions: [...CITIZEN_CAPABILITIES],
     },
 
     // ── 4 Unique Unit Roles ─────────────────────────────────────────────────

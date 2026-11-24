@@ -97,8 +97,8 @@ export async function PATCH(
         // the proposal can never leave the PREPARATION phase).
         if (body && Array.isArray(body.adjacent_collieries) && body.adjacent_collieries.length > 0) {
           try {
-            const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-            await new LandAcqWorkflowService().onAdjacentMinesSelected(proposalId, Number(userId) || 1);
+            const { landAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+            await landAcqWorkflowService.onAdjacentMinesSelected(proposalId, Number(userId) || 1);
           } catch (wfErr: any) {
             console.error('[PATCH /api/proposals/:id] adjacent-mines task completion failed:', wfErr);
           }

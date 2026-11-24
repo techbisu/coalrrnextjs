@@ -51,6 +51,7 @@ export interface WorkflowModulePlugin {
   flowCode: string
   flow: FlowDefinition
   guards?: Record<string, GuardFn>
+  getCustomTasks?(context: GuardContext): Promise<WorkflowTaskCompleted[]> | WorkflowTaskCompleted[]
   onTransition?(action: WorkflowActionDTO, tx: unknown): Promise<void>
   onReturn?(action: WorkflowActionDTO, tx: unknown): Promise<void>
 }

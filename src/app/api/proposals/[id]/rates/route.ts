@@ -66,9 +66,8 @@ export async function PATCH(
 
     // Auto-complete cost calc task if present
     try {
-      const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-      const landAcqSvc = new LandAcqWorkflowService();
-      await landAcqSvc.onCostCalcSubmitted(id, auth.user.id, { user: auth.user, isPrivileged: true });
+      const { landAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+      await landAcqWorkflowService.onCostCalcSubmitted(id, auth.user.id, { user: auth.user, isPrivileged: true });
     } catch (err) {
       console.warn('[ProposalRatesAPI] Auto-complete cost calc task warning:', err);
     }

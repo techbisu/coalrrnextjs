@@ -120,6 +120,8 @@ export interface FormDNominationInput {
   plotAllocations?: Array<{ plot_id: string; allocated_share_acres?: number; plot_number?: string }>;
   selectedPlotIds?: string[];
   plotId?: string;
+  proj_cd?: string;
+  project_id?: string;
   actorId?: string;
 }
 

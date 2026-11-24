@@ -7,7 +7,12 @@
  */
 
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import type { WorkflowModulePlugin, WorkflowActionDTO } from '@/core/workflow/spine/types'
+import type {
+  WorkflowModulePlugin,
+  WorkflowActionDTO,
+  GuardContext,
+  WorkflowTaskCompleted,
+} from '@/core/workflow/spine/types'
 import { employmentFlow, EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { employmentGuards } from './employment.guards'
 import { db } from '@/lib/db'
@@ -91,10 +96,70 @@ export async function handleEmploymentTransition(
   }
 }
 
+export async function handleEmploymentCustomTasks(
+  ctx: GuardContext
+): Promise<WorkflowTaskCompleted[]> {
+  const tx = (ctx.tx as any) || db
+  const tasks: WorkflowTaskCompleted[] = []
+
+  try {
+    if (typeof tx.application?.findFirst === 'function') {
+      const app = await tx.application.findFirst({
+        where: {
+          OR: [
+            { application_id: ctx.entityId },
+            { application_code: ctx.entityId },
+          ],
+        },
+        include: {
+          nominee_pool: {
+            include: {
+              nominee_pool_contribution: {
+                where: { status: { in: ['ACTIVE', 'CONSUMED', 'APPROVED'] } },
+              },
+            },
+          },
+        },
+      })
+
+      if (app) {
+        const pool = app.nominee_pool
+        const contribs = pool?.nominee_pool_contribution || []
+        const totalPledged = contribs.reduce(
+          (acc: number, c: any) => acc + Number(c.contributed_area || 0),
+          0
+        )
+        const contributorCount = new Set(
+          contribs.map((c: any) => c.owner_id || c.share_reg_id)
+        ).size
+
+        tasks.push({
+          id: `nominee_share_pledge_${app.application_id}`,
+          taskType: 'CUSTOM',
+          title: `Nominee Pool Share Aggregation: ${totalPledged.toFixed(4)} acres pledged across ${contributorCount} landowner contribution(s) (Nominee: ${app.nominee_name})`,
+          status: totalPledged >= 2.0 ? 'THRESHOLD_MET' : 'AGGREGATED',
+          metadata: {
+            applicationCode: app.application_code,
+            nomineeName: app.nominee_name,
+            totalPledgedAcres: totalPledged,
+            contributorCount,
+            nomineeCategory: app.nominee_category,
+          },
+        })
+      }
+    }
+  } catch (err: any) {
+    console.error('[EmploymentPlugin] Error getting custom tasks:', err)
+  }
+
+  return tasks
+}
+
 export const employmentPlugin: WorkflowModulePlugin = {
   moduleCode: MODULE_CODES.EMPLOYMENT_APP,
   flowCode: 'EMPLOYMENT_APP',
   flow: employmentFlow,
   guards: employmentGuards,
+  getCustomTasks: handleEmploymentCustomTasks,
   onTransition: handleEmploymentTransition,
 }

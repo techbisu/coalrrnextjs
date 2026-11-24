@@ -350,4 +350,86 @@ describe('Workflow Action Tasks Completed Tracking (DEC-40)', () => {
     expect(ms).toBeDefined()
     expect(ms?.title).toContain('BOARD SANCTION (Ref: BOD/2026/04)')
   })
+
+  it('invokes WorkflowModulePlugin.getCustomTasks() and snapshots module custom clearances into meta.tasks_completed', async () => {
+    const procId = 'proc-plugin-custom-404'
+    const mockProcess = {
+      id: procId,
+      entity_type: 'proposal',
+      entity_id: 'prop-custom-1',
+      flow_code: 'TEST_FLOW',
+      state: 'Draft',
+      claimed_by: null,
+      state_entered_at: new Date('2026-01-01T10:00:00Z'),
+      created_at: new Date('2026-01-01T10:00:00Z'),
+    }
+
+    const createdActions: any[] = []
+
+    const mockPrisma: any = {
+      $transaction: vi.fn(async (cb: any) => cb(mockPrisma)),
+      $queryRaw: vi.fn(async () => []),
+      process: {
+        findUnique: vi.fn(async () => mockProcess),
+        update: vi.fn(async () => mockProcess),
+      },
+      workflow_action: {
+        findFirst: vi.fn(async () => null),
+        create: vi.fn(async ({ data }: any) => {
+          const record = { id: 'action-custom-1', ...data, created_at: new Date() }
+          createdActions.push(record)
+          return record
+        }),
+      },
+      checklist_submission: {
+        findMany: vi.fn(async () => []),
+      },
+      manual_milestone: {
+        findMany: vi.fn(async () => []),
+      },
+    }
+
+    const testPlugin = {
+      moduleCode: 'TEST_MODULE',
+      flowCode: 'TEST_FLOW',
+      flow: sampleFlow,
+      guards: customGuards,
+      getCustomTasks: vi.fn(async () => [
+        {
+          id: 'br9_invariant_custom',
+          taskType: 'CUSTOM' as const,
+          title: 'BR-9 Golden Invariant Reconciled: B + C ≡ T across 50.0000 acres',
+          status: 'RECONCILED',
+        },
+      ]),
+    }
+
+    const engine = new WorkflowSpineEngine({
+      prisma: mockPrisma,
+      flows: { TEST_FLOW: sampleFlow },
+      guards: customGuards,
+      plugins: [testPlugin],
+      eventBus: { publish: vi.fn(async () => {}) },
+    })
+
+    const routeResult = await engine.route({
+      processId: procId,
+      action: 'FORWARD',
+      toState: 'Review',
+      actorId: 201,
+      actorRoles: ['unit_office'],
+      justification: 'Completed domain clearance verification and forward proposal to next review stage.',
+    })
+
+    expect(routeResult.isSuccess).toBe(true)
+    expect(testPlugin.getCustomTasks).toHaveBeenCalledTimes(1)
+    expect(createdActions.length).toBe(1)
+
+    const tasks = createdActions[0].meta.tasks_completed
+    expect(Array.isArray(tasks)).toBe(true)
+    const customTask = tasks.find((t: any) => t.id === 'br9_invariant_custom')
+    expect(customTask).toBeDefined()
+    expect(customTask?.title).toBe('BR-9 Golden Invariant Reconciled: B + C ≡ T across 50.0000 acres')
+    expect(customTask?.status).toBe('RECONCILED')
+  })
 })

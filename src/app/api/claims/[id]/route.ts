@@ -43,6 +43,34 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       }
     }
 
+    if (citizen || (authUser && hasRole(authUser, 'citizen') && !isPrivileged(authUser))) {
+      const rawBankAcct = (claim as any).bank_account_number || (claim as any).account_number || ''
+      const rawPan = (claim as any).pan_number || (claim as any).panNumber || ''
+      const panLast4 = (claim as any).pan_last4 || (rawPan ? rawPan.slice(-4) : (citizen?.pan_last4 || (authUser as any)?.pan_last4 || ''))
+      const acctLast4 = rawBankAcct ? rawBankAcct.slice(-4) : ''
+
+      const sanitized = {
+        ...claim,
+        pan_number_masked: panLast4 ? `•••• ${panLast4}` : ((claim as any).pan_number_masked || ''),
+        account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
+        bank_account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
+      }
+      delete (sanitized as any).pan_number
+      delete (sanitized as any).panNumber
+      delete (sanitized as any).bank_account_number
+      delete (sanitized as any).account_number
+      if (sanitized.meta && typeof sanitized.meta === 'string') {
+        try {
+          const metaObj = JSON.parse(sanitized.meta)
+          if (metaObj.pan) {
+            delete metaObj.pan
+            sanitized.meta = JSON.stringify(metaObj)
+          }
+        } catch {}
+      }
+      return ok(sanitized)
+    }
+
     return ok(claim)
   } catch (e) {
     return serverError('Failed to fetch claim', e instanceof Error ? e.message : String(e))

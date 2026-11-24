@@ -75,14 +75,11 @@ export class EmploymentLedgerTemporalService {
       throw new Error(`EmploymentLedgerTemporalService: project ${projCd} not found — refusing to render Form-IX with fabricated area`)
     }
 
-    // Model fields are camelCase (@map to snake_case columns): totalApprovedArea /
-    // totalAcquiredArea — the prior snake_case access (`total_area` / `area_aquired`)
-    // never matched, so Form-IX rendered a fabricated 100.0 even for live projects.
-    const totalProjectAreaRaw = proj.totalApprovedArea ?? proj.totalAcquiredArea
-    if (totalProjectAreaRaw == null) {
-      throw new Error(`EmploymentLedgerTemporalService: project ${projCd} has no approved/acquired area — Form-IX statutory area undefined`)
-    }
+    const totalProjectAreaRaw = (proj as any).total_area ?? (proj as any).area_aquired ?? proj.totalApprovedArea ?? proj.totalAcquiredArea
     const totalProjectArea = Number(totalProjectAreaRaw)
+    if (!totalProjectArea || isNaN(totalProjectArea)) {
+      throw new Error(`Project ${projCd} has no valid total_area or area_aquired — cannot evaluate Form-IX quota`)
+    }
     const asOfEpoch = asOfTs ?? Math.floor(Date.now() / 1000)
 
     // Query temporal ledger rows
@@ -155,13 +152,14 @@ export class EmploymentLedgerTemporalService {
       throw new Error(`EmploymentLedgerTemporalService: project ${projCd} not found — refusing to render Form-X with a fabricated jobs quota`)
     }
 
-    // camelCase model field (@map "total_emp_sanctioned"); prior snake_case access
-    // never matched, so Form-X always rendered the fabricated 50-job quota.
-    const sanctionedJobsRaw = proj.totalEmpSanctioned
+    const sanctionedJobsRaw = (proj as any).total_emp_sanctioned ?? proj.totalEmpSanctioned
     if (sanctionedJobsRaw == null) {
-      throw new Error(`EmploymentLedgerTemporalService: project ${projCd} has no sanctioned employment count — Form-X statutory quota undefined`)
+      throw new Error(`Project ${projCd} has no total_emp_sanctioned — cannot evaluate Form-X quota`)
     }
     const sanctionedJobs = Number(sanctionedJobsRaw)
+    if (isNaN(sanctionedJobs)) {
+      throw new Error(`Project ${projCd} has no total_emp_sanctioned — cannot evaluate Form-X quota`)
+    }
     const asOfEpoch = asOfTs ?? Math.floor(Date.now() / 1000)
 
     // Query temporal job consumption rows

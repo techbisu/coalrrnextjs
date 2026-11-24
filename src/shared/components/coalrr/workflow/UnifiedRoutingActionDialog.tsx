@@ -532,6 +532,29 @@ export function UnifiedRoutingActionDialog({
         mimeType: d.mime_type,
       }))
 
+      const preflightTasks = [
+        ...(preflightGates.costSheet?.passed
+          ? [
+              {
+                id: `preflight_cost_sheet_${values.processId}`,
+                taskType: 'CUSTOM' as const,
+                title: 'Cost Sheet & Statutory Valuation Rates Vetted',
+                status: 'VERIFIED',
+              },
+            ]
+          : []),
+        ...(preflightGates.adjacentMines?.passed
+          ? [
+              {
+                id: `preflight_adjacent_mines_${values.processId}`,
+                taskType: 'CUSTOM' as const,
+                title: 'Adjacent Colliery Safety & Distance Tagging Cleared',
+                status: 'CLEARED',
+              },
+            ]
+          : []),
+      ]
+
       const payload: Record<string, any> = {
         processId: values.processId,
         action: values.action,
@@ -544,9 +567,11 @@ export function UnifiedRoutingActionDialog({
           supportingFileIds: supportingFileIds.length > 0 ? supportingFileIds : undefined,
           attachmentFileIds: supportingFileIds.length > 0 ? supportingFileIds : undefined,
           attachments: attachmentsPayload.length > 0 ? attachmentsPayload : undefined,
+          ...(preflightTasks.length > 0 ? { tasks_completed: preflightTasks } : {}),
         },
         attachmentFileIds: supportingFileIds.length > 0 ? supportingFileIds : undefined,
         attachments: attachmentsPayload.length > 0 ? attachmentsPayload : undefined,
+        tasksCompleted: preflightTasks.length > 0 ? preflightTasks : undefined,
       }
 
       const res = await fetch('/api/workflow/spine/route', {

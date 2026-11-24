@@ -441,10 +441,40 @@ export class PrismaClaimRepository implements IClaimRepository {
           }
         : {}),
     };
-    const createdClaim = await db.form_i_claim.create({
-      data: payload,
-      include: { form_i_claim_plot: true },
-    });
+    const runCreate = async (client: any) => {
+      const claim = await client.form_i_claim.create({
+        data: payload,
+        include: { form_i_claim_plot: true },
+      });
+      if (payload.share_reg_id && typeof client.share_register?.update === 'function') {
+        try {
+          await client.share_register.update({
+            where: { share_reg_id: payload.share_reg_id },
+            data: {
+              share_status: 'CLAIMED',
+              claim_id: claim.id,
+              claim_source: 'CITIZEN',
+              owner_id: payload.owner_id || undefined,
+              updt_by: claimData.entry_by || 'citizen',
+            },
+          });
+        } catch (err: any) {
+          console.warn('[PrismaClaimRepository] Warning on share_register update during claim create:', err?.message);
+        }
+      }
+      return claim;
+    };
+
+    let createdClaim: any;
+    if (typeof db.$transaction === 'function') {
+      try {
+        createdClaim = await db.$transaction(async (tx) => runCreate(tx));
+      } catch {
+        createdClaim = await runCreate(db);
+      }
+    } else {
+      createdClaim = await runCreate(db);
+    }
 
     await this.syncFileAttachments(createdClaim.id, data);
     return createdClaim;
@@ -986,7 +1016,17 @@ async recordPublicationNotice(params: {
         del_ts: null,
         OR: orConditions,
       },
-      include: params.includeProposal ? { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } } : undefined,
+      include: params.includeProposal ? {
+        acq_proposal: {
+          select: {
+            proposal_id: true,
+            proposal_no: true,
+            acq_mode_id: true,
+            overall_status: true,
+            del_ts: true,
+          },
+        },
+      } : undefined,
     })
   }
 
@@ -1146,5 +1186,32 @@ async recordPublicationNotice(params: {
         updt_by: data.updtBy || 'system',
       },
     })
+  }
+
+  async allocateClaimCode(year: number = new Date().getFullYear()): Promise<string> {
+    try {
+      if (typeof (db as any).$queryRawUnsafe === 'function') {
+        const rows = await (db as any).$queryRawUnsafe(
+          `SELECT claims.allocate_claim_code($1) AS code`,
+          year
+        )
+        if (rows?.[0]?.code) {
+          return rows[0].code
+        }
+      }
+    } catch {}
+
+    try {
+      if (typeof db.form_i_claim?.count === 'function') {
+        const count = await db.form_i_claim.count({
+          where: {
+            claim_code: { startsWith: `FORM1-${year}-` },
+          },
+        })
+        return `FORM1-${year}-${String((count || 0) + 1).padStart(5, '0')}`
+      }
+    } catch {}
+
+    return `FORM1-${year}-00001`
   }
 }

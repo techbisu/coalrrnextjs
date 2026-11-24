@@ -4,13 +4,22 @@ import { IProposalRepository } from '@/domain/entities/proposal/IProposalReposit
 import { IProjectRepository } from '@/domain/entities/project'
 
 // Mock external services to maintain unit test isolation
-vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => {
-  return {
-    LandAcqWorkflowService: vi.fn().mockImplementation(() => ({
-      initProposalWorkflow: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false }),
-    })),
+const { mockLandAcqWorkflowService } = vi.hoisted(() => {
+  const mockInstance = {
+    initProposalWorkflow: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false }),
+    onPlotAdded: vi.fn().mockResolvedValue(undefined),
+    onCostCalcSubmitted: vi.fn().mockResolvedValue(undefined),
+    onAdjacentMinesSelected: vi.fn().mockResolvedValue(undefined),
+    onMilestoneRecorded: vi.fn().mockResolvedValue(undefined),
+    onChecklistSatisfied: vi.fn().mockResolvedValue(undefined),
   }
+  return { mockLandAcqWorkflowService: mockInstance }
 })
+
+vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => ({
+  LandAcqWorkflowService: vi.fn().mockImplementation(() => mockLandAcqWorkflowService),
+  landAcqWorkflowService: mockLandAcqWorkflowService,
+}))
 
 vi.mock('@/core/notifications/EventBus', () => ({
   EventBus: {

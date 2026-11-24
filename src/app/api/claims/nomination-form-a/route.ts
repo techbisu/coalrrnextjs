@@ -11,6 +11,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { employmentConfig } from '@/core/config/employment.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { getCurrentCitizen, type CitizenAuthUser } from '@/lib/citizen-auth'
 
@@ -577,22 +578,84 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Calculate total available plot share area for this claim/selected plots
-    const maxAvailablePlotShare = (claim.form_i_claim_plot || []).reduce(
+    // Re-validate write-side XOR condition (employment vs monetary compensation)
+    const targetPlotId = (parseResult.data as any).plot_id || (body as any).plot_id
+    if (targetPlotId) {
+      const targetPlot = db.form_i_claim_plot?.findFirst
+        ? await db.form_i_claim_plot.findFirst({
+            where: {
+              OR: [
+                { id: targetPlotId },
+                { plot_no: targetPlotId, form_i_claim_id: claim.id },
+              ],
+            },
+          })
+        : null
+      if (
+        targetPlot &&
+        (targetPlot.opted_monetary_in_lieu === true ||
+          (targetPlot as any).opted_monetary_in_lieu_of_employment === true ||
+          String(targetPlot.opted_monetary_in_lieu).toLowerCase() === 'true')
+      ) {
+        return badRequest('Plot has opted for monetary compensation in lieu of employment. Cannot be pledged for nominee employment.')
+      }
+    } else {
+      const rawPlots = claim.form_i_claim_plot || []
+      const allOpted =
+        rawPlots.length > 0 &&
+        rawPlots.every(
+          (p: any) =>
+            p.opted_monetary_in_lieu === true ||
+            p.opted_monetary_in_lieu_of_employment === true ||
+            String(p.opted_monetary_in_lieu).toLowerCase() === 'true'
+        )
+      if (allOpted || (claim as any).opted_monetary_in_lieu === true || claim.opted_monetary_in_lieu_of_employment === true) {
+        return badRequest('Plot has opted for monetary compensation in lieu of employment. Cannot be pledged for nominee employment.')
+      }
+    }
+
+    // Calculate total available plot share area for this claim/selected plots (excluding monetary-opted plots)
+    const unoptedPlots = (claim.form_i_claim_plot || []).filter(
+      (p: any) =>
+        p.opted_monetary_in_lieu !== true &&
+        p.opted_monetary_in_lieu_of_employment !== true &&
+        String(p.opted_monetary_in_lieu).toLowerCase() !== 'true'
+    )
+    if (unoptedPlots.length === 0 && (claim.form_i_claim_plot || []).length > 0) {
+      return badRequest('Plot has opted for monetary compensation in lieu of employment. Cannot be pledged for nominee employment.')
+    }
+
+    const maxAvailablePlotShare = unoptedPlots.reduce(
       (sum, p) => sum + (Number(p.own_share_acres) || 0),
       0
     )
 
-    const nominatedShareInput = Number(body.nominated_share_acres || body.total_nominated_share_acres || 0)
-
-    // BACKEND VALIDATION: Nominee Share Area cannot be greater than Total Plot Share Area
-    if (nominatedShareInput > 0 && maxAvailablePlotShare > 0 && nominatedShareInput > maxAvailablePlotShare) {
-      return badRequest(
-        `Nominee Share Area (${nominatedShareInput.toFixed(4)} Acres) cannot be greater than Total Plot Share Area (${maxAvailablePlotShare.toFixed(4)} Acres)`
-      )
+    if (maxAvailablePlotShare <= 0) {
+      return badRequest('No eligible land share available on claim')
     }
 
-    const totalShareAcres = nominatedShareInput > 0 ? nominatedShareInput : (maxAvailablePlotShare || 1.0)
+    let nominatedShareInput = Number(body.nominated_share_acres || body.total_nominated_share_acres || 0)
+    if (body.nominated_share_acres !== undefined && nominatedShareInput <= 0) {
+      return badRequest('Nominated share acreage must be greater than 0')
+    }
+
+    if (nominatedShareInput <= 0 && body.nomination_share_percentage) {
+      const pct = Number(body.nomination_share_percentage)
+      if (pct > 0 && pct <= 100) {
+        nominatedShareInput = (pct / 100) * maxAvailablePlotShare
+      }
+    }
+
+    if (!nominatedShareInput || nominatedShareInput <= 0) {
+      return badRequest('Nominated share acreage must be greater than 0')
+    }
+
+    // BACKEND VALIDATION: Nominee Share Area cannot be greater than Total Plot Share Area
+    if (nominatedShareInput > maxAvailablePlotShare) {
+      return badRequest('Nominated share exceeds available unpledged land share')
+    }
+
+    const totalShareAcres = nominatedShareInput
 
     const rawPan = (nominee_pan_no || '').trim().toUpperCase()
     const cleanNomineeId = nominee_aadhaar_epic.trim().toUpperCase()
@@ -603,48 +666,62 @@ export async function POST(req: NextRequest) {
 
     const actorId = staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'PORTAL')
 
-    // Upsert nominee pool
-    let pool = await db.employment_nominee_pool.findFirst({
-      where: { nominee_pan_hash: nomineeHash },
-    })
-
-    if (!pool && effectivePan && cleanNomineeId !== effectivePan) {
-      pool = await db.employment_nominee_pool.findFirst({
-        where: { nominee_pan_hash: IdentityCryptoService.hashPAN(cleanNomineeId)! },
+    // Strict fail-loud project resolution from body, claim, proposal, plot schedule, or plots
+    let targetProjCd = (body as any).proj_cd || (body as any).project_id || (claim as any).proj_cd
+    if (!targetProjCd && claim.proposal_id) {
+      const prop = await db.acq_proposal.findUnique({
+        where: { proposal_id: claim.proposal_id },
       })
+      if (prop?.proj_cd) targetProjCd = prop.proj_cd
+    }
+    if (!targetProjCd && claim.plot_id) {
+      const schedule = await db.plot_schedule.findFirst({
+        where: { plot_no: claim.plot_id },
+        include: { acq_proposal: true },
+      })
+      if (schedule?.acq_proposal?.proj_cd) {
+        targetProjCd = schedule.acq_proposal.proj_cd
+      }
+    }
+    if (!targetProjCd && claim.form_i_claim_plot?.length) {
+      for (const cp of claim.form_i_claim_plot) {
+        if (cp.plot_schedule_id) {
+          const sched = await db.plot_schedule.findFirst({
+            where: { schedule_id: BigInt(cp.plot_schedule_id) },
+            include: { acq_proposal: true },
+          })
+          if (sched?.acq_proposal?.proj_cd) {
+            targetProjCd = sched.acq_proposal.proj_cd
+            break
+          }
+        }
+        if (cp.plot_no) {
+          const sched = await db.plot_schedule.findFirst({
+            where: { plot_no: cp.plot_no },
+            include: { acq_proposal: true },
+          })
+          if (sched?.acq_proposal?.proj_cd) {
+            targetProjCd = sched.acq_proposal.proj_cd
+            break
+          }
+        }
+      }
     }
 
-    if (!pool) {
-      pool = await db.employment_nominee_pool.create({
-        data: {
-          pool_id: randomUUID(),
-          nominee_pan_hash: nomineeHash,
-          nominee_pan_last4: nomineePanLast4,
-          proj_cd: (claim as any).proj_cd || 'DEFAULT',
-          nominee_name,
-          relationship_with_landloser: relationship_with_landloser || 'Son',
-          owner_id: claim.owner_id || (citizen?.owner_id ?? null),
-          pooled_acreage: totalShareAcres as any,
-          apply_button_unlocked: totalShareAcres >= 2.0,
-          entry_by: actorId,
-        },
-      })
-    } else {
-      const newPooled = Number(pool.pooled_acreage) + totalShareAcres
-      pool = await db.employment_nominee_pool.update({
-        where: { pool_id: pool.pool_id },
-        data: {
-          nominee_pan_hash: nomineeHash,
-          nominee_pan_last4: pool.nominee_pan_last4 || nomineePanLast4,
-          pooled_acreage: newPooled as any,
-          apply_button_unlocked: newPooled >= 2.0,
-          updt_by: actorId,
-        },
-      })
+    if (!targetProjCd) {
+      return badRequest(
+        `PROJECT_RESOLUTION_FAILED: Cannot establish project for claim '${claim.id}'. ` +
+        `Claim has no associated proposal, plot schedule, or valid project code.`
+      )
     }
 
-    // Ensure share_register entry exists for FK constraint
-    let shareReg = await db.share_register.findFirst({
+    const validProject = await db.project.findUnique({ where: { projCd: targetProjCd } })
+    if (!validProject) {
+      return badRequest(`PROJECT_RESOLUTION_FAILED: Project '${targetProjCd}' does not exist in master.project`)
+    }
+
+    // Verify share_register entry exists for statutory nomination
+    const shareReg = await db.share_register.findFirst({
       where: {
         OR: [
           { claim_id: claim.id },
@@ -653,59 +730,187 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    const shareRegId = shareReg ? shareReg.share_reg_id : claim.id
-
     if (!shareReg) {
-      try {
-        await db.share_register.create({
+      return badRequest(
+        `No verified share_register found for claim ${claim.id}. Employment nomination requires an adjudicated and verified land share from Module 3.`
+      )
+    }
+
+    if (shareReg.share_status === 'EXHAUSTED_MONETARY') {
+      return badRequest('Plot has opted for monetary compensation in lieu of employment. Cannot be pledged for nominee employment.')
+    }
+
+    const shareRegId = shareReg.share_reg_id
+
+    // Pre-contribution XOR verification: ensure plot or share has not opted for monetary in lieu
+    const monetaryCheckPlot = db.form_i_claim_plot?.findFirst
+      ? await db.form_i_claim_plot.findFirst({
+          where: {
+            OR: [
+              { share_reg_id: shareRegId, opted_monetary_in_lieu: true },
+              { form_i_claim_id: claim.id, opted_monetary_in_lieu: true, ...(targetPlotId ? { id: targetPlotId } : {}) },
+            ],
+          },
+        })
+      : null
+    if (monetaryCheckPlot && (targetPlotId || claim.form_i_claim_plot?.length === 1)) {
+      return badRequest('Plot has opted for monetary compensation in lieu of employment. Cannot be pledged for nominee employment.')
+    }
+
+    const runInTx = async <T>(callback: (tx: any) => Promise<T>): Promise<T> => {
+      if (typeof (db as any).$transaction === 'function') {
+        return (db as any).$transaction(callback)
+      }
+      return callback(db)
+    }
+
+    const { pool, contrib } = await runInTx(async (tx) => {
+      let poolRecord = await tx.employment_nominee_pool.findFirst({
+        where: { nominee_pan_hash: nomineeHash },
+      })
+
+      if (!poolRecord && effectivePan && cleanNomineeId !== effectivePan) {
+        poolRecord = await tx.employment_nominee_pool.findFirst({
+          where: { nominee_pan_hash: IdentityCryptoService.hashPAN(cleanNomineeId)! },
+        })
+      }
+
+      if (poolRecord) {
+        if (poolRecord.proj_cd && poolRecord.proj_cd !== targetProjCd) {
+          throw new Error(
+            `CROSS_PROJECT_POOLING_VIOLATION: Claim belongs to project '${targetProjCd}', but nominee pool is registered under project '${poolRecord.proj_cd}'. Cross-project nominee pooling is strictly prohibited under CIL R&R Policy.`
+          )
+        }
+      }
+
+      if (!poolRecord) {
+        poolRecord = await tx.employment_nominee_pool.create({
           data: {
-            share_reg_id: shareRegId,
-            proposal_id: (claim as any).proposal_id || randomUUID(),
-            schedule_id: BigInt(1),
-            acq_mode_id: BigInt(1),
-            plot_id: BigInt(1),
+            pool_id: randomUUID(),
+            nominee_pan_hash: nomineeHash,
+            nominee_pan_last4: nomineePanLast4,
+            proj_cd: targetProjCd,
+            nominee_name,
+            relationship_with_landloser: relationship_with_landloser || 'Son',
             owner_id: claim.owner_id || (citizen?.owner_id ?? null),
-            claim_id: claim.id,
-            pan_hash: claim.citizen_id_hash || citizen?.pan_hash || null,
+            pooled_acreage: 0 as any,
+            apply_button_unlocked: false,
             entry_by: actorId,
           },
         })
-      } catch {
-        // Ignored if already exists
+      } else {
+        poolRecord = await tx.employment_nominee_pool.update({
+          where: { pool_id: poolRecord.pool_id },
+          data: {
+            nominee_pan_hash: nomineeHash,
+            nominee_pan_last4: poolRecord.nominee_pan_last4 || nomineePanLast4,
+            updt_by: actorId,
+          },
+        })
       }
-    }
 
-    // Create contribution link
-    const contrib = await db.employment_nominee_pool_contribution.upsert({
-      where: {
-        pool_id_share_reg_id: {
-          pool_id: pool.pool_id,
-          share_reg_id: shareRegId,
+      // Re-validate write-side XOR check directly on the pledged plot / share / claim before upsert
+      const monetaryViolationInTx = tx.form_i_claim_plot?.findFirst
+        ? await tx.form_i_claim_plot.findFirst({
+            where: {
+              OR: [
+                { share_reg_id: shareRegId, opted_monetary_in_lieu: true },
+                { form_i_claim_id: claim.id, opted_monetary_in_lieu: true, ...(targetPlotId ? { id: targetPlotId } : {}) },
+              ],
+            },
+          })
+        : null
+
+      if (
+        monetaryViolationInTx ||
+        claim.opted_monetary_in_lieu_of_employment === true ||
+        (claim as any).opted_monetary_in_lieu === true
+      ) {
+        throw new Error('MONETARY_XOR_VIOLATION')
+      }
+
+      // Create or update contribution link
+      const contribution = await tx.employment_nominee_pool_contribution.upsert({
+        where: {
+          pool_id_share_reg_id: {
+            pool_id: poolRecord.pool_id,
+            share_reg_id: shareRegId,
+          },
         },
-      },
-      update: {
-        share_acres: totalShareAcres as any,
-        form_i_claim_id: claim.id,
-        updt_by: actorId,
-      },
-      create: {
-        id: randomUUID(),
-        pool_id: pool.pool_id,
-        share_reg_id: shareRegId,
-        form_i_claim_id: claim.id,
-        share_acres: totalShareAcres as any,
-        nomination_source: 'PORTAL',
-        entry_by: actorId,
-      },
+        update: {
+          share_acres: totalShareAcres as any,
+          form_i_claim_id: claim.id,
+          status: 'ACTIVE',
+          updt_by: actorId,
+        },
+        create: {
+          id: randomUUID(),
+          pool_id: poolRecord.pool_id,
+          share_reg_id: shareRegId,
+          form_i_claim_id: claim.id,
+          share_acres: totalShareAcres as any,
+          status: 'ACTIVE',
+          nomination_source: 'PORTAL',
+          entry_by: actorId,
+        },
+      })
+
+      // Authoritative SUM recomputation of pooled_acreage across all ACTIVE contributions
+      const activeContributions = (await tx.employment_nominee_pool_contribution.findMany({
+        where: {
+          pool_id: poolRecord.pool_id,
+          status: 'ACTIVE',
+        },
+        select: { share_acres: true },
+      })) || []
+
+      const totalPooledAcreage = activeContributions.reduce(
+        (sum: number, c: any) => sum + Number(c?.share_acres || 0),
+        0
+      )
+      const isThresholdMet = totalPooledAcreage >= employmentConfig.minPoolAcreage
+
+      const updatedPool = await tx.employment_nominee_pool.update({
+        where: { pool_id: poolRecord.pool_id },
+        data: {
+          pooled_acreage: totalPooledAcreage.toFixed(4) as any,
+          threshold_met: isThresholdMet,
+          apply_button_unlocked: isThresholdMet,
+          status: isThresholdMet ? 'THRESHOLD_MET' : 'FORMING',
+          updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+        },
+      })
+
+      return { pool: updatedPool, contrib: contribution }
     })
+
+    const sanitizeBigInt = (obj: any): any => {
+      if (obj === null || obj === undefined) return obj
+      if (typeof obj === 'bigint') return obj.toString()
+      if (Array.isArray(obj)) return obj.map(sanitizeBigInt)
+      if (typeof obj === 'object') {
+        const out: any = {}
+        for (const [k, v] of Object.entries(obj)) {
+          out[k] = sanitizeBigInt(v)
+        }
+        return out
+      }
+      return obj
+    }
 
     return ok({
       success: true,
       message: `Nomination Form-A recorded successfully for ${nominee_name}`,
-      contribution: contrib,
-      pool,
+      contribution: sanitizeBigInt(contrib),
+      pool: sanitizeBigInt(pool),
     })
   } catch (e: any) {
+    if (e.message === 'MONETARY_XOR_VIOLATION') {
+      return badRequest('Plot has opted for monetary compensation in lieu of employment. Cannot be pledged for nominee employment.')
+    }
+    if (e.message?.startsWith('CROSS_PROJECT_POOLING_VIOLATION')) {
+      return badRequest(e.message)
+    }
     return serverError('Failed to record nomination', e.message || String(e))
   }
 }

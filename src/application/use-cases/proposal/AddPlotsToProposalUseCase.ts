@@ -117,9 +117,8 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
 
       // Notify workflow service to auto-complete the PLOT_ADDED task
       try {
-        const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-        const landAcqSvc = new LandAcqWorkflowService();
-        await landAcqSvc.onPlotAdded(request.proposalId, Number(request.userId));
+        const { landAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+        await landAcqWorkflowService.onPlotAdded(request.proposalId, Number(request.userId));
       } catch (e) {
         console.error('[AddPlotsToProposalUseCase] Failed to call onPlotAdded hook:', e);
       }

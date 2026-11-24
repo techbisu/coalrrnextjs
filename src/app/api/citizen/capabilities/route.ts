@@ -212,13 +212,15 @@ export async function GET() {
         const twEnds = twEndsDate ? twEndsDate.getTime() : null
         const daysRemaining = twEnds ? Math.ceil((twEnds - Date.now()) / 86400000) : null
 
+        const rawAcct = c.bank_account_number || ''
+        const acctLast4 = rawAcct ? rawAcct.slice(-4) : ''
+
         return {
           id: c.id,
           claim_code: c.claim_code,
           claimant_name: citizen.full_name || 'Citizen',
           father_husband_name: c.father_husband_name || citizen.father_husband_name || '',
           pan_number_masked: citizen.pan_last4 ? `•••• ${citizen.pan_last4}` : '',
-          pan_number: citizen.pan_number || null,
           photo_doc_id: c.photo_doc_id || photoMap.get(c.id) || null,
           gender: c.gender || citizen.gender || null,
           status: c.state,
@@ -231,7 +233,8 @@ export async function GET() {
           ecl_approval_status: (c as any).ecl_approval_status ?? null,
           bank_name: c.bank_name || null,
           bank_branch: c.bank_branch || null,
-          bank_account_number: c.bank_account_number || null,
+          account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
+          bank_account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
           bank_ifsc: c.bank_ifsc || null,
           plots: c.form_i_claim_plot.map((p) => ({
             id: p.id,
@@ -291,7 +294,13 @@ export async function GET() {
       is_both,
     }
 
-    return ok({ citizen, capabilities })
+    const safeCitizen = {
+      ...citizen,
+      pan_number: undefined,
+      pan_number_masked: citizen.pan_last4 ? `•••• ${citizen.pan_last4}` : '',
+    }
+
+    return ok({ citizen: safeCitizen, capabilities })
   } catch (e) {
     return serverError('Failed to load capabilities', e instanceof Error ? e.message : String(e))
   }

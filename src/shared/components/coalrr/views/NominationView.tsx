@@ -97,7 +97,6 @@ interface NomineePoolDetail {
   id?: string
   pool_id?: string
   nominee_name: string
-  nominee_aadhaar_hash?: string
   nominee_pan_hash?: string
   pooled_acreage: string
   threshold?: string
@@ -894,14 +893,14 @@ function NominationFormFields({
   setSelectedClaimForNomination: (id: string | null) => void
   setSelectedPoolId: (id: string | null) => void
 }) {
-  const [nominee_aadhaar_hash, setNomineeAadhaarHash] = React.useState('')
+  const [nominee_pan_hash, setNomineePanHash] = React.useState('')
   const [nominee_name, setNomineeName] = React.useState('')
   const [relationship, setRelationship] = React.useState('')
   const [formError, setFormError] = React.useState<string | null>(null)
 
   const nominateMutation = useMutation({
     mutationFn: async (payload: {
-      nominee_aadhaar_hash: string
+      nominee_pan_hash: string
       nominee_name: string
       relationship: string
       claimId: string
@@ -948,7 +947,7 @@ function NominationFormFields({
   const isSubmitting = nominateMutation.isPending
   const canSubmit =
     selectedClaim &&
-    nominee_aadhaar_hash.trim().length >= 4 &&
+    nominee_pan_hash.trim().length >= 4 &&
     nominee_name.trim().length >= 2 &&
     relationship.length > 0 &&
     !isSubmitting
@@ -959,7 +958,7 @@ function NominationFormFields({
 
     setFormError(null)
     nominateMutation.mutate({
-      nominee_aadhaar_hash: nominee_aadhaar_hash.trim(),
+      nominee_pan_hash: nominee_pan_hash.trim(),
       nominee_name: nominee_name.trim(),
       relationship,
       claimId: selectedClaim.id,
@@ -1033,25 +1032,25 @@ function NominationFormFields({
           <SectionCard
             title="Nominee Identity"
             icon={UserPlus}
-            description="Provide the nominee's Aadhaar hash and personal details"
+            description="Provide the nominee's PAN hash and personal details"
           >
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="nominee-aadhaar">
-                    Nominee Aadhaar Hash <span className="text-destructive">*</span>
+                  <Label htmlFor="nominee-pan">
+                    Nominee PAN Hash <span className="text-destructive">*</span>
                   </Label>
                   <Input
-                    id="nominee-aadhaar"
+                    id="nominee-pan"
                     type="text"
-                    placeholder="Last 4+ digits of Aadhaar hash"
-                    value={nominee_aadhaar_hash}
-                    onChange={(e) => setNomineeAadhaarHash(e.target.value)}
+                    placeholder="64-character SHA-256 PAN hash"
+                    value={nominee_pan_hash}
+                    onChange={(e) => setNomineePanHash(e.target.value)}
                     className="font-mono"
                     disabled={isSubmitting}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Enter the hashed Aadhaar identifier linked to the nominee
+                    Enter the SHA-256 hashed PAN identifier linked to the nominee
                   </p>
                 </div>
                 <div className="space-y-2">
@@ -1306,7 +1305,7 @@ function TrackingView() {
             open={isFormAOpen}
             onOpenChange={setIsFormAOpen}
             poolId={(pool.id || pool.pool_id || selectedPoolId || '')}
-            nomineeDefault={{ name: pool.nominee_name, panHash: pool.nominee_aadhaar_hash || pool.nominee_pan_hash || '' }}
+            nomineeDefault={{ name: pool.nominee_name, panHash: pool.nominee_pan_hash || '' }}
             onSuccess={handleSuccess}
           />
 

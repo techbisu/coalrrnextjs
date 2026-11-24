@@ -47,6 +47,13 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
         return Result.fail('POOL_NOT_FOUND')
       }
 
+      // b. Verify pool project code is established (fail-loud statutory gate)
+      if (!pool.proj_cd) {
+        return Result.fail(
+          `PROJECT_RESOLUTION_FAILED: Nominee pool ${pool_id} does not have a valid project code (proj_cd)`
+        )
+      }
+
       // c. Validate pool status and statutory threshold (min 2.0000 acres)
       const pooledAcreage = Number(pool.pooled_acreage || 0)
       const thresholdMet =
@@ -118,7 +125,7 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
         nomineePhone: v.nominee_phone,
         formVData: form_v_data ? (form_v_data as Record<string, any>) : null,
         formVIData: form_vi_data ? (form_vi_data as Record<string, any>) : null,
-        state: is_citizen_submission ? 'FORM_V_SUBMITTED' : (form_v_data ? 'FORM_V_SUBMITTED' : (pool.application?.[0]?.state || 'POOLING')),
+        state: is_citizen_submission ? employmentConfig.appStates.FORM_V_SUBMITTED : (form_v_data ? employmentConfig.appStates.FORM_V_SUBMITTED : (pool.application?.[0]?.state || employmentConfig.appStates.POOLING)),
         actorId: actor_id,
         nomineeOwnerId: pool.owner_id || null,
       })

@@ -41,15 +41,18 @@ export interface CreateProposalResponse {
   message: string
 }
 
-import { LandAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService'
+import { LandAcqWorkflowService, landAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService'
 
 export class CreateProposalUseCase implements IUseCase<CreateProposalRequest, CreateProposalResponse> {
-  private readonly workflowService = new LandAcqWorkflowService()
+  private readonly workflowService: LandAcqWorkflowService
 
   constructor(
     private readonly proposalRepository: IProposalRepository,
-    private readonly projectRepository: IProjectRepository
-  ) {}
+    private readonly projectRepository: IProjectRepository,
+    workflowService?: LandAcqWorkflowService
+  ) {
+    this.workflowService = workflowService ?? landAcqWorkflowService
+  }
 
   async execute(request: CreateProposalRequest): Promise<Result<CreateProposalResponse>> {
     // 1. Validate project exists and is locked

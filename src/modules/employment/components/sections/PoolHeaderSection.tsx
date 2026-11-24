@@ -9,7 +9,6 @@ interface Pool {
   id: string;
   nominee_name: string;
   nominee_pan_hash?: string;
-  nominee_aadhaar_hash?: string;
   pooled_acreage: number | string;
   status: string;
 }
@@ -23,7 +22,7 @@ export function PoolHeaderSection({ pool, onAddContribution }: PoolHeaderSection
   const pooled = typeof pool.pooled_acreage === 'string' ? parseFloat(pool.pooled_acreage) : pool.pooled_acreage;
   
   // Format masked ID
-  const hash = pool.nominee_pan_hash || pool.nominee_aadhaar_hash;
+  const hash = pool.nominee_pan_hash;
   const maskedId = hash ? `****${hash.slice(-4)}` : 'N/A';
 
   const getStatusColor = (status: string) => {

@@ -16,6 +16,14 @@ import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTra
 export const RUN_COMPLETION_TERMINAL_STATES = new Set(['Published', 'Rejected', 'Cancelled'])
 export const LAND_SCHEDULE_GATE_TERMINAL_STATES = new Set(['AdministrativeApproval'])
 
+function parseActorUserId(actorUserId: number | string): number | null {
+  const parsed = typeof actorUserId === 'number' ? actorUserId : parseInt(String(actorUserId), 10)
+  if (!parsed || isNaN(parsed) || parsed <= 0) {
+    return null
+  }
+  return parsed
+}
+
 export class LandAcqWorkflowService {
   private txManager: PrismaTransactionManager
 
@@ -76,12 +84,17 @@ export class LandAcqWorkflowService {
    */
   async onPlotAdded(proposalId: string, actorUserId: number): Promise<Result<void>> {
     try {
+      const validActor = parseActorUserId(actorUserId)
+      if (!validActor) {
+        return Fail('Invalid actor for workflow event')
+      }
+
       await EventBus.publish({
         event_name: 'PLOT_ADDED',
         module: MODULE_CODES.LAND_SCHEDULE,
         entity_id: proposalId,
-        user_id: String(actorUserId),
-        data: { proposalId, actorUserId },
+        user_id: String(validActor),
+        data: { proposalId, actorUserId: validActor },
       })
       return Ok(undefined)
     } catch (e: any) {
@@ -96,12 +109,29 @@ export class LandAcqWorkflowService {
     actorUserId: number
   ): Promise<Result<void>> {
     try {
+      const validActor = parseActorUserId(actorUserId)
+      if (!validActor) {
+        return Fail('Invalid actor for workflow event')
+      }
+
+      // Check current process state to ensure stageCode does not target a stale/inactive phase
+      const proc = await db.process.findFirst({
+        where: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+        },
+      })
+      if (proc && stageCode && stageCode !== proc.state) {
+        console.warn(`[onChecklistSatisfied] stageCode '${stageCode}' does not match active process state '${proc.state}' - scoping strictly to active phase`);
+      }
+      const effectiveStage = proc?.state || stageCode
+
       await EventBus.publish({
         event_name: 'CHECKLIST_SATISFIED',
         module: MODULE_CODES.LAND_SCHEDULE,
         entity_id: proposalId,
-        user_id: String(actorUserId),
-        data: { proposalId, stageCode, actorUserId },
+        user_id: String(validActor),
+        data: { proposalId, stageCode: effectiveStage, requestedStageCode: stageCode, actorUserId: validActor },
       })
       return Ok(undefined)
     } catch (e: any) {
@@ -116,12 +146,17 @@ export class LandAcqWorkflowService {
     _options?: { user?: any; isPrivileged?: boolean }
   ): Promise<Result<void>> {
     try {
+      const validActor = parseActorUserId(actorUserId)
+      if (!validActor) {
+        return Fail('Invalid actor for workflow event')
+      }
+
       await EventBus.publish({
         event_name: 'ADJACENT_MINES_SELECTED',
         module: MODULE_CODES.LAND_SCHEDULE,
         entity_id: proposalId,
-        user_id: String(actorUserId),
-        data: { proposalId, actorUserId },
+        user_id: String(validActor),
+        data: { proposalId, actorUserId: validActor },
       })
       return Ok(undefined)
     } catch (e: any) {
@@ -136,12 +171,17 @@ export class LandAcqWorkflowService {
     _options?: { user?: any; isPrivileged?: boolean }
   ): Promise<Result<void>> {
     try {
+      const validActor = parseActorUserId(actorUserId)
+      if (!validActor) {
+        return Fail('Invalid actor for workflow event')
+      }
+
       await EventBus.publish({
         event_name: 'COST_CALC_SUBMITTED',
         module: MODULE_CODES.LAND_SCHEDULE,
         entity_id: proposalId,
-        user_id: String(actorUserId),
-        data: { proposalId, actorUserId },
+        user_id: String(validActor),
+        data: { proposalId, actorUserId: validActor },
       })
       return Ok(undefined)
     } catch (e: any) {
@@ -156,12 +196,17 @@ export class LandAcqWorkflowService {
     actorUserId: number
   ): Promise<Result<void>> {
     try {
+      const validActor = parseActorUserId(actorUserId)
+      if (!validActor) {
+        return Fail('Invalid actor for workflow event')
+      }
+
       await EventBus.publish({
         event_name: 'MILESTONE_RECORDED',
         module: MODULE_CODES.LAND_SCHEDULE,
         entity_id: proposalId,
-        user_id: String(actorUserId),
-        data: { proposalId, milestoneCode, actorUserId },
+        user_id: String(validActor),
+        data: { proposalId, milestoneCode, actorUserId: validActor },
       })
       return Ok(undefined)
     } catch (e: any) {
@@ -182,6 +227,10 @@ export class LandAcqWorkflowService {
     justification?: string
   ): Promise<Result<{ newPhase: string; tasksSpawned: number }>> {
     try {
+      const validActor = parseActorUserId(actorUserId)
+      if (!validActor) {
+        return Fail('Invalid actor for workflow event')
+      }
       const proc = await db.process.findFirst({
         where: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,

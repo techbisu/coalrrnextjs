@@ -45,8 +45,8 @@ export async function onDisbursementCompletedReaction(payload: any, repo?: INomi
             where: { id: line.claim_id },
             data: { state: 'Paid' },
           })
-        } catch {
-          // ignore if DB is mocked
+        } catch (err) {
+          console.error('[onDisbursementCompletedReaction] Failed to update claim state to Paid:', err)
         }
       }
 

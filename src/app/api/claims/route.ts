@@ -1,15 +1,15 @@
 // GET /api/claims — list Form-I claims
 // POST /api/claims — submit a new Form-I claim (wizard final submit; spec §1.2.2 Journey B)
 // Refreshed DI binding
-import { ok, badRequest, serverError, readJson } from '../_lib'
+import { ok, badRequest, serverError, readJson, unauthorized, forbidden } from '../_lib'
 import type { NextRequest } from 'next/server'
-import { getClaimsUseCase, submitClaimUseCase } from '@/infrastructure/di/Container'
+import { getClaimsUseCase, submitClaimUseCase, Container } from '@/infrastructure/di/Container'
 
 import { db } from '@/lib/db'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import crypto from 'crypto'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
+import { hasRole, isPrivileged, hasPermission } from '@/core/authorization/utils/auth-user-guards'
 import { getCurrentUser } from '@/lib/auth'
 import { submitClaimSchema } from '@/shared/schemas/claim.schema'
 
@@ -144,6 +144,36 @@ export async function GET(req: NextRequest) {
       // Admins and privileged staff see all claims
     }
 
+    if (isCitizenContext) {
+      claims = claims.map((c: any) => {
+        const rawBankAcct = c.bank_account_number || c.account_number || ''
+        const rawPan = c.pan_number || c.panNumber || ''
+        const panLast4 = c.pan_last4 || (rawPan ? rawPan.slice(-4) : (activeCitizen as any)?.pan_last4 || '')
+        const acctLast4 = rawBankAcct ? rawBankAcct.slice(-4) : ''
+
+        const sanitized = {
+          ...c,
+          pan_number_masked: panLast4 ? `•••• ${panLast4}` : (c.pan_number_masked || ''),
+          account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
+          bank_account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
+        }
+        delete (sanitized as any).pan_number
+        delete (sanitized as any).panNumber
+        delete (sanitized as any).bank_account_number
+        delete (sanitized as any).account_number
+        if (sanitized.meta && typeof sanitized.meta === 'string') {
+          try {
+            const metaObj = JSON.parse(sanitized.meta)
+            if (metaObj.pan) {
+              delete metaObj.pan
+              sanitized.meta = JSON.stringify(metaObj)
+            }
+          } catch {}
+        }
+        return sanitized
+      })
+    }
+
     return ok(claims)
   } catch (e) {
     return serverError('Failed to load claims', e instanceof Error ? e.message : String(e))
@@ -155,9 +185,76 @@ export async function POST(req: NextRequest) {
     const user = await getCurrentUser()
     const { getCurrentCitizen } = await import('@/lib/citizen-auth')
     const citizen = user ? null : await getCurrentCitizen().catch(() => null)
+
+    if (!user && !citizen) {
+      return unauthorized('Authentication required to submit claim')
+    }
+
     const body = await readJson<any>(req)
 
-    const actorId = String(citizen?.id || user?.id || 'citizen')
+    let panNumber: string | undefined
+    let claimant_name: string | undefined
+    let pan_hash: string | undefined
+    let actorId: string
+    let onBehalfOf: any = undefined
+
+    if (citizen) {
+      // CITIZEN SESSION: Ignore body.panNumber / body.pan_number and body.claimant_name entirely
+      // Derive strictly from authenticated citizen session
+      actorId = String(citizen.id)
+      claimant_name = citizen.full_name || citizen.name
+      panNumber = citizen.pan_number || undefined
+      pan_hash = citizen.pan_hash || (panNumber ? IdentityCryptoService.hashPAN(panNumber) || undefined : undefined)
+
+      if (!panNumber && citizen.id) {
+        try {
+          const acc = await db.account.findUnique({
+            where: { id: citizen.id },
+            select: { pan_number_enc: true, pan_hash: true },
+          })
+          if (acc?.pan_number_enc) {
+            panNumber = (IdentityCryptoService.decrypt(acc.pan_number_enc) || '').trim().toUpperCase() || undefined
+          }
+          if (acc?.pan_hash) {
+            pan_hash = acc.pan_hash
+          }
+        } catch {}
+      }
+    } else {
+      // STAFF SESSION: Submitting on behalf of a citizen
+      // Require explicit staff permission (claim.create)
+      if (!isPrivileged(user!) && !hasPermission(user!, 'claim.create')) {
+        return forbidden('Staff user must possess claim.create permission to submit a claim on behalf of a citizen')
+      }
+
+      actorId = String(user!.id)
+      panNumber = (body.panNumber || body.pan_number || '').trim().toUpperCase()
+      if (!panNumber) {
+        return badRequest('PAN number is required when submitting on behalf of a citizen')
+      }
+      claimant_name = (body.claimant_name || '').trim()
+      if (!claimant_name) {
+        return badRequest('Claimant name is required')
+      }
+      pan_hash = IdentityCryptoService.hashPAN(panNumber) || undefined
+
+      onBehalfOf = {
+        staff_id: user!.id,
+        staff_name: user!.name,
+        staff_email: user!.email,
+        citizen_pan: panNumber,
+      }
+
+      // Explicit staff audit record
+      try {
+        await Container.auditService.logCustomAction({
+          activity: `Staff ${user!.name || user!.id} submitted claim on behalf of citizen with PAN ${IdentityCryptoService.panLast4(panNumber) || panNumber}`,
+          userId: user!.id,
+        })
+      } catch (auditErr) {
+        console.warn('Staff on-behalf audit log failed:', auditErr)
+      }
+    }
 
     const parsed = submitClaimSchema.safeParse({
       ...body,
@@ -168,9 +265,10 @@ export async function POST(req: NextRequest) {
       user_mobile: user?.mobile || citizen?.mobile,
       citizen_id: citizen?.id || body.citizen_id,
       owner_id: citizen?.owner_id || body.owner_id,
-      claimant_name: body.claimant_name || citizen?.full_name || undefined,
-      panNumber: body.panNumber || body.pan_number || citizen?.pan_number || undefined,
-      pan_hash: citizen?.pan_hash || undefined,
+      claimant_name,
+      panNumber,
+      pan_hash,
+      on_behalf_of: onBehalfOf,
     })
 
     if (!parsed.success) {

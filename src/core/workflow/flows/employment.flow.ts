@@ -25,6 +25,18 @@ export const EMPLOYMENT_STATES = {
 
 export type EmploymentState = (typeof EMPLOYMENT_STATES)[keyof typeof EMPLOYMENT_STATES]
 
+export const EMPLOYMENT_ALLOWED_TRANSITIONS: Record<EmploymentState, readonly EmploymentState[]> = {
+  [EMPLOYMENT_STATES.POOLING]: [EMPLOYMENT_STATES.THRESHOLD_MET, EMPLOYMENT_STATES.REJECTED],
+  [EMPLOYMENT_STATES.THRESHOLD_MET]: [EMPLOYMENT_STATES.FORM_V_SUBMITTED, EMPLOYMENT_STATES.POOLING, EMPLOYMENT_STATES.REJECTED],
+  [EMPLOYMENT_STATES.FORM_V_SUBMITTED]: [EMPLOYMENT_STATES.UNIT_VERIFICATION, EMPLOYMENT_STATES.THRESHOLD_MET, EMPLOYMENT_STATES.REJECTED],
+  [EMPLOYMENT_STATES.UNIT_VERIFICATION]: [EMPLOYMENT_STATES.AREA_VERIFICATION, EMPLOYMENT_STATES.FORM_V_SUBMITTED, EMPLOYMENT_STATES.REJECTED],
+  [EMPLOYMENT_STATES.AREA_VERIFICATION]: [EMPLOYMENT_STATES.HQ_SCREENING, EMPLOYMENT_STATES.UNIT_VERIFICATION, EMPLOYMENT_STATES.REJECTED],
+  [EMPLOYMENT_STATES.HQ_SCREENING]: [EMPLOYMENT_STATES.WEBSITE_PUBLICATION, EMPLOYMENT_STATES.AREA_VERIFICATION, EMPLOYMENT_STATES.REJECTED],
+  [EMPLOYMENT_STATES.WEBSITE_PUBLICATION]: [EMPLOYMENT_STATES.APPOINTED, EMPLOYMENT_STATES.HQ_SCREENING, EMPLOYMENT_STATES.REJECTED],
+  [EMPLOYMENT_STATES.APPOINTED]: [],
+  [EMPLOYMENT_STATES.REJECTED]: [],
+} as const
+
 export const employmentFlow: FlowDefinition = {
   flowCode: 'EMPLOYMENT_APP',
   moduleCode: MODULE_CODES.EMPLOYMENT_APP,
@@ -162,6 +174,27 @@ export const employmentFlow: FlowDefinition = {
     // ── Return Transitions ──
     {
       action: 'RETURN',
+      from: EMPLOYMENT_STATES.THRESHOLD_MET,
+      to: EMPLOYMENT_STATES.POOLING,
+      requiredRoles: ['Surveyor', 'LandClerk', 'Admin'],
+      metadata: { label: 'Return to Nominee Pooling', variant: 'warning' },
+    },
+    {
+      action: 'RETURN',
+      from: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+      to: EMPLOYMENT_STATES.THRESHOLD_MET,
+      requiredRoles: ['LandClerk', 'CollieryManager', 'Admin'],
+      metadata: { label: 'Return to Threshold Met', variant: 'warning' },
+    },
+    {
+      action: 'RETURN',
+      from: EMPLOYMENT_STATES.UNIT_VERIFICATION,
+      to: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+      requiredRoles: ['CollieryManager', 'Admin'],
+      metadata: { label: 'Return to Form-V Submitted', variant: 'warning' },
+    },
+    {
+      action: 'RETURN',
       from: EMPLOYMENT_STATES.AREA_VERIFICATION,
       to: EMPLOYMENT_STATES.UNIT_VERIFICATION,
       requiredRoles: ['AreaLandOfficer', 'AreaPersonnelManager', 'Admin'],
@@ -183,6 +216,27 @@ export const employmentFlow: FlowDefinition = {
     },
 
     // ── Rejection Transitions ──
+    {
+      action: 'REJECT',
+      from: EMPLOYMENT_STATES.POOLING,
+      to: EMPLOYMENT_STATES.REJECTED,
+      requiredRoles: ['Surveyor', 'LandClerk', 'Admin'],
+      metadata: { label: 'Reject Application', variant: 'danger' },
+    },
+    {
+      action: 'REJECT',
+      from: EMPLOYMENT_STATES.THRESHOLD_MET,
+      to: EMPLOYMENT_STATES.REJECTED,
+      requiredRoles: ['LandClerk', 'CollieryManager', 'Admin'],
+      metadata: { label: 'Reject Application', variant: 'danger' },
+    },
+    {
+      action: 'REJECT',
+      from: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+      to: EMPLOYMENT_STATES.REJECTED,
+      requiredRoles: ['LandClerk', 'CollieryManager', 'Admin'],
+      metadata: { label: 'Reject Application', variant: 'danger' },
+    },
     {
       action: 'REJECT',
       from: EMPLOYMENT_STATES.UNIT_VERIFICATION,

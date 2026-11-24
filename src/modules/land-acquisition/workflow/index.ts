@@ -5,7 +5,12 @@
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
-import type { WorkflowModulePlugin, WorkflowActionDTO } from '@/core/workflow/spine/types'
+import type {
+  WorkflowModulePlugin,
+  WorkflowActionDTO,
+  GuardContext,
+  WorkflowTaskCompleted,
+} from '@/core/workflow/spine/types'
 import {
   landAcquisitionCbaFlow,
   landAcquisitionDPFlow,
@@ -206,11 +211,74 @@ export async function handleLandAcquisitionReturn(
   })
 }
 
+export async function handleLandAcquisitionCustomTasks(
+  ctx: GuardContext
+): Promise<WorkflowTaskCompleted[]> {
+  const tx = (ctx.tx as any) || db
+  const tasks: WorkflowTaskCompleted[] = []
+
+  try {
+    if (typeof tx.plot_schedule?.findMany === 'function') {
+      const plots = await tx.plot_schedule.findMany({
+        where: { proposal_id: ctx.entityId },
+        select: {
+          schedule_id: true,
+          total_ror_area: true,
+          previously_purchased_area: true,
+          available_area: true,
+        },
+      })
+
+      if (plots.length > 0) {
+        let totalRor = 0
+        let totalPrior = 0
+        let totalAvail = 0
+        let br9Balanced = true
+
+        for (const p of plots) {
+          const ror = Number(p.total_ror_area || 0)
+          const prior = Number(p.previously_purchased_area || 0)
+          const avail = Number(
+            p.available_area !== null && p.available_area !== undefined
+              ? p.available_area
+              : ror - prior
+          )
+          totalRor += ror
+          totalPrior += prior
+          totalAvail += avail
+          if (Math.abs(ror - (prior + avail)) > 0.0001) {
+            br9Balanced = false
+          }
+        }
+
+        tasks.push({
+          id: `br9_reconciliation_${ctx.entityId}`,
+          taskType: 'CUSTOM',
+          title: `BR-9 Golden Invariant Reconciled: B + C ≡ T across ${totalRor.toFixed(4)} acres (${plots.length} plots)`,
+          status: br9Balanced ? 'RECONCILED' : 'FLAGGED',
+          metadata: {
+            plotCount: plots.length,
+            totalRorArea: totalRor,
+            totalPriorAcquired: totalPrior,
+            totalAvailableArea: totalAvail,
+            br9Balanced,
+          },
+        })
+      }
+    }
+  } catch (err: any) {
+    console.error('[LandAcqPlugin] Error getting custom tasks:', err)
+  }
+
+  return tasks
+}
+
 export const landAcquisitionCbaPlugin: WorkflowModulePlugin = {
   moduleCode: MODULE_CODES.LAND_SCHEDULE_CBA,
   flowCode: 'LAND_SCHEDULE_CBA',
   flow: landAcquisitionCbaFlow,
   guards: landAcquisitionGuards,
+  getCustomTasks: handleLandAcquisitionCustomTasks,
   onTransition: handleLandAcquisitionTerminalTransition,
   onReturn: handleLandAcquisitionReturn,
 }
@@ -220,6 +288,7 @@ export const landAcquisitionDpPlugin: WorkflowModulePlugin = {
   flowCode: 'LAND_SCHEDULE_DP',
   flow: landAcquisitionDPFlow,
   guards: landAcquisitionGuards,
+  getCustomTasks: handleLandAcquisitionCustomTasks,
   onTransition: handleLandAcquisitionTerminalTransition,
   onReturn: handleLandAcquisitionReturn,
 }
@@ -229,6 +298,7 @@ export const landAcquisitionRfctlarrPlugin: WorkflowModulePlugin = {
   flowCode: 'LAND_SCHEDULE_RFCTLARR',
   flow: landAcquisitionRfctlarrFlow,
   guards: landAcquisitionGuards,
+  getCustomTasks: handleLandAcquisitionCustomTasks,
   onTransition: handleLandAcquisitionTerminalTransition,
   onReturn: handleLandAcquisitionReturn,
 }

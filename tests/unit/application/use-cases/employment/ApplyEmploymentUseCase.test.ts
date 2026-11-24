@@ -3,6 +3,18 @@ import { ApplyEmploymentUseCase } from '@/application/use-cases/employment/Apply
 import { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: {
+    publish: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
+vi.mock('@/core/audit/services/AuditService', () => ({
+  Audit: {
+    logCustomAction: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
 describe('ApplyEmploymentUseCase', () => {
   let useCase: ApplyEmploymentUseCase
   let mockRepo: Partial<IEmploymentRepository>
@@ -16,7 +28,14 @@ describe('ApplyEmploymentUseCase', () => {
       upsertApplication: vi.fn(),
       updatePoolStatus: vi.fn(),
     }
-    useCase = new ApplyEmploymentUseCase(mockRepo as IEmploymentRepository)
+    const mockPrisma = {
+      process: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: 'proc-1' }),
+        update: vi.fn().mockResolvedValue({ id: 'proc-1' }),
+      },
+    }
+    useCase = new ApplyEmploymentUseCase(mockRepo as IEmploymentRepository, mockPrisma)
   })
 
   it('fails if pool_id is missing', async () => {
@@ -57,6 +76,22 @@ describe('ApplyEmploymentUseCase', () => {
     const result = await useCase.execute({ pool_id: 'pool-1', actor_id: 'user-1' })
     expect(result.isFailure).toBe(true)
     expect(result.error).toContain('POOL_NOT_FOUND')
+  })
+
+  it('fails with PROJECT_RESOLUTION_FAILED if pool does not have proj_cd', async () => {
+    vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
+      pool_id: 'pool-1',
+      proj_cd: '',
+      nominee_pan_hash: 'pan-hash-1',
+      nominee_name: 'John Doe',
+      status: 'THRESHOLD_MET',
+      pooled_acreage: '2.0000',
+      apply_button_unlocked: true,
+    })
+
+    const result = await useCase.execute({ pool_id: 'pool-1', actor_id: 'user-1' })
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('PROJECT_RESOLUTION_FAILED')
   })
 
   it('fails with POOL_THRESHOLD_NOT_MET if pool has not reached 2.0000 acres', async () => {

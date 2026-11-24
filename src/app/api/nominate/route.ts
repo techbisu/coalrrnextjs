@@ -9,7 +9,6 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await readJson<{
-      nominee_aadhaar_hash?: string
       nominee_pan_hash?: string
       nominee_name?: string
       relationship?: string
@@ -20,8 +19,13 @@ export async function POST(req: NextRequest) {
       project_id?: string
     }>(req)
 
+    if (!body?.nominee_pan_hash) {
+      return badRequest('nominee_pan_hash is required')
+    }
+
     const result = await nominateEmploymentUseCase.execute({
       ...body,
+      nominee_pan_hash: body.nominee_pan_hash,
       actor_id: auth.user.id?.toString(),
     })
 

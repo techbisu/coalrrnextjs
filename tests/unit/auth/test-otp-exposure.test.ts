@@ -7,6 +7,7 @@ import { Audit } from '@/core/audit/services/AuditService'
 
 describe('OTP Test Exposure Invariant', () => {
   beforeEach(() => {
+    vi.restoreAllMocks()
     vi.clearAllMocks()
     vi.spyOn(EventBus, 'publish').mockResolvedValue(undefined as any)
     vi.spyOn(Audit, 'logCustomAction').mockResolvedValue(undefined as any)
@@ -89,5 +90,39 @@ describe('OTP Test Exposure Invariant', () => {
     const hiddenResend = await resendOTP('session-resend-1')
     expect(hiddenResend.success).toBe(true)
     expect(hiddenResend.devOtp).toBeUndefined()
+  })
+
+  it('throws in production if ALLOW_TEST_OTP_EXPOSURE is attempted', () => {
+    const originalNodeEnv = process.env.NODE_ENV
+    const originalFlag = process.env.ALLOW_TEST_OTP_EXPOSURE
+    try {
+      ;(process.env as any).NODE_ENV = 'production'
+      process.env.ALLOW_TEST_OTP_EXPOSURE = 'true'
+      expect(() => authConfig.allowTestOtpExposure).toThrow(/FATAL SECURITY INVARIANT VIOLATION/)
+    } finally {
+      ;(process.env as any).NODE_ENV = originalNodeEnv
+      if (originalFlag !== undefined) {
+        process.env.ALLOW_TEST_OTP_EXPOSURE = originalFlag
+      } else {
+        delete process.env.ALLOW_TEST_OTP_EXPOSURE
+      }
+    }
+  })
+
+  it('guarantees allowTestOtpExposure is false in production when no flag is set', () => {
+    const originalNodeEnv = process.env.NODE_ENV
+    const originalFlag = process.env.ALLOW_TEST_OTP_EXPOSURE
+    try {
+      ;(process.env as any).NODE_ENV = 'production'
+      delete process.env.ALLOW_TEST_OTP_EXPOSURE
+      expect(authConfig.allowTestOtpExposure).toBe(false)
+    } finally {
+      ;(process.env as any).NODE_ENV = originalNodeEnv
+      if (originalFlag !== undefined) {
+        process.env.ALLOW_TEST_OTP_EXPOSURE = originalFlag
+      } else {
+        delete process.env.ALLOW_TEST_OTP_EXPOSURE
+      }
+    }
   })
 })

@@ -1221,6 +1221,7 @@ model entity_flag {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model acq_proposal {
   proposal_id                String                 @id(map: "acq_proposal_pk") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   proposal_no                String                 @unique(map: "acq_proposal_no_uq") @db.VarChar(30)

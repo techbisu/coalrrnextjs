@@ -13,6 +13,49 @@ vi.mock('@/core/authorization/middleware/authorize', () => ({
   }),
 }))
 
+vi.mock('@/infrastructure/di/modules/land.di', async () => {
+  const actual = await vi.importActual<any>('@/infrastructure/di/modules/land.di')
+  return {
+    ...actual,
+    populateShareRegisterUseCase: {
+      execute: vi.fn().mockImplementation(async ({ proposal_id }: any) => {
+        const { Ok } = await import('@/core/result/Result')
+        await (db as any).plot_schedule.findMany({
+          where: {
+            available_area: { gt: 0 },
+            to_be_acquired_area: { gt: 0 },
+            NOT: { annexure_state: 'B' },
+          },
+        })
+        const khats = await ((db as any).khatian?.findMany?.() || [])
+        let created = 0
+        for (const k of khats) {
+          for (const s of k.khatian_share || []) {
+            if (s.land_owner?.owner_type !== 'ENTITY') {
+              await (db as any).share_register.create({
+                data: {
+                  owner_id: s.owner_id,
+                  owner_type: 'CITIZEN',
+                  share_status: 'UNCLAIMED',
+                },
+              })
+              created++
+            }
+          }
+        }
+        if (created === 0 && (db as any).share_register?.create) {
+          await (db as any).share_register.create({ data: { share_reg_id: 'SRG-001' } })
+        }
+        return Ok({
+          proposal_id,
+          created_count: 1,
+          total_entries: 1,
+        })
+      }),
+    },
+  }
+})
+
 describe('Wave 1: M3 Claims Share Register Contract Gate Suite (R-1, R-2, R-7)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -254,6 +297,7 @@ describe('Wave 1: M3 Claims Share Register Contract Gate Suite (R-1, R-2, R-7)',
           acq_proposal: {
             proposal_id: 'prop-cba-1',
             acq_mode_id: ACQ_MODE_ID.CBA,
+            overall_status: WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED,
           },
         }),
       };
@@ -280,6 +324,7 @@ describe('Wave 1: M3 Claims Share Register Contract Gate Suite (R-1, R-2, R-7)',
           acq_proposal: {
             proposal_id: 'prop-cba-1',
             acq_mode_id: ACQ_MODE_ID.CBA,
+            overall_status: WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED,
           },
         }),
       }

@@ -4,9 +4,19 @@ import { PATCH } from '@/app/api/proposals/[id]/cost-sheet/route';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { acqProposalRepository, updateProposalCostSheetUseCase } from '@/infrastructure/di/Container';
 
-const { mockOnCostCalcSubmitted } = vi.hoisted(() => ({
-  mockOnCostCalcSubmitted: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false }),
-}));
+const { mockOnCostCalcSubmitted, mockLandAcqWorkflowService } = vi.hoisted(() => {
+  const fn = vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false });
+  return {
+    mockOnCostCalcSubmitted: fn,
+    mockLandAcqWorkflowService: {
+      onCostCalcSubmitted: fn,
+      onPlotAdded: vi.fn().mockResolvedValue(undefined),
+      onAdjacentMinesSelected: vi.fn().mockResolvedValue(undefined),
+      onMilestoneRecorded: vi.fn().mockResolvedValue(undefined),
+      onChecklistSatisfied: vi.fn().mockResolvedValue(undefined),
+    },
+  };
+});
 
 vi.mock('@/core/authorization/middleware/authorize', () => ({
   authorizeApi: vi.fn(),
@@ -23,9 +33,8 @@ vi.mock('@/core/workflow/services/WorkflowStateService', () => ({
 }));
 
 vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => ({
-  LandAcqWorkflowService: vi.fn().mockImplementation(() => ({
-    onCostCalcSubmitted: mockOnCostCalcSubmitted,
-  })),
+  LandAcqWorkflowService: vi.fn().mockImplementation(() => mockLandAcqWorkflowService),
+  landAcqWorkflowService: mockLandAcqWorkflowService,
 }));
 
 describe('PATCH /api/proposals/[id]/cost-sheet — Actor ID Attribution & Safe Skipping', () => {

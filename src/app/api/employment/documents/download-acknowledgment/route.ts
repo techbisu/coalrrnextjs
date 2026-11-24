@@ -6,6 +6,7 @@ import { NomineeAcknowledgmentPdfService, NomineeAcknowledgmentData } from '@/mo
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService';
 import { uploadFileUseCase } from '@/infrastructure/di/modules/file.di';
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+import { employmentConfig } from '@/core/config/employment.config';
 
 export async function GET(req: NextRequest) {
   try {
@@ -200,7 +201,7 @@ export async function GET(req: NextRequest) {
         primaryLandownerName: pool?.land_owner?.full_name || pool?.landowner_name || 'Landowner / PAF Head',
         relationshipWithLandloser: pool?.relationship_with_landloser || undefined,
         totalPooledAcreage,
-        quotaThresholdMet: Boolean(pool?.threshold_met || totalPooledAcreage >= 2.0),
+        quotaThresholdMet: Boolean(pool?.threshold_met || totalPooledAcreage >= employmentConfig.minPoolAcreage),
       },
       contributingPlots,
       relativeDeclaration: {

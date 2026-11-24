@@ -44,7 +44,17 @@ describe('SubmitClaimUseCase with ClaimTallyService', () => {
     ;(db.account.findFirst as any).mockResolvedValue(null)
     ;(db.land_owner.upsert as any).mockResolvedValue({})
     mockClaimRepo.findByCitizenAndPlot.mockResolvedValue(null)
-    mockClaimRepo.findPlotScheduleByNoOrId.mockResolvedValue({ schedule_id: 'sched-1', proposal_id: 'prop-1' })
+    mockClaimRepo.findPlotScheduleByNoOrId.mockResolvedValue({
+      schedule_id: 'sched-1',
+      proposal_id: 'prop-1',
+      acq_status: 'PROPOSED',
+      acq_proposal: {
+        proposal_id: 'prop-1',
+        acq_mode_id: 1,
+        overall_status: 'GazetteS9Published',
+      },
+    })
+    mockClaimRepo.isProposalShareRegisterLocked = vi.fn().mockResolvedValue(true)
     mockPlotRepo.findById.mockResolvedValue({ area_acres: 5.0 })
   })
 
@@ -154,6 +164,7 @@ describe('SubmitClaimUseCase with ClaimTallyService', () => {
       gender: 'MALE',
       religion: 'HINDU',
       caste_category: 'OBC',
+      caste_certificate_doc_id: 'doc-caste-102',
       pincode: '713302',
       photo_doc_id: 'doc-photo',
       magistrate_affidavit_doc_id: 'doc-affidavit',

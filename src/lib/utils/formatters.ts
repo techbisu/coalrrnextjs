@@ -152,6 +152,19 @@ export function maskEmail(email?: string | null): string {
   return `${name[0]}${'*'.repeat(name.length - 2)}${name[name.length - 1]}${domain}`
 }
 
+/**
+ * Masked Bank Account display for safe rendering (DEC-3, PII Protection):
+ * maskBankAccount('123456789012') -> "•••• 9012"
+ */
+export function maskBankAccount(accountNo?: string | null): string {
+  if (!accountNo || !accountNo.trim()) return '—'
+  const clean = accountNo.trim()
+  if (clean.length >= 4) {
+    return `•••• ${clean.slice(-4)}`
+  }
+  return '••••'
+}
+
 
 /**
  * Banker's rounding (Round Half to Even) to specified decimal places.

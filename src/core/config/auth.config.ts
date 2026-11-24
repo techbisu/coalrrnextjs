@@ -1,15 +1,44 @@
 import { env } from './env'
 import { securityConfig } from './security.config'
 
+const isProduction = env.NODE_ENV === 'production' || process.env.NODE_ENV === 'production'
+const hasTestOtpExposureSet =
+  process.env.ALLOW_TEST_OTP_EXPOSURE === 'true' ||
+  process.env.ALLOW_TEST_OTP_EXPOSURE === '1'
+
+// Startup guard: Test OTP exposure is strictly forbidden in production
+if (isProduction && hasTestOtpExposureSet) {
+  throw new Error('FATAL SECURITY INVARIANT VIOLATION: allowTestOtpExposure is strictly forbidden in production.')
+}
+
 export const authConfig = {
   globalOtpEnabled: env.GLOBAL_OTP_ENABLED ?? true,
 
   /**
    * Whether to expose generated OTPs in API responses and logs for test/QA automation.
-   * - In development (NODE_ENV === 'development'), always enabled.
-   * - In production/staging, enabled when ALLOW_TEST_OTP_EXPOSURE=true in environment.
+   * - In production, always strictly false (throws error if attempted to be enabled).
+   * - In development (NODE_ENV === 'development'), enabled.
+   * - In staging/test, enabled when ALLOW_TEST_OTP_EXPOSURE=true in environment.
    */
-  allowTestOtpExposure: Boolean(env.ALLOW_TEST_OTP_EXPOSURE || env.NODE_ENV === 'development'),
+  get allowTestOtpExposure(): boolean {
+    const prod = process.env.NODE_ENV === 'production' || env.NODE_ENV === 'production'
+    const isExplicitlyTrue =
+      process.env.ALLOW_TEST_OTP_EXPOSURE === 'true' ||
+      process.env.ALLOW_TEST_OTP_EXPOSURE === '1'
+    if (prod) {
+      if (isExplicitlyTrue) {
+        throw new Error('FATAL SECURITY INVARIANT VIOLATION: allowTestOtpExposure is strictly forbidden in production.')
+      }
+      return false
+    }
+    const isExplicitlyFalse =
+      process.env.ALLOW_TEST_OTP_EXPOSURE === 'false' ||
+      process.env.ALLOW_TEST_OTP_EXPOSURE === '0'
+    if (isExplicitlyFalse) {
+      return false
+    }
+    return Boolean(env.ALLOW_TEST_OTP_EXPOSURE || env.NODE_ENV === 'development')
+  },
 
   /**
    * Session inactivity timeout configuration in minutes.

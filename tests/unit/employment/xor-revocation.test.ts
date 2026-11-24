@@ -56,6 +56,25 @@ vi.mock('@/lib/db', () => {
           if (!where) return null;
           return contributions.find(c => c.id === where.id) || null;
         }),
+        updateMany: vi.fn(async (args) => {
+          const where = args?.where ?? {};
+          const data = args?.data ?? {};
+          let count = 0;
+          for (const c of contributions) {
+            let match = true;
+            if (where.share_reg_id && c.share_reg_id !== where.share_reg_id) match = false;
+            if (where.status && typeof where.status === 'object' && 'not' in where.status) {
+              if (c.status === where.status.not) match = false;
+            } else if (typeof where.status === 'string') {
+              if (c.status !== where.status) match = false;
+            }
+            if (match) {
+              Object.assign(c, data);
+              count++;
+            }
+          }
+          return { count };
+        }),
       }
     }
   };

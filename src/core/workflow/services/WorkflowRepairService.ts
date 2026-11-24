@@ -19,15 +19,23 @@ export interface WorkflowRepairResult {
 
 export class WorkflowRepairService {
   /**
-   * Performs controlled repair and self-healing for a workflow entity:
-   * 1. Initializes missing process_instance for supported entities (e.g. acq_proposal, paf_family).
-   * 2. Replenishes tasks if an active instance has 0 tasks during an initial phase.
-   * 3. Auto-completes pending prerequisite tasks if corresponding data already exists in DB.
+   * Performs controlled repair and explicit initialization for a workflow entity:
+   * 1. Requires an authenticated actor (no sentinel user ID fallbacks).
+   * 2. Initializes missing process row for supported entities only when statutory
+   *    regime (e.g. acq_mode_id) and authentic actor are verified.
+   * 3. Fails loudly on data integrity anomalies rather than silently guessing modes or IDs.
    */
   async repairWorkflow(request: WorkflowRepairRequest): Promise<Result<WorkflowRepairResult>> {
+    const { entityId, userId } = request;
+
+    // Fail loud if actor ID is missing or invalid — never attribute repairs to sentinel userId = 1
+    if (!userId || isNaN(Number(userId)) || Number(userId) <= 0) {
+      return Fail('Valid authenticated actor ID is required for workflow repair.');
+    }
+    const validUserId = Number(userId);
+
     const moduleCode = normalizeModuleCode(request.moduleCode);
     const entityType = normalizeCheckableEntityType(request.entityType);
-    const { entityId, userId } = request;
     const actionsTaken: string[] = [];
     let repaired = false;
 
@@ -47,23 +55,29 @@ export class WorkflowRepairService {
             select: { proposal_id: true, acq_mode_id: true },
           }).catch(() => null);
 
-          if (proposal) {
-            const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-            const landAcqSvc = new LandAcqWorkflowService();
-            const acqModeId = proposal.acq_mode_id ? Number(proposal.acq_mode_id) : 1;
-            const res = await landAcqSvc.initProposalWorkflow(entityId, acqModeId, userId || 1);
-            if (res.isSuccess) {
-              actionsTaken.push('INITIALIZED_PROPOSAL_WORKFLOW');
-              repaired = true;
-            }
+          // Fail loud if proposal or acquisition mode is missing — never assume mode 1 (CBA)
+          if (!proposal || !proposal.acq_mode_id || isNaN(Number(proposal.acq_mode_id)) || Number(proposal.acq_mode_id) <= 0) {
+            return Fail('No active workflow process found. Automatic initialization requires verified acquisition mode and authenticated actor.');
+          }
+
+          const acqModeId = Number(proposal.acq_mode_id);
+          const { landAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+          const res = await landAcqWorkflowService.initProposalWorkflow(entityId, acqModeId, validUserId);
+          if (res.isSuccess) {
+            actionsTaken.push('INITIALIZED_PROPOSAL_WORKFLOW');
+            repaired = true;
+          } else {
+            return Fail(`Failed to initialize proposal workflow: ${res.error}`);
           }
         } else if (moduleCode === MODULE_CODES.PAF_CENSUS || entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
           const { PafWorkflowService } = await import('@/modules/paf/services/PafWorkflowService');
           const pafSvc = new PafWorkflowService();
-          const res = await pafSvc.initPafWorkflow(entityId, String(userId || 1));
+          const res = await pafSvc.initPafWorkflow(entityId, String(validUserId));
           if (res.isSuccess) {
             actionsTaken.push('INITIALIZED_PAF_WORKFLOW');
             repaired = true;
+          } else {
+            return Fail(`Failed to initialize PAF workflow: ${res.error}`);
           }
         } else if (
           moduleCode === MODULE_CODES.EMPLOYMENT_APP ||
@@ -76,7 +90,11 @@ export class WorkflowRepairService {
             })
             .catch(() => null);
 
-          if (app && db.process?.create) {
+          if (!app) {
+            return Fail('No active workflow process found. Automatic initialization requires verified application record.');
+          }
+
+          if (db.process?.create) {
             instance = await db.process
               .create({
                 data: {
@@ -84,6 +102,7 @@ export class WorkflowRepairService {
                   entity_id: app.application_id,
                   flow_code: 'EMPLOYMENT_APP',
                   state: app.state || 'FORM_V_SUBMITTED',
+                  claimed_by: validUserId,
                 },
               })
               .catch(() => null);
@@ -93,11 +112,17 @@ export class WorkflowRepairService {
               repaired = true;
             }
           }
+        } else {
+          return Fail('No active workflow process found. Automatic initialization requires verified acquisition mode and authenticated actor.');
         }
 
         instance = await db.process.findFirst({
           where: { entity_type: { in: [entityType, request.entityType] }, entity_id: entityId },
         });
+
+        if (!instance) {
+          return Fail('No active workflow process found. Automatic initialization requires verified acquisition mode and authenticated actor.');
+        }
       }
 
       return Ok({

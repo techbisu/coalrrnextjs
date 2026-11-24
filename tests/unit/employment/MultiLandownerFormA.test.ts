@@ -66,9 +66,17 @@ vi.mock('@/lib/db', () => ({
       findFirst: vi.fn(),
       create: vi.fn(),
     },
+    form_i_claim_plot: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
     form_i_claim: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
+    },
+    project: {
+      findUnique: vi.fn().mockResolvedValue({ projCd: 'PROJ_001' }),
+      findFirst: vi.fn().mockResolvedValue({ projCd: 'PROJ_001' }),
     },
     land_owner: {
       findMany: vi.fn(),
@@ -85,6 +93,7 @@ vi.mock('@/lib/db', () => ({
       findUnique: vi.fn(),
       create: vi.fn(),
     },
+    $transaction: vi.fn(async (cb: any) => (typeof cb === 'function' ? cb(db) : cb)),
     $queryRawUnsafe: vi.fn(),
   },
 }))
@@ -637,8 +646,11 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
         owner_id: 'owner-x-uuid',
         citizen_id: 'citizen-creator-uuid',
         citizen_id_hash: 'hash-landowner-x',
+        proj_cd: 'PROJ_001',
         form_i_claim_plot: [{ own_share_acres: 2.5000 }],
       }
+
+      vi.mocked(db.project.findUnique).mockResolvedValue({ projCd: 'PROJ_001' } as any)
 
       vi.mocked(db.form_i_claim.findUnique).mockResolvedValue(mockClaim as any)
       vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(null)
@@ -676,6 +688,108 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
             nominee_pan_hash: expectedHash,
             nominee_pan_last4: candidatePan.slice(-4),
             nominee_name: 'Pooja Verma',
+          }),
+        })
+      )
+    })
+
+    it('does NOT double-count or inflate pooled_acreage on Form-A re-submission for the same claim', async () => {
+      vi.mocked(authorizeApi).mockResolvedValue({ success: false } as any)
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'citizen-creator-uuid',
+        name: 'Landowner X',
+        full_name: 'Landowner X',
+        pan_hash: 'hash-landowner-x',
+        pan_last4: '1111',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: 'owner-x-uuid',
+      })
+
+      const mockClaim = {
+        id: 'claim-x-1',
+        owner_id: 'owner-x-uuid',
+        citizen_id: 'citizen-creator-uuid',
+        citizen_id_hash: 'hash-landowner-x',
+        proj_cd: 'PROJ_001',
+        form_i_claim_plot: [{ own_share_acres: 1.5000 }],
+      }
+
+      vi.mocked(db.project.findUnique).mockResolvedValue({ projCd: 'PROJ_001' } as any)
+      vi.mocked(db.form_i_claim.findUnique).mockResolvedValue(mockClaim as any)
+      vi.mocked(db.share_register.findFirst).mockResolvedValue({ share_reg_id: 'share-reg-1' } as any)
+
+      const candidatePan = 'PQRST5678K'
+      const expectedHash = IdentityCryptoService.hashPAN(candidatePan)!
+
+      // Simulate re-submission: pool already exists with 1.5000 acres
+      const existingPool = {
+        pool_id: 'pool-existing-1',
+        nominee_pan_hash: expectedHash,
+        nominee_pan_last4: '5678',
+        proj_cd: 'PROJ_001',
+        nominee_name: 'Pooja Verma',
+        pooled_acreage: '1.5000',
+        threshold_met: false,
+        apply_button_unlocked: false,
+        status: 'FORMING',
+      }
+      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(existingPool as any)
+      ;(vi.mocked(db.employment_nominee_pool.update) as any).mockImplementation(async ({ data }: any) => ({
+        ...existingPool,
+        ...data,
+      }))
+
+      // The contribution update merely updates share_acres to 1.5000
+      vi.mocked(db.employment_nominee_pool_contribution.upsert).mockResolvedValue({
+        id: 'contrib-1',
+        pool_id: 'pool-existing-1',
+        share_reg_id: 'share-reg-1',
+        form_i_claim_id: 'claim-x-1',
+        share_acres: 1.5000,
+        status: 'ACTIVE',
+      } as any)
+
+      // Active contributions query returns only the single real contribution (1.5000 acres)
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([
+        { share_acres: 1.5000 },
+      ] as any)
+
+      const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          claim_id: 'claim-x-1',
+          nominee_name: 'Pooja Verma',
+          relationship_with_landloser: 'Daughter',
+          nominee_aadhaar_epic: 'WB/01/001/123456',
+          nominee_pan_no: candidatePan,
+          date_of_birth: '1998-05-15',
+          educational_qualification: 'Graduate',
+          nomination_share_percentage: 100,
+          form_d_declaration: true,
+        }),
+      })
+
+      const res = await POST(req)
+      expect(res.status).toBe(200)
+      const data = await res.json()
+
+      // CRITICAL: pooled_acreage must be 1.5000 (NOT 3.0000) and apply_button_unlocked must remain false (NOT falsely unlocked)
+      expect(data.pool.pooled_acreage).toBe('1.5000')
+      expect(data.pool.apply_button_unlocked).toBe(false)
+      expect(data.pool.threshold_met).toBe(false)
+      expect(data.pool.status).toBe('FORMING')
+
+      // Verify the final update call to employment_nominee_pool used the authoritative sum
+      expect(db.employment_nominee_pool.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { pool_id: 'pool-existing-1' },
+          data: expect.objectContaining({
+            pooled_acreage: '1.5000',
+            threshold_met: false,
+            apply_button_unlocked: false,
+            status: 'FORMING',
           }),
         })
       )

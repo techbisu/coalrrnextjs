@@ -58,6 +58,7 @@ export interface IClaimRepository {
   upsertLandOwnerFromClaim(data: UpsertLandOwnerClaimData): Promise<void>
   findAccountByPanOrUserId(params: { panHash?: string | null; userId?: string | null }): Promise<{ id: string; owner_id?: string | null } | null>
   findShareRegisterWithKhatian(shareRegId: string): Promise<any | null>
-  findCandidateSharesForSchedule(params: { scheduleId: bigint | string; claimantName?: string; ownerId?: string | null }): Promise<any[]>
+  findCandidateSharesForSchedule(params: { scheduleId: bigint | string; claimantName?: string; ownerId?: string | null; panHash?: string | null }): Promise<any[]>
   linkShareToClaim(shareRegId: string, data: { claimId: string; ownerId?: string | null; updtBy?: string }): Promise<void>
+  allocateClaimCode?(year?: number): Promise<string>
 }

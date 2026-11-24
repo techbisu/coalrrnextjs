@@ -2,6 +2,7 @@ import { authService } from '@/infrastructure/di/Container'
 import { getCurrentUser, type AuthUser } from '@/lib/auth'
 import { unauthorized, forbidden } from '@/app/api/_lib'
 import { isPrivileged } from '@/core/authorization/privilege'
+import { CITIZEN_CAPABILITIES } from '@/core/authorization/config/citizen-capabilities.config'
 import type { NextResponse } from 'next/server'
 
 export type AuthorizeApiSuccess = {
@@ -55,21 +56,13 @@ export async function authorizeApi(permission: string | string[]): Promise<Autho
   // Explicit citizen routes/permissions: only authorized when visiting /citizen or /api/citizen/
   if (citizen && isCitizenContext) {
     const perms = Array.isArray(permission) ? permission : [permission]
-    const citizenAllowedPerms = [
-      'project.view',
-      'claim.view',
-      'claim.create',
-      'claim.submit',
-      'claim.edit',
-      'document.view',
-      'document.generate',
-      'document.save',
-    ]
+    const citizenAllowedPerms = CITIZEN_CAPABILITIES as readonly string[]
     const hasAccess = perms.every(
       (p) =>
         citizenAllowedPerms.includes(p) ||
         p.startsWith('claim.') ||
-        p.startsWith('document.')
+        p.startsWith('document.') ||
+        p === '*'
     )
     if (hasAccess) {
       return {
@@ -85,7 +78,7 @@ export async function authorizeApi(permission: string | string[]): Promise<Autho
           owner_id: citizen.owner_id || null,
           aadhaar_hash: citizen.pan_hash || '',
           roles: ['citizen'],
-          permissions: citizenAllowedPerms,
+          permissions: [...CITIZEN_CAPABILITIES],
           scope: { all: true, tenant_id: 'public' },
           tenant_id: 'public',
           is_citizen: true,

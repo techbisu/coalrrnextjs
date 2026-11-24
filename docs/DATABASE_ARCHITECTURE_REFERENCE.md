@@ -570,7 +570,7 @@ Governed by `disbursement.flow.ts` and `chk_do_status`:
 
 ---
 
-### 3.8 Nominee Pooling & Colliery Employment (`employment.nominee_pool` & `employment.application`)
+### 3.7.1 Nominee Pooling & Colliery Employment Lifecycle (`employment.nominee_pool` & `employment.application`)
 Governed by `employment.flow.ts` and PostgreSQL check constraints:
 
 #### Nominee Pool States (`employment.nominee_pool.status`)
@@ -589,6 +589,649 @@ Governed by `employment.flow.ts` and PostgreSQL check constraints:
 - `WEBSITE_PUBLICATION`: Nominee details published on corporate portal for statutory 21-day notice window (BR-8).
 - `APPOINTED`: Atomic appointment ceremony executed via `employment.appoint_nominee` under project row-lock. Job serial number (`JOB/...`) locked.
 - `REJECTED`: Application rejected for statutory non-compliance.
+
+---
+
+### 3.8 Exhaustive Table-Wise Status Codes, Constants & Enum Dictionary
+
+This section provides the definitive, table-by-table reference catalog for all status codes, lifecycle states, constants, and enumeration values operating across the 13 PostgreSQL schemas. Every code is backed by physical PostgreSQL CHECK constraints, unique partial indexes, or compile-time TypeScript registries (`src/core/config/module-codes.config.ts`, `src/core/workflow/config/workflow-states.config.ts`, `src/core/workflow/spine/flows/`).
+
+```
+                                  TABLE-WISE ENUM & STATUS REGISTRY
+  ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
+  │  Core Cadastre        Master & Tenancy    Claims & Shares       Finance & Disbursement      │
+  │  • acquisition (7)    • master (20)       • claims (5)          • payroll (3)               │
+  │  • possession (3)                                               • disbursement (6)          │
+  ├─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │  PAF & R&R            Employment          Spine & System        Security & Public           │
+  │  • paf (5)            • employment (3)    • public (21)         • audit (4)                 │
+  │  • rnr (5)                                                      • citizen (3)               │
+  │                                                                 • edx (2)                   │
+  └─────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+#### 3.8.1 Schema: `acquisition` (Land Acquisition Proposals & Cadastral Schedules)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `acquisition.acq_proposal` | `overall_status` | `DRAFT` | Draft Proposal Intake | Unit Surveyor compiles initial village plot schedule. Acreage bounded by gross RoR ($B + C \equiv T$). | `SUBMITTED`, `CANCELLED` |
+| `acquisition.acq_proposal` | `overall_status` | `SUBMITTED` | Submitted to Area | Colliery Manager signs Form-XVI docket and submits to Area Land Office. | `IN_REVIEW`, `DRAFT` |
+| `acquisition.acq_proposal` | `overall_status` | `IN_REVIEW` | Area Office Vetting | Area Land Officer scrutinizes land schedules and checks adjacent colliery overlaps. | `VETTED`, `DRAFT`, `REJECTED` |
+| `acquisition.acq_proposal` | `overall_status` | `VETTED` | Vetted by Area GM | Area General Manager endorses proposal docket and forwards to Corporate HQ (L&RE). | `SANCTIONED`, `IN_REVIEW` |
+| `acquisition.acq_proposal` | `overall_status` | `SANCTIONED` | Administrative Sanction | Recorded via offline Milestone (CMD Sanction / Board Resolution per DEC-56). Triggers docket seal (BR-21). | `PUBLISHED`, `CANCELLED` |
+| `acquisition.acq_proposal` | `overall_status` | `PUBLISHED` | Statutorily Published | Terminal notification reached (Gazette S11 / Registered Deed / Sec 19). Automatically releases plots to M3 (DEC-50). | `CLOSED` |
+| `acquisition.acq_proposal` | `overall_status` | `CLOSED` | Completed & Mutated | All acquired parcels mutated into ECL khatians in State Revenue records. | None (Terminal) |
+| `acquisition.acq_proposal` | `overall_status` | `REJECTED` | Proposal Rejected | Dossier rejected by Area or HQ scrutiny committee due to legal defects. | None (Terminal) |
+| `acquisition.acq_proposal` | `overall_status` | `CANCELLED` | Voluntarily Cancelled | Abandoned or rescinded prior to statutory publication. | None (Terminal) |
+| `acquisition.acq_proposal` | `proposal_type` | `STANDARD_LAP` | Standard Land Proposal | Routine statutory land acquisition under standard project baseline capital budget. | None (Static Config) |
+| `acquisition.acq_proposal` | `proposal_type` | `EXPEDITED_DP` | Fast-Track Purchase | Fast-track direct negotiation under CIL Uniform Direct Purchase Policy. | None (Static Config) |
+| `acquisition.acq_proposal` | `proposal_type` | `EMERGENCY_MINING` | Emergency Safety Acquisition | Urgent acquisition triggered by mine subsidence, underground fire, or safety danger zone. | None (Static Config) |
+| `acquisition.acq_proposal` | `hq_vetting_mode` | `ONLINE` | Interactive HQ Vetting | Vetting performed directly in software by operating HQ L&RE Officers / GM L&RE. | None (Static Config) |
+| `acquisition.acq_proposal` | `hq_vetting_mode` | `OFFLINE` | Offline Apex Sanction | Milestone recorded via manual docket with scanned PDF attachment per DEC-56. | None (Static Config) |
+| `acquisition.acq_proposal` | `acq_mode_id` | `1` / `CBA` | Coal Bearing Areas Act | Central statutory acquisition under CBA Act 1957. Multi-stage gazette staircase ($S.4 \to S.7 \to S.9 \to S.11$). | None (Static Config) |
+| `acquisition.acq_proposal` | `acq_mode_id` | `2` / `RFCTLARR` | RFCTLARR Act 2013 | State acquisition via District Collector under Right to Fair Compensation Act 2013. Sec 19 award. | None (Static Config) |
+| `acquisition.acq_proposal` | `acq_mode_id` | `3` / `GOVT_TRANSFER` | Inter-Government Transfer | Transfer of State/Central Government revenue or khas land to ECL without landholder negotiation. | None (Static Config) |
+| `acquisition.acq_proposal` | `acq_mode_id` | `4` / `LEASE_GOVT` | Government Lease | Long-term statutory surface rights lease from State Government. Concluded by registered lease deed. | None (Static Config) |
+| `acquisition.acq_proposal` | `acq_mode_id` | `5` / `FOREST_DIVERSION` | Forest Land Diversion | Forest land transfer under Forest Conservation Act 1980. Concluded by Stage-II MoEFCC clearance. | None (Static Config) |
+| `acquisition.acq_proposal` | `acq_mode_id` | `6` / `DIRECT_PURCHASE` | Direct Purchase (DP) | Commercial private treaty purchase under CIL Uniform Direct Purchase Policy. Concluded by Registered Deed. | None (Static Config) |
+| `acquisition.plot_schedule` | `acq_status` | `PROPOSED` | Proposed for Acquisition | Parcel drafted by Unit Surveyor in village land schedule. | `VERIFIED`, `DROPPED` |
+| `acquisition.plot_schedule` | `acq_status` | `VERIFIED` | Area Survey Verified | Cadastral boundaries, khatian links, and total RoR area cross-verified by Area Survey team. | `APPROVED`, `PROPOSED` |
+| `acquisition.plot_schedule` | `acq_status` | `APPROVED` | GM Approved | Included in approved proposal docket forwarded to HQ. | `NOTIFIED`, `VERIFIED` |
+| `acquisition.plot_schedule` | `acq_status` | `NOTIFIED` | Statutorily Notified | Published in Gazette (CBA S.9/S.11 or RFCTLARR S.19) or execution of Direct Purchase Deed. | `ACQUIRED`, `CLOSED` |
+| `acquisition.plot_schedule` | `acq_status` | `PENDING` | Pre-Acquisition Pending | On hold pending title scrutiny, co-owner dispute settlement, or boundary verification. | `PROPOSED`, `DROPPED` |
+| `acquisition.plot_schedule` | `acq_status` | `ACQUIRED` | Legally Acquired | Statutory vesting complete. Parcel ownership transferred to ECL. | `CLOSED` |
+| `acquisition.plot_schedule` | `acq_status` | `CLOSED` | Formally Closed | Mutated in State revenue records into ECL Khatians. | None (Terminal) |
+| `acquisition.plot_schedule` | `acq_status` | `DROPPED` | Dropped from Proposal | Excluded prior to notification due to forest overlap, village habitation, or mineral exhaust. | None (Terminal) |
+| `acquisition.plot_schedule` | `acq_status` | `CANCELLED` | Cancelled | Cancelled due to statutory realignment or colliery mine realignment. | None (Terminal) |
+| `acquisition.plot_schedule` | `acq_status` | `WITHDRAWN` | De-notified / Rescinded | De-notified post-statutory notification via Gazette rescission order. | None (Terminal) |
+| `acquisition.plot_schedule` | `annexure_state` | `A` | Pure Acquisition (Annexure A) | $100\%$ of the gross RoR plot is being acquired in this docket ($B = 0, C = T$). | None (Deterministic Formula) |
+| `acquisition.plot_schedule` | `annexure_state` | `B` | Remainder Unacquired (Annexure B) | Residual unacquired acreage retained by landholders ($B = T - C > 0$). | None (Deterministic Formula) |
+| `acquisition.plot_schedule` | `annexure_state` | `C` | Acquired Portion (Annexure C) | Partial acquisition slice taken into ECL mining operations ($C = T - B$). | None (Deterministic Formula) |
+| `acquisition.plot_schedule` | `poss_status` | `PENDING` | Possession Not Initiated | Legal vesting notified; ground demarcation and physical handover not yet scheduled. | `IN_PROGRESS`, `TAKEN` |
+| `acquisition.plot_schedule` | `poss_status` | `IN_PROGRESS` | Field Survey Active | Surveyor dispatched with mobile DGPS; boundary pillars being erected on parcel perimeter. | `TAKEN`, `PENDING` |
+| `acquisition.plot_schedule` | `poss_status` | `TAKEN` | Physical Possession Taken | Form-IV Certificate issued and signed. Unlocks Patta employment gate in Module 10 (Gate 8). | None (Terminal) |
+| `acquisition.plot_schedule` | `poss_status` | `N/A` | Not Applicable | Sub-surface coal rights only (e.g. CBA Section 7/9 without surface disturbance). | None (Terminal) |
+| `acquisition.plot_schedule` | `status` | `AWAITING_DISPATCH` | Demarcation Pending | Initial state of parcel demarcation prior to surveyor dispatch. | `DISPATCHED` |
+| `acquisition.plot_schedule` | `status` | `DISPATCHED` | Surveyor Dispatched | Survey team dispatched to field with mobile application and village sheet. | `CAPTURED`, `REJECTED` |
+| `acquisition.plot_schedule` | `status` | `CAPTURED` | Coordinates Captured | DGPS boundary polygon coordinates, geofence, and photos captured by mobile device. | `GEOTAG_VERIFIED`, `INCOMPLETE` |
+| `acquisition.plot_schedule` | `status` | `GEOTAG_VERIFIED` | Boundary Geofence Verified | Perimeter verified against GIS cadastral map within $\pm 20\text{m}$ survey tolerance. | `SIGNED_LOCKED`, `REJECTED` |
+| `acquisition.plot_schedule` | `status` | `SIGNED_LOCKED` | Form-IV Signed & Sealed | Collector/Project Officer signatures sealed; boundary locked against alterations. | None (Terminal) |
+| `acquisition.plot_schedule` | `status` | `INCOMPLETE` | Field Survey Incomplete | Field inspection failed due to missing boundary pillars or terrain obstruction. | `DISPATCHED` |
+| `acquisition.plot_schedule` | `status` | `REJECTED` | Boundary Rejected | Demarcation rejected due to severe boundary overlap with adjacent unacquired patta land. | `DISPATCHED` |
+| `acquisition.plot_schedule` | `plot_ty` | `1` / `LR` | Land Reforms (LR) Survey | Current statutory West Bengal/Jharkhand Land Reforms settlement plot classification. | None (Static Master) |
+| `acquisition.plot_schedule` | `plot_ty` | `2` / `RS` | Revisional Survey (RS) | Historical Revisional Settlement survey plot number. | None (Static Master) |
+| `acquisition.plot_schedule` | `plot_ty` | `3` / `CS` | Cadastral Survey (CS) | Baseline British-era Cadastral Survey plot number. | None (Static Master) |
+| `acquisition.plot_schedule_land_type` | `classification` | `Dhani 1` / `Dhani 2` / `Dhani 3` | Low-Lying Paddy Land | Highly fertile multi-crop agricultural land commanding peak Circle Rate valuation. | None (Static) |
+| `acquisition.plot_schedule_land_type` | `classification` | `Baid` / `Kanali` | Mid-Level Terraced Land | Single-crop terraced agricultural land. Standard circle rate schedule applied. | None (Static) |
+| `acquisition.plot_schedule_land_type` | `classification` | `Bastu` | Homestead / Settlement | Residential village land with residential plinth rates and structural R&R eligibility. | None (Static) |
+| `acquisition.plot_schedule_land_type` | `classification` | `Patit` / `Gora` / `Danga` | Waste / High Upland | Fallow or rocky highland; baseline circle rates apply. | None (Static) |
+| `acquisition.plot_schedule_land_type` | `use_purpose` | `MINING_EXCAVATION` | Active Coal Quarry | Designated for open-cast pit excavation and dragline operation. | None (Operational) |
+| `acquisition.plot_schedule_land_type` | `use_purpose` | `OVERBURDEN_DUMP` | Waste Dump Area | External waste spoil dump for overburden rock deposition. | None (Operational) |
+| `acquisition.plot_schedule_land_type` | `use_purpose` | `SAFETY_ZONE` | Mine Safety Perimeter | Mandatory statutory $500\text{m}$ blast buffer zone; surface structures barred. | None (Operational) |
+| `acquisition.plot_schedule_land_type` | `use_purpose` | `INFRASTRUCTURE_ROADS` | Haul Road / Conveyor | Land for pithead haul roads, coal handling plant (CHP), and rail siding. | None (Operational) |
+| `acquisition.plot_schedule_land_type` | `use_purpose` | `RESETTLEMENT_COLONY` | R&R Colony Plot | Surface land earmarked for developing alternative rehabilitation colonies (Module 7). | None (Operational) |
+| `acquisition.adjacent_mine` | `concurrence_status` | `PENDING` | Concurrence Awaited | Overlap notification dispatched to adjacent colliery manager; concurrence awaited. | `GRANTED`, `FLAGGED` |
+| `acquisition.adjacent_mine` | `concurrence_status` | `GRANTED` | No-Objection Granted | Adjacent mine confirms boundary buffer clearance and signs no-objection certificate. | None (Terminal) |
+| `acquisition.adjacent_mine` | `concurrence_status` | `FLAGGED` | Boundary Conflict | Adjacent mine flags leasehold overlap or active underground barrier danger. Blocks sanction. | `PENDING` |
+| `acquisition.mode_fork_reaction` | `freeze_event` | `S19_NOTIFIED` / `S9_NOTIFIED` / `DEED_EXECUTED` | Statutory Cut-Off Trigger | Event triggering the physical land freeze and locking citizen land use transactions. | None (Static Config) |
+| `acquisition.mode_fork_reaction` | `intake_event` | `S19_NOTIFIED` / `S9_NOTIFIED` / `DEED_EXECUTED` | Form-I Intake Unlock | Event triggering public portal Form-I claim intake release in Module 3. | None (Static Config) |
+| `acquisition.plot_schedule_history` | `sys_action` | `INSERT` | Parcel Added | Initial schedule record inserted. Captured in immutable audit log. | None (Audit Log) |
+| `acquisition.plot_schedule_history` | `sys_action` | `UPDATE` | Parcel Modified | Acreage breakdown or status adjusted. Before/after values captured. | None (Audit Log) |
+| `acquisition.plot_schedule_history` | `sys_action` | `DELETE` | Parcel Excluded | Parcel removed from schedule docket with reason code and actor identity. | None (Audit Log) |
+| `acquisition.proposal_snapshot` | `snapshot_type` | `PRE_SANCTION` | Baseline Proposal Snapshot | Snapshot serialized prior to GM/CMD administrative sanction review. | None (Immutable) |
+| `acquisition.proposal_snapshot` | `snapshot_type` | `POST_SANCTION` | Sanctioned Dossier Snapshot | Snapshot sealed immediately following administrative approval milestone. | None (Immutable) |
+| `acquisition.proposal_snapshot` | `snapshot_type` | `BASE_REVISION` | Formal Revision Snapshot | Point-in-time state sealed before executing a formal Annexure A/B/C schedule amendment. | None (Immutable) |
+| `acquisition.v_land_purchase_tally_report` | `financial_tally_status` | `UNCLAIMED_OR_PRE_AWARD` | Pre-Award Stage | Share unawarded in compensation payroll docket. | `AWARDED_PENDING_PAYMENT` |
+| `acquisition.v_land_purchase_tally_report` | `financial_tally_status` | `AWARDED_PENDING_PAYMENT` | Awarded Pending Payout | Monetary compensation award calculated and sealed; payment order in transit. | `FULLY_DISBURSED` |
+| `acquisition.v_land_purchase_tally_report` | `financial_tally_status` | `FULLY_DISBURSED` | Fully Disbursed | Permanent Form-D ledger row minted; payment reconciled in bank account. | None (Terminal) |
+| `acquisition.v_land_purchase_tally_report` | `employment_tally_status` | `NO_EMPLOYMENT_CLAIM` | No Employment Claimed | Landowner elected 100% monetary compensation or share is $<2.0000$ acres. | None (Normal) |
+| `acquisition.v_land_purchase_tally_report` | `employment_tally_status` | `POOLING` | Land In Nominee Pool | Share actively pledged to an active nominee pool ($<2.0000$ or threshold met). | `CONSUMED` |
+| `acquisition.v_land_purchase_tally_report` | `employment_tally_status` | `CONSUMED` | Employment Granted | Nominee appointed; job serial allocated; entitlement burned in ledger. | None (Terminal) |
+
+---
+
+#### 3.8.2 Schema: `master` (Enterprise Hierarchy, Cadastral Tenancy & Checklist Rules)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `master.project` | `status` | `0` | Project Proposed / Draft | Baseline mining project created. Geological boundaries and preliminary block defined. | `1` (Active), `2` |
+| `master.project` | `status` | `1` | Active Operations | Sanctioned mining project. Active land acquisition, compensation, and quarry operations unlocked. | `2` (Suspended), `3` |
+| `master.project` | `status` | `2` | Temporarily Suspended | Project suspended due to statutory inquiry, environmental stay, or budget review. | `1` (Active), `3` |
+| `master.project` | `status` | `3` | Completed / Closed | Mining exhausted; land reclamation and final tenancy mutations concluded. | `10` (Archived) |
+| `master.project` | `status` | `10` | Statutorily Archived | Historical project records archived for 30-year audit compliance. | None (Terminal) |
+| `master.land_plot` | `plot_ty` | `1` / `LR` | LR Settlement Plot | Governed by West Bengal Land Reforms Act 1955 or Bihar Land Reforms Act 1950. | None (Static Master) |
+| `master.land_plot` | `plot_ty` | `2` / `RS` | RS Settlement Plot | Revisional settlement record of right. Used for 30-year pedigree tracing. | None (Static Master) |
+| `master.land_plot` | `plot_ty` | `3` / `CS` | CS Settlement Plot | Cadastral settlement record of right. Represents original village cadastre baseline. | None (Static Master) |
+| `master.land_plot` | `is_active` | `true` | Active Cadastral Parcel | Valid physical parcel currently subject to ownership or acquisition tracking. | `false` |
+| `master.land_plot` | `is_active` | `false` | Amalgamated / Obsolete | Parcel merged or split into sub-plots by State Revenue Directorate. | None (Historical) |
+| `master.khatian` | `khatian_type` | `1` / `TENANCY` | Raiyati Tenancy Khatian | Private citizen tenancy holding recorded under State Tenancy Act. Full compensation payable. | None (Static Master) |
+| `master.khatian` | `khatian_type` | `2` / `KHAS_MAHAL` | State Khas Land | Government revenue land held directly by District Collector. Inter-departmental transfer applies. | None (Static Master) |
+| `master.khatian` | `khatian_type` | `3` / `ECL_PURCHASED`| ECL Vested / Purchased | Acquired or direct purchased land already mutated in favor of Eastern Coalfields Limited. | None (Static Master) |
+| `master.khatian` | `khatian_type` | `FOREST` | Forest Department Khatian | Protected/Reserve forest land subject to Forest Conservation Act 1980 NPV compensation. | None (Static Master) |
+| `master.khatian_plot` | `status` | `ACTIVE` | Active RoR Link | Physical parcel currently tied to the specified revenue khatian docket. | `INACTIVE`, `SUPERSEDED` |
+| `master.khatian_plot` | `status` | `INACTIVE` | Inactive RoR Link | Historical link deactivated following revenue re-survey or mutation. | None (Historical) |
+| `master.khatian_plot` | `status` | `SUPERSEDED` | Superseded by Re-Settlement | Replaced by new khatian plot record following State Revenue re-measurement. | None (Terminal) |
+| `master.khatian_share` | `status` | `ACTIVE` | Active Legal Share | Undisputed legal fractional interest held by recorded co-owner ($0 < \text{share} \le 1.0$). | `MUTATED_TO_ECL`, `PARTIALLY_MUTATED`, `SUPERSEDED` |
+| `master.khatian_share` | `status` | `MUTATED_TO_ECL` | 100% Mutated to ECL | Landholder share completely transferred to ECL in State Revenue records. | None (Terminal) |
+| `master.khatian_share` | `status` | `PARTIALLY_MUTATED` | Partially Mutated | A portion of the co-owner share has mutated; residual acreage remains raiyati. | `MUTATED_TO_ECL` |
+| `master.khatian_share` | `status` | `SUPERSEDED` | Superseded by Legal Heir | Replaced by legal heir partition deed, court decree, or registered partition. | None (Terminal) |
+| `master.land_owner` | `owner_type` | `INDIVIDUAL` | Sole Citizen Owner | Single living individual citizen holding undisputed tenancy rights. | None (Static Master) |
+| `master.land_owner` | `owner_type` | `JOINT` | Joint Co-Sharers | Undivided Hindu Family (HUF) or joint family holding requiring Form-2 co-sharer consent. | None (Static Master) |
+| `master.land_owner` | `owner_type` | `GOVT` | Government Department | State Revenue, PWD, Railways, or Irrigation holding. | None (Static Master) |
+| `master.land_owner` | `owner_type` | `TRUST` | Religious / Charitable Trust | Debottar (Deity), Pirottar, Waqf, or educational trust property requiring trustee resolution. | None (Static Master) |
+| `master.land_owner` | `owner_type` | `ORGANIZATION` | Corporate / Commercial Body | Non-governmental company or cooperative society holding private title. | None (Static Master) |
+| `master.land_owner` | `owner_type` | `ECL` | Eastern Coalfields Limited | Internal corporate property holding. | None (Static Master) |
+| `master.land_owner` | `caste_category` | `General` | General Category | Standard statutory entitlements under CIL R&R policy. | None (Static Master) |
+| `master.land_owner` | `caste_category` | `SC` | Scheduled Caste | Special statutory vulnerability grant and affirmative R&R benefits applicable. | None (Static Master) |
+| `master.land_owner` | `caste_category` | `ST` | Scheduled Tribe | Mandatory CNT/SPT Act compliance; Tribal advisory council review required for transfer. | None (Static Master) |
+| `master.land_owner` | `caste_category` | `OBC-A` / `OBC-B` | Other Backward Classes | State backward class certification applied for socioeconomic reporting. | None (Static Master) |
+| `master.acqu_mode` | `acq_mode_id` | `1` / `CBA` | Coal Bearing Areas Act 1957 | Central gazette procedure ($S.4 \to S.7 \to S.9 \to S.11$). Direct vesting in Central Government / ECL. | None (Static Master) |
+| `master.acqu_mode` | `acq_mode_id` | `2` / `RFCTLARR` | RFCTLARR Act 2013 | State Land Acquisition via District Collector. $100\%$ solatium, $12\%$ interest, and market multiplier. | None (Static Master) |
+| `master.acqu_mode` | `acq_mode_id` | `3` / `GOVT_TRANSFER` | Inter-Departmental Transfer | Transfer of revenue or municipal land from state authorities at agreed compensation. | None (Static Master) |
+| `master.acqu_mode` | `acq_mode_id` | `4` / `LEASE_GOVT` | Government Leasehold | Mining lease granted under Mineral Concession Rules for surface occupancy. | None (Static Master) |
+| `master.acqu_mode` | `acq_mode_id` | `5` / `FOREST_DIVERSION` | Forest Conservation Act | Net Present Value (NPV) + Compensatory Afforestation (CA) funded via CAMPA portal. | None (Static Master) |
+| `master.acqu_mode` | `acq_mode_id` | `6` / `DIRECT_PURCHASE` | Direct Purchase (DP) | Uniform Direct Purchase Policy: negotiated rate approved by Area Purchase Committee (APC). | None (Static Master) |
+| `master.comp_rate_config` | `rate_type` | `PERCENT` | Percentage Markup | Percentage multiplier applied to base land valuation (e.g. $100\%$ Solatium, $12\%$ addl interest). | None (Static Config) |
+| `master.comp_rate_config` | `rate_type` | `FACTOR` | State Market Factor | Distance multiplier (1.00 in urban to 2.00 in rural) mandated by RFCTLARR Schedule I. | None (Static Config) |
+| `master.comp_rate_config` | `applies_to` | `LAND_BASE` | Land Value Only | Multiplier applied solely to bare land circle rate valuation. | None (Static Config) |
+| `master.comp_rate_config` | `applies_to` | `LAND_PLUS_ASSETS` | Gross Land and Assets | Solatium markup applied to cumulative valuation of land, houses, trees, and wells. | None (Static Config) |
+| `master.comp_rate_config` | `applies_to` | `NONE` | Standalone Fixed Grant | Flat statutory allowance (e.g. shifting grant, subsistence grant, or resettlement allowance). | None (Static Config) |
+| `master.proj_aprv` | `aprv_level` | `CMD` | Chairman & Managing Director | Administrative sanction within CMD statutory financial powers (up to ₹20 Crore limit). | None (Milestone) |
+| `master.proj_aprv` | `aprv_level` | `BOARD_OF_DIRECTORS` | Corporate Board Resolution | High-value project sanction or Form-XXII deviation beyond CMD financial threshold. | None (Milestone) |
+| `master.proj_aprv` | `aprv_type` | `INITIAL_PR` | Initial Project Report | Baseline capital budget approval for colliery project opening or expansion. | None (Milestone) |
+| `master.proj_aprv` | `aprv_type` | `FORM_XXII_DEVIATION` | Statutory Budget Deviation | Form-XXII justification for capital cost overruns exceeding $>15\%$ baseline threshold. | None (Milestone) |
+| `master.satellite_freeze` | `trigger_event` | `CBA_SEC_9` | CBA Section 9 Gazette | Central gazette publication barring surface construction and fresh tenancy alienations. | None (Statutory) |
+| `master.satellite_freeze` | `trigger_event` | `RFCTLARR_SEC_19` | RFCTLARR Section 19 Award | Collector declaration freezing local registry transactions and baseline structural census. | None (Statutory) |
+| `master.satellite_freeze` | `trigger_event` | `DEED_EXECUTED` | Direct Purchase Deed Sealed | Final sale deed registration freezing title transfer and initiating revenue mutation. | None (Statutory) |
+| `master.plot_purchase_status` | `purchase_basis` | `MAIN_PLOT` | Primary Plot Geometry | Boundary evaluated on surveyed cadastre plot boundary polygon. | None (Spatial) |
+| `master.plot_purchase_status` | `purchase_basis` | `GIS_OVERLAP` | Spatial Shapefile Intersect | Overlap calculated via PostgreSQL PostGIS polygon intersection. | None (Spatial) |
+| `master.plot_purchase_status` | `purchase_basis` | `ANNEXURE_B` | Residual Land Balance | Overlap calculated from residual unacquired landholding (Annexure B balance). | None (Spatial) |
+| `master.mutation` | `mutation_type` | `SINGLE_OWNER` | Individual Mutation | Revenue khatian mutation docket for a single raiyat holding. | `APPLIED`, `PROCESSED` |
+| `master.mutation` | `mutation_type` | `BULK` | Village Bulk Mutation | Collective mutation docket for all raiyats in a completed village acquisition docket. | `APPLIED`, `PROCESSED` |
+| `master.mutation` | `mutation_type` | `PARTIAL` | Partial Partition Mutation | Sub-division and mutation of Annexure C portion, leaving Annexure B with citizen. | `APPLIED`, `PROCESSED` |
+| `master.mutation` | `status` | `APPLIED` | Applied at Circle Office | Mutation docket filed with Block Land & Land Reforms Officer (BL&LRO) or Circle Officer (CO). | `PROCESSED`, `REJECTED` |
+| `master.mutation` | `status` | `PROCESSED` | Notice & Inquiry Issued | State revenue inquiry completed; general notice published with zero objections received. | `RECORDED`, `REJECTED` |
+| `master.mutation` | `status` | `RECORDED` | Mutated in State RoR | New ECL Khatian Number minted in State Revenue portal. Parcel permanently closed in M2. | None (Terminal) |
+| `master.mutation` | `status` | `REJECTED` | Mutation Rejected | Circle Officer rejected mutation due to boundary dispute, rent arrears, or court injunction. | `APPLIED` (re-file) |
+| `master.checklist_requirement_rule` | `requirement_type` | `document_upload` | Mandatory File Attachment | Enforces scanned PDF upload (e.g. registered deed, legal heir certificate, or Aadhaar card). | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `requirement_type` | `declaration` | Officer Statutory Attestation | Signed checkbox statement affirming legal compliance under official designation. | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `requirement_type` | `system_check` | Automated Database Guard | Evaluated programmatically by backend (e.g. $B + C \equiv T$, zero overlap, or budget clearance). | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `requirement_type` | `generated_document` | Form Engine Template | Requires auto-generated statutory form (e.g. Form XVI, Form VII, Form IV, or Form D). | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `requirement_type` | `custom` | Specialized Domain Rule | Module-specific composite logic (e.g. female counselling gate or 21-day freeze expiry). | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `rule_scope` | `PROPOSAL` | M2 Proposal Docket | Enforced on entire Land Acquisition Proposal dossier prior to GM endorsement. | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `rule_scope` | `SCHEDULE` | M2 Parcel Schedule | Enforced on cadastral plot schedules prior to notice publication. | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `rule_scope` | `CLAIM` | M3 Citizen Form-I | Enforced on citizen land compensation claim prior to Revenue Officer approval. | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `rule_scope` | `PAYROLL` | M4 Compensation Award | Enforced on compensation payroll docket prior to CMD sanction and award sealing. | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `rule_scope` | `ALLOTMENT` | M7 R&R Plot Allotment | Enforced on resettlement colony plot handover docket. | None (Rule Engine) |
+| `master.checklist_requirement_rule` | `rule_scope` | `NOMINEE_POOL` | M10 Employment Pool | Enforced on nominee pooling docket prior to Form-V appointment processing. | None (Rule Engine) |
+| `master.court_account` | `court_type` | `DISTRICT_TRIBUNAL` | Land Acquisition Tribunal | Statutory tribunal designated under Section 14 CBA Act or Section 51 RFCTLARR Act. | None (Static Master) |
+| `master.court_account` | `court_type` | `HIGH_COURT` | High Court Registry | High Court registrar account for contested appeals or writ injunction deposits. | None (Static Master) |
+| `master.court_account` | `court_type` | `LABOUR_COURT` | Industrial Tribunal | Labour commissioner account for statutory employment dispute escrow. | None (Static Master) |
+| `master.caste` | `cast_type` | `General` / `SC` / `ST` / `OBC-A` / `OBC-B` | Caste Classifications | Official affirmative action categories for demographic profiling and statutory R&R benefits. | None (Static Master) |
+| `master.asset_type` | `asset_type` | `DWELLING_KUTCHA` / `DWELLING_PUCCA` | Residential Dwellings | Structural asset evaluated against State PWD Plinth Rate Schedules. | None (Static Master) |
+| `master.asset_type` | `asset_type` | `SHOP_COMMERCIAL` | Commercial Establishment | Commercial shop structure attracting additional livelihood disruption grants. | None (Static Master) |
+| `master.asset_type` | `asset_type` | `WELL` / `TUBEWELL` / `POND` | Waterbody Assets | Irrigation asset compensated at certified excavation and masonry replacement cost. | None (Static Master) |
+| `master.asset_type` | `asset_type` | `FRUIT_TREE` / `TIMBER_TREE` | Tree / Timber Assets | Evaluated by Forest/Horticulture Directorate based on age, timber girth, and fruit yield. | None (Static Master) |
+| `master.owner_type` | `owner_type` | `INDIVIDUAL` / `JOINT` / `GOVT` / `TRUST` / `ORGANIZATION` / `ECL` / `Pirottar` / `Gochar` / `Defence` / `Debottar` | Tenancy Classifications | Canonical ownership classifications governing compensation payment routing and authority. | None (Static Master) |
+| `master.tenant` | `tenant_type` | `INTERNAL` | Core Subsidiary | Eastern Coalfields Limited (ECL) core operational corporate tenancy. | None (Static Master) |
+| `master.tenant` | `tenant_type` | `SUBSIDIARY` | CIL Sister Subsidiary | Sister subsidiary (e.g. BCCL, CCL, CMPDI) sharing joint infrastructure or borders. | None (Static Master) |
+| `master.external_party` | `party_type` | `INTERNAL_EXECUTIVE` / `STATE_AUTHORITY` / `MEDIA` / `PROFESSIONAL` / `BANK` | External Entities | Parties engaged during land acquisition (Newspapers for gazette publication, Advocates, Banks). | None (Static Master) |
+| `master.app_modules` | `module_code` | `LAND_SCHEDULE` / `COMPENSATION_PAYROLL` / `EMPLOYMENT_APP` / `FORM_I_CLAIM` / `PAF_CENSUS` / `POSSESSION` / `RNR_PAYROLL` / `DISBURSEMENT` | Canonical App Modules | Primary single sources of truth for module boundaries per `module-codes.config.ts`. | None (Static Config) |
+
+---
+
+#### 3.8.3 Schema: `claims` (Citizen Form-I Claims, Share Register & Title Disputes)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `claims.share_register` | `share_status` | `UNCLAIMED` | Unclaimed Vesting Share | Share populated from cadastral schedule upon publication. Open for Form-I citizen intake. | `CLAIMED`, `AUTO_CLAIMED`, `DISPUTED` |
+| `claims.share_register` | `share_status` | `CLAIMED` | Citizen Claim Intake | Citizen filed Form-I claim matching this khatian and plot share. Under revenue review. | `CONFIRMED`, `DISPUTED` |
+| `claims.share_register` | `share_status` | `AUTO_CLAIMED` | Government Auto-Claim | Government/Forest share automatically verified without requiring portal intake. | `CONFIRMED` |
+| `claims.share_register` | `share_status` | `CONFIRMED` | Title Scrutinized & Confirmed | Legal ownership confirmed; share is eligible for inclusion in compensation payroll docket. | `EXHAUSTED_MONETARY`, `EXHAUSTED_EMPLOYMENT`, `TRIBUNAL_DEPOSITED` |
+| `claims.share_register` | `share_status` | `DISPUTED` | Contested Title / Objections | Multiple competing claims filed or boundary dispute pending. Freezes award generation. | `CONFIRMED`, `TRIBUNAL_DEPOSITED` |
+| `claims.share_register` | `share_status` | `PAID` | Disbursed & Reconciled | Payment order successfully executed; Form-D ledger row minted and verified. | None (Terminal) |
+| `claims.share_register` | `share_status` | `TRIBUNAL_DEPOSITED` | Deposited in Court Tribunal | Contested or untraceable compensation deposited in District Tribunal per Section 14 CBA. | None (Terminal) |
+| `claims.share_register` | `share_status` | `EXHAUSTED_MONETARY` | Monetary Entitlement Burned | 100% monetary compensation awarded and locked. Permanently bars employment pooling (BR-2). | None (Terminal XOR) |
+| `claims.share_register` | `share_status` | `EXHAUSTED_EMPLOYMENT`| Employment Entitlement Burned | Pledged to nominee pool $\ge 2.0000$ acres; nominee appointed. Permanently bars monetary award. | None (Terminal XOR) |
+| `claims.share_register` | `share_status` | `SUPERSEDED` | Share Extinguished | Replaced by revised khatian share following partition or civil court decree. | None (Terminal) |
+| `claims.share_register` | `owner_type` | `CITIZEN` | Private Raiyat | Standard citizen claimant eligible for monetary compensation and nominee pooling. | None (Static) |
+| `claims.share_register` | `owner_type` | `PATTA_HOLDER` | Tribal / Forest Patta Raiyat | Settler holding Patta rights under FRA 2006. Unlocks Module 10 employment gate 8. | None (Static) |
+| `claims.share_register` | `owner_type` | `GOVT_DEPARTMENT` | State/Central Department | Inter-departmental transfer; exempt from Solatium and nominee employment entitlements. | None (Static) |
+| `claims.share_register` | `owner_type` | `FOREST_DEPARTMENT` | Forest Conservation Board | Compensated via CAMPA fund for Net Present Value (NPV) and afforestation. | None (Static) |
+| `claims.form_i_claim` | `state` | `Draft` | Citizen Form-I Intake | Citizen enters bio-data, mobile OTP, Aadhaar/PAN, and selects claimed village plots. | `CitizenSubmitted`, `CANCELLED` |
+| `claims.form_i_claim` | `state` | `CitizenSubmitted` | Submitted to Colliery | Citizen formally submits Form-I docket. Generates acknowledgment receipt with verification QR. | `TallyMatched`, `Draft`, `Rejected` |
+| `claims.form_i_claim` | `state` | `TallyMatched` | Cadastral Tally Matched | Automated engine matches claimed plots with `master.khatian_share` and cadastral schedule. | `TitleScrutinyPending`, `Disputed` |
+| `claims.form_i_claim` | `state` | `TitleScrutinyPending` | Legal & Title Scrutiny | Colliery Land Cell scrutinizes non-encumbrance certificates and genealogical tree. | `InquiryNoticeServed`, `Disputed` |
+| `claims.form_i_claim` | `state` | `InquiryNoticeServed` | Form 2 Inquiry Notice Served | Statutory notice issued summoning claimant and adjacent co-sharers for field hearing. | `InquiryCompleted` |
+| `claims.form_i_claim` | `state` | `InquiryCompleted` | On-Spot Hearing Concluded | Revenue Officer conducts on-spot inquiry, records evidence, and signs inquiry minutes. | `ApprovedForCompensation`, `Disputed` |
+| `claims.form_i_claim` | `state` | `ApprovedForCompensation`| Sanctioned for Award | Claim title confirmed. Released to Module 4 Compensation Payroll valuation line. | None (Handed off to M4) |
+| `claims.form_i_claim` | `state` | `Disputed` | Title Dispute Declared | Rival claimants identified or genealogical defect uncovered. Escalated to Legal Cell. | `InquiryNoticeServed`, `Rejected` |
+| `claims.form_i_claim` | `state` | `Rejected` | Claim Rejected | Claim rejected due to fraudulent ownership documents or duplicate intake. | None (Terminal) |
+| `claims.form_i_claim` | `state` | `Withdrawn` | Voluntarily Withdrawn | Claimant withdrew claim prior to competent authority inquiry. | None (Terminal) |
+| `claims.form_i_claim` | `state` | `CANCELLED` | System Cancelled | Invalidated following proposal boundary de-notification. | None (Terminal) |
+| `claims.form_i_claim` | `match_status` | `PENDING` | Tally Match Pending | Claim submitted; automated cadastral tally comparison queued. | `MATCHED`, `PARTIAL_MATCH`, `UNMATCHED` |
+| `claims.form_i_claim` | `match_status` | `MATCHED` | Complete Cadastral Match | 100% of claimed plots match active `master.khatian_share` records with identical names. | `TitleScrutinyPending` |
+| `claims.form_i_claim` | `match_status` | `PARTIAL_MATCH` | Fractional Match | Claimed area differs from RoR share by $>0.0001$ acres or minor spelling variance. | `TitleScrutinyPending` (flags scrutiny) |
+| `claims.form_i_claim` | `match_status` | `UNMATCHED` | Zero Cadastral Match | Claimed plot/khatian does not exist in the village land schedule docket. | `DISPUTED`, `Rejected` |
+| `claims.form_i_claim` | `match_status` | `DISPUTED` | Competing Claim Match | Another citizen has already staked claim to this identical plot and khatian share. | `Disputed` |
+| `claims.form_i_claim` | `intake_mode` | `PORTAL` | Public Portal Intake | Self-service electronic submission by citizen via mobile OTP authentication. | None (Audit Trait) |
+| `claims.form_i_claim` | `intake_mode` | `ASSISTED` | Facilitation Center Intake | Assisted submission executed at colliery Land Cell facilitation counter. | None (Audit Trait) |
+| `claims.form_i_claim` | `ownership_source` | `RECORDED_OWNER` | Direct Recorded Raiyat | Claimant is named directly in the State Record of Rights (RoR) khatian. | None (Static) |
+| `claims.form_i_claim` | `ownership_source` | `INHERITED` | Legal Heir / Succession | Claimant claims via registered inheritance; requires legal heir succession certificate. | None (Static) |
+| `claims.form_i_claim` | `ownership_source` | `POST_NOTIFICATION_TRANSFEREE`| Transferee via Deed | Claimant purchased land prior to cut-off date but mutation pending; requires deed proof. | None (Static) |
+| `claims.form_i_claim` | `payee_type` | `INDIVIDUAL` | Living Raiyat Payee | Compensation disbursed directly to sole living claimant bank account. | None (Static) |
+| `claims.form_i_claim` | `payee_type` | `LEGAL_HEIR` | Successor Payee | Compensation shared among certified legal heirs per survivorship proportions. | None (Static) |
+| `claims.form_i_claim` | `payee_type` | `TRIBUNAL` | Judicial Deposit Payee | Transferred to District Land Acquisition Tribunal escrow due to intractable dispute. | None (Static) |
+| `claims.form_i_claim` | `payee_type` | `GOVERNMENT` | State Treasury Payee | Revenue remittance to District Collector or State Revenue department. | None (Static) |
+| `claims.form_i_claim` | `claim_source` | `CITIZEN` | Citizen Submitted | Claim originated from public citizen portal. | None (Static) |
+| `claims.form_i_claim` | `claim_source` | `SYSTEM` | Enterprise Migrated | Migrated from pre-existing legacy physical claim registers. | None (Static) |
+| `claims.form_i_claim` | `ecl_approval_status` | `PENDING` | Scrutiny Pending | Initial intake status awaiting colliery surveyor and revenue officer sign-off. | `APPROVED`, `DISPUTED` |
+| `claims.form_i_claim` | `ecl_approval_status` | `APPROVED` | Formally Approved | Approved by competent authority. Claim plots locked into compensation schedule. | None (Terminal) |
+| `claims.form_i_claim` | `ecl_approval_status` | `DISPUTED` | Legally Flagged | Scrutiny flagged competing possession claims or defective mutation. | `PENDING` |
+| `claims.form_i_claim_plot` | `title_approval_status`| `CLEAR` | Title Clear | Parcel title vetted against 30-year non-encumbrance search report. | `APPROVED` |
+| `claims.form_i_claim_plot` | `title_approval_status`| `APPROVED` | Parcel Approved | Specific parcel approved for inclusion in compensation award calculation. | None (Terminal) |
+| `claims.form_i_claim_plot` | `title_approval_status`| `REJECTED` | Parcel Rejected | Specific parcel rejected due to overlap or prior acquisition by ECL. | None (Terminal) |
+| `claims.form_i_claim_plot` | `title_approval_status`| `DISPUTED` | Parcel Contested | Boundary or title disputed; segregated from undisputed parcels. | `CLEAR`, `REJECTED` |
+| `claims.grievance` | `capa_status` | `OPEN` | Grievance Registered | Grievance docket registered by citizen (title dispute, name mismatch, valuation objection). | `IN_REVIEW` |
+| `claims.grievance` | `capa_status` | `IN_REVIEW` | Under Investigation | Assigned to Colliery Land Officer; field verification or hearings underway. | `RESOLVED` |
+| `claims.grievance` | `capa_status` | `RESOLVED` | Corrective Action Closed | Formal inquiry report uploaded and grievance closed with written resolution order. | None (Terminal) |
+| `claims.grievance` | `resolution_type` | `DISMISSED` | Dismissed with Cause | Grievance rejected as frivolous, unfounded, or lacking documentary evidence. | None (Terminal) |
+| `claims.grievance` | `resolution_type` | `DISPUTED` | Escalated to Tribunal | Dispute could not be resolved administratively; referred to District Land Tribunal. | None (Terminal) |
+| `claims.grievance` | `resolution_type` | `SETTLED` | Amicably Settled | Discrepancy rectified (e.g. corrected khatian share acres or updated bank details). | None (Terminal) |
+| `claims.notification_publication` | `publication_type` | `FORM_III` | Form-III Public Notice | Statutory public notice inviting claims within 30 days of vesting publication. | None (Static) |
+| `claims.notification_publication` | `publication_type` | `AWARD` | Award Notice | Notification of compensation award determination under Section 11 CBA or Section 23 RFCTLARR. | None (Static) |
+| `claims.notification_publication` | `publication_type` | `EMPLOYMENT_NOTICE`| 21-Day Employment Freeze | Public website publication of eligible nominee list triggering 21-day freeze window. | None (Static) |
+| `claims.notification_publication` | `publication_type` | `CLAIM_INTAKE` | Intake Commencement Notice | Public portal notice announcing opening of online Form-I claim intake. | None (Static) |
+
+---
+
+#### 3.8.4 Schema: `payroll` (Land Compensation Payroll & Valuation Lines)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `payroll.compensation_payroll` | `state` / `status` | `Drafting` | Payroll Intake Drafting | Compensation lines being compiled by Area Land Officer from vetted claims. | `UnitSubmitted`, `Rejected` |
+| `payroll.compensation_payroll` | `state` / `status` | `UnitSubmitted` | Colliery Unit Endorsed | Colliery Manager signs compensation roll certifying field scrutiny complete. | `AreaVetting`, `Drafting` |
+| `payroll.compensation_payroll` | `state` / `status` | `AreaVetting` | Area Finance Vetting | Area Finance Manager verifies circle rates, Solatium percentage, and calculation formulas. | `HqVetting`, `UnitSubmitted`, `Rejected` |
+| `payroll.compensation_payroll` | `state` / `status` | `HqVetting` | HQ L&RE Vetting | Operating HQ Officers scrutinize docket against capital budget baseline. | `DirectorConsent`, `AreaVetting` |
+| `payroll.compensation_payroll` | `state` / `status` | `DirectorConsent` | Director Consent Milestone | Recorded as offline milestone via manual docket per DEC-56. Unlocks CMD sanction. | `CmdSanction` |
+| `payroll.compensation_payroll` | `state` / `status` | `CmdSanction` | CMD Sanction Milestone | High-level administrative financial sanction recorded via scanned PDF milestone. | `AwardPublished` / `AwardApproved` |
+| `payroll.compensation_payroll` | `state` / `status` | `AwardPublished` | Permanent Award Sealed | Permanent award number minted; triggers Form-VII docket seal (DEC-9 / BR-21). | None (Terminal) |
+| `payroll.compensation_payroll` | `state` / `status` | `Rejected` | Payroll Docket Rejected | Rejected by Finance or HQ scrutiny committee due to valuation irregularities. | None (Terminal) |
+| `payroll.compensation_payroll` | `acq_mode_id` | `1` / `CBA` | CBA Compensation Machine | Central CBA Act compensation roll ($100\%$ solatium, $12\%$ interest, no multiplier). | None (Static Config) |
+| `payroll.compensation_payroll` | `acq_mode_id` | `6` / `DIRECT_PURCHASE` | Direct Purchase Machine | Governed by `COMPENSATION_PAYROLL_DP` workflow flow machine. | None (Static Config) |
+| `payroll.compensation_payroll` | `acq_mode_id` | `2` / `RFCTLARR` | RFCTLARR Compensation Roll | Full RFCTLARR First Schedule award with rural/urban multiplication factors. | None (Static Config) |
+| `payroll.compensation_payroll` (`COMPENSATION_PAYROLL_DP`) | `state` | `Drafting` | Direct Purchase Valuation | Drafting negotiated land valuation dockets under CIL Uniform Direct Purchase Policy. | `ApcVetting` |
+| `payroll.compensation_payroll` (`COMPENSATION_PAYROLL_DP`) | `state` | `ApcVetting` | APC Negotiation Vetting | Area Purchase Committee (APC) examines rate negotiation minutes with landholders. | `SanctionApproved`, `Drafting` |
+| `payroll.compensation_payroll` (`COMPENSATION_PAYROLL_DP`) | `state` | `SanctionApproved` | Purchase Sanctioned | Approved by Area General Manager; purchase consideration funds allocated. | `PaymentReady` |
+| `payroll.compensation_payroll` (`COMPENSATION_PAYROLL_DP`) | `state` | `PaymentReady` | Payout Docket Ready | Ready for disbursement upon deed registration at Sub-Registrar Office. | None (Handed off to M8) |
+| `payroll.compensation_payroll_line` | `payee_type` | `INDIVIDUAL` | Direct Citizen Payee | Living landowner receiving compensation into verified personal bank account. | None (Static) |
+| `payroll.compensation_payroll_line` | `payee_type` | `LEGAL_HEIR` | Successor Payee | Legal heir of deceased recorded raiyat supported by succession pedigree. | None (Static) |
+| `payroll.compensation_payroll_line` | `payee_type` | `TRIBUNAL` | Judicial Escrow Payee | Compensation deposited into District Land Acquisition Tribunal escrow account. | None (Static) |
+| `payroll.compensation_payroll_line` | `payee_type` | `GOVERNMENT` | Government Payee | Remittance to State/Central department for transfer of public land. | None (Static) |
+| `payroll.compensation_payroll_line` | `payment_status` | `PENDING` | Award Sealed, Payout Pending | Line finalized in compensation award; payment order docket drafting in M8. | `DISBURSED`, `HELD` |
+| `payroll.compensation_payroll_line` | `payment_status` | `DISBURSED` | Fully Disbursed & Reconciled | Bank RTGS settlement confirmed; permanent Form-D hash-chained row minted (BR-6). | None (Terminal) |
+| `payroll.compensation_payroll_line` | `payment_status` | `FAILED` | Bank Gateway Failure | Bank RTGS rejected due to invalid IFSC code, closed account, or name mismatch. | `PENDING` (re-try) |
+| `payroll.compensation_payroll_line` | `payment_status` | `HELD` | Statutorily Held | Disbursal suspended due to court injunction or post-award dispute notice. | `PENDING`, `REVERSED` |
+| `payroll.compensation_payroll_line` | `payment_status` | `REVERSED` | Award Reversal Executed | Payout cancelled; ledger reversal appended per BR-6 / DEC-17 protocol. | None (Terminal) |
+| `payroll.v_compensation_payroll_eligible_shares` | `eligibility_status` | `ELIGIBLE` | Eligible for Inclusion | Share vetted, confirmed, with zero active nominee pool pledges. Ready for payroll. | None (Projection) |
+| `payroll.v_compensation_payroll_eligible_shares` | `eligibility_status` | `INELIGIBLE_ALREADY_AWARDED` | Already Awarded | Share already linked to an existing active or sealed compensation payroll docket. | None (Projection) |
+| `payroll.v_compensation_payroll_eligible_shares` | `eligibility_status` | `INELIGIBLE_DISPUTED`| Disputed Title | Share carries unresolved grievance or competing claim in Module 3. | None (Projection) |
+
+---
+
+#### 3.8.5 Schema: `possession` (Physical Land Possession & Handover Tracking)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `possession.record` | `poss_status` | `PENDING` | Possession Not Initiated | Legal vesting notified; ground demarcation and physical handover not yet scheduled. | `IN_PROGRESS`, `TAKEN` |
+| `possession.record` | `poss_status` | `IN_PROGRESS` | Demarcation Underway | Surveyor team deployed on site; boundary pillars being constructed. | `TAKEN`, `PENDING` |
+| `possession.record` | `poss_status` | `TAKEN` | Physical Handover Complete | Form-IV Handover Certificate executed. Satisfies Module 10 employment Gate 8. | None (Terminal) |
+| `possession.record` | `poss_status` | `N/A` | Not Applicable | Sub-surface coal rights only; surface rights remain undisturbed. | None (Terminal) |
+| `possession.record` | `status` | `AWAITING_DISPATCH` | Awaiting Field Dispatch | Demarcation docket scheduled; awaiting surveyor assignment. | `DISPATCHED` |
+| `possession.record` | `status` | `DISPATCHED` | Surveyor Dispatched | Surveyor dispatched with mobile application and pre-cached village boundary polygons. | `CAPTURED`, `REJECTED` |
+| `possession.record` | `status` | `CAPTURED` | Coordinates & Photos Captured | DGPS boundary coordinates, geofence, and site photos captured on mobile device. | `GEOTAG_VERIFIED`, `INCOMPLETE` |
+| `possession.record` | `status` | `GEOTAG_VERIFIED` | Geofence Verified | Parcel geometry verified against village sheet within $\pm 20\text{m}$ geofence buffer. | `SIGNED_LOCKED`, `REJECTED` |
+| `possession.record` | `status` | `SIGNED_LOCKED` | Form-IV Signed & Sealed | Collector/Project Officer signatures sealed; boundary locked against alterations. | None (Terminal) |
+| `possession.record` | `status` | `INCOMPLETE` | Survey Incomplete | Field inspection failed due to missing boundary pillars or terrain obstruction. | `DISPATCHED` |
+| `possession.record` | `status` | `REJECTED` | Boundary Rejected | Boundary rejected due to severe encroachment or spatial overlap with adjacent patta land. | `DISPATCHED` |
+| `possession.record` | `status` | `SUPERSEDED` | Superseded by Re-Survey | Replaced by updated demarcation record following realignment or boundary correction. | None (Terminal) |
+| `possession.record` (Spine Flow) | `state` | `PendingSurvey` | Baseline Demarcation Pending | Initial state in physical possession workflow machine. | `SurveyScheduled` |
+| `possession.record` (Spine Flow) | `state` | `SurveyScheduled` | Joint Survey Scheduled | Demarcation date gazetted with District Collector and village pradhan. | `PillarsErected` |
+| `possession.record` (Spine Flow) | `state` | `PillarsErected` | Boundary Pillars Erected | Concrete boundary pillars erected along perimeter coordinates. | `GeodesicValidated` |
+| `possession.record` (Spine Flow) | `state` | `GeodesicValidated` | Geodesic Polygon Validated | DGPS coordinates validated by colliery chief surveyor. | `JointInspectionPending` |
+| `possession.record` (Spine Flow) | `state` | `JointInspectionPending` | Joint Inspection Underway | Joint on-spot walk conducted with State revenue officials. | `SignedCollector` |
+| `possession.record` (Spine Flow) | `state` | `SignedCollector` | District Collector Signed | Executive Magistrate / Land Acquisition Officer executes Form-IV certificate. | `SignedProjectOfficer` |
+| `possession.record` (Spine Flow) | `state` | `SignedProjectOfficer`| Colliery Agent Signed | ECL Project Officer executes receipt acknowledging physical occupancy. | `SignedLocked` |
+| `possession.record` (Spine Flow) | `state` | `SignedLocked` | Form-IV Sealed & Vested | Final certificate sealed and archived in document engine. | None (Terminal) |
+| `possession.record` (Spine Flow) | `state` | `Superseded` | Re-Demarcation Superseded | Point-in-time possession record superseded by fresh demarcation. | None (Terminal) |
+| `possession.mobile_device` | `status` | `ACTIVE` | Authorized Mobile Device | Registered Android/iOS device authorized for offline DGPS survey and sync. | `SUSPENDED`, `REVOKED` |
+| `possession.mobile_device` | `status` | `SUSPENDED` | Device Suspended | Temporarily disabled pending security audit or lost device report. | `ACTIVE`, `REVOKED` |
+| `possession.mobile_device` | `status` | `REVOKED` | Authorization Revoked | Permanently revoked; device cryptographic sync keys invalidated. | None (Terminal) |
+| `possession.sync_outbox` | `server_status` | `PENDING` | Awaiting Server Sync | Survey packet captured offline on mobile device; queued for server ingestion. | `APPLIED`, `REJECTED` |
+| `possession.sync_outbox` | `server_status` | `APPLIED` | Ingested & Verified | Polygon geometry ingested into PostgreSQL PostGIS and verified against geofence. | None (Terminal) |
+| `possession.sync_outbox` | `server_status` | `REJECTED` | Sync Rejected | Ingestion rejected due to corrupted checksum, timestamp skew, or geofence violation. | `PENDING` (re-try) |
+| `possession.sync_outbox` | `payload_type` | `SURVEY_COORDINATES` / `GEOFENCE_BOUNDARY` / `FIELD_PHOTOGRAPHS` / `LANDOWNER_SIGNATURE` | Sync Packet Payloads | Types of mobile offline survey payloads ingested via synchronization outbox. | None (Static) |
+
+---
+
+#### 3.8.6 Schema: `paf` (Project Affected Family Baseline Socio-Economic Census)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `paf.paf_family` | `census_state` | `PAF_INTAKE` | Family Baseline Intake | Enumerator registers family head bio-data, genealogical tree, and domicile proof. | `PAF_FIELDSURVEY` |
+| `paf.paf_family` | `census_state` | `PAF_FIELDSURVEY` | Field Socioeconomic Survey | On-spot enumeration of family assets, vulnerable members, livelihoods, and livestock. | `PAF_VERIFICATION`, `PAF_INTAKE` |
+| `paf.paf_family` | `census_state` | `PAF_VERIFICATION` | Scrutiny & Public Scrutiny | Draft list published at Panchayat Bhawan for 15-day public objection window. | `PAF_LOCKED`, `PAF_FIELDSURVEY` |
+| `paf.paf_family` | `census_state` | `PAF_LOCKED` | Census Sealed & Frozen | Cut-off date sealed (M72). Census locked against fresh additions; unlocks PAF Cards. | None (Terminal) |
+| `paf.paf_family` | `census_state` | `FROZEN` | Frozen for Gazette Notice | Census held frozen during statutory notification period. | `PAF_LOCKED` |
+| `paf.paf_family` | `category` | `LANDOWNER` | Titleholder Family | Family owning acquired raiyati land; eligible for both land and structural R&R. | None (Static) |
+| `paf.paf_family` | `category` | `AGRILABOUR` | Agricultural Labourer | Landless family whose primary source of livelihood was working on acquired land. | None (Static) |
+| `paf.paf_family` | `category` | `TENANT` | Sharecropper / Bargadar | Tenancy family farming acquired land under crop-sharing tenancy rights. | None (Static) |
+| `paf.paf_family` | `category` | `ARTISAN` | Village Artisan | Blacksmith, potter, or carpenter residing in acquired village whose market is displaced. | None (Static) |
+| `paf.paf_family` | `category` | `TRIBAL_VULNERABLE` | Particularly Vulnerable Tribal | Scheduled Tribe family eligible for enhanced affirmative resettlement allowances. | None (Static) |
+| `paf.paf_family_member` | `gender` | `M` / `F` / `O` | Gender Categories | Demographic classifications (Male, Female, Other). | None (Static) |
+| `paf.paf_family_member` | `vulnerability_category`| `SC` / `ST` / `BPL` / `DISABLED` / `FEMALE_HEADED` / `AGED` / `LANDLESS_LABOUR` | Vulnerability Classes | Triggers statutory supplementary subsistence allowances in Module 7 R&R payroll. | None (Static) |
+| `paf.paf_card` | `card_type` | `ORIGINAL` | Primary Issue PAF Card | First official digital identity card issued to family head upon census locking. | `REPLACEMENT`, `DUPLICATE` |
+| `paf.paf_card` | `card_type` | `DUPLICATE` | Duplicate PAF Card | Re-issued due to loss or damage of original card with identical PAF ID serial. | None (Active Card) |
+| `paf.paf_card` | `card_type` | `REPLACEMENT` | Replacement Card | Re-issued following authorized family head substitution (e.g. death of head). | None (Active Card) |
+| `paf.paf_card` | `card_status` | `ACTIVE` | Active Digital Card | Valid identification card unlocking R&R colony plot allotment and subsistence payout. | `EXPIRED`, `REVOKED`, `REPLACED` |
+| `paf.paf_card` | `card_status` | `EXPIRED` | Card Expired | Issued card validity period expired (e.g. post-resettlement period concluded). | None (Historical) |
+| `paf.paf_card` | `card_status` | `REVOKED` | Revoked for Fraud | Revoked by competent authority following discovery of counterfeit census claim. | None (Terminal) |
+| `paf.paf_card` | `card_status` | `REPLACED` | Replaced by Successor | Invalidated and archived following issuance of replacement card. | None (Terminal) |
+| `paf.paf_asset` | `asset_type` | `WELL` / `DWELLING_KUTCHA` / `DWELLING_PUCCA` / `BOUNDARY_WALL` / `TIMBER_TREE` / `FRUIT_TREE` / `POND` / `COMMERCIAL_SHOP` | Asset Classifications | Physical structures or biological assets cataloged during socio-economic survey. | None (Static) |
+| `paf.paf_asset` | `asset_state` | `ACTIVE` | Active Surveyed Asset | Valid asset cataloged on site; scheduled for structural valuation in Module 7. | `SUPERSEDED`, `DEMOLISHED` |
+| `paf.paf_asset` | `asset_state` | `SUPERSEDED` | Superseded Asset | Replaced following joint verification re-measurement. | None (Terminal) |
+| `paf.paf_asset` | `asset_state` | `DEMOLISHED` | Demolished Post-Possession | Structure dismantled after physical possession and shifting grant disbursal. | None (Terminal) |
+| `paf.paf_asset` | `freeze_status` | `PENDING` | Awaiting Cut-Off Verification | Surveyed asset awaiting cross-verification against baseline satellite imagery. | `VERIFIED`, `FLAGGED` |
+| `paf.paf_asset` | `freeze_status` | `VERIFIED` | Verified Pre-Cut-Off Asset | Asset confirmed pre-existing before statutory cut-off date (BR-16). Eligible for award. | None (Eligible) |
+| `paf.paf_asset` | `freeze_status` | `FLAGGED` | Post-Cut-Off Construction | Structure built after gazette notification to game compensation. Barred from award. | None (Barred) |
+| `paf.import_quarantine` | `status` | `QUARANTINED` | Import Quarantine Hold | Bulk CSV census record held due to schema mismatch, PAN collision, or duplicate name. | `RESOLVED`, `DISCARDED` |
+| `paf.import_quarantine` | `status` | `RESOLVED` | Discrepancy Resolved | Corrected and merged into live `paf.paf_family` baseline catalog. | None (Terminal) |
+| `paf.import_quarantine` | `status` | `DISCARDED` | Rejected & Discarded | Rejected permanently as invalid or duplicate import row. | None (Terminal) |
+
+---
+
+#### 3.8.7 Schema: `rnr` (Rehabilitation & Resettlement Payroll & Colony Plots)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `rnr.payroll` | `state` | `Drafting` | R&R Payroll Drafting | R&R compensation and shifting allowance lines compiled for displaced families. | `UnitSubmitted`, `Rejected` |
+| `rnr.payroll` | `state` | `UnitSubmitted` | Unit Scrutinized | Colliery Manager signs R&R roll certifying physical displacement census complete. | `AreaVetting`, `Drafting` |
+| `rnr.payroll` | `state` | `AreaVetting` | Area Scrutiny | Area R&R Committee scrutinizes structural asset evaluations and shifting grants. | `HqVetting`, `UnitSubmitted`, `Rejected` |
+| `rnr.payroll` | `state` | `HqVetting` | Corporate HQ Vetting | Operating HQ Officers scrutinize R&R award budget against CIL R&R Policy limits. | `DirectorConsent`, `AreaVetting` |
+| `rnr.payroll` | `state` | `DirectorConsent` | Director Consent Milestone | High-level director review recorded via manual docket milestone per DEC-56. | `CmdSanction` |
+| `rnr.payroll` | `state` | `CmdSanction` | CMD Sanction Milestone | Administrative financial sanction for R&R award recorded via offline milestone. | `RnRAwardApproved` |
+| `rnr.payroll` | `state` | `RnRAwardApproved` | R&R Award Sealed | Permanent R&R award number minted; triggers docket seal against modifications. | `Published`, `Disbursed` |
+| `rnr.payroll` | `state` | `Published` | R&R Award Published | Displaced family award list gazetted on notice board and citizen portal. | `Disbursed` |
+| `rnr.payroll` | `state` | `Disbursed` | Fully Disbursed | All monetary grants and shifting allowances settled through payment orders in M8. | None (Terminal) |
+| `rnr.payroll` | `state` | `Rejected` | R&R Payroll Rejected | Docket rejected by Area or HQ scrutiny committee due to valuation defects. | None (Terminal) |
+| `rnr.payroll_line` | `line_kind` | `ASSET` | Structural Asset Compensation | Physical structure/house compensation evaluated against State PWD schedule. | None (Static) |
+| `rnr.payroll_line` | `line_kind` | `SHIFTING` | Shifting & Transportation | Statutory one-time grant to cover transportation costs of displaced family goods. | None (Static) |
+| `rnr.payroll_line` | `line_kind` | `VULNERABLE` | Vulnerability Grant | Additional affirmative subsistence grant for SC, ST, BPL, or female-headed households. | None (Static) |
+| `rnr.payroll_line` | `line_kind` | `ANNUITY_CONVERSION` | Subsistence Annuity | Monthly or annual subsistence grant converted from resettlement package. | None (Static) |
+| `rnr.payroll_line` | `line_kind` | `GRANT` | Special Resettlement Grant | Discretionary colliery rehabilitation assistance granted under CIL policy. | None (Static) |
+| `rnr.payroll_line` | `payee_type` | `INDIVIDUAL` | Citizen Family Head Payee | Paid directly to bank account of certified Project Affected Family (PAF) head. | None (Static) |
+| `rnr.payroll_line` | `payee_type` | `GOVERNMENT` | Agency Remittance Payee | Paid to State Housing Board or PWD constructing the resettlement colony. | None (Static) |
+| `rnr.colony` | `status` | `ACTIVE` | Active Resettlement Site | Colony developed with roads, drainage, water, electricity, and available plots. | `COMPLETED`, `CLOSED` |
+| `rnr.colony` | `status` | `PLANNED` | Colony Under Construction | Infrastructure development underway; plot demarcations not yet complete. | `ACTIVE` |
+| `rnr.colony` | `status` | `COMPLETED` | Construction Completed | All planned infrastructure and civic amenities handed over to local panchayat. | `ACTIVE`, `CLOSED` |
+| `rnr.colony` | `status` | `CLOSED` | Formally Closed | All plots allotted and mutated; colony municipal administration transferred. | None (Terminal) |
+| `rnr.colony_plot` | `status` | `VACANT` / `AVAILABLE`| Available for Allotment | Demarcated colony plot open for computerized lottery allotment to eligible PAF. | `RESERVED`, `ALLOTTED` |
+| `rnr.colony_plot` | `status` | `RESERVED` | Reserved Plot | Held for special statutory categories (e.g. community hall, school, dispensary). | `AVAILABLE`, `ALLOTTED` |
+| `rnr.colony_plot` | `status` | `ALLOTTED` | Allotted to PAF Family | Assigned to a certified PAF family head via formal allotment letter. | None (Assigned) |
+| `rnr.colony_plot` | `possession_status`| `PENDING` | Awaiting Physical Handover | Allotment letter issued; ground possession certificate not yet executed. | `POSSESSION_GIVEN` |
+| `rnr.colony_plot` | `possession_status`| `POSSESSION_GIVEN` | Ground Possession Handed Over | Physical plot handover completed on site; possession certificate signed. | `CONSTRUCTED` |
+| `rnr.colony_plot` | `possession_status`| `CONSTRUCTED` | House Constructed | Allottee family completed residential dwelling construction on the plot. | None (Terminal) |
+| `rnr.plot_allotment` | `status` | `PROVISIONAL` | Provisional Lottery Winner | Selected during transparent public lottery; pending document verification. | `ALLOTTED`, `CANCELLED` |
+| `rnr.plot_allotment` | `status` | `ALLOTTED` | Formally Allotted | Formal allotment order executed and stamped by Area General Manager. | `CONFIRMED`, `CANCELLED` |
+| `rnr.plot_allotment` | `status` | `CONFIRMED` | Possession & Title Vested | 99-year perpetual lease deed registered in favor of PAF allottee. | None (Terminal) |
+| `rnr.plot_allotment` | `status` | `CANCELLED` | Allotment Cancelled | Cancelled due to allottee electing cash-in-lieu of resettlement plot. | None (Terminal) |
+| `rnr.plot_allotment` | `possession_status`| `PENDING` / `POSSESSION_GIVEN` | Allotment Handover State | Tracks physical handover of specific colony allotment. | None (Static) |
+
+---
+
+#### 3.8.8 Schema: `disbursement` (Financial Orders, Permanent Form-D Ledger & Quotas)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `disbursement.order` | `status` | `DRAFT` | Payment Order Intake | Payout docket drafted from approved compensation or R&R payroll lines. | `CONVERGENCE_VERIFIED` |
+| `disbursement.order` | `status` | `CONVERGENCE_VERIFIED` | Banking Convergence Passed | Account numbers, IFSC codes, PAN hashes, and PFMS gateway credentials verified. | `FINANCE_APPROVED`, `DRAFT` |
+| `disbursement.order` | `status` | `FINANCE_APPROVED` | Area Finance Sanctioned | Area Finance Manager authorizes corporate banking electronic fund transfer. | `EXECUTED`, `CONVERGENCE_VERIFIED` |
+| `disbursement.order` | `status` | `EXECUTED` | Electronic Fund Transfer Sent | Dispatched to corporate bank via SFTP/RTGS API. Permanent Form-D entry created. | `RECONCILED`, `FAILED_EXECUTION` |
+| `disbursement.order` | `status` | `RECONCILED` | Bank Settlement Reconciled | Bank account debit confirmed via MT940 statement. Form-D ledger row hash sealed. | None (Terminal) |
+| `disbursement.order` | `status` | `FAILED_EXECUTION` | Payment Gateway Rejected | Bank rejected transaction due to closed account or name mismatch. Unlocks re-queue. | `DRAFT` (after account edit) |
+| `disbursement.order` | `status` | `TRIBUNAL` | Judicial Escrow Transfer | Remitted to District Land Acquisition Tribunal escrow pursuant to Section 14 CBA. | None (Terminal) |
+| `disbursement.order` | `order_type` | `LAND` | Land Compensation Payout | Disbursal originating from Module 4 Land Compensation Payroll. | None (Static) |
+| `disbursement.order` | `order_type` | `RNR` | R&R Allowance Payout | Disbursal originating from Module 7 Rehabilitation & Resettlement Payroll. | None (Static) |
+| `disbursement.order` | `order_type` | `COMBINED` | Combined Settlement Order | Unified payment order settling both land award and structural R&R grants. | None (Static) |
+| `disbursement.order` | `order_type` | `TRIBUNAL` | Judicial Deposit Order | Escrow remittance to District Land Tribunal for contested title shares. | None (Static) |
+| `disbursement.order` | `order_type` | `ANNUITY` | Subsistence Annuity Order | Recurring monthly/annual subsistence grant payment order. | None (Static) |
+| `disbursement.order` | `payee_type` | `INDIVIDUAL` / `LEGAL_HEIR` / `TRIBUNAL` / `GOVERNMENT` | Payee Entities | Canonical payout recipients matching compensation award determination. | None (Static) |
+| `disbursement.order` | `rtgs_status` | `PENDING` / `PROCESSING` / `SETTLED` / `RETURNED` | Banking Gateway Status | Real-time banking transaction transmission state. | None (Dynamic) |
+| `disbursement.order_line` | `status` | `PENDING` | Line Payout In Transit | Specific payee payment line dispatched in batch electronic fund transfer. | `SUCCESS`, `FAILURE` |
+| `disbursement.order_line` | `status` | `SUCCESS` | Line Settlement Confirmed | Payee credit confirmed by bank statement. Reconciled in Form-D register. | None (Terminal) |
+| `disbursement.order_line` | `status` | `FAILURE` | Line Credit Rejected | Payee bank rejected credit. Generates audit alert and isolates line for correction. | `PENDING` (re-try) |
+| `disbursement.order_line` | `source_module` | `payroll.compensation` | Origin: M4 Land Payroll | Line originated from Land Compensation Payroll docket. | None (Static Config) |
+| `disbursement.order_line` | `source_module` | `rnr.payroll` | Origin: M7 R&R Payroll | Line originated from Rehabilitation & Resettlement Payroll docket. | None (Static Config) |
+| `disbursement.entitlement_ledger` | `delta_type` | `AREA_CONSUMED` | Acreage Entitlement Quota Burn | Subtracts land acreage from landholder entitlement following employment award. | None (Append-Only Ledger) |
+| `disbursement.entitlement_ledger` | `delta_type` | `JOB_CONSUMED` | Employment Job Quota Burn | Decrements project sanctioned employment quota by 1 upon nominee appointment. | None (Append-Only Ledger) |
+| `disbursement.entitlement_ledger` | `delta_type` | `AREA_EXHAUSTED_MONETARY` | Monetary Payout Entitlement Burn| Permanently burns statutory right to employment following 100% monetary payout (BR-2). | None (Append-Only Ledger) |
+| `disbursement.entitlement_ledger` | `delta_type` | `QUOTA_REVISED` | Corporate Quota Revision | Adjustment of project total sanctioned employment quota approved by Board. | None (Append-Only Ledger) |
+| `disbursement.entitlement_ledger` | `delta_type` | `REVERSAL_JOB` | Reversal of Job Consumption | Restores 1 job serial quota to project following formal statutory cancellation. | None (Append-Only Ledger) |
+| `disbursement.entitlement_ledger` | `delta_type` | `REVERSAL_AREA` | Reversal of Area Consumption | Restores landholder acreage balance following voided nomination docket. | None (Append-Only Ledger) |
+| `disbursement.form_d_ledger` | `state` | `executed` | Permanent Hash-Chained Entry | Immutable payment transaction sealed in cryptographic ledger (BR-6). | `reversed` (via compensating entry) |
+| `disbursement.form_d_ledger` | `state` | `reversed` | Ledger Reversal Recorded | Compensating transaction appended; original hash chain remains intact (BR-6). | None (Terminal) |
+| `disbursement.form_d_ledger` | `reconciliation_status`| `MATCHED` | Bank Statement Reconciled | Bank MT940 statement matches internal debit reference down to the paisa. | None (Terminal) |
+| `disbursement.form_d_ledger` | `reconciliation_status`| `DISCREPANCY` | Bank Statement Mismatch | Variance discovered between internal payment order amount and bank statement debit. | `MATCHED` |
+| `disbursement.workflow_freeze` | `status` | `ACTIVE` | Active Statutory Freeze | Workflow progression blocked across linked module until freeze expiry or order lift. | `EXPIRED`, `LIFTED` |
+| `disbursement.workflow_freeze` | `status` | `EXPIRED` | Freeze Window Expired | Statutory window elapsed (e.g. 21 days passed post-publication with zero objections). | None (Workflow Unblocked) |
+| `disbursement.workflow_freeze` | `status` | `LIFTED` | Injunction Lifted | Injunction formally lifted by Court order; workflow resumed. | None (Workflow Unblocked) |
+| `disbursement.workflow_freeze` | `freeze_type` | `STATUTORY_WINDOW_21D` | 21-Day Publication Freeze | Mandatory 21-day public notice freeze before nominee appointment execution. | `EXPIRED` |
+| `disbursement.workflow_freeze` | `freeze_type` | `TRIBUNAL_INJUNCTION` | Court Injunction Freeze | Stay order issued by High Court or District Land Acquisition Tribunal. | `LIFTED` |
+| `disbursement.workflow_freeze` | `freeze_type` | `GRIEVANCE_HOLD` | Formal Grievance Investigation | Administrative freeze triggered by registered citizen grievance in Module 3. | `LIFTED` |
+| `disbursement.workflow_freeze` | `freeze_type` | `AREA_OFFICE_LOCK` | Administrative Audit Lock | Lock imposed by Area General Manager pending internal audit investigation. | `LIFTED` |
+| `disbursement.annuity_schedule` / `annuity_installment` | `status` | `PENDING` / `DUE` / `PAID` / `FAILED` / `CANCELLED` | Recurring Annuity States | Tracks lifecycle of monthly subsistence annuity installments paid to displaced raiyats. | None (Dynamic) |
+
+---
+
+#### 3.8.9 Schema: `employment` (Nominee Pooling, Verification & Atomic Appointment)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `employment.nominee_pool` | `status` | `FORMING` | Nominee Pool Forming | Landowners pledging khatian shares. Cumulative acreage is $<2.0000$ acres. | `THRESHOLD_MET`, `CANCELLED` |
+| `employment.nominee_pool` | `status` | `THRESHOLD_MET` | Threshold Satisfied ($\ge 2.0000$) | Pooled acreage $\ge 2.0000$ acres. Unlocks "Apply for Employment" button. | `APPLICATION_SUBMITTED`, `CANCELLED` |
+| `employment.nominee_pool` | `status` | `APPLICATION_SUBMITTED`| Form-V Application Linked | Nominee submitted statutory Form-V application; pool locked against alterations. | `CONSUMED`, `FORMING` |
+| `employment.nominee_pool` | `status` | `CONSUMED` | Permanently Consumed | Nominee appointed via atomic procedure. Entitlements burned in ledger (BR-10). | None (Terminal) |
+| `employment.nominee_pool` | `status` | `CANCELLED` | Voluntarily Cancelled | Dissolved prior to application submission; share pledges released back to raiyats. | None (Terminal) |
+| `employment.nominee_pool` | `status` | `REVOKED` | Revoked by Land Cell | Pool revoked due to forged consent documents or fraudulent khatian shares. | None (Terminal) |
+| `employment.nominee_pool_contribution` | `status` | `ACTIVE` | Active Share Pledge | Share actively contributed to the pool; protected against double-pooling (BR-2). | `CONSUMED`, `REVOKED` |
+| `employment.nominee_pool_contribution` | `status` | `CONSUMED` | Permanently Consumed | Pledged share burned into permanent employment ledger; barred from monetary payout. | None (Terminal) |
+| `employment.nominee_pool_contribution` | `status` | `REVOKED` | Pledge Revoked | Landholder withdrew share prior to Form-V application submission. | None (Terminal) |
+| `employment.nominee_pool_contribution` | `nomination_source` | `PORTAL` | Citizen Portal Pledge | Contributed online by landholder using mobile OTP verification and digital signature. | None (Static) |
+| `employment.nominee_pool_contribution` | `nomination_source` | `ASSISTED` | Facilitation Counter Pledge | Contributed at Colliery facilitation counter with physical biometric verification. | None (Static) |
+| `employment.nominee_pool_contribution` | `nomination_source` | `INTERNAL` | Internal Registry Upload | Migrated from historical physical nominee pooling registers. | None (Static) |
+| `employment.application` | `state` | `POOLING` | Pooling in Progress | Candidate nominated; pool formation underway ($A_{\text{pooled}} < 2.0000$ acres). | `THRESHOLD_MET`, `REJECTED` |
+| `employment.application` | `state` | `THRESHOLD_MET` | Quota Threshold Met | $\ge 2.0000$ acres achieved with zero revoked contributions. Form-V intake unlocked. | `FORM_V_SUBMITTED`, `POOLING` |
+| `employment.application` | `state` | `FORM_V_SUBMITTED` | Form-V Application Filed | Candidate filed educational certificates, birth certificate, and Form-XXIII counselling. | `UNIT_VERIFICATION`, `REJECTED` |
+| `employment.application` | `state` | `UNIT_VERIFICATION` | Colliery Unit Scrutiny | Colliery Land Cell verifies candidate bio-data, landholder pedigree, and ECL witnesses. | `AREA_VERIFICATION`, `REJECTED` |
+| `employment.application` | `state` | `AREA_VERIFICATION` | Area Screening Committee | Area Committee scrutinizes age, educational eligibility, and land possession status. | `HQ_SCREENING`, `UNIT_VERIFICATION`, `REJECTED` |
+| `employment.application` | `state` | `HQ_SCREENING` | HQ Screening Committee | Operating HQ Personnel/L&RE Officers review candidate against sanctioned quota. | `WEBSITE_PUBLICATION`, `AREA_VERIFICATION` |
+| `employment.application` | `state` | `WEBSITE_PUBLICATION` | 21-Day Public Notice | Candidate list gazetted on ECL website. Triggers mandatory 21-day freeze window. | `APPOINTED`, `REJECTED` |
+| `employment.application` | `state` | `APPOINTED` | Appointment Executed | `employment.appoint_nominee()` executed. Serial code (`JOB/...`) minted and locked. | None (Terminal) |
+| `employment.application` | `state` | `REJECTED` | Application Rejected | Rejected for non-compliance (e.g. over-age, female counselling missing, or quota full). | None (Terminal) |
+| `employment.application` | `nominee_gender` | `M` / `F` / `T` | Nominee Gender | If female (`F`), Gate 5 enforces mandatory Form-XXIII family counselling sign-off. | None (Static) |
+| `employment.application` | `nominee_category` | `General` / `SC` / `ST` / `OBC-A` / `OBC-B` | Caste Quota Category | Evaluated against CIL affirmative employment regulations and roster tracking. | None (Static) |
+
+---
+
+#### 3.8.10 Schema: `public` (Workflow Spine, Document Engine, Enterprise Users & Milestones)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `public.process` | `flow_code` | `LAND_SCHEDULE_CBA` | CBA Acquisition Gazette Flow | 23-state Central statutory gazette staircase machine ($S.4 \to S.7 \to S.9 \to S.11$). | None (Flow Engine) |
+| `public.process` | `flow_code` | `LAND_SCHEDULE_DP` | Direct Purchase Flow | 19-state commercial direct negotiation and registered sale deed machine. | None (Flow Engine) |
+| `public.process` | `flow_code` | `LAND_SCHEDULE_RFCTLARR` | RFCTLARR State Acquisition | 18-state District Collector acquisition flow under RFCTLARR Act 2013. | None (Flow Engine) |
+| `public.process` | `flow_code` | `FORM_I_CLAIM` | Form-I Claim Scrutiny Flow | 8-state citizen intake, cadastral tally matching, and title scrutiny flow. | None (Flow Engine) |
+| `public.process` | `flow_code` | `COMPENSATION_PAYROLL` | Land Compensation Payroll | 8-state compensation roll, finance vetting, and award publication flow. | None (Flow Engine) |
+| `public.process` | `flow_code` | `COMPENSATION_PAYROLL_DP`| Direct Purchase Payroll | 5-state negotiated purchase valuation and Area Purchase Committee flow. | None (Flow Engine) |
+| `public.process` | `flow_code` | `POSSESSION` | Physical Land Possession | 9-state DGPS survey demarcation and Form-IV certificate handover flow. | None (Flow Engine) |
+| `public.process` | `flow_code` | `PAF_CENSUS` / `PAF_FAMILY` | PAF Socioeconomic Census | 4-state Project Affected Family survey and digital census locking flow. | None (Flow Engine) |
+| `public.process` | `flow_code` | `RNR_PAYROLL` | R&R Asset Payroll Flow | 8-state structural asset valuation and resettlement allowance flow. | None (Flow Engine) |
+| `public.process` | `flow_code` | `RNR_ALLOTMENT` | R&R Colony Plot Allotment | Resettlement colony plot lottery and 99-year perpetual lease allotment flow. | None (Flow Engine) |
+| `public.process` | `flow_code` | `DISBURSEMENT` | Financial Disbursement Flow | 6-state payment order banking convergence, RTGS execution, and reconciliation. | None (Flow Engine) |
+| `public.process` | `flow_code` | `EMPLOYMENT_APP` | Nominee Employment Flow | 9-state land pooling, multi-tier vetting, website publication, and appointment. | None (Flow Engine) |
+| `public.workflow_action` | `action` | `FORWARD` | Forward to Next Stage | Progresses entity state forward along compile-time typed workflow graph. | Valid next step |
+| `public.workflow_action` | `action` | `RETURN` | Return to Previous Stage | Returns docket for correction; invalidates intermediate document signatures (DEC-40). | Valid previous step |
+| `public.workflow_action` | `action` | `REJECT` | Terminate & Reject | Permanently rejects docket due to fatal statutory non-compliance. | None (Terminal) |
+| `public.workflow_action` | `action` | `CLAIM` | Claim Ownership / Task | Operator claims ownership of task lock under exclusive row locking. | None (Lock Acquired) |
+| `public.workflow_action` | `action` | `RELEASE` | Release Task Ownership | Operator releases task lock back to pooled role queue. | None (Lock Released) |
+| `public.workflow_action` | `action` | `FREEZE` | Impose Statutory Freeze | Imposes statutory freeze window on workflow entity (e.g. 21-day notice). | Valid unfreeze |
+| `public.workflow_action` | `action` | `UNFREEZE` | Lift Statutory Freeze | Lifts freeze window following statutory expiry or court injunction dismissal. | Forward progression |
+| `public.workflow_action` | `action` | `SEAL` | Seal Dossier Permanently | Seals document template instance or award docket against future mutations (DEC-9). | None (Terminal) |
+| `public.workflow_action` | `action` | `PUBLISH_NOTICE` | Publish Public Notice | Publishes public notice on official website or gazette notice board. | None (Public Notice) |
+| `public.workflow_action` | `action` | `APPOINT` | Execute Appointment | Executes atomic appointment procedure and locks project employment quota. | None (Terminal) |
+| `public.document_instance` | `status` | `DRAFT` | Draft Document Workspace | Initial interactive document instance drafted from active template. | `QUEUED`, `VOIDED` |
+| `public.document_instance` | `status` | `QUEUED` | Queued for Background Render | Ingestion queued for Chromium headless PDF or Docx templater background generation. | `GENERATING`, `DRAFT` |
+| `public.document_instance` | `status` | `GENERATING` | Actively Rendering | Document generator service compiling data bindings and barcode/QR injections. | `COMPLETED`, `FAILED` |
+| `public.document_instance` | `status` | `COMPLETED` | Generated & Signable | Output PDF/Docx rendered in object storage. Ready for multi-tier attestation. | `SEALED`, `VOIDED` |
+| `public.document_instance` | `status` | `FAILED` | Generation Failed | Template syntax error or missing variable binding during rendering. | `DRAFT` (re-try) |
+| `public.document_instance` | `status` | `VOIDED` | Revoked & Invalidated | Invalidated following workflow docket return; signatures revoked (M73). | None (Terminal) |
+| `public.document_instance` | `status` | `SEALED` | Permanently Sealed | Final statutory document sealed with cryptographic SHA-256 hash. Mutability barred. | None (Terminal) |
+| `public.document_instance` | `pdf_status` | `PENDING` / `GENERATING` / `COMPLETED` / `FAILED` | PDF Engine State | Real-time state of headless Chromium PDF generation worker. | None (Dynamic) |
+| `public.document_template` | `status` | `DRAFT` | Draft Template Design | Document template layout and mustache variables being drafted in workspace. | `PUBLISHED` |
+| `public.document_template` | `status` | `PUBLISHED` / `ACTIVE` | Active Statutory Template | Active in production; available for generating statutory forms and dockets. | `ARCHIVED`, `INACTIVE` |
+| `public.document_template` | `status` | `ARCHIVED` / `INACTIVE` | Deprecated Template | Replaced by updated statutory form revision; existing instances remain readable. | None (Historical) |
+| `public.document_template` | `category` | `ACQUISITION` / `CLAIMS` / `COMPENSATION` / `POSSESSION` / `RNR` / `EMPLOYMENT` / `PAF` / `DISBURSEMENT` | Template Categories | Canonical module associations for automated form resolution. | None (Static) |
+| `public.document_template_signature` | `signature_level` | `PREPARER` / `SURVEYOR` / `CHECKER` / `APPROVER` / `SANCTIONER` / `AREA_GM` / `DIRECTOR` / `CMD` | Attestation Levels | Hierarchy of required digital endorsements enforcing 4-eye / multi-signature compliance. | None (Static Config) |
+| `public.document_audit_log` | `action` | `CREATED` / `GENERATED` / `VIEWED` / `DOWNLOADED` / `SIGNED` / `VOIDED` / `REVIEWED` / `RESTORED` | Document Engine Audit | Comprehensive lifecycle audit trail capturing every interaction with statutory forms. | None (Immutable Log) |
+| `public.file_record` | `is_active` | `true` / `false` | Storage Active Flag | Soft-delete flag preserving historical document attachment records. | None (Storage Trait) |
+| `public.file_version` | `storage_provider`| `LOCAL` / `S3` / `MINIO` | Storage Backends | Object storage target for permanent encrypted statutory PDF and docx artifacts. | None (Storage Trait) |
+| `public.checklist_submission` | `status` | `DRAFT` | Checklist Intake | Operator uploading mandatory statutory attachments and signing declarations. | `SUBMITTED` |
+| `public.checklist_submission` | `status` | `SUBMITTED` | Submitted for Verification | Submitted to scrutiny committee; automated system checks executing. | `SATISFIED`, `REJECTED` |
+| `public.checklist_submission` | `status` | `SATISFIED` | Fully Satisfied | 100% of mandatory rules satisfied; satisfies workflow transition guard (DEC-9). | None (Workflow Unblocked) |
+| `public.checklist_submission` | `status` | `REJECTED` | Deficient Checklist | Returned due to missing mandatory attachments or failing system invariants. | `DRAFT` (re-try) |
+| `public.entity_flag` | `flag_type` | `BLOCKING` | Hard Blocker Gate | Halts workflow progression until flag is formally investigated and resolved. | None (Enforcement) |
+| `public.entity_flag` | `flag_type` | `WARNING` | Informational Warning | Flags variance (e.g. minor name spelling deviation) without halting workflow. | None (Enforcement) |
+| `public.entity_flag` | `flag_type` | `AUDIT` | Post-Sanction Audit Tag | Marks docket for mandatory post-facto internal audit sampling. | None (Enforcement) |
+| `public.entity_flag` | `status` | `ACTIVE` | Active Flag | Active impediment or advisory attached to domain entity. | `RESOLVED`, `WAIVED` |
+| `public.entity_flag` | `status` | `RESOLVED` | Formally Resolved | Flag cleared with recorded justification and authorized officer sign-off. | None (Terminal) |
+| `public.entity_flag` | `status` | `WAIVED` | Competent Authority Waiver | Waived by General Manager under recorded statutory discretionary power. | None (Terminal) |
+| `public.outbox_events` | `status` | `PENDING` | Awaiting Outbox Relay | Transactional outbox event queued for reliable asynchronous dispatch. | `PROCESSING`, `FAILED` |
+| `public.outbox_events` | `status` | `PROCESSING` | Actively Relaying | EventDispatcher actively delivering payload to message bus or BullMQ worker. | `PROCESSED`, `FAILED` |
+| `public.outbox_events` | `status` | `PROCESSED` / `DELIVERED` | Successfully Relayed | Dispatched and confirmed by downstream subscribers with zero message loss. | None (Terminal) |
+| `public.outbox_events` | `status` | `FAILED` | Dispatch Failed | Delivery failed after retry threshold; dead-letter alert raised. | `PENDING` (manual retry) |
+| `public.outbox_events` | `access_mode` | `user` / `system` | Outbox Originator Mode | Distinguishes human operator actions from automated database trigger dispatches. | None (Static) |
+| `public.outbox_events` | `event_name` | `FILE_UPLOADED` / `CHECKLIST_UPDATED` / `FILE_ASSIGNED` / `SECTION_COMPLETED` / `COST_CALC_SUBMITTED` / `PAF_SUBMITTED` / `USER_LOGIN_OTP` / `CLAIM_APPROVED` / `CHECKLIST_STAGE_SATISFIED` / `GENERIC_OTP_REQUESTED` / `DOCUMENT_VOIDED` | Event Registry | Authoritative catalog of domain events published across the application event bus. | None (Static) |
+| `public.background_job` | `status` | `QUEUED` / `PROCESSING` / `COMPLETED` / `FAILED` / `CANCELLED` | Background Job States | Governed by `JobDispatcherService` (in-process in dev, BullMQ/Redis in prod). | None (Dynamic) |
+| `public.notification_template` / `notification_log` | `channel` | `SMS` / `EMAIL` / `IN_APP` | Notification Channels | Statutory delivery mechanisms for sending claim and appointment alerts. | None (Static) |
+| `public.notification_log` | `status` | `PENDING` / `DELIVERED` / `READ` / `FAILED` | Notification Delivery | End-to-end receipt tracking for citizen mobile SMS and officer system notifications. | None (Dynamic) |
+| `public.sys_config` | `category` | `NOTIFICATIONS` / `SYSTEM` / `AUTHENTICATION` / `UPLOAD` / `WORKFLOW` | Config Domain Categories | Groupings for validated enterprise configuration values. | None (Static) |
+| `public.sys_config` | `type` | `BOOLEAN` / `STRING` / `NUMBER` / `JSON` | Primitive Data Types | Enforces strong typing on dynamic system configuration settings. | None (Static) |
+| `public.user` | `status` | `ACTIVE` | Active Enterprise User | Authorized enterprise staff member permitted to log in and claim workflow tasks. | `SUSPENDED`, `INACTIVE` |
+| `public.user` | `status` | `SUSPENDED` | Account Suspended | Temporarily disabled pending administrative inquiry or disciplinary review. | `ACTIVE`, `INACTIVE` |
+| `public.user` | `status` | `INACTIVE` | Account Deactivated | Former employee (transferred, retired, or resigned). Authentication barred. | None (Terminal) |
+| `public.user` | `status` | `UNVERIFIED` | Initial Invitation | User account provisioned; pending initial password setup and mobile OTP pairing. | `ACTIVE` |
+| `public.user_org_scope` | `scope_level` | `UNIT` | Colliery Unit Office | Operational scope bounded to a single colliery mine (e.g. Unit Surveyor, Colliery Manager). | None (Static Scope) |
+| `public.user_org_scope` | `scope_level` | `AREA` | Area Administrative Office | Operational scope spanning all mines in an Area (e.g. Area Land Officer, Area GM). | None (Static Scope) |
+| `public.user_org_scope` | `scope_level` | `HQ` | Corporate Headquarters | Corporate scope spanning entire subsidiary (operating officers of L&RE and GM L&RE). | None (Static Scope) |
+| `public.auth_session` | `is_revoked` | `false` | Active Session Cookie | Valid enterprise JWT session cookie active in browser. | `true` (logout / expiry) |
+| `public.auth_session` | `is_revoked` | `true` | Session Revoked | Logged out or revoked by security administrator. Prevents session replay. | None (Terminal) |
+| `public.manual_milestone` | `milestone_type` | `DIRECTOR_CONSENT` | Functional Director Consent | Written offline approval from Director (Technical) or Director (Personnel). | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `CMD_SANCTION` | CMD Sanction Order | Formal administrative sanction signed by Chairman & Managing Director. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `BOARD_RESOLUTION` | Corporate Board Resolution | Formal sanction minute approved during ECL/CIL Corporate Board meeting. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `GAZETTE_PUBLICATION` | Official Gazette Notification| Printed notification published in Gazette of India (e.g. S.4, S.7, S.9, S.11). | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `S4_NOTIFICATION` | CBA Section 4 Gazette | Notification of intention to prospect for coal. First statutory step in CBA acquisition. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `S7_NOTIFICATION` | CBA Section 7 Gazette | Notification of intention to acquire land or rights in land. Blocks unapproved construction. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `S9_DECLARATION` | CBA Section 9 Gazette | Statutory declaration of acquisition. Cuts off property rights; unlocks Form-I intake. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `S11_VESTING` | CBA Section 11 Gazette | Central Government order transferring acquired land and vesting title in ECL. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `S19_DECLARATION` | RFCTLARR Section 19 Award | Collector publication declaring acquisition award under RFCTLARR Act 2013. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `DEED_REGISTRATION` | Registered Sale/Lease Deed | Final conveyance deed executed and registered before District Sub-Registrar. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `FORM_IV_POSSESSION` | Form-IV Handover Certificate| Physical land occupancy certificate signed jointly with District Collector. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `AWARD_PUBLICATION` | Award Determination Notice | Formal notice of compensation award determination published for raiyats. | None (Milestone) |
+| `public.manual_milestone` | `milestone_type` | `APPOINTED` | Appointment Order Milestone | Formal appointment letter issued to nominee following 21-day notice expiry. | None (Milestone) |
+| `public.manual_milestone` | `outcome` | `SANCTIONED` / `APPROVED` | Milestone Satisfied | Physical document scrutinized; milestone satisfied; unblocks workflow progression. | None (Terminal) |
+| `public.manual_milestone` | `outcome` | `RETURNED_WITH_REMARKS` | Returned for Clarification | Milestone rejected due to defective reference number, missing date, or blurred PDF. | `SANCTIONED` (re-try) |
+| `public.manual_milestone` | `outcome` | `REJECTED` | Milestone Disallowed | Proposed sanction formally rejected by competent authority. | None (Terminal) |
+| `public.manual_milestone` | `outcome` | `WITHDRAWN` | Voluntarily Withdrawn | Milestone submission withdrawn prior to approval determination. | None (Terminal) |
+| `public.timeline_event` | `event_category` | `SIGNATURE` / `TRANSITION` / `SUBMISSION` / `MILESTONE` / `SYSTEM` | Visual Timeline Categories | Groupings for rendering comprehensive colliery project audit trails in the UI. | None (Visual Trait) |
+
+---
+
+#### 3.8.11 Schema: `audit` (Immutable Enterprise Security & Activity Streams)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `audit.application_log` | `level` | `INFO` | Standard Operational Event | Routine business operations, API requests, and successful state transitions. | None (Immutable Log) |
+| `audit.application_log` | `level` | `WARN` | System Warning | Non-blocking issues (e.g. slow query performance, retryable third-party API timeout). | None (Immutable Log) |
+| `audit.application_log` | `level` | `ERROR` | Application Error | Handled exceptions, validation failures, or rejected workflow operations. | None (Immutable Log) |
+| `audit.application_log` | `level` | `FATAL` | Critical System Error | Unhandled process crash, database connection drop, or encryption key failure. | None (Immutable Log) |
+| `audit.application_log` | `level` | `DEBUG` | Detailed Debug Trace | Diagnostic trace telemetry for troubleshooting dev/staging environments. | None (Immutable Log) |
+| `audit.activity_log` | `action` | `CREATE` / `UPDATE` / `DELETE` | CRUD Entity Mutations | Captures table, entity ID, actor identity, IP address, and before/after JSON diffs. | None (Immutable Log) |
+| `audit.activity_log` | `action` | `SUBMIT` / `APPROVE` / `REJECT` / `VERIFY` | Workflow Action Logging | Captures business approvals, rejections, and multi-tier endorsements across modules. | None (Immutable Log) |
+| `audit.activity_log` | `action` | `LOGIN` / `LOGOUT` | Session Access Events | Captures enterprise user session starts and terminations with client user-agent strings. | None (Immutable Log) |
+| `audit.security_event` | `event_type` | `LOGIN_SUCCESS` | Successful Authentication | Enterprise officer successfully authenticated via password and 2FA. | None (Immutable Event) |
+| `audit.security_event` | `event_type` | `LOGIN_FAILED` | Authentication Failure | Bad password or invalid username. Multiple triggers account lock. | None (Immutable Event) |
+| `audit.security_event` | `event_type` | `PASSWORD_RESET` | Credential Change | User initiated password reset via verified email OTP. | None (Immutable Event) |
+| `audit.security_event` | `event_type` | `UNAUTHORIZED_ACCESS_ATTEMPT` | RBAC Security Breach | User attempted action outside granted `hasPermission` or `user_org_scope` bounds. | None (Immutable Event) |
+| `audit.security_event` | `event_type` | `TOKEN_EXPIRED` | Session Token Expired | Session TTL elapsed; user redirected to login. | None (Immutable Event) |
+| `audit.security_event` | `event_type` | `SENSITIVE_DATA_EXPORT` | PII / Valuation Export | Officer exported landowner PANs, Aadhaar hashes, or bank accounts to CSV/Excel. | None (Immutable Event) |
+| `audit.security_event` | `event_type` | `PAYROLL_SEALED` | Compensation Award Sealed | Permanent award number minted; payroll docket locked against modifications. | None (Immutable Event) |
+| `audit.security_event` | `event_type` | `LEDGER_REVERSAL_TRIGGERED` | Compensating Ledger Entry | Inverted delta appended to Form-D or entitlement ledger following payment cancellation. | None (Immutable Event) |
+| `audit.security_event` | `event_type` | `XOR_BREACH_ATTEMPT` | BR-2 Entitlement Violation | Attempted to pledge share to nominee pool that was already compensated monetarily. | None (Immutable Event) |
+| `audit.security_event` | `event_type` | `QUOTA_OVERDRAW_BLOCKED`| Over-Quota Appointment Block | Blocked appointment transaction that exceeded project sanctioned employment limit. | None (Immutable Event) |
+| `audit.security_event` | `severity` | `LOW` | Routine Informational | Standard login, profile view, or low-risk operational update. | None (Static) |
+| `audit.security_event` | `severity` | `MEDIUM` | Warning / Threshold Event | Repeated failed login attempts, password change, or session timeout. | None (Static) |
+| `audit.security_event` | `severity` | `HIGH` | Potential Breach Event | Unauthorized RBAC access attempt or bulk PII data export. | None (Static) |
+| `audit.security_event` | `severity` | `CRITICAL` | Statutory / Ledger Breach | Quota overdraw, XOR burn violation, or hash-chain tampering attempt. | None (Static) |
+| `audit.signed_url_log` | `purpose` | `VIEW` / `DOWNLOAD` / `UPLOAD` / `PRINT` | Storage URL Purpose | Justification for generating short-lived pre-signed AWS S3 / MinIO storage URLs. | None (Static) |
+| `audit.signed_url_log` | `action` | `GENERATED` / `ACCESSED` / `EXPIRED` | Signed URL Lifecycle | Tracks creation, client consumption, and expiration of pre-signed URLs. | None (Static) |
+
+---
+
+#### 3.8.12 Schema: `citizen` (Public Portal Identity, Accounts & DPDP Act Consents)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `citizen.account` | `status` | `ACTIVE` | Active Citizen Account | Citizen authenticated via mobile OTP. Permitted to file claims and view awards. | `SUSPENDED`, `LOCKED` |
+| `citizen.account` | `status` | `SUSPENDED` | Temporarily Suspended | Account held for administrative identity re-verification. | `ACTIVE`, `LOCKED` |
+| `citizen.account` | `status` | `LOCKED` | Account Locked | Locked after exceeding maximum failed OTP attempts or fraud alert. | `ACTIVE` (after unlock) |
+| `citizen.account` | `kyc_status` | `PENDING` | KYC Verification Pending | Mobile verified; PAN and Aadhaar identity details pending verification. | `VERIFIED`, `MANUAL`, `REJECTED` |
+| `citizen.account` | `kyc_status` | `VERIFIED` | KYC Verified | Identity matched against State Land Records of Rights (RoR). Unlocks claim filing. | None (Terminal) |
+| `citizen.account` | `kyc_status` | `MANUAL` | Manual Verification Required | Minor name spelling variance requiring colliery officer manual document review. | `VERIFIED`, `REJECTED` |
+| `citizen.account` | `kyc_status` | `REJECTED` | KYC Rejected | Identity rejected due to counterfeit identification document or invalid Aadhaar. | `PENDING` (upon re-try) |
+| `citizen.consent` | `consent_type` / `purpose` | `KYC_AND_CLAIM_SUBMISSION` | Claim Processing Consent | Explicit consent for Aadhaar/PAN verification and land claim processing under DPDP Act. | None (Static) |
+| `citizen.consent` | `consent_type` / `purpose` | `AADHAAR_VERIFICATION` | UIDAI Aadhaar Verification | Explicit consent to perform biometric or OTP verification through UIDAI gateway. | None (Static) |
+| `citizen.consent` | `consent_type` / `purpose` | `BANK_DISBURSEMENT` | Direct Benefit Transfer Consent | Consent to share bank account details with PFMS / RTGS corporate banking gateway. | None (Static) |
+| `citizen.consent` | `status` | `GRANTED` | Consent Granted | Valid digital consent given by citizen; stamped with timestamp, IP, and policy version. | `REVOKED`, `EXPIRED` |
+| `citizen.consent` | `status` | `REVOKED` | Consent Revoked | Citizen formally withdrew data processing consent under DPDP Act Section 6. | None (Terminal) |
+| `citizen.consent` | `status` | `EXPIRED` | Consent Expired | Consent validity expired following statutory retention window expiration. | `GRANTED` (re-consent) |
+| `citizen.session` | `status` | `ACTIVE` / `EXPIRED` / `TERMINATED` | Citizen Portal Session | Tracks 24-hour cookie session lifecycle for authenticated public citizens. | None (Dynamic) |
+
+---
+
+#### 3.8.13 Schema: `edx` (External Data Exchange & Statutory Valuation Certificates)
+
+| Schema.Table | Column | Code / Value | Human Meaning | Business Invariant & Lifecycle Impact | Valid Next States |
+|---|---|---|---|---|---|
+| `edx.exchange` | `status` | `DISPATCHED` | Exchange Request Dispatched | Formal requisition packet dispatched to external department (Revenue, Forest, Legal). | `RECORDED`, `CANCELLED` |
+| `edx.exchange` | `status` | `RECORDED` | Statutory Response Received | External certificate received, vetted, and sealed with official dispatch reference. | None (Workflow Unblocked) |
+| `edx.exchange` | `status` | `CANCELLED` | Exchange Cancelled | Requisition cancelled due to proposal realignment or duplicate inquiry. | None (Terminal) |
+| `edx.exchange` | `exchange_type` | `STATE_REVENUE_VALUATION` | State Revenue Circle Rates | Requisition for official Mouza Circle Rates and land valuation from District Sub-Registrar. | None (Static) |
+| `edx.exchange` | `exchange_type` | `DISTRICT_COLLECTOR_CIRCLE_RATE`| Collector Assessment Order | Requisition for land acquisition market assessment order under RFCTLARR Act 2013. | None (Static) |
+| `edx.exchange` | `exchange_type` | `FOREST_DEPARTMENT_VALUATION` | Forest NPV Assessment | Requisition for Forest Net Present Value (NPV) and compensatory afforestation costs. | None (Static) |
+| `edx.exchange` | `exchange_type` | `LEGAL_TITLE_SEARCH` | Advocate Title Search | Formal 30-year non-encumbrance search conducted by empaneled colliery advocate. | None (Static) |
+| `edx.exchange` | `exchange_type` | `SUB_REGISTRAR_ENCUMBRANCE` | Sub-Registrar Search Report | Certified non-encumbrance search report from District Sub-Registrar Office. | None (Static) |
+| `edx.valuation_certificate` | `certificate_type` | `STATE_REVENUE_VALUATION` | State Revenue Circle Rate | Formal circle rate schedule issued by District Sub-Registrar. | None (Static) |
+| `edx.valuation_certificate` | `certificate_type` | `DISTRICT_COLLECTOR_CIRCLE_RATE`| District Collector Rate | Official circle rate notification for land compensation calculation. | None (Static) |
+| `edx.valuation_certificate` | `certificate_type` | `FOREST_DEPARTMENT_VALUATION` | Forest NPV Valuation | Forest Department valuation certificate for compensatory afforestation. | None (Static) |
+| `edx.valuation_certificate` | `certificate_type` | `PWD_PLINTH_RATE_INDEX` | PWD Plinth Rate Index | State Public Works Department schedule for structural asset valuation. | None (Static) |
+| `edx.valuation_certificate` | `certificate_type` | `AGRICULTURE_DIRECTORATE_CROP_COMPENSATION`| Crop / Tree Valuation Rate | Directorate of Agriculture schedule for standing timber, fruit, and crop compensation. | None (Static) |
+| `edx.valuation_certificate` | `status` | `DRAFT` | Certificate Intake | Valuation certificate intake drafted by surveyor. | `ISSUED` |
+| `edx.valuation_certificate` | `status` | `ISSUED` | Formally Issued | Certificate issued with external reference number, seal, and issuing officer sign-off. | `VERIFIED` |
+| `edx.valuation_certificate` | `status` | `VERIFIED` | Verified & Linked | Vetted by Area Land Officer and linked to compensation payroll valuation lines. | `SUPERSEDED`, `EXPIRED` |
+| `edx.valuation_certificate` | `status` | `SUPERSEDED` | Superseded by Revised Rate | Replaced by updated or re-assessed valuation order. | None (Terminal) |
+| `edx.valuation_certificate` | `status` | `EXPIRED` | Certificate Expired | Validity period expired (e.g. circle rates superseded by annual revision). | `DRAFT` (fresh intake) |
 
 ---
 
@@ -735,6 +1378,93 @@ This section provides the exhaustive catalog of active procedural SQL routines r
 
 ---
 
+### 4.6 Mathematical Calculation Closure & Cross-Table Arithmetic Invariant Triggers
+
+The database engine executes automated pre- and post-operation triggers to eliminate calculation drift, rounding divergence, and arithmetic inconsistencies between child line items, parent aggregate headers, and statutory project quotas.
+
+#### `claims.trg_sync_form_i_claim_plots_sync`
+- **Trigger**: `trg_form_i_claim_plots_sync` AFTER INSERT OR UPDATE OF `own_share_acres` OR DELETE ON `claims.form_i_claim_plot`.
+- **Target Table**: `claims.form_i_claim_plot` $\to$ synchronizes `claims.form_i_claim`.
+- **Business Invariant**: Parent-Child Cadastral Acreage Calculation Closure.
+- **Step-by-Step Logic**:
+  1. Identifies the affected claim ID (`COALESCE(NEW.form_i_claim_id, OLD.form_i_claim_id)`).
+  2. Computes the exact aggregate sum of parcel shares claimed:
+     $$A_{\text{total}} = \sum_{\text{plots}} \text{own\_share\_acres}$$
+  3. Updates parent header `claims.form_i_claim(own_share_acres)` if `own_share_acres IS NULL` or $| \text{own\_share\_acres} - A_{\text{total}} | > 0.0001\text{ Ac}$.
+  4. Eliminates calculation drift or rounding disparities between itemized parcel shares and the claim intake header.
+
+#### `acquisition.chk_cross_proposal_plot_capacity()`
+- **Trigger**: `trg_cross_proposal_plot_capacity` BEFORE INSERT OR UPDATE OF `plot_id`, `to_be_acquired_area`, `acq_status`, `del_ts` ON `acquisition.plot_schedule`.
+- **Target Table**: `acquisition.plot_schedule`.
+- **Business Invariant**: Multi-Proposal Cadastral Capacity Ceiling (BR-9 / BR-30).
+- **Step-by-Step Logic**:
+  1. Filters active parcel schedules (`del_ts IS NULL AND acq_status NOT IN ('CANCELLED', 'WITHDRAWN', 'CLOSED', 'DROPPED')`).
+  2. Queries the cadastral plot's gross RoR area $T$ from `master.land_plot(total_ror_area)`.
+  3. Sums all scheduled acquisition areas for that physical `plot_id` across **ALL** active proposals in the database:
+     $$A_{\text{scheduled}} = \sum_{\text{proposals}} \text{to\_be\_acquired\_area}$$
+  4. If $(A_{\text{scheduled}} + \text{NEW.to\_be\_acquired\_area}) > (T + 0.0001\text{ Ac})$, aborts the transaction with:
+     `Cross-Proposal Over-Acquisition Violation (BR-9/BR-30): Total scheduled acquisition across all proposals (% Ac) exceeds gross plot area (% Ac) on plot_id %`.
+  5. Prevents overlapping proposals from double-purchasing or over-acquiring the same cadastral parcel.
+
+#### `disbursement.chk_project_job_quota_limit()`
+- **Trigger**: `trg_project_job_quota_limit` BEFORE INSERT OR UPDATE OF `delta_type`, `proj_cd` ON `disbursement.entitlement_ledger`.
+- **Target Table**: `disbursement.entitlement_ledger`.
+- **Business Invariant**: BR-7 (Sanctioned Project Employment Quota Hard Backstop).
+- **Step-by-Step Logic**:
+  1. Fires whenever a permanent ledger row is written with `delta_type = 'JOB_CONSUMED'`.
+  2. Queries the statutory sanctioned quota $Q$ from `master.project(proj_cd).total_emp_sanctioned`.
+  3. Counts all previously committed `JOB_CONSUMED` records for that project:
+     $$N_{\text{consumed}} = \text{COUNT}(*) \quad \text{WHERE } \text{proj\_cd} = \text{NEW.proj\_cd} \land \text{delta\_type} = \text{'JOB\_CONSUMED'}$$
+  4. If $(N_{\text{consumed}} + 1) > Q$, aborts with:
+     `Statutory Quota Overdraw (BR-7): Project % has % sanctioned jobs; cannot allocate job #%`.
+  5. Provides a permanent database backstop preventing employment quota allocation overflows under race conditions.
+
+#### `employment.chk_application_project_job_quota()`
+- **Trigger**: `trg_chk_application_project_job_quota` BEFORE INSERT OR UPDATE OF `state`, `job_serial_no`, `proj_cd` ON `employment.application`.
+- **Target Table**: `employment.application`.
+- **Business Invariant**: BR-7 (Pre-Appointment Quota Enforcement).
+- **Step-by-Step Logic**:
+  1. Fires when an application transitions to `state = 'APPOINTED'` or is assigned a permanent `job_serial_no`.
+  2. Queries `master.project(proj_cd).total_emp_sanctioned`.
+  3. Counts existing appointed candidates:
+     $$N_{\text{appointed}} = \text{COUNT}(*) \quad \text{WHERE } \text{proj\_cd} = \text{NEW.proj\_cd} \land (\text{state} = \text{'APPOINTED'} \lor \text{job\_serial\_no IS NOT NULL})$$
+  4. If $(N_{\text{appointed}} + 1) > Q$, aborts with:
+     `Statutory Employment Quota Exceeded (BR-7): Project % has % sanctioned jobs; cannot appoint candidate #%`.
+
+#### `disbursement.chk_order_line_amount_vs_award()`
+- **Trigger**: `trg_order_line_amount_vs_award` BEFORE INSERT OR UPDATE OF `amount`, `payroll_line_id`, `source_module` ON `disbursement.order_line`.
+- **Target Table**: `disbursement.order_line`.
+- **Business Invariant**: BR-3 (Statutory Award Payout Ceiling).
+- **Step-by-Step Logic**:
+  1. When an order line is linked to `source_module = 'COMPENSATION_PAYROLL'`, queries the determined statutory award $W$ from `payroll.compensation_payroll_line(total_award)` via `payroll_line_id`.
+  2. If $\text{NEW.amount} > (W + 0.01)$, raises exception:
+     `Statutory Award Overdraw (BR-3): Disbursement order line amount (₹%) exceeds determined compensation award (₹%) on payroll line %`.
+  3. Combined with `uq_dol_once` (`UNIQUE (payroll_line_id)`), guarantees that no awardee can be disbursed more than their legally determined award amount.
+
+#### `disbursement.chk_prevent_double_reversal()`
+- **Trigger**: `trg_prevent_double_reversal` BEFORE INSERT ON `disbursement.form_d_ledger`.
+- **Target Table**: `disbursement.form_d_ledger`.
+- **Business Invariant**: BR-6 (Append-Only Financial Ledger Single-Reversal Invariant).
+- **Step-by-Step Logic**:
+  1. Inspects incoming rows where `idempotency_key LIKE 'REV:%'`.
+  2. Queries `disbursement.form_d_ledger` for any existing row matching that exact reversal idempotency key.
+  3. If found, raises exception:
+     `Double Reversal Rejected (BR-6): Reversal entry % already exists in Form-D financial ledger`.
+  4. Prevents duplicate credit reversals or accounting calculation anomalies from double-crediting balances.
+
+#### `employment.chk_nominee_not_previously_appointed()`
+- **Trigger**: `trg_nominee_candidate_not_appointed` BEFORE INSERT OR UPDATE OF `nominee_pan_hash`, `status` ON `employment.nominee_pool`.
+- **Target Table**: `employment.nominee_pool`.
+- **Business Invariant**: BR-1 (Early-Intake Nominee Appointment Lock).
+- **Step-by-Step Logic**:
+  1. Validates candidate's HMAC-SHA256 hash (`nominee_pan_hash`) on pool creation or modification.
+  2. Queries `employment.application` for any existing record with that PAN hash where `state = 'APPOINTED' OR job_serial_no IS NOT NULL`.
+  3. If exists, aborts immediately:
+     `Statutory Invariant Violation (BR-1): Candidate with PAN hash % has already received a lifetime employment appointment and cannot be nominated in a new pool`.
+  4. Prevents duplicate employment processing at the earliest possible stage (nominee intake), long before dossier compilation.
+
+---
+
 ## 5. Catalog of Constraints: Unique Indexes, Partial Indexes, & Check Constraints
 
 The database utilizes declarative PostgreSQL constraints to eliminate race conditions, phantom duplicates, and corrupt financial states.
@@ -772,18 +1502,88 @@ The database utilizes declarative PostgreSQL constraints to eliminate race condi
 
 ---
 
-### 5.3 Financial Non-Negative & Precision Constraints
+### 5.3 Mathematical Closure & Failed Calculation Prevention Constraints
 
-| Constraint Name | Target Table | Expression | Anomaly Prevented |
+The database engine enforces mathematical closure and non-negative boundaries across all monetary and cadastral columns using declarative PostgreSQL `CHECK` constraints, unique keys, and stored generated columns:
+
+| Constraint Name | Target Table | Type & Expression | Calculation Protected & Invariant Enforced |
 |---|---|---|---|
-| `chk_do_amounts_valid` | `disbursement.order` | CHECK: `total_amount >= 0.00 AND COALESCE(amount_land, 0.00) >= 0.00 AND COALESCE(amount_rnr, 0.00) >= 0.00` | Prevents negative payment order amounts. |
-| `chk_dol_amount_positive` | `disbursement.order_line` | CHECK: `amount > 0.00` | Rejects zero or negative payment line items. |
-| `chk_fic_own_share_non_negative` | `claims.form_i_claim` | CHECK: `own_share_acres IS NULL OR own_share_acres >= 0.0000` | Prevents negative declared claim acreage. |
-| `chk_fcp_own_share_positive` | `claims.form_i_claim_plot` | CHECK: `own_share_acres > 0.0000` | Rejects zero or negative parcel claim declarations. |
-| `chk_npc_share_acres_positive` | `employment.nominee_pool_contribution` | CHECK: `share_acres > 0.0000` | Rejects zero or negative nominee pool acreage contributions. |
-| `chk_nominee_pool_acreage_non_negative`| `employment.nominee_pool` | CHECK: `pooled_acreage >= 0.0000` | Prevents negative pool progress sums. |
+| `chk_cpl_mathematical_closure` | `payroll.compensation_payroll_line` | CHECK: `land_value >= 0.00 AND asset_value >= 0.00 AND solatium_amount >= 0.00 AND escalation_amount >= 0.00 AND total_award >= 0.00 AND ABS(total_award - (land_value + asset_value + solatium_amount + escalation_amount)) <= 0.02` | **Award Formula Closure**: Guarantees total award identically equals the sum of land, assets, solatium, and escalation within 2 paise tolerance. Eliminates rounding drift and manual entry discrepancies. |
+| `chk_order_component_sum` | `disbursement.order` | CHECK: `total_amount >= 0.00 AND ABS(total_amount - (COALESCE(amount_land, 0.00) + COALESCE(amount_rnr, 0.00))) <= 0.02` | **Payout Component Closure**: Guarantees disbursement order total matches the exact sum of land and R&R allocations within 2 paise tolerance. |
+| `chk_rnr_payroll_line_amounts` | `rnr.payroll_line` | CHECK: `amount >= 0.00 AND (quantity IS NULL OR quantity >= 0.00) AND (rate_per_unit IS NULL OR rate_per_unit >= 0.00)` | **R&R Allowance Non-Negative Bounds**: Prevents negative multiplier calculations, inverted quantities, or corrupt grant payouts. |
+| `chk_plot_schedule_area_capacity` | `acquisition.plot_schedule` | CHECK: `to_be_acquired_area > 0.0000 AND (to_be_acquired_area + previously_purchased_area) <= (total_ror_area + 0.0001)` | **Golden Capacity Invariant (BR-9)**: Guarantees scheduled acquisition area plus prior purchases does not exceed gross registered RoR area. |
+| `available_area` (Stored Generated) | `acquisition.plot_schedule` | GENERATED ALWAYS AS `(total_ror_area - previously_purchased_area) STORED` | **Annexure Cadastral Availability**: Engine-calculated remaining acreage with zero floating-point calculation drift. |
+| `annexure_state` (Stored Generated) | `acquisition.plot_schedule` | GENERATED ALWAYS AS `(CASE WHEN previously_purchased_area = 0 THEN 'ANNEXURE_A' WHEN previously_purchased_area >= total_ror_area THEN 'ANNEXURE_B' ELSE 'ANNEXURE_C' END) STORED` | **Annexure Golden Invariant ($B + C \equiv T$)**: Categorizes parcel into statutory statements with 100% mathematical precision. |
+| `uq_dol_once` | `disbursement.order_line` | UNIQUE: `(payroll_line_id)` | **Single Disbursement Invariant (BR-3)**: Physically guarantees that a compensation payroll line can be disbursed at most once in history. |
+| `uq_acq_proposal_deed_reg_no` | `acquisition.acq_proposal` | Partial Unique: `(UPPER(TRIM(deed_reg_no))) WHERE (deed_reg_no IS NOT NULL AND btrim(deed_reg_no) <> '' AND del_ts IS NULL)` | **Direct Purchase Deed Deduplication**: Prevents reusing the same registered sale deed across multiple acquisition proposals. |
+| `chk_acq_proposal_deed_non_empty` | `acquisition.acq_proposal` | CHECK: `deed_reg_no IS NULL OR length(btrim(deed_reg_no)) > 0` | Rejects blank or whitespace-only deed registration strings. |
+| `chk_pslt_area_to_acquire_non_negative` | `acquisition.plot_schedule_land_type` | CHECK: `area_to_acquire >= 0.0000` | Rejects negative soil/land-type classification areas. |
+| `chk_fic_own_share_non_negative` | `claims.form_i_claim` | CHECK: `own_share_acres IS NULL OR own_share_acres >= 0.0000` | Rejects negative claim acreage declarations. |
+| `chk_fcp_own_share_positive` | `claims.form_i_claim_plot` | CHECK: `own_share_acres > 0.0000` | Rejects zero or negative parcel claim items. |
+| `chk_npc_share_acres_positive` | `employment.nominee_pool_contribution` | CHECK: `share_acres > 0.0000` | Rejects zero or negative nominee pool contributions. |
+| `chk_nominee_pool_acreage_non_negative` | `employment.nominee_pool` | CHECK: `pooled_acreage >= 0.0000` | Rejects negative cumulative pool acreage sums. |
+| `chk_do_amounts_valid` | `disbursement.order` | CHECK: `total_amount >= 0.00 AND COALESCE(amount_land, 0.00) >= 0.00 AND COALESCE(amount_rnr, 0.00) >= 0.00` | Rejects negative financial payout order totals or components. |
+| `chk_dol_amount_positive` | `disbursement.order_line` | CHECK: `amount > 0.00` | Rejects zero or negative payout order lines. |
 | `chk_khatian_total_area_positive` | `master.khatian` | CHECK: `total_area >= 0.0000` | Rejects negative khatian document areas. |
-| `chk_land_plot_ror_area_positive` | `master.land_plot` | CHECK: `total_ror_area >= 0.0000` | Rejects negative cadastral parcel gross areas. |
+| `chk_khatian_plot_share_acres_positive`| `master.khatian_plot` | CHECK: `plot_share_acres >= 0.0000` | Rejects negative khatian parcel allocations. |
+| `chk_khatian_share_acres_positive` | `master.khatian_share` | CHECK: `share_acres >= 0.0000` | Rejects negative co-owner tenancy shares. |
+| `chk_land_plot_ror_area_positive` | `master.land_plot` | CHECK: `total_ror_area >= 0.0000` | Rejects negative cadastral parcel gross RoR areas. |
+
+---
+
+### 5.4 The 4-Layer Mathematical Precision & Failed Calculation Prevention Framework
+
+To achieve complete mathematical closure and eliminate calculation failures, COALRR deploys a defense-in-depth architecture spanning four deterministic layers:
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│ Layer 1: Hardware-Level Stored Generated Columns (Zero Drift SSoT)      │
+│  - acquisition.plot_schedule.available_area                            │
+│  - acquisition.plot_schedule.annexure_state                            │
+├────────────────────────────────────────────────────────────────────────┤
+│ Layer 2: Fixed-Point Currency & Cadastral Decimal Datatypes           │
+│  - Monetary: NUMERIC(15,2) / NUMERIC(18,2) [IEEE-754 Float Banned]    │
+│  - Cadastral: NUMERIC(12,4) [0.0001 Acre = 0.4046 m² Precision]       │
+├────────────────────────────────────────────────────────────────────────┤
+│ Layer 3: Declarative Mathematical Closure Checks                       │
+│  - Award Closure: |total_award - (land + asset + solatium + esc)| ≤ 0.02│
+│  - Order Closure: |total_amount - (amount_land + amount_rnr)| ≤ 0.02   │
+│  - Capacity Closure: (to_be_acquired + previously_purchased) ≤ total   │
+├────────────────────────────────────────────────────────────────────────┤
+│ Layer 4: Cross-Table Aggregate Reconciliation Triggers                 │
+│  - Parent-Child Claim Acreage Sync (trg_form_i_claim_plots_sync)       │
+│  - Cross-Proposal Cadastral Capacity (trg_cross_proposal_plot_capacity)│
+│  - Sanctioned Quota Backstops (trg_project_job_quota_limit)           │
+│  - Award Disbursement Ceiling (trg_order_line_amount_vs_award)        │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 1. Financial Arithmetic Closure & The $\pm 0.02$ Tolerance Rule
+- **The Floating-Point Problem**: Standard IEEE-754 double precision (`FLOAT`, `DOUBLE PRECISION`) introduces binary rounding artifacts (e.g. $0.1 + 0.2 = 0.30000000000000004$), which can cause financial ledgers to reject valid transactions or leak paise.
+- **Strict Fixed-Point Datatypes**: All monetary amounts in COALRR use PostgreSQL `NUMERIC(15,2)` or `NUMERIC(18,2)` with banker's rounding applied explicitly at calculation boundaries.
+- **The $\pm 0.02$ Boundary**: In multi-line compensation calculations involving statutory solatium (30% CBA / 100% RFCTLARR) and statutory annual escalation (12% per annum calculated per diem from notification date), rounding individual terms can produce a 1 or 2 paise variance against a monolithic formula calculation. The check constraint:
+  $$\text{ABS}(\text{total\_award} - (\text{land\_value} + \text{asset\_value} + \text{solatium\_amount} + \text{escalation\_amount})) \le 0.02$$
+  accommodates genuine mathematical rounding while decisively rejecting any operator override, truncated calculation, or algorithmic error exceeding 2 paise.
+
+#### 2. Cadastral Acreage Mathematical Closure & Multi-Tier Bounding
+Land in India is measured in Acres to four decimal places ($0.0000\text{ Ac}$), where $0.0001\text{ Ac} \approx 0.4046\text{ m}^2$ ($4.356\text{ sq ft}$). COALRR enforces a multi-tier bounding cascade from the revenue cadastre down to citizen claims:
+1. **Gross Cadastral Ceiling**: `master.land_plot.total_ror_area` represents the physical ground reality recorded in the Record of Rights (RoR).
+2. **Khatian Breakdown**: `master.chk_khatian_plot_total_area_limit()` ensures the sum of all khatian tenancy allocations claiming a parcel does not exceed the gross RoR area ($T + 0.0001$).
+3. **Co-Owner Slices**: `master.chk_khatian_share_aggregate_limit()` ensures the sum of active co-owner fractional shares within a khatian does not exceed the khatian's allocated plot share ($S + 0.0001$).
+4. **Acquisition Scheduling**: `acquisition.chk_cross_proposal_plot_capacity()` ensures the cumulative scheduled acreage across **all** active acquisition proposals does not exceed the gross cadastral parcel area.
+5. **Soil/Land-Type Breakdown**: `acquisition.chk_plot_schedule_land_type_area_limit()` ensures the sum of soil classification breakdown areas equals the scheduled parcel area.
+6. **Citizen Claims & Share Register**: `claims.chk_share_register_plot_area_limit()` and `claims.trg_sync_form_i_claim_plots_sync` guarantee that individual citizen claims and share register allocations never drift from the underlying cadastral schedule.
+
+#### 3. Statutory Employment Quota Arithmetic & Sequential Allocation
+- **Quota Hard Backstop**: Under BR-7, project employment sanctioned limits are immutable statutory quotas established by Coal India / Ministry approvals. Both `disbursement.entitlement_ledger` and `employment.application` enforce hard triggers verifying that cumulative allocated jobs do not exceed `master.project(proj_cd).total_emp_sanctioned`.
+- **Atomic Serial Allocation**: Job serial codes (`JOB/<proj_cd>/<seq>`) are generated under an exclusive row-level lock (`SELECT ... FOR UPDATE` on `master.project`) inside stored procedure `employment.appoint_nominee()`, preventing concurrent workers from allocating duplicate serials or exceeding sanctioned quotas.
+- **Nomination Pooling Threshold Calculation**: Nominee pools aggregate small landowner fractional shares. Trigger `employment.fn_update_pool_progress()` continuously evaluates $\sum \text{share\_acres} \ge 2.0000\text{ Ac}$, automatically locking the pooling threshold calculation without requiring client-side calculation trust.
+
+#### 4. Disbursement Ceiling & Financial Ledger Reconciliation
+- **Pre-Payment Convergence Gate**: `disbursement.check_convergence()` verifies that physical land possession is locked (`SIGNED_LOCKED`), statutory 21-day notice window has expired, and zero unresolved grievances exist before payment orders can transition to `CONVERGENCE_VERIFIED`.
+- **Single Disbursement Per Line**: `disbursement.order_line.payroll_line_id` carries `UNIQUE` constraint `uq_dol_once`, eliminating any possibility of paying out a compensation payroll line multiple times.
+- **Statutory Award Cap**: Trigger `disbursement.chk_order_line_amount_vs_award()` ensures payout amounts cannot exceed the legally published award amount ($W + 0.01$).
+- **Append-Only Reversal Mathematics**: If a payment is reversed, `disbursement.append_ledger_reversal()` creates a linked entry with exact negated values (`-abs(amount)`), preserving zero-sum balance sheet reconciliation without manual ledger editing.
 
 ---
 

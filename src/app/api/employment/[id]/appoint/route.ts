@@ -13,6 +13,10 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const auth = await authorizeApi(['employment.appoint', 'employment.approve'])
     if (!auth.success) return auth.response
 
+    if (!auth.user?.id) {
+      return badRequest('Authenticated user ID is required')
+    }
+
     const { id } = await ctx.params
     const body = await readJson<{
       post_title?: string
@@ -25,7 +29,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     }
 
     return withRequestContext(req, async () => {
-      const actor = auth.user?.email || auth.user?.name || String(auth.user?.id || 'system')
+      const actor = String(auth.user?.id)
 
       const result = await appointNomineeUseCase.execute({
         application_id: id,

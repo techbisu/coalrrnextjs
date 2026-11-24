@@ -1243,3 +1243,52 @@
 
 
 
+
+
+---
+
+### DEC-58: Airtight Database Calculation, Anti-Duplication, and Sanctioned Quota Guards (M99)
+- **Date**: 2026-11-24
+- **Status**: **RATIFIED & PENDING MANUAL EXECUTION** (Migration `db/migrations/M99_airtight_calculation_and_deduplication_guards.sql` generated per SQL delivery preference)
+- **Context**:
+  1. A comprehensive audit was conducted to review all potential failure points across calculation closure, duplicate land purchases, duplicate employment appointments, and duplicate/overdrawn compensation.
+  2. The user encountered an execution error `ERROR: column "deed_reg_no" does not exist` when attempting to apply a deed unique index on `payroll.compensation_payroll`. In the actual PostgreSQL physical catalog, Direct Purchase sale deeds are recorded at the proposal level in `acquisition.acq_proposal(deed_reg_no)`.
+  3. Aadhaar storage was decommissioned to guarantee DPDP Act privacy compliance; candidate deduplication is strictly anchored on HMAC-SHA256 PAN hashes (`nominee_pan_hash`).
+  4. Physical schema verification resolved the project identifier column across all tables as strictly `proj_cd` (never `project_id`).
+- **Decision**:
+  1. **Direct Purchase Registered Deed Partial Unique Index**:
+     - Applied `uq_acq_proposal_deed_reg_no` ON `acquisition.acq_proposal (UPPER(TRIM(deed_reg_no))) WHERE (deed_reg_no IS NOT NULL AND btrim(deed_reg_no) <> '' AND del_ts IS NULL)`.
+  2. **Canonical Project Column Naming & Dual Quota Triggers (`proj_cd`)**:
+     - Dual database triggers installed on `disbursement.entitlement_ledger` (`trg_project_job_quota_limit`) and `employment.application` (`trg_chk_application_project_job_quota`) checking against `master.project.total_emp_sanctioned`.
+  3. **Mathematical Closure Constraints**:
+     - Added `chk_cpl_mathematical_closure` on `payroll.compensation_payroll_line` enforcing $\text{total\_award} \equiv \text{land\_value} + \text{asset\_value} + \text{solatium\_amount} + \text{escalation\_amount}$ ($\pm 0.02$).
+     - Added `chk_order_component_sum` on `disbursement.order` enforcing $\text{total\_amount} \equiv \text{amount\_land} + \text{amount\_rnr}$ ($\pm 0.02$).
+     - Added `chk_rnr_payroll_line_amounts` on `rnr.payroll_line`.
+     - Added `trg_form_i_claim_plots_sync` on `claims.form_i_claim_plot` syncing parent claim acreage with itemized plot shares.
+  4. **Cross-Proposal Over-Acquisition Prevention**:
+     - Added `trg_cross_proposal_plot_capacity` on `acquisition.plot_schedule` preventing cumulative active proposal scheduled area from exceeding `master.land_plot.total_ror_area`.
+  5. **Early Intake Candidate Appointment Lock**:
+     - Added `trg_nominee_candidate_not_appointed` on `employment.nominee_pool` immediately blocking any candidate with `nominee_pan_hash` who has already received an appointment (`state = 'APPOINTED'`).
+  6. **Disbursement Ceiling & Reversal Integrity**:
+     - Verified `disbursement.order_line.payroll_line_id` carries `uq_dol_once`.
+     - Added `trg_order_line_amount_vs_award` on `disbursement.order_line` enforcing $\text{amount} \le \text{total\_award}$.
+     - Added `trg_prevent_double_reversal` on `disbursement.form_d_ledger` blocking duplicate `REV:%` idempotency entries.
+- **Consequences**:
+  - Provides a mathematically airtight, multi-layer defence against calculation discrepancies, double purchases, quota overflows, and fraudulent over-disbursements.
+  - Keeps the database catalog strictly aligned with physical column names (`proj_cd`, `deed_reg_no` on `acq_proposal`).
+
+---
+
+## DEC-30: Security & Statutory Consistency Architecture (Form-A XOR, SSoT Citizen Capabilities, KYC DOB Protection, devOtp Production Guard)
+- **Status**: **RATIFIED**
+- **Date**: 2026-11-24
+- **Context**:
+  To prevent statutory nomination bypass, demographic data leakage, permission drift, and accidental production exposure of test credentials, four critical architectural enhancements were ratified:
+  1. Form-A write-side XOR check (`POST /api/claims/nomination-form-a`) failing closed with HTTP 400 Bad Request when monetary compensation has been chosen.
+  2. A single authoritative citizen capability definition in `src/core/authorization/config/citizen-capabilities.config.ts`, wired into both `authorizeApi` and `prisma/seed/role.seed.ts`.
+  3. Strict DOB normalization and verification in Citizen KYC lookup, preventing unauthorized enumeration of stored demographics when the request DOB does not match.
+  4. Production startup and runtime guards preventing test OTP exposure when `process.env.NODE_ENV === 'production'`, alongside constant migration to `employmentConfig.minPoolAcreage` and strict project validation against `master.project`.
+- **Consequences**:
+  - Eliminates RBAC drift between citizen runtime sessions and seeded database roles.
+  - Secures citizen personal demographics under DPDP Act 2023.
+  - Enforces CIL R&R Policy statutory employment vs monetary XOR invariants on write operations.

@@ -619,6 +619,52 @@ export class WorkflowSpineEngine {
       }
     }
 
+    // 6. Query module plugin custom domain clearances (if registered)
+    const modulePlugin = this.plugins.get(proc.flow_code) || this.plugins.get(flow.flowCode)
+    if (typeof modulePlugin?.getCustomTasks === 'function') {
+      try {
+        const customGuardContext: GuardContext = {
+          entityType: proc.entity_type,
+          entityId: proc.entity_id,
+          flowCode: proc.flow_code,
+          fromState: proc.state,
+          toState: params.toState,
+          actorId: params.actorId,
+          actorRoles: params.actorRoles ?? [],
+          actorPermissions: params.actorPermissions,
+          meta: params.meta,
+          tx: txClient,
+        }
+        const customTasks = await modulePlugin.getCustomTasks(customGuardContext)
+        if (Array.isArray(customTasks)) {
+          for (const ct of customTasks) {
+            if (ct && ct.title) {
+              const tid = String(ct.id || ct.code || ct.title)
+              if (!seenTaskIds.has(tid)) {
+                seenTaskIds.add(tid)
+                compiledTasks.push({
+                  id: tid,
+                  taskType: ct.taskType || 'CUSTOM',
+                  title: String(ct.title),
+                  code: ct.code ? String(ct.code) : undefined,
+                  status: ct.status ? String(ct.status) : 'CLEARED',
+                  completedAt: ct.completedAt ? new Date(ct.completedAt) : new Date(),
+                  completedBy: ct.completedBy ?? actorId,
+                  authority: ct.authority ? String(ct.authority) : undefined,
+                  referenceNo: ct.referenceNo ? String(ct.referenceNo) : undefined,
+                  remarks: ct.remarks ? String(ct.remarks) : undefined,
+                  documentId: ct.documentId ? String(ct.documentId) : undefined,
+                  metadata: ct.metadata,
+                })
+              }
+            }
+          }
+        }
+      } catch (err: any) {
+        console.error(`[SpineEngine] Error in ${proc.flow_code} plugin.getCustomTasks:`, err)
+      }
+    }
+
     // 9. Append immutable workflow_action audit record
     const mergedMeta = {
       ...(params.meta ?? {}),
@@ -728,18 +774,18 @@ export class WorkflowSpineEngine {
     actionDTO.entityType = proc.entity_type
 
     // 11. Trigger module plugin lifecycle hooks (if registered)
-    const plugin = this.plugins.get(proc.flow_code)
-    if (plugin) {
-      if (typeof plugin.onTransition === 'function') {
+    const activePlugin = modulePlugin || this.plugins.get(proc.flow_code)
+    if (activePlugin) {
+      if (typeof activePlugin.onTransition === 'function') {
         try {
-          await plugin.onTransition(actionDTO, txClient)
+          await activePlugin.onTransition(actionDTO, txClient)
         } catch (err: any) {
           console.error(`[WorkflowSpineEngine] plugin.onTransition error in flow ${proc.flow_code}:`, err)
         }
       }
-      if (params.action.toUpperCase() === 'RETURN' && typeof plugin.onReturn === 'function') {
+      if (params.action.toUpperCase() === 'RETURN' && typeof activePlugin.onReturn === 'function') {
         try {
-          await plugin.onReturn(actionDTO, txClient)
+          await activePlugin.onReturn(actionDTO, txClient)
         } catch (err: any) {
           console.error(`[WorkflowSpineEngine] plugin.onReturn error in flow ${proc.flow_code}:`, err)
         }

@@ -97,9 +97,8 @@ export async function PATCH(
         : null;
 
       if (numericUserId !== null) {
-        const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-        const landAcqSvc = new LandAcqWorkflowService();
-        await landAcqSvc.onCostCalcSubmitted(id, numericUserId, { user: auth.user, isPrivileged: true });
+        const { landAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+        await landAcqWorkflowService.onCostCalcSubmitted(id, numericUserId, { user: auth.user, isPrivileged: true });
       } else {
         console.warn(`[ProposalCostSheetAPI] Skipping workflow onCostCalcSubmitted: invalid or missing numeric user ID for proposal ${id}`, { userId: rawUserId });
       }

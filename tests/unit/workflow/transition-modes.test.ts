@@ -125,11 +125,23 @@ vi.mock('@/infrastructure/di/Container', async (importOriginal) => {
   }
 })
 
-vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => ({
-  LandAcqWorkflowService: vi.fn().mockImplementation(() => ({
+const { mockLandAcqWorkflowService } = vi.hoisted(() => {
+  const mockInstance = {
     forwardToPhase: vi.fn(async () => ({ isSuccess: true, value: {} })),
     spawnAdHocTask: vi.fn(async () => ({ isSuccess: true, value: {} })),
-  })),
+    initProposalWorkflow: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false }),
+    onPlotAdded: vi.fn().mockResolvedValue(undefined),
+    onCostCalcSubmitted: vi.fn().mockResolvedValue(undefined),
+    onAdjacentMinesSelected: vi.fn().mockResolvedValue(undefined),
+    onMilestoneRecorded: vi.fn().mockResolvedValue(undefined),
+    onChecklistSatisfied: vi.fn().mockResolvedValue(undefined),
+  }
+  return { mockLandAcqWorkflowService: mockInstance }
+})
+
+vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => ({
+  LandAcqWorkflowService: vi.fn().mockImplementation(() => mockLandAcqWorkflowService),
+  landAcqWorkflowService: mockLandAcqWorkflowService,
 }))
 
 const { mockWorkflowSpineEngine } = vi.hoisted(() => ({

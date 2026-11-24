@@ -8,6 +8,7 @@ import {
   formatINRCompact,
   formatBytes,
   maskPan,
+  maskBankAccount,
   timeAgo,
   daysUntil,
   calculateAge,
@@ -113,6 +114,19 @@ describe('maskPan', () => {
   it('returns fully masked placeholder when nothing usable', () => {
     expect(maskPan()).toBe('***-****-****');
     expect(maskPan(null, 'AB')).toBe('***-****-****');
+  });
+});
+
+describe('maskBankAccount', () => {
+  it('masks bank account to bullet format with last 4 digits', () => {
+    expect(maskBankAccount('123456789012')).toBe('•••• 9012');
+    expect(maskBankAccount('987654321')).toBe('•••• 4321');
+  });
+
+  it('handles short or missing account numbers', () => {
+    expect(maskBankAccount(null)).toBe('—');
+    expect(maskBankAccount('')).toBe('—');
+    expect(maskBankAccount('12')).toBe('••••');
   });
 });
 

@@ -182,7 +182,8 @@ function computeVisibleColumns<T>(
 
   for (const col of columns) {
     const colWeight = col.weight ?? DEFAULT_WEIGHT;
-    const colTier = tierMap[colWeight] ?? 'md';
+    const tierKey = Math.floor(colWeight);
+    const colTier = tierMap[tierKey] ?? 'md';
     const colMinPx = BREAKPOINT_PX[colTier] ?? BREAKPOINT_PX.md;
 
     if (col.hidden) {
@@ -197,11 +198,12 @@ function computeVisibleColumns<T>(
     }
   }
 
-  // Re-sort visible by weight, then hidden by weight
-  visible.sort((a, b) => (a.weight ?? DEFAULT_WEIGHT) - (b.weight ?? DEFAULT_WEIGHT));
+  // Preserve developer's original column declaration order for visible columns:
+  const visibleKeys = new Set(visible.map((c) => c.key));
+  const orderedVisible = columns.filter((c) => visibleKeys.has(c.key));
   hidden.sort((a, b) => (a.weight ?? DEFAULT_WEIGHT) - (b.weight ?? DEFAULT_WEIGHT));
 
-  return { visible, hidden };
+  return { visible: orderedVisible, hidden };
 }
 
 /**
@@ -245,7 +247,7 @@ export function UniversalDataTable<T>({
   // Resize observer to track container width for responsive column visibility
   React.useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         setContainerWidth(Math.round(entry.contentRect.width));

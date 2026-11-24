@@ -9,6 +9,33 @@ const KycLookupSchema = z.object({
   dob: z.string().min(1, 'Date of Birth is required for PAN KYC verification'),
 })
 
+export function normalizeDobToYYYYMMDD(val: string | null | undefined): string | null {
+  if (!val) return null
+  const clean = val.trim()
+  if (!clean) return null
+
+  // YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD
+  const ymd = clean.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/)
+  if (ymd) {
+    const [_, y, m, d] = ymd
+    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+  }
+
+  // DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY
+  const dmy = clean.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/)
+  if (dmy) {
+    const [_, d, m, y] = dmy
+    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+  }
+
+  const parsed = new Date(clean)
+  if (!isNaN(parsed.getTime())) {
+    return parsed.toISOString().split('T')[0]
+  }
+
+  return clean
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
@@ -19,6 +46,7 @@ export async function POST(req: NextRequest) {
 
     const pan = parsed.data.pan_number.trim().toUpperCase()
     const dob = parsed.data.dob.trim()
+    const normalizedReqDob = normalizeDobToYYYYMMDD(dob)
 
     const pan_hash = IdentityCryptoService.hashPAN(pan)!
 
@@ -28,6 +56,24 @@ export async function POST(req: NextRequest) {
     })
 
     if (account && account.full_name) {
+      const normalizedStoredDob = normalizeDobToYYYYMMDD(account.date_of_birth)
+
+      // Demographic Protection: If stored DOB does not exist, request DOB is missing, or they do not match, fail closed to MANUAL_ENTRY
+      if (!normalizedStoredDob || !normalizedReqDob || normalizedStoredDob !== normalizedReqDob) {
+        return ok({
+          success: true,
+          legal_name: '',
+          father_husband_name: '',
+          gender: '',
+          pan_number: pan,
+          dob,
+          source: 'MANUAL_ENTRY',
+          matched: false,
+          is_service_verified: false,
+          read_only_fields: [],
+        })
+      }
+
       return ok({
         success: true,
         legal_name: account.full_name,

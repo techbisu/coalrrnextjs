@@ -49,11 +49,20 @@ vi.mock('@/app/api/_server', () => ({
   withRequestContext: vi.fn((_req: any, fn: any) => fn()),
 }))
 
-vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => ({
-  LandAcqWorkflowService: vi.fn().mockImplementation(() => ({
+const { mockLandAcqWorkflowService } = vi.hoisted(() => {
+  const mockInstance = {
     onPlotAdded: vi.fn().mockResolvedValue(undefined),
     onCostCalcSubmitted: vi.fn().mockResolvedValue(undefined),
-  })),
+    onAdjacentMinesSelected: vi.fn().mockResolvedValue(undefined),
+    onMilestoneRecorded: vi.fn().mockResolvedValue(undefined),
+    onChecklistSatisfied: vi.fn().mockResolvedValue(undefined),
+  }
+  return { mockLandAcqWorkflowService: mockInstance }
+})
+
+vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => ({
+  LandAcqWorkflowService: vi.fn().mockImplementation(() => mockLandAcqWorkflowService),
+  landAcqWorkflowService: mockLandAcqWorkflowService,
 }))
 
 describe('M2 Lock Points: 3-Layer Enforcement (Domain & Use-Cases)', () => {

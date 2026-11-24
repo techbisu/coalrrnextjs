@@ -22,9 +22,10 @@ export class CheckNominationEligibilityUseCase implements IUseCase<EligibilityRe
 
     if (!nomineePan && request.pool_id) {
       const pool = await this.poolRepository.findPoolById(request.pool_id);
-      if (pool) {
-        nomineePan = pool.nominee_pan_hash || pool.nominee_aadhaar_hash;
+      if (!pool || !pool.nominee_pan_hash) {
+        return Result.ok({ eligible: false, reason: 'nomination.no_pan_on_pool' });
       }
+      nomineePan = pool.nominee_pan_hash;
     }
 
     if (nomineePan) {

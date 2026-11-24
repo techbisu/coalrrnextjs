@@ -1076,3 +1076,89 @@
 
 
 
+
+
+---
+
+### BR-60: Airtight Calculation, Deduplication & Sanctioned Quota Hard Backstops
+- **Category**: Cross-Module Financial Arithmetic, Statutory Cadastre & Employment Quota Integrity
+- **Rule Statement**:
+  1. **Direct Purchase Registered Sale Deed Deduplication**:
+     Registered sale deeds for Direct Purchase transactions are recorded at the proposal level in `acquisition.acq_proposal(deed_reg_no)`. A partial unique index (`uq_acq_proposal_deed_reg_no`) guarantees that no registered deed can be reused across multiple active proposals.
+  2. **Canonical Project Column Naming & Hard Quota Backstop (`proj_cd`)**:
+     The authoritative foreign key column identifying projects across all 13 PostgreSQL schemas is strictly `proj_cd` (matching PK `master.project.proj_cd`; never `project_id`). Hard database triggers on `disbursement.entitlement_ledger` (`trg_project_job_quota_limit`) and `employment.application` (`trg_chk_application_project_job_quota`) prevent allocating jobs or appointing candidates when cumulative allocated employment exceeds `master.project.total_emp_sanctioned`.
+  3. **Mathematical Closure on Compensation Payroll Lines**:
+     Every compensation payroll line must satisfy arithmetic closure within 2 paise tolerance:
+     $$\text{total\_award} \equiv \text{land\_value} + \text{asset\_value} + \text{solatium\_amount} + \text{escalation\_amount}$$
+     enforced via check constraint `chk_cpl_mathematical_closure`.
+  4. **Disbursement Order Component Sum Closure**:
+     Every disbursement order must satisfy component sum closure within 2 paise tolerance:
+     $$\text{total\_amount} \equiv \text{amount\_land} + \text{amount\_rnr}$$
+     enforced via check constraint `chk_order_component_sum`.
+  5. **Cross-Proposal Cadastral Plot Capacity Gate**:
+     Cumulative `to_be_acquired_area` across all active proposals for any physical cadastral plot (`master.land_plot.plot_id`) cannot exceed the plot's gross registered area (`total_ror_area`), enforced via trigger `trg_cross_proposal_plot_capacity` on `acquisition.plot_schedule`.
+  6. **Early Nominee Pooling Appointment Lock**:
+     Trigger `trg_nominee_candidate_not_appointed` on `employment.nominee_pool` immediately blocks any candidate who has already received a lifetime appointment (`employment.application.state = 'APPOINTED'`) from being entered into a new nomination pool.
+  7. **Disbursement Line Ceiling & Double Reversal Prevention**:
+     Disbursed amounts on `disbursement.order_line` cannot exceed determined compensation awards (`cpl.total_award`) via trigger `trg_order_line_amount_vs_award`. Duplicate reversals (`REV:%`) on `disbursement.form_d_ledger` are blocked via trigger `trg_prevent_double_reversal`.
+- **Verification Status**: **HOLDS** (Verified 2026-11-24)
+- **Code & Catalog Evidence**:
+  - Database Migration: `db/migrations/M99_airtight_calculation_and_deduplication_guards.sql`
+  - Unique Index: `uq_acq_proposal_deed_reg_no` ON `acquisition.acq_proposal(UPPER(TRIM(deed_reg_no)))`
+  - Check Constraints: `chk_cpl_mathematical_closure`, `chk_order_component_sum`, `chk_rnr_payroll_line_amounts`, `chk_acq_proposal_deed_non_empty`
+  - Triggers: `trg_project_job_quota_limit`, `trg_chk_application_project_job_quota`, `trg_form_i_claim_plots_sync`, `trg_cross_proposal_plot_capacity`, `trg_nominee_candidate_not_appointed`, `trg_order_line_amount_vs_award`, `trg_prevent_double_reversal`
+- **Enforcement Layer**: PostgreSQL Check Constraints + Partial Unique Indexes + Multi-Table Before/After Trigger Guards
+- **Last Verified**: 2026-11-24
+
+---
+
+### BR-61: Statutory Claims Intake Verification & Share Register Linkage Gates
+- **Category**: Land Acquisition Claims / Statutory Cadastre / Identity Fraud Prevention
+- **Rule Statement**:
+  1. **Plot Schedule Acquisition Status Gate**:
+     A Form-I claim cannot be submitted on any plot whose acquisition status is `CANCELLED`, `WITHDRAWN`, or `DROPPED`, or whose schedule is tagged `annexure_state = 'B'` (fully acquired/dropped). Any claim referencing such plots must be rejected before creation.
+  2. **Proposal Statutory Notification Gate**:
+     Claims intake can only occur when the parent acquisition proposal is active and has attained statutory notification / fork event status according to the acquisition regime:
+     - **Mode 1 (CBA Act 1957)**: At or past Gazette Section 9 publication (`GAZETTE_S9_PUBLISHED`, `GAZETTE_S11_PENDING`, `GAZETTE_S11_PUBLISHED`, `MUTATION_PENDING`, `PUBLISHED`, `APPROVED`).
+     - **Mode 2 (RFCTLARR 2013)**: At or past Section 19 declaration publication (`SEC19_PUBLISHED`, `MUTATION_PENDING`, `PUBLISHED`, `APPROVED`).
+     - **Mode 6 (Direct Purchase)** & Consensual Modes: At or past Registered Sale Deed Execution (`DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, `PUBLISHED`, `APPROVED`).
+     Unnotified proposals (e.g. `Drafting`, `UnitSubmitted`, `AreaVetting`) strictly reject citizen claim submissions with `claims.proposal_not_statutorily_notified`.
+  3. **Share Register Lock Gate**:
+     For register-first statutory modes (CBA Act and RFCTLARR), the RoR share register for the proposal must be formally locked by the surveyor (`register_locked_ts IS NOT NULL`) before claims intake opens. Rejects with `claims.share_register_not_locked` if unlocked.
+  4. **Citizen Entitlement Verification Gate**:
+     Claimant identity (hashed PAN / citizen ID) must match an unclaimed share slice (`claims.share_register.share_status = 'UNCLAIMED'`) on the target plot. Slices with conflicting PAN hashes or non-UNCLAIMED statuses are ineligible. If no unclaimed share slice exists for the claimant's PAN on the plot, the submission is rejected with statutory grievance direction (`claims.no_unclaimed_share_for_pan`).
+  5. **Deterministic Claim Code & Atomic Share Register Linkage**:
+     Every claim allocates a collision-resistant deterministic code (`FORM1-YYYY-XXXXX`) via database sequence or counter without `Math.random()`. Upon claim creation, the matching `claims.share_register` row is atomically updated to `share_status = 'CLAIMED'` and bound to `claim_id = claim.id`, while `claims.form_i_claim` links `share_reg_id` and verified `owner_id` within the same atomic transaction.
+- **Verification Status**: **HOLDS** (Verified 2026-11-24)
+- **Code & Catalog Evidence**:
+  - Use Case: `src/application/use-cases/land-acquisition/claims/SubmitClaimUseCase.ts` (Gates 1–4, deterministic sequence allocation, atomic share register linkage)
+  - Repository: `src/infrastructure/persistence/repositories/PrismaClaimRepository.ts` (`create` atomic `$transaction` with `share_register.update`, `findPlotScheduleByNoOrId`, `allocateClaimCode`)
+  - Interface: `src/modules/land-acquisition/interfaces/IClaimRepository.ts` (`allocateClaimCode`)
+  - Tests: `tests/unit/claims/submit-claim-statutory-gates.test.ts` (10 passing tests), `tests/unit/gates/share-register-contract-gate.test.ts` (6 passing tests), `tests/unit/application/use-cases/land-acquisition/claims/SubmitClaimUseCase.test.ts` (2 passing tests), `tests/integration/claims/m3-claims-e2e.test.ts` (3 passing tests)
+- **Enforcement Layer**: Clean Architecture Application Use Case + Domain Repository Atomic Transaction + Database State Machine Verification
+- **Last Verified**: 2026-11-24
+
+---
+
+### BR-62: Statutory Security & Identity Boundary Invariants (Form-A XOR, SSoT Citizen Capabilities, KYC DOB Protection, devOtp Production Guard)
+- **Category**: Security / Statutory Nomination / Identity Protection / RBAC
+- **Rule Statement**:
+  1. **Form-A Write-Side XOR Guard**:
+     Statutory Nomination Form-A write operations (`POST /api/claims/nomination-form-a`) must enforce write-side XOR check before creating/upserting pool contributions. If a plot or share has opted for monetary compensation (`opted_monetary_in_lieu === true` or share status `EXHAUSTED_MONETARY`), the submission MUST fail-closed with HTTP 400 Bad Request ("Plot has opted for monetary compensation in lieu of employment. Cannot be pledged for nominee employment.").
+  2. **Single Citizen Capability Map SSoT**:
+     Citizen portal permissions are defined in a single authoritative source of truth (`src/core/authorization/config/citizen-capabilities.config.ts`), directly consumed by both the middleware authorization engine (`authorizeApi`) and the database role seeder (`roleDefinitions['Citizen']`), preventing RBAC drift.
+  3. **KYC-Lookup Demographic Protection / DOB Verification**:
+     Citizen KYC lookup (`/api/citizen/auth/kyc-lookup` and `/api/citizen/nomination/kyc-lookup`) must verify input `dob` against stored `date_of_birth` (normalized to YYYY-MM-DD). If mismatched, stored name and demographics MUST NOT be revealed; the endpoint returns the fail-closed `MANUAL_ENTRY` shape (`matched: false, source: 'MANUAL_ENTRY'`).
+  4. **devOtp Production Safety Guard & Pool Acreage Constant**:
+     `authConfig.allowTestOtpExposure` enforces a strict production guard that throws an error if attempted in production. Employment pooling acreage strictly references `employmentConfig.minPoolAcreage` instead of hardcoded float literals, and project code resolution validates against `master.project` without fallback to `'DEFAULT'`.
+- **Verification Status**: **HOLDS** (Verified 2026-11-24)
+- **Code & Catalog Evidence**:
+  - `src/app/api/claims/nomination-form-a/route.ts` (write-side XOR check, `employmentConfig.minPoolAcreage`, strict project resolution)
+  - `src/core/authorization/config/citizen-capabilities.config.ts` (authoritative SSoT)
+  - `src/core/authorization/middleware/authorize.ts` (wires `CITIZEN_CAPABILITIES`)
+  - `prisma/seed/role.seed.ts` (wires `CITIZEN_CAPABILITIES` into Citizen role)
+  - `src/app/api/citizen/auth/kyc-lookup/route.ts` & `src/app/api/citizen/nomination/kyc-lookup/route.ts` (DOB comparison & demographic protection)
+  - `src/core/config/auth.config.ts` (startup and execution production guards)
+  - Tests: `tests/unit/api/citizen/kyc-lookup.test.ts`, `tests/unit/auth/test-otp-exposure.test.ts`, `tests/unit/employment/form-a-xor-and-citizen-ssot.test.ts`
+- **Enforcement Layer**: API Route Handlers + Zod Validation + Authorize Middleware + Auth Config Guards
+- **Last Verified**: 2026-11-24

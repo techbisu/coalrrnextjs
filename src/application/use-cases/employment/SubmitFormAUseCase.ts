@@ -2,11 +2,23 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result } from '@/core/result/Result';
 import { INomineePoolRepository } from '@/modules/employment/interfaces/INomineePoolRepository';
 import { AddContributionSchema } from '@/shared/schemas/nominee-pool.schema';
+import { z } from 'zod';
 import { Decimal } from 'decimal.js';
 import { employmentConfig } from '@/core/config/employment.config';
 import { CheckNominationEligibilityUseCase } from './CheckNominationEligibilityUseCase';
 
-export class SubmitFormAUseCase implements IUseCase<any, any> {
+export const SubmitFormASchema = AddContributionSchema.extend({
+  actor_id: z.string().min(1, 'validation.required'),
+});
+
+export type SubmitFormAInput = z.infer<typeof SubmitFormASchema>;
+
+export interface SubmitFormAResult {
+  pool_id: string;
+  contribution_id: string;
+}
+
+export class SubmitFormAUseCase implements IUseCase<SubmitFormAInput, SubmitFormAResult> {
   private readonly eligibilityChecker: CheckNominationEligibilityUseCase;
 
   constructor(
@@ -16,8 +28,8 @@ export class SubmitFormAUseCase implements IUseCase<any, any> {
     this.eligibilityChecker = eligibilityChecker ?? new CheckNominationEligibilityUseCase(this.poolRepository);
   }
 
-  async execute(request: any): Promise<Result<any>> {
-    const parsed = AddContributionSchema.safeParse(request);
+  async execute(request: SubmitFormAInput): Promise<Result<SubmitFormAResult>> {
+    const parsed = SubmitFormASchema.safeParse(request);
     if (!parsed.success) {
       return Result.fail(parsed.error.issues[0].message);
     }
@@ -56,19 +68,13 @@ export class SubmitFormAUseCase implements IUseCase<any, any> {
       return Result.fail('validation.share_exceeded');
     }
 
-    const monetaryPlot = null; // Covered by opted_monetary_in_lieu check above
-
-    if (monetaryPlot) {
-      return Result.fail('nomination.monetary_in_lieu_opted');
-    }
-
     let pool = await this.poolRepository.findByNomineePan(data.nominee_pan_hash);
     if (!pool) {
       pool = await this.poolRepository.create({
         nominee_pan_hash: data.nominee_pan_hash,
         nominee_name: data.nominee_name,
-        proj_cd: data.proj_cd ?? request.proj_cd,   // proj_cd, e.g. 'PROJ-2024-001'
-        entry_by: request.actor_id
+        proj_cd: data.proj_cd,
+        entry_by: data.actor_id,
       });
     }
 
@@ -78,7 +84,7 @@ export class SubmitFormAUseCase implements IUseCase<any, any> {
       form_i_claim_id: data.form_i_claim_id,  // optional — present for PORTAL/ASSISTED paths
       share_acres: requestedAcres,
       source: employmentConfig.nominationSources.PORTAL,
-      entry_by: request.actor_id
+      entry_by: data.actor_id,
     });
 
     return Result.ok({ pool_id: pool.pool_id ?? pool.id, contribution_id: contribution.id });

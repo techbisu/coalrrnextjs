@@ -172,15 +172,21 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       let gate8Passed = true
       let gate8Msg = 'Land possession status verified'
       try {
-        const unpossessed = await this.employmentRepository.getUnpossessedPlots(app.pool_id)
-        if (unpossessed.length > 0) {
+        const poolId = app.pool_id || (app as any).nominee_pool_id
+        if (!poolId) {
           gate8Passed = false
-          gate8Msg = 'Patta plot contribution has not completed physical possession (status != TAKEN)'
+          gate8Msg = 'Patta possession verification failed: Nominee pool ID missing'
+        } else {
+          const unpossessed = await this.employmentRepository.getUnpossessedPlots(poolId)
+          if (unpossessed.length > 0) {
+            gate8Passed = false
+            gate8Msg = 'Patta plot contribution has not completed physical possession (status != TAKEN)'
+          }
         }
       } catch (err: any) {
-        // Fail loud per BR-21: possession check error must not silently auto-pass
+        // Fail closed per BR-21: possession check error must not silently auto-pass
         gate8Passed = false
-        gate8Msg = `Failed to verify land possession status: ${err?.message || 'Database error'}`
+        gate8Msg = `Patta possession verification failed: ${err instanceof Error ? err.message : String(err)}`
       }
 
       gates.push({

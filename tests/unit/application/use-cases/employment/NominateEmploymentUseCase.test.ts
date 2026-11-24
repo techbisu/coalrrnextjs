@@ -18,7 +18,7 @@ describe('NominateEmploymentUseCase', () => {
       nominee_name: 'John Doe',
       claimId: 'claim-1',
       // missing nomineeHash and share_acres
-    })
+    } as any)
     expect(result.isFailure).toBe(true)
     expect(result.error).toContain('required')
   })

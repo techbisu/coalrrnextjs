@@ -7,7 +7,7 @@ import { IProposalRepository } from '@/domain/entities/proposal'
 import { EventBus } from '@/core/notifications/EventBus'
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di'
 import { NotFoundException } from '@/core/errors'
-import { LandAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService'
+import { LandAcqWorkflowService, landAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService'
 import { getTenantTransactionContext, runWithRequestContext } from '@/core/context/RequestContext'
 import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
 
@@ -35,10 +35,14 @@ export interface UpdateProposalResponse {
 }
 
 export class UpdateProposalUseCase implements IUseCase<UpdateProposalRequest, UpdateProposalResponse> {
+  private readonly landAcqWorkflowService: LandAcqWorkflowService
+
   constructor(
     private readonly proposalRepository: IProposalRepository,
-    private readonly landAcqWorkflowService: LandAcqWorkflowService = new LandAcqWorkflowService()
-  ) {}
+    workflowService?: LandAcqWorkflowService
+  ) {
+    this.landAcqWorkflowService = workflowService ?? landAcqWorkflowService
+  }
 
   async execute(request: UpdateProposalRequest): Promise<Result<UpdateProposalResponse>> {
     // 1. Find proposal

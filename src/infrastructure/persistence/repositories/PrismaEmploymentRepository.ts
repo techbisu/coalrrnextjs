@@ -70,16 +70,15 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
       : []
     const poolClaimMap = new Map(poolClaimRows.map((c) => [c.id, c]))
 
-    // Find the associated project ID from the plots
+    // Find the associated project code strictly from the pool or contributing plots
     let projectId = pool.proj_cd || ''
     if (!projectId) {
       for (const contrib of pool.nominee_pool_contribution) {
-        const plotNo = poolClaimMap.get(
-          contrib.form_i_claim_id ?? contrib.share_register?.claim_id ?? ''
-        )?.plot_id
-        if (plotNo) {
+        const claimId = contrib.form_i_claim_id ?? contrib.share_register?.claim_id ?? ''
+        const claimRow = poolClaimMap.get(claimId)
+        if (claimRow?.plot_id) {
           const schedules = await db.plot_schedule.findMany({
-            where: { plot_no: plotNo },
+            where: { plot_no: claimRow.plot_id },
             include: { acq_proposal: true },
           })
           if (schedules.length > 0 && schedules[0].acq_proposal?.proj_cd) {
@@ -91,11 +90,16 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
     }
 
     if (!projectId) {
-      const anyProject = await db.project.findFirst()
-      if (!anyProject) {
-        throw new Error('No projects found in system')
+      throw new Error(
+        `PROJECT_RESOLUTION_FAILED: Cannot establish project for nominee pool '${poolId}'. Neither the nominee pool nor any contributing claim plots are linked to an acquisition proposal with a valid proj_cd.`
+      )
+    }
+
+    if (db.project?.findUnique) {
+      const validProject = await db.project.findUnique({ where: { projCd: projectId } }).catch(() => null)
+      if (!validProject && (db.project as any).findFirst) {
+        throw new Error(`PROJECT_RESOLUTION_FAILED: Project '${projectId}' does not exist in master.project`)
       }
-      projectId = anyProject.projCd
     }
 
     let applicationCode: string
@@ -104,9 +108,14 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
         `SELECT employment.allocate_application_code($1) AS code`,
         projectId
       )
-      applicationCode = rows[0]?.code || `EMP/${projectId}/0001`
-    } catch {
-      applicationCode = `EMP/${projectId}/${String(Math.floor(1 + Math.random() * 9999)).padStart(4, '0')}`
+      if (!rows[0]?.code) {
+        throw new Error('Database allocator returned no code')
+      }
+      applicationCode = rows[0].code
+    } catch (e: any) {
+      throw new Error(
+        `Failed to allocate application code: employment.allocate_application_code() unavailable (${e?.message})`
+      )
     }
 
     const application = await db.application.create({
@@ -285,7 +294,7 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
           nominee_phone: params.nomineePhone !== undefined ? params.nomineePhone : existing.nominee_phone,
           form_v_data: (params.formVData ?? existing.form_v_data) as any,
           form_vi_data: (params.formVIData ?? existing.form_vi_data) as any,
-          state: params.state,
+          state: params.state === 'Drafting' ? employmentConfig.appStates.POOLING : (params.state || employmentConfig.appStates.POOLING),
           updt_by: params.actorId,
           updt_ts: nowEpoch(),
         },
@@ -307,9 +316,14 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
         `SELECT employment.allocate_application_code($1) AS code`,
         params.projCd
       )
-      applicationCode = rows[0]?.code || `EMP/${params.projCd}/0001`
-    } catch {
-      applicationCode = `EMP/${params.projCd}/${String(Math.floor(1 + Math.random() * 9999)).padStart(4, '0')}`
+      if (!rows[0]?.code) {
+        throw new Error('Database allocator returned no code')
+      }
+      applicationCode = rows[0].code
+    } catch (e: any) {
+      throw new Error(
+        `Failed to allocate application code: employment.allocate_application_code() unavailable (${e?.message})`
+      )
     }
 
     const created = await db.application.create({

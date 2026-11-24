@@ -4,8 +4,7 @@ import { INomineePoolRepository } from '@/modules/employment/interfaces/INominee
 import { Decimal } from 'decimal.js'
 
 export interface NominateEmploymentRequest {
-  nominee_aadhaar_hash?: string
-  nominee_pan_hash?: string
+  nominee_pan_hash: string
   nominee_name?: string
   relationship?: string
   claimId?: string
@@ -20,9 +19,9 @@ export class NominateEmploymentUseCase implements IUseCase<NominateEmploymentReq
   constructor(private readonly nomineePoolRepo: INomineePoolRepository) {}
 
   async execute(request: NominateEmploymentRequest): Promise<Result<any, string>> {
-    const nomineeHash = request.nominee_pan_hash || request.nominee_aadhaar_hash
+    const nomineeHash = request.nominee_pan_hash
     if (!nomineeHash || !request.nominee_name || !request.claimId || !request.share_acres) {
-      return Result.fail('nominee_aadhaar_hash (or nominee_pan_hash), nominee_name, claimId, share_acres required')
+      return Result.fail('nominee_pan_hash, nominee_name, claimId, share_acres required')
     }
 
     const shareAcres = new Decimal(request.share_acres.toString())
