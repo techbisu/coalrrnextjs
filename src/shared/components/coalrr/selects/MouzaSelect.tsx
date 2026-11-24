@@ -50,6 +50,20 @@ export const MouzaSelect = React.forwardRef<HTMLButtonElement, MouzaSelectProps>
     }: MouzaSelectProps,
     _ref
   ) {
+    const [searchQuery, setSearchQuery] = React.useState('')
+    const [debouncedSearch, setDebouncedSearch] = React.useState('')
+
+    React.useEffect(() => {
+      const handler = setTimeout(() => {
+        setDebouncedSearch(searchQuery)
+      }, 250)
+      return () => clearTimeout(handler)
+    }, [searchQuery])
+
+    const trimmedSearch = debouncedSearch.trim()
+    const isSearchActive =
+      trimmedSearch.length >= 2 || (trimmedSearch.length > 0 && !isNaN(Number(trimmedSearch)))
+
     const dependencies = React.useMemo(() => {
       const deps: Record<string, any> = {}
       if (!ignoreCascade) {
@@ -58,16 +72,24 @@ export const MouzaSelect = React.forwardRef<HTMLButtonElement, MouzaSelectProps>
         if (blockLgd) deps.block_lgd = blockLgd
         if (projCd) deps.proj_cd = projCd
       }
+      if (isSearchActive) {
+        deps.q = trimmedSearch
+      }
       const valueArr = Array.isArray(value) ? value : (value ? [value] : [])
       if (valueArr.length > 0) {
         deps.values = valueArr
       }
       return deps
-    }, [ignoreCascade, stateLgd, districtLgd, blockLgd, projCd, value])
+    }, [ignoreCascade, stateLgd, districtLgd, blockLgd, projCd, isSearchActive, trimmedSearch, value])
+
+    const hasPreselectedValue = Boolean(value !== null && value !== undefined && value !== '')
+    const hasParentCascade = Boolean(blockLgd || districtLgd || stateLgd)
+    const shouldEnableLookup = isSearchActive || hasPreselectedValue || hasParentCascade
 
     const { data, isLoading, error } = useMasterLookup({
       masterName: 'mouza',
       dependencies,
+      enabled: shouldEnableLookup,
     })
 
     const options = React.useMemo(() => {
@@ -107,8 +129,14 @@ export const MouzaSelect = React.forwardRef<HTMLButtonElement, MouzaSelectProps>
         options={options}
         value={normalizedValue}
         onChange={onChange}
+        onSearch={setSearchQuery}
         onBlur={onBlur}
-        placeholder={placeholder}
+        placeholder={placeholder || 'Search Mouza by name, JL No, or LGD...'}
+        emptyText={
+          debouncedSearch.trim().length >= 2 || !isNaN(Number(debouncedSearch.trim()))
+            ? 'No mouza found matching your search.'
+            : 'Type at least 2 characters or digits to search Mouza...'
+        }
         isLoading={isLoading}
         disabled={disabled || !!error}
         className={className}

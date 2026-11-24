@@ -50,7 +50,24 @@ export async function GET(
     const pkConfig = config.columns.find(c => c.key === primaryKey)
     const pkIsNumeric = pkConfig?.type === 'number'
 
-    // Build where clause: activeOnly + cascade dependency filters + selected values for Edit mode
+    const searchTerm = searchParams.get('q')?.trim() || searchParams.get('search')?.trim()
+    const valuesParam = searchParams.get('values')
+    const limitParam = searchParams.get('limit') || searchParams.get('take')
+
+    // If mouza lookup without any search query, values, or cascade parent filters:
+    // Do NOT load all 10,000 mouzas into memory!
+    if (
+      normalizedTable === 'mouza' &&
+      !searchTerm &&
+      !valuesParam &&
+      !searchParams.get('block_lgd') &&
+      !searchParams.get('district_lgd') &&
+      !searchParams.get('state_lgd')
+    ) {
+      return NextResponse.json({ options: [] })
+    }
+
+    // Build where clause: activeOnly + cascade dependency filters + search query + selected values
     const buildWhere = (useBigInt: boolean) => {
       const filters: any = {}
 
@@ -64,9 +81,34 @@ export async function GET(
         filters.lockedAt = { not: null }
       }
 
+      // Search term filtering across searchKeys or primaryKey
+      if (searchTerm) {
+        const searchKeys = config.searchKeys || [labelKey]
+        const orConditions: any[] = searchKeys.map((k) => ({
+          [k]: { contains: searchTerm, mode: 'insensitive' },
+        }))
+        if (!isNaN(Number(searchTerm)) && pkIsNumeric) {
+          orConditions.push({
+            [primaryKey]: useBigInt ? BigInt(searchTerm) : Number(searchTerm),
+          })
+        }
+        filters.OR = orConditions
+      }
+
       // Cascade dependency filters (e.g. district_lgd=704 → filter blocks by district)
       searchParams.forEach((value, rawKey) => {
-        if (rawKey === 'values' || rawKey === 'activeOnly' || rawKey === 'ignore_scope' || !value) return
+        if (
+          rawKey === 'values' ||
+          rawKey === 'activeOnly' ||
+          rawKey === 'ignore_scope' ||
+          rawKey === 'q' ||
+          rawKey === 'search' ||
+          rawKey === 'limit' ||
+          rawKey === 'take' ||
+          !value
+        ) {
+          return
+        }
         const key = rawKey === 'role' && config.modelName === 'user' ? 'designation' : rawKey
         const colConfig = config.columns.find(c => c.key === key)
         if (!colConfig) return
@@ -88,7 +130,6 @@ export async function GET(
       })
 
       // Selected values param — ensures pre-selected items always appear in Edit mode
-      const valuesParam = searchParams.get('values')
       const valuesList = valuesParam ? valuesParam.split(',').filter(Boolean) : []
 
       if (valuesList.length > 0) {
@@ -97,6 +138,9 @@ export async function GET(
           if (pkConfig?.type === 'boolean') return v === 'true'
           return v
         })
+        if (Object.keys(filters).length === 0) {
+          return { [primaryKey]: { in: parsedValues } }
+        }
         // OR: base filters OR forced PK match (so selected labels always resolve)
         return { OR: [filters, { [primaryKey]: { in: parsedValues } }] }
       }
@@ -104,12 +148,20 @@ export async function GET(
       return filters
     }
 
+    const take = limitParam
+      ? Math.min(Math.max(1, parseInt(limitParam, 10)), 2000)
+      : searchTerm
+      ? 50
+      : normalizedTable === 'mouza'
+      ? 50
+      : 2000
+
     const records = await Container.masterLookupRepository.findLookupRecords({
       modelName,
       whereWithBigInt: buildWhere(true),
       whereWithNumber: buildWhere(false),
       orderBy: { [labelKey]: 'asc' },
-      take: 2000,
+      take,
     })
 
     const options = records.map((r: any) => ({

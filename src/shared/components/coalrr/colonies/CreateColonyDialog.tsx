@@ -207,6 +207,7 @@ export function CreateColonyDialog({
                         disabled={createColonyMutation.isPending}
                         aria-invalid={!!fieldState.error}
                         className="w-full min-w-0 max-w-full"
+                        placeholder="Select Mining Project..."
                       />
                     </FormControl>
                     <FormMessage className="min-h-[1.25rem] text-xs" />
@@ -235,6 +236,7 @@ export function CreateColonyDialog({
                         onBlur={field.onBlur}
                         aria-invalid={!!fieldState.error}
                         className="w-full min-w-0 max-w-full"
+                        placeholder="Search Mouza by name, JL No, or LGD..."
                       />
                     </FormControl>
                     <FormMessage className="min-h-[1.25rem] text-xs" />
