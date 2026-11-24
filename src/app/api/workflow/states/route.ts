@@ -24,7 +24,16 @@ import { resolveWorkflowCode, normalizeModuleCode, WORKFLOW_CODES, type Workflow
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(req: NextRequest) {
-  const auth = await authorizeApi(['workflow.view', 'proposal.view', 'payroll.view', 'project.view'])
+  const auth = await authorizeApi([
+    'workflow.view',
+    'proposal.view',
+    'payroll.view',
+    'project.view',
+    'rnr.view',
+    'paf.view',
+    'possession.view',
+    'employment.view',
+  ])
   if (!auth.success) return auth.response
 
   try {

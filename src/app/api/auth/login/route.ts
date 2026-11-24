@@ -10,7 +10,7 @@ import { z } from 'zod'
 
 const EclLoginSchema = z.object({
   portal: z.literal('ecl'),
-  email: z.string().email(),
+  email: z.string().min(3),
   password: z.string().min(1),
 })
 
@@ -40,6 +40,10 @@ export async function POST(req: NextRequest) {
 
       const isPasswordValid = await bcrypt.compare(password, user.passwordHash)
       if (!isPasswordValid) return badRequest('Invalid email or password')
+
+      if (!user.isActive || user.verifiedAt === null) {
+        return badRequest('Your account registration is pending administrative review. You cannot log in until verified and assigned roles by an administrator.')
+      }
 
       // Refresh password hash as requested
       const newHash = await bcrypt.hash(password, 12)

@@ -16,6 +16,7 @@ import {
   ChevronDown,
   ChevronUp,
   Sparkles,
+  Route,
   Check,
   Undo2,
   Lock,
@@ -26,6 +27,7 @@ import {
   Eye,
   Shield,
   Loader2,
+  ListChecks,
 } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -47,6 +49,21 @@ export interface StageStep {
   description?: string
 }
 
+export interface WorkflowTaskCompletedItem {
+  id: string
+  taskType: 'CHECKLIST' | 'MILESTONE' | 'DOCUMENT' | 'GATE' | 'CUSTOM'
+  title: string
+  code?: string
+  status?: string
+  completedAt?: Date | string
+  completedBy?: string | number
+  authority?: string
+  referenceNo?: string
+  remarks?: string
+  documentId?: string
+  metadata?: Record<string, any>
+}
+
 export interface WorkflowActionHistoryItem {
   id: string
   processId?: string
@@ -61,6 +78,7 @@ export interface WorkflowActionHistoryItem {
   recommendation?: string | null
   inReplyTo?: string | null
   meta?: Record<string, any> | null
+  tasksCompleted?: WorkflowTaskCompletedItem[]
   createdAt: string | Date
   attachment?: {
     id: string
@@ -96,6 +114,10 @@ export interface UnifiedWorkflowTimelineProps {
   maxHeight?: number | string
   defaultOpen?: boolean
   className?: string
+  /** Whether to render the internal horizontal stage stepper (defaults to false; prefer top StageProgressLine per DEC-40) */
+  showStepper?: boolean
+  /** Sort order of immutable audit trail actions: 'desc' (latest action first, default) | 'asc' */
+  sortOrder?: 'desc' | 'asc'
   onDownloadFile?: (fileId: string) => void
   onExecuteTransition?: (transition: any) => void
   onSelectTab?: (tab: 'checklist' | 'plots' | 'milestones' | any) => void
@@ -132,6 +154,140 @@ function getInitials(name?: string): string {
     .toUpperCase()
 }
 
+function ActionCompletedTasksList({
+  tasks,
+  t,
+  onDownloadFile,
+}: {
+  tasks: WorkflowTaskCompletedItem[]
+  t: (key: string, defaultValue?: string) => string
+  onDownloadFile?: (fileId: string) => void
+}) {
+  const [isExpanded, setIsExpanded] = useState(false)
+  if (!tasks || tasks.length === 0) return null
+
+  // Show first 3 tasks if not expanded, or all if expanded
+  const displayTasks = isExpanded ? tasks : tasks.slice(0, 3)
+  const hasMore = tasks.length > 3
+
+  const getTaskBadge = (taskType: string) => {
+    switch (taskType) {
+      case 'CHECKLIST':
+        return {
+          label: t('task_type_checklist', 'Checklist Rule'),
+          badgeClass: 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/40 dark:text-sky-300',
+        }
+      case 'MILESTONE':
+        return {
+          label: t('task_type_milestone', 'Statutory Milestone'),
+          badgeClass: 'bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300',
+        }
+      case 'DOCUMENT':
+        return {
+          label: t('task_type_document', 'Document Attached'),
+          badgeClass: 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300',
+        }
+      case 'GATE':
+        return {
+          label: t('task_type_gate', 'Prerequisite Gate'),
+          badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300',
+        }
+      default:
+        return {
+          label: t('task_type_custom', 'Action Item'),
+          badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/40 dark:text-indigo-300',
+        }
+    }
+  }
+
+  return (
+    <div className="p-3 rounded-lg border border-border/70 bg-card/60 dark:bg-card/40 space-y-2 text-xs">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 font-bold text-foreground">
+          <ListChecks className="h-3.5 w-3.5 text-primary" />
+          <span>{t('tasks_completed_heading', 'Tasks Completed during this Stage')}</span>
+          <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-mono ml-1">
+            {tasks.length}
+          </Badge>
+        </div>
+        {hasMore && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground gap-1"
+            onClick={() => setIsExpanded(!isExpanded)}
+          >
+            <span>{isExpanded ? t('show_less', 'Show Less') : t('show_all_tasks', `Show All (${tasks.length})`)}</span>
+            {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </Button>
+        )}
+      </div>
+
+      <div className="space-y-1.5 pt-0.5">
+        {displayTasks.map((task, taskIdx) => {
+          const typeConfig = getTaskBadge(task.taskType)
+          return (
+            <div
+              key={task.id || taskIdx}
+              className="flex items-start justify-between gap-2 p-2 rounded-md bg-muted/40 hover:bg-muted/60 transition-colors border border-border/40"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-semibold text-foreground leading-tight">
+                      {task.title}
+                    </span>
+                    <Badge variant="outline" className={cn('text-[10px] py-0 px-1 border font-medium', typeConfig.badgeClass)}>
+                      {typeConfig.label}
+                    </Badge>
+                  </div>
+                  {(task.authority || task.referenceNo) && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {task.authority && <span>Authority: {task.authority}</span>}
+                      {task.authority && task.referenceNo && <span> &bull; </span>}
+                      {task.referenceNo && <span>Ref: {task.referenceNo}</span>}
+                    </p>
+                  )}
+                  {task.remarks && (
+                    <p className="text-[11px] text-muted-foreground italic">
+                      &ldquo;{task.remarks}&rdquo;
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                {task.documentId && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-6 px-1.5 text-[10px] gap-1 border-border/70"
+                    onClick={() => {
+                      if (onDownloadFile) {
+                        onDownloadFile(String(task.documentId))
+                      } else {
+                        window.open(`/api/files/${task.documentId}/download`, '_blank')
+                      }
+                    }}
+                    title={t('view_task_doc', 'View Document')}
+                  >
+                    <Paperclip className="h-3 w-3 text-primary" />
+                    <span>Doc</span>
+                  </Button>
+                )}
+                <Badge variant="outline" className="text-[10px] py-0 px-1 font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500/30">
+                  {task.status || 'COMPLETED'}
+                </Badge>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function UnifiedWorkflowTimeline({
   processId,
   entityType,
@@ -143,6 +299,8 @@ export function UnifiedWorkflowTimeline({
   maxHeight = 650,
   defaultOpen = true,
   className = '',
+  showStepper = false,
+  sortOrder = 'desc',
   onDownloadFile,
   onExecuteTransition,
   onSelectTab,
@@ -276,6 +434,101 @@ export function UnifiedWorkflowTimeline({
     staleTime: 10 * 1000,
   })
 
+  const rawItems = data?.history || []
+  const parallelTasks = data?.parallelTasks || []
+
+  // Normalize items to unified schema
+  const normalizedItems: WorkflowActionHistoryItem[] = useMemo(() => {
+    return rawItems.map((item: any, idx: number) => {
+      const meta = item.meta ? (typeof item.meta === 'string' ? JSON.parse(item.meta) : item.meta) : null
+      const fromState = item.fromState || item.from_state || ''
+      const toState = item.toState || item.to_state || ''
+      const action = item.action || 'STAGE_TRANSITION'
+      const actorName = item.actorName || item.user?.name || item.user_name_label || (item.actorId ? `User #${item.actorId}` : 'Authorized Officer')
+      const actorEmail = item.actorEmail || item.user?.email
+      const actorRole = meta?.targetRole || meta?.actorRole || item.user?.designation || item.user_role_label || 'Officer'
+      const justification = item.justification || item.comments || ''
+      const recommendation = item.recommendation || (typeof item.recommendations_json === 'string' ? item.recommendations_json : null)
+      const createdAt = item.createdAt || item.entry_ts || new Date()
+      const rawAtts = item.attachments || meta?.attachments || []
+      const supportingFileId = meta?.supportingFileId
+      const itemAttachments: Array<{ id: string; file_id?: string; original_name: string; fileSizeKb?: number; status?: string }> = [
+        ...(Array.isArray(rawAtts)
+          ? rawAtts.map((a: any) => ({
+              id: String(a.fileId || a.file_id || a.id),
+              file_id: String(a.file_id || a.fileId || a.id),
+              original_name: a.fileName || a.file_name || a.original_name || a.file_record?.original_name || 'Supporting Document',
+              fileSizeKb: a.fileSizeKb || a.file_size_kb,
+              status: 'ACTIVE',
+            }))
+          : []),
+        ...(supportingFileId && !rawAtts.some((a: any) => (a.fileId || a.file_id || a.id) === supportingFileId)
+          ? [{
+              id: String(supportingFileId),
+              file_id: String(supportingFileId),
+              original_name: meta?.fileName || 'Supporting Document',
+              status: 'ACTIVE',
+            }]
+          : []),
+        ...(item.attachment && !rawAtts.some((a: any) => a.id === item.attachment.id) ? [item.attachment] : []),
+      ]
+      const primaryAttachment = itemAttachments[0] || null
+
+      const tasksCompleted: WorkflowTaskCompletedItem[] = [
+        ...(Array.isArray(item.tasksCompleted)
+          ? item.tasksCompleted
+          : Array.isArray(item.tasks_completed)
+          ? item.tasks_completed
+          : Array.isArray(meta?.tasks_completed)
+          ? meta.tasks_completed
+          : Array.isArray(meta?.tasksCompleted)
+          ? meta.tasksCompleted
+          : []),
+      ]
+
+      return {
+        id: String(item.id || item.wah_id || idx),
+        processId: item.processId || item.process_id,
+        action,
+        fromState,
+        toState,
+        actorId: item.actorId || item.actor_id || item.user_id,
+        actorName,
+        actorEmail,
+        actorRole,
+        justification,
+        recommendation,
+        inReplyTo: item.inReplyTo || item.in_reply_to,
+        meta,
+        tasksCompleted,
+        createdAt,
+        attachment: primaryAttachment,
+        attachments: itemAttachments,
+      }
+    })
+  }, [rawItems])
+
+  // Sort history items: default 'desc' ensures latest action by user timeline shows first, then previous below
+  const sortedItems = useMemo(() => {
+    const items = [...normalizedItems]
+    return items.sort((a, b) => {
+      const timeA = new Date(a.createdAt).getTime()
+      const timeB = new Date(b.createdAt).getTime()
+      return sortOrder === 'asc' ? timeA - timeB : timeB - timeA
+    })
+  }, [normalizedItems, sortOrder])
+
+  // Group history items by date in sorted order
+  const groupedHistory = useMemo(() => {
+    return sortedItems.reduce((acc, item) => {
+      const header = formatDateHeader(item.createdAt)
+      if (!acc[header]) acc[header] = []
+      acc[header].push(item)
+      return acc
+    }, {} as Record<string, WorkflowActionHistoryItem[]>)
+  }, [sortedItems])
+
+  // All hooks must be called unconditionally above before any early returns (Rules of Hooks)
   if (isLoading) {
     return (
       <div className={cn('rounded-xl border border-border/80 bg-card p-6 space-y-4 shadow-sm', className)}>
@@ -299,77 +552,10 @@ export function UnifiedWorkflowTimeline({
     )
   }
 
-  const rawItems = data?.history || []
-  const parallelTasks = data?.parallelTasks || []
-
-  // Normalize items to unified schema
-  const normalizedItems: WorkflowActionHistoryItem[] = rawItems.map((item: any, idx: number) => {
-    const meta = item.meta ? (typeof item.meta === 'string' ? JSON.parse(item.meta) : item.meta) : null
-    const fromState = item.fromState || item.from_state || ''
-    const toState = item.toState || item.to_state || ''
-    const action = item.action || 'STAGE_TRANSITION'
-    const actorName = item.actorName || item.user?.name || item.user_name_label || (item.actorId ? `User #${item.actorId}` : 'Authorized Officer')
-    const actorEmail = item.actorEmail || item.user?.email
-    const actorRole = meta?.targetRole || meta?.actorRole || item.user?.designation || item.user_role_label || 'Officer'
-    const justification = item.justification || item.comments || ''
-    const recommendation = item.recommendation || (typeof item.recommendations_json === 'string' ? item.recommendations_json : null)
-    const createdAt = item.createdAt || item.entry_ts || new Date()
-    const rawAtts = item.attachments || meta?.attachments || []
-    const supportingFileId = meta?.supportingFileId
-    const itemAttachments: Array<{ id: string; file_id?: string; original_name: string; fileSizeKb?: number; status?: string }> = [
-      ...(Array.isArray(rawAtts)
-        ? rawAtts.map((a: any) => ({
-            id: String(a.fileId || a.file_id || a.id),
-            file_id: String(a.file_id || a.fileId || a.id),
-            original_name: a.fileName || a.file_name || a.original_name || a.file_record?.original_name || 'Supporting Document',
-            fileSizeKb: a.fileSizeKb || a.file_size_kb,
-            status: 'ACTIVE',
-          }))
-        : []),
-      ...(supportingFileId && !rawAtts.some((a: any) => (a.fileId || a.file_id || a.id) === supportingFileId)
-        ? [{
-            id: String(supportingFileId),
-            file_id: String(supportingFileId),
-            original_name: meta?.fileName || 'Supporting Document',
-            status: 'ACTIVE',
-          }]
-        : []),
-      ...(item.attachment && !rawAtts.some((a: any) => a.id === item.attachment.id) ? [item.attachment] : []),
-    ]
-    const primaryAttachment = itemAttachments[0] || null
-
-    return {
-      id: String(item.id || item.wah_id || idx),
-      processId: item.processId || item.process_id,
-      action,
-      fromState,
-      toState,
-      actorId: item.actorId || item.actor_id || item.user_id,
-      actorName,
-      actorEmail,
-      actorRole,
-      justification,
-      recommendation,
-      inReplyTo: item.inReplyTo || item.in_reply_to,
-      meta,
-      createdAt,
-      attachment: primaryAttachment,
-      attachments: itemAttachments,
-    }
-  })
-
   const currentIndex = Math.max(effectiveStages.findIndex((s: any) => s.status === 'current'), 0)
   const currentStageObj = effectiveStages[currentIndex]
   const pendingActions = snapshot?.currentAssignment?.pendingActions || []
   const availableTransitions = snapshot?.availableTransitions || []
-
-  // Group history items by date
-  const groupedHistory = normalizedItems.reduce((acc, item) => {
-    const header = formatDateHeader(item.createdAt)
-    if (!acc[header]) acc[header] = []
-    acc[header].push(item)
-    return acc
-  }, {} as Record<string, WorkflowActionHistoryItem[]>)
 
   const currentDateHeader = formatDateHeader(new Date())
 
@@ -438,7 +624,7 @@ export function UnifiedWorkflowTimeline({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-bold text-foreground truncate">
-                {t('timeline_title', 'Workflow Stage Progress & Audit Timeline')}
+                {t('timeline_title', 'Workflow Progression & Audit Trail')}
               </span>
               {effectiveModule && (
                 <Badge variant="outline" className="text-xs font-mono bg-background">
@@ -464,24 +650,34 @@ export function UnifiedWorkflowTimeline({
 
       {isOpen && (
         <div className="p-4 space-y-6 animate-in fade-in-50 duration-200" style={{ maxHeight, overflowY: 'auto' }}>
-          {/* Executive Pipeline Stage Stepper Track */}
-          {effectiveStages.length > 0 && (
-            <div className="p-4 rounded-xl border border-border/80 bg-gradient-to-br from-card via-muted/10 to-card shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
+          {/* Executive Workflow Stage Progression Stepper Track (optional; canonical layout uses StageProgressLine per DEC-40) */}
+          {showStepper && effectiveStages.length > 0 && (
+            <div className="p-4 rounded-xl border border-border/80 bg-card shadow-xs space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-info dark:text-info" />
-                  <span className="text-xs font-bold text-foreground">Pipeline Stage Progress</span>
+                  <Route className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    {t('stage_progression', 'Workflow Stage Progression')}
+                  </span>
                 </div>
-                <Badge variant="secondary" className="font-mono text-xs font-semibold bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
-                  Stage {currentIndex + 1} of {effectiveStages.length}: {currentStageObj?.label || 'Drafting'}
+                <Badge
+                  variant="secondary"
+                  className="font-mono text-xs font-semibold border border-primary/20 bg-primary/5 text-primary"
+                >
+                  {t('stage_counter', {
+                    current: currentIndex + 1,
+                    total: effectiveStages.length,
+                    label: currentStageObj?.label || 'Drafting',
+                    defaultValue: `Stage ${currentIndex + 1} of ${effectiveStages.length}: ${currentStageObj?.label || 'Drafting'}`,
+                  })}
                 </Badge>
               </div>
 
               {/* Numbered Stepper Track */}
-              <div className="relative flex items-center justify-between px-2 pt-1 pb-2">
+              <div className="relative flex items-center justify-between px-2 pt-1 pb-2 overflow-x-auto min-w-0">
                 <div className="absolute left-6 right-6 top-4 h-1 bg-muted rounded-full -z-0" />
                 <div
-                  className="absolute left-6 top-4 h-1 bg-gradient-to-r from-success to-info rounded-full transition-all duration-500 -z-0"
+                  className="absolute left-6 top-4 h-1 bg-primary rounded-full transition-all duration-500 -z-0"
                   style={{
                     width: `${(currentIndex / Math.max(effectiveStages.length - 1, 1)) * 88}%`,
                   }}
@@ -493,12 +689,12 @@ export function UnifiedWorkflowTimeline({
                   const stepNum = idx + 1
 
                   return (
-                    <div key={`${step.code || idx}-${idx}`} className="flex flex-col items-center relative z-10 group">
+                    <div key={`${step.code || idx}-${idx}`} className="flex flex-col items-center relative z-10 group shrink-0 min-w-[50px]">
                       <div
                         className={cn(
                           'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all duration-300 shadow-xs cursor-pointer',
-                          isDone && 'bg-brand text-white ring-2 ring-success dark:ring-success',
-                          isCurrent && 'bg-info-solid text-info-foreground ring-4 ring-info/30 dark:ring-info/30 scale-110 shadow-md',
+                          isDone && 'bg-primary text-primary-foreground ring-2 ring-primary/40',
+                          isCurrent && 'bg-primary text-primary-foreground ring-4 ring-primary/20 scale-110 shadow-md font-extrabold',
                           !isDone && !isCurrent && 'bg-card text-muted-foreground border border-border/80'
                         )}
                       >
@@ -507,11 +703,12 @@ export function UnifiedWorkflowTimeline({
 
                       <span
                         className={cn(
-                          'mt-2 text-xs font-semibold text-center truncate max-w-[65px] sm:max-w-[85px] transition-colors',
-                          isCurrent && 'text-info-soft-foreground dark:text-info font-bold',
+                          'mt-2 text-xs text-center truncate max-w-[65px] sm:max-w-[85px] transition-colors',
+                          isCurrent && 'text-primary font-bold',
                           isDone && 'text-foreground font-medium',
                           !isDone && !isCurrent && 'text-muted-foreground'
                         )}
+                        title={step.label}
                       >
                         {step.label}
                       </span>
@@ -771,6 +968,15 @@ export function UnifiedWorkflowTimeline({
                                               ✓ COMPLETED
                                             </Badge>
                                           </div>
+
+                                          {/* Specific Tasks & Clearances Completed during this Review Stage */}
+                                          {item.tasksCompleted && item.tasksCompleted.length > 0 && (
+                                            <ActionCompletedTasksList
+                                              tasks={item.tasksCompleted}
+                                              t={t}
+                                              onDownloadFile={onDownloadFile}
+                                            />
+                                          )}
 
                                           {/* Mandatory Justification / Review Remarks (BR-29) */}
                                           {item.justification && (

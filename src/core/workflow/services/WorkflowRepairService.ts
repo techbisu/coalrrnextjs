@@ -65,6 +65,34 @@ export class WorkflowRepairService {
             actionsTaken.push('INITIALIZED_PAF_WORKFLOW');
             repaired = true;
           }
+        } else if (
+          moduleCode === MODULE_CODES.EMPLOYMENT_APP ||
+          entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
+        ) {
+          const app = await db.application
+            .findFirst({
+              where: { OR: [{ application_id: entityId }, { application_code: entityId }] },
+              select: { application_id: true, state: true },
+            })
+            .catch(() => null);
+
+          if (app && db.process?.create) {
+            instance = await db.process
+              .create({
+                data: {
+                  entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+                  entity_id: app.application_id,
+                  flow_code: 'EMPLOYMENT_APP',
+                  state: app.state || 'FORM_V_SUBMITTED',
+                },
+              })
+              .catch(() => null);
+
+            if (instance) {
+              actionsTaken.push('INITIALIZED_EMPLOYMENT_WORKFLOW');
+              repaired = true;
+            }
+          }
         }
 
         instance = await db.process.findFirst({

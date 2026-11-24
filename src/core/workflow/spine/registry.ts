@@ -79,6 +79,7 @@ export const FLOWS: Readonly<Record<string, WorkflowStateMachine>> = {
   [MODULE_CODES.EMPLOYMENT_APP]: employmentFlow,
   [MODULE_CODES.PAF_CENSUS]: pafCensusFlow,
   [PAF_FAMILY_FLOW_CODE]: pafFamilyFlow,
+  PAF_FAMILY: pafFamilyFlow,
   [MODULE_CODES.RNR_PAYROLL]: rnrPayrollFlow,
   [MODULE_CODES.RNR_ALLOTMENT]: rnrAllotmentFlow,
   [MODULE_CODES.FORM_I_CLAIM]: claimsFlow,

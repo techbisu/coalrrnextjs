@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
       'paf.view',
       'possession.view',
       'dashboard.view',
+      'employment.view',
       '*',
     ])
     if (!auth.success) {

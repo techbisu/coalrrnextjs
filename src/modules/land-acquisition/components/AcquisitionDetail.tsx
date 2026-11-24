@@ -11,7 +11,6 @@ import {
   Landmark,
   Calendar,
   AlertCircle,
-  History,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Alert, AlertTitle, AlertDescription } from '@/shared/components/ui/alert'
@@ -20,8 +19,7 @@ import {
   GenericWorkflowWorkspace,
   StatutoryDeclarationDialog,
   DocumentWorkspaceModal,
-  CollapsibleSectionCard,
-  VerticalPhaseTimeline,
+  UnifiedWorkflowTimeline,
   type WorkflowWorkspaceTab,
   type AdditionalWorkflowAction,
   type StageStep,
@@ -378,32 +376,22 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
         activeTab={activeTab}
         onTabChange={handleTabChange}
         metadataSlot={<ProposalMetaBreakdownCard schedule={schedule} />}
+        stageProgressSlot={
+          <StageProgressLine
+            states={dbStatesData ?? []}
+            currentStateCode={currentState}
+            loading={statesLoading}
+          />
+        }
         sidebarSlot={
-          <div className="space-y-6">
-            <StageProgressLine
-              states={dbStatesData ?? []}
-              currentStateCode={currentState}
-              loading={statesLoading}
-            />
-            <CollapsibleSectionCard
-              title={t('sidebar.timeline_title', 'Workflow Progression')}
-              subtitle={t('sidebar.timeline_subtitle', 'Live statutory route timeline')}
-              icon={History}
-              defaultOpen={false}
-            >
-              <VerticalPhaseTimeline
-                moduleCode={MODULE_CODES.LAND_SCHEDULE}
-                entityId={schedule.id}
-                stages={stages}
-                maxHeight={400}
-                onExecuteTransition={(transition) => {
-                  // This will be handled by the GenericWorkflowActionCenter in the sidebar
-                  // We can trigger the action through the same mechanism
-                }}
-                onSelectTab={(tab) => handleTabChange(tab)}
-              />
-            </CollapsibleSectionCard>
-          </div>
+          <UnifiedWorkflowTimeline
+            moduleCode={MODULE_CODES.LAND_SCHEDULE}
+            entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
+            entityId={schedule.id}
+            defaultOpen={false}
+            sortOrder="desc"
+            showStepper={false}
+          />
         }
       />
 

@@ -521,16 +521,100 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
       const p = data.submitted_nominations[0]
       expect(p.contributions.length).toBe(2)
 
-      // Contribution A is NOT Landowner B's
+      // Contribution A is NOT Landowner B's and is privacy-masked
       const contribA = p.contributions.find((c: any) => c.id === 'contrib-A')
       expect(contribA.is_my_contribution).toBe(false)
+      expect(contribA.owner_name).toBe('Co-Sharer Landowner')
+      expect(contribA.claim_code).toBeNull()
+      expect(contribA.signed_form_a_doc_id).toBeNull()
 
-      // Contribution B IS Landowner B's
+      // Contribution B IS Landowner B's and preserves full details
       const contribB = p.contributions.find((c: any) => c.id === 'contrib-B')
       expect(contribB.is_my_contribution).toBe(true)
+      expect(contribB.owner_name).toBe('Owner B')
+      expect(contribB.claim_code).toBe('CLM-B')
 
       // My contribution pointer maps to Landowner B's contribution
       expect(p.my_contribution_id).toBe('contrib-B')
+
+      // Aggregated header strings for landowner privacy
+      expect(p.claimant_name).toBe('Owner B (+ 1 co-sharer)')
+      expect(p.claim_code).toBe('CLM-B (+ 1 claim)')
+    })
+
+    it('nominee candidate sees FULL unmasked details of all contributing landowners and claims', async () => {
+      const candidatePan = 'JOINT0001A'
+      const candidatePanHash = IdentityCryptoService.hashPAN(candidatePan)!
+      const multiOwnerPool = {
+        pool_id: 'pool-multi-cand',
+        nominee_name: 'Joint Nominee',
+        nominee_pan_hash: candidatePanHash,
+        nominee_pan_last4: '001A',
+        relationship_with_landloser: 'Son',
+        pooled_acreage: 2.2000,
+        apply_button_unlocked: true,
+        owner_id: 'owner-uuid-A',
+        entry_by: 'citizen-owner-A',
+        entry_ts: new Date(),
+        updt_ts: new Date(),
+        nominee_pool_contribution: [
+          {
+            id: 'contrib-A',
+            pool_id: 'pool-multi-cand',
+            form_i_claim_id: 'claim-A',
+            share_acres: 1.2000,
+            entry_by: 'citizen-owner-A',
+          },
+          {
+            id: 'contrib-B',
+            pool_id: 'pool-multi-cand',
+            form_i_claim_id: 'claim-B',
+            share_acres: 1.0000,
+            entry_by: 'citizen-owner-B',
+          },
+        ],
+        application: [],
+      }
+
+      vi.mocked(db.employment_nominee_pool.findMany).mockResolvedValue([multiOwnerPool] as any)
+      vi.mocked(db.form_i_claim.findMany).mockResolvedValue([
+        { id: 'claim-A', claim_code: 'CLM-A', claimant_name: 'Owner A', citizen_id_hash: 'hash-owner-A', owner_id: 'owner-uuid-A', citizen_id: 'citizen-owner-A' },
+        { id: 'claim-B', claim_code: 'CLM-B', claimant_name: 'Owner B', citizen_id_hash: 'hash-owner-B', owner_id: 'owner-uuid-B', citizen_id: 'citizen-owner-B' },
+      ] as any)
+
+      // Nominee candidate logs in
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: 'candidate-user-uuid',
+        name: 'Joint Nominee',
+        full_name: 'Joint Nominee',
+        pan_hash: candidatePanHash,
+        pan_last4: '001A',
+        pan_number: candidatePan,
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: null,
+      })
+
+      const res = await GET()
+      expect(res.status).toBe(200)
+      const data = await res.json()
+
+      expect(data.submitted_nominations.length).toBe(1)
+      const p = data.submitted_nominations[0]
+      expect(p.role_in_pool).toBe('NOMINEE')
+
+      // Candidate sees all contributing landowners unmasked
+      expect(p.claimant_name).toBe('Owner A, Owner B')
+      expect(p.claim_code).toBe('CLM-A, CLM-B')
+      expect(p.contributions.length).toBe(2)
+
+      const contribA = p.contributions.find((c: any) => c.id === 'contrib-A')
+      expect(contribA.owner_name).toBe('Owner A')
+      expect(contribA.claim_code).toBe('CLM-A')
+
+      const contribB = p.contributions.find((c: any) => c.id === 'contrib-B')
+      expect(contribB.owner_name).toBe('Owner B')
+      expect(contribB.claim_code).toBe('CLM-B')
     })
   })
 

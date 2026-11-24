@@ -51,3 +51,6 @@ export { ReExecuteRouteDialog } from './ReExecuteRouteDialog'
 export type { ReExecuteRouteDialogProps } from './ReExecuteRouteDialog'
 
 export { WorkflowConfigViewer } from './WorkflowConfigViewer'
+
+export { StageProgressLine } from './StageProgressLine'
+export type { StageProgressLineProps, WorkflowStateItem } from './StageProgressLine'

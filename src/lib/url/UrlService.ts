@@ -90,7 +90,7 @@ export class UrlParser {
       'payments': 'payment-ledger',
       'nominations': 'nomination',
       'employment': 'employment',
-      'employment-wizard': 'employment-wizard',
+      'employment-wizard': 'employment',
       'workflows': 'workflow-inbox',
       'possession': 'possession'
     }

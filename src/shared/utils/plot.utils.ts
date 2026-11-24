@@ -322,6 +322,87 @@ export function formatMouzaWithJl(mouzaName?: string | null, jlNo?: string | num
 }
 
 /**
+ * Resolves and formats Mouza display standard: 'Mouza Name (J.L. No. X)'.
+ * Accepts explicit name and jlNo, or attempts resolution from a mouzaLookupMap when only mouzaLgd is given.
+ * Never outputs bare unlabelled numeric LGD codes.
+ */
+export function formatMouzaDisplay(params: {
+  mouzaName?: string | null;
+  jlNo?: string | number | null;
+  mouzaLgd?: string | number | bigint | null;
+  mouzaMap?: Record<string, { name?: string; jl_no?: string | number }> | null;
+  fallbackText?: string;
+}): string {
+  const { mouzaName, jlNo, mouzaLgd, mouzaMap, fallbackText } = params;
+
+  // 1. Direct name + JL
+  if (mouzaName && jlNo) {
+    return formatMouzaWithJl(mouzaName, jlNo);
+  }
+
+  // 2. Direct name without JL
+  if (mouzaName) {
+    return String(mouzaName).trim();
+  }
+
+  // 3. Resolve from mouzaMap if mouzaLgd is present
+  if (mouzaLgd && mouzaMap) {
+    const key = String(mouzaLgd).trim();
+    const entry = mouzaMap[key];
+    if (entry) {
+      if (entry.name && entry.jl_no) {
+        return formatMouzaWithJl(entry.name, entry.jl_no);
+      }
+      if (entry.name) return entry.name;
+      if (entry.jl_no) return `J.L. No. ${entry.jl_no}`;
+    }
+  }
+
+  // 4. If only JL is provided
+  if (jlNo) {
+    return `J.L. No. ${jlNo}`;
+  }
+
+  // 5. If only mouzaLgd is provided without lookup
+  if (mouzaLgd) {
+    return `Mouza (LGD: ${mouzaLgd})`;
+  }
+
+  return fallbackText || '—';
+}
+
+/**
+ * Universal composite badge / summary formatter for plot + khatian + mouza references.
+ * e.g., 'LR 101 (LR Kh: 102) · Raniganj (J.L. No. 42)'
+ */
+export function formatPlotKhRef(params: {
+  plotNo?: string | number | bigint | null;
+  khatianNo?: string | number | null;
+  mouzaName?: string | null;
+  jlNo?: string | number | null;
+  plotTy?: string | null;
+  khatianType?: string | number | null;
+}): string {
+  const { plotNo, khatianNo, mouzaName, jlNo, plotTy, khatianType } = params;
+  const parts: string[] = [];
+
+  if (plotNo) {
+    parts.push(formatPlotHumanReadable({ plotNumber: String(plotNo), plotTy }));
+  }
+
+  if (khatianNo) {
+    parts.push(`(${formatKhatianHumanReadable({ khatianNo, khatianType })})`);
+  }
+
+  const mouzaStr = formatMouzaWithJl(mouzaName, jlNo);
+  if (mouzaStr && mouzaStr !== '—') {
+    parts.push(`· ${mouzaStr}`);
+  }
+
+  return parts.length > 0 ? parts.join(' ') : '—';
+}
+
+/**
  * Automatically determines optional plot fields based on state and primary plot type.
  */
 export function autoSetOptionalPlotFields(

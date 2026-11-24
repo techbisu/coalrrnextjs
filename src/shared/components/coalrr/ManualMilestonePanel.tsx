@@ -193,6 +193,8 @@ export function ManualMilestonePanel({
       ? MODULE_CODES.COMPENSATION_PAYROLL
       : entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
       ? MODULE_CODES.EMPLOYMENT_APP
+      : entityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL
+      ? MODULE_CODES.RNR_PAYROLL
       : MODULE_CODES.LAND_SCHEDULE
 
   const { definitions: fetchedDefs } = useMilestoneDefinitions(

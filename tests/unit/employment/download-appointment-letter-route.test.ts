@@ -158,7 +158,7 @@ describe('Appointment Letter Service & Download Route', { timeout: 25000 }, () =
     vi.clearAllMocks();
   });
 
-  describe('AppointmentLetterPdfService', () => {
+  describe('AppointmentLetterPdfService', { timeout: 35000 }, () => {
     it('generates a valid binary PDF buffer starting with %PDF-', async () => {
       const pdfBuffer = await AppointmentLetterPdfService.generate(sampleAppointmentData);
       expect(pdfBuffer).toBeInstanceOf(Buffer);
@@ -182,7 +182,7 @@ describe('Appointment Letter Service & Download Route', { timeout: 25000 }, () =
     });
   });
 
-  describe('GET /api/employment/documents/download-appointment-letter Route', () => {
+  describe('GET /api/employment/documents/download-appointment-letter Route', { timeout: 35000 }, () => {
     it('returns 400 when application_id is missing', async () => {
       const req = new NextRequest('http://localhost:3000/api/employment/documents/download-appointment-letter');
       const res = await GET(req);

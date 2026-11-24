@@ -107,12 +107,12 @@ export const APP_SIDEBAR_MODULE_ITEMS: AppSidebarNavItem[] = [
     requiredPermission: 'disbursement.view',
   },
   {
-    title: 'Nominee Package Deal',
+    title: 'Nominee Pooling',
     href: '/nomination',
     icon: UserPlus,
     module: 'M09',
     description: 'Form-A nomination and nominee pooling toward 2.00-acre quota',
-    requiredPermission: 'nomination.view',
+    requiredPermission: 'employment.view',
   },
   {
     title: 'Employment Verification',

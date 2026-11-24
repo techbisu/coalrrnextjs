@@ -72,6 +72,13 @@ export async function GET(_req: NextRequest) {
         nominee_name: a.nominee_name || a.nominee_pool?.nominee_name || 'Nominee',
         nominee_gender: a.nominee_gender,
         nominee_category: a.nominee_category,
+        nominee_dob: a.nominee_dob ? a.nominee_dob.toISOString() : null,
+        nominee_phone: a.nominee_phone || (a.form_v_data as any)?.nominee_phone || null,
+        nominee_address: a.nominee_address || (a.form_v_data as any)?.nominee_address || null,
+        nominee_education: a.nominee_education || (a.form_v_data as any)?.nominee_education || null,
+        form_v_data: a.form_v_data,
+        form_vi_data: a.form_vi_data,
+        nominee_pan_hash: a.nominee_pan_hash,
         state: a.state,
         job_serial_no: a.job_serial_no,
         job_serial_code: a.job_serial_code,
@@ -93,9 +100,13 @@ export async function GET(_req: NextRequest) {
         contributions: contributions.map((c) => {
           const claim = claimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') as any
           return {
+            contribution_id: c.id,
             share_acres: dec(c.share_acres),
             claimant_name: claim?.claimant_name || 'Family Member',
-            plot_number: claim?.plot_id || 'Plot',
+            plot_number: claim?.plot_id || (c.share_register?.plot_id ? String(c.share_register.plot_id) : 'Plot'),
+            khatian_no: c.share_register?.khatian_id || '—',
+            mouza: '—',
+            status: c.status || 'ACTIVE',
           }
         }),
         entry_ts: String(a.entry_ts),

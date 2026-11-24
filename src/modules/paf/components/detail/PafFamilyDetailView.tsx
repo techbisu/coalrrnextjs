@@ -46,7 +46,11 @@ import { StateBadge } from '@/shared/components/coalrr'
 import { PafOverviewTab } from './PafOverviewTab'
 import { PafMembersSection } from './PafMembersSection'
 import { PafAssetsSection } from './PafAssetsSection'
-import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow'
+import {
+  GenericWorkflowActionCenter,
+  UnifiedWorkflowTimeline,
+  StageProgressLine,
+} from '@/shared/components/coalrr/workflow'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { PafCardModal } from '@/modules/paf/components/card'
@@ -324,6 +328,12 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         </div>
       </div>
 
+      {/* Canonical Workflow Stage Progress Bar (DEC-40) */}
+      <StageProgressLine
+        workflowCode="PAF_FAMILY"
+        currentStateCode={family.state || family.census_state || 'INTAKE'}
+      />
+
       {/* 2. 12-Column Responsive Workspace Grid (8 cols Main Tabs + 4 cols Action Sidebar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Main Tabbed Area (8 cols) */}
@@ -508,6 +518,16 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
               queryClient.invalidateQueries({ queryKey: ['paf-family-detail', pafId] })
               queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
             }}
+          />
+
+          {/* Unified Workflow Timeline & Audit Trail (DEC-40) */}
+          <UnifiedWorkflowTimeline
+            entityType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
+            entityId={family.paf_id}
+            moduleCode={MODULE_CODES.PAF}
+            defaultOpen={false}
+            sortOrder="desc"
+            showStepper={false}
           />
         </div>
       </div>

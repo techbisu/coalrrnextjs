@@ -5,6 +5,11 @@ import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { SectionCard, StateBadge } from '@/shared/components/coalrr'
 import { formatNumber } from '@/lib/utils/formatters'
+import {
+  formatPlotHumanReadable,
+  formatKhatianHumanReadable,
+  formatMouzaWithJl,
+} from '@/shared/utils/plot.utils'
 import { cn } from '@/lib/utils'
 import { Button } from '@/shared/components/ui/button'
 import { BackButton } from '@/shared/components/ui/back-button'
@@ -399,13 +404,15 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                 {data.contributing_plots.map((c) => (
                   <TableRow key={c.contribution_id}>
                     <TableCell className="font-mono font-bold text-xs text-foreground">
-                      {c.plot_no || '—'}
+                      {formatPlotHumanReadable({ plotNumber: c.plot_no })}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
-                      {c.khata_no || '—'}
+                      {formatKhatianHumanReadable({ khatianNo: c.khata_no })}
                     </TableCell>
                     <TableCell className="text-xs">
-                      <span className="font-medium text-foreground">{c.mouza_name || '—'}</span>
+                      <span className="font-medium text-foreground">
+                        {formatMouzaWithJl(c.mouza_name, (c as any).jl_no)}
+                      </span>
                       {c.village_name && (
                         <span className="text-muted-foreground"> / {c.village_name}</span>
                       )}

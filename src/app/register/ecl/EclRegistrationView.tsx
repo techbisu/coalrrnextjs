@@ -35,6 +35,7 @@ import {
   RefreshCw,
   Sparkles,
   Info,
+  Pencil,
 } from 'lucide-react'
 import {
   UNIT_DESIGNATIONS,
@@ -46,13 +47,24 @@ import {
 } from '@/core/config/user-scope.config'
 import { cn } from '@/lib/utils'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select'
+import { AreaSelect, MineSelect } from '@/shared/components/coalrr/selects'
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/shared/components/ui/input-otp'
 
-interface LookupOption {
-  value: string
-  label: string
+export interface EclRegistrationViewProps {
+  isEmbedded?: boolean
+  onBackToLogin?: () => void
 }
 
-export function EclRegistrationView() {
+export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRegistrationViewProps = {}) {
   const t = useAppTranslation('auth')
   const router = useRouter()
 
@@ -65,11 +77,8 @@ export function EclRegistrationView() {
   const [designation, setDesignation] = React.useState('')
   const [areaCd, setAreaCd] = React.useState('')
   const [mineCd, setMineCd] = React.useState('')
-
-  const [areas, setAreas] = React.useState<LookupOption[]>([])
-  const [mines, setMines] = React.useState<LookupOption[]>([])
-  const [loadingAreas, setLoadingAreas] = React.useState(false)
-  const [loadingMines, setLoadingMines] = React.useState(false)
+  const [selectedAreaName, setSelectedAreaName] = React.useState('')
+  const [selectedMineName, setSelectedMineName] = React.useState('')
 
   // Section 2: Contact Verification State
   const [email, setEmail] = React.useState('')
@@ -113,55 +122,6 @@ export function EclRegistrationView() {
     return inferScopeFromDesignation(designation)
   }, [designation])
 
-  // Fetch Areas on mount
-  React.useEffect(() => {
-    let mounted = true
-    setLoadingAreas(true)
-    fetch('/api/master-data/lookup/area')
-      .then((res) => res.json())
-      .then((data) => {
-        if (mounted && Array.isArray(data?.options)) {
-          setAreas(data.options)
-        }
-      })
-      .catch((err) => {
-        console.error('Failed to load areas', err)
-      })
-      .finally(() => {
-        if (mounted) setLoadingAreas(false)
-      })
-    return () => {
-      mounted = false
-    }
-  }, [])
-
-  // Fetch Mines when area changes and scope is UNIT
-  React.useEffect(() => {
-    if (inferredScope === 'UNIT' && areaCd) {
-      let mounted = true
-      setLoadingMines(true)
-      fetch(`/api/master-data/lookup/mine?area_cd=${encodeURIComponent(areaCd)}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (mounted && Array.isArray(data?.options)) {
-            setMines(data.options)
-          }
-        })
-        .catch((err) => {
-          console.error('Failed to load mines', err)
-        })
-        .finally(() => {
-          if (mounted) setLoadingMines(false)
-        })
-      return () => {
-        mounted = false
-      }
-    } else {
-      setMines([])
-      setMineCd('')
-    }
-  }, [inferredScope, areaCd])
-
   // Cooldown timer decrements
   React.useEffect(() => {
     if (emailCooldown <= 0) return
@@ -178,13 +138,10 @@ export function EclRegistrationView() {
   // Reset location fields when designation changes scope
   const handleDesignationChange = (val: string) => {
     setDesignation(val)
-    const newScope = inferScopeFromDesignation(val)
-    if (newScope === 'HQ') {
-      setAreaCd('')
-      setMineCd('')
-    } else if (newScope === 'AREA') {
-      setMineCd('')
-    }
+    setAreaCd('')
+    setMineCd('')
+    setSelectedAreaName('')
+    setSelectedMineName('')
   }
 
   // Password validation indicators
@@ -215,6 +172,42 @@ export function EclRegistrationView() {
       score,
     }
   }, [password, confirmPassword])
+
+  // Reset verification states if user edits contact after sending OTP
+  const handleResetEmailVerification = () => {
+    setEmailOtpSent(false)
+    setEmailOtp('')
+    setEmailSessionId('')
+    setEmailDevOtp(null)
+    setEmailCooldown(0)
+    setEmailVerified(false)
+    setEmailOtpToken('')
+  }
+
+  const handleResetMobileVerification = () => {
+    setMobileOtpSent(false)
+    setMobileOtp('')
+    setMobileSessionId('')
+    setMobileDevOtp(null)
+    setMobileCooldown(0)
+    setMobileVerified(false)
+    setMobileOtpToken('')
+  }
+
+  const handleEmailChange = (val: string) => {
+    setEmail(val)
+    if (emailOtpSent || emailVerified) {
+      handleResetEmailVerification()
+    }
+  }
+
+  const handleMobileChange = (val: string) => {
+    const cleaned = val.replace(/\D/g, '').slice(0, 10)
+    setMobile(cleaned)
+    if (mobileOtpSent || mobileVerified) {
+      handleResetMobileVerification()
+    }
+  }
 
   // Handlers for Email OTP
   const handleSendEmailOtp = async () => {
@@ -426,134 +419,126 @@ export function EclRegistrationView() {
   // Formatted Area & Mine labels for review
   const selectedAreaLabel = React.useMemo(() => {
     if (inferredScope === 'HQ') return 'Corporate Headquarters (Sanctoria)'
-    const match = areas.find((a) => a.value === areaCd)
-    return match ? match.label : areaCd || 'None'
-  }, [inferredScope, areas, areaCd])
+    return selectedAreaName || areaCd || 'None'
+  }, [inferredScope, selectedAreaName, areaCd])
 
   const selectedMineLabel = React.useMemo(() => {
     if (inferredScope === 'HQ') return 'Not Applicable'
     if (inferredScope === 'AREA') return 'Area Jurisdiction (All Mines)'
-    const match = mines.find((m) => m.value === mineCd)
-    return match ? match.label : mineCd || 'None'
-  }, [inferredScope, mines, mineCd])
+    return selectedMineName || mineCd || 'None'
+  }, [inferredScope, selectedMineName, mineCd])
 
   // ==========================================
   // SUCCESS SCREEN (ACKNOWLEDGMENT RECEIPT)
   // ==========================================
   if (isSubmitted) {
+    const successContent = (
+      <div className="space-y-3.5 text-center">
+        {onBackToLogin && (
+          <div className="flex items-center justify-start">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onBackToLogin}
+              className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2 -ml-2"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Login
+            </Button>
+          </div>
+        )}
+
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+          <ShieldCheck className="h-7 w-7" />
+        </div>
+
+        <div className="space-y-1">
+          <h3 className="text-lg font-bold tracking-tight text-foreground">
+            Registration Application Submitted
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Eastern Coalfields Limited Enterprise Official Registration Portal
+          </p>
+          <div className="pt-0.5">
+            <Badge variant="outline" className="text-[10px] text-amber-600 dark:text-amber-400 border-amber-500/30 bg-amber-500/10">
+              <Clock className="w-3 h-3 mr-1 animate-pulse" />
+              Pending Administrative Review
+            </Badge>
+          </div>
+        </div>
+
+        <Alert className="bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200 text-left">
+          <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+          <AlertDescription className="text-xs leading-relaxed">
+            Your registration is placed in the Administrative Verification Queue. Account activation requires physical credential verification by an authorized System Administrator.
+          </AlertDescription>
+        </Alert>
+
+        <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1.5 text-xs text-left">
+          <div className="flex justify-between items-center py-1 border-b border-border/40">
+            <span className="text-muted-foreground">Employee Full Name</span>
+            <span className="font-semibold text-foreground">{name}</span>
+          </div>
+          <div className="flex justify-between items-center py-1 border-b border-border/40">
+            <span className="text-muted-foreground">EIS / Employee ID</span>
+            <span className="font-mono font-bold text-foreground">{employeeId.toUpperCase()}</span>
+          </div>
+          <div className="flex justify-between items-center py-1 border-b border-border/40">
+            <span className="text-muted-foreground">Designation</span>
+            <span className="font-semibold text-foreground">{designation}</span>
+          </div>
+          <div className="flex justify-between items-center py-1 border-b border-border/40">
+            <span className="text-muted-foreground">Posting Location</span>
+            <span className="text-foreground">{selectedMineLabel !== 'None' ? `${selectedMineLabel}, ${selectedAreaLabel}` : selectedAreaLabel}</span>
+          </div>
+          <div className="flex justify-between items-center py-1 border-b border-border/40">
+            <span className="text-muted-foreground">Official Email</span>
+            <span className="font-mono text-foreground">{email}</span>
+          </div>
+          <div className="flex justify-between items-center py-1 border-b border-border/40">
+            <span className="text-muted-foreground">Official Mobile</span>
+            <span className="font-mono text-foreground">+91 {mobile}</span>
+          </div>
+          <div className="flex justify-between items-center py-1">
+            <span className="text-muted-foreground">Username</span>
+            <span className="font-mono font-bold text-primary">{username}</span>
+          </div>
+        </div>
+
+        <div className="flex gap-2 pt-1">
+          <Button
+            onClick={() => {
+              if (onBackToLogin) {
+                onBackToLogin()
+              } else {
+                router.push('/login')
+              }
+            }}
+            className="flex-1 h-10 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
+          >
+            <ArrowRight className="w-4 h-4" />
+            Return to ECL Login Portal
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => window.print()}
+            className="h-10 text-xs shrink-0 px-3"
+          >
+            Print
+          </Button>
+        </div>
+      </div>
+    )
+
+    if (isEmbedded) {
+      return successContent
+    }
+
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
-        <div className="max-w-2xl w-full">
-          <Card className="border-border shadow-xl bg-card overflow-hidden">
-            {/* Header banner */}
-            <div className="bg-primary/10 border-b border-primary/20 px-6 py-8 text-center relative overflow-hidden">
-              <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-primary/10 rounded-full blur-xl pointer-events-none" />
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 mb-4 ring-8 ring-emerald-500/10">
-                <ShieldCheck className="w-10 h-10" />
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Registration Application Submitted
-              </h1>
-              <p className="text-sm text-muted-foreground mt-1.5 max-w-md mx-auto">
-                Eastern Coalfields Limited Enterprise Official Registration Portal
-              </p>
-              <div className="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-xs font-semibold">
-                <Clock className="w-3.5 h-3.5 animate-pulse" />
-                <span>PENDING REVIEW (UNVERIFIED)</span>
-              </div>
-            </div>
-
-            <CardContent className="p-6 space-y-6">
-              {/* Statutory Notice */}
-              <Alert className="bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200">
-                <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <AlertDescription className="text-xs leading-relaxed">
-                  <strong>Statutory Notice:</strong> Your registration has been placed in the Administrative Verification Queue.
-                  In accordance with ECL enterprise security policies, self-registered accounts require physical credential verification
-                  and role assignment by an authorized System Administrator before login access is activated.
-                </AlertDescription>
-              </Alert>
-
-              {/* Application Details Summary */}
-              <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground border-b border-border/50 pb-2 flex items-center justify-between">
-                  <span>Application Summary</span>
-                  <span className="font-mono text-[11px] text-muted-foreground font-normal">
-                    {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                  </span>
-                </h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">Employee Full Name</span>
-                    <span className="font-semibold text-foreground">{name}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">EIS / Employee ID</span>
-                    <span className="font-mono font-bold text-foreground">{employeeId.toUpperCase()}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">Designation</span>
-                    <span className="font-semibold text-foreground">{designation}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">Assigned Scope</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                      {inferredScope === 'UNIT' && 'Unit Level (Colliery)'}
-                      {inferredScope === 'AREA' && 'Area Level (Area HQ)'}
-                      {inferredScope === 'HQ' && 'Corporate HQ (L&RE)'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">Posting Area</span>
-                    <span className="text-foreground">{selectedAreaLabel}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">Posting Colliery / Mine</span>
-                    <span className="text-foreground">{selectedMineLabel}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">Official Email</span>
-                    <span className="font-mono text-foreground">{email}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">Official Mobile</span>
-                    <span className="font-mono text-foreground">+91 {mobile}</span>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <span className="text-muted-foreground block text-[11px]">Username</span>
-                    <span className="font-mono font-semibold text-primary">{username}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Instructions on next steps */}
-              <div className="text-xs text-muted-foreground space-y-1.5 bg-background p-3.5 rounded-lg border border-border">
-                <p className="font-semibold text-foreground">Next Steps for Account Activation:</p>
-                <ol className="list-decimal list-inside space-y-1 pl-1">
-                  <li>Your Area Personnel/L&RE Officer will be notified of this pending registration.</li>
-                  <li>After physical credential verification, your enterprise permissions and roles will be mapped.</li>
-                  <li>You will receive an activation SMS and email once access is granted.</li>
-                </ol>
-              </div>
-            </CardContent>
-
-            <CardFooter className="bg-muted/20 border-t border-border p-6 flex flex-col sm:flex-row gap-3 justify-between items-center">
-              <Link href="/login" className="w-full sm:w-auto">
-                <Button className="w-full sm:w-auto gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md">
-                  <ArrowRight className="w-4 h-4" />
-                  Return to ECL Login Portal
-                </Button>
-              </Link>
-              <Button
-                variant="outline"
-                onClick={() => window.print()}
-                className="w-full sm:w-auto text-xs"
-              >
-                Print / Save Acknowledgment
-              </Button>
-            </CardFooter>
-          </Card>
+        <div className="max-w-md w-full rounded-2xl border border-border/60 bg-card p-6 sm:p-8 shadow-2xl">
+          {successContent}
         </div>
       </div>
     )
@@ -562,815 +547,796 @@ export function EclRegistrationView() {
   // ==========================================
   // PROGRESSIVE REGISTRATION WIZARD FORM
   // ==========================================
-  return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto space-y-6">
-        {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center gap-2.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold">
-            <Shield className="w-3.5 h-3.5" />
-            <span>Eastern Coalfields Limited • Land & Revenue Official Portal</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-            ECL Employee Self-Registration
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto">
-            Self-registration for Unit, Area, and Corporate HQ (L&RE) Officers & Personnel.
-          </p>
-          <div className="pt-1">
-            <Link
-              href="/login"
-              className="text-xs text-primary hover:underline font-medium inline-flex items-center gap-1"
-            >
-              <ArrowLeft className="w-3 h-3" />
-              Already registered? Return to Login
-            </Link>
-          </div>
+  const wizardContent = (
+    <div className="space-y-4">
+      {/* Header with Title & Back to Login */}
+      <div className="flex items-center justify-between pb-0.5">
+        <div>
+          <h3 className="text-base font-bold text-foreground">ECL Officer Self-Registration</h3>
+          <p className="text-xs text-muted-foreground">Self-registration for Unit, Area & Corporate HQ Officers</p>
         </div>
+        {onBackToLogin ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onBackToLogin}
+            className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Login
+          </Button>
+        ) : (
+          <Link
+            href="/login"
+            className="text-xs text-primary hover:underline font-medium inline-flex items-center gap-1"
+          >
+            <ArrowLeft className="w-3 h-3" />
+            Already registered? Return to Login
+          </Link>
+        )}
+      </div>
 
-        {/* 4-Step Progress Indicator */}
-        <div className="grid grid-cols-4 gap-2 sm:gap-3 py-2">
-          {[
-            { num: 1, label: 'Identity & Scope', short: 'Identity' },
-            { num: 2, label: 'Contact OTP', short: 'Contact' },
-            { num: 3, label: 'Credentials', short: 'Security' },
-            { num: 4, label: 'Review & Submit', short: 'Review' },
-          ].map((step) => {
-            const isActive = currentStep === step.num
-            const isCompleted = currentStep > step.num
-            return (
-              <div
-                key={step.num}
+      {/* 4-Step Stepper (Compact Pill Style matching Citizen AuthView) */}
+      <div className="relative flex items-center justify-between rounded-xl bg-primary/5 dark:bg-primary/10 p-1.5 sm:p-2 border border-primary/20">
+        {[
+          { num: 1, label: 'Identity' },
+          { num: 2, label: 'Contact' },
+          { num: 3, label: 'Security' },
+          { num: 4, label: 'Review' },
+        ].map((step, idx) => (
+          <React.Fragment key={step.num}>
+            {idx > 0 && (
+              <div className={cn('h-0.5 flex-1 mx-1 rounded-full', currentStep > idx ? 'bg-primary' : 'bg-muted')} />
+            )}
+            <div
+              className={cn(
+                'flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold transition-all',
+                currentStep === step.num
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : currentStep > step.num
+                  ? 'text-primary font-bold'
+                  : 'text-muted-foreground'
+              )}
+            >
+              <span
                 className={cn(
-                  'flex flex-col items-center p-2 rounded-xl border text-center transition-all',
-                  isActive
-                    ? 'bg-card border-primary ring-2 ring-primary/20 shadow-xs'
-                    : isCompleted
-                    ? 'bg-primary/5 border-primary/30 text-primary'
-                    : 'bg-muted/40 border-border text-muted-foreground'
+                  'flex h-4 w-4 items-center justify-center rounded-full text-[10px]',
+                  currentStep === step.num
+                    ? 'bg-black/10 dark:bg-white/20'
+                    : currentStep > step.num
+                    ? 'bg-primary/20'
+                    : 'bg-muted'
                 )}
               >
-                <div
-                  className={cn(
-                    'w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold mb-1',
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : isCompleted
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  )}
-                >
-                  {isCompleted ? <Check className="w-3.5 h-3.5" /> : step.num}
-                </div>
-                <span className="text-[11px] font-semibold hidden sm:inline">{step.label}</span>
-                <span className="text-[10px] font-medium sm:hidden">{step.short}</span>
-              </div>
-            )
-          })}
+                {currentStep > step.num ? <Check className="h-2.5 w-2.5" /> : step.num}
+              </span>
+              <span className="text-[11px] font-semibold">{step.label}</span>
+            </div>
+          </React.Fragment>
+        ))}
+      </div>
+
+      {/* Step Callout Banner matching Citizen AuthView */}
+      <div className="rounded-xl border border-primary/20 bg-primary/5 dark:bg-primary/10 p-2.5 sm:p-3 flex items-start gap-2.5">
+        <div className="p-1.5 rounded-lg bg-primary text-primary-foreground shrink-0 mt-0.5 shadow-xs">
+          {currentStep === 1 && <User className="h-3.5 w-3.5" />}
+          {currentStep === 2 && <ShieldCheck className="h-3.5 w-3.5" />}
+          {currentStep === 3 && <Lock className="h-3.5 w-3.5" />}
+          {currentStep === 4 && <BadgeCheck className="h-3.5 w-3.5" />}
         </div>
+        <div>
+          <h4 className="text-xs font-bold text-foreground">
+            {currentStep === 1 && 'Official Identity & Designation'}
+            {currentStep === 2 && 'Dual Contact Verification (OTP)'}
+            {currentStep === 3 && 'Account Credentials & Security'}
+            {currentStep === 4 && 'Review Registration Application'}
+          </h4>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            {currentStep === 1 && 'Enter official employment details and select designation to automatically infer organizational jurisdiction.'}
+            {currentStep === 2 && 'In accordance with CIL cyber-security policy, verify both your official email address and mobile number.'}
+            {currentStep === 3 && 'Create a unique username and strong enterprise password, and solve the security challenge.'}
+            {currentStep === 4 && 'Please review your details carefully before submitting for administrative verification.'}
+          </p>
+        </div>
+      </div>
 
-        {/* Main Wizard Form Card */}
-        <Card className="border-border shadow-md bg-card">
-          {/* ========================================================= */}
-          {/* STEP 1: OFFICIAL IDENTITY & DESIGNATION / LOCATION */}
-          {/* ========================================================= */}
-          {currentStep === 1 && (
-            <>
-              <CardHeader className="border-b border-border/50 pb-4">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <User className="w-5 h-5 text-primary" />
-                  Official Identity & Designation
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Enter your official employment details and select your designation to automatically infer organizational jurisdiction.
-                </CardDescription>
-              </CardHeader>
+      {/* ========================================================= */}
+      {/* STEP 1: OFFICIAL IDENTITY & DESIGNATION / LOCATION */}
+      {/* ========================================================= */}
+      {currentStep === 1 && (
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label className="text-xs font-medium">
+              Full Legal Name <span className="text-destructive">*</span>
+            </Label>
+            <div className="relative mt-1">
+              <User className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Ramesh Kumar"
+                className="pl-9 h-10 text-sm"
+                maxLength={100}
+              />
+            </div>
+          </div>
 
-              <CardContent className="p-6 space-y-5">
-                {/* Full Name & Employee ID */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">
-                      Full Legal Name <span className="text-destructive">*</span>
-                    </Label>
-                    <div className="relative">
-                      <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="e.g. Ramesh Kumar"
-                        className="pl-9 h-10 text-sm"
-                        maxLength={100}
-                      />
-                    </div>
-                    <span className="text-[11px] text-muted-foreground">As recorded in ECL service book</span>
-                  </div>
+          <div className="space-y-1">
+            <Label className="text-xs font-medium">
+              ECL EIS / Employee ID <span className="text-destructive">*</span>
+            </Label>
+            <div className="relative mt-1">
+              <BadgeCheck className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={employeeId}
+                onChange={(e) => setEmployeeId(e.target.value.toUpperCase())}
+                placeholder="e.g. ECL10482"
+                className="pl-9 h-10 font-mono text-sm uppercase tracking-wider"
+                maxLength={32}
+              />
+            </div>
+          </div>
 
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">
-                      ECL EIS / Employee ID <span className="text-destructive">*</span>
-                    </Label>
-                    <div className="relative">
-                      <BadgeCheck className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        value={employeeId}
-                        onChange={(e) => setEmployeeId(e.target.value.toUpperCase())}
-                        placeholder="e.g. ECL10482"
-                        className="pl-9 h-10 font-mono text-sm uppercase tracking-wider"
-                        maxLength={32}
-                      />
-                    </div>
-                    <span className="text-[11px] text-muted-foreground">Alphanumeric Staff / EIS Number</span>
-                  </div>
-                </div>
+          <div className="space-y-1">
+            <Label className="text-xs font-medium">
+              Official Designation <span className="text-destructive">*</span>
+            </Label>
+            <div className="relative mt-1">
+              <Select value={designation} onValueChange={(val) => handleDesignationChange(val)}>
+                <SelectTrigger className="w-full h-10 bg-background text-sm">
+                  <SelectValue placeholder="-- Select Official Designation --" />
+                </SelectTrigger>
+                <SelectContent className="max-h-64">
+                  <SelectGroup>
+                    <SelectLabel className="text-xs font-bold text-muted-foreground">Unit / Colliery Level</SelectLabel>
+                    {UNIT_DESIGNATIONS.map((d) => (
+                      <SelectItem key={d} value={d} className="text-xs">
+                        {d}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  <SelectGroup>
+                    <SelectLabel className="text-xs font-bold text-muted-foreground">Area Office Level</SelectLabel>
+                    {AREA_DESIGNATIONS.map((d) => (
+                      <SelectItem key={d} value={d} className="text-xs">
+                        {d}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  <SelectGroup>
+                    <SelectLabel className="text-xs font-bold text-muted-foreground">Corporate HQ Level (L&RE)</SelectLabel>
+                    {HQ_DESIGNATIONS.map((d) => (
+                      <SelectItem key={d} value={d} className="text-xs">
+                        {d}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
-                {/* Designation Dropdown */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium">
-                    Official Designation <span className="text-destructive">*</span>
+          {/* Cascading Location Selectors with Reusable Master Dropdowns */}
+          {inferredScope === 'HQ' && (
+            <Alert className="border-indigo-500/30 bg-indigo-500/5 text-indigo-900 dark:text-indigo-200">
+              <Landmark className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <AlertDescription className="text-xs">
+                <strong>Corporate Headquarters (L&RE Department, Sanctoria).</strong> Area & Colliery are not applicable for Corporate HQ level officers.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {inferredScope === 'AREA' && (
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">
+                Posting Area <span className="text-destructive">*</span>
+              </Label>
+              <AreaSelect
+                value={areaCd}
+                onChange={(val, opt) => {
+                  const v = Array.isArray(val) ? val[0] || '' : (val as string) || ''
+                  setAreaCd(v)
+                  setMineCd('')
+                  setSelectedMineName('')
+                  if (opt && !Array.isArray(opt)) {
+                    setSelectedAreaName(opt.label)
+                  } else {
+                    setSelectedAreaName('')
+                  }
+                }}
+                ignoreScope={true}
+                placeholder="Select Operational Area..."
+                className="w-full"
+              />
+            </div>
+          )}
+
+          {inferredScope === 'UNIT' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">
+                  Posting Area <span className="text-destructive">*</span>
+                </Label>
+                <AreaSelect
+                  value={areaCd}
+                  onChange={(val, opt) => {
+                    const v = Array.isArray(val) ? val[0] || '' : (val as string) || ''
+                    setAreaCd(v)
+                    setMineCd('')
+                    setSelectedMineName('')
+                    if (opt && !Array.isArray(opt)) {
+                      setSelectedAreaName(opt.label)
+                    } else {
+                      setSelectedAreaName('')
+                    }
+                  }}
+                  ignoreScope={true}
+                  placeholder="Select Operational Area..."
+                  className="w-full"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">
+                  Colliery / Unit <span className="text-destructive">*</span>
+                </Label>
+                <MineSelect
+                  areaCd={areaCd}
+                  value={mineCd}
+                  onChange={(val, opt) => {
+                    const v = Array.isArray(val) ? val[0] || '' : (val as string) || ''
+                    setMineCd(v)
+                    if (opt && !Array.isArray(opt)) {
+                      setSelectedMineName(opt.label)
+                    } else {
+                      setSelectedMineName('')
+                    }
+                  }}
+                  ignoreScope={true}
+                  disabled={!areaCd}
+                  placeholder={!areaCd ? 'Select Area first...' : 'Select Colliery / Mine...'}
+                  className="w-full"
+                />
+              </div>
+            </div>
+          )}
+
+          <Button
+            type="button"
+            onClick={() => setCurrentStep(2)}
+            disabled={!isStep1Valid}
+            className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
+          >
+            Continue to Contact Verification
+            <ArrowRight className="w-4 h-4 ml-2" />
+          </Button>
+
+          <p className="text-center text-[11px] text-muted-foreground pt-1">
+            Already registered?{' '}
+            <button
+              type="button"
+              onClick={onBackToLogin || (() => router.push('/login'))}
+              className="font-bold text-primary hover:underline cursor-pointer"
+            >
+              Sign in to ECL Portal
+            </button>
+          </p>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* STEP 2: DUAL CONTACT VERIFICATION (EMAIL & MOBILE OTP)   */}
+      {/* ========================================================= */}
+      {currentStep === 2 && (
+        <div className="space-y-3.5">
+          {/* Email Verification Card */}
+          <div className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-primary" />
+                Official Email Address <span className="text-destructive">*</span>
+              </Label>
+              {emailVerified ? (
+                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1 font-semibold py-0">
+                  <CheckCircle2 className="w-3 h-3" />
+                  Verified
+                </Badge>
+              ) : emailOtpSent ? (
+                <button
+                  type="button"
+                  onClick={handleResetEmailVerification}
+                  className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  Edit Email
+                </button>
+              ) : null}
+            </div>
+
+            <div className="flex gap-2">
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => handleEmailChange(e.target.value)}
+                disabled={emailVerified}
+                placeholder="officer@easterncoal.gov.in"
+                className="h-10 text-sm flex-1 font-mono"
+              />
+              {!emailVerified && !emailOtpSent && (
+                <Button
+                  type="button"
+                  onClick={handleSendEmailOtp}
+                  disabled={emailSending || !email || emailCooldown > 0}
+                  variant="outline"
+                  className="h-10 text-xs shrink-0 font-medium"
+                >
+                  {emailSending ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <RefreshCw className="w-3.5 h-3.5 mr-1" />}
+                  {emailCooldown > 0 ? `${emailCooldown}s` : 'Send OTP'}
+                </Button>
+              )}
+            </div>
+
+            {emailDevOtp && !emailVerified && (
+              <div className="p-2 rounded-md bg-amber-500/10 border border-amber-500/30 text-[10px] font-mono text-amber-700 dark:text-amber-400 flex items-center justify-between">
+                <span>[DEV OTP]</span>
+                <strong className="tracking-widest text-xs bg-amber-500/20 px-2 py-0.5 rounded">{emailDevOtp}</strong>
+              </div>
+            )}
+
+            {emailOtpSent && !emailVerified && (
+              <div className="p-3 rounded-lg bg-background border border-primary/30 space-y-2.5 animate-in fade-in duration-150">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[11px] font-medium text-muted-foreground">
+                    Enter 6-digit Email Verification Code
                   </Label>
-                  <select
-                    value={designation}
-                    onChange={(e) => handleDesignationChange(e.target.value)}
-                    className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  <button
+                    type="button"
+                    onClick={handleResetEmailVerification}
+                    className="text-[10px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <option value="">-- Select Official Designation --</option>
-                    <optgroup label="Unit / Colliery Level (Requires Area & Colliery)">
-                      {UNIT_DESIGNATIONS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Area Office Level (Requires Area)">
-                      {AREA_DESIGNATIONS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Corporate HQ Level (L&RE Department - ADR DEC-56)">
-                      {HQ_DESIGNATIONS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
+                    <Pencil className="w-2.5 h-2.5" />
+                    Wrong email? Edit
+                  </button>
                 </div>
 
-                {/* Live Scope Inference Badge */}
-                {designation && inferredScope && (
-                  <div className="rounded-xl p-3.5 border transition-all animate-in fade-in duration-200">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2">
-                        {inferredScope === 'UNIT' && (
-                          <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                            <Pickaxe className="w-4 h-4" />
-                          </div>
-                        )}
-                        {inferredScope === 'AREA' && (
-                          <div className="p-1.5 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                            <Building2 className="w-4 h-4" />
-                          </div>
-                        )}
-                        {inferredScope === 'HQ' && (
-                          <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                            <Landmark className="w-4 h-4" />
-                          </div>
-                        )}
-                        <div>
-                          <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">
-                            Inferred Scope Level
-                          </span>
-                          <span className="text-xs font-semibold text-foreground">
-                            {inferredScope === 'UNIT' && 'Unit Level Scope (Mine / Colliery Operational Scope)'}
-                            {inferredScope === 'AREA' && 'Area Level Scope (Area Office Scope)'}
-                            {inferredScope === 'HQ' && 'Corporate HQ Scope (Land & Revenue Department Only - ADR DEC-56)'}
-                          </span>
-                        </div>
-                      </div>
+                <div className="flex justify-center py-1">
+                  <InputOTP
+                    maxLength={6}
+                    value={emailOtp}
+                    onChange={(val) => setEmailOtp(val)}
+                    autoFocus
+                  >
+                    <InputOTPGroup>
+                      <InputOTPSlot index={0} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={1} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={2} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={3} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={4} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={5} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
 
-                      <Badge
-                        className={cn(
-                          'text-xs font-semibold px-2.5 py-0.5',
-                          inferredScope === 'UNIT' && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
-                          inferredScope === 'AREA' && 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30',
-                          inferredScope === 'HQ' && 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/30'
-                        )}
-                      >
-                        {inferredScope}
-                      </Badge>
-                    </div>
-                  </div>
-                )}
+                <div className="flex items-center justify-between pt-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleSendEmailOtp}
+                    disabled={emailSending || emailCooldown > 0}
+                    className="h-8 text-xs text-muted-foreground hover:text-primary gap-1 px-2"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    {emailCooldown > 0 ? `Resend (${emailCooldown}s)` : 'Resend Code'}
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleVerifyEmailOtp}
+                    disabled={emailVerifying || emailOtp.length !== 6}
+                    className="h-8 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                  >
+                    {emailVerifying ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Check className="w-3 h-3 mr-1" />}
+                    Verify Code
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
 
-                {/* Cascading Location Selectors */}
-                {inferredScope && (
-                  <div className="space-y-4 pt-2 border-t border-border/50">
-                    {inferredScope === 'HQ' ? (
-                      <Alert className="border-indigo-500/30 bg-indigo-500/5 text-indigo-900 dark:text-indigo-200">
-                        <Landmark className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                        <AlertDescription className="text-xs">
-                          <strong>Corporate Headquarters (L&RE Department, Sanctoria).</strong> Area & Colliery are not applicable for Corporate HQ level officers.
-                        </AlertDescription>
-                      </Alert>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {/* Area Selector */}
-                        <div className="space-y-1.5">
-                          <Label className="text-xs font-medium flex items-center justify-between">
-                            <span>
-                              Posting Area <span className="text-destructive">*</span>
-                            </span>
-                            {loadingAreas && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
-                          </Label>
-                          <select
-                            value={areaCd}
-                            onChange={(e) => {
-                              setAreaCd(e.target.value)
-                              setMineCd('')
-                            }}
-                            disabled={loadingAreas}
-                            className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
-                          >
-                            <option value="">-- Select Operational Area --</option>
-                            {areas.map((area) => (
-                              <option key={area.value} value={area.value}>
-                                {area.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Mine Selector (UNIT Scope Only) */}
-                        {inferredScope === 'UNIT' ? (
-                          <div className="space-y-1.5">
-                            <Label className="text-xs font-medium flex items-center justify-between">
-                              <span>
-                                Colliery / Unit <span className="text-destructive">*</span>
-                              </span>
-                              {loadingMines && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
-                            </Label>
-                            <select
-                              value={mineCd}
-                              onChange={(e) => setMineCd(e.target.value)}
-                              disabled={!areaCd || loadingMines}
-                              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
-                            >
-                              <option value="">
-                                {!areaCd ? '-- Select Area first --' : '-- Select Colliery / Mine --'}
-                              </option>
-                              {mines.map((mine) => (
-                                <option key={mine.value} value={mine.value}>
-                                  {mine.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        ) : (
-                          <div className="space-y-1.5">
-                            <Label className="text-xs font-medium text-muted-foreground">
-                              Colliery / Unit Jurisdiction
-                            </Label>
-                            <div className="h-10 px-3 rounded-md border border-input bg-muted/40 text-xs flex items-center text-muted-foreground">
-                              Area-wide posting (all mines in this Area)
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-
-              <CardFooter className="bg-muted/10 border-t border-border/50 p-4 flex justify-between">
-                <span className="text-xs text-muted-foreground">Step 1 of 4</span>
-                <Button
-                  onClick={() => setCurrentStep(2)}
-                  disabled={!isStep1Valid}
-                  className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-xs"
+          {/* Mobile Verification Card */}
+          <div className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-primary" />
+                Official Mobile Number <span className="text-destructive">*</span>
+              </Label>
+              {mobileVerified ? (
+                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1 font-semibold py-0">
+                  <CheckCircle2 className="w-3 h-3" />
+                  Verified
+                </Badge>
+              ) : mobileOtpSent ? (
+                <button
+                  type="button"
+                  onClick={handleResetMobileVerification}
+                  className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
                 >
-                  Continue to Contact Verification
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
-              </CardFooter>
-            </>
-          )}
+                  <Pencil className="w-3 h-3" />
+                  Edit Mobile
+                </button>
+              ) : null}
+            </div>
 
-          {/* ========================================================= */}
-          {/* STEP 2: DUAL CONTACT VERIFICATION (EMAIL & MOBILE OTP)   */}
-          {/* ========================================================= */}
-          {currentStep === 2 && (
-            <>
-              <CardHeader className="border-b border-border/50 pb-4">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-primary" />
-                  Official Contact Verification (Dual OTP)
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  In accordance with CIL cyber-security policy, both your official email address and mobile number must be verified via one-time passwords.
-                </CardDescription>
-              </CardHeader>
-
-              <CardContent className="p-6 space-y-6">
-                {/* Official Email Verification Card */}
-                <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold flex items-center gap-1.5">
-                      <Mail className="w-4 h-4 text-primary" />
-                      Official Email Address <span className="text-destructive">*</span>
-                    </Label>
-                    {emailVerified && (
-                      <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[11px] gap-1 font-semibold">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Verified
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <Input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      disabled={emailVerified}
-                      placeholder="e.g. officer.name@easterncoal.gov.in"
-                      className="h-10 text-sm flex-1 font-mono"
-                    />
-                    {!emailVerified && (
-                      <Button
-                        type="button"
-                        onClick={handleSendEmailOtp}
-                        disabled={emailSending || !email || emailCooldown > 0}
-                        variant="outline"
-                        className="h-10 text-xs shrink-0 font-medium"
-                      >
-                        {emailSending ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
-                        ) : (
-                          <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-                        )}
-                        {emailCooldown > 0
-                          ? `Resend in ${emailCooldown}s`
-                          : emailOtpSent
-                          ? 'Resend OTP'
-                          : 'Send Email OTP'}
-                      </Button>
-                    )}
-                  </div>
-
-                  {/* Dev OTP Helper */}
-                  {emailDevOtp && !emailVerified && (
-                    <div className="p-2 rounded-md bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-700 dark:text-amber-400 flex items-center justify-between">
-                      <span>[TEST / DEV ENVIRONMENT OTP]</span>
-                      <strong className="tracking-widest text-xs bg-amber-500/20 px-2 py-0.5 rounded">
-                        {emailDevOtp}
-                      </strong>
-                    </div>
-                  )}
-
-                  {/* Email OTP Input Row */}
-                  {emailOtpSent && !emailVerified && (
-                    <div className="p-3 rounded-lg bg-muted/40 border border-border/80 space-y-2 animate-in fade-in duration-150">
-                      <Label className="text-xs text-muted-foreground">Enter 6-digit Email Verification OTP</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          value={emailOtp}
-                          onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="• • • • • •"
-                          maxLength={6}
-                          className="h-10 text-center font-mono font-bold tracking-[0.4em] text-base w-40"
-                        />
-                        <Button
-                          type="button"
-                          onClick={handleVerifyEmailOtp}
-                          disabled={emailVerifying || emailOtp.length !== 6}
-                          className="h-10 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
-                        >
-                          {emailVerifying ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Check className="w-3.5 h-3.5 mr-1" />}
-                          Verify Email
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Official Mobile Verification Card */}
-                <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold flex items-center gap-1.5">
-                      <Phone className="w-4 h-4 text-primary" />
-                      Official Mobile Number <span className="text-destructive">*</span>
-                    </Label>
-                    {mobileVerified && (
-                      <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[11px] gap-1 font-semibold">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Verified
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <div className="relative flex-1">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
-                        +91
-                      </span>
-                      <Input
-                        type="tel"
-                        value={mobile}
-                        onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        disabled={mobileVerified}
-                        placeholder="9876543210"
-                        maxLength={10}
-                        className="pl-12 h-10 text-sm font-mono tracking-wider"
-                      />
-                    </div>
-                    {!mobileVerified && (
-                      <Button
-                        type="button"
-                        onClick={handleSendMobileOtp}
-                        disabled={mobileSending || mobile.length !== 10 || mobileCooldown > 0}
-                        variant="outline"
-                        className="h-10 text-xs shrink-0 font-medium"
-                      >
-                        {mobileSending ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
-                        ) : (
-                          <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-                        )}
-                        {mobileCooldown > 0
-                          ? `Resend in ${mobileCooldown}s`
-                          : mobileOtpSent
-                          ? 'Resend OTP'
-                          : 'Send Mobile OTP'}
-                      </Button>
-                    )}
-                  </div>
-
-                  {/* Dev OTP Helper */}
-                  {mobileDevOtp && !mobileVerified && (
-                    <div className="p-2 rounded-md bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-700 dark:text-amber-400 flex items-center justify-between">
-                      <span>[TEST / DEV ENVIRONMENT OTP]</span>
-                      <strong className="tracking-widest text-xs bg-amber-500/20 px-2 py-0.5 rounded">
-                        {mobileDevOtp}
-                      </strong>
-                    </div>
-                  )}
-
-                  {/* Mobile OTP Input Row */}
-                  {mobileOtpSent && !mobileVerified && (
-                    <div className="p-3 rounded-lg bg-muted/40 border border-border/80 space-y-2 animate-in fade-in duration-150">
-                      <Label className="text-xs text-muted-foreground">Enter 6-digit Mobile Verification OTP</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          value={mobileOtp}
-                          onChange={(e) => setMobileOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="• • • • • •"
-                          maxLength={6}
-                          className="h-10 text-center font-mono font-bold tracking-[0.4em] text-base w-40"
-                        />
-                        <Button
-                          type="button"
-                          onClick={handleVerifyMobileOtp}
-                          disabled={mobileVerifying || mobileOtp.length !== 6}
-                          className="h-10 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
-                        >
-                          {mobileVerifying ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Check className="w-3.5 h-3.5 mr-1" />}
-                          Verify Mobile
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-
-              <CardFooter className="bg-muted/10 border-t border-border/50 p-4 flex justify-between">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                  +91
+                </span>
+                <Input
+                  type="tel"
+                  value={mobile}
+                  onChange={(e) => handleMobileChange(e.target.value)}
+                  disabled={mobileVerified}
+                  placeholder="9876543210"
+                  maxLength={10}
+                  className="pl-12 h-10 text-sm font-mono tracking-wider"
+                />
+              </div>
+              {!mobileVerified && !mobileOtpSent && (
                 <Button
+                  type="button"
+                  onClick={handleSendMobileOtp}
+                  disabled={mobileSending || mobile.length !== 10 || mobileCooldown > 0}
                   variant="outline"
-                  onClick={() => setCurrentStep(1)}
-                  className="gap-2 text-xs"
+                  className="h-10 text-xs shrink-0 font-medium"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  Back to Identity
+                  {mobileSending ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <RefreshCw className="w-3.5 h-3.5 mr-1" />}
+                  {mobileCooldown > 0 ? `${mobileCooldown}s` : 'Send OTP'}
                 </Button>
-                <Button
-                  onClick={() => setCurrentStep(3)}
-                  disabled={!isStep2Valid}
-                  className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-xs"
-                >
-                  Continue to Credentials
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
-              </CardFooter>
-            </>
-          )}
+              )}
+            </div>
 
-          {/* ========================================================= */}
-          {/* STEP 3: ACCOUNT CREDENTIALS & CAPTCHA SECURITY           */}
-          {/* ========================================================= */}
-          {currentStep === 3 && (
-            <>
-              <CardHeader className="border-b border-border/50 pb-4">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Lock className="w-5 h-5 text-primary" />
-                  Account Credentials & Anti-Bot Verification
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Create a unique username and strong enterprise password, and solve the security challenge.
-                </CardDescription>
-              </CardHeader>
+            {mobileDevOtp && !mobileVerified && (
+              <div className="p-2 rounded-md bg-amber-500/10 border border-amber-500/30 text-[10px] font-mono text-amber-700 dark:text-amber-400 flex items-center justify-between">
+                <span>[DEV OTP]</span>
+                <strong className="tracking-widest text-xs bg-amber-500/20 px-2 py-0.5 rounded">{mobileDevOtp}</strong>
+              </div>
+            )}
 
-              <CardContent className="p-6 space-y-5">
-                {/* Username Input */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium">
-                    Username <span className="text-destructive">*</span>
+            {mobileOtpSent && !mobileVerified && (
+              <div className="p-3 rounded-lg bg-background border border-primary/30 space-y-2.5 animate-in fade-in duration-150">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[11px] font-medium text-muted-foreground">
+                    Enter 6-digit Mobile Verification Code
                   </Label>
-                  <div className="relative">
-                    <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ''))}
-                      placeholder="e.g. ramesh_k or rkumar104"
-                      className="pl-9 h-10 font-mono text-sm"
-                      maxLength={64}
-                    />
-                  </div>
-                  <span className="text-[11px] text-muted-foreground">
-                    3-64 characters, letters, numbers, underscores, dashes, or dots
-                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetMobileVerification}
+                    className="text-[10px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                    Wrong number? Edit
+                  </button>
                 </div>
 
-                {/* Password & Confirm Password */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Password */}
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">
-                      Password <span className="text-destructive">*</span>
-                    </Label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        type={showPassword ? 'text' : 'password'}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••••••"
-                        className="pl-9 pr-9 h-10 text-sm font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Confirm Password */}
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">
-                      Confirm Password <span className="text-destructive">*</span>
-                    </Label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        type={showConfirmPassword ? 'text' : 'password'}
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="••••••••••••"
-                        className="pl-9 pr-9 h-10 text-sm font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      >
-                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
+                <div className="flex justify-center py-1">
+                  <InputOTP
+                    maxLength={6}
+                    value={mobileOtp}
+                    onChange={(val) => setMobileOtp(val)}
+                    autoFocus
+                  >
+                    <InputOTPGroup>
+                      <InputOTPSlot index={0} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={1} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={2} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={3} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={4} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                      <InputOTPSlot index={5} className="w-8 h-10 text-base font-bold bg-muted/30 border-border focus:border-primary" />
+                    </InputOTPGroup>
+                  </InputOTP>
                 </div>
 
-                {/* Password Strength Checklist */}
-                <div className="p-3 rounded-lg bg-muted/40 border border-border/80 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span>Password Security Checklist:</span>
-                    {passwordChecks.allValid && passwordChecks.isMatched ? (
-                      <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5" /> Meets Enterprise Policy
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground text-[11px]">
-                        {passwordChecks.score}/5 requirements satisfied
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
-                    <div className={cn('flex items-center gap-1.5', passwordChecks.hasMinLength ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                      {passwordChecks.hasMinLength ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
-                      <span>Min. 8 characters</span>
-                    </div>
-                    <div className={cn('flex items-center gap-1.5', passwordChecks.hasLower ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                      {passwordChecks.hasLower ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
-                      <span>1 lowercase letter</span>
-                    </div>
-                    <div className={cn('flex items-center gap-1.5', passwordChecks.hasUpper ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                      {passwordChecks.hasUpper ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
-                      <span>1 UPPERCASE letter</span>
-                    </div>
-                    <div className={cn('flex items-center gap-1.5', passwordChecks.hasNumber ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                      {passwordChecks.hasNumber ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
-                      <span>1 numerical digit</span>
-                    </div>
-                    <div className={cn('flex items-center gap-1.5', passwordChecks.hasSpecial ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                      {passwordChecks.hasSpecial ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
-                      <span>1 special character</span>
-                    </div>
-                    <div className={cn('flex items-center gap-1.5', passwordChecks.isMatched ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                      {passwordChecks.isMatched ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
-                      <span>Passwords match</span>
-                    </div>
-                  </div>
+                <div className="flex items-center justify-between pt-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleSendMobileOtp}
+                    disabled={mobileSending || mobileCooldown > 0}
+                    className="h-8 text-xs text-muted-foreground hover:text-primary gap-1 px-2"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    {mobileCooldown > 0 ? `Resend (${mobileCooldown}s)` : 'Resend Code'}
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleVerifyMobileOtp}
+                    disabled={mobileVerifying || mobileOtp.length !== 6}
+                    className="h-8 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                  >
+                    {mobileVerifying ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Check className="w-3 h-3 mr-1" />}
+                    Verify Code
+                  </Button>
                 </div>
+              </div>
+            )}
+          </div>
 
-                {/* Clean Architecture CAPTCHA Component */}
-                <div className="pt-2">
-                  <Captcha
-                    purpose="ecl-registration"
-                    consumeOnVerify={false}
-                    onVerified={(id, solution) => {
-                      setCaptchaId(id)
-                      setCaptchaSolution(solution || '')
-                    }}
-                  />
-                </div>
-              </CardContent>
+          <div className="flex gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCurrentStep(1)}
+              className="flex-1 h-10"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+              Back to Identity
+            </Button>
+            <Button
+              type="button"
+              onClick={() => setCurrentStep(3)}
+              disabled={!isStep2Valid}
+              className="flex-2 h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
+            >
+              Continue to Credentials
+              <ArrowRight className="w-4 h-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      )}
 
-              <CardFooter className="bg-muted/10 border-t border-border/50 p-4 flex justify-between">
-                <Button
-                  variant="outline"
-                  onClick={() => setCurrentStep(2)}
-                  className="gap-2 text-xs"
+      {/* ========================================================= */}
+      {/* STEP 3: ACCOUNT CREDENTIALS & CAPTCHA SECURITY           */}
+      {/* ========================================================= */}
+      {currentStep === 3 && (
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label className="text-xs font-medium">
+              Username <span className="text-destructive">*</span>
+            </Label>
+            <div className="relative mt-1">
+              <User className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={username}
+                onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ''))}
+                placeholder="e.g. ramesh_k or rkumar104"
+                className="pl-9 h-10 font-mono text-sm"
+                maxLength={64}
+              />
+            </div>
+            <span className="text-[10px] text-muted-foreground">3-64 characters, letters, numbers, underscores, dots</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">
+                Password <span className="text-destructive">*</span>
+              </Label>
+              <div className="relative mt-1">
+                <Lock className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="pl-9 pr-9 h-10 text-sm font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  Back to Contact OTP
-                </Button>
-                <Button
-                  onClick={() => setCurrentStep(4)}
-                  disabled={!isStep3Valid}
-                  className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-xs"
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">
+                Confirm Password <span className="text-destructive">*</span>
+              </Label>
+              <div className="relative mt-1">
+                <Lock className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="pl-9 pr-9 h-10 text-sm font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
-                  Proceed to Review
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
-              </CardFooter>
-            </>
-          )}
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          </div>
 
-          {/* ========================================================= */}
-          {/* STEP 4: REVIEW & FINAL SUBMISSION STATE                  */}
-          {/* ========================================================= */}
-          {currentStep === 4 && (
-            <>
-              <CardHeader className="border-b border-border/50 pb-4">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <BadgeCheck className="w-5 h-5 text-primary" />
-                  Review Registration Application
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Please review your details carefully before submitting for administrative verification.
-                </CardDescription>
-              </CardHeader>
+          {/* Password Security Checklist */}
+          <div className="p-2.5 rounded-lg bg-muted/30 border border-border/70 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span>Password Security:</span>
+              {passwordChecks.allValid && passwordChecks.isMatched ? (
+                <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1 text-[11px]">
+                  <Check className="w-3 h-3" /> Meets Policy
+                </span>
+              ) : (
+                <span className="text-muted-foreground text-[10px]">
+                  {passwordChecks.score}/5 requirements satisfied
+                </span>
+              )}
+            </div>
 
-              <CardContent className="p-6 space-y-6">
-                {/* Details Review Grid */}
-                <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-4">
-                  <div className="flex items-center justify-between border-b border-border/50 pb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      Official Bio-Data & Jurisdiction
-                    </span>
-                    <Badge
-                      className={cn(
-                        'text-xs font-semibold px-2 py-0.5',
-                        inferredScope === 'UNIT' && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
-                        inferredScope === 'AREA' && 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30',
-                        inferredScope === 'HQ' && 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/30'
-                      )}
-                    >
-                      {inferredScope} SCOPE
-                    </Badge>
-                  </div>
+            <div className="grid grid-cols-2 gap-1 text-[10px]">
+              <div className={cn('flex items-center gap-1', passwordChecks.hasMinLength ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasMinLength ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+                <span>Min. 8 chars</span>
+              </div>
+              <div className={cn('flex items-center gap-1', passwordChecks.hasLower ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasLower ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+                <span>1 lowercase</span>
+              </div>
+              <div className={cn('flex items-center gap-1', passwordChecks.hasUpper ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasUpper ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+                <span>1 uppercase</span>
+              </div>
+              <div className={cn('flex items-center gap-1', passwordChecks.hasNumber ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasNumber ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+                <span>1 number</span>
+              </div>
+              <div className={cn('flex items-center gap-1', passwordChecks.hasSpecial ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasSpecial ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+                <span>1 special char</span>
+              </div>
+              <div className={cn('flex items-center gap-1', passwordChecks.isMatched ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.isMatched ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+                <span>Passwords match</span>
+              </div>
+            </div>
+          </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                    <div>
-                      <span className="text-muted-foreground block text-[11px]">Employee Name</span>
-                      <span className="font-semibold text-foreground text-sm">{name}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground block text-[11px]">EIS / Employee ID</span>
-                      <span className="font-mono font-bold text-foreground text-sm">{employeeId.toUpperCase()}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground block text-[11px]">Designation</span>
-                      <span className="font-semibold text-foreground">{designation}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground block text-[11px]">Assigned Organization Scope</span>
-                      <span className="font-semibold text-foreground">
-                        {inferredScope === 'UNIT' && 'Unit Level Scope (Colliery / Mine)'}
-                        {inferredScope === 'AREA' && 'Area Level Scope (Area HQ Office)'}
-                        {inferredScope === 'HQ' && 'Corporate HQ Scope (L&RE Department)'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground block text-[11px]">Posting Area</span>
-                      <span className="text-foreground font-medium">{selectedAreaLabel}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground block text-[11px]">Posting Mine / Unit</span>
-                      <span className="text-foreground font-medium">{selectedMineLabel}</span>
-                    </div>
-                  </div>
+          {/* Clean Architecture CAPTCHA Component */}
+          <div className="pt-1">
+            <Captcha
+              purpose="ecl-registration"
+              consumeOnVerify={false}
+              onVerified={(id, solution) => {
+                setCaptchaId(id)
+                setCaptchaSolution(solution || '')
+              }}
+            />
+          </div>
 
-                  <div className="border-t border-border/50 pt-3">
-                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-2">
-                      Verified Contacts & Login Handle
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                      <div>
-                        <span className="text-muted-foreground block text-[11px]">Official Email</span>
-                        <div className="flex items-center gap-1 font-mono text-foreground">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          <span className="truncate">{email}</span>
-                        </div>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground block text-[11px]">Official Mobile</span>
-                        <div className="flex items-center gap-1 font-mono text-foreground">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          <span>+91 {mobile}</span>
-                        </div>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground block text-[11px]">Chosen Username</span>
-                        <span className="font-mono font-bold text-primary">{username}</span>
-                      </div>
-                    </div>
-                  </div>
+          <div className="flex gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCurrentStep(2)}
+              className="flex-1 h-10"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+              Back to Contact OTP
+            </Button>
+            <Button
+              type="button"
+              onClick={() => setCurrentStep(4)}
+              disabled={!isStep3Valid}
+              className="flex-2 h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
+            >
+              Proceed to Review
+              <ArrowRight className="w-4 h-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* STEP 4: REVIEW & FINAL SUBMISSION STATE                  */}
+      {/* ========================================================= */}
+      {currentStep === 4 && (
+        <div className="space-y-3.5">
+          <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1.5 text-xs">
+            <div className="flex justify-between items-center py-1 border-b border-border/40">
+              <span className="text-muted-foreground">Employee Full Name</span>
+              <span className="font-semibold text-foreground">{name}</span>
+            </div>
+            <div className="flex justify-between items-center py-1 border-b border-border/40">
+              <span className="text-muted-foreground">EIS / Employee ID</span>
+              <span className="font-mono font-bold text-foreground">{employeeId.toUpperCase()}</span>
+            </div>
+            <div className="flex justify-between items-center py-1 border-b border-border/40">
+              <span className="text-muted-foreground">Official Designation</span>
+              <span className="font-semibold text-foreground">{designation}</span>
+            </div>
+            {inferredScope !== 'HQ' && (
+              <>
+                <div className="flex justify-between items-center py-1 border-b border-border/40">
+                  <span className="text-muted-foreground">Posting Area</span>
+                  <span className="font-medium text-foreground">{selectedAreaLabel}</span>
                 </div>
+                {inferredScope === 'UNIT' && (
+                  <div className="flex justify-between items-center py-1 border-b border-border/40">
+                    <span className="text-muted-foreground">Posting Mine / Unit</span>
+                    <span className="font-medium text-foreground">{selectedMineLabel}</span>
+                  </div>
+                )}
+              </>
+            )}
+            <div className="flex justify-between items-center py-1 border-b border-border/40">
+              <span className="text-muted-foreground">Official Email</span>
+              <span className="font-mono text-foreground">{email}</span>
+            </div>
+            <div className="flex justify-between items-center py-1 border-b border-border/40">
+              <span className="text-muted-foreground">Official Mobile</span>
+              <span className="font-mono text-foreground">+91 {mobile}</span>
+            </div>
+            <div className="flex justify-between items-center py-1">
+              <span className="text-muted-foreground">Chosen Username</span>
+              <span className="font-mono font-bold text-primary">{username}</span>
+            </div>
+          </div>
 
-                {/* Declaration Checkbox */}
-                <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 space-y-2">
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={declared}
-                      onChange={(e) => setDeclared(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-                    />
-                    <span className="text-xs text-muted-foreground leading-relaxed">
-                      I solemnly affirm that the details entered above belong to my official service records at Eastern Coalfields Limited.
-                      I understand that false declarations or unauthorized registrations are strictly prohibited under the CIL IT Security Policy.
-                    </span>
-                  </label>
-                </div>
-              </CardContent>
+          {/* Declaration Checkbox */}
+          <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer select-none rounded-lg p-2 hover:bg-muted/40 transition">
+            <input
+              type="checkbox"
+              checked={declared}
+              onChange={(e) => setDeclared(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary accent-primary"
+            />
+            <span className="text-[11px] leading-relaxed">
+              I solemnly affirm that the details entered above belong to my official service records at Eastern Coalfields Limited.
+            </span>
+          </label>
 
-              <CardFooter className="bg-muted/10 border-t border-border/50 p-4 flex justify-between items-center">
-                <Button
-                  variant="outline"
-                  onClick={() => setCurrentStep(3)}
-                  disabled={isSubmitting}
-                  className="gap-2 text-xs"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  Back to Credentials
-                </Button>
+          <div className="flex gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCurrentStep(3)}
+              disabled={isSubmitting}
+              className="flex-1 h-10"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+              Back to Credentials
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSubmitRegistration}
+              disabled={isSubmitting || !declared}
+              className="flex-2 h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-4 h-4 mr-1.5" />
+                  Submit Official Registration
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
 
-                <Button
-                  onClick={handleSubmitRegistration}
-                  disabled={isSubmitting || !declared}
-                  className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md px-6"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Submitting Application...
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="w-4 h-4" />
-                      Submit Official Registration
-                    </>
-                  )}
-                </Button>
-              </CardFooter>
-            </>
-          )}
-        </Card>
+  if (isEmbedded) {
+    return wizardContent
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+      <div className="max-w-xl w-full rounded-2xl border border-border/60 bg-card p-6 sm:p-8 shadow-2xl">
+        {wizardContent}
       </div>
     </div>
   )

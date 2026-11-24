@@ -24,6 +24,7 @@ import {
   Eye,
   ExternalLink,
   ShieldAlert,
+  ListChecks,
 } from 'lucide-react'
 import {
   Sheet,
@@ -87,9 +88,9 @@ export function RoutingHistoryDrawer({
 
   const history = historyResponse?.data || []
 
-  // Filtered entries
+  // Filtered entries (sorted in reverse-chronological order: latest action first, then previous below)
   const filteredHistory = useMemo(() => {
-    return history.filter((item) => {
+    const filtered = history.filter((item) => {
       if (selectedActionType !== 'ALL' && item.action_type !== selectedActionType) {
         return false
       }
@@ -109,6 +110,12 @@ export function RoutingHistoryDrawer({
         )
       }
       return true
+    })
+
+    return [...filtered].sort((a, b) => {
+      const timeA = new Date(a.created_at || a.createdAt || 0).getTime()
+      const timeB = new Date(b.created_at || b.createdAt || 0).getTime()
+      return timeB - timeA
     })
   }, [history, selectedActionType, searchTerm])
 
@@ -356,6 +363,34 @@ export function RoutingHistoryDrawer({
                           </span>
                         )}
                       </div>
+
+                      {/* Tasks Completed during this stage */}
+                      {(() => {
+                        const itemTasks: any[] = item.tasksCompleted || item.tasks_completed || item.meta?.tasks_completed || []
+                        if (itemTasks.length === 0) return null
+                        return (
+                          <div className="mt-2 text-xs bg-emerald-500/5 border border-emerald-500/20 p-2.5 rounded-lg space-y-1.5">
+                            <div className="flex items-center gap-1.5 font-bold text-foreground">
+                              <ListChecks className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>{t('tasks_completed_heading', 'Tasks Completed')} ({itemTasks.length}):</span>
+                            </div>
+                            <div className="space-y-1">
+                              {itemTasks.slice(0, 3).map((task: any, tIdx: number) => (
+                                <div key={task.id || tIdx} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                                  <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  <span className="font-medium text-foreground truncate">{task.title}</span>
+                                  {task.referenceNo && <span className="opacity-75">({task.referenceNo})</span>}
+                                </div>
+                              ))}
+                              {itemTasks.length > 3 && (
+                                <span className="text-[10px] text-muted-foreground block pl-4 italic">
+                                  + {itemTasks.length - 3} {t('more_tasks', 'more tasks completed')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })()}
 
                       {/* Return Entry Link: "reverses FORWARD of {date}" */}
                       {item.action_type === 'RETURN' && item.parent_return_id && (

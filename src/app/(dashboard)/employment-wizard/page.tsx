@@ -1,12 +1,10 @@
-import * as React from 'react'
-import { EmploymentWizardView } from '@/shared/components/coalrr/views/EmploymentWizardView'
-import { getTranslations } from 'next-intl/server'
+import { redirect } from 'next/navigation'
 
-export async function generateMetadata() {
-  const t = await getTranslations('pages')
-  return { title: t('metadata.employment_wizard') }
-}
-
+/**
+ * @deprecated DEC-3 realm separation: Candidate application intake is strictly in the
+ * Citizen Portal (/citizen). Internal ECL staff operate through the Employment Verification
+ * Console (/employment).
+ */
 export default function EmploymentWizardPage() {
-  return <EmploymentWizardView />
+  redirect('/employment')
 }

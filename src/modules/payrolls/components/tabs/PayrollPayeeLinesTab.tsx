@@ -21,6 +21,11 @@ import {
   AlertDialogTitle,
 } from '@/shared/components/ui/alert-dialog'
 import { formatINR } from '@/lib/utils/formatters'
+import {
+  formatPlotHumanReadable,
+  formatKhatianHumanReadable,
+  formatPlotKhRef,
+} from '@/shared/utils/plot.utils'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { AddPayrollLineSchema } from '@/shared/schemas/compensation-payroll.schema'
 import { PAN_LAST4_LENGTH } from '@/shared/schemas/compensation-payroll.schema'
@@ -181,7 +186,13 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
             )}
           </div>
           <span className="text-xs text-muted-foreground font-mono">
-            {r.plot_reference || (r.plot_no ? t('plot_kh_ref', { plot: r.plot_no, khatian: r.khatian_no ?? '-' }, 'Plot {plot} (Kh {khatian})') : t('no_plot_ref', 'No plot ref'))}
+            {r.plot_reference ||
+              (r.plot_no
+                ? formatPlotKhRef({
+                    plotNo: r.plot_no,
+                    khatianNo: r.khatian_no,
+                  })
+                : t('no_plot_ref', 'No plot ref'))}
           </span>
         </div>
       ),
@@ -504,10 +515,14 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                     onClick={() => {
                       if (s.already_in_payroll) return // double-award guard: never select an already-awarded share
                       setSelectedShare(s)
+                      const displayRef = formatPlotKhRef({
+                        plotNo: s.plot_no,
+                        khatianNo: s.khatian_no,
+                      })
                       setCustomForm({
                         ...customForm,
                         landowner_name: s.owner_name,
-                        plot_reference: `Plot ${s.plot_no} (Kh ${s.khatian_no ?? '-'})`,
+                        plot_reference: displayRef,
                         own_share_acres: s.share_acres != null ? String(s.share_acres) : '',
                         payee_pan_last4: s.pan_last4 ? String(s.pan_last4) : '',
                         owner_id: s.owner_id ? String(s.owner_id) : '',
@@ -525,7 +540,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                     <div>
                       <span className="font-semibold text-foreground">{s.owner_name}</span>
                       <span className="ml-2 font-mono text-xs text-muted-foreground">
-                        Plot: {s.plot_no} ({s.share_acres} ac)
+                        {formatPlotKhRef({ plotNo: s.plot_no, khatianNo: s.khatian_no })} ({s.share_acres} ac)
                       </span>
                     </div>
                     <div className="flex items-center gap-2">

@@ -127,41 +127,9 @@ function useSpecialLandFlags(schedule: ScheduleDetail, t: ReturnType<typeof useA
   return { handleFlagChange }
 }
 
-/** Slim one-line stage progress stepper widget. */
-export function StageProgressLine({
-  states,
-  currentStateCode,
-  loading,
-}: {
-  states: Array<{ state_code: string; label: string; step_order: number; is_terminal: boolean }>
-  currentStateCode: string
-  loading?: boolean
-}) {
-  const t = useAppTranslation('land_acquisition')
+/** Canonical StageProgressLine re-export (spec DEC-40 / platform standards). */
+export { StageProgressLine, type StageProgressLineProps } from '@/shared/components/coalrr'
 
-  if (loading && states.length === 0) return null
-  if (states.length === 0) return null
-
-  const currentIdx = states.findIndex((s) => s.state_code === currentStateCode)
-  if (currentIdx < 0) return null
-
-  const currentOrder = states[currentIdx].step_order
-  const done = states.filter((s) => s.step_order < currentOrder).length
-  const pct = Math.round((done / states.length) * 100)
-
-  return (
-    <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-card px-4 py-2 shadow-xs">
-      <Route className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-foreground">
-        {t('stepper.title', 'Stage Progress')}
-      </span>
-      <Progress value={pct} className="h-1.5 flex-1" aria-label={t('stepper.title', 'Stage Progress')} />
-      <Badge variant="secondary" className="shrink-0 font-mono text-xs">
-        {t('stepper.stage_of', { current: currentIdx + 1, total: states.length })}
-      </Badge>
-    </div>
-  )
-}
 
 /** Tab 2: CL-1 Statutory Checklist Workspace */
 export function ChecklistTab({

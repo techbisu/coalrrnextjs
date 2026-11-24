@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow/GenericWorkflowActionCenter'
-import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
+import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/workflow/UnifiedWorkflowTimeline'
+import { StageProgressLine } from '@/shared/components/coalrr/workflow/StageProgressLine'
 import { LimitCheckPanel, type LimitDetails } from '@/shared/components/coalrr/LimitCheckPanel'
 import { StateBadge } from '@/shared/components/coalrr/StateBadge'
 import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton'
@@ -323,6 +324,12 @@ export function PayrollBuilderView() {
         </div>
       </div>
 
+      {/* Canonical Workflow Stage Progress Bar (DEC-40) */}
+      <StageProgressLine
+        workflowCode={isDirectPurchase ? 'COMPENSATION_PAYROLL_DP' : 'COMPENSATION_PAYROLL'}
+        currentStateCode={payroll.state}
+      />
+
       {/* 12-COLUMN ENTERPRISE WORKSPACE */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* LEFT 8 COLUMNS: TABBED WORKSPACE */}
@@ -501,7 +508,9 @@ export function PayrollBuilderView() {
             flowCode={isDirectPurchase ? 'COMPENSATION_PAYROLL_DP' : 'COMPENSATION_PAYROLL'}
             entityId={payroll.id}
             entityType={CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}
-            defaultOpen={true}
+            defaultOpen={false}
+            sortOrder="desc"
+            showStepper={false}
           />
 
           {/* Project Limits & Budget Ceilings — LIVE from the limit engine */}

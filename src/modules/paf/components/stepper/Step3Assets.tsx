@@ -24,13 +24,17 @@ import { toast } from 'sonner'
 import { PAF_ASSET_CLASSES, PAF_ASSET_UNITS_BY_CLASS, PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 import { PAF_CENSUS_DOC_TYPES } from '@/core/config/paf-census-doc-types'
 import { DocumentUploader } from '@/shared/components/coalrr/DocumentUploader'
-
+import {
+  formatPlotHumanReadable,
+  formatMouzaWithJl,
+} from '@/shared/utils/plot.utils'
 
 interface RegisteredPlotOption {
   schedule_id: number
   plot_no: string
   mouza_lgd?: number
   mouza_name?: string
+  jl_no?: string | number
   area_acres?: number
   acq_status?: string
 }
@@ -279,7 +283,8 @@ export function Step3Assets({
                             <SelectContent>
                               {registeredPlots.map((plot) => (
                                 <SelectItem key={`${plot.schedule_id}-${plot.plot_no}`} value={plot.plot_no}>
-                                  Plot {plot.plot_no} {plot.mouza_name ? `— Mouza: ${plot.mouza_name}` : ''} ({plot.area_acres ?? 0} Ac)
+                                  {formatPlotHumanReadable({ plotNumber: plot.plot_no })}{' '}
+                                  {plot.mouza_name ? `— ${formatMouzaWithJl(plot.mouza_name, plot.jl_no)}` : ''} ({plot.area_acres ?? 0} Ac)
                                 </SelectItem>
                               ))}
                             </SelectContent>

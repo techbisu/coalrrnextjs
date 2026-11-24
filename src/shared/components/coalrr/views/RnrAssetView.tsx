@@ -7,6 +7,7 @@ import {
   StateBadge,
   DataTable,
   UnifiedWorkflowTimeline,
+  StageProgressLine,
   ManualMilestonePanel,
   DownloadDossierButton,
 } from '@/shared/components/coalrr'
@@ -30,7 +31,7 @@ import { toast } from 'sonner'
 import {
   Home, Plus, CheckCircle2, AlertCircle, Loader2, FileText, Shield,
   Building, ArrowRight, Eye, Sparkles, Award, Globe, Newspaper,
-  CheckSquare, HelpCircle, FileCheck, Layers
+  CheckSquare, HelpCircle, FileCheck, Layers, Users, Trash2
 } from 'lucide-react'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -247,6 +248,33 @@ export function RnrAssetView() {
     onError: (e: Error) => toast.error('Creation failed', { description: e.message }),
   })
 
+  const populateMutation = useMutation({
+    mutationFn: async () => {
+      if (!payroll) return
+      const r = await fetch(`/api/rnr-payrolls/${payroll.id}/populate-lines`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ proposal_id: payroll.proposal_id }),
+      })
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}))
+        throw new Error(d.error ?? 'Failed to populate R&R payroll lines')
+      }
+      return r.json()
+    },
+    onSuccess: (data: any) => {
+      const message =
+        data?.message ||
+        (data?.lines_created != null
+          ? `Materialized ${data.lines_created} lines for ${data.families_processed ?? 0} families`
+          : 'Lines materialized from PAF Census successfully')
+      toast.success(message)
+      qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+      qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
+    },
+    onError: (e: Error) => toast.error('Assembly failed', { description: e.message }),
+  })
+
 
   const generateVulnMutation = useMutation({
     mutationFn: async ({ payrollId, pafId }: { payrollId: string; pafId: string }) => {
@@ -420,15 +448,31 @@ export function RnrAssetView() {
 
         <div className="flex items-center gap-2">
           {selectedId && payroll && (
-            <DownloadDossierButton
-              entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
-              entityId={payroll.id}
-              scheduleCodeOrRef={payroll.payroll_code || payroll.id}
-              state={payroll.state}
-              variant="outline"
-              size="sm"
-              className="h-9 text-xs"
-            />
+            <>
+              <DownloadDossierButton
+                entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
+                entityId={payroll.id}
+                scheduleCodeOrRef={payroll.payroll_code || payroll.id}
+                state={payroll.state}
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-warning text-warning-foreground hover:bg-warning-soft hover:text-warning-soft-foreground"
+                onClick={() => populateMutation.mutate()}
+                disabled={payroll.state !== 'Drafting' || populateMutation.isPending}
+              >
+                {populateMutation.isPending ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <Users className="mr-1.5 h-4 w-4" />
+                )}
+                Assemble from PAF Census
+              </Button>
+            </>
           )}
           <Button
             size="sm"
@@ -441,14 +485,11 @@ export function RnrAssetView() {
         </div>
       </div>
 
-      {/* ── Unified Workflow Timeline ── */}
+      {/* ── Canonical Workflow Stage Progress Bar ── */}
       {selectedId && payroll && (
-        <UnifiedWorkflowTimeline
-          moduleCode={WORKFLOW_CODES.RNR_PAYROLL}
-          flowCode={WORKFLOW_CODES.RNR_PAYROLL}
-          entityId={payroll.id}
-          entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
-          defaultOpen={true}
+        <StageProgressLine
+          workflowCode={WORKFLOW_CODES.RNR_PAYROLL}
+          currentStateCode={payroll.state}
         />
       )}
 
@@ -571,7 +612,20 @@ export function RnrAssetView() {
                 qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
                 qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
                 qc.invalidateQueries({ queryKey: ['workflow-header'] })
+                qc.invalidateQueries({ queryKey: ['workflow-history'] })
+                qc.invalidateQueries({ queryKey: ['workflow-states'] })
               }}
+            />
+
+            {/* Unified Workflow Timeline & Audit Trail (DEC-40) */}
+            <UnifiedWorkflowTimeline
+              moduleCode={WORKFLOW_CODES.RNR_PAYROLL}
+              flowCode={WORKFLOW_CODES.RNR_PAYROLL}
+              entityId={payroll.id}
+              entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
+              defaultOpen={false}
+              sortOrder="desc"
+              showStepper={false}
             />
 
             {/* Batch Summary Card */}
@@ -1122,7 +1176,7 @@ function AssetValuationTab({
             onClick={() => deleteLineMutation.mutate(r.id)}
             disabled={deleteLineMutation.isPending}
           >
-            <span className="text-xs text-destructive hover:text-destructive-soft-foreground">Delete</span>
+            <Trash2 className="h-4 w-4 text-destructive" />
           </Button>
         ) : null,
     },

@@ -432,6 +432,7 @@ describe('Milestone Lifecycle & CBA Notification Staircase Suite', () => {
       const mockRegistry: any = {
         getResolver: vi.fn().mockReturnValue({
           resolve: vi.fn().mockResolvedValue({
+            currentStateCode: LA_CBA.GAZETTE_S4_PENDING,
             current_stage_cd: LA_CBA.GAZETTE_S4_PENDING,
             acq_mode_id: 1,
             completed_milestones: [],
@@ -457,6 +458,7 @@ describe('Milestone Lifecycle & CBA Notification Staircase Suite', () => {
       // Step 2: After Section 4 milestone is completed
       mockRegistry.getResolver.mockReturnValue({
         resolve: vi.fn().mockResolvedValue({
+          currentStateCode: LA_CBA.GAZETTE_S4_PUBLISHED,
           current_stage_cd: LA_CBA.GAZETTE_S4_PUBLISHED,
           acq_mode_id: 1,
           completed_milestones: ['SECTION_4_NOTIFICATION'],

@@ -378,15 +378,44 @@ export function mapRuleToStatutoryStage(
 
   // Module 10: Employment Application
   if (stages.some(s => s.code === 'UNIT_VERIFICATION')) {
-    if (code.includes('FORM_C') || code.includes('FORM_VIII') || code.includes('SCRUTINY')) {
-      return stages.find(s => s.code === 'AREA_SCRUTINY') || stages[1] || stages[0];
+    const stageHQ = stages.find(s => s.code === 'HQ_SANCTION') || stages[2] || stages[0];
+    const stageArea = stages.find(s => s.code === 'AREA_SCRUTINY') || stages[1] || stages[0];
+    const stageUnit = stages.find(s => s.code === 'UNIT_VERIFICATION') || stages[0];
+
+    const matchesPattern = (target: string, pattern: string): boolean => {
+      if (pattern.endsWith('_')) {
+        return target.startsWith(pattern) || target.includes(pattern);
+      }
+      const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(^|_)${escaped}(_|$)`).test(target) || target === pattern;
+    };
+
+    // Stage 3: HQ_SANCTION
+    const hqPatterns = ['ATTESTATION', 'NOMINEE_INDEMNITY_BOND', 'APPOINTMENT', 'SANCTION'];
+    if (hqPatterns.some(p => matchesPattern(code, p) || code.includes(p))) {
+      return stageHQ;
     }
-    if (code.includes('ATTESTATION') || code.includes('APPOINTMENT') || code.includes('SANCTION')) {
-      return stages.find(s => s.code === 'HQ_SANCTION') || stages[2] || stages[0];
+
+    // Stage 2: AREA_SCRUTINY
+    const areaPatterns = [
+      'FORM_C', 'FORM_VIII', 'FORM_IX', 'FORM_X', 'FORM_XXIII',
+      'FORM_XVIII', 'FORM_XIX', 'FORM_XX', 'EMP_CL_004', 'EMP_CL_005', 'SCRUTINY'
+    ];
+    if (areaPatterns.some(p => matchesPattern(code, p))) {
+      return stageArea;
     }
-    if (code.includes('FORM_V') || code.includes('FORM_VI') || code.includes('FORM_B') || code.includes('POOL') || code.includes('PAN')) {
-      return stages.find(s => s.code === 'UNIT_VERIFICATION') || stages[0];
+
+    // Stage 1: UNIT_VERIFICATION
+    const unitPatterns = [
+      'FORM_V', 'FORM_VI', 'FORM_B', 'FORM_XVI', 'EMP_CL_001', 'EMP_CL_002', 'EMP_CL_003',
+      'EMP_NOMINEE_', 'EMP_CIRCLE_OFFICER_', 'EMP_ENCUMBRANCE_', 'EMP_MOUZA_', 'EMP_CNT_',
+      'EMP_STATE_', 'EMP_REGISTERED_', 'EMP_SEC_9_', 'EMP_LAWYER_', 'POOL', 'PAN'
+    ];
+    if (unitPatterns.some(p => matchesPattern(code, p))) {
+      return stageUnit;
     }
+
+    return stageUnit;
   }
 
   // Module 4: Compensation Payroll
@@ -463,16 +492,27 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       const resolver = this.registry.getResolver(req.moduleCode);
       const context = await resolver.resolve(req.checkableId);
 
-      // Resolve entity current workflow state (e.g. current_stage_cd)
-      const entityStatus = await workflowTargetResolverRegistry
-        .resolveStatus(req.moduleCode, req.checkableType, req.checkableId)
-        .catch(() => null);
+      // Resolve entity current workflow state (currentStateCode is canonical per DEC-28/M72; current_stage_cd is deprecated)
+      let currentStateCode =
+        context.currentStateCode ||
+        context.workflowState ||
+        context.state ||
+        context.current_state ||
+        context.current_stage_cd; // legacy fallback only
 
-      const currentStateCode = context.current_stage_cd || context.currentStateCode || entityStatus?.currentStateCode || 'Drafting';
-      context.current_stage_cd = currentStateCode;
+      if (!currentStateCode) {
+        const entityStatus = await workflowTargetResolverRegistry
+          .resolveStatus(req.moduleCode, req.checkableType, req.checkableId)
+          .catch(() => null);
+        currentStateCode = entityStatus?.currentStateCode || 'Drafting';
+      }
+
       context.currentStateCode = currentStateCode;
       context.workflowState = currentStateCode;
       context.current_state = currentStateCode;
+      context.state = currentStateCode;
+      // Backfill deprecated current_stage_cd strictly for legacy ConditionEvaluator show_if nodes
+      context.current_stage_cd = currentStateCode;
 
       // Extract or query completed milestones for statutory staircase progression
       let completedMilestones: string[] = [];
@@ -574,6 +614,27 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           continue;
         }
 
+        // In Module 10 (EMPLOYMENT_APP): Form-V (candidate bio-data application) and Form-VI (declarations & witnesses)
+        // are already generated dynamically via DocxEngine upon nominee submission by the candidate.
+        // They must NOT appear as document generation options in the officer's checklist workspace.
+        const isEmploymentAppModule =
+          req.moduleCode === MODULE_CODES.EMPLOYMENT_APP ||
+          (rule.module_code || '').toUpperCase() === MODULE_CODES.EMPLOYMENT_APP;
+
+        const isNomineeIntakeForm =
+          chkCodeUpper === 'FORM_V' ||
+          chkCodeUpper === 'FORM_VI' ||
+          chkCodeUpper === 'STATUTORY_FORM_V' ||
+          chkCodeUpper === 'STATUTORY_FORM_VI' ||
+          ((chkCodeUpper.includes('FORM_V') || chkCodeUpper.includes('FORM_VI')) &&
+            (rule.requirement_type === 'generated_document' ||
+              rule.requirement_type === 'GENERATED_DOCUMENT' ||
+              (rule as any).input_schema?.type === 'generated_document'));
+
+        if (isEmploymentAppModule && isNomineeIntakeForm) {
+          continue;
+        }
+
         const isFormVII =
           chkCodeUpper === 'FORM_VII' ||
           chkCodeUpper === 'RECONCILIATION_CERT_FORM_VII' ||
@@ -663,6 +724,8 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           // Expose statutory stage in dedicated keys (statutory_stage, statutory_stage_cd).
           const evalContext = {
             ...context,
+            module_code: req.moduleCode,
+            moduleCode: req.moduleCode,
             step: context.step || 'ACQUISITION_APPROVAL',
             target_step: context.target_step || 'ACQUISITION_APPROVAL',
             acq_mode: (context as any).acq_mode ?? acqModeId,
@@ -796,8 +859,10 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             const itemTemplateCode =
               vRule.input_schema?.template_code ||
               vRule.input_schema?.templateCode ||
+              vRule.input_schema?.document_code ||
               generatedDocInfo?.templateCode ||
-              (isFormVII ? 'FORM_VII' : undefined);
+              (isFormVII ? 'FORM_VII' : undefined) ||
+              (isGeneratedDocument ? vRule.chk_code : undefined);
 
             const itemDTO = {
               ruleId: genuineChkId,

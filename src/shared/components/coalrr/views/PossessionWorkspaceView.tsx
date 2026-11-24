@@ -5,7 +5,8 @@ import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow/GenericWorkflowActionCenter'
-import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
+import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/workflow/UnifiedWorkflowTimeline'
+import { StageProgressLine } from '@/shared/components/coalrr/workflow/StageProgressLine'
 import { StateBadge } from '@/shared/components/coalrr/StateBadge'
 import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
@@ -191,6 +192,12 @@ export function PossessionWorkspaceView({
           </div>
         </div>
       )}
+
+      {/* Canonical Workflow Stage Progress Bar (DEC-40) */}
+      <StageProgressLine
+        workflowCode={MODULE_CODES.POSSESSION}
+        currentStateCode={currentStatus}
+      />
 
       {/* 12-COLUMN ENTERPRISE WORKSPACE */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -395,7 +402,9 @@ export function PossessionWorkspaceView({
             moduleCode={MODULE_CODES.POSSESSION}
             entityId={proposalId}
             entityType={CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD}
-            defaultOpen={true}
+            defaultOpen={false}
+            sortOrder="desc"
+            showStepper={false}
           />
         </div>
       </div>

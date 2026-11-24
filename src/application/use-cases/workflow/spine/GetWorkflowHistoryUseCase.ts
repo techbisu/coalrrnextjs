@@ -9,7 +9,9 @@ import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import { normalizeModuleCode } from '@/core/config/module-codes.config'
-import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
+import type { WorkflowActionDTO, WorkflowTaskCompleted } from '@/core/workflow/spine/types'
+
+export type WorkflowTaskCompletedDTO = WorkflowTaskCompleted
 
 export interface GetWorkflowHistoryRequest {
   processId?: string
@@ -49,6 +51,8 @@ export interface WorkflowActionWithActorDTO extends WorkflowActionDTO {
   }
   created_at?: Date | string
   attachments?: WorkflowActionAttachmentDTO[]
+  tasksCompleted?: WorkflowTaskCompletedDTO[]
+  tasks_completed?: WorkflowTaskCompletedDTO[]
   canReExecute?: boolean
 }
 
@@ -127,7 +131,7 @@ export class GetWorkflowHistoryUseCase
         try {
           procRecord = await client.process.findUnique({
             where: { id: processId },
-            select: { id: true, state: true, claimed_by: true },
+            select: { id: true, state: true, claimed_by: true, entity_type: true, entity_id: true },
           })
         } catch {
           // Ignore in mocks
@@ -227,6 +231,40 @@ export class GetWorkflowHistoryUseCase
         }
       }
 
+      // Batch query checklist_submission and manual_milestone for the process entity
+      // in case historical actions lack meta.tasks_completed
+      let fallbackSubmissions: any[] = []
+      let fallbackMilestones: any[] = []
+      if (procRecord?.entity_id) {
+        if (typeof client.checklist_submission?.findMany === 'function') {
+          try {
+            fallbackSubmissions = await client.checklist_submission.findMany({
+              where: {
+                checkable_id: procRecord.entity_id,
+                status: { in: ['SUBMITTED', 'VERIFIED', 'APPROVED', 'PASSED'] },
+              },
+              include: {
+                checklist_requirement_rule: {
+                  select: { chk_code: true, title: true, description: true },
+                },
+              },
+            })
+          } catch {
+            // Safe in test/mock environments
+          }
+        }
+        if (typeof client.manual_milestone?.findMany === 'function') {
+          try {
+            fallbackMilestones = await client.manual_milestone.findMany({
+              where: { entity_id: procRecord.entity_id },
+              orderBy: { entry_ts: 'desc' },
+            })
+          } catch {
+            // Safe in test/mock environments
+          }
+        }
+      }
+
       const result: WorkflowActionWithActorDTO[] = actions.map((a: any, idx: number) => {
         const user = userMap.get(Number(a.actor_id))
         const meta = a.meta ? (typeof a.meta === 'string' ? JSON.parse(a.meta) : a.meta) : null
@@ -310,6 +348,78 @@ export class GetWorkflowHistoryUseCase
         const createdAt = a.created_at instanceof Date ? a.created_at : new Date(a.created_at)
         const actorRole = meta?.targetRole || meta?.actorRole || 'Officer'
 
+        // Resolve tasks completed during this action/stage
+        let actionTasks: WorkflowTaskCompletedDTO[] = []
+        if (Array.isArray(meta?.tasks_completed)) {
+          actionTasks = meta.tasks_completed
+        } else if (Array.isArray(meta?.tasksCompleted)) {
+          actionTasks = meta.tasksCompleted
+        } else {
+          // Dynamic compilation for historical actions without snapshot
+          const seenTids = new Set<string>()
+          for (const sub of fallbackSubmissions) {
+            const subActor = sub.updt_by || sub.entry_by
+            const isActorMatch = String(subActor) === String(a.actor_id)
+            if (isActorMatch) {
+              const tid = `chk_${sub.checklist_submission_id || sub.chk_id}`
+              if (!seenTids.has(tid)) {
+                seenTids.add(tid)
+                actionTasks.push({
+                  id: tid,
+                  taskType: 'CHECKLIST',
+                  title:
+                    sub.checklist_requirement_rule?.title ||
+                    `Verified Checklist: ${sub.checklist_requirement_rule?.chk_code || sub.chk_id}`,
+                  code: sub.checklist_requirement_rule?.chk_code,
+                  status: sub.status === 'VERIFIED' ? 'VERIFIED' : 'COMPLETED',
+                  completedAt: sub.updt_ts || sub.entry_ts,
+                  completedBy: subActor,
+                  documentId: sub.document_id || undefined,
+                })
+              }
+            }
+          }
+          for (const m of fallbackMilestones) {
+            const isActorMatch = String(m.entry_by) === String(a.actor_id)
+            if (isActorMatch) {
+              const tid = `milestone_${m.id}`
+              if (!seenTids.has(tid)) {
+                seenTids.add(tid)
+                const typeLabel = m.milestone_type ? String(m.milestone_type).replace(/_/g, ' ') : 'Milestone'
+                const refLabel = m.reference_no ? ` (Ref: ${m.reference_no})` : ''
+                actionTasks.push({
+                  id: tid,
+                  taskType: 'MILESTONE',
+                  title: `${typeLabel}${refLabel}`,
+                  code: m.milestone_type,
+                  status: m.outcome || 'RECORDED',
+                  completedAt: m.sent_at || m.received_at || m.entry_ts,
+                  completedBy: m.entry_by,
+                  authority: m.authority_name || undefined,
+                  referenceNo: m.reference_no || undefined,
+                  remarks: m.remarks || undefined,
+                  documentId: m.document_id || undefined,
+                })
+              }
+            }
+          }
+          for (const att of actionAttachments) {
+            const tid = `doc_${att.fileId}`
+            if (!seenTids.has(tid)) {
+              seenTids.add(tid)
+              actionTasks.push({
+                id: tid,
+                taskType: 'DOCUMENT',
+                title: `Attached: ${att.fileName || att.original_name || 'Supporting Document'}`,
+                status: 'ATTACHED',
+                completedAt: createdAt,
+                completedBy: Number(a.actor_id),
+                documentId: att.fileId,
+              })
+            }
+          }
+        }
+
         return {
           id: String(a.id),
           processId: String(a.process_id),
@@ -338,6 +448,8 @@ export class GetWorkflowHistoryUseCase
           },
           created_at: createdAt,
           attachments: actionAttachments,
+          tasksCompleted: actionTasks,
+          tasks_completed: actionTasks,
           canReExecute,
         }
       })

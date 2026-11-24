@@ -66,12 +66,20 @@ function createMockPrisma() {
   const client: any = {
     process: {
       findFirst: vi.fn(async ({ where }: any) => {
+        const checkMatch = (p: any, cond: any) => {
+          if (cond.entity_type && p.entity_type !== cond.entity_type) return false
+          if (cond.entity_id && p.entity_id !== cond.entity_id) return false
+          if (cond.flow_code && p.flow_code !== cond.flow_code) return false
+          return true
+        }
         for (const p of processes.values()) {
-          let match = true
-          if (where.entity_type && p.entity_type !== where.entity_type) match = false
-          if (where.entity_id && p.entity_id !== where.entity_id) match = false
-          if (where.flow_code && p.flow_code !== where.flow_code) match = false
-          if (match) return { ...p }
+          if (where?.OR && Array.isArray(where.OR)) {
+            if (where.OR.some((cond: any) => checkMatch(p, cond))) {
+              return { ...p }
+            }
+          } else if (checkMatch(p, where || {})) {
+            return { ...p }
+          }
         }
         return null
       }),

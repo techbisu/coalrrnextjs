@@ -84,6 +84,21 @@ export interface GuardResult {
 
 export type GuardFn = (context: GuardContext) => Promise<GuardResult> | GuardResult
 
+export interface WorkflowTaskCompleted {
+  id: string
+  taskType: 'CHECKLIST' | 'MILESTONE' | 'DOCUMENT' | 'GATE' | 'CUSTOM'
+  title: string
+  code?: string
+  status?: string
+  completedAt?: Date | string
+  completedBy?: string | number
+  authority?: string
+  referenceNo?: string
+  remarks?: string
+  documentId?: string
+  metadata?: Record<string, unknown>
+}
+
 export interface RouteParams {
   processId: string
   action: string
@@ -97,6 +112,7 @@ export interface RouteParams {
   meta?: Record<string, unknown>
   attachmentFileIds?: string[]
   attachments?: any[]
+  tasksCompleted?: WorkflowTaskCompleted[]
 }
 
 export interface CreateProcessParams {
@@ -133,5 +149,6 @@ export interface WorkflowActionDTO {
   recommendation: string | null
   inReplyTo: string | null
   meta: Record<string, unknown> | null
+  tasksCompleted?: WorkflowTaskCompleted[]
   createdAt: Date
 }

@@ -33,6 +33,8 @@ export interface GenericWorkflowWorkspaceProps extends GenericWorkflowHeroHeader
   activeTab?: string
   /** Tab change callback */
   onTabChange?: (tabId: string) => void
+  /** Optional stage progress stepper slot rendered below the hero header */
+  stageProgressSlot?: React.ReactNode
   /** Optional metadata breakdown card in the Action Center */
   metadataSlot?: React.ReactNode
   /** Additional custom cards in the right sidebar below the Action Center */
@@ -61,6 +63,7 @@ export function GenericWorkflowWorkspace({
   defaultTab,
   activeTab: controlledTab,
   onTabChange,
+  stageProgressSlot,
   metadataSlot,
   sidebarSlot,
   layout = 'two-column',
@@ -97,6 +100,9 @@ export function GenericWorkflowWorkspace({
         hideFileManager={hideFileManager}
         hideDossier={hideDossier}
       />
+
+      {/* Slim Stage Progress Stepper (DEC-40) */}
+      {stageProgressSlot}
 
       {/* 2. Universal KPI Strip (or custom slot) */}
       {kpiSlot ? kpiSlot : kpiTiles && kpiTiles.length > 0 ? (

@@ -6,7 +6,12 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { ClaimStatusBadge } from "./ClaimStatusBadge";
 import type { Claim } from "./ClaimTypes";
-import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
+import {
+  getDisplayPlotNo,
+  formatPlotHumanReadable,
+  formatKhatianHumanReadable,
+  formatMouzaWithJl,
+} from "@/shared/utils/plot.utils";
 import { cn } from "@/lib/utils";
 import {
   FileText,
@@ -254,7 +259,7 @@ export function ClaimReviewCertifyView({
             <thead>
               <tr className="bg-muted/60 text-muted-foreground uppercase text-[10px] font-bold tracking-wider border-b">
                 <th className="p-2">Sl</th>
-                <th className="p-2">Mouza / LGD</th>
+                <th className="p-2">Mouza & J.L. No</th>
                 <th className="p-2">Plot No</th>
                 <th className="p-2">Khatian No</th>
                 <th className="p-2">Total ROR Area</th>
@@ -270,17 +275,24 @@ export function ClaimReviewCertifyView({
                   <tr key={idx} className="hover:bg-muted/20">
                     <td className="p-2 font-mono text-center">{idx + 1}</td>
                     <td className="p-2 font-medium">
-                      {p.mouza_name || p.mouza || claim.mouza || "N/A"}
-                    </td>
-                    <td className="p-2 font-bold font-mono text-slate-900 dark:text-slate-100">
-                      {getDisplayPlotNo(
-                        p.plot_no || p.plot_number || claim.plot_number,
-                        p.state_lgd || claim.state_lgd,
-                        p.mouza_lgd || claim.mouza_lgd
+                      {formatMouzaWithJl(
+                        p.mouza_name || p.mouza || claim.mouza,
+                        p.jl_no || (claim as any).jl_no
                       )}
                     </td>
+                    <td className="p-2 font-bold font-mono text-slate-900 dark:text-slate-100">
+                      {formatPlotHumanReadable({
+                        plotNumber: p.plot_no || p.plot_number || claim.plot_number,
+                        stateLgd: p.state_lgd || claim.state_lgd,
+                        mouzaLgd: p.mouza_lgd || claim.mouza_lgd,
+                        plotTy: p.plot_ty || (claim as any).plot_ty,
+                      })}
+                    </td>
                     <td className="p-2 font-mono">
-                      {p.khatian_no || claim.khatian_no || "Kh-102"}
+                      {formatKhatianHumanReadable({
+                        khatianNo: p.khatian_no || claim.khatian_no,
+                        khatianType: p.khatian_type || claim.khatian_type,
+                      })}
                     </td>
                     <td className="p-2 font-mono">
                       {p.total_ror_area || p.own_share_acres || claim.own_share_acres} ac

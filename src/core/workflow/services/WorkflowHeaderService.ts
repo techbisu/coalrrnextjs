@@ -55,10 +55,15 @@ export interface WorkflowHeaderSummary {
 
 export class WorkflowHeaderService {
   async getHeaderSummary(entityType: string, entityId: string): Promise<WorkflowHeaderSummary> {
+    const { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType, normalizeModuleCode } = await import(
+      '@/core/config/module-codes.config'
+    )
+    const canonicalEntityType = normalizeCheckableEntityType(entityType)
+
     // 1. Query Active Process first (DEC-40) to bind canonical process and eliminate state-name collisions
-    const proc = await db.process.findFirst({
+    let proc = await db.process.findFirst({
       where: {
-        entity_type: entityType,
+        entity_type: { in: [entityType, canonicalEntityType, normalizeModuleCode(entityType)] },
         entity_id: entityId,
       },
       select: {
@@ -73,9 +78,36 @@ export class WorkflowHeaderService {
       },
     })
 
-    // 2. Resolve Canonical State
-    let stateCode = proc?.state || 'Drafting'
-    if (!proc?.state) {
+    // 2. Resolve Canonical State with entity-specific fallback & self-healing
+    let stateCode = proc?.state || ''
+    let flowCode = proc?.flow_code
+
+    if (!proc && canonicalEntityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
+      try {
+        const app = await db.application.findFirst({
+          where: { OR: [{ application_id: entityId }, { application_code: entityId }] },
+          select: { application_id: true, state: true },
+        })
+        if (app) {
+          stateCode = app.state || 'FORM_V_SUBMITTED'
+          flowCode = 'EMPLOYMENT_APP'
+          if (db.process?.create) {
+            proc = await db.process.create({
+              data: {
+                entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+                entity_id: app.application_id,
+                flow_code: 'EMPLOYMENT_APP',
+                state: stateCode,
+              },
+            }).catch(() => null)
+          }
+        }
+      } catch (appErr) {
+        console.warn('[WorkflowHeaderService] Error resolving employment application fallback:', appErr)
+      }
+    }
+
+    if (!stateCode) {
       try {
         stateCode = await resolveCurrentState(entityId, entityType)
       } catch {
@@ -85,10 +117,10 @@ export class WorkflowHeaderService {
 
     // 3. Resolve State metadata from FLOWS (DEC-40) using proc.flow_code first
     const { FLOWS } = await import('@/core/workflow/spine/registry')
-    const { CHECKABLE_ENTITY_TYPES } = await import('@/core/config/module-codes.config')
 
-    let flowCode = proc?.flow_code
-    if (!flowCode && entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
+    if (!flowCode && canonicalEntityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
+      flowCode = 'EMPLOYMENT_APP'
+    } else if (!flowCode && entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
       try {
         const cp = await db.compensation_payroll.findUnique({
           where: { id: entityId },

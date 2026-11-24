@@ -199,6 +199,7 @@ describe('Workflow Inbox & Dashboard Overhaul (Phase 1 & 2)', () => {
         'payroll.view',
         'project.view',
         'claim.view',
+        'employment.view',
         'dashboard.view',
         '*',
       ])
@@ -244,6 +245,7 @@ describe('Workflow Inbox & Dashboard Overhaul (Phase 1 & 2)', () => {
         'payroll.view',
         'project.view',
         'claim.view',
+        'employment.view',
         'dashboard.view',
         '*',
       ])

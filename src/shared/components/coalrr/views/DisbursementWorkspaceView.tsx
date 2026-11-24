@@ -8,6 +8,12 @@ import {
   DataTable,
   StateBadge,
 } from '@/shared/components/coalrr'
+import {
+  GenericWorkflowActionCenter,
+  UnifiedWorkflowTimeline,
+  StageProgressLine,
+} from '@/shared/components/coalrr/workflow'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { formatINR, timeAgo } from '@/lib/utils/formatters'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
@@ -616,6 +622,12 @@ export function DisbursementWorkspaceView() {
           </Button>
         </div>
       </div>
+
+      {/* Canonical Workflow Stage Progress Bar (DEC-40) */}
+      <StageProgressLine
+        workflowCode={MODULE_CODES.DISBURSEMENT}
+        currentStateCode={selectedOrder?.status || 'Draft'}
+      />
 
       {/* ─── Main 12-Column Grid Layout ────────────────────────────────────── */}
       <div className="grid grid-cols-12 gap-6 items-start">
@@ -1405,43 +1417,21 @@ export function DisbursementWorkspaceView() {
             </div>
           </SectionCard>
 
-          {/* Card 4: WorkflowTransitionsCard */}
-          <SectionCard title="Workflow Transitions" description="6-state disbursement lifecycle">
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="px-1.5 py-0.5 rounded bg-muted font-mono text-xs ">DRAFT</span>
-                <ArrowRight className="size-3" />
-                <span className="px-1.5 py-0.5 rounded bg-info-solid/10 text-info font-mono text-xs ">
-                  CONVERGENCE_VERIFIED
-                </span>
-              </div>
+          {/* Canonical Workflow Action Center & Unified Timeline (DEC-40) */}
+          <GenericWorkflowActionCenter
+            entityType={CHECKABLE_ENTITY_TYPES.DISBURSEMENT_ORDER}
+            entityId={selectedOrder?.order_id || selectedProposalId}
+            onActionSuccess={refreshAll}
+          />
 
-              <div className="flex items-center gap-1.5 text-muted-foreground pl-4">
-                <ArrowRight className="size-3" />
-                <span className="px-1.5 py-0.5 rounded bg-info/10 text-info-soft-foreground font-mono text-xs ">
-                  FINANCE_APPROVED
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5 text-muted-foreground pl-8">
-                <ArrowRight className="size-3" />
-                <span className="px-1.5 py-0.5 rounded bg-success/10 text-success font-mono text-xs ">
-                  EXECUTED
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5 text-muted-foreground pl-12">
-                <ArrowRight className="size-3" />
-                <span className="px-1.5 py-0.5 rounded bg-brand text-white font-mono text-xs ">
-                  RECONCILED
-                </span>
-              </div>
-
-              <div className="pt-2 text-xs text-muted-foreground border-t">
-                Retry path: <span className="font-mono">FAILED_EXECUTION → FINANCE_APPROVED</span>
-              </div>
-            </div>
-          </SectionCard>
+          <UnifiedWorkflowTimeline
+            moduleCode={MODULE_CODES.DISBURSEMENT}
+            entityType={CHECKABLE_ENTITY_TYPES.DISBURSEMENT_ORDER}
+            entityId={selectedOrder?.order_id || selectedProposalId}
+            defaultOpen={false}
+            sortOrder="desc"
+            showStepper={false}
+          />
         </div>
       </div>
 

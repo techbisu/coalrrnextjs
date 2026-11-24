@@ -7,6 +7,7 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/shared/components/ui/table'
 import { formatNumber } from '@/lib/utils/formatters'
+import { formatMouzaWithJl } from '@/shared/utils/plot.utils'
 import { MapPin, FileSpreadsheet, Layers, AlertCircle } from 'lucide-react'
 import { MouzaAbstractResultDTO } from '@/domain/entities/proposal/IProposalRepository'
 
@@ -57,8 +58,8 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
   const { land_types = [], mouza_abstracts = [], grand_totals } = data
 
   return (
-    <SectionCard 
-      title="Mouza-Wise Land Abstract" 
+    <SectionCard
+      title="Mouza-Wise Land Abstract"
       icon={FileSpreadsheet}
       description="Aggregated plot count and land type acquisition acreage (Annexures A & C only; excludes Annexure B purchased land)"
       className={className}
@@ -107,12 +108,14 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
                   <TableCell>
                     <div className="flex flex-col gap-0.5">
                       <span className="font-semibold text-foreground flex items-center gap-1">
-                        <MapPin className="h-3 w-3 text-warning shrink-0" />
-                        {row.mouza_name}
+                        <MapPin className="h-3.5 w-3.5 text-warning shrink-0" />
+                        {formatMouzaWithJl(row.mouza_name, row.jl_no)}
                       </span>
-                      <span className="text-xs text-muted-foreground font-mono">
-                        J.L. No: <span className="font-bold text-foreground">{row.jl_no}</span> · LGD: {row.mouza_lgd}
-                      </span>
+                      {row.mouza_lgd && (
+                        <span className="text-[11px] text-muted-foreground font-mono">
+                          LGD: {row.mouza_lgd}
+                        </span>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="text-right font-mono font-bold text-foreground">{row.plot_count}</TableCell>

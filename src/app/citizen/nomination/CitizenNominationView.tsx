@@ -55,7 +55,12 @@ import {
   SelectValue,
 } from '@/shared/components/ui/select'
 import { formatNumber } from '@/lib/utils/formatters'
-import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import {
+  getDisplayPlotNo,
+  formatPlotHumanReadable,
+  formatKhatianHumanReadable,
+  formatMouzaWithJl,
+} from '@/shared/utils/plot.utils'
 import { citizenConfig } from '@/core/config/citizen.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { FileUploader } from '@/modules/file-management/components/FileUploader'
@@ -579,10 +584,10 @@ export function CitizenNominationView({
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <span className="font-mono font-bold text-sm text-foreground">
-                                Plot #{getDisplayPlotNo(plot.plot_number)}
+                                {formatPlotHumanReadable({ plotNumber: plot.plot_number })}
                               </span>
                               <p className="text-muted-foreground text-[11px] mt-0.5">
-                                Mouza: {plot.mouza || 'MADHAIPUR'} · Khatian: {plot.khatian_no || 'N/A'}
+                                {formatMouzaWithJl(plot.mouza, (plot as any).jl_no)} · {formatKhatianHumanReadable({ khatianNo: plot.khatian_no })}
                               </p>
                             </div>
                             <input
@@ -1059,65 +1064,158 @@ export function CitizenNominationView({
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {submittedNominations.map((nom) => (
-                  <div
-                    key={nom.id}
-                    className="rounded-xl border border-border bg-card p-5 space-y-4 text-xs shadow-2xs hover:border-border/80 transition-all"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-foreground">{nom.nominee_name}</span>
-                          <Badge variant="outline" className="text-[10px]">
-                            {nom.relationship_with_landloser}
-                          </Badge>
-                          {nom.role_in_pool === 'NOMINEE' && (
-                            <Badge className="text-[10px] bg-purple-600 text-white">
-                              You are Nominee
+                {submittedNominations.map((nom) => {
+                  const isNomineeRole = nom.role_in_pool === 'NOMINEE'
+                  const myContribs = (nom.contributions ?? []).filter((c) => c.is_my_contribution)
+                  const myContrib = myContribs[0]
+                  const otherContribs = (nom.contributions ?? []).filter((c) => !c.is_my_contribution)
+                  const myShareAcres = myContribs.reduce((sum, c) => sum + Number(c.share_acres || 0), 0)
+                  const otherSharesTotal = otherContribs.reduce((sum, c) => sum + Number(c.share_acres || 0), 0)
+                  const hasOtherSharers = otherContribs.length > 0
+
+                  return (
+                    <div
+                      key={nom.id}
+                      className="rounded-xl border border-border bg-card p-5 space-y-4 text-xs shadow-2xs hover:border-border/80 transition-all"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-sm text-foreground">{nom.nominee_name}</span>
+                            <Badge variant="outline" className="text-[10px]">
+                              {nom.relationship_with_landloser}
                             </Badge>
-                          )}
+                            {isNomineeRole ? (
+                              <Badge className="text-[10px] bg-purple-600 text-white">
+                                You are Nominee
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-700 border-emerald-300 dark:text-emerald-400">
+                                Your Share: {formatNumber(myShareAcres > 0 ? myShareAcres : nom.pooled_acreage, 4)} Ac
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-muted-foreground text-[11px] mt-0.5">
+                            Landowner: {nom.claimant_name} · Claim: {nom.claim_code}
+                          </p>
                         </div>
-                        <p className="text-muted-foreground text-[11px] mt-0.5">
-                          Landowner: {nom.claimant_name} · Claim: {nom.claim_code}
-                        </p>
+
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[10px] font-semibold',
+                            nom.apply_button_unlocked
+                              ? 'bg-emerald-500/10 text-emerald-600 border-emerald-300'
+                              : 'bg-amber-500/10 text-amber-700 border-amber-300'
+                          )}
+                        >
+                          {formatNumber(nom.pooled_acreage, 4)} Ac
+                        </Badge>
                       </div>
 
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          'text-[10px] font-semibold',
-                          nom.apply_button_unlocked
-                            ? 'bg-emerald-500/10 text-emerald-600 border-emerald-300'
-                            : 'bg-amber-500/10 text-amber-700 border-amber-300'
-                        )}
-                      >
-                        {formatNumber(nom.pooled_acreage, 4)} Ac
-                      </Badge>
-                    </div>
-
-                    {nom.contributions && nom.contributions.length > 1 ? (
-                      <div className="space-y-2 border-t border-b border-border/50 py-2.5">
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                          <span className="font-semibold text-foreground">Contributing Landowners ({nom.contributions.length}):</span>
-                          <span>Total: {formatNumber(nom.pooled_acreage, 4)} Ac</span>
-                        </div>
-                        <div className="space-y-1.5">
-                          {nom.contributions.map((c) => (
-                            <div
-                              key={c.id}
-                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 border border-border/50 text-[11px]"
-                            >
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-foreground">{c.owner_name}</span>
-                                <Badge variant="outline" className="text-[10px] py-0 px-1.5">
-                                  {formatNumber(c.share_acres, 4)} Ac
-                                </Badge>
-                                {c.is_my_contribution && (
-                                  <Badge className="text-[9px] py-0 px-1 bg-emerald-600 text-white">Your Share</Badge>
-                                )}
+                      {/* Content Area: DPDP Privacy Partitioning */}
+                      {isNomineeRole ? (
+                        /* Candidate View: full breakdown of all contributing landowners with their names, acreages, and deeds */
+                        nom.contributions && nom.contributions.length > 1 ? (
+                          <div className="space-y-2 border-t border-b border-border/50 py-2.5">
+                            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                              <span className="font-semibold text-foreground">Contributing Landowners ({nom.contributions.length}):</span>
+                              <span>Total: {formatNumber(nom.pooled_acreage, 4)} Ac</span>
+                            </div>
+                            <div className="space-y-1.5">
+                              {nom.contributions.map((c) => (
+                                <div
+                                  key={c.id}
+                                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 border border-border/50 text-[11px]"
+                                >
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-semibold text-foreground">{c.owner_name}</span>
+                                    <Badge variant="outline" className="text-[10px] py-0 px-1.5">
+                                      {formatNumber(c.share_acres, 4)} Ac
+                                    </Badge>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    {c.signed_form_a_doc_id ? (
+                                      <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center gap-1">
+                                        <CheckCircle2 className="h-3 w-3" /> Signed
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300 bg-amber-50/50 dark:bg-amber-950/20 flex items-center gap-1">
+                                        <Clock className="h-3 w-3" /> Pending
+                                      </Badge>
+                                    )}
+                                    <Button
+                                      asChild
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 px-1.5 text-[10px] gap-1 hover:text-emerald-600"
+                                    >
+                                      <a
+                                        href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}&contribution_id=${c.id}&format=pdf`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`Download Form-A for ${c.owner_name}`}
+                                      >
+                                        <Download className="h-3 w-3" /> Deed
+                                      </a>
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-6 px-1.5 text-[10px] gap-1 border-emerald-500/50 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                      onClick={() => {
+                                        setModalTargetPool(nom)
+                                        setModalTargetContributionId(c.id)
+                                        setUploadModalOpen(true)
+                                      }}
+                                    >
+                                      <UploadCloud className="h-3 w-3" /> {c.signed_form_a_doc_id ? 'Replace' : 'Upload'}
+                                    </Button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
+                            <div>
+                              <p className="text-[11px] text-muted-foreground">Plots Included:</p>
+                              <p className="font-semibold text-foreground truncate">{nom.plot_numbers || 'N/A'}</p>
+                            </div>
+                            <div>
+                              <p className="text-[11px] text-muted-foreground">Signed Form-A Status:</p>
+                              {nom.signed_form_a_doc_id ? (
+                                <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                                  <CheckCircle2 className="h-3.5 w-3.5" /> Attached
+                                </span>
+                              ) : (
+                                <span className="text-amber-600 font-semibold flex items-center gap-1">
+                                  <Clock className="h-3.5 w-3.5" /> Pending Upload
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      ) : (
+                        /* Landowner View (nom.role_in_pool !== 'NOMINEE'): Only own share details and aggregated co-sharer summary */
+                        hasOtherSharers ? (
+                          <div className="space-y-2 border-t border-b border-border/50 py-2.5">
+                            {/* Prominently show Landowner's own share */}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/80 text-[11px]">
+                              <div className="space-y-0.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-semibold text-foreground">Your Contributed Share:</span>
+                                  <Badge className="text-[10px] font-mono bg-emerald-600 text-white font-bold py-0 px-1.5">
+                                    {formatNumber(myShareAcres > 0 ? myShareAcres : nom.pooled_acreage, 4)} Ac
+                                  </Badge>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground">
+                                  Owner: {myContrib?.owner_name || citizen.full_name} · Claim: {myContrib?.claim_code || nom.claim_code.split(' ')[0]}
+                                </p>
                               </div>
+
                               <div className="flex items-center gap-2">
-                                {c.signed_form_a_doc_id ? (
+                                {nom.my_signed_form_a_doc_id || myContrib?.signed_form_a_doc_id ? (
                                   <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center gap-1">
                                     <CheckCircle2 className="h-3 w-3" /> Signed
                                   </Badge>
@@ -1133,87 +1231,100 @@ export function CitizenNominationView({
                                   className="h-6 px-1.5 text-[10px] gap-1 hover:text-emerald-600"
                                 >
                                   <a
-                                    href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}&contribution_id=${c.id}&format=pdf`}
+                                    href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}${nom.my_contribution_id ? `&contribution_id=${nom.my_contribution_id}` : ''}&format=pdf`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    title={`Download Form-A for ${c.owner_name}`}
+                                    title="Download Your Form-A Deed"
                                   >
                                     <Download className="h-3 w-3" /> Deed
                                   </a>
                                 </Button>
-                                {(c.is_my_contribution || nom.role_in_pool === 'STAFF' || nom.role_in_pool === 'NOMINEE') && (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-6 px-1.5 text-[10px] gap-1 border-emerald-500/50 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-                                    onClick={() => {
-                                      setModalTargetPool(nom)
-                                      setModalTargetContributionId(c.id)
-                                      setUploadModalOpen(true)
-                                    }}
-                                  >
-                                    <UploadCloud className="h-3 w-3" /> {c.signed_form_a_doc_id ? 'Replace' : 'Upload'}
-                                  </Button>
-                                )}
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-6 px-1.5 text-[10px] gap-1 border-emerald-500/50 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                  onClick={() => {
+                                    setModalTargetPool(nom)
+                                    setModalTargetContributionId(nom.my_contribution_id || myContrib?.id || null)
+                                    setUploadModalOpen(true)
+                                  }}
+                                >
+                                  <UploadCloud className="h-3 w-3" /> {(nom.my_signed_form_a_doc_id || myContrib?.signed_form_a_doc_id) ? 'Replace' : 'Upload'}
+                                </Button>
                               </div>
                             </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
-                        <div>
-                          <p className="text-[11px] text-muted-foreground">Plots Included:</p>
-                          <p className="font-semibold text-foreground truncate">{nom.plot_numbers || 'N/A'}</p>
-                        </div>
-                        <div>
-                          <p className="text-[11px] text-muted-foreground">Signed Form-A Status:</p>
-                          {nom.my_signed_form_a_doc_id || nom.signed_form_a_doc_id ? (
-                            <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                              <CheckCircle2 className="h-3.5 w-3.5" /> Attached
-                            </span>
-                          ) : (
-                            <span className="text-amber-600 font-semibold flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5" /> Pending Upload
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs gap-1.5"
-                      >
-                        <a
-                          href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}${nom.my_contribution_id ? `&contribution_id=${nom.my_contribution_id}` : ''}&format=pdf`}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                            {/* Aggregated Other Co-Sharers Summary without leaking private names or deeds */}
+                            <div className="flex items-center justify-between p-2 rounded-lg bg-muted/40 border border-border/50 text-[11px]">
+                              <span className="text-muted-foreground">
+                                Other Co-Sharer Contributions:
+                              </span>
+                              <div className="flex items-center gap-1.5 font-medium">
+                                <span className="font-mono font-semibold text-foreground">
+                                  {formatNumber(otherSharesTotal, 4)} Ac
+                                </span>
+                                <span className="text-muted-foreground text-[10px]">
+                                  ({otherContribs.length} co-sharer{otherContribs.length > 1 ? 's' : ''})
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
+                            <div>
+                              <p className="text-[11px] text-muted-foreground">Plots Included:</p>
+                              <p className="font-semibold text-foreground truncate">{nom.plot_numbers || 'N/A'}</p>
+                            </div>
+                            <div>
+                              <p className="text-[11px] text-muted-foreground">Signed Form-A Status:</p>
+                              {nom.my_signed_form_a_doc_id || nom.signed_form_a_doc_id ? (
+                                <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                                  <CheckCircle2 className="h-3.5 w-3.5" /> Attached
+                                </span>
+                              ) : (
+                                <span className="text-amber-600 font-semibold flex items-center gap-1">
+                                  <Clock className="h-3.5 w-3.5" /> Pending Upload
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs gap-1.5"
                         >
-                          <Download className="h-3.5 w-3.5" /> {nom.contributions && nom.contributions.length > 1 && nom.my_contribution_id ? 'My Pre-filled Form-A' : 'Pre-filled Form-A'}
-                        </a>
-                      </Button>
+                          <a
+                            href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}${nom.my_contribution_id ? `&contribution_id=${nom.my_contribution_id}` : ''}&format=pdf`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Download className="h-3.5 w-3.5" /> {isNomineeRole ? 'Download Form-A (PDF)' : (hasOtherSharers && nom.my_contribution_id ? 'My Pre-filled Form-A' : 'Pre-filled Form-A')}
+                          </a>
+                        </Button>
 
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setModalTargetPool(nom)
-                          setModalTargetContributionId(
-                            nom.my_contribution_id || (nom.contributions && nom.contributions.length === 1 ? nom.contributions[0].id : null)
-                          )
-                          setUploadModalOpen(true)
-                        }}
-                        className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
-                      >
-                        <UploadCloud className="h-3.5 w-3.5" />
-                        {(nom.my_signed_form_a_doc_id || nom.signed_form_a_doc_id) ? 'Replace Signed Copy' : 'Upload Signed Copy'}
-                      </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setModalTargetPool(nom)
+                            setModalTargetContributionId(
+                              nom.my_contribution_id || (nom.contributions && nom.contributions.length === 1 ? nom.contributions[0].id : null)
+                            )
+                            setUploadModalOpen(true)
+                          }}
+                          className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                        >
+                          <UploadCloud className="h-3.5 w-3.5" />
+                          {(nom.my_signed_form_a_doc_id || nom.signed_form_a_doc_id) ? 'Replace Signed Copy' : 'Upload Signed Copy'}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>
@@ -1234,7 +1345,7 @@ export function CitizenNominationView({
           </DialogHeader>
 
           <div className="space-y-4 py-3 text-xs">
-            {modalTargetPool?.contributions && modalTargetPool.contributions.length > 1 && (
+            {modalTargetPool?.contributions && modalTargetPool.contributions.length > 1 && modalTargetPool.role_in_pool === 'NOMINEE' && (
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground font-medium">Select Contributing Share Deed:</Label>
                 <Select
@@ -1247,7 +1358,7 @@ export function CitizenNominationView({
                   <SelectContent>
                     {modalTargetPool.contributions.map((c) => (
                       <SelectItem key={c.id} value={c.id} className="text-xs">
-                        {c.owner_name} ({formatNumber(c.share_acres, 4)} Ac) {c.is_my_contribution ? '— (Your Share)' : ''}
+                        {c.owner_name} ({formatNumber(c.share_acres, 4)} Ac)
                       </SelectItem>
                     ))}
                   </SelectContent>

@@ -8,7 +8,7 @@ const getInboxUseCase = new GetInboxUseCase()
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await authorizeApi(['workflow.view', 'proposal.view', 'dashboard.view', '*'])
+    const auth = await authorizeApi(['workflow.view', 'proposal.view', 'dashboard.view', 'employment.view', '*'])
     if (!auth.success) return auth.response
 
     const { searchParams } = new URL(req.url)

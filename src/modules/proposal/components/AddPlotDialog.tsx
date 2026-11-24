@@ -661,7 +661,7 @@ export function AddPlotDialog({
                   name="mouza_lgd"
                   render={({ field }) => (
                     <FormItem className="space-y-1">
-                      <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Mouza LGD *</FormLabel>
+                      <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Mouza *</FormLabel>
                       <FormControl>
                         <MasterAutocomplete 
                           master="mouza"

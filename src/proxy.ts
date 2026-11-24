@@ -44,7 +44,6 @@ const INTERNAL_STAFF_ROUTES = [
   '/dashboard',
   '/disbursement',
   '/employment',
-  '/employment-wizard',
   '/land-purchase-tally',
   '/nomination',
   '/paf',

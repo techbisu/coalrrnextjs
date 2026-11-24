@@ -427,23 +427,72 @@ export async function GET() {
         const poolSignedDocId = signedDocMap.get(pool.pool_id) || (pool as any).signed_form_a_doc_id || null
         const mySignedDocId = myContrib?.signed_form_a_doc_id || (poolContribDetails.length <= 1 ? poolSignedDocId : null)
 
+        let finalClaimantName = claimantNames
+        let finalClaimCode = claimCodes
+        let finalPlotNumbers = plotNumbers
+        let finalPlotsCount = allPlots.length
+        let finalContributions = poolContribDetails
+        let finalPoolSignedDocId = poolSignedDocId
+
+        // DPDP & Statutory Privacy: Landowners only see their own claim, name, and deeds.
+        // Nominee candidate or Staff see full breakdown of all contributing landowners.
+        if (isCitizenScoped && !isCandidate) {
+          const myContribs = poolContribDetails.filter((c) => c.is_my_contribution)
+          const otherContribs = poolContribDetails.filter((c) => !c.is_my_contribution)
+
+          const myNames = Array.from(new Set(myContribs.map((c) => c.owner_name).filter(Boolean)))
+          const baseName = myNames.join(', ') || citizenFullName || 'Landowner'
+          finalClaimantName = otherContribs.length > 0
+            ? `${baseName} (+ ${otherContribs.length} co-sharer${otherContribs.length > 1 ? 's' : ''})`
+            : baseName
+
+          const myCodes = Array.from(new Set(myContribs.map((c) => c.claim_code).filter(Boolean)))
+          const baseCode = myCodes.join(', ') || 'N/A'
+          finalClaimCode = otherContribs.length > 0
+            ? `${baseCode} (+ ${otherContribs.length} claim${otherContribs.length > 1 ? 's' : ''})`
+            : baseCode
+
+          const myPlots = contributions
+            .filter((c: any) => poolContribDetails.find((d) => d.id === c.id)?.is_my_contribution)
+            .flatMap((c: any) => c.form_i_claim?.form_i_claim_plot || [])
+          if (myPlots.length > 0) {
+            finalPlotNumbers = Array.from(new Set(myPlots.map((p: any) => getDisplayPlotNo(p.plot_no)).filter(Boolean))).join(', ') || 'N/A'
+            finalPlotsCount = myPlots.length
+          }
+
+          finalContributions = poolContribDetails.map((c) => {
+            if (c.is_my_contribution) {
+              return c
+            }
+            return {
+              ...c,
+              owner_name: 'Co-Sharer Landowner',
+              owner_id: null,
+              claim_code: null,
+              signed_form_a_doc_id: null,
+            }
+          })
+
+          finalPoolSignedDocId = mySignedDocId
+        }
+
         return {
           id: pool.pool_id,
           nominee_name: pool.nominee_name,
           relationship_with_landloser: pool.relationship_with_landloser || 'Son',
-          signed_form_a_doc_id: poolSignedDocId,
+          signed_form_a_doc_id: finalPoolSignedDocId,
           my_contribution_id: myContrib?.id || null,
           my_signed_form_a_doc_id: mySignedDocId,
-          contributions: poolContribDetails,
+          contributions: finalContributions,
           pooled_acreage: Number(pool.pooled_acreage ?? 0),
           apply_button_unlocked: pool.apply_button_unlocked,
-          claimant_name: claimantNames,
-          claim_code: claimCodes,
-          plot_numbers: plotNumbers,
+          claimant_name: finalClaimantName,
+          claim_code: finalClaimCode,
+          plot_numbers: finalPlotNumbers,
           entry_ts: pool.entry_ts,
           updt_ts: pool.updt_ts,
           has_application: Array.isArray(pool.application) && pool.application.length > 0,
-          plots_count: allPlots.length,
+          plots_count: finalPlotsCount,
           role_in_pool: isCitizenScoped ? (isCandidate ? 'NOMINEE' : 'LANDOWNER') : 'STAFF',
         }
       })

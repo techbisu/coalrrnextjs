@@ -1022,5 +1022,57 @@
 - **Enforcement Layer**: API Route RBAC & Scoping Filters + Citizen Identity Resolution + Download/Upload Guard Gates
 - **Last Verified**: 2026-11-22
 
+---
+
+### BR-58: Unique Land Share Pledging Invariant Across Nominee Pools (Anti-Double-Pledging)
+- **Category**: Statutory Employment / Land Pledging Integrity / Anti-Fraud Invariant
+- **Rule Statement**:
+  1. **Strict 1:1 Share-to-Pool Active Pledge**:
+     Under statutory CIL R&R Policy 2012 and the West Bengal Land Acquisition Framework, a verified land share slice (`share_reg_id`) can be pledged to at most ONE active or consumed nominee pool at any given time.
+  2. **Zero Double-Pledging**:
+     No land share may appear in multiple nominee pools unless all previous pledges for that share have been formally revoked (`status = 'REVOKED'`). Double-pledging across distinct pools (`status IN ('ACTIVE', 'CONSUMED')`) is strictly forbidden and rejected at the database engine level.
+  3. **Dual Enforcement Architecture**:
+     - **Database Partial Unique Index**: `employment.nominee_pool_contribution(share_reg_id)` with condition `WHERE status != 'REVOKED'` (`uq_nominee_pool_contrib_share_active`) physically guarantees relational uniqueness in PostgreSQL.
+     - **Database Pre-Operation Trigger**: Trigger `trg_chk_nominee_pool_share_unique` executing `employment.fn_check_nominee_share_unique()` fires BEFORE INSERT OR UPDATE of `share_reg_id, status` on `employment.nominee_pool_contribution` and raises a descriptive statutory exception (`STATUTORY_VIOLATION: Share % is already pledged to another active or consumed nominee pool`).
+- **Verification Status**: **HOLDS** (Verified 2026-11-23)
+- **Code & Catalog Evidence**:
+  - Database Migration: `db/migrations/M97_nominee_pool_unique_share_pledge_guard.sql`
+  - Unique Index: `uq_nominee_pool_contrib_share_active` ON `employment.nominee_pool_contribution(share_reg_id)` WHERE `status != 'REVOKED'`
+  - Trigger Function: `employment.fn_check_nominee_share_unique()`
+  - Trigger: `trg_chk_nominee_pool_share_unique` BEFORE INSERT OR UPDATE OF share_reg_id, status ON `employment.nominee_pool_contribution`
+  - Seeder: `prisma/seed/nominee_pool.seed.ts` (pools distinct unpledged shares for Rajesh Sahoo and Amit Kumar Sharma)
+- **Enforcement Layer**: PostgreSQL Partial Unique Index + PostgreSQL BEFORE Trigger Guard + Seeder Invariants
+- **Last Verified**: 2026-11-23
+
+---
+
+### BR-59: Action User Task Completion Snapshotting & Retrospective Audit Traceability
+- **Category**: Workflow Architecture / Statutory Audit Traceability / SSoT
+- **Rule Statement**:
+  1. **Write-Time Task Snapshotting**:
+     Every workflow state transition executed via `WorkflowSpineEngine.route()` must atomically snapshot the complete collection of operational tasks, statutory checklist validations, milestone recordings, document attachments, and prerequisite gate clearances performed by the officer during their stage review into the immutable audit record (`public.workflow_action.meta.tasks_completed`).
+  2. **Snapshot Invariant**:
+     The snapshotted `tasks_completed` array encapsulates:
+     - **Checklist Rules**: All satisfied/verified checklist rules (`chk_code`, `title`, verification status, document IDs) from `master.checklist_submission` and `master.checklist_requirement_rule`.
+     - **Statutory Milestones**: All physical and offline milestones (`milestone_type`, reference numbers, authority names, outcomes) from `public.manual_milestone`.
+     - **Document Attachments**: All supporting instruments, statutory notices, and certificates attached during the review stage.
+     - **Prerequisite Gates**: All transition edge guards and statutory gates evaluated and cleared.
+     - **Custom Clearances**: Any explicit domain tasks or checklist clearances passed in `RouteParams.tasksCompleted` or `params.meta.tasks_completed`.
+  3. **Dynamic Retrospective Compilation**:
+     For legacy actions created before snapshotting was introduced, `GetWorkflowHistoryUseCase` dynamically reconstructs completed checklist submissions and manual milestones for that entity and actor, ensuring complete retrospective transparency without database migrations.
+  4. **Timeline UI Transparency**:
+     Every timeline node in `<UnifiedWorkflowTimeline />` and `<RoutingHistoryDrawer />` renders an interactive "Tasks Completed during this Stage" card displaying categorized task badges (Checklist, Milestone, Document, Gate, Action Item), reference metadata, document preview/download triggers, and completion statuses.
+- **Verification Status**: **HOLDS** (Verified 2026-11-23)
+- **Code & Catalog Evidence**:
+  - Engine: `src/core/workflow/spine/engine.ts` (`executeRoute` task compilation into `mergedMeta.tasks_completed`)
+  - Types: `src/core/workflow/spine/types.ts` (`WorkflowTaskCompleted`, `RouteParams`, `WorkflowActionDTO`)
+  - Use Case: `src/application/use-cases/workflow/spine/GetWorkflowHistoryUseCase.ts` (`tasksCompleted` mapping & fallback reconstruction)
+  - UI Components: `src/shared/components/coalrr/workflow/UnifiedWorkflowTimeline.tsx` (`ActionCompletedTasksList`), `src/shared/components/coalrr/workflow/RoutingHistoryDrawer.tsx`
+  - Tests: `tests/unit/workflow/workflow-tasks-completed.test.ts`
+- **Enforcement Layer**: Workflow Spine Engine Dynamic Engine Execution + Clean Architecture Use Case Mapping
+- **Last Verified**: 2026-11-23
+
+
+
 
 

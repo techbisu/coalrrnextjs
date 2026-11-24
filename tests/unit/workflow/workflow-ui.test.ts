@@ -315,4 +315,100 @@ describe('WorkflowInboxView Filtering & Claim Invariants (BR-30 & DEC-40)', () =
   })
 })
 
+describe('Workflow History Action Timeline Sorting & Display Requirements (DEC-40 & BR-29)', () => {
+  const mockRawHistoryActions = [
+    {
+      id: 'act-1',
+      actor_id: 101,
+      actorName: 'Surveyor Officer',
+      actorRole: 'unit_office',
+      created_at: '2026-11-20T10:00:00.000Z',
+      action: 'FORWARD',
+      from_state: 'Drafting',
+      to_state: 'UnitVerification',
+      justification: 'Completed initial plot survey and perimeter verification according to CBA requirements.',
+      attachments: [
+        {
+          file_id: 'file-survey-01',
+          fileId: 'file-survey-01',
+          fileName: 'Survey_Report_Phase1.pdf',
+          fileSizeKb: 245,
+        },
+      ],
+    },
+    {
+      id: 'act-2',
+      actor_id: 102,
+      actorName: 'Area Revenue Officer',
+      actorRole: 'area_office',
+      created_at: '2026-11-21T14:30:00.000Z',
+      action: 'RETURN',
+      from_state: 'UnitVerification',
+      to_state: 'Drafting',
+      justification: 'Discrepancy noted in plot share schedules. Returning to unit office for reconciliation.',
+      attachments: [],
+    },
+    {
+      id: 'act-3',
+      actor_id: 103,
+      actorName: 'General Manager (L&RE)',
+      actorRole: 'hq_office',
+      created_at: '2026-11-23T09:15:00.000Z',
+      action: 'FORWARD',
+      from_state: 'AreaVetting',
+      to_state: 'ApexSanction',
+      justification: 'Statutory approvals, encumbrance checks and compensation rolls validated by HQ desk.',
+      attachments: [
+        {
+          file_id: 'file-hq-clearance-01',
+          fileId: 'file-hq-clearance-01',
+          fileName: 'HQ_Sanction_Clearance_Note.pdf',
+          fileSizeKb: 512,
+        },
+      ],
+    },
+  ]
+
+  it('orders timeline events in descending reverse-chronological order (latest action first, previous below)', () => {
+    // API delivers chronological order (oldest first: act-1 -> act-2 -> act-3)
+    const sorted = [...mockRawHistoryActions].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    )
+
+    expect(sorted[0].id).toBe('act-3')
+    expect(sorted[0].actorName).toBe('General Manager (L&RE)')
+    expect(sorted[0].created_at).toBe('2026-11-23T09:15:00.000Z')
+
+    expect(sorted[1].id).toBe('act-2')
+    expect(sorted[1].actorName).toBe('Area Revenue Officer')
+
+    expect(sorted[2].id).toBe('act-1')
+    expect(sorted[2].actorName).toBe('Surveyor Officer')
+  })
+
+  it('verifies all required fields exist for each action entry: user info, timestamp, justification, and attachments', () => {
+    for (const item of mockRawHistoryActions) {
+      // 1. Action by user info with timestamp
+      expect(item.actorName).toBeDefined()
+      expect(item.actorRole).toBeDefined()
+      expect(item.created_at).toBeDefined()
+      expect(new Date(item.created_at).getTime()).toBeGreaterThan(0)
+
+      // 2. Justification text (>= 20 characters per BR-29)
+      expect(item.justification).toBeDefined()
+      expect(item.justification.trim().length).toBeGreaterThanOrEqual(20)
+
+      // 3. Attachment structure with view/preview and download file ID
+      if (item.attachments.length > 0) {
+        for (const att of item.attachments) {
+          expect(att.file_id).toBeDefined()
+          expect(att.fileName).toBeDefined()
+          expect(att.fileSizeKb).toBeGreaterThan(0)
+        }
+      }
+    }
+  })
+})
+
+
 

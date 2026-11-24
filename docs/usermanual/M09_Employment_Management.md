@@ -36,7 +36,7 @@ Module 09 enables Area Personnel Managers, General Managers, and Screening Commi
 | Operational Step | Authorized Roles | Required Permission | Menu Navigation Path |
 |:---|:---|:---|:---|
 | View Employment Register | Personnel Manager, AGM, GM L&RE | `employment.view` | Sidebar > **Employment** (`/employment`) |
-| Create Nominee Application | Citizen, Personnel Clerk, Liaison Officer | `employment.apply` | `/employment-wizard` or `/citizen/portal` |
+| Create Nominee Application | Citizen (via Citizen Portal) | `employment.apply` | Citizen Portal (`/citizen`) |
 | Create / Manage Nominee Pool | Area Land Officer, Personnel Officer | `employment.pool.manage` | Sidebar > **Nomination** > **Nominee Pools** |
 | Statutory Document Center & Upload | Candidate Nominee, Personnel Clerk, Land Officer | `employment.apply`, `employment.pool.manage` | Candidate Dossier > **Document Center** |
 | Verification Console Direct Review | Screening Committee, APM, Area GM | `employment.view`, `employment.screening.approve` | Sidebar > **Nomination** > **Verify Application** (`/employment?id=...`) |
@@ -88,17 +88,20 @@ The following canonical master schedule reflects the standard operating procedur
 
 ## 3. Step-by-Step Operational Instructions
 
-### Step 3.1: Launching the Employment Nomination Wizard
+### Step 3.1: Candidate Application Intake (Citizen Portal Realm — DEC-3 Separation)
 
-1. Log into COALRR as the **Area Personnel Manager** or via the **Citizen Portal** as an eligible land loser.
-2. In the navigation sidebar, click on **Employment Wizard** (`/employment-wizard`).
-3. The **Land Loser Employment Application Wizard** opens:
+> [!IMPORTANT]
+> **DEC-3 Realm Separation for Application Intake**:
+> In accordance with DEC-3 realm separation, **application intake is strictly confined to the Citizen Portal (`/citizen`)**. Internal ECL staff (Area Personnel Manager, Land Officers, Screening Committee) do not create applications on behalf of citizens inside the internal staff portal. Internal staff manage nominee pools in Module 09 (`/nomination`) and verify applications in the Employment Verification Console (`/employment`).
+
+1. The eligible land loser candidate logs into the **Citizen Portal** (`/citizen`) using their registered mobile / Aadhaar OTP credentials.
+2. In the Citizen Portal services, the candidate initiates the **Land Loser Employment Application**:
 
 > 📸 **Screenshot Placeholder**: Employment Application Wizard Screen
-> *Visual Description*: 4-step wizard interface displaying: '1. Land Share Selection', '2. Nominee Profile & PAN', '3. Statutory Eligibility Gates', and '4. Document Attachments'.
+> *Visual Description*: 4-step citizen wizard interface displaying: '1. Land Share Selection', '2. Nominee Profile & PAN', '3. Statutory Eligibility Gates', and '4. Document Attachments'.
 > *File Path*: `usermanual/screenshots/m09_employment_wizard.png`
 
-4. **Step 1: Land Share Selection**:
+3. **Step 1: Land Share Selection**:
    - Select the target Land Proposal and Mouza.
    - Enter your verified **Khatian Number** and **Plot Number** from the Share Register (Module 03).
    - If individual share is $\ge 2.0000$ Acres: System marks `Sufficient Individual Landholding (1 Employment Slot Available)`.

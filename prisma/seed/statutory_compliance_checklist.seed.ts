@@ -133,11 +133,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 11,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['POOLING', 'THRESHOLD_MET', 'FORM_V_SUBMITTED', 'UNIT_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_V',
@@ -163,11 +159,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 12,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['POOLING', 'THRESHOLD_MET', 'FORM_V_SUBMITTED', 'UNIT_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_VI',
@@ -193,11 +185,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 13,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['POOLING', 'THRESHOLD_MET', 'FORM_V_SUBMITTED', 'UNIT_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_B',
@@ -223,11 +211,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 35,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['AREA_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_C',
@@ -253,11 +237,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 45,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['AREA_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_VIII',
@@ -283,11 +263,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 55,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['HQ_SCREENING', 'WEBSITE_PUBLICATION', 'APPOINTED'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'ATTESTATION_FORM',
@@ -313,11 +289,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 14,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['FORM_V_SUBMITTED', 'UNIT_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_XVI',
@@ -343,16 +315,12 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 15,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['FORM_V_SUBMITTED', 'UNIT_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'NOMINEE_INDEMNITY_BOND',
         document_code: 'NOMINEE_INDEMNITY_BOND',
-        stage_code: 'UNIT_VERIFICATION',
+        stage_code: 'HQ_SANCTION',
         completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
         review_required: false,
         signature_required: true,
@@ -403,16 +371,12 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 37,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['AREA_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_IX',
         document_code: 'FORM_IX',
-        stage_code: 'AREA_VERIFICATION',
+        stage_code: 'AREA_SCRUTINY',
         completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
         review_required: false,
         signature_required: true,
@@ -433,16 +397,12 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 38,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['AREA_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_X',
         document_code: 'FORM_X',
-        stage_code: 'AREA_VERIFICATION',
+        stage_code: 'AREA_SCRUTINY',
         completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
         review_required: false,
         signature_required: true,
@@ -674,16 +634,16 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       min_responses_required: 1,
       display_order: 47,
       show_if: {
-        and: [
-          { op: 'in', field: 'current_state', value: ['AREA_VERIFICATION'] },
+        or: [
           { op: 'eq', field: 'has_patta_land', value: true },
+          { op: 'eq', field: 'pool_has_patta_land', value: true },
         ],
       },
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_XVIII',
         document_code: 'FORM_XVIII',
-        stage_code: 'AREA_VERIFICATION',
+        stage_code: 'AREA_SCRUTINY',
         completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
         review_required: false,
         signature_required: true,
@@ -705,16 +665,16 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       min_responses_required: 1,
       display_order: 48,
       show_if: {
-        and: [
-          { op: 'in', field: 'current_state', value: ['AREA_VERIFICATION'] },
+        or: [
           { op: 'eq', field: 'has_patta_land', value: true },
+          { op: 'eq', field: 'pool_has_patta_land', value: true },
         ],
       },
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_XIX',
         document_code: 'FORM_XIX',
-        stage_code: 'AREA_VERIFICATION',
+        stage_code: 'AREA_SCRUTINY',
         completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
         review_required: false,
         signature_required: true,
@@ -736,16 +696,16 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       min_responses_required: 1,
       display_order: 49,
       show_if: {
-        and: [
-          { op: 'in', field: 'current_state', value: ['AREA_VERIFICATION'] },
+        or: [
           { op: 'eq', field: 'has_patta_land', value: true },
+          { op: 'eq', field: 'pool_has_patta_land', value: true },
         ],
       },
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_XX',
         document_code: 'FORM_XX',
-        stage_code: 'AREA_VERIFICATION',
+        stage_code: 'AREA_SCRUTINY',
         completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
         review_required: false,
         signature_required: true,
@@ -797,16 +757,16 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       min_responses_required: 1,
       display_order: 57,
       show_if: {
-        and: [
-          { op: 'in', field: 'current_state', value: ['HQ_SCREENING'] },
-          { op: 'eq', field: 'nominee_gender', value: 'F' },
+        or: [
+          { op: 'eq', field: 'is_female_nominee', value: true },
+          { op: 'eq', field: 'has_female_nominee', value: true },
         ],
       },
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_XXIII',
         document_code: 'FORM_XXIII',
-        stage_code: 'HQ_SCREENING',
+        stage_code: 'AREA_SCRUTINY',
         completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
         review_required: false,
         signature_required: true,
@@ -1813,7 +1773,12 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
 
   for (const rule of rules) {
     await db.checklist_requirement_rule.upsert({
-      where: { chk_code: rule.chk_code },
+      where: {
+        module_code_chk_code: {
+          module_code: rule.module_code,
+          chk_code: rule.chk_code,
+        },
+      },
       update: {
         module_code: rule.module_code,
         title: rule.title,

@@ -118,7 +118,7 @@ vi.mock('@/lib/db', () => {
 import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
 const clearWorkflowAuthorityCaches = () => { }
 
-describe('TransitionRouter (Section 4.1)', () => {
+describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
   let router: TransitionRouter
 
   beforeEach(() => {

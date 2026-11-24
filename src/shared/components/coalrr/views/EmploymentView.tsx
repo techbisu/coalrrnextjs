@@ -6,14 +6,29 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { SectionCard, StateBadge } from '@/shared/components/coalrr'
 import { ManualMilestonePanel, type Milestone } from '@/shared/components/coalrr/ManualMilestonePanel'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card'
-import { formatNumber } from '@/lib/utils/formatters'
+import { formatNumber, calculateAge } from '@/lib/utils/formatters'
+import {
+  formatPlotHumanReadable,
+  formatKhatianHumanReadable,
+  formatMouzaWithJl,
+} from '@/shared/utils/plot.utils'
 import { employmentConfig } from '@/core/config/employment.config'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow/GenericWorkflowActionCenter'
 import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/workflow/UnifiedWorkflowTimeline'
+import { StageProgressLine } from '@/shared/components/coalrr/workflow/StageProgressLine'
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
+import { DownloadDossierButton } from '@/shared/components/coalrr/dossier/DownloadDossierButton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/components/ui/table'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Input } from '@/shared/components/ui/input'
@@ -47,11 +62,16 @@ import {
   Copy,
   ExternalLink,
   ListChecks,
-  History,
   FileCheck2,
   Scale,
   ShieldCheck,
   Download,
+  User,
+  MapPin,
+  Phone,
+  GraduationCap,
+  Building2,
+  UserCheck,
 } from 'lucide-react'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { cn } from '@/lib/utils'
@@ -59,9 +79,13 @@ import { cn } from '@/lib/utils'
 // ─── Types ─────────────────────────────────────────────────────
 
 interface Contribution {
+  contribution_id?: string
   share_acres: string
   claimant_name: string
   plot_number: string
+  khatian_no?: string
+  mouza?: string
+  status?: string
 }
 
 interface TemporalFormIX {
@@ -92,6 +116,13 @@ interface EmploymentApp {
   nominee_name: string
   nominee_gender?: string
   nominee_category?: string
+  nominee_dob?: string | null
+  nominee_phone?: string | null
+  nominee_address?: string | null
+  nominee_education?: string | null
+  form_v_data?: any
+  form_vi_data?: any
+  nominee_pan_hash?: string | null
   state: string
   job_serial_no?: number | null
   job_serial_code?: string | null
@@ -204,7 +235,7 @@ export function EmploymentView() {
   const t = useAppTranslation('employment')
   const qc = useQueryClient()
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
-  const [activeTab, setActiveTab] = React.useState<'dossier' | 'checklist' | 'gates' | 'milestones' | 'timeline'>('dossier')
+  const [activeTab, setActiveTab] = React.useState<'dossier' | 'checklist' | 'gates' | 'milestones'>('dossier')
 
   // Document workspace modal state
   const [docWorkspaceOpen, setDocWorkspaceOpen] = React.useState(false)
@@ -463,28 +494,11 @@ export function EmploymentView() {
                   </div>
                 </div>
 
-                {/* 9-Stage Pipeline Stepper */}
-                <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 text-center">
-                    {LINEAR_STEP_SEQUENCE.map((st, idx) => {
-                      const currentIdx = LINEAR_STEP_SEQUENCE.indexOf(selected.state as any)
-                      const isDone = currentIdx > idx || selected.state === 'APPOINTED'
-                      const isCurrent = selected.state === st
-
-                      let badgeColor = 'bg-muted text-muted-foreground border-transparent'
-                      if (isDone) badgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold dark:bg-emerald-950/40 dark:text-emerald-300'
-                      if (isCurrent) badgeColor = 'bg-amber-100 text-amber-900 border-amber-400 font-bold ring-1 ring-amber-500 dark:bg-amber-950/60 dark:text-amber-200'
-
-                      return (
-                        <div key={st} className="flex flex-col items-center">
-                          <span className={`w-full truncate rounded py-1 px-0.5 text-[10px] border ${badgeColor}`}>
-                            {idx + 1}. {st.replace('_', ' ').slice(0, 7)}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
+                {/* Canonical Workflow Stage Progress Bar (DEC-40) */}
+                <StageProgressLine
+                  workflowCode={MODULE_CODES.EMPLOYMENT_APP}
+                  currentStateCode={selected.state}
+                />
 
                 {/* Statutory Document Quick Downloads */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/50 text-xs">
@@ -533,6 +547,15 @@ export function EmploymentView() {
                       </a>
                     </Button>
                   )}
+                  <DownloadDossierButton
+                    entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
+                    entityId={selected.id}
+                    scheduleCodeOrRef={selected.application_code}
+                    state={selected.state}
+                    label="Download Dossier (.ZIP)"
+                    size="sm"
+                    className="h-7 text-xs gap-1.5 font-medium border-purple-300 dark:border-purple-800 text-purple-900 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-950/40 ml-auto"
+                  />
                 </div>
               </div>
 
@@ -555,36 +578,187 @@ export function EmploymentView() {
                     <Award className="h-3.5 w-3.5" />
                     Milestones
                   </TabsTrigger>
-                  <TabsTrigger value="timeline" className="text-xs gap-1.5">
-                    <History className="h-3.5 w-3.5" />
-                    Timeline
-                  </TabsTrigger>
                 </TabsList>
 
                 {/* ─── TAB 1: DOSSIER & STATUTORY FORMS ─── */}
-                <TabsContent value="dossier" className="space-y-4 focus-visible:outline-none">
-                  {/* Candidate Bio Particulars */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                    <div className="rounded-lg border border-border/60 bg-card p-3">
-                      <p className="text-[10px] text-muted-foreground uppercase font-semibold">Gender</p>
-                      <p className="font-bold text-sm text-foreground mt-0.5">
-                        {selected.nominee_gender === 'F' ? 'Female' : selected.nominee_gender === 'T' ? 'Transgender' : 'Male'}
-                      </p>
+                <TabsContent value="dossier" className="space-y-5 focus-visible:outline-none">
+                  {/* Candidate Bio Particulars (Form-V Data) */}
+                  <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-xs">
+                    <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                      <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+                        <User className="h-4 w-4 text-purple-600" />
+                        Candidate Bio-Data &amp; Particulars (Form-V Intake)
+                      </h4>
+                      <Badge variant="outline" className="text-[10px] font-mono border-purple-300 text-purple-700">
+                        {selected.application_code}
+                      </Badge>
                     </div>
-                    <div className="rounded-lg border border-border/60 bg-card p-3">
-                      <p className="text-[10px] text-muted-foreground uppercase font-semibold">Category</p>
-                      <p className="font-bold text-sm text-foreground mt-0.5">{selected.nominee_category || 'General'}</p>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">Nominee Name</p>
+                        <p className="font-bold text-foreground mt-0.5 truncate">{selected.nominee_name}</p>
+                      </div>
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">Father / Husband</p>
+                        <p className="font-bold text-foreground mt-0.5 truncate">
+                          {selected.form_v_data?.nominee_father_name || '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">DOB &amp; Age</p>
+                        <p className="font-bold text-foreground mt-0.5">
+                          {selected.nominee_dob
+                            ? `${selected.nominee_dob.split('T')[0]} (${calculateAge(selected.nominee_dob) ?? '—'} yrs)`
+                            : selected.form_v_data?.nominee_dob
+                              ? `${selected.form_v_data.nominee_dob} (${calculateAge(selected.form_v_data.nominee_dob) ?? '—'} yrs)`
+                              : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">Gender / Category</p>
+                        <p className="font-bold text-foreground mt-0.5">
+                          {selected.nominee_gender === 'F' ? 'Female' : selected.nominee_gender === 'T' ? 'Transgender' : 'Male'} · {selected.nominee_category || 'General'}
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-lg border border-border/60 bg-card p-3">
-                      <p className="text-[10px] text-muted-foreground uppercase font-semibold">Pooled Acreage</p>
-                      <p className="font-mono font-bold text-sm text-foreground mt-0.5">
-                        {formatNumber(selected.livePooledAcreage, 4)} ac
-                      </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs pt-1">
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+                        <p className="text-[10px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
+                          <GraduationCap className="h-3 w-3" /> Education &amp; Skills
+                        </p>
+                        <p className="font-medium text-foreground mt-0.5">
+                          {selected.nominee_education || selected.form_v_data?.nominee_education || 'Standard'}{' '}
+                          {selected.form_v_data?.technical_skills && (
+                            <span className="text-muted-foreground font-normal">
+                              ({selected.form_v_data.technical_skills})
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+                        <p className="text-[10px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
+                          <Phone className="h-3 w-3" /> Phone &amp; Address
+                        </p>
+                        <p className="font-medium text-foreground mt-0.5 truncate">
+                          {selected.nominee_phone || '—'} · {selected.nominee_address || '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">Identification Marks</p>
+                        <p className="font-medium text-foreground mt-0.5 truncate text-[11px]">
+                          1. {selected.form_v_data?.identification_mark_1 || 'None declared'}
+                          {selected.form_v_data?.identification_mark_2 && ` | 2. ${selected.form_v_data.identification_mark_2}`}
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-lg border border-border/60 bg-card p-3">
-                      <p className="text-[10px] text-muted-foreground uppercase font-semibold">Family Shares</p>
-                      <p className="font-bold text-sm text-foreground mt-0.5">{selected.contributionCount} plot(s)</p>
+
+                    {/* Relative & Witnesses Sub-Panel */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+                      <div className="rounded-lg border border-border/60 bg-muted/10 p-2.5 space-y-1">
+                        <p className="text-[10px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
+                          <Building2 className="h-3 w-3 text-brand" /> ECL Employee Relative Declaration
+                        </p>
+                        {selected.form_v_data?.relative_ecl_employee ? (
+                          <div className="text-[11px] text-foreground space-y-0.5">
+                            <p className="font-semibold text-brand">
+                              {selected.form_v_data.relative_ecl_employee.name} ({selected.form_v_data.relative_ecl_employee.relationship})
+                            </p>
+                            <p className="text-muted-foreground">
+                              {selected.form_v_data.relative_ecl_employee.designation} · {selected.form_v_data.relative_ecl_employee.colliery}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">No close relative declared employed in ECL</p>
+                        )}
+                      </div>
+
+                      <div className="rounded-lg border border-border/60 bg-muted/10 p-2.5 space-y-1">
+                        <p className="text-[10px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
+                          <UserCheck className="h-3 w-3 text-emerald-600" /> Form-VI Permanent ECL Witnesses
+                        </p>
+                        {selected.form_vi_data?.witness_1 || selected.form_vi_data?.witness_2 ? (
+                          <div className="text-[11px] text-foreground space-y-1">
+                            {selected.form_vi_data.witness_1 && (
+                              <p className="truncate">
+                                <strong>1. {selected.form_vi_data.witness_1.name}</strong> ({selected.form_vi_data.witness_1.designation}, UM: {selected.form_vi_data.witness_1.um_no})
+                              </p>
+                            )}
+                            {selected.form_vi_data.witness_2 && (
+                              <p className="truncate">
+                                <strong>2. {selected.form_vi_data.witness_2.name}</strong> ({selected.form_vi_data.witness_2.designation}, UM: {selected.form_vi_data.witness_2.um_no})
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">Witness particulars captured on physical signed Form-VI</p>
+                        )}
+                      </div>
                     </div>
+                  </div>
+
+                  {/* Contributing Land Schedule & Pooled Plots Table */}
+                  <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-xs">
+                    <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                      <div>
+                        <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
+                          <Scale className="h-4 w-4 text-emerald-600" />
+                          Contributing Land Plots &amp; Nominee Pool Schedule
+                        </h4>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          Itemized co-sharer land shares pooled under Coal India R&amp;R Policy 2012 §164.04
+                        </p>
+                      </div>
+                      <Badge variant="outline" className="text-xs font-mono border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        Total: {formatNumber(selected.livePooledAcreage, 4)} / 2.0000 ac
+                      </Badge>
+                    </div>
+
+                    {selected.contributions && selected.contributions.length > 0 ? (
+                      <div className="rounded-lg border border-border overflow-hidden">
+                        <Table>
+                          <TableHeader className="bg-muted/40">
+                            <TableRow>
+                              <TableHead className="text-[11px] font-semibold h-8">Plot No</TableHead>
+                              <TableHead className="text-[11px] font-semibold h-8">Khatian No</TableHead>
+                              <TableHead className="text-[11px] font-semibold h-8">Mouza</TableHead>
+                              <TableHead className="text-[11px] font-semibold h-8">Landowner / Claimant</TableHead>
+                              <TableHead className="text-[11px] font-semibold h-8 text-right">Contributed (Acres)</TableHead>
+                              <TableHead className="text-[11px] font-semibold h-8 text-center">Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {selected.contributions.map((c, idx) => (
+                              <TableRow key={c.contribution_id || idx} className="text-xs hover:bg-muted/20">
+                                <TableCell className="font-mono font-medium py-2">
+                                  {formatPlotHumanReadable({ plotNumber: c.plot_number })}
+                                </TableCell>
+                                <TableCell className="font-mono py-2">
+                                  {formatKhatianHumanReadable({ khatianNo: c.khatian_no })}
+                                </TableCell>
+                                <TableCell className="py-2">
+                                  {formatMouzaWithJl(c.mouza, (c as any).jl_no)}
+                                </TableCell>
+                                <TableCell className="font-medium py-2">{c.claimant_name}</TableCell>
+                                <TableCell className="font-mono font-bold text-right py-2">
+                                  {formatNumber(Number(c.share_acres || 0), 4)} ac
+                                </TableCell>
+                                <TableCell className="text-center py-2">
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40">
+                                    {c.status || 'ACTIVE'}
+                                  </Badge>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    ) : (
+                      <div className="rounded-lg border border-dashed border-border/80 bg-muted/10 p-4 text-center text-xs text-muted-foreground">
+                        {selected.contributionCount} family share(s) contributing a total of {formatNumber(selected.livePooledAcreage, 4)} acres.
+                      </div>
+                    )}
                   </div>
 
                   {/* Temporal Form-IX & Form-X Bars */}
@@ -631,39 +805,39 @@ export function EmploymentView() {
                     </div>
                   </div>
 
-                  {/* 5 Statutory Forms Card Grid */}
+                  {/* Statutory Certificates & Generated Forms for Internal Scrutiny */}
                   <div className="space-y-3">
                     <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
                       <FileCheck2 className="h-4 w-4 text-emerald-600" />
-                      Statutory Dossier Documents &amp; Generated Forms
+                      Statutory Clearance Certificates &amp; Committee Instruments
                     </h4>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {[
                         {
-                          code: DOCUMENT_TEMPLATES.FORM_V,
-                          title: 'Form-V: Application for Employment',
-                          desc: 'Statutory candidate application for permanent employment under Land Loser Scheme.',
-                        },
-                        {
-                          code: DOCUMENT_TEMPLATES.FORM_VI,
-                          title: 'Form-VI: Screening Committee Report',
-                          desc: 'Colliery Committee scrutiny report on family dependency and land verification.',
+                          code: DOCUMENT_TEMPLATES.FORM_B,
+                          title: 'Form-B: Possession & Land Loss Certificate',
+                          desc: 'Unit-level certificate confirming physical land possession and nominee entitlement.',
                         },
                         {
                           code: DOCUMENT_TEMPLATES.FORM_C,
-                          title: 'Form-C: Indemnity Bond & Undertaking',
-                          desc: 'Notarized legal indemnity bond executed by land loser and nominated candidate.',
+                          title: 'Form-C: Relationship Verification / Personnel Scrutiny',
+                          desc: 'Screening Committee recommendation report and relationship scrutiny by Area Personnel.',
                         },
                         {
                           code: DOCUMENT_TEMPLATES.FORM_VIII,
-                          title: 'Form-VIII: Land Loss Verification',
-                          desc: 'Revenue certificate verifying land acquisition and title handover to ECL.',
+                          title: 'Form-VIII: Land Utilisation Certificate',
+                          desc: 'R&R employment eligibility assessment and land utilisation certification.',
                         },
                         {
-                          code: DOCUMENT_TEMPLATES.FORM_A,
-                          title: 'Form-A: Nomination Act & Pooling',
-                          desc: 'Statutory nomination deed and land acreage pooling agreement.',
+                          code: DOCUMENT_TEMPLATES.ATTESTATION_FORM,
+                          title: 'Attestation Form: Character & Police Verification',
+                          desc: 'Statutory 5-year residential history, family particulars, and police antecedents verification.',
+                        },
+                        {
+                          code: DOCUMENT_TEMPLATES.NOMINEE_INDEMNITY_BOND,
+                          title: 'Nominee Indemnity Bond: Title & Co-sharer Undertaking',
+                          desc: 'Affirmed indemnity undertaking indemnifying ECL against co-sharer title or appointment disputes.',
                         },
                       ].map((form) => (
                         <div
@@ -687,7 +861,7 @@ export function EmploymentView() {
                               variant="outline"
                               size="sm"
                               onClick={() => openDocumentWorkspace(form.code)}
-                              className="h-7 text-xs flex-1 gap-1"
+                              className="h-7 text-xs flex-1 gap-1 cursor-pointer"
                             >
                               <FileText className="h-3.5 w-3.5" /> Open Workspace
                             </Button>
@@ -710,6 +884,7 @@ export function EmploymentView() {
                     onChanged={() => {
                       qc.invalidateQueries({ queryKey: ['employment'] })
                       qc.invalidateQueries({ queryKey: ['employment-gates', selected.id] })
+                      qc.invalidateQueries({ queryKey: ['checklist'] })
                     }}
                   />
                 </TabsContent>
@@ -815,28 +990,6 @@ export function EmploymentView() {
                     </CardContent>
                   </Card>
                 </TabsContent>
-
-                {/* ─── TAB 5: WORKFLOW AUDIT TIMELINE ─── */}
-                <TabsContent value="timeline" className="focus-visible:outline-none">
-                  <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-xs">
-                    <div>
-                      <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                        <History className="h-5 w-5 text-amber-600" />
-                        Workflow Audit Timeline &amp; Review Tier Transitions
-                      </h4>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Immutable transaction log capturing officer reviews, stage advancements, returns, and remarks.
-                      </p>
-                    </div>
-
-                    <UnifiedWorkflowTimeline
-                      entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
-                      entityId={selected.id}
-                      moduleCode={MODULE_CODES.EMPLOYMENT_APP}
-                      defaultOpen={true}
-                    />
-                  </div>
-                </TabsContent>
               </Tabs>
             </div>
           </div>
@@ -849,11 +1002,26 @@ export function EmploymentView() {
             <GenericWorkflowActionCenter
               entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
               entityId={selected.id}
+              onNavigateTab={(tab) => {
+                if (tab === 'checklist' || tab === 'gates' || tab === 'milestones') {
+                  setActiveTab(tab)
+                }
+              }}
               onActionSuccess={() => {
                 qc.invalidateQueries({ queryKey: ['employment'] })
                 qc.invalidateQueries({ queryKey: ['workflow-header'] })
                 qc.invalidateQueries({ queryKey: ['employment-gates', selected.id] })
               }}
+            />
+
+            {/* Unified Workflow Timeline & Audit Trail (DEC-40) */}
+            <UnifiedWorkflowTimeline
+              entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
+              entityId={selected.id}
+              moduleCode={MODULE_CODES.EMPLOYMENT_APP}
+              defaultOpen={false}
+              sortOrder="desc"
+              showStepper={false}
             />
 
             {/* Permanent Serial Number Card */}
@@ -1043,7 +1211,14 @@ export function EmploymentView() {
       {selected && (
         <DocumentWorkspaceModal
           isOpen={docWorkspaceOpen}
-          onOpenChange={setDocWorkspaceOpen}
+          onOpenChange={(open) => {
+            setDocWorkspaceOpen(open)
+            if (!open) {
+              qc.invalidateQueries({ queryKey: ['checklist'] })
+              qc.invalidateQueries({ queryKey: ['employment'] })
+              qc.invalidateQueries({ queryKey: ['employment-gates', selected.id] })
+            }
+          }}
           templateCode={selectedDocTemplate}
           businessId={selected.id}
         />

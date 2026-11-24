@@ -15,7 +15,7 @@ const engine = new WorkflowSpineEngine({
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await authorizeApi(['workflow.view', 'proposal.view', 'dashboard.view', '*'])
+    const auth = await authorizeApi(['workflow.view', 'proposal.view', 'dashboard.view', 'employment.view', '*'])
     if (!auth.success) return auth.response
 
     const { searchParams } = new URL(req.url)
@@ -61,7 +61,15 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await authorizeApi(['workflow.transition', 'proposal.edit', 'workflow.manage', '*'])
+    const auth = await authorizeApi([
+      'workflow.transition',
+      'proposal.edit',
+      'workflow.manage',
+      'workflow.approve',
+      'employment.approve',
+      'employment.apply',
+      '*',
+    ])
     if (!auth.success) return auth.response
 
     const body = await readJson(req)
@@ -88,9 +96,11 @@ export async function POST(req: NextRequest) {
         ...(parsed.data.meta ?? {}),
         ...(parsed.data.attachmentFileIds?.length ? { attachmentFileIds: parsed.data.attachmentFileIds } : {}),
         ...(parsed.data.attachments?.length ? { attachments: parsed.data.attachments } : {}),
+        ...(parsed.data.tasksCompleted?.length ? { tasks_completed: parsed.data.tasksCompleted } : {}),
       },
       attachmentFileIds: parsed.data.attachmentFileIds,
       attachments: parsed.data.attachments,
+      tasksCompleted: parsed.data.tasksCompleted,
     })
 
     if (result.isFailure) {

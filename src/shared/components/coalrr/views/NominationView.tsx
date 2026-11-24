@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { routes } from '@/lib/url/UrlService'
 import { SectionCard, StateBadge, DataTable } from '@/shared/components/coalrr'
 import { formatNumber } from '@/lib/utils/formatters'
+import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useRole, usePermission } from '@/core/authorization/hooks'
 import { employmentConfig } from '@/core/config/employment.config'
@@ -93,16 +94,26 @@ interface PoolContribution {
 }
 
 interface NomineePoolDetail {
-  id: string
+  id?: string
+  pool_id?: string
   nominee_name: string
-  nominee_aadhaar_hash: string
+  nominee_aadhaar_hash?: string
+  nominee_pan_hash?: string
   pooled_acreage: string
-  threshold: string
-  hasCrossedThreshold: boolean
-  contributionCount: number
-  status: 'Pooling' | 'Threshold Met' | 'Application Submitted'
-  contributions: PoolContribution[]
-  entry_ts: string
+  threshold?: string
+  hasCrossedThreshold?: boolean
+  threshold_met?: boolean
+  contributionCount?: number
+  status: string
+  contributions?: PoolContribution[]
+  contributing_plots?: any[]
+  application?: {
+    application_id: string
+    application_code?: string
+    state?: string
+    job_serial_code?: string | null
+  } | null
+  entry_ts: string | number
 }
 
 // ─── API helpers ────────────────────────────────────────────────────────────
@@ -212,11 +223,10 @@ function PoolingGauge({
     <div className="rounded-xl border border-border/60 bg-card p-6">
       <div className="mb-2 flex items-center gap-2">
         <div
-          className={`flex h-10 w-10 items-center justify-center rounded-lg ${
-            met
-              ? 'bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground'
-              : 'bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground'
-          }`}
+          className={`flex h-10 w-10 items-center justify-center rounded-lg ${met
+            ? 'bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground'
+            : 'bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground'
+            }`}
         >
           <TrendingUp className="h-5 w-5" />
         </div>
@@ -242,9 +252,8 @@ function PoolingGauge({
       {/* Custom progress bar for full color control */}
       <div className="mt-4 h-4 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className={`h-full rounded-full transition-all duration-500 ${
-            met ? 'bg-success/10' : 'bg-warning'
-          }`}
+          className={`h-full rounded-full transition-all duration-500 ${met ? 'bg-success/10' : 'bg-warning'
+            }`}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -280,7 +289,7 @@ function PoolingGauge({
 function PublicListView() {
   const { user } = useAuth();
   const router = useRouter()
-  const {  setNominationView, setSelectedClaimForNomination, setSelectedPoolId,   } = useUiState()
+  const { setNominationView, setSelectedClaimForNomination, setSelectedPoolId, } = useUiState()
 
   const claimsQuery = useQuery({
     queryKey: ['claims', 'nominatable'],
@@ -311,7 +320,7 @@ function PublicListView() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold tracking-tight">Nominee Package Deal</h2>
+        <h2 className="text-xl font-bold tracking-tight">Nominee Pooling</h2>
         <p className="text-sm text-muted-foreground">
           Module M9 · Form-A Nomination · Pool land shares toward 2.00-acre employment eligibility
         </p>
@@ -366,7 +375,9 @@ function PublicListView() {
                         <TableCell className="font-mono text-sm font-medium">
                           {claim.claim_code}
                         </TableCell>
-                        <TableCell className="text-sm">{claim.plot_number}</TableCell>
+                        <TableCell className="text-sm font-mono font-semibold">
+                          {formatPlotHumanReadable({ plotNumber: claim.plot_number })}
+                        </TableCell>
                         <TableCell className="text-right font-mono text-sm tabular-nums">
                           {formatNumber(claim.own_share_acres, 4)}
                         </TableCell>
@@ -627,9 +638,8 @@ function EclListView() {
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  isMet ? 'bg-emerald-500' : 'bg-amber-500'
-                }`}
+                className={`h-full rounded-full transition-all duration-300 ${isMet ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -685,9 +695,8 @@ function EclListView() {
         const isMet = row.threshold_met || Number(row.pooled_acreage) >= employmentConfig.minPoolAcreage
         return (
           <span
-            className={`text-xs ${
-              isMet ? 'font-medium text-blue-600 dark:text-blue-400' : 'text-muted-foreground'
-            }`}
+            className={`text-xs ${isMet ? 'font-medium text-blue-600 dark:text-blue-400' : 'text-muted-foreground'
+              }`}
           >
             {isMet ? 'Eligible to Apply' : 'Not Applied'}
           </span>
@@ -837,11 +846,11 @@ function EclListView() {
 function NominationFormView() {
   const router = useRouter()
   const { user } = useAuth();
-  const { 
+  const {
     nominationView, setNominationView,
     selectedClaimForNomination: selectedClaimId, setSelectedClaimForNomination,
     setSelectedPoolId
-   } = useUiState()
+  } = useUiState()
   const queryClient = useQueryClient()
 
   const { data: claims = [], isLoading: claimsLoading } = useQuery({
@@ -1001,7 +1010,9 @@ function NominationFormFields({
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Plot Number</p>
-                <p className="mt-0.5 text-sm font-medium">{selectedClaim.plot_number}</p>
+                <p className="mt-0.5 text-sm font-medium font-mono font-semibold">
+                  {formatPlotHumanReadable({ plotNumber: selectedClaim.plot_number })}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Your Share</p>
@@ -1156,7 +1167,7 @@ function NominationFormFields({
 
 function TrackingView() {
   const router = useRouter()
-  const { nominationView, setNominationView, selectedPoolId, setSelectedPoolId, setView } = useUiState()
+  const { nominationView, setNominationView, selectedPoolId, setSelectedPoolId } = useUiState()
   const queryClient = useQueryClient()
   const [isFormAOpen, setIsFormAOpen] = React.useState(false)
   const [revokeData, setRevokeData] = React.useState<{ open: boolean; id: string | null }>({ open: false, id: null })
@@ -1176,8 +1187,10 @@ function TrackingView() {
     }
   }
 
-  const thresholdMet = pool?.hasCrossedThreshold ?? false
+  const thresholdMet = pool?.threshold_met ?? pool?.hasCrossedThreshold ?? (Number(pool?.pooled_acreage) >= THRESHOLD_ACRES)
   const remaining = Math.max(0, THRESHOLD_ACRES - (pool ? Number(pool.pooled_acreage) || 0 : 0))
+  const applicationId = pool?.application?.application_id
+  const hasApplication = Boolean(applicationId)
 
   return (
     <div className="space-y-6">
@@ -1214,12 +1227,13 @@ function TrackingView() {
         </Alert>
       ) : (
         <>
-          <PoolHeaderSection 
+          <PoolHeaderSection
             pool={{
               ...pool,
-              status: pool.status.toUpperCase().replace(' ', '_')
-            }} 
-            onAddContribution={() => setIsFormAOpen(true)} 
+              id: (pool.id || pool.pool_id || selectedPoolId || ''),
+              status: (pool.status || '').toUpperCase().replace(' ', '_')
+            }}
+            onAddContribution={() => setIsFormAOpen(true)}
           />
 
           <SectionCard
@@ -1227,13 +1241,13 @@ function TrackingView() {
             icon={Users}
             description="Each Form-A contribution traceable back to the constituent plot and claimant"
           >
-            <ContributionsTab 
-              contributions={pool.contributions.map(c => ({
+            <ContributionsTab
+              contributions={(pool.contributions || []).map(c => ({
                 ...c,
                 share_acres: c.share_acres
-              }))} 
+              }))}
               onRevoke={(id) => setRevokeData({ open: true, id })}
-              canRevoke={pool.status !== 'Application Submitted'} 
+              canRevoke={pool.status !== 'Application Submitted'}
             />
           </SectionCard>
 
@@ -1241,7 +1255,9 @@ function TrackingView() {
             title="Next Steps"
             icon={TrendingUp}
             description={thresholdMet
-              ? 'Threshold met — the nominee is now eligible to apply for employment.'
+              ? (hasApplication
+                ? 'Application submitted — pending staff verification in Module 10.'
+                : 'Threshold cleared — candidate must submit application via Citizen Portal.')
               : 'More contributions are needed before the nominee can apply for employment.'}
           >
             {thresholdMet ? (
@@ -1249,16 +1265,27 @@ function TrackingView() {
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-5 w-5 text-success" />
                   <span className="text-sm font-medium text-success-soft-foreground dark:text-success-soft-foreground">
-                    {pool.nominee_name} has crossed the 2.00-acre threshold and can proceed with the employment application.
+                    {hasApplication
+                      ? `${pool.nominee_name} has submitted an employment application (${pool.application?.application_code || applicationId}).`
+                      : `${pool.nominee_name} has crossed the 2.00-acre threshold and is eligible for candidate application in the Citizen Portal.`}
                   </span>
                 </div>
-                <Button
-                  className="gap-2 bg-brand px-6 text-white hover:bg-success-solid"
-                  onClick={() => setView('employment-wizard')}
-                >
-                  <Plus className="h-4 w-4" />
-                  Apply for Employment
-                </Button>
+                {hasApplication ? (
+                  <Button
+                    className="gap-2 bg-brand px-6 text-white hover:bg-brand/90"
+                    onClick={() => router.push(`/employment?id=${applicationId}`)}
+                  >
+                    <Briefcase className="h-4 w-4" />
+                    Verify Application
+                  </Button>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 py-1.5 px-3 text-xs font-medium"
+                  >
+                    Threshold Cleared (≥ 2.0000 Ac) — Awaiting Candidate Submission in Citizen Portal
+                  </Badge>
+                )}
               </div>
             ) : (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1268,26 +1295,25 @@ function TrackingView() {
                     {formatNumber(remaining, 4)} acres still needed before {pool.nominee_name} can apply.
                   </span>
                 </div>
-                <Button disabled className="gap-2 opacity-50">
-                  <Plus className="h-4 w-4" />
-                  Apply for Employment
-                </Button>
+                <Badge variant="outline" className="border-border text-muted-foreground py-1.5 px-3 text-xs font-medium">
+                  Awaiting Quota (Threshold Incomplete)
+                </Badge>
               </div>
             )}
           </SectionCard>
 
-          <FormADialog 
-            open={isFormAOpen} 
-            onOpenChange={setIsFormAOpen} 
-            poolId={pool.id}
-            nomineeDefault={{ name: pool.nominee_name, panHash: pool.nominee_aadhaar_hash }}
+          <FormADialog
+            open={isFormAOpen}
+            onOpenChange={setIsFormAOpen}
+            poolId={(pool.id || pool.pool_id || selectedPoolId || '')}
+            nomineeDefault={{ name: pool.nominee_name, panHash: pool.nominee_aadhaar_hash || pool.nominee_pan_hash || '' }}
             onSuccess={handleSuccess}
           />
 
-          <RevokeContributionDialog 
-            open={revokeData.open} 
+          <RevokeContributionDialog
+            open={revokeData.open}
             onOpenChange={(open) => setRevokeData(prev => ({ ...prev, open }))}
-            poolId={pool.id}
+            poolId={(pool.id || pool.pool_id || selectedPoolId || '')}
             contributionId={revokeData.id}
             onSuccess={handleSuccess}
           />

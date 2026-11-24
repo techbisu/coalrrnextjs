@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PrismaAdminUserRepository } from '@/modules/admin/users/infrastructure/persistence/PrismaAdminUserRepository'
+import { adminUserRepository } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
 import { POST } from '@/app/api/auth/login/route'
 import { NextRequest } from 'next/server'
@@ -44,7 +45,7 @@ describe('PrismaAdminUserRepository & POST /api/auth/login', () => {
       ],
     }
 
-    vi.spyOn(db.user, 'findUnique').mockResolvedValue(mockUserRecord as any)
+    vi.spyOn(db.user, 'findFirst').mockResolvedValue(mockUserRecord as any)
     vi.spyOn(db.model_has_role, 'findMany').mockResolvedValue([
       {
         model_id: '42',
@@ -66,8 +67,13 @@ describe('PrismaAdminUserRepository & POST /api/auth/login', () => {
       mineCd: null,
     })
 
-    expect(db.user.findUnique).toHaveBeenCalledWith({
-      where: { email: 'bisu@ecl.gov.in' },
+    expect(db.user.findFirst).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          { email: 'bisu@ecl.gov.in' },
+          { username: 'bisu@ecl.gov.in' },
+        ],
+      },
       include: expect.objectContaining({
         auth_session: expect.any(Object),
         tenant: true,
@@ -130,10 +136,12 @@ describe('PrismaAdminUserRepository & POST /api/auth/login', () => {
       email: 'bisu@ecl.gov.in',
       passwordHash,
       otpEnabled: false,
+      isActive: true,
+      verifiedAt: new Date('2026-01-01'),
     }
 
-    vi.spyOn(repo, 'findByEmail').mockResolvedValue(mockUser as any)
-    vi.spyOn(repo, 'updatePasswordHash').mockResolvedValue()
+    vi.spyOn(adminUserRepository, 'findByEmail').mockResolvedValue(mockUser as any)
+    vi.spyOn(adminUserRepository, 'updatePasswordHash').mockResolvedValue()
     vi.spyOn(db.sys_config, 'findUnique').mockResolvedValue({
       id: 'cfg-1',
       key: 'global_otp_enabled',
@@ -145,6 +153,18 @@ describe('PrismaAdminUserRepository & POST /api/auth/login', () => {
       user_id: 42,
       expires_at: new Date(Date.now() + 86400000),
     } as any)
+    vi.spyOn(db.user, 'findUnique').mockResolvedValue({
+      user_id: 42,
+      name: 'Bisu Sharma',
+      tenant_id: 'coalrr-ecl',
+      email: 'bisu@ecl.gov.in',
+      mobile: '9876543210',
+      designation: 'Area General Manager',
+    } as any)
+    vi.spyOn(db.model_has_role, 'findMany').mockResolvedValue([])
+    vi.spyOn(db.role_has_permission, 'findMany').mockResolvedValue([])
+    vi.spyOn(db.model_has_permission, 'findMany').mockResolvedValue([])
+    vi.spyOn(db.user_org_scope, 'findMany').mockResolvedValue([])
 
     const req = new NextRequest('http://localhost:3000/api/auth/login', {
       method: 'POST',

@@ -205,7 +205,12 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
 
   for (const rule of rules) {
     await db.checklist_requirement_rule.upsert({
-      where: { chk_code: rule.chk_code },
+      where: {
+        module_code_chk_code: {
+          module_code: rule.module_code,
+          chk_code: rule.chk_code,
+        },
+      },
       update: {
         module_code: rule.module_code,
         title: rule.title,

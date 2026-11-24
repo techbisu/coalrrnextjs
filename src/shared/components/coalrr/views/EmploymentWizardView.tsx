@@ -20,7 +20,7 @@ import {
 } from '@/shared/components/ui/form'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { SectionCard, StateBadge, DocumentUploader } from '@/shared/components/coalrr'
-import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
+import { UnifiedWorkflowTimeline, StageProgressLine } from '@/shared/components/coalrr/workflow'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { formatNumber, timeAgo } from '@/lib/utils/formatters'
 import { useAuth } from '@/authorization/providers/AuthProvider'
@@ -1415,6 +1415,12 @@ function StatusTrackerStep({
               </p>
             </div>
           )}
+
+          {/* Canonical Workflow Stage Progress Bar (DEC-40) */}
+          <StageProgressLine
+            workflowCode={MODULE_CODES.EMPLOYMENT_APP}
+            currentStateCode={application.state}
+          />
 
           {/* Modern Single-Writer Workflow Spine Timeline */}
           <UnifiedWorkflowTimeline

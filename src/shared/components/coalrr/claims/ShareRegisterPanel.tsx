@@ -42,6 +42,9 @@ import {
 import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
 import {
   getDisplayPlotNo,
+  formatPlotHumanReadable,
+  formatKhatianHumanReadable,
+  formatMouzaWithJl,
   getPlotTypeLabel,
   getPlotTypeCode,
   LAND_RECORD_TYPES,
@@ -1187,15 +1190,21 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                       <td className="py-2.5 px-3 font-mono font-medium text-[11px] text-muted-foreground">{row.share_reg_id}</td>
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-foreground font-mono">
-                          {getDisplayPlotNo(row.plot_no).startsWith("LR") ||
-                          getDisplayPlotNo(row.plot_no).startsWith("RS") ||
-                          getDisplayPlotNo(row.plot_no).startsWith("CS")
-                            ? getDisplayPlotNo(row.plot_no)
-                            : `Plot #${row.plot_no}`}
+                          {formatPlotHumanReadable({
+                            plotNumber: String(row.plot_no),
+                          })}
                         </div>
-                        {row.mouza_name && <div className="text-[10px] text-muted-foreground">{row.mouza_name}</div>}
+                        {row.mouza_name && (
+                          <div className="text-[10px] text-muted-foreground">
+                            {formatMouzaWithJl(row.mouza_name, (row as any).jl_no)}
+                          </div>
+                        )}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px]">{row.khatian_no || "â€”"}</td>
+                      <td className="py-2.5 px-3 font-mono text-[11px]">
+                        {formatKhatianHumanReadable({
+                          khatianNo: row.khatian_no,
+                        })}
+                      </td>
                       <td className="py-2.5 px-3">
                         <div className="font-medium text-foreground">{row.owner_name}</div>
                         <div className="flex items-center gap-1.5 mt-0.5">

@@ -564,7 +564,12 @@ export async function seedProposalChecklist(db: PrismaClient) {
 
   for (const rule of [...projectRules, ...rules]) {
     await db.checklist_requirement_rule.upsert({
-      where: { chk_code: rule.id },
+      where: {
+        module_code_chk_code: {
+          module_code: rule.module_code,
+          chk_code: rule.id,
+        },
+      },
       update: {
         title: rule.title,
         description: rule.description,

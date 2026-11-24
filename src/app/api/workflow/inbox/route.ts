@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
     'payroll.view',
     'project.view',
     'claim.view',
+    'employment.view',
     'dashboard.view',
     '*',
   ])

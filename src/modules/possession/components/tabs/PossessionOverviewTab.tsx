@@ -5,6 +5,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/shared/components/ui/card'
 import { Badge } from '@/shared/components/ui/badge'
 import { StateBadge } from '@/shared/components/coalrr/StateBadge'
+import {
+  formatPlotHumanReadable,
+  formatMouzaWithJl,
+} from '@/shared/utils/plot.utils'
 import { MapPin, AlertCircle, CheckCircle2, ShieldAlert, FileText, Clock } from 'lucide-react'
 import { UnlockGateStatus, PossessionStatusSummary } from '@/modules/possession/interfaces/IPossessionRepository'
 
@@ -199,7 +203,7 @@ export function PossessionOverviewTab({
               <thead className="bg-muted/40 text-muted-foreground font-semibold border-b">
                 <tr>
                   <th className="py-2.5 px-3">Plot No</th>
-                  <th className="py-2.5 px-3">Mouza</th>
+                  <th className="py-2.5 px-3">Mouza & J.L. No</th>
                   <th className="py-2.5 px-3">Area (Acres)</th>
                   <th className="py-2.5 px-3">Possession Status</th>
                 </tr>
@@ -214,8 +218,12 @@ export function PossessionOverviewTab({
                 ) : (
                   plots.map((p) => (
                     <tr key={p.schedule_id} className="hover:bg-muted/20">
-                      <td className="py-2.5 px-3 font-semibold text-foreground">{p.plot_no}</td>
-                      <td className="py-2.5 px-3 font-sans text-muted-foreground">{p.mouza}</td>
+                      <td className="py-2.5 px-3 font-semibold text-foreground">
+                        {formatPlotHumanReadable({ plotNumber: String(p.plot_no) })}
+                      </td>
+                      <td className="py-2.5 px-3 font-sans text-muted-foreground">
+                        {formatMouzaWithJl(p.mouza, p.jl_no)}
+                      </td>
                       <td className="py-2.5 px-3 font-semibold">{Number(p.area_acres || 0).toFixed(2)} ac</td>
                       <td className="py-2.5 px-3">
                         <StateBadge

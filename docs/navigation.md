@@ -31,8 +31,7 @@ Ordered strictly in numerical sequence from `M01` to `M10` with sequential badge
 - `M07`: **R&R Asset Proposal** (`/rnr-asset`)
 - `M08`: **Disbursement & Ledger** (`/disbursement` — includes deep-link to `/payment-ledger` for SHA-256 audit verification)
 - `M09`: **Nominee Package Deal** (`/nomination`)
-- `M10`: **Employment Verification** (`/employment` - Internal ECL)
-- `M10`: **Employment Application** (`/employment-wizard` - Public Citizen)
+- `M10`: **Employment Verification** (`/employment` — internal ECL verification console; per DEC-3 realm separation, candidate application intake is exclusively handled via the Citizen Portal `/citizen`)
 
 ### 3. Administration Section (`section: 'admin'`)
 Dedicated system governance and platform configuration:

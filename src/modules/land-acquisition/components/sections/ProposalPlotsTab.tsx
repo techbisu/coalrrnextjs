@@ -37,6 +37,11 @@ import {
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatNumber } from '@/lib/utils/formatters'
+import {
+  formatPlotHumanReadable,
+  formatKhatianHumanReadable,
+  formatMouzaWithJl,
+} from '@/shared/utils/plot.utils'
 import { ANNEXURE_META, ScheduleDetail, ScheduleItem } from '../../types'
 import type { Column } from '@/shared/components/coalrr'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
@@ -228,39 +233,67 @@ export function ProposalPlotsTab({
   const columns: UniversalColumn<ScheduleItem>[] = [
     {
       key: 'plot_number',
-      header: t('plots.col_plot'),
-      weight: 1,
+      header: t('plots.col_plot', 'Plot No. & Mouza'),
+      weight: 2.2,
       sortable: true,
       render: (r) => {
-        const cleanPlot = (r.plot_number || '').replace(/^(LR\s+LR\s*)/i, 'LR ')
-        const holdingRef = r.khatian_no || r.khata_no || (r as any).khatian_no || (r as any).khata_no
+        const displayPlot = formatPlotHumanReadable({
+          plotNumber: r.plot_number,
+          plotTy: (r as any).plot_ty,
+          bataNo: (r as any).bata_no,
+        })
+        const mouzaDisplay = formatMouzaWithJl(r.mouza, r.jl_no)
         return (
           <div className="flex flex-col gap-0.5 py-1 min-w-[140px]">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-mono text-xs font-bold text-foreground">{cleanPlot}</span>
+              <span className="font-mono text-xs font-bold text-foreground">{displayPlot}</span>
               {r.opt_plot_number && (
-                <Badge variant="outline" className="font-mono text-xs text-muted-foreground">
+                <Badge variant="outline" className="font-mono text-[10px] w-fit text-muted-foreground px-1 py-0">
                   {t('plots.prev_plot', { no: r.opt_plot_number })}
                 </Badge>
               )}
-              {holdingRef && (
-                <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-4 bg-muted text-muted-foreground border border-border/60">
-                  Khata: {holdingRef}
-                </Badge>
-              )}
             </div>
-            <p className="text-xs text-muted-foreground flex items-center gap-1 truncate font-medium">
-              <MapPin className="h-3 w-3 text-warning shrink-0" />
-              <span>{r.mouza}{r.jl_no ? ` (JL: ${r.jl_no})` : ''}</span>
-            </p>
+            {mouzaDisplay && mouzaDisplay !== '—' && (
+              <p className="text-xs text-muted-foreground flex items-center gap-1 truncate font-medium">
+                <MapPin className="h-3 w-3 text-warning shrink-0" />
+                <span>{mouzaDisplay}</span>
+              </p>
+            )}
           </div>
         )
       },
     },
     {
+      key: 'land_type',
+      header: t('plots.col_land'),
+      weight: 2.2,
+      render: (r) => {
+        if (r.land_types_breakdown && r.land_types_breakdown.length > 0) {
+          return (
+            <div className="flex flex-col gap-1 py-1 min-w-[140px]">
+              {r.land_types_breakdown.map((bt, idx) => (
+                <div key={idx} className="flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-foreground">{bt.primary_name}</span>
+                    <span className="font-mono text-xs font-bold text-foreground">{formatNumber(bt.primary_area, 4)} Ac</span>
+                  </div>
+                  {bt.use_purpose && (
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                      {t('plots.purpose')}: {bt.use_purpose}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )
+        }
+        return <span className="text-xs font-semibold text-foreground">{r.land_type || '—'}</span>
+      },
+    },
+    {
       key: 'total_ror_area',
       header: t('plots.col_gross'),
-      weight: 2,
+      weight: 1.4,
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -268,7 +301,7 @@ export function ProposalPlotsTab({
         return (
           <div className="flex flex-col items-end py-1 font-mono text-xs">
             <span className="font-bold text-foreground">{formatNumber(T, 4)} Ac</span>
-            <span className="text-xs text-muted-foreground">{t('plots.sub_total_ror')}</span>
+            <span className="text-[10px] text-muted-foreground">{t('plots.sub_total_ror')}</span>
           </div>
         )
       },
@@ -276,7 +309,7 @@ export function ProposalPlotsTab({
     {
       key: 'previously_purchased_area',
       header: t('plots.col_prior'),
-      weight: 3,
+      weight: 1.4,
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -287,7 +320,7 @@ export function ProposalPlotsTab({
               {formatNumber(P, 4)} Ac
             </span>
             {P > 0 && (
-              <span className="text-xs text-destructive/80 font-sans uppercase tracking-wider">
+              <span className="text-[10px] text-destructive/80 font-sans uppercase tracking-wider font-semibold">
                 {t('plots.sub_excluded')}
               </span>
             )}
@@ -298,7 +331,7 @@ export function ProposalPlotsTab({
     {
       key: 'available_area',
       header: t('plots.col_net'),
-      weight: 3,
+      weight: 1.4,
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -310,44 +343,17 @@ export function ProposalPlotsTab({
             <span className={cn('font-bold', avail > 0 ? 'text-success-soft-foreground dark:text-success' : 'text-muted-foreground')}>
               {formatNumber(avail, 4)} Ac
             </span>
-            <span className="text-xs text-muted-foreground">{t('plots.sub_annexure_c')}</span>
+            <span className="text-[10px] text-muted-foreground">{t('plots.sub_annexure_c')}</span>
           </div>
         )
       },
     },
     {
-      key: 'land_type',
-      header: t('plots.col_land'),
-      weight: 4,
-      render: (r) => {
-        if (r.land_types_breakdown && r.land_types_breakdown.length > 0) {
-          return (
-            <div className="flex flex-col gap-1 py-1 min-w-[180px]">
-              {r.land_types_breakdown.map((bt, idx) => (
-                <div key={idx} className="flex flex-col gap-0.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-foreground">{bt.primary_name}</span>
-                    <span className="font-mono text-xs font-bold text-foreground">{formatNumber(bt.primary_area, 4)} Ac</span>
-                  </div>
-                  {bt.use_purpose && (
-                    <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
-                      {t('plots.purpose')}: {bt.use_purpose}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )
-        }
-        return <span className="text-xs font-semibold text-foreground">{r.land_type}</span>
-      },
-    },
-    {
       key: 'annexure_state',
       header: t('plots.col_state'),
-      weight: 5,
+      weight: 1.4,
       align: 'center',
-      hidden: true,
+      hidden: false,
       render: (r) => {
         const T = Number(r.total_ror_area || Number(r.area_acres || 0))
         const P = Number(r.previously_purchased_area || 0)
@@ -365,7 +371,7 @@ export function ProposalPlotsTab({
               {stateConfig.label}
             </Badge>
             {state === 'C' && (
-              <span className="text-xs text-muted-foreground font-mono">
+              <span className="text-[10px] text-muted-foreground font-mono">
                 {t('plots.state_c_note', { excluded: formatNumber(P, 2), acq: formatNumber(T - P, 2) })}
               </span>
             )}

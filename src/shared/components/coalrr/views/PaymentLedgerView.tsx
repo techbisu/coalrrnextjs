@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { disbursementConfig } from '@/core/config/disbursement.config'
+import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
 import { BackButton } from '@/shared/components/ui/back-button'
 
 /* ─── Types ─────────────────────────────────────────────────────── */
@@ -146,7 +147,7 @@ export function PaymentLedgerView() {
                   loading={isLoading}
                   columns={[
                     { key: 'payee_name', header: t('col_payee'), sortable: true, render: (r) => <span className="font-medium">{r.payee_name}</span> },
-                    { key: 'plot_number', header: t('col_plot'), render: (r) => <span className="font-mono text-xs">{r.plot_number ?? '—'}</span> },
+                    { key: 'plot_number', header: t('col_plot'), render: (r) => <span className="font-mono text-xs">{r.plot_number ? formatPlotHumanReadable({ plotNumber: r.plot_number }) : '—'}</span> },
                     { key: 'amount_land', header: t('col_land'), align: 'right', sortable: true, render: (r) => <span className="tabular-nums">{formatINR(r.amount_land)}</span> },
                     { key: 'amount_rnr', header: t('col_rnr'), align: 'right', render: (r) => <span className="tabular-nums">{formatINR(r.amount_rnr)}</span> },
                     { key: 'total', header: t('col_total'), align: 'right', sortable: true, render: (r) => <span className="font-semibold tabular-nums text-success-soft-foreground">{formatINR(String(Number(r.amount_land) + Number(r.amount_rnr)))}</span> },
@@ -350,7 +351,11 @@ function AppendForm({ project, onDone }: { project: { id: string; name: string; 
         <Label className="text-xs">{t('form_plot')}</Label>
         <select value={form.plot_id} onChange={(e) => setForm({ ...form, plot_id: e.target.value })} className="mt-0.5 h-8 w-full rounded-md border border-border bg-background px-2 text-xs">
           <option value="">{t('select_option')}</option>
-          {project.plots.map((p) => <option key={p.id} value={p.id}>{p.plot_number}</option>)}
+          {project.plots.map((p) => (
+            <option key={p.id} value={p.id}>
+              {formatPlotHumanReadable({ plotNumber: p.plot_number })}
+            </option>
+          ))}
         </select>
       </div>
       <div className="grid grid-cols-2 gap-2">

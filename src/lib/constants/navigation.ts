@@ -12,8 +12,7 @@ export type ViewKey =
   | 'payment-ledger'   // M08 Ledger
   | 'nomination'       // M09
   | 'employment'       // M10 (ECL)
-  | 'employment-wizard' // M10 (public portal)
-  | 'resettlement-colony' // M10 Resettlement Colony// M10 (public portal)
+  | 'resettlement-colony' // M10 Resettlement Colony
   | 'workflow-inbox'
   | 'admin-settings'
   | 'admin-audit'
@@ -75,7 +74,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     key: 'employment',
     label: 'Employment',
     description: 'Nominee pooling and job verification',
-    viewKeys: ['nomination', 'employment', 'employment-wizard'],
+    viewKeys: ['nomination', 'employment'],
   },
 ] as const
 
@@ -194,12 +193,12 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: 'nomination',
-    label: 'Nominee Package Deal',
+    label: 'Nominee Pooling',
     module: 'M09',
     icon: 'UserPlus',
     description: 'Form-A nomination and nominee pooling toward 2.00-acre quota',
     portals: ['ecl'],
-    requiredPermission: 'nomination.view',
+    requiredPermission: 'employment.view',
     section: 'modules',
   },
   {
@@ -208,16 +207,6 @@ export const NAV_ITEMS: NavItem[] = [
     module: 'M10',
     icon: 'Briefcase',
     description: '2.00-acre nominee pooling gate, Form-IX/X quota vetting',
-    portals: ['ecl'],
-    requiredPermission: 'employment.view',
-    section: 'modules',
-  },
-  {
-    key: 'employment-wizard',
-    label: 'Employment Application',
-    module: 'M10',
-    icon: 'Briefcase',
-    description: 'Form-V/VI bio-data application wizard and status tracking',
     portals: ['ecl'],
     requiredPermission: 'employment.view',
     section: 'modules',

@@ -10,7 +10,12 @@ import { DocumentUploader, DocumentWorkspaceModal } from "@/shared/components/co
 import type { UploadedDoc } from "@/shared/components/coalrr";
 import { ClaimStatusBadge } from "./ClaimStatusBadge";
 import type { Claim } from "./ClaimTypes";
-import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
+import {
+  getDisplayPlotNo,
+  formatPlotHumanReadable,
+  formatKhatianHumanReadable,
+  formatMouzaWithJl,
+} from "@/shared/utils/plot.utils";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
@@ -57,8 +62,8 @@ export function ClaimECLView({
     return Array.isArray(claim.plots) && claim.plots.length > 0
       ? claim.plots
       : Array.isArray(claim.form_i_claim_plot) && claim.form_i_claim_plot.length > 0
-      ? claim.form_i_claim_plot
-      : [
+        ? claim.form_i_claim_plot
+        : [
           {
             id: claim.id + "_plot",
             plot_id: claim.plot_id,
@@ -112,10 +117,10 @@ export function ClaimECLView({
       rawStatus === "APPROVED"
         ? "Approved"
         : rawStatus === "MODIFY_REQUIRED"
-        ? "Modify Required"
-        : rawStatus === "REJECTED"
-        ? "Rejected"
-        : "Approved";
+          ? "Modify Required"
+          : rawStatus === "REJECTED"
+            ? "Rejected"
+            : "Approved";
 
     setDecision(mappedDecision);
     setRemarks(plot.scrutiny_remarks || "");
@@ -173,11 +178,11 @@ export function ClaimECLView({
         prev.map((p: any) =>
           plotIds.includes(p.id || p.plot_id)
             ? {
-                ...p,
-                title_approval_status: newStatus,
-                legal_searching_doc_id: docId,
-                scrutiny_remarks: remarks,
-              }
+              ...p,
+              title_approval_status: newStatus,
+              legal_searching_doc_id: docId,
+              scrutiny_remarks: remarks,
+            }
             : p
         )
       );
@@ -445,17 +450,24 @@ export function ClaimECLView({
                       </td>
                       <td className="p-2.5 font-mono">{idx + 1}</td>
                       <td className="p-2.5 font-semibold">
-                        {p.mouza || claim.mouza || "N/A"}
-                      </td>
-                      <td className="p-2.5 font-mono font-bold text-emerald-800 dark:text-emerald-300">
-                        {getDisplayPlotNo(
-                          p.plot_no || p.display_plot_no || claim.plot_number,
-                          p.state_lgd || claim.state_lgd,
-                          p.mouza_lgd || claim.mouza_lgd
+                        {formatMouzaWithJl(
+                          p.mouza_name || p.mouza || claim.mouza,
+                          p.jl_no || (claim as any).jl_no
                         )}
                       </td>
+                      <td className="p-2.5 font-mono font-bold text-emerald-800 dark:text-emerald-300">
+                        {formatPlotHumanReadable({
+                          plotNumber: p.plot_no || p.display_plot_no || claim.plot_number,
+                          stateLgd: p.state_lgd || claim.state_lgd,
+                          mouzaLgd: p.mouza_lgd || claim.mouza_lgd,
+                          plotTy: p.plot_ty || (claim as any).plot_ty,
+                        })}
+                      </td>
                       <td className="p-2.5 font-mono">
-                        {p.khatian_no || claim.khatian_no || "—"}
+                        {formatKhatianHumanReadable({
+                          khatianNo: p.khatian_no || claim.khatian_no,
+                          khatianType: p.khatian_type || claim.khatian_type,
+                        })}
                       </td>
                       <td className="p-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                         {p.own_share_acres || claim.own_share_acres} ac
@@ -828,8 +840,8 @@ export function ClaimECLView({
               {claimApproved
                 ? `Form-I Claim Code ${claim.claim_code} is APPROVED and legally finalized.`
                 : allPlotsApproved
-                ? `All ${rawPlotsList.length} plot(s) have been verified & Title-Certified. Click below to approve the entire claim.`
-                : `Currently ${approvedCount} of ${rawPlotsList.length} plot(s) are Title-Approved. Approve all plots to unlock overall claim approval.`}
+                  ? `All ${rawPlotsList.length} plot(s) have been verified & Title-Certified. Click below to approve the entire claim.`
+                  : `Currently ${approvedCount} of ${rawPlotsList.length} plot(s) are Title-Approved. Approve all plots to unlock overall claim approval.`}
             </p>
           </div>
 

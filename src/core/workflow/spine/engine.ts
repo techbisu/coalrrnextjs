@@ -18,6 +18,7 @@ import type {
   ProcessDTO,
   WorkflowActionDTO,
   WorkflowModulePlugin,
+  WorkflowTaskCompleted,
 } from './types'
 import { GUARDS } from './guards'
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
@@ -61,6 +62,11 @@ function mapProcessToDTO(row: any): ProcessDTO {
 }
 
 function mapActionToDTO(row: any): WorkflowActionDTO {
+  const meta = row.meta
+    ? typeof row.meta === 'string'
+      ? JSON.parse(row.meta)
+      : row.meta
+    : null
   return {
     id: String(row.id),
     processId: String(row.process_id),
@@ -71,11 +77,8 @@ function mapActionToDTO(row: any): WorkflowActionDTO {
     justification: String(row.justification),
     recommendation: row.recommendation ? String(row.recommendation) : null,
     inReplyTo: row.in_reply_to ? String(row.in_reply_to) : null,
-    meta: row.meta
-      ? typeof row.meta === 'string'
-        ? JSON.parse(row.meta)
-        : row.meta
-      : null,
+    meta,
+    tasksCompleted: meta?.tasks_completed || meta?.tasksCompleted || [],
     createdAt:
       row.created_at instanceof Date ? row.created_at : new Date(row.created_at),
   }
@@ -441,11 +444,187 @@ export class WorkflowSpineEngine {
       },
     })
 
+    // 8b. Automatically snapshot tasks completed by the action user during this review stage (DEC-40)
+    const compiledTasks: WorkflowTaskCompleted[] = []
+    const seenTaskIds = new Set<string>()
+
+    // 1. Explicit tasks provided by caller
+    const explicitTasks = (params.tasksCompleted || params.meta?.tasks_completed || params.meta?.tasksCompleted) as any[]
+    if (Array.isArray(explicitTasks)) {
+      for (const t of explicitTasks) {
+        if (t && t.title) {
+          const tid = String(t.id || t.code || t.title)
+          if (!seenTaskIds.has(tid)) {
+            seenTaskIds.add(tid)
+            compiledTasks.push({
+              id: tid,
+              taskType: t.taskType || 'CUSTOM',
+              title: String(t.title),
+              code: t.code ? String(t.code) : undefined,
+              status: t.status ? String(t.status) : 'COMPLETED',
+              completedAt: t.completedAt ? new Date(t.completedAt) : new Date(),
+              completedBy: t.completedBy ?? actorId,
+              authority: t.authority ? String(t.authority) : undefined,
+              referenceNo: t.referenceNo ? String(t.referenceNo) : undefined,
+              remarks: t.remarks ? String(t.remarks) : undefined,
+              documentId: t.documentId ? String(t.documentId) : undefined,
+              metadata: t.metadata,
+            })
+          }
+        }
+      }
+    }
+
+    // 2. Completed / Verified Checklist Submissions
+    if (typeof txClient.checklist_submission?.findMany === 'function') {
+      try {
+        const altTypes = [
+          proc.entity_type,
+          proc.entity_type?.toLowerCase?.(),
+          proc.entity_type?.toUpperCase?.(),
+          flow.moduleCode,
+        ].filter(Boolean)
+
+        const submissions = await txClient.checklist_submission.findMany({
+          where: {
+            checkable_id: proc.entity_id,
+            checkable_type: { in: altTypes },
+            status: { in: ['SUBMITTED', 'VERIFIED', 'APPROVED', 'PASSED'] },
+          },
+          include: {
+            checklist_requirement_rule: {
+              select: {
+                chk_code: true,
+                title: true,
+                description: true,
+              },
+            },
+          },
+        })
+
+        if (Array.isArray(submissions)) {
+          for (const sub of submissions) {
+            const tid = `chk_${sub.checklist_submission_id || sub.chk_id}`
+            if (!seenTaskIds.has(tid)) {
+              seenTaskIds.add(tid)
+              compiledTasks.push({
+                id: tid,
+                taskType: 'CHECKLIST',
+                title: sub.checklist_requirement_rule?.title || `Verified Checklist: ${sub.checklist_requirement_rule?.chk_code || sub.chk_id}`,
+                code: sub.checklist_requirement_rule?.chk_code,
+                status: sub.status === 'VERIFIED' ? 'VERIFIED' : 'COMPLETED',
+                completedAt: sub.updt_ts || sub.entry_ts || new Date(),
+                completedBy: sub.updt_by || sub.entry_by || actorId,
+                documentId: sub.document_id || undefined,
+              })
+            }
+          }
+        }
+      } catch {
+        // Safe fallback in mock or isolated test environments
+      }
+    }
+
+    // 3. Recorded Milestones
+    if (typeof txClient.manual_milestone?.findMany === 'function') {
+      try {
+        const altTypes = [
+          proc.entity_type,
+          proc.entity_type?.toLowerCase?.(),
+          proc.entity_type?.toUpperCase?.(),
+          flow.moduleCode,
+        ].filter(Boolean)
+
+        const milestones = await txClient.manual_milestone.findMany({
+          where: {
+            entity_id: proc.entity_id,
+            entity_type: { in: altTypes },
+          },
+          orderBy: { entry_ts: 'desc' },
+        })
+
+        if (Array.isArray(milestones)) {
+          for (const m of milestones) {
+            const tid = `milestone_${m.id}`
+            if (!seenTaskIds.has(tid)) {
+              seenTaskIds.add(tid)
+              const typeLabel = m.milestone_type ? String(m.milestone_type).replace(/_/g, ' ') : 'Milestone'
+              const refLabel = m.reference_no ? ` (Ref: ${m.reference_no})` : ''
+              compiledTasks.push({
+                id: tid,
+                taskType: 'MILESTONE',
+                title: `${typeLabel}${refLabel}`,
+                code: m.milestone_type,
+                status: m.outcome || 'RECORDED',
+                completedAt: m.sent_at || m.received_at || m.entry_ts || new Date(),
+                completedBy: m.entry_by || actorId,
+                authority: m.authority_name || undefined,
+                referenceNo: m.reference_no || undefined,
+                remarks: m.remarks || undefined,
+                documentId: m.document_id || undefined,
+              })
+            }
+          }
+        }
+      } catch {
+        // Safe fallback in mock or isolated test environments
+      }
+    }
+
+    // 4. Attached Documents / Forms
+    const allAttachments = [
+      ...(Array.isArray(params.attachments) ? params.attachments : []),
+      ...(Array.isArray(params.meta?.attachments) ? params.meta.attachments : []),
+    ]
+    for (const att of allAttachments) {
+      const fileId = att?.fileId || att?.file_id || att?.id
+      const fileName = att?.fileName || att?.file_name || att?.original_name
+      if (fileId) {
+        const tid = `doc_${fileId}`
+        if (!seenTaskIds.has(tid)) {
+          seenTaskIds.add(tid)
+          compiledTasks.push({
+            id: tid,
+            taskType: 'DOCUMENT',
+            title: `Attached: ${fileName || 'Supporting Document'}`,
+            status: 'ATTACHED',
+            completedAt: new Date(),
+            completedBy: actorId,
+            documentId: String(fileId),
+          })
+        }
+      }
+    }
+
+    // 5. Cleared Prerequisite Edge Guards / Gates
+    if (edge.guards && edge.guards.length > 0) {
+      for (const g of edge.guards) {
+        const tid = `gate_${g}`
+        if (!seenTaskIds.has(tid)) {
+          seenTaskIds.add(tid)
+          const readableName = g
+            .replace(/([A-Z])/g, ' $1')
+            .replace(/^./, (str) => str.toUpperCase())
+            .trim()
+          compiledTasks.push({
+            id: tid,
+            taskType: 'GATE',
+            title: `Cleared Gate: ${readableName}`,
+            code: g,
+            status: 'CLEARED',
+            completedAt: new Date(),
+            completedBy: actorId,
+          })
+        }
+      }
+    }
+
     // 9. Append immutable workflow_action audit record
     const mergedMeta = {
       ...(params.meta ?? {}),
       ...(params.attachmentFileIds?.length ? { attachmentFileIds: params.attachmentFileIds } : {}),
       ...(params.attachments?.length ? { attachments: params.attachments } : {}),
+      ...(compiledTasks.length > 0 ? { tasks_completed: compiledTasks } : {}),
     }
 
     const actionRecord = await txClient.workflow_action.create({

@@ -49,6 +49,7 @@ export const ExecuteRouteSchema = z
     meta: z.record(z.string(), z.unknown()).optional(),
     attachmentFileIds: z.array(z.string()).optional(),
     attachments: z.array(z.any()).optional(),
+    tasksCompleted: z.array(z.any()).optional(),
   })
   .strict()
 

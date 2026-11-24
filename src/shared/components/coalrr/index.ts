@@ -34,9 +34,6 @@ export type { ReviewTaskView, AvailableTransition, ApprovalPanelProps } from './
 export { MathPreviewPanel } from './MathPreviewPanel'
 export type { MathPreviewResultLike, MathPreviewPanelProps } from './MathPreviewPanel'
 
-export { StatusTimeline } from './StatusTimeline'
-export type { TimelineNode, StatusTimelineProps } from './StatusTimeline'
-
 export { FilterBar } from './FilterBar'
 export type { FilterBarProps } from './FilterBar'
 
@@ -59,9 +56,6 @@ export { MasterLookup } from './MasterLookup'
 export type { MasterLookupProps } from './MasterLookup'
 
 export { DocumentWorkspaceModal } from './DocumentWorkspaceModal'
-
-export { WorkflowTimelineFeed } from './WorkflowTimelineFeed'
-export type { WorkflowTimelineFeedProps } from './WorkflowTimelineFeed'
 
 export { WorkflowActionBar } from './workflow/WorkflowActionBar'
 export type { WorkflowActionBarProps } from './workflow/WorkflowActionBar'
@@ -134,14 +128,12 @@ export type { StatutoryDeclarationDialogProps } from './proposals/StatutoryDecla
 export { UniversalDataTable } from './UniversalDataTable';
 export type { UniversalColumn, UniversalDataTableProps } from './UniversalDataTable';
 
-export { VerticalPhaseTimeline } from './workflow/VerticalPhaseTimeline'
-export type { VerticalPhaseTimelineProps } from './workflow/VerticalPhaseTimeline'
-
 export {
   GenericWorkflowHeroHeader,
   GenericWorkflowKpiStrip,
   GenericWorkflowActionCenter,
   GenericWorkflowWorkspace,
+  StageProgressLine,
 } from './workflow'
 export type {
   GenericWorkflowHeroHeaderProps,
@@ -152,6 +144,8 @@ export type {
   WorkflowWorkspaceTab,
   BreadcrumbItem,
   AdditionalWorkflowAction,
+  StageProgressLineProps,
+  WorkflowStateItem,
 } from './workflow'
 
 export { PoliceStationSelect } from './selects/PoliceStationSelect'

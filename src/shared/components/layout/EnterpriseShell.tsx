@@ -67,7 +67,6 @@ export const ROUTE_MAP: Record<string, string> = {
   'payment-ledger': '/payment-ledger',
   'nomination': '/nomination',
   'employment': '/employment',
-  'employment-wizard': '/employment-wizard',
   'resettlement-colony': '/resettlement-colony',
   'admin-settings': '/admin/settings',
   'admin-audit': '/admin/audit-logs',

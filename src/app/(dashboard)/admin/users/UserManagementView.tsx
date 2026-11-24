@@ -28,7 +28,8 @@ import {
   DropdownMenuSeparator, 
   DropdownMenuTrigger 
 } from '@/shared/components/ui/dropdown-menu'
-import { MoreHorizontal, UserCheck, UserX, ShieldAlert } from 'lucide-react'
+import { MoreHorizontal, UserCheck, UserX, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { ApproveUserDialog } from './ApproveUserDialog'
 
 export function UserManagementView({ 
   initialData,
@@ -125,6 +126,26 @@ export function UserManagementView({
         </div>
       )
     },
+    {
+      key: 'employee_id' as any,
+      header: 'EIS / Emp ID',
+      sortable: true,
+      render: (r: any) => (
+        <span className="font-mono text-xs font-medium text-foreground">
+          {r.employee_id || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'username' as any,
+      header: 'Username',
+      sortable: true,
+      render: (r: any) => (
+        <span className="font-mono text-xs text-muted-foreground">
+          {r.username ? `@${r.username}` : '—'}
+        </span>
+      ),
+    },
     { key: 'email', header: 'Email', sortable: true },
     { key: 'mobile', header: 'Mobile', sortable: true },
     { key: 'role', header: 'Role', sortable: true },
@@ -162,7 +183,23 @@ export function UserManagementView({
       key: '__actions' as any,
       header: '',
       render: (row: any) => (
-        <div className="flex justify-end pr-2">
+        <div className="flex items-center justify-end gap-2 pr-2">
+          {(!row.verified_at || activeTab === 'unverified') && (
+            <ApproveUserDialog
+              user={row}
+              onSuccess={handleMutationSuccess}
+              trigger={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1 text-xs border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                >
+                  <UserCheck className="h-3.5 w-3.5" />
+                  Review & Approve
+                </Button>
+              }
+            />
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="h-8 w-8 p-0">
@@ -173,6 +210,18 @@ export function UserManagementView({
             <DropdownMenuContent align="end" className="w-[180px]">
               <DropdownMenuLabel>Actions</DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {(!row.verified_at || activeTab === 'unverified') && (
+                <ApproveUserDialog
+                  user={row}
+                  onSuccess={handleMutationSuccess}
+                  trigger={
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer font-medium text-emerald-600 dark:text-emerald-400">
+                      <ShieldCheck className="mr-2 h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      Review & Approve
+                    </DropdownMenuItem>
+                  }
+                />
+              )}
               <DropdownMenuItem asChild>
                 <Link href={`/admin/users/${row.id}`} className="cursor-pointer">
                   <Users className="mr-2 h-4 w-4" />

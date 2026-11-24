@@ -193,7 +193,7 @@ export function FormIWizardView({
   const { user } = useAuth();
   const { hasRole, hasAnyRole } = useRole();
   const { hasPermission } = usePermission();
-  const isCitizen = user?.tenant_id === "public" || hasRole("citizen");
+  const isCitizen = Boolean(citizenProfile) || allowApply === true || user?.tenant_id === "public" || hasRole("citizen");
   const isAdmin = hasAnyRole(["admin", "Super Administrator", "Super Admin"]);
   const canPublishNotice =
     isAdmin ||
@@ -342,11 +342,11 @@ export function FormIWizardView({
     if (!claims) return [];
     return claims.filter((c: any) => {
       // 0. Citizen Privacy Isolation Guard
-      if (isCitizen && user && !isAdmin) {
-        const uId = (user.id || "").toLowerCase().trim();
-        const uPanHash = ((user as any).pan_hash || (user as any).aadhaar_hash || "").toLowerCase().trim();
-        const uPanNo = ((user as any).pan_number || "").toUpperCase().trim();
-        const uOwnerId = ((user as any).owner_id || "").toLowerCase().trim();
+      if (isCitizen && !isAdmin) {
+        const uId = ((citizenProfile as any)?.id || user?.id || "").toLowerCase().trim();
+        const uPanHash = ((citizenProfile as any)?.pan_hash || (user as any)?.pan_hash || (user as any)?.aadhaar_hash || "").toLowerCase().trim();
+        const uPanNo = ((citizenProfile as any)?.pan_number || (user as any)?.pan_number || "").toUpperCase().trim();
+        const uOwnerId = ((citizenProfile as any)?.owner_id || (citizenProfile as any)?.land_owner_id || (user as any)?.owner_id || "").toLowerCase().trim();
 
         const cCitizenId = (c.citizen_id || "").toLowerCase().trim();
         const cEntryBy = (c.entry_by || "").toLowerCase().trim();

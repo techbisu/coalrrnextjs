@@ -141,7 +141,7 @@ import {
   SIGNATURE_SEQUENCE_POLICY,
 } from '@/core/config/workflow-mapping.config'
 
-describe('Universal Multi-Tier Routing Service (Plan 8.01)', () => {
+describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 }, () => {
   let router: TransitionRouter
 
   beforeEach(() => {

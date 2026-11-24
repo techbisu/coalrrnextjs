@@ -125,7 +125,7 @@ export class WorkflowFallbackSnapshotService {
         const cp = await (db as any).compensation_payroll.findFirst({
           where: {
             OR: [
-              { payroll_id: entityId },
+              { id: entityId },
               { payroll_code: entityId }
             ]
           }
@@ -143,18 +143,19 @@ export class WorkflowFallbackSnapshotService {
       }
     } else if (canonicalModule === MODULE_CODES.EMPLOYMENT_APP || canonicalEntityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
       try {
-        const ea = await (db as any).employment_application.findFirst({
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId);
+        const ea = await (db as any).application.findFirst({
           where: {
             OR: [
-              { app_id: entityId },
-              { application_no: entityId }
+              ...(isUuid ? [{ application_id: entityId }] : []),
+              { application_code: entityId }
             ]
           }
         });
-        if (ea?.status) {
-          stateCode = ea.status;
-          stateLabel = ea.status;
-          isTerminal = ea.status === 'SANCTIONED' || ea.status === 'REJECTED';
+        if (ea?.state) {
+          stateCode = ea.state;
+          stateLabel = ea.state;
+          isTerminal = ea.state === 'APPOINTED' || ea.state === 'REJECTED';
         } else {
           stateCode = 'Drafting';
           stateLabel = 'Drafting';

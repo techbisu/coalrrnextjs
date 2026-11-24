@@ -8,7 +8,16 @@ const claimProcessUseCase = new ClaimProcessUseCase()
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await authorizeApi(['workflow.transition', 'workflow.manage', 'proposal.edit', '*'])
+    const auth = await authorizeApi([
+      'workflow.transition',
+      'workflow.manage',
+      'workflow.approve',
+      'proposal.edit',
+      'employment.approve',
+      'employment.apply',
+      'employment.view',
+      '*',
+    ])
     if (!auth.success) return auth.response
 
     const body = await readJson(req)

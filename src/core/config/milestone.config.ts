@@ -29,7 +29,15 @@ export type MilestoneAllowedRole = (typeof MILESTONE_ALLOWED_ROLES)[number];
  * Kept beside the module so definition content has exactly one reviewable home.
  */
 export function getSeedMilestoneDefinitions() {
-  const definitions: Array<{ moduleCode: string; milestoneCode: string; name: string; entityType: string; requires: string[] }> = [];
+  const definitions: Array<{
+    moduleCode: string;
+    milestoneCode: string;
+    name: string;
+    entityType: string;
+    requires: string[];
+    category?: string;
+    required_roles?: string[];
+  }> = [];
 
   // Direct Purchase (DP) milestones
   const DP: Array<{ id: string; label: string; requires: string[] }> = [
@@ -75,6 +83,44 @@ export function getSeedMilestoneDefinitions() {
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
   ];
 
+  // Rehabilitation & Resettlement (Module 07) milestones
+  const RNR_PAYROLL: Array<{
+    id: string;
+    label: string;
+    category: string;
+    required_roles: string[];
+    requires: string[];
+  }> = [
+    {
+      id: 'RNR_SCREENING_COMMITTEE',
+      label: 'Area R&R Screening Committee Recommendation',
+      category: 'LEGAL',
+      required_roles: ['AreaRevenueOfficer', 'AreaSurveyor', 'GeneralManager', 'Admin'],
+      requires: [],
+    },
+    {
+      id: 'RNR_DIRECTOR_CONSENT',
+      label: 'Director (Personnel) Administrative Sanction for R&R',
+      category: 'TECHNICAL',
+      required_roles: ['DirectorPersonnel', 'GeneralManager', 'GMLre', 'Admin'],
+      requires: [],
+    },
+    {
+      id: 'RNR_CMD_SANCTION',
+      label: 'CMD Executive Sanction Order for R&R Award',
+      category: 'FINANCIAL',
+      required_roles: ['CMD', 'GeneralManager', 'GMLre', 'Admin'],
+      requires: [],
+    },
+    {
+      id: 'RNR_BOARD_APPROVAL',
+      label: 'Corporate Board Resolution for Rehabilitation & Resettlement',
+      category: 'FINANCIAL',
+      required_roles: ['DirectorPersonnel', 'DirectorFinance', 'CMD', 'Admin'],
+      requires: [],
+    },
+  ];
+
   for (const m of DP) {
     definitions.push({
       moduleCode: MODULE_CODES.LAND_SCHEDULE,
@@ -111,6 +157,18 @@ export function getSeedMilestoneDefinitions() {
       milestoneCode: m.id,
       name: m.label,
       entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+      requires: [...m.requires],
+    });
+  }
+
+  for (const m of RNR_PAYROLL) {
+    definitions.push({
+      moduleCode: MODULE_CODES.RNR_PAYROLL,
+      milestoneCode: m.id,
+      name: m.label,
+      entityType: CHECKABLE_ENTITY_TYPES.RNR_PAYROLL,
+      category: m.category,
+      required_roles: m.required_roles,
       requires: [...m.requires],
     });
   }

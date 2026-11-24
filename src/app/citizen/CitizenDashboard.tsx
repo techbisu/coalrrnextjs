@@ -299,6 +299,7 @@ export function CitizenDashboard({
 
         <FormIWizardView
           initialMode={formIMode}
+          allowApply={true}
           initialClaim={selectedClaim}
           citizenProfile={citizenProfile}
           onBack={() => {

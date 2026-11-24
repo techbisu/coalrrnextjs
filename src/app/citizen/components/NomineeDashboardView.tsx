@@ -15,6 +15,7 @@ import {
   Building2,
   Phone,
   Calendar,
+  ArrowLeft,
   ArrowRight,
   ExternalLink,
   Check,
@@ -47,7 +48,7 @@ import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes
 import { formatNumber } from '@/lib/utils/formatters'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { NomineeApplicationWizardModal } from './NomineeApplicationWizardModal'
+import { NomineeApplicationWizardView } from './NomineeApplicationWizardView'
 import { NomineeDocumentCenterModal } from './NomineeDocumentCenterModal'
 
 export interface NomineeDashboardViewProps {
@@ -210,6 +211,43 @@ export function NomineeDashboardView({
     } finally {
       setIsUploading(false)
     }
+  }
+
+  if (isApplicationWizardOpen) {
+    return (
+      <div className="mx-auto max-w-7xl w-full px-4 py-6 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-border/60">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsApplicationWizardOpen(false)}
+            className="gap-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to Nominee Dashboard
+          </Button>
+
+          <Badge variant="outline" className="text-xs border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300">
+            Form-V &amp; VI Employment Wizard
+          </Badge>
+        </div>
+
+        <NomineeApplicationWizardView
+          poolId={activePool?.pool_id || activePool?.id}
+          citizen={citizen}
+          onBack={() => setIsApplicationWizardOpen(false)}
+          onSuccess={(app) => {
+            setIsApplicationWizardOpen(false)
+            if (app) {
+              setSubmittedApp(app)
+            }
+            onRefresh?.()
+            if (app?.application_id || app?.application_code) {
+              setIsDocumentCenterOpen(true)
+            }
+          }}
+        />
+      </div>
+    )
   }
 
   return (
@@ -877,11 +915,17 @@ export function NomineeDashboardView({
           <div className="flex items-center justify-between pt-2 border-t border-border/50">
             {isAppointed ? (
               <Button
+                asChild
                 size="sm"
-                onClick={() => toast.success('Downloading Official Appointment Order...')}
-                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 w-full"
+                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 w-full font-semibold"
               >
-                <Download className="h-3.5 w-3.5" /> Download Official Appointment Order (PDF)
+                <a
+                  href={`/api/employment/documents/download-appointment-letter?application_id=${activeApp?.application_id || activeApp?.id || activePool?.pool_id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Download className="h-3.5 w-3.5" /> Download Official Appointment Order (PDF)
+                </a>
               </Button>
             ) : (
               <div className="flex items-center justify-between w-full text-xs text-muted-foreground">
@@ -1124,25 +1168,7 @@ export function NomineeDashboardView({
         </DialogContent>
       </Dialog>
 
-      {/* ─── MODAL 4: Candidate Employment Application Wizard ─── */}
-      <NomineeApplicationWizardModal
-        open={isApplicationWizardOpen}
-        onOpenChange={setIsApplicationWizardOpen}
-        poolId={activePool?.pool_id || activePool?.id}
-        citizen={citizen}
-        onSuccess={(app) => {
-          setIsApplicationWizardOpen(false)
-          if (app) {
-            setSubmittedApp(app)
-          }
-          onRefresh?.()
-          if (app?.application_id || app?.application_code) {
-            setIsDocumentCenterOpen(true)
-          }
-        }}
-      />
-
-      {/* ─── MODAL 5: Statutory Document Center (Form-A, Form-V & VI Downloads & Uploads) ─── */}
+      {/* ─── MODAL 4: Statutory Document Center (Form-A, Form-V & VI Downloads & Uploads) ─── */}
       <NomineeDocumentCenterModal
         open={isDocumentCenterOpen}
         onOpenChange={setIsDocumentCenterOpen}

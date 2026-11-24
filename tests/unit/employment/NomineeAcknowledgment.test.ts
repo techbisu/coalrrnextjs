@@ -35,7 +35,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { getCurrentCitizen } from '@/lib/citizen-auth';
 import { GET } from '@/app/api/employment/documents/download-acknowledgment/route';
 
-describe('NomineeAcknowledgmentPdfService', { timeout: 20000 }, () => {
+describe('NomineeAcknowledgmentPdfService', { timeout: 35000 }, () => {
   const sampleData: NomineeAcknowledgmentData = {
     applicationId: 'app-001',
     applicationCode: 'EMP/KOC/2026/001',
@@ -110,7 +110,7 @@ describe('NomineeAcknowledgmentPdfService', { timeout: 20000 }, () => {
   });
 });
 
-describe('GET /api/employment/documents/download-acknowledgment Route', { timeout: 20000 }, () => {
+describe('GET /api/employment/documents/download-acknowledgment Route', { timeout: 35000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

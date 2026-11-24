@@ -20,6 +20,8 @@ export async function seedNomineePool(db: PrismaClient) {
 
   const rameshOwnerId = 'b1010001-0000-4000-8000-000000000001'
   const savitriOwnerId = 'b1010001-0000-4000-8000-000000000002'
+  const kamalOwnerId = 'b1010001-0000-4000-8000-000000000017'
+  const nirmalOwnerId = 'b1010001-0000-4000-8000-000000000008'
 
   // Ensure Landowners exist in master.land_owner
   await db.land_owner.upsert({
@@ -82,7 +84,7 @@ export async function seedNomineePool(db: PrismaClient) {
       status: 'ACTIVE',
       mobile_number_enc: IdentityCryptoService.encrypt('9876543212'),
       pan_number_enc: IdentityCryptoService.encrypt(amitPan),
-      father_husband_name: 'Ramesh Kumar Sahoo',
+      father_husband_name: 'Kamal Das',
       date_of_birth: '1998-04-12',
       gender: 'MALE',
     },
@@ -94,7 +96,7 @@ export async function seedNomineePool(db: PrismaClient) {
       status: 'ACTIVE',
       mobile_number_enc: IdentityCryptoService.encrypt('9876543212'),
       pan_number_enc: IdentityCryptoService.encrypt(amitPan),
-      father_husband_name: 'Ramesh Kumar Sahoo',
+      father_husband_name: 'Kamal Das',
       date_of_birth: '1998-04-12',
       gender: 'MALE',
       entry_ts: nowEpoch,
@@ -219,12 +221,12 @@ export async function seedNomineePool(db: PrismaClient) {
       nominee_pan_hash: amitPanHash,
       nominee_pan_last4: '1234',
       proj_cd: projCd,
-      pooled_acreage: 2.1500,
+      pooled_acreage: 2.1000,
       status: 'THRESHOLD_MET',
       threshold_met: true,
       apply_button_unlocked: true,
       relationship_with_landloser: 'SON',
-      owner_id: rameshOwnerId,
+      owner_id: kamalOwnerId,
       updt_ts: nowEpoch,
       threshold_met_ts: nowEpoch,
     },
@@ -234,12 +236,12 @@ export async function seedNomineePool(db: PrismaClient) {
       nominee_pan_hash: amitPanHash,
       nominee_pan_last4: '1234',
       proj_cd: projCd,
-      pooled_acreage: 2.1500,
+      pooled_acreage: 2.1000,
       status: 'THRESHOLD_MET',
       threshold_met: true,
       apply_button_unlocked: true,
       relationship_with_landloser: 'SON',
-      owner_id: rameshOwnerId,
+      owner_id: kamalOwnerId,
       entry_by: 'system',
       entry_ts: nowEpoch,
       updt_ts: nowEpoch,
@@ -273,33 +275,35 @@ export async function seedNomineePool(db: PrismaClient) {
     },
   })
 
-  // Add contributions from Plot 101 and Plot 102
-  const share1 = await db.share_register.findFirst({ where: { share_reg_id: 'SR-235D-4101-101' } })
-  const share2 = await db.share_register.findFirst({ where: { share_reg_id: 'SR-235D-4101-102' } })
+  // Add distinct contributions from Plot 212 (Kamal Das, 1.1000 ac) and Plot 205 (Nirmal Chandra Mondal, 1.0000 ac)
+  const shareKamal = await db.share_register.findFirst({ where: { share_reg_id: 'SR-235D-4101-212' } })
+  const shareNirmal = await db.share_register.findFirst({ where: { share_reg_id: 'SR-235D-4101-205' } })
 
-  if (share1) {
+  if (shareKamal) {
     await db.employment_nominee_pool_contribution.upsert({
       where: {
         pool_id_share_reg_id: {
           pool_id: readyPoolId,
-          share_reg_id: share1.share_reg_id,
+          share_reg_id: shareKamal.share_reg_id,
         },
       },
       update: {
-        share_acres: 1.1500,
+        share_acres: 1.1000,
         status: 'ACTIVE',
         xor_checked: true,
       },
       create: {
-        id: randomUUID(),
+        id: 'e1010002-0000-4000-8000-000000000003',
         pool_id: readyPoolId,
-        share_reg_id: share1.share_reg_id,
-        form_i_claim_id: share1.claim_id,
-        owner_id: rameshOwnerId,
-        share_acres: 1.1500,
+        share_reg_id: shareKamal.share_reg_id,
+        form_i_claim_id: shareKamal.claim_id,
+        owner_id: kamalOwnerId,
+        plot_id: shareKamal.plot_id?.toString() ?? '115',
+        share_acres: 1.1000,
         status: 'ACTIVE',
         nomination_source: 'PORTAL',
         xor_checked: true,
+        form_i_claim_plot_id: 'CLM-PLOT-4101-0212',
         entry_by: 'system',
         entry_ts: nowEpoch,
         updt_ts: nowEpoch,
@@ -307,12 +311,12 @@ export async function seedNomineePool(db: PrismaClient) {
     })
   }
 
-  if (share2) {
+  if (shareNirmal) {
     await db.employment_nominee_pool_contribution.upsert({
       where: {
         pool_id_share_reg_id: {
           pool_id: readyPoolId,
-          share_reg_id: share2.share_reg_id,
+          share_reg_id: shareNirmal.share_reg_id,
         },
       },
       update: {
@@ -321,15 +325,17 @@ export async function seedNomineePool(db: PrismaClient) {
         xor_checked: true,
       },
       create: {
-        id: randomUUID(),
+        id: 'e1010002-0000-4000-8000-000000000004',
         pool_id: readyPoolId,
-        share_reg_id: share2.share_reg_id,
-        form_i_claim_id: share2.claim_id,
-        owner_id: savitriOwnerId,
+        share_reg_id: shareNirmal.share_reg_id,
+        form_i_claim_id: shareNirmal.claim_id,
+        owner_id: nirmalOwnerId,
+        plot_id: shareNirmal.plot_id?.toString() ?? '46',
         share_acres: 1.0000,
         status: 'ACTIVE',
         nomination_source: 'PORTAL',
         xor_checked: true,
+        form_i_claim_plot_id: 'CLM-PLOT-4101-0205',
         entry_by: 'system',
         entry_ts: nowEpoch,
         updt_ts: nowEpoch,

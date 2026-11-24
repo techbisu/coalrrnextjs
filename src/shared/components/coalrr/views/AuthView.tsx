@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { Captcha } from '@/modules/captcha/components/Captcha'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/shared/components/ui/input-otp'
 import { motion, AnimatePresence } from 'framer-motion'
+import { EclRegistrationView } from '@/app/register/ecl/EclRegistrationView'
 
 type Portal = 'ecl' | 'public'
 type Mode = 'login' | 'register'
@@ -40,7 +41,7 @@ export function AuthView() {
   const [pubCaptchaVerified, setPubCaptchaVerified] = React.useState(false)
 
   // OTP & Reset Flow State
-  const [authStep, setAuthStep] = React.useState<'credentials' | 'otp' | 'forget-password'>('credentials')
+  const [authStep, setAuthStep] = React.useState<'credentials' | 'otp' | 'forget-password' | 'ecl-register'>('credentials')
   const [sessionId, setSessionId] = React.useState<string | null>(null)
   const [otpValue, setOtpValue] = React.useState('')
   const [resending, setResending] = React.useState(false)
@@ -462,14 +463,17 @@ export function AuthView() {
                         <li>superadmin@coalrr.in — Super Admin</li>
                       </ul>
                     </div>
-                    <div className="pt-2 text-center border-t border-border/50">
-                      <Link
-                        href="/register/ecl"
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline hover:text-primary/80 transition-colors"
-                      >
-                        <UserPlus className="h-3.5 w-3.5" />
-                        <span>New ECL Officer? Self-Register Official Account</span>
-                      </Link>
+                    <div className="pt-2 text-center">
+                      <p className="text-xs text-muted-foreground">
+                        New ECL Officer?{' '}
+                        <button
+                          type="button"
+                          onClick={() => setAuthStep('ecl-register')}
+                          className="font-semibold text-primary underline underline-offset-2 hover:text-primary/80 cursor-pointer"
+                        >
+                          Self-Register Official Account
+                        </button>
+                      </p>
                     </div>
                   </div>
                 )}
@@ -933,6 +937,19 @@ export function AuthView() {
                     {t('back_to_login', 'Back to Login')}
                   </Button>
                 </div>
+              </motion.div>
+            )}
+
+            {authStep === 'ecl-register' && (
+              <motion.div
+                key="ecl-register"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.3 }}
+                className="space-y-4"
+              >
+                <EclRegistrationView isEmbedded onBackToLogin={() => setAuthStep('credentials')} />
               </motion.div>
             )}
 
