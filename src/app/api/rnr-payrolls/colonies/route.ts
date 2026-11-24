@@ -4,27 +4,7 @@ import { ok, badRequest, serverError, readJson } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { Container, colonyPlotRepository } from '@/infrastructure/di/Container'
-import { z } from 'zod'
-
-const createColonySchema = z.object({
-  colony_code: z
-    .string()
-    .min(2, 'Colony code must be at least 2 characters')
-    .max(50, 'Colony code cannot exceed 50 characters')
-    .regex(/^[A-Za-z0-9_-]+$/, 'Colony code can only contain alphanumeric characters, underscores, and dashes'),
-  colony_name: z
-    .string()
-    .min(2, 'Colony name must be at least 2 characters')
-    .max(200, 'Colony name cannot exceed 200 characters'),
-  proj_cd: z.string().max(30).optional().nullable(),
-  mouza_lgd: z.union([z.number(), z.string(), z.bigint()]).optional().nullable(),
-  total_plots: z
-    .number()
-    .int('Total plots must be an integer')
-    .min(1, 'Colony must have at least 1 plot')
-    .max(5000, 'Maximum 5000 plots allowed per batch'),
-  is_urban: z.boolean().optional(),
-})
+import { CreateColonySchema } from '@/shared/schemas/colony.schema'
 
 export async function GET(req: NextRequest) {
   try {
@@ -50,7 +30,7 @@ export async function POST(req: NextRequest) {
     const body = await readJson<Record<string, unknown>>(req)
     if (!body) return badRequest('Invalid request payload')
 
-    const parsed = createColonySchema.safeParse(body)
+    const parsed = CreateColonySchema.safeParse(body)
     if (!parsed.success) {
       return badRequest(
         `Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`

@@ -30,6 +30,12 @@ import { fetchClaims } from '@/shared/components/coalrr/claims/ClaimTypes'
 import { ClaimStatusBadge } from '@/shared/components/coalrr/claims/ClaimStatusBadge'
 import { FormIUploadWorkspaceModal } from '@/shared/components/coalrr/claims/FormIUploadWorkspaceModal'
 import { FormISubmissionSuccessDialog } from '@/shared/components/coalrr/claims/FormISubmissionSuccessDialog'
+import {
+  CitizenPaymentProgressDialog,
+  PaymentStatusBadge,
+  type CitizenPaymentStatus,
+  type CitizenDisbursementStatus,
+} from './components/CitizenPaymentProgressDialog'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { citizenConfig } from '@/core/config/citizen.config'
 import { NomineeDashboardView } from './components/NomineeDashboardView'
@@ -114,8 +120,10 @@ const CLAIM_STATE_META: Record<string, { label: string; color: string; icon: Rea
   SUBMITTED:     { label: 'Submitted',        color: 'bg-blue-50 text-blue-700 border-blue-200',           icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   UNDER_REVIEW:  { label: 'Under Review',     color: 'bg-amber-50 text-amber-700 border-amber-200',        icon: <Clock className="h-3.5 w-3.5" /> },
   APPROVED:      { label: 'Approved',         color: 'bg-emerald-50 text-emerald-700 border-emerald-200',  icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  RELEASED:      { label: 'Payment Released', color: 'bg-indigo-50 text-indigo-700 border-indigo-200',     icon: <ArrowRight className="h-3.5 w-3.5" /> },
+  SETTLED:       { label: 'Payment Settled',  color: 'bg-purple-50 text-purple-700 border-purple-200',     icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  PAID:          { label: 'Paid & Disbursed', color: 'bg-emerald-50 text-emerald-700 border-emerald-200',  icon: <Star className="h-3.5 w-3.5" /> },
   REJECTED:      { label: 'Rejected',         color: 'bg-red-50 text-red-700 border-red-200',              icon: <AlertCircle className="h-3.5 w-3.5" /> },
-  PAID:          { label: 'Paid',             color: 'bg-purple-50 text-purple-700 border-purple-200',     icon: <Star className="h-3.5 w-3.5" /> },
 }
 
 export type FormIClaimDTO = Claim
@@ -154,6 +162,39 @@ export function CitizenDashboard({
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
   const [workspaceTemplateCode, setWorkspaceTemplateCode] = useState('FORM_I')
   const [workspaceClaimId, setWorkspaceClaimId] = useState<string | null>(null)
+
+  // Payment Tracking Modal State & Real-time Query
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
+  const [selectedPaymentClaimId, setSelectedPaymentClaimId] = useState<string | null>(null)
+
+  const {
+    data: paymentStatusesData = [],
+    isLoading: isPaymentStatusLoading,
+    refetch: refetchPaymentStatus,
+    isRefetching: isPaymentStatusRefetching,
+  } = useQuery<CitizenPaymentStatus[]>({
+    queryKey: ['citizen-payment-status'],
+    queryFn: async () => {
+      const res = await fetch('/api/citizen/payment-status')
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) return []
+        throw new Error('Failed to load payment status')
+      }
+      const data = await res.json()
+      return Array.isArray(data) ? data : []
+    },
+    staleTime: 30000,
+  })
+
+  const paymentStatusByClaimId = React.useMemo(() => {
+    const map = new Map<string, CitizenPaymentStatus>()
+    for (const p of paymentStatusesData) {
+      if (p.claim_id) {
+        map.set(p.claim_id, p)
+      }
+    }
+    return map
+  }, [paymentStatusesData])
 
   const { data: claimsQueryData, isLoading: isClaimsLoading, refetch: refetchClaims } = useQuery({
     queryKey: ['citizen-claims'],
@@ -259,20 +300,28 @@ export function CitizenDashboard({
         if (statusFilter === 'REJECTED' && !isRejected) return false
         if (statusFilter === 'SUBMITTED' && (!hasSignedDoc || isApproved || isRejected)) return false
         if (statusFilter === 'PENDING_UPLOAD' && (hasSignedDoc || isApproved || isRejected || !isSubmitted)) return false
+        if (statusFilter === 'PAID') {
+          const paySt = paymentStatusByClaimId.get(c.id)?.disbursement_status
+          if (paySt !== 'PAID' && paySt !== 'SETTLED') return false
+        }
         if (statusFilter === 'DRAFT' && (isSubmitted || isApproved || isRejected)) return false
       }
 
       return true
     })
-  }, [claimsList, searchQuery, statusFilter])
+  }, [claimsList, searchQuery, statusFilter, paymentStatusByClaimId])
 
   const stats = React.useMemo(() => {
     const total = claimsList.length
     const approved = claimsList.filter((c) => c.ecl_approval_status === 'APPROVED' || c.state === 'APPROVED').length
     const pendingUpload = claimsList.filter((c) => !c.signed_form_i_doc_id && c.state !== 'APPROVED' && c.state !== 'REJECTED' && (c.submitted_at || c.state === 'SUBMITTED')).length
     const underReview = claimsList.filter((c) => !!c.signed_form_i_doc_id && c.state !== 'APPROVED' && c.state !== 'REJECTED').length
-    return { total, approved, pendingUpload, underReview }
-  }, [claimsList])
+    const paid = claimsList.filter((c) => {
+      const ps = paymentStatusByClaimId.get(c.id)?.disbursement_status
+      return ps === 'PAID' || ps === 'SETTLED'
+    }).length
+    return { total, approved, pendingUpload, underReview, paid }
+  }, [claimsList, paymentStatusByClaimId])
 
   if (formIMode) {
     return (
@@ -754,25 +803,49 @@ export function CitizenDashboard({
                 </div>
               </div>
 
-              {/* Track Existing Claims */}
-              <div className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-border/80 cursor-pointer"
-                onClick={() => { document.getElementById('claims-section')?.scrollIntoView({ behavior: 'smooth' }) }}>
+              {/* Track Existing Claims & Payment Progress */}
+              <div
+                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-blue-300 dark:hover:border-blue-800 cursor-pointer"
+                onClick={() => {
+                  if (claimsList.length > 0) {
+                    setSelectedPaymentClaimId(claimsList[0].id)
+                    setIsPaymentModalOpen(true)
+                  } else {
+                    document.getElementById('claims-section')?.scrollIntoView({ behavior: 'smooth' })
+                  }
+                }}
+              >
                 <div className="flex items-start gap-3">
                   <div className="rounded-lg bg-blue-50 p-2.5 dark:bg-blue-950/40 shrink-0">
                     <BarChart3 className="h-6 w-6 text-blue-600" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-foreground">Track My Claims</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-bold text-foreground">Track My Claims &amp; Payment</p>
+                      {isPaymentStatusLoading && (
+                        <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                      )}
+                    </div>
                     <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
-                      View status, approval history, and payment progress for your submitted claims.
+                      View live status, approval history, and real-time payment progress for your submitted claims.
                     </p>
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between">
-                  <Badge variant="outline" className="text-[10px]">
-                    {claims.length} claim{claims.length !== 1 ? 's' : ''}
-                  </Badge>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-600 transition-colors" />
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Badge variant="outline" className="text-[10px]">
+                      {claimsList.length} claim{claimsList.length !== 1 ? 's' : ''}
+                    </Badge>
+                    {stats.paid > 0 && (
+                      <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        {stats.paid} Disbursed
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+                    <span>View Payment Progress</span>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-600 transition-colors" />
+                  </div>
                 </div>
               </div>
 
@@ -920,7 +993,7 @@ export function CitizenDashboard({
 
               {/* Status Summary Cards / Pills */}
               {claimsList.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                   <div className="rounded-lg border border-border/60 bg-card p-3 shadow-2xs">
                     <p className="text-[11px] font-medium text-muted-foreground">{t('stats.total_claims', 'Total Claims')}</p>
                     <p className="text-lg font-bold text-foreground mt-0.5">{stats.total}</p>
@@ -936,6 +1009,21 @@ export function CitizenDashboard({
                   <div className="rounded-lg border border-amber-200/80 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/20 p-3 shadow-2xs">
                     <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{t('stats.pending_upload', 'Pending Upload')}</p>
                     <p className="text-lg font-bold text-amber-800 dark:text-amber-300 mt-0.5">{stats.pendingUpload}</p>
+                  </div>
+                  <div
+                    onClick={() => setStatusFilter(statusFilter === 'PAID' ? 'ALL' : 'PAID')}
+                    className={cn(
+                      'rounded-lg border p-3 shadow-2xs cursor-pointer transition-all',
+                      statusFilter === 'PAID'
+                        ? 'border-purple-500 bg-purple-100/70 dark:bg-purple-950/40 ring-1 ring-purple-500'
+                        : 'border-purple-200/80 bg-purple-50/50 dark:border-purple-900/60 dark:bg-purple-950/20 hover:border-purple-400'
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-medium text-purple-700 dark:text-purple-400">{t('stats.paid', 'Paid & Settled')}</p>
+                      <Star className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+                    </div>
+                    <p className="text-lg font-bold text-purple-800 dark:text-purple-300 mt-0.5">{stats.paid}</p>
                   </div>
                 </div>
               )}
@@ -972,6 +1060,7 @@ export function CitizenDashboard({
                         <option value="PENDING_UPLOAD">{t('filter.pending_upload', 'Pending Signed Upload')}</option>
                         <option value="SUBMITTED">{t('filter.submitted', 'Submitted Form 1')}</option>
                         <option value="APPROVED">{t('filter.approved', 'Form 1 Approved')}</option>
+                        <option value="PAID">{t('filter.paid', 'Paid & Settled')}</option>
                         <option value="REJECTED">{t('filter.rejected', 'Rejected')}</option>
                         <option value="DRAFT">{t('filter.draft', 'Draft')}</option>
                       </select>
@@ -1140,7 +1229,37 @@ export function CitizenDashboard({
                           key: 'state',
                           header: t('table.status', 'Status'),
                           sortable: true,
-                          render: (r: Claim) => <ClaimStatusBadge claim={r} />,
+                          render: (r: Claim) => (
+                            <ClaimStatusBadge
+                              claim={r}
+                              paymentStatus={paymentStatusByClaimId.get(r.id)}
+                            />
+                          ),
+                        },
+                        {
+                          key: 'payment_status',
+                          header: t('table.payment_progress', 'Payment Progress'),
+                          sortable: true,
+                          render: (r: Claim) => {
+                            const payStatus = paymentStatusByClaimId.get(r.id)
+                            return (
+                              <div className="flex flex-col gap-1 items-start">
+                                <PaymentStatusBadge
+                                  status={payStatus?.disbursement_status}
+                                  totalAward={payStatus?.total_award}
+                                  onClick={() => {
+                                    setSelectedPaymentClaimId(r.id)
+                                    setIsPaymentModalOpen(true)
+                                  }}
+                                />
+                                {payStatus?.total_award ? (
+                                  <span className="text-[10px] font-mono font-medium text-muted-foreground">
+                                    ₹{Number(payStatus.total_award).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                                  </span>
+                                ) : null}
+                              </div>
+                            )
+                          },
                         },
                         {
                           key: 'sla',
@@ -1239,6 +1358,19 @@ export function CitizenDashboard({
                                   title={t('actions.normal_view', 'Normal View (Review & Certify Summary)')}
                                 >
                                   <Eye className="h-3 w-3" /> {t('actions.view', 'View')}
+                                </Button>
+
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedPaymentClaimId(r.id)
+                                    setIsPaymentModalOpen(true)
+                                  }}
+                                  className="h-7 px-2 gap-1 text-[11px] border-blue-600 text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:border-blue-700 dark:hover:bg-blue-950/40 shadow-2xs font-semibold cursor-pointer"
+                                  title={t('actions.track_payment', 'Track Payment Progress')}
+                                >
+                                  <Landmark className="h-3 w-3" /> {t('actions.payment_progress', 'Payment Progress')}
                                 </Button>
 
                                 <a
@@ -1349,6 +1481,17 @@ export function CitizenDashboard({
         onOpenChange={setIsWorkspaceOpen}
         templateCode={workspaceTemplateCode}
         businessId={workspaceClaimId || ''}
+      />
+
+      {/* Citizen Payment Progress Tracking Dialog (§3.5 Payment Invisibility) */}
+      <CitizenPaymentProgressDialog
+        open={isPaymentModalOpen}
+        onOpenChange={setIsPaymentModalOpen}
+        claims={claimsList}
+        initialClaimId={selectedPaymentClaimId}
+        paymentStatuses={paymentStatusesData}
+        onRefreshOverall={refetchPaymentStatus}
+        isOverallLoading={isPaymentStatusRefetching}
       />
     </div>
   )

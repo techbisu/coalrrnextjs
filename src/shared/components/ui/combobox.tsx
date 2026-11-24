@@ -28,10 +28,13 @@ export type ComboboxOption = {
 }
 
 export interface ComboboxProps {
+  id?: string
+  name?: string
   options: ComboboxOption[]
   value?: string | string[]
   onChange?: (value: string | string[], option?: ComboboxOption | ComboboxOption[]) => void
   onSearch?: (search: string) => void
+  onBlur?: () => void
   placeholder?: string
   emptyText?: string
   isMulti?: boolean
@@ -40,13 +43,18 @@ export interface ComboboxProps {
   className?: string
   /** Max number of badges shown before "+N more" */
   maxBadges?: number
+  'aria-invalid'?: boolean | 'true' | 'false'
+  'aria-describedby'?: string
 }
 
 export function Combobox({
+  id,
+  name,
   options,
   value,
   onChange,
   onSearch,
+  onBlur,
   placeholder = "Select…",
   emptyText = "No options found.",
   isMulti = false,
@@ -54,6 +62,8 @@ export function Combobox({
   disabled = false,
   className,
   maxBadges = 3,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -167,7 +177,7 @@ export function Combobox({
       )
     }
     return (
-      <span className="truncate text-sm text-foreground">
+      <span className="truncate text-sm text-foreground block min-w-0 max-w-full">
         {selectedOptions[0]?.label ?? placeholder}
       </span>
     )
@@ -177,16 +187,21 @@ export function Combobox({
     <Popover open={open} onOpenChange={handleOpenChange} modal={true}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
+          name={name}
           ref={triggerRef}
           variant="outline"
           role="combobox"
           aria-expanded={open}
           aria-haspopup="listbox"
           aria-label={placeholder}
+          aria-invalid={ariaInvalid}
+          aria-describedby={ariaDescribedBy}
+          onBlur={onBlur}
           disabled={disabled || isLoading}
           className={cn(
             // Base
-            "w-full justify-between h-auto min-h-10 px-3 py-2 gap-2",
+            "w-full max-w-full min-w-0 justify-between h-auto min-h-10 px-3 py-2 gap-2 overflow-hidden",
             // Typography
             "font-normal text-sm",
             // Transition

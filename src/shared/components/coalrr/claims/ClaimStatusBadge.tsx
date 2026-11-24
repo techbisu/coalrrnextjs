@@ -8,10 +8,15 @@ export function ClaimStatusBadge({
   claim,
   isForm2Generated,
   isForm3Generated,
+  paymentStatus,
 }: {
   claim: Claim;
   isForm2Generated?: boolean;
   isForm3Generated?: boolean;
+  paymentStatus?: {
+    disbursement_status?: string | null;
+    total_award?: number | null;
+  } | null;
 }) {
   const t = useAppTranslation("form_i_claim");
   const hasForm3 = isForm3Generated || (claim as any).is_form3_generated || (claim as any).form3_generated;
@@ -47,6 +52,52 @@ export function ClaimStatusBadge({
   }
 
   if (isApproved) {
+    const disbStatus = paymentStatus?.disbursement_status?.toUpperCase();
+    if (disbStatus === "PAID") {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-purple-100 dark:bg-purple-950/60 text-purple-950 dark:text-purple-200 border-purple-300 dark:border-purple-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        >
+          <CheckCircle2 className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+          {t("registry.status_paid", "COMPENSATION PAID")}
+        </Badge>
+      );
+    }
+    if (disbStatus === "SETTLED") {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-300 border-purple-300 dark:border-purple-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        >
+          <CheckCircle2 className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+          {t("registry.status_settled", "PAYMENT SETTLED")}
+        </Badge>
+      );
+    }
+    if (disbStatus === "RELEASED") {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        >
+          <CheckCircle2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+          {t("registry.status_released", "PAYMENT RELEASED")}
+        </Badge>
+      );
+    }
+    if (disbStatus === "APPROVED") {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-300 border-blue-300 dark:border-blue-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        >
+          <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+          {t("registry.status_payment_approved", "PAYMENT APPROVED")}
+        </Badge>
+      );
+    }
+
     return (
       <Badge
         variant="outline"

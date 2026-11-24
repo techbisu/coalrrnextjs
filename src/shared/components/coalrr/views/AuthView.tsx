@@ -85,7 +85,12 @@ export function AuthView() {
       if (!r.ok) throw new Error(data.error || 'Failed to send OTP')
       setCitSessionId(data.sessionId)
       setCitOtpSent(true)
-      toast.success(data.message || 'OTP sent to your mobile number', data.devOtp ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
+      toast.success(
+        data.message || 'OTP sent to your mobile number',
+        process.env.NODE_ENV !== 'production' && data.devOtp
+          ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 10000 }
+          : undefined
+      )
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to send OTP')
     } finally {
@@ -236,7 +241,12 @@ export function AuthView() {
           setExpiresIn(600)
           setResendCooldown(30)
           setAuthStep('otp')
-          toast.success(data.message, data.devOtp ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
+          toast.success(
+            data.message,
+            process.env.NODE_ENV !== 'production' && data.devOtp
+              ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 10000 }
+              : undefined
+          )
         } else {
           await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
           toast.success(data.message); setView('dashboard')
@@ -261,7 +271,12 @@ export function AuthView() {
         setExpiresIn(600)
         setResendCooldown(30)
         setAuthStep('otp')
-        toast.success(data.message || 'OTP sent', data.devOtp ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
+        toast.success(
+          data.message || 'OTP sent',
+          process.env.NODE_ENV !== 'production' && data.devOtp
+            ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 10000 }
+            : undefined
+        )
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Authentication failed')
@@ -309,7 +324,12 @@ export function AuthView() {
       const r = await fetch('/api/auth/resend-otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId }) })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error)
-      toast.success(data.message, data.devOtp ? { description: `[TEST/DEV] Resent OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
+      toast.success(
+        data.message,
+        process.env.NODE_ENV !== 'production' && data.devOtp
+          ? { description: `[TEST/DEV] Resent OTP is: ${data.devOtp}`, duration: 10000 }
+          : undefined
+      )
       setResendCooldown(30)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to resend OTP')

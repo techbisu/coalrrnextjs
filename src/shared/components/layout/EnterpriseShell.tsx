@@ -17,6 +17,7 @@ import { useTheme } from 'next-themes'
 import { Moon, Sun } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
+import { useIsMobile } from '@/shared/hooks/use-mobile'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -115,6 +116,7 @@ function setSidebarHidden(hidden: boolean) {
 
 export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
   const { user, isLoading } = useAuth()
+  const isMobile = useIsMobile(1024)
   const [sidebarOpen, setSidebarOpen] = React.useState(false)
   const sidebarHidden = React.useSyncExternalStore(
     subscribeSidebarPref,
@@ -131,11 +133,47 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
   if (prevPathname !== pathname) {
     setPrevPathname(pathname)
     setMenubarFocus(null)
+    setSidebarOpen(false)
   }
   const menubarNavRef = React.useRef<HTMLElement | null>(null)
   const t = useAppTranslation('common')
   const tRoles = useAppTranslation()
   const { resolvedTheme, setTheme } = useTheme()
+
+  // Close mobile drawer on route change
+  React.useEffect(() => {
+    setSidebarOpen(false)
+  }, [pathname])
+
+  // Close mobile drawer on Escape key press
+  React.useEffect(() => {
+    if (!sidebarOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSidebarOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [sidebarOpen])
+
+  // Reset drawer state when viewport expands to desktop
+  React.useEffect(() => {
+    if (!isMobile) {
+      setSidebarOpen(false)
+    }
+  }, [isMobile])
+
+  // Prevent background scroll when mobile drawer is open
+  React.useEffect(() => {
+    if (sidebarOpen && isMobile) {
+      const originalOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+      return () => {
+        document.body.style.overflow = originalOverflow
+      }
+    }
+  }, [sidebarOpen, isMobile])
 
   React.useEffect(() => {
     if (!isLoading && !user && pathname !== '/') {
@@ -153,7 +191,9 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
     const triggers = Array.from(nav.querySelectorAll<HTMLButtonElement>('[data-menubar-trigger]'))
     const active = triggers.find((el) => el.getAttribute('data-section-active') === 'true')
     if (!active) return
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduceMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
     active.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' })
   }, [pathname, sidebarHidden])
 
@@ -314,9 +354,16 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
     entry.type === 'menu' ? entry.items.some((item) => getActiveState(item.key)) : getActiveState(entry.item.key)
 
   const toggleSidebar = () => {
+    if (isMobile && !sidebarHidden) {
+      setSidebarOpen((v) => !v)
+      return
+    }
     if (sidebarHidden) {
-      // Reveal: clear the preference; the drawer state stays closed.
+      // Reveal: clear the preference; the drawer state stays closed on desktop, opens on mobile.
       setSidebarHidden(false)
+      if (isMobile) {
+        setSidebarOpen(true)
+      }
     } else {
       setSidebarOpen(false)
       setSidebarHidden(true)
@@ -339,10 +386,15 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
           onClick={toggleSidebar}
           aria-label={t('shell.toggle_sidebar', 'Toggle sidebar')}
           title={t('shell.toggle_sidebar', 'Toggle sidebar')}
+          aria-expanded={isMobile ? sidebarOpen : !sidebarHidden}
         >
           {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
-        <Link href="/" className="flex items-center gap-2.5 rounded-md focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2">
+        <Link
+          href="/"
+          onClick={() => setSidebarOpen(false)}
+          className="flex items-center gap-2.5 rounded-md focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2"
+        >
           <div className="flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden shrink-0">
             <Image src="/logo.svg" alt="COALRR Logo" width={32} height={32} priority unoptimized className="h-full w-full object-contain" />
           </div>
@@ -555,7 +607,10 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
 
       <div className="flex flex-1 min-h-0">
         {!sidebarHidden && (
-          <aside className={cn('fixed inset-y-14 left-0 z-20 w-64 transform border-r border-border/60 bg-card transition-transform lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] flex flex-col', sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0')}>
+          <aside
+            aria-label={t('shell.navigation', 'Main navigation')}
+            className={cn('fixed inset-y-14 left-0 z-20 w-64 transform border-r border-border/60 bg-card transition-transform lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] flex flex-col', sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0')}
+          >
             <SidebarHeader className="border-b border-border/40 shrink-0 px-4 py-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -631,7 +686,13 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
             </SidebarFooter>
           </aside>
         )}
-        {sidebarOpen && !sidebarHidden && <div className="fixed inset-0 z-10 bg-black/30 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+        {sidebarOpen && !sidebarHidden && (
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-10 bg-black/30 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-x-hidden p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:p-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:p-8">
           <div className={cn('mx-auto', sidebarHidden ? 'max-w-none' : 'max-w-7xl')}>
             {children}

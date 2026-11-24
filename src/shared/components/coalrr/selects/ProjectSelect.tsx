@@ -8,8 +8,11 @@ export interface ProjectSelectProps {
   areaCd?: string
   mineCd?: string
   lockedOnly?: boolean
-  value?: string | string[]
+  value?: string | string[] | null
   onChange?: (value: string | string[], option?: ComboboxOption | ComboboxOption[]) => void
+  onBlur?: () => void
+  name?: string
+  id?: string
   ignoreScope?: boolean
   showAllOption?: boolean
   isMulti?: boolean
@@ -17,6 +20,8 @@ export interface ProjectSelectProps {
   disabled?: boolean
   className?: string
   excludeValues?: string[]
+  'aria-invalid'?: boolean | 'true' | 'false'
+  'aria-describedby'?: string
 }
 
 async function fetchProjects() {
@@ -28,58 +33,82 @@ async function fetchProjects() {
   return []
 }
 
-export function ProjectSelect({
-  areaCd,
-  mineCd,
-  lockedOnly = false,
-  value,
-  onChange,
-  ignoreScope = false,
-  showAllOption = false,
-  isMulti = false,
-  placeholder = 'Select Mining Project...',
-  disabled = false,
-  className,
-  excludeValues = [],
-}: ProjectSelectProps) {
+export const ProjectSelect = React.forwardRef<HTMLButtonElement, ProjectSelectProps>(
+  function ProjectSelect(
+    {
+      areaCd,
+      mineCd,
+      lockedOnly = false,
+      value,
+      onChange,
+      onBlur,
+      name,
+      id,
+      ignoreScope = false,
+      showAllOption = false,
+      isMulti = false,
+      placeholder = 'Select Mining Project...',
+      disabled = false,
+      className,
+      excludeValues = [],
+      'aria-invalid': ariaInvalid,
+      'aria-describedby': ariaDescribedBy,
+    }: ProjectSelectProps,
+    _ref
+  ) {
+    const { data: projects, isLoading, error } = useQuery({
+      queryKey: ['projects'],
+      queryFn: fetchProjects,
+    })
 
-  const { data: projects, isLoading, error } = useQuery({
-    queryKey: ['projects'],
-    queryFn: fetchProjects,
-  })
+    const options = React.useMemo(() => {
+      let raw = (projects || [])
+        .filter((p: any) => {
+          if (lockedOnly && !p.isLocked) return false
+          if (areaCd && p.area_cd !== areaCd) return false
+          if (mineCd && p.mine_cd !== mineCd && !(p.mine_cds || []).includes(mineCd)) return false
+          if (excludeValues.includes(String(p.id ?? p.proj_cd ?? p.projCd ?? ''))) return false
+          return true
+        })
+        .map((p: any) => {
+          const val = String(p.id ?? p.proj_cd ?? p.projCd ?? '')
+          const label = [p.name ?? p.projNm, p.ecl_proj_cd ?? p.proj_cd ?? p.projCd].filter(Boolean).join(' | ')
+          return {
+            value: val,
+            label: label || val,
+            data: p,
+          }
+        })
 
-  const options = React.useMemo(() => {
-    let raw = (projects || [])
-      .filter((p: any) => {
-        if (lockedOnly && !p.isLocked) return false
-        if (areaCd && p.area_cd !== areaCd) return false
-        if (mineCd && p.mine_cd !== mineCd && !(p.mine_cds || []).includes(mineCd)) return false
-        if (excludeValues.includes(String(p.id))) return false
-        return true
-      })
-      .map((p: any) => ({
-        value: String(p.id),
-        label: [p.name, p.ecl_proj_cd].filter(Boolean).join(' | '),
-        data: p
-      }))
+      if (showAllOption && !isMulti) {
+        return [{ value: 'ALL', label: 'All Mining Projects' }, ...raw]
+      }
 
-    if (showAllOption && !isMulti) {
-      return [{ value: 'ALL', label: 'All Mining Projects' }, ...raw]
-    }
+      return raw
+    }, [projects, excludeValues, showAllOption, isMulti, lockedOnly, areaCd, mineCd])
 
-    return raw
-  }, [projects, excludeValues, showAllOption, isMulti, lockedOnly, areaCd, mineCd])
+    const normalizedValue = React.useMemo(() => {
+      if (value === null || value === undefined) return undefined
+      if (Array.isArray(value)) return value.map(String)
+      return String(value)
+    }, [value])
 
-  return (
-    <Combobox
-      options={options}
-      value={value}
-      onChange={onChange}
-      placeholder={placeholder}
-      isLoading={isLoading}
-      disabled={disabled || !!error}
-      className={className}
-      isMulti={isMulti}
-    />
-  )
-}
+    return (
+      <Combobox
+        id={id}
+        name={name}
+        options={options}
+        value={normalizedValue}
+        onChange={onChange}
+        onBlur={onBlur}
+        placeholder={placeholder}
+        isLoading={isLoading}
+        disabled={disabled || !!error}
+        className={className}
+        isMulti={isMulti}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
+      />
+    )
+  }
+)

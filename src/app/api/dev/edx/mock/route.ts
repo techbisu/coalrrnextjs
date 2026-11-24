@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { ok, badRequest, forbidden, serverError } from '@/app/api/_lib'
+import { ok, badRequest, forbidden, notFound, serverError } from '@/app/api/_lib'
 import { mockEdxOutcomeUseCase } from '@/infrastructure/di/Container'
+import { env } from '@/core/config/env'
+import { getCurrentUser } from '@/lib/auth'
+import { isPrivileged, hasRole, hasPermission } from '@/core/authorization/utils/auth-user-guards'
 
 const MockEdxSchema = z.object({
   entityType: z.string().min(1, 'entityType is required'),
@@ -24,13 +27,23 @@ const MockEdxSchema = z.object({
  * (Ministry of Coal gazettes, CMD sanctions, Director consents, State LA applications, etc.)
  * into edx.exchange without manual SQL inserts.
  */
-import { env } from '@/core/config/env'
-
 export async function POST(req: NextRequest) {
   try {
-    // Safety guard: prevent unauthorized execution in production unless explicit flag enabled
+    // Safety guard: prevent exposure in production environment (fail closed / 404)
     if (env.NODE_ENV === 'production' && !env.ENABLE_DEV_ENDPOINTS) {
-      return forbidden('Dev mock endpoints are disabled in production environment')
+      return notFound('Endpoint not found')
+    }
+
+    // In non-test environments, require authenticated administrative / privileged session
+    if (env.NODE_ENV !== 'test') {
+      const user = await getCurrentUser()
+      if (!user) {
+        return forbidden('Forbidden: authentication required for developer endpoints')
+      }
+      const canAccessDev = isPrivileged(user) || hasRole(user, 'admin') || hasRole(user, 'superadmin') || hasPermission(user, 'system.manage')
+      if (!canAccessDev) {
+        return forbidden('Forbidden: administrative privileges required')
+      }
     }
 
     const body = await req.json()

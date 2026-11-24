@@ -18,146 +18,153 @@ export async function GET(req: NextRequest) {
       return new NextResponse('Missing required query parameter: pool_id', { status: 400 })
     }
 
-    const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
-    let isAllowed = auth.success
-    let actorUser: { id: string; name?: string; roles?: string[]; permissions?: string[] } | null = auth.success
-      ? (auth.user as any)
-      : null
+    const citizen = await getCurrentCitizen().catch(() => null)
+    let isAllowed = false
+    let actorUser: { id: string; name?: string; roles?: string[]; permissions?: string[] } | null = null
 
-    if (!isAllowed) {
-      const citizen = await getCurrentCitizen().catch(() => null)
-      if (citizen) {
-        const pool = await db.employment_nominee_pool.findUnique({
-          where: { pool_id: poolId },
-          include: {
-            nominee_pool_contribution: {
-              include: { share_register: true },
-            },
+    if (citizen) {
+      const pool = await db.employment_nominee_pool.findUnique({
+        where: { pool_id: poolId },
+        include: {
+          nominee_pool_contribution: {
+            include: { share_register: true },
           },
-        })
+        },
+      })
 
-        if (pool) {
-          const allowedPanHashes = new Set<string>()
-          if (citizen.pan_hash) allowedPanHashes.add(citizen.pan_hash.toLowerCase().trim())
-          if (citizen.pan_number) {
-            const canonical = IdentityCryptoService.hashPAN(citizen.pan_number)?.toLowerCase()
-            if (canonical) allowedPanHashes.add(canonical)
-            allowedPanHashes.add(citizen.pan_number.toLowerCase().trim())
+      if (pool) {
+        const allowedPanHashes = new Set<string>()
+        if (citizen.pan_hash) allowedPanHashes.add(citizen.pan_hash.toLowerCase().trim())
+        if (citizen.pan_number) {
+          const canonical = IdentityCryptoService.hashPAN(citizen.pan_number)?.toLowerCase()
+          if (canonical) allowedPanHashes.add(canonical)
+          allowedPanHashes.add(citizen.pan_number.toLowerCase().trim())
+        }
+
+        let citizenOwnerId = (citizen.owner_id || '').toLowerCase().trim()
+        if (!citizenOwnerId && allowedPanHashes.size > 0) {
+          try {
+            const owner = await db.land_owner.findFirst({
+              where: { pan_hash: { in: Array.from(allowedPanHashes) } },
+              select: { owner_id: true },
+            })
+            if (owner?.owner_id) {
+              citizenOwnerId = owner.owner_id.toLowerCase().trim()
+            }
+          } catch {}
+        }
+
+        const candidateHashMatch = Boolean(
+          pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
+        )
+        const candidateFallbackMatch = Boolean(
+          pool.nominee_pan_last4 &&
+          citizen.pan_last4 &&
+          pool.nominee_pan_last4.toLowerCase() === citizen.pan_last4.toLowerCase() &&
+          pool.nominee_name &&
+          citizen.full_name &&
+          pool.nominee_name.toLowerCase().trim() === citizen.full_name.toLowerCase().trim()
+        )
+        const isCandidate = candidateHashMatch || candidateFallbackMatch
+
+        if (isCandidate) {
+          isAllowed = true
+        } else if (citizenOwnerId && pool.owner_id && citizenOwnerId === pool.owner_id.toLowerCase()) {
+          isAllowed = true
+        } else {
+          const contribClaimIds = (pool.nominee_pool_contribution ?? [])
+            .map((c) => c.form_i_claim_id ?? c.share_register?.claim_id)
+            .filter(Boolean) as string[]
+
+          if (contribClaimIds.length > 0) {
+            const matchedClaims = await db.form_i_claim.findMany({
+              where: { id: { in: contribClaimIds } },
+              select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
+            })
+            const citizenId = (citizen.id || '').toLowerCase()
+
+            isAllowed = matchedClaims.some((c) => {
+              const cHash = (c.citizen_id_hash || '').toLowerCase()
+              return (
+                (cHash && allowedPanHashes.has(cHash)) ||
+                (c.citizen_id && c.citizen_id.toLowerCase() === citizenId) ||
+                (citizenOwnerId && c.owner_id && c.owner_id.toLowerCase() === citizenOwnerId)
+              )
+            })
           }
 
-          let citizenOwnerId = (citizen.owner_id || '').toLowerCase().trim()
-          if (!citizenOwnerId && allowedPanHashes.size > 0) {
-            try {
-              const owner = await db.land_owner.findFirst({
-                where: { pan_hash: { in: Array.from(allowedPanHashes) } },
-                select: { owner_id: true },
-              })
-              if (owner?.owner_id) {
-                citizenOwnerId = owner.owner_id.toLowerCase().trim()
-              }
-            } catch {}
+          // Also check contribution entries directly (entry_by, share_register owner)
+          if (!isAllowed) {
+            const citizenId = (citizen.id || '').toLowerCase()
+            const poolContribs = pool.nominee_pool_contribution ?? []
+            isAllowed = poolContribs.some((c) => {
+              if (citizenId && c.entry_by && c.entry_by.toLowerCase() === citizenId) return true
+              if (citizenOwnerId && c.share_register?.owner_id && c.share_register.owner_id.toLowerCase() === citizenOwnerId) return true
+              if (c.share_register?.pan_hash && allowedPanHashes.has(c.share_register.pan_hash.toLowerCase().trim())) return true
+              return false
+            })
           }
+        }
 
-          const candidateHashMatch = Boolean(
-            pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
-          )
-          const candidateFallbackMatch = Boolean(
-            pool.nominee_pan_last4 &&
-            citizen.pan_last4 &&
-            pool.nominee_pan_last4.toLowerCase() === citizen.pan_last4.toLowerCase() &&
-            pool.nominee_name &&
-            citizen.full_name &&
-            pool.nominee_name.toLowerCase().trim() === citizen.full_name.toLowerCase().trim()
-          )
-          const isCandidate = candidateHashMatch || candidateFallbackMatch
-
-          if (isCandidate) {
-            isAllowed = true
-          } else if (citizenOwnerId && pool.owner_id && citizenOwnerId === pool.owner_id.toLowerCase()) {
-            isAllowed = true
-          } else {
-            const contribClaimIds = (pool.nominee_pool_contribution ?? [])
-              .map((c) => c.form_i_claim_id ?? c.share_register?.claim_id)
-              .filter(Boolean) as string[]
-
-            if (contribClaimIds.length > 0) {
-              const matchedClaims = await db.form_i_claim.findMany({
-                where: { id: { in: contribClaimIds } },
+        // If targeting a specific contribution and requester is not candidate, ensure ownership of that contribution
+        if (isAllowed && contributionId && !isCandidate) {
+          const targetContrib = (pool.nominee_pool_contribution ?? []).find((c) => c.id === contributionId)
+          if (targetContrib) {
+            let ownsThisContrib = false
+            const claimId = targetContrib.form_i_claim_id ?? targetContrib.share_register?.claim_id
+            if (claimId) {
+              const cl = await db.form_i_claim.findUnique({
+                where: { id: claimId },
                 select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
               })
-              const citizenId = (citizen.id || '').toLowerCase()
-
-              isAllowed = matchedClaims.some((c) => {
-                const cHash = (c.citizen_id_hash || '').toLowerCase()
-                return (
-                  (cHash && allowedPanHashes.has(cHash)) ||
-                  (c.citizen_id && c.citizen_id.toLowerCase() === citizenId) ||
-                  (citizenOwnerId && c.owner_id && c.owner_id.toLowerCase() === citizenOwnerId)
+              if (cl) {
+                const clHash = (cl.citizen_id_hash || '').toLowerCase()
+                ownsThisContrib = Boolean(
+                  (clHash && allowedPanHashes.has(clHash)) ||
+                  (cl.citizen_id && cl.citizen_id.toLowerCase() === (citizen.id || '').toLowerCase()) ||
+                  (citizenOwnerId && cl.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId)
                 )
-              })
+              }
             }
-
-            // Also check contribution entries directly (entry_by, share_register owner)
-            if (!isAllowed) {
+            if (!ownsThisContrib) {
               const citizenId = (citizen.id || '').toLowerCase()
-              const poolContribs = pool.nominee_pool_contribution ?? []
-              isAllowed = poolContribs.some((c) => {
-                if (citizenId && c.entry_by && c.entry_by.toLowerCase() === citizenId) return true
-                if (citizenOwnerId && c.share_register?.owner_id && c.share_register.owner_id.toLowerCase() === citizenOwnerId) return true
-                if (c.share_register?.pan_hash && allowedPanHashes.has(c.share_register.pan_hash.toLowerCase().trim())) return true
-                return false
-              })
-            }
-          }
-
-          // If targeting a specific contribution and requester is not candidate, ensure ownership of that contribution
-          if (isAllowed && contributionId && !isCandidate) {
-            const targetContrib = (pool.nominee_pool_contribution ?? []).find((c) => c.id === contributionId)
-            if (targetContrib) {
-              let ownsThisContrib = false
-              const claimId = targetContrib.form_i_claim_id ?? targetContrib.share_register?.claim_id
-              if (claimId) {
-                const cl = await db.form_i_claim.findUnique({
-                  where: { id: claimId },
-                  select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
-                })
-                if (cl) {
-                  const clHash = (cl.citizen_id_hash || '').toLowerCase()
-                  ownsThisContrib = Boolean(
-                    (clHash && allowedPanHashes.has(clHash)) ||
-                    (cl.citizen_id && cl.citizen_id.toLowerCase() === (citizen.id || '').toLowerCase()) ||
-                    (citizenOwnerId && cl.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId)
-                  )
-                }
-              }
-              if (!ownsThisContrib) {
-                const citizenId = (citizen.id || '').toLowerCase()
-                if (targetContrib.entry_by && citizenId && targetContrib.entry_by.toLowerCase() === citizenId) {
-                  ownsThisContrib = true
-                } else if (targetContrib.share_register?.owner_id && citizenOwnerId && targetContrib.share_register.owner_id.toLowerCase() === citizenOwnerId) {
-                  ownsThisContrib = true
-                } else if (targetContrib.share_register?.pan_hash && allowedPanHashes.has(targetContrib.share_register.pan_hash.toLowerCase().trim())) {
-                  ownsThisContrib = true
-                } else if ((pool.nominee_pool_contribution ?? []).length <= 1 && citizenOwnerId && pool.owner_id && pool.owner_id.toLowerCase() === citizenOwnerId) {
-                  ownsThisContrib = true
-                }
-              }
-              if (!ownsThisContrib) {
-                return new NextResponse('Unauthorized to download this landowner contribution Form-A deed', { status: 403 })
+              if (targetContrib.entry_by && citizenId && targetContrib.entry_by.toLowerCase() === citizenId) {
+                ownsThisContrib = true
+              } else if (targetContrib.share_register?.owner_id && citizenOwnerId && targetContrib.share_register.owner_id.toLowerCase() === citizenOwnerId) {
+                ownsThisContrib = true
+              } else if (targetContrib.share_register?.pan_hash && allowedPanHashes.has(targetContrib.share_register.pan_hash.toLowerCase().trim())) {
+                ownsThisContrib = true
+              } else if ((pool.nominee_pool_contribution ?? []).length <= 1 && citizenOwnerId && pool.owner_id && pool.owner_id.toLowerCase() === citizenOwnerId) {
+                ownsThisContrib = true
               }
             }
-          }
-
-          if (isAllowed) {
-            actorUser = {
-              id: citizen.id,
-              name: citizen.full_name || 'Citizen',
-              roles: ['citizen'],
-              permissions: ['claim.view', 'document.view', 'document.download_docx'],
+            if (!ownsThisContrib) {
+              return new NextResponse('Unauthorized to download this landowner contribution Form-A deed', { status: 403 })
             }
           }
         }
+
+        if (isAllowed) {
+          actorUser = {
+            id: citizen.id,
+            name: citizen.full_name || 'Citizen',
+            roles: ['citizen'],
+            permissions: ['claim.view', 'document.view', 'document.download_docx'],
+          }
+        } else {
+          return new NextResponse('Forbidden: you do not own this nomination Form-A', { status: 403 })
+        }
+      } else {
+        return new NextResponse('Nomination pool not found', { status: 404 })
       }
+    } else {
+      // Employee / Staff authentication & authorization check
+      const auth = await authorizeApi(['claim.view', 'employment.view', 'disbursement.view', 'dashboard.view', 'project.view', '*'])
+      if (!auth.success) {
+        return auth.response
+      }
+      isAllowed = true
+      actorUser = auth.user as any
     }
 
     if (!isAllowed) {

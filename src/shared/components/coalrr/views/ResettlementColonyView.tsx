@@ -34,6 +34,8 @@ import {
 } from '@/shared/components/ui/dialog'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { CreateColonyDialog } from '@/shared/components/coalrr/colonies/CreateColonyDialog'
+import { usePermission } from '@/core/authorization/hooks'
 
 interface ColonySummary {
   colony_id: string
@@ -84,6 +86,8 @@ interface EligiblePaf {
 
 export function ResettlementColonyView() {
   const queryClient = useQueryClient()
+  const { hasAnyPermission } = usePermission()
+  const canCreateColony = hasAnyPermission(['rnr.create', 'colony.create', 'admin'])
 
   // Selected colony code
   const [selectedColonyCode, setSelectedColonyCode] = React.useState<string>('')
@@ -96,16 +100,6 @@ export function ResettlementColonyView() {
   const [selectedPlotForPairing, setSelectedPlotForPairing] = React.useState<ColonyPlotItem | null>(null)
   const [selectedPafId, setSelectedPafId] = React.useState<string>('')
   const [pafSearchQuery, setPafSearchQuery] = React.useState<string>('')
-
-  // New Colony Form State
-  const [colonyForm, setColonyForm] = React.useState({
-    colony_code: '',
-    colony_name: '',
-    proj_cd: '',
-    mouza_lgd: '',
-    total_plots: 50,
-    is_urban: false,
-  })
 
   // 1. Fetch Colonies
   const { data: colonies = [], isLoading: coloniesLoading, refetch: refetchColonies } = useQuery<ColonySummary[]>({
@@ -170,48 +164,6 @@ export function ResettlementColonyView() {
 
     return { totalColonies, totalPlots, allotted, vacant, reserved }
   }, [colonies])
-
-  // Mutation: Create Colony
-  const createColonyMutation = useMutation({
-    mutationFn: async (payload: typeof colonyForm) => {
-      const res = await fetch('/api/rnr-payrolls/colonies', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...payload,
-          total_plots: Number(payload.total_plots),
-          mouza_lgd: payload.mouza_lgd ? String(payload.mouza_lgd) : null,
-          proj_cd: payload.proj_cd ? payload.proj_cd.trim() : null,
-        }),
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err.error || 'Failed to create colony')
-      }
-      return await res.json()
-    },
-    onSuccess: (data) => {
-      toast.success('Resettlement Colony Created', {
-        description: `Colony ${colonyForm.colony_code} established with ${colonyForm.total_plots} plots`,
-      })
-      setNewColonyOpen(false)
-      setColonyForm({
-        colony_code: '',
-        colony_name: '',
-        proj_cd: '',
-        mouza_lgd: '',
-        total_plots: 50,
-        is_urban: false,
-      })
-      refetchColonies()
-      if (data?.data?.colony_code) {
-        setSelectedColonyCode(data.data.colony_code)
-      }
-    },
-    onError: (err: Error) => {
-      toast.error('Colony Creation Failed', { description: err.message })
-    },
-  })
 
   // Mutation: Allot Colony Plot to Displaced PAF
   const allotMutation = useMutation({
@@ -316,13 +268,15 @@ export function ResettlementColonyView() {
           </div>
         </div>
 
-        <Button
-          onClick={() => setNewColonyOpen(true)}
-          className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
-        >
-          <Plus className="h-4 w-4" />
-          New Resettlement Colony
-        </Button>
+        {canCreateColony && (
+          <Button
+            onClick={() => setNewColonyOpen(true)}
+            className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+          >
+            <Plus className="h-4 w-4" />
+            New Resettlement Colony
+          </Button>
+        )}
       </div>
 
       {/* Metrics Cards */}
@@ -640,127 +594,18 @@ export function ResettlementColonyView() {
         )}
       </div>
 
-      {/* Dialog 1: Create Resettlement Colony */}
-      <Dialog open={newColonyOpen} onOpenChange={setNewColonyOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-emerald-600" />
-              Register Resettlement Colony
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Establish a new statutory township master site and batch-generate demarcated vacant parcels.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3.5 py-2 text-xs">
-            <div>
-              <label className="font-medium text-foreground block mb-1">
-                Colony Code (Unique Alphanumeric) *
-              </label>
-              <Input
-                placeholder="e.g. COL-SAL-01"
-                value={colonyForm.colony_code}
-                onChange={(e) => setColonyForm({ ...colonyForm, colony_code: e.target.value.toUpperCase() })}
-                className="font-mono uppercase text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="font-medium text-foreground block mb-1">
-                Colony Township Name *
-              </label>
-              <Input
-                placeholder="e.g. Dalmiya Model Resettlement Township"
-                value={colonyForm.colony_name}
-                onChange={(e) => setColonyForm({ ...colonyForm, colony_name: e.target.value })}
-                className="text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="font-medium text-foreground block mb-1">
-                  Parent Project Code
-                </label>
-                <Input
-                  placeholder="e.g. PRJ001"
-                  value={colonyForm.proj_cd}
-                  onChange={(e) => setColonyForm({ ...colonyForm, proj_cd: e.target.value })}
-                  className="font-mono text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="font-medium text-foreground block mb-1">
-                  Mouza LGD Code
-                </label>
-                <Input
-                  placeholder="e.g. 340012"
-                  value={colonyForm.mouza_lgd}
-                  onChange={(e) => setColonyForm({ ...colonyForm, mouza_lgd: e.target.value })}
-                  className="font-mono text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="font-medium text-foreground block mb-1">
-                  Initial Plots Count *
-                </label>
-                <Input
-                  type="number"
-                  min="1"
-                  max="1000"
-                  value={colonyForm.total_plots}
-                  onChange={(e) => setColonyForm({ ...colonyForm, total_plots: parseInt(e.target.value) || 0 })}
-                  className="text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="font-medium text-foreground block mb-1">
-                  Zone Classification *
-                </label>
-                <select
-                  value={colonyForm.is_urban ? 'urban' : 'rural'}
-                  onChange={(e) => setColonyForm({ ...colonyForm, is_urban: e.target.value === 'urban' })}
-                  className="w-full h-9 rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-xs focus:outline-hidden focus:ring-1 focus:ring-ring"
-                >
-                  <option value="rural">Rural (150 sqm plot standard)</option>
-                  <option value="urban">Urban (100 sqm plot standard)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/50 dark:border-emerald-900/50 p-2.5 text-[11px] text-emerald-900 dark:text-emerald-200 space-y-1">
-              <span className="font-semibold flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                Automatic Cadastral Batch Generation
-              </span>
-              <p className="text-emerald-800/90 dark:text-emerald-300">
-                The platform will automatically generate plots <code>P-001</code> through <code>P-{String(colonyForm.total_plots || 50).padStart(3, '0')}</code> in <code>VACANT</code> status ready for displaced PAF pairing.
-              </p>
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" size="sm" onClick={() => setNewColonyOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              disabled={createColonyMutation.isPending || !colonyForm.colony_code || !colonyForm.colony_name}
-              onClick={() => createColonyMutation.mutate(colonyForm)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
-            >
-              {createColonyMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Create Colony & Generate Plots
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Create Resettlement Colony Dialog */}
+      <CreateColonyDialog
+        open={newColonyOpen}
+        onOpenChange={setNewColonyOpen}
+        onSuccess={(created) => {
+          refetchColonies()
+          const code = created?.colony_code || created?.data?.colony_code
+          if (code) {
+            setSelectedColonyCode(code)
+          }
+        }}
+      />
 
       {/* Dialog 2: Displaced PAF Pairing Modal (BR-46) */}
       <Dialog open={pairingModalOpen} onOpenChange={setPairingModalOpen}>

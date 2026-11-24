@@ -58,6 +58,8 @@ import {
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatFixedNumber, calculateAge } from '@/lib/utils/formatters'
+import { Skeleton } from '@/shared/components/ui/skeleton'
+import { employmentConfig } from '@/core/config/employment.config'
 import { NomineeSubmissionSuccessDialog } from '@/shared/components/coalrr/employment/NomineeSubmissionSuccessDialog'
 
 export interface ContributingPlotItem {
@@ -441,7 +443,22 @@ export function NomineeApplicationWizardView({
   const contributingPlots = prefillMeta?.contributing_plots || []
   const totalPooledAcres = contributingPlots.length > 0
     ? contributingPlots.reduce((sum, p) => sum + Number(p.share_acres || 0), 0)
-    : Number(prefillMeta?.pooled_acreage || 0)
+    : (prefillMeta?.pooled_acreage ? Number(prefillMeta.pooled_acreage) : 0)
+
+  const rawPooledAcreage = prefillMeta?.pooled_acreage != null && prefillMeta.pooled_acreage !== ''
+    ? Number(prefillMeta.pooled_acreage)
+    : null
+  const effectivePooledAcres = contributingPlots.length > 0
+    ? totalPooledAcres
+    : rawPooledAcreage
+  const isAcreageLoaded = !isLoadingPrefill && effectivePooledAcres !== null && !isNaN(effectivePooledAcres)
+  const isThresholdMet = isAcreageLoaded && effectivePooledAcres >= employmentConfig.minPoolAcreage
+  const displayPooledAcreage = isAcreageLoaded
+    ? formatFixedNumber(effectivePooledAcres, 4)
+    : '—'
+  const shortfallAcreage = isAcreageLoaded
+    ? formatFixedNumber(Math.max(0, employmentConfig.minPoolAcreage - effectivePooledAcres), 4)
+    : formatFixedNumber(employmentConfig.minPoolAcreage, 4)
 
   return (
     <div className="space-y-6">
@@ -468,11 +485,21 @@ export function NomineeApplicationWizardView({
                 {prefillMeta.project_name}
               </Badge>
             )}
-            {prefillMeta?.pooled_acreage && (
-              <Badge variant="outline" className="text-xs font-semibold border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300 py-1 px-2.5">
-                Pooled: {prefillMeta.pooled_acreage} Acres
+            {isLoadingPrefill ? (
+              <Skeleton className="h-7 w-28 rounded-md" />
+            ) : isAcreageLoaded ? (
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-xs font-semibold py-1 px-2.5",
+                  isThresholdMet
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                    : "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                )}
+              >
+                Pooled: {displayPooledAcreage} Acres
               </Badge>
-            )}
+            ) : null}
             {onBack && (
               <Button
                 type="button"
@@ -920,15 +947,29 @@ export function NomineeApplicationWizardView({
                       <div className="flex items-center justify-between">
                         <div>
                           <h4 className="text-xs font-bold text-foreground">
-                            Statutory Land Pooling Schedule (≥ 2.0000 Acres)
+                            Statutory Land Pooling Schedule (≥ {employmentConfig.minPoolAcreage.toFixed(4)} Acres)
                           </h4>
                           <p className="text-[11px] text-muted-foreground">
                             Consolidated landholding surrendered under Coal India R&amp;R Policy 2012
                           </p>
                         </div>
-                        <Badge variant="outline" className="text-xs font-bold border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          Pooled: {prefillMeta?.pooled_acreage || '2.0000'} Acres
-                        </Badge>
+                        {isLoadingPrefill ? (
+                          <Skeleton className="h-6 w-28 rounded-md" />
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-xs font-bold",
+                              isThresholdMet
+                                ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                : "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                            )}
+                          >
+                            {isAcreageLoaded
+                              ? `Pooled: ${displayPooledAcreage} Acres`
+                              : 'Pooled: —'}
+                          </Badge>
+                        )}
                       </div>
 
                       <div className="rounded-lg border border-border/60 overflow-hidden text-xs">
@@ -943,16 +984,36 @@ export function NomineeApplicationWizardView({
                           </thead>
                           <tbody className="divide-y divide-border/40">
                             <tr>
-                              <td className="p-2.5 font-medium">{prefillMeta?.project_name || prefillMeta?.proj_cd || 'ECL Colliery'}</td>
+                              <td className="p-2.5 font-medium">{prefillMeta?.project_name || prefillMeta?.proj_cd || (isLoadingPrefill ? 'Loading...' : '—')}</td>
                               <td className="p-2.5 font-mono text-[11px] text-muted-foreground truncate max-w-[150px]">
-                                {prefillMeta?.pool_id || poolId}
+                                {prefillMeta?.pool_id || poolId || (isLoadingPrefill ? 'Loading...' : '—')}
                               </td>
-                              <td className="p-2.5 font-bold text-foreground">{prefillMeta?.pooled_acreage || '2.0000'}</td>
+                              <td className="p-2.5 font-bold text-foreground">
+                                {isLoadingPrefill ? (
+                                  <Skeleton className="h-4 w-12" />
+                                ) : (
+                                  displayPooledAcreage
+                                )}
+                              </td>
                               <td className="p-2.5">
-                                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px]">
-                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                  Statutory Threshold Satisfied
-                                </span>
+                                {isLoadingPrefill ? (
+                                  <span className="inline-flex items-center gap-1 text-muted-foreground text-[11px]">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    Verifying Threshold...
+                                  </span>
+                                ) : isThresholdMet ? (
+                                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px]">
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                    Statutory Threshold Satisfied
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold text-[11px]">
+                                    <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+                                    {isAcreageLoaded
+                                      ? `Pending Threshold (${shortfallAcreage} Acres shortfall)`
+                                      : 'Pending Threshold (Acreage Unavailable)'}
+                                  </span>
+                                )}
                               </td>
                             </tr>
                           </tbody>
@@ -1412,17 +1473,41 @@ export function NomineeApplicationWizardView({
                                     {formatFixedNumber(totalPooledAcres, 4)} Acres
                                   </td>
                                   <td colSpan={2} className="py-2 px-2.5 text-right">
-                                    <Badge className="text-[10px] bg-emerald-600 text-white font-medium">
-                                      Threshold Met (&gt;= 2.0000 Acres)
-                                    </Badge>
+                                    {isThresholdMet ? (
+                                      <Badge className="text-[10px] bg-emerald-600 text-white font-medium">
+                                        Threshold Met (&gt;= {employmentConfig.minPoolAcreage.toFixed(4)} Acres)
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="outline" className="text-[10px] border-amber-500 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 font-medium">
+                                        Threshold Pending (&lt; {employmentConfig.minPoolAcreage.toFixed(4)} Acres)
+                                      </Badge>
+                                    )}
                                   </td>
                                 </tr>
                               </tfoot>
                             </table>
                           </div>
                         ) : (
-                          <div className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
-                            Pooled Acreage: <span className="font-semibold text-foreground">{prefillMeta?.pooled_acreage || '2.0000'} Acres</span>
+                          <div className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+                            <span>Pooled Acreage:</span>
+                            {isLoadingPrefill ? (
+                              <Skeleton className="h-4 w-14 inline-block" />
+                            ) : (
+                              <span className="font-semibold text-foreground">
+                                {isAcreageLoaded ? `${displayPooledAcreage} Acres` : '—'}
+                              </span>
+                            )}
+                            {!isLoadingPrefill && (
+                              isThresholdMet ? (
+                                <Badge className="text-[10px] bg-emerald-600 text-white font-medium ml-1">
+                                  Threshold Satisfied
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-[10px] border-amber-500 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 font-medium ml-1">
+                                  {isAcreageLoaded ? 'Threshold Shortfall' : 'Acreage Unavailable'}
+                                </Badge>
+                              )
+                            )}
                           </div>
                         )}
                       </div>
