@@ -309,7 +309,7 @@ describe('workflow/transition route — comments required on every forward/retur
     expect(body.success).toBe(true)
   })
 
-  it('delegates to workflowSpineEngine.route with correct parameters and justification', async () => {
+  it('delegates to workflowSpineEngine.route with correct parameters, actorPermissions, and justification', async () => {
     const res = await POST(postJson({ ...BASE, comments: 'Forwarded with justification text for testing' }))
     expect(res.status).toBe(200)
     expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
@@ -317,6 +317,7 @@ describe('workflow/transition route — comments required on every forward/retur
         processId: 'proc-1',
         toState: 'UnitSubmitted',
         actorId: 1,
+        actorPermissions: ['proposal.submit'],
         justification: 'Forwarded with justification text for testing',
       })
     )

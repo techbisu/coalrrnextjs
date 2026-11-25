@@ -81,7 +81,6 @@ const globalForCoreDI = globalThis as unknown as {
   getChecklistStatusUseCase: GetChecklistStatusUseCase | undefined
   updateChecklistSubmissionUseCase: UpdateChecklistSubmissionUseCase | undefined
   manualMilestoneService: ManualMilestoneService | undefined
-  workflowStateRepository: any | undefined
   documentSignatureRequirementResolver: DocumentSignatureRequirementResolver | undefined
   outboxRepository: PrismaOutboxRepository | undefined
   sequenceService: SequenceService | undefined
@@ -93,7 +92,6 @@ const documentTemplateRepository = new PrismaDocumentTemplateRepository()
 const documentInstanceRepository = new PrismaDocumentInstanceRepository()
 const notificationStorage = new PrismaNotificationStorage()
 export const outboxRepository = globalForCoreDI.outboxRepository ?? new PrismaOutboxRepository()
-const workflowStateRepository = globalForCoreDI.workflowStateRepository ?? ({} as any)
 
 // Initialize Global Configs
 NotificationConfig.initialize(notificationStorage)
@@ -138,7 +136,7 @@ export const nominateEmploymentUseCase = globalForCoreDI.nominateEmploymentUseCa
 export const createNomineePoolUseCase = globalForCoreDI.createNomineePoolUseCase ?? new CreateNomineePoolUseCase(nomineePoolRepository)
 export const verifyNomineePoolUseCase = globalForCoreDI.verifyNomineePoolUseCase ?? new VerifyNomineePoolUseCase(nomineePoolRepository)
 
-export const getChecklistStatusUseCase = globalForCoreDI.getChecklistStatusUseCase ?? new GetChecklistStatusUseCase(checklistRepository, checklistRegistry, documentAdapter, workflowStateRepository)
+export const getChecklistStatusUseCase = globalForCoreDI.getChecklistStatusUseCase ?? new GetChecklistStatusUseCase(checklistRepository, checklistRegistry, documentAdapter)
 export const updateChecklistSubmissionUseCase = globalForCoreDI.updateChecklistSubmissionUseCase ?? new UpdateChecklistSubmissionUseCase(checklistRepository, checklistRegistry, getChecklistStatusUseCase, transactionManager)
 export const manualMilestoneService = globalForCoreDI.manualMilestoneService ?? new ManualMilestoneService()
 
@@ -150,7 +148,7 @@ export const auditQueue = {
     const action = payload.event_type || payload.action || 'UNKNOWN'
     const entityInfo = payload.entity_name ? ` on ${payload.entity_name} (${payload.entity_id || 'unknown'})` : ''
     const remarks = payload.remarks ? ` | Remarks: ${payload.remarks}` : ''
-    
+
     Audit.logCustomAction({
       activity: `[${action}]${entityInfo}${remarks}`,
       userId: payload.user_id || 'system'
@@ -198,7 +196,6 @@ export const Container = {
   storageProvider,
   documentInstanceRepository,
   documentTemplateRepository,
-  workflowStateRepository,
   documentSignatureRequirementResolver,
   outboxRepository,
   citizenRepository,
@@ -225,7 +222,6 @@ if (process.env.NODE_ENV !== 'production') {
   globalForCoreDI.getChecklistStatusUseCase = getChecklistStatusUseCase
   globalForCoreDI.updateChecklistSubmissionUseCase = updateChecklistSubmissionUseCase
   globalForCoreDI.manualMilestoneService = manualMilestoneService
-  globalForCoreDI.workflowStateRepository = workflowStateRepository
   globalForCoreDI.documentSignatureRequirementResolver = documentSignatureRequirementResolver
   globalForCoreDI.healthCheckRepository = healthCheckRepository
   globalForCoreDI.healthService = healthService

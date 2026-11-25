@@ -928,7 +928,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       show_if: {
         and: [
           { op: 'eq', field: 'acq_mode_id', value: 1 },
-          { op: 'eq', field: 'current_stage_cd', value: 'SEC_7' }
+          { op: 'eq', field: 'statutory_stage', value: 'SECTION_7' }
         ]
       },
       input_schema: {
@@ -984,7 +984,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       show_if: {
         and: [
           { op: 'eq', field: 'acq_mode_id', value: 1 },
-          { op: 'eq', field: 'current_stage_cd', value: 'SEC_7' }
+          { op: 'eq', field: 'statutory_stage', value: 'SECTION_7' }
         ]
       },
       input_schema: {
@@ -1013,7 +1013,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       show_if: {
         and: [
           { op: 'eq', field: 'acq_mode_id', value: 1 },
-          { op: 'eq', field: 'current_stage_cd', value: 'SEC_9' }
+          { op: 'eq', field: 'statutory_stage', value: 'SECTION_9' }
         ]
       },
       input_schema: {
@@ -1041,7 +1041,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       show_if: {
         and: [
           { op: 'eq', field: 'acq_mode_id', value: 1 },
-          { op: 'eq', field: 'current_stage_cd', value: 'SEC_11' }
+          { op: 'eq', field: 'statutory_stage', value: 'SECTION_11' }
         ]
       },
       input_schema: {

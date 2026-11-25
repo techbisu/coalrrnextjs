@@ -3,7 +3,7 @@ import { normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config
 import type { GetChecklistStatusUseCase } from '@/core/checklist/usecases/GetChecklistStatusUseCase'
 
 export class ChecklistFullySatisfiedGuard {
-  constructor(private getStatusUseCase?: GetChecklistStatusUseCase) {}
+  constructor(private getStatusUseCase?: GetChecklistStatusUseCase) { }
 
   async getStatusService(): Promise<GetChecklistStatusUseCase | undefined> {
     if (this.getStatusUseCase) return this.getStatusUseCase
@@ -26,9 +26,12 @@ export class ChecklistFullySatisfiedGuard {
     currentPhase: string,
     targetPhase?: string
   ): Promise<Result<boolean>> {
-    // 1. Test/dev bypass: If CHECKLIST_BYPASS_GUARDS === 'true', return Ok(true)
+    // 1. Non-production test/dev bypass only; fail-closed in production (C21)
     if (process.env.CHECKLIST_BYPASS_GUARDS === 'true') {
-      return Ok(true)
+      if (process.env.NODE_ENV !== 'production') {
+        return Ok(true)
+      }
+      console.error('[SECURITY] CHECKLIST_BYPASS_GUARDS is ignored in production — failing closed.')
     }
 
     // 2. Exemption check: Return/rollback/rejection actions bypass checklist requirements (DEC-18)
@@ -46,10 +49,10 @@ export class ChecklistFullySatisfiedGuard {
     let checkableType = entityType
     try {
       moduleCode = normalizeModuleCode(entityType)
-    } catch {}
+    } catch { }
     try {
       checkableType = normalizeCheckableEntityType(entityType)
-    } catch {}
+    } catch { }
 
     const statusService = await this.getStatusService()
     if (!statusService) {

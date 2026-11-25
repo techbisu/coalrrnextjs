@@ -3,7 +3,7 @@ import { Result, Ok, Fail } from '../../../core/result/Result';
 import { IRnrPayrollRepository, RnrPayrollData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { CreateRnrPayrollSchema, CreateRnrPayrollInput } from '@/shared/schemas/rnr-payroll.schema';
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine';
-import { FLOWS } from '@/core/workflow/spine/registry';
+import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry';
 import { GUARDS } from '@/core/workflow/spine/guards';
 import { CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config';
 import { RNR_PAYROLL_STATES } from '@/core/workflow/flows/rnr.flow';
@@ -23,6 +23,7 @@ export class CreateRnrPayrollUseCase implements IUseCase<CreateRnrPayrollDto, Rn
         prisma: options?.prisma,
         flows: FLOWS as any,
         guards: GUARDS,
+        plugins: [...MODULE_PLUGINS],
       });
   }
 

@@ -81,11 +81,6 @@ export async function POST(req: NextRequest) {
       return auth.response;
     }
 
-    // CR1 permission gate (BR-26 clause 2): verify transition authority
-    if (!hasPermission(auth.user, `${normalizedModule}.transition` as any)) {
-      // Primary enforcement handled via authorizeModuleApi above
-    }
-
     if (mode === 'override') {
       if (!overrideTarget) {
         return badRequest('mode=override requires `overrideTarget: { userId, reason }`.');
@@ -122,6 +117,7 @@ export async function POST(req: NextRequest) {
       toState: targetPhase,
       actorId: Number(auth.user.id),
       actorRoles: target_role ? [target_role] : (auth.user.roles || ['Surveyor']),
+      actorPermissions: auth.user.permissions || [],
       justification,
       meta: {
         mode,

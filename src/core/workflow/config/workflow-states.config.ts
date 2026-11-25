@@ -30,12 +30,13 @@ export const WORKFLOW_STATES = {
     REJECTED: 'Rejected',
   },
   DISBURSEMENT: {
-    DRAFT: 'DRAFT',
-    CONVERGENCE_VERIFIED: 'CONVERGENCE_VERIFIED',
-    FINANCE_APPROVED: 'FINANCE_APPROVED',
-    EXECUTED: 'EXECUTED',
-    RECONCILED: 'RECONCILED',
-    FAILED_EXECUTION: 'FAILED_EXECUTION',
+    DRAFT: 'Draft',
+    BATCH_GENERATED: 'BatchGenerated',
+    PILLARS_CONVERGED: 'PillarsConverged',
+    RELEASED: 'Released',
+    SETTLED: 'Settled',
+    REVERSED: 'Reversed',
+    ARCHIVED: 'Archived',
   },
   EMPLOYMENT_APP: {
     POOLING: 'POOLING',
@@ -52,6 +53,7 @@ export const WORKFLOW_STATES = {
     DRAFTING: 'Drafting',
     UNIT_SUBMITTED: 'UnitSubmitted',
     CROSS_COLLIERY_VERIFICATION: 'CrossCollieryVerification',
+    /** @deprecated DEC-41 decommissioned from active flows; retained for historical stage mapping */
     RECONCILED: 'Reconciled',
     AREA_VETTING: 'AreaVetting',
     HQ_VETTING: 'HqVetting',
@@ -70,6 +72,7 @@ export const WORKFLOW_STATES = {
     GAZETTE_S11_PENDING: 'GazetteS11Pending',
     GAZETTE_S11_PUBLISHED: 'GazetteS11Published',
     MUTATION_PENDING: 'MutationPending',
+    /** @internal Guardrail state set by ProjectLimitService on limit breach; not a manual transition target */
     LIMIT_BREACHED: 'LimitBreached',
     PUBLISHED: 'Published',
     REJECTED: 'Rejected',
@@ -78,6 +81,7 @@ export const WORKFLOW_STATES = {
     DRAFTING: 'Drafting',
     UNIT_SUBMITTED: 'UnitSubmitted',
     CROSS_COLLIERY_VERIFICATION: 'CrossCollieryVerification',
+    /** @deprecated DEC-41 decommissioned from active flows; retained for historical stage mapping */
     RECONCILED: 'Reconciled',
     AREA_VETTING: 'AreaVetting',
     HQ_VETTING: 'HqVetting',
@@ -92,6 +96,7 @@ export const WORKFLOW_STATES = {
     DEED_EXECUTED: 'DeedExecuted',
     COMPENSATION_PENDING: 'CompensationPending',
     MUTATION_PENDING: 'MutationPending',
+    /** @internal Guardrail state set by ProjectLimitService on limit breach; not a manual transition target */
     LIMIT_BREACHED: 'LimitBreached',
     PUBLISHED: 'Published',
     REJECTED: 'Rejected',
@@ -100,6 +105,7 @@ export const WORKFLOW_STATES = {
     DRAFTING: 'Drafting',
     UNIT_SUBMITTED: 'UnitSubmitted',
     CROSS_COLLIERY_VERIFICATION: 'CrossCollieryVerification',
+    /** @deprecated DEC-41 decommissioned from active flows; retained for historical stage mapping */
     RECONCILED: 'Reconciled',
     AREA_VETTING: 'AreaVetting',
     HQ_VETTING: 'HqVetting',
@@ -112,6 +118,7 @@ export const WORKFLOW_STATES = {
     SEC19_PENDING: 'Sec19Pending',
     SEC19_PUBLISHED: 'Sec19Published',
     MUTATION_PENDING: 'MutationPending',
+    /** @internal Guardrail state set by ProjectLimitService on limit breach; not a manual transition target */
     LIMIT_BREACHED: 'LimitBreached',
     PUBLISHED: 'Published',
     REJECTED: 'Rejected',

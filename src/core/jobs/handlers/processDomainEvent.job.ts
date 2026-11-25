@@ -105,6 +105,88 @@ const handleCensusLockedReaction: DomainEventHandler = async (payload: any): Pro
   return { handled: true, action: 'CENSUS_LOCKED_RNR_PRIMED', details }
 }
 
+const handlePlotsReleasedToM3Reaction: DomainEventHandler = async (
+  payload: any
+): Promise<DomainEventHandlerResult> => {
+  const proposalId = String(
+    payload?.data?.proposal_id ||
+      payload?.data?.proposalId ||
+      payload?.proposal_id ||
+      payload?.entity_id ||
+      ''
+  )
+  const actor = String(payload?.data?.actor || payload?.user_id || 'system')
+
+  await Audit.logCustomAction({
+    activity: `Domain event processed: PLOTS_RELEASED_TO_M3 for proposal ${proposalId || 'unknown'}`,
+    userId: actor,
+  }).catch(() => {})
+
+  const details: Record<string, unknown> = { proposal_id: proposalId }
+
+  if (!proposalId) {
+    return {
+      handled: true,
+      action: 'PLOTS_RELEASED_TO_M3_AUDITED',
+      details: { ...details, status: 'NO_PROPOSAL_ID' },
+    }
+  }
+
+  try {
+    const {
+      claimRepository,
+      populateShareRegisterUseCase,
+      lockShareRegisterUseCase,
+    } = await import('@/infrastructure/di/modules/land.di')
+
+    // Ensure M3 claim intake notice exists if not yet created (idempotent).
+    const gazetteRef = payload?.data?.gazette_ref ? String(payload.data.gazette_ref) : null
+    await claimRepository?.ensureClaimIntakePublication?.(proposalId, gazetteRef).catch(() => {})
+
+    // Idempotently materialize M3 claims.share_register rows for eligible published plots
+    // (critical when emitted by TriggerM3ClaimsUseCase without prior Populate/Lock calls).
+    // Note: Do NOT invoke TriggerM3ClaimsUseCase here — it is an emitter of PLOTS_RELEASED_TO_M3.
+    let shouldAttemptLock = true
+    if (populateShareRegisterUseCase?.execute) {
+      const populated = await populateShareRegisterUseCase.execute({
+        proposal_id: proposalId,
+        actor,
+      })
+      if (populated?.isFailure) {
+        shouldAttemptLock = false
+        details.populate_status = 'SKIPPED_OR_FAILED'
+        details.populate_warning = populated.error
+      } else if (populated?.isSuccess && populated.value) {
+        details.share_register_created = populated.value.created_count
+        details.share_register_total = populated.value.total_entries
+      }
+    }
+
+    if (shouldAttemptLock && lockShareRegisterUseCase?.execute) {
+      const locked = await lockShareRegisterUseCase.execute({
+        proposal_id: proposalId,
+        actor,
+      })
+      if (locked?.isFailure) {
+        details.lock_status = 'DEFERRED_OR_EMPTY'
+        details.lock_warning = locked.error
+      } else if (locked?.isSuccess && locked.value) {
+        details.share_register_locked = true
+        details.locked_count = locked.value.locked_count
+      }
+    }
+  } catch (err: any) {
+    console.error('[handlePlotsReleasedToM3Reaction] Error syncing M3 share register:', err?.message)
+    details.sync_warning = err?.message ?? 'UNKNOWN'
+  }
+
+  return {
+    handled: true,
+    action: 'PLOTS_RELEASED_TO_M3_SYNCED',
+    details,
+  }
+}
+
 const handlePoolThresholdMetReaction: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {
   await Audit.logCustomAction({
     activity: `Domain event processed: POOL_THRESHOLD_MET for pool ${payload.entity_id || payload.pool_id || ''}`,
@@ -418,6 +500,8 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
 
   MOUZA_ADDED_TO_PROJECT: createAuditHandler('MOUZA_ATTACHED'),
   FORM_XXII_APPROVED: createAuditHandler('FORM_XXII_APPROVED'),
+  MILESTONE_PROGRESSION_COMPLETED: createAuditHandler('MILESTONE_PROGRESSION_COMPLETED'),
+  PLOTS_RELEASED_TO_M3: handlePlotsReleasedToM3Reaction,
 
   // Compensation & Claims
   COMPENSATION_AWARD_PUBLISHED: async (payload: any) => {
@@ -527,13 +611,32 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   // Workflow & Sections
   WORKFLOW_ROUTE_CHANGED: async (payload: any) => {
     // Notify-only event; connects to audit & SSE stream.
-    // Routing correctness NEVER rides events (router is synchronous in-tx); events notify only.
+    // Routing correctness NEVER rides events (router is synchronous in-tx); events notify only (DEC-40).
     try {
       await Audit.logCustomAction({
         activity: `Workflow route changed: ${payload.data?.action_type || 'ROUTING_ACTION'} on ${payload.data?.entity_type || payload.module}:${payload.data?.entity_id || payload.entity_id}`,
         userId: String(payload.user_id || 'system'),
       })
     } catch {}
+
+    // Operational Fan-Out: In-App notification to the recipient desk / officer
+    try {
+      const recipientRole = payload.data?.assigned_role || payload.assigned_role || 'area_land_officer'
+      const entityType = payload.data?.entity_type || payload.module || 'workflow'
+      const entityId = payload.data?.entity_id || payload.entity_id || ''
+      const actionType = payload.data?.action_type || 'Route Changed'
+      const targetState = payload.data?.to_phase || payload.data?.to_state || payload.data?.state || 'next state'
+
+      await processNotificationEvent({
+        recipient_role: recipientRole,
+        channel: 'IN_APP',
+        title: `Workflow Action: ${actionType}`,
+        message: `Entity ${entityType}:${entityId} progressed to ${targetState} (${actionType}).`,
+        entity_id: entityId,
+        module: entityType,
+      } as any).catch(() => {})
+    } catch {}
+
     return { handled: true, action: 'WORKFLOW_ROUTE_CHANGED_NOTIFIED' }
   },
   SECTION_COMPLETED: async (payload: any) => {

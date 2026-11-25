@@ -143,18 +143,6 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         browser: null
       })
 
-      // 7. Dispatch Job to Create Review Tasks for Pending Signatures
-      if (pendingSignatures.length > 0) {
-        const { Container } = await import('@/infrastructure/di/Container')
-        const rolesToSign = pendingSignatures.map(sig => sig.role)
-        
-        await Container.jobDispatcher.dispatchTenant('createReviewTasks', {
-          reviewableType: 'document_signature',
-          reviewableId: instance.document_instance_id,
-          roles: rolesToSign
-        }, { ...tenantContext, access_mode: 'worker' })
-      }
-
       // Auto-generate docx on new instance creation so preview is immediately ready
       const { generateDocumentUseCase } = await import('@/infrastructure/di/Container')
       await generateDocumentUseCase.execute({

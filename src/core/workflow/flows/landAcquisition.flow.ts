@@ -63,12 +63,12 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
     [LA_CBA_STATES.DIRECTOR_CONSENT_PENDING]: {
       code: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
       label: 'Director Consent (File Out)',
-      assignedRole: 'DirectorTechnical',
+      assignedRole: 'HqLreOfficer',
     },
     [LA_CBA_STATES.CMD_SANCTION_PENDING]: {
       code: LA_CBA_STATES.CMD_SANCTION_PENDING,
       label: 'CMD Sanction (File Out)',
-      assignedRole: 'CMD',
+      assignedRole: 'GMLre',
     },
     [LA_CBA_STATES.ADMINISTRATIVE_APPROVAL]: {
       code: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
@@ -78,7 +78,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
     [LA_CBA_STATES.BOARD_ESCALATION]: {
       code: LA_CBA_STATES.BOARD_ESCALATION,
       label: 'Board Escalation',
-      assignedRole: 'Board',
+      assignedRole: 'GMLre',
     },
     [LA_CBA_STATES.GAZETTE_S4_PENDING]: {
       code: LA_CBA_STATES.GAZETTE_S4_PENDING,
@@ -144,7 +144,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
     [LA_CBA_STATES.REJECTED]: {
       code: LA_CBA_STATES.REJECTED,
       label: 'Rejected (Terminal)',
-      assignedRole: 'Board',
+      assignedRole: 'GMLre',
       isTerminal: true,
     },
   },
@@ -155,7 +155,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.DRAFTING,
       to: LA_CBA_STATES.UNIT_SUBMITTED,
       requiredRoles: ['Surveyor', 'LandClerk', 'Admin'],
-      guards: ['checklistComplete'],
+      guards: ['plotsValidated', 'draftingRequirementsCleared', 'checklistComplete'],
       metadata: { label: 'Submit for Unit Review', variant: 'primary' },
     },
     {
@@ -163,7 +163,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.UNIT_SUBMITTED,
       to: LA_CBA_STATES.AREA_VETTING,
       requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
-      guards: ['checklistComplete'],
+      guards: ['plotsValidated', 'checklistComplete'],
       metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
     },
     {
@@ -208,7 +208,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_CBA_STATES.AREA_VETTING,
       requiredRoles: ['AreaGeneralManager', 'AreaLandOfficer', 'Admin'],
-      guards: ['adjacentConcurrenceSigned'],
+      guards: ['adjacentConcurrenceSigned', 'formViiCleared'],
       metadata: { label: 'Concurrence Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
@@ -230,6 +230,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.AREA_VETTING,
       to: LA_CBA_STATES.HQ_VETTING,
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+      guards: ['plotsValidated', 'formViiCleared'],
       metadata: { label: 'Forward to HQ Vetting', variant: 'primary' },
     },
     {
@@ -250,14 +251,15 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       action: 'RESOLVE',
       from: LA_CBA_STATES.BOARD_ESCALATION,
       to: LA_CBA_STATES.AREA_VETTING,
-      requiredRoles: ['GMLre', 'Board', 'CompanySecretary', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'CompanySecretary', 'Admin'],
+      guards: ['milestoneRecorded'],
       metadata: { label: 'Board Approval Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
       action: 'REJECT',
       from: LA_CBA_STATES.BOARD_ESCALATION,
       to: LA_CBA_STATES.REJECTED,
-      requiredRoles: ['Board', 'Admin'],
+      requiredRoles: ['GMLre', 'Admin'],
       metadata: { label: 'Board Rejection', variant: 'danger' },
     },
 
@@ -273,43 +275,43 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       action: 'FORWARD',
       from: LA_CBA_STATES.HQ_VETTING,
       to: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
-      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'Admin'],
       metadata: { label: 'Submit Physical File to Directors', variant: 'primary' },
     },
     {
       action: 'REJECT',
       from: LA_CBA_STATES.HQ_VETTING,
       to: LA_CBA_STATES.REJECTED,
-      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'Admin'],
       metadata: { label: 'Reject at HQ Level', variant: 'danger' },
     },
     {
       action: 'RETURN',
       from: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
       to: LA_CBA_STATES.HQ_VETTING,
-      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      requiredRoles: ['HqLreOfficer', 'GMLre', 'Admin'],
       metadata: { label: 'Directors Query / Return to HQ Vetting', variant: 'warning' },
     },
     {
       action: 'FORWARD',
       from: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
       to: LA_CBA_STATES.CMD_SANCTION_PENDING,
-      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      requiredRoles: ['HqLreOfficer', 'GMLre', 'Admin'],
       metadata: { label: 'Forward Consented File to CMD', variant: 'primary' },
     },
     {
       action: 'RETURN',
       from: LA_CBA_STATES.CMD_SANCTION_PENDING,
       to: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
-      requiredRoles: ['CMD', 'GMLre', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'Admin'],
       metadata: { label: 'CMD Query / Return to Directors', variant: 'warning' },
     },
     {
       action: 'SANCTION',
       from: LA_CBA_STATES.CMD_SANCTION_PENDING,
       to: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
-      requiredRoles: ['CMD', 'GMLre', 'Admin'],
-      guards: ['dossierSealed', 'cmdSanctionCompleted'],
+      requiredRoles: ['GMLre', 'Admin'],
+      guards: ['dossierSealed', 'cmdSanctionCompleted', 'milestoneRecorded'],
       metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
     },
 
@@ -333,6 +335,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.GAZETTE_S4_PENDING,
       to: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
       requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      guards: ['milestoneRecorded', 'edxOutcome'],
       metadata: { label: 'Record Section 4 Gazette Publication', variant: 'primary' },
     },
     {
@@ -340,6 +343,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
       to: LA_CBA_STATES.SEC7_PREPARATION,
       requiredRoles: ['AreaOffice', 'AreaGeneralManager', 'Admin'],
+      guards: ['plotsValidated'],
       metadata: { label: 'Initiate Section 7 Data Preparation', variant: 'primary' },
     },
     {
@@ -354,6 +358,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.SEC7_PREPARATION,
       to: LA_CBA_STATES.GAZETTE_S7_PENDING,
       requiredRoles: ['GMLre', 'Admin'],
+      guards: ['plotsValidated'],
       metadata: { label: 'Dispatch Section 7 Notification via EDX', variant: 'primary' },
     },
     {
@@ -368,6 +373,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.GAZETTE_S7_PENDING,
       to: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
       requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      guards: ['milestoneRecorded', 'edxOutcome'],
       metadata: { label: 'Record Section 7 Gazette Publication', variant: 'primary' },
     },
     {
@@ -403,6 +409,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.GAZETTE_S9_PENDING,
       to: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
       requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      guards: ['milestoneRecorded', 'edxOutcome'],
       metadata: { label: 'Record Section 9 Declaration (Vesting)', variant: 'primary' },
     },
     {
@@ -424,6 +431,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.GAZETTE_S11_PENDING,
       to: LA_CBA_STATES.GAZETTE_S11_PUBLISHED,
       requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      guards: ['milestoneRecorded', 'edxOutcome'],
       metadata: { label: 'Record Section 11 Gazette (Vesting Order)', variant: 'primary' },
     },
     {
@@ -445,6 +453,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.MUTATION_PENDING,
       to: LA_CBA_STATES.PUBLISHED,
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'Admin'],
+      guards: ['milestoneRecorded'],
       metadata: { label: 'Complete Mutation & Finalize Vesting', variant: 'secondary' },
     },
 
@@ -499,12 +508,12 @@ export const landAcquisitionDPFlow: FlowDefinition = {
     [LA_DP_STATES.DIRECTOR_CONSENT_PENDING]: {
       code: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
       label: 'Director Consent (File Out)',
-      assignedRole: 'DirectorTechnical',
+      assignedRole: 'HqLreOfficer',
     },
     [LA_DP_STATES.CMD_SANCTION_PENDING]: {
       code: LA_DP_STATES.CMD_SANCTION_PENDING,
       label: 'CMD Sanction (File Out)',
-      assignedRole: 'CMD',
+      assignedRole: 'GMLre',
     },
     [LA_DP_STATES.ADMINISTRATIVE_APPROVAL]: {
       code: LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
@@ -514,7 +523,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
     [LA_DP_STATES.BOARD_ESCALATION]: {
       code: LA_DP_STATES.BOARD_ESCALATION,
       label: 'Board Escalation',
-      assignedRole: 'Board',
+      assignedRole: 'GMLre',
     },
     [LA_DP_STATES.DOCKET_ISSUED]: {
       code: LA_DP_STATES.DOCKET_ISSUED,
@@ -560,7 +569,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
     [LA_DP_STATES.REJECTED]: {
       code: LA_DP_STATES.REJECTED,
       label: 'Rejected (Terminal)',
-      assignedRole: 'Board',
+      assignedRole: 'GMLre',
       isTerminal: true,
     },
   },
@@ -571,7 +580,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.DRAFTING,
       to: LA_DP_STATES.UNIT_SUBMITTED,
       requiredRoles: ['Surveyor', 'LandClerk', 'Admin'],
-      guards: ['checklistComplete'],
+      guards: ['plotsValidated', 'draftingRequirementsCleared', 'checklistComplete'],
       metadata: { label: 'Submit for Unit Title Search & Survey', variant: 'primary' },
     },
     {
@@ -579,7 +588,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.UNIT_SUBMITTED,
       to: LA_DP_STATES.AREA_VETTING,
       requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
-      guards: ['checklistComplete'],
+      guards: ['plotsValidated', 'checklistComplete'],
       metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
     },
     {
@@ -624,7 +633,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_DP_STATES.AREA_VETTING,
       requiredRoles: ['AreaGeneralManager', 'AreaLandOfficer', 'Admin'],
-      guards: ['adjacentConcurrenceSigned'],
+      guards: ['adjacentConcurrenceSigned', 'formViiCleared'],
       metadata: { label: 'Concurrence Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
@@ -646,6 +655,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.AREA_VETTING,
       to: LA_DP_STATES.HQ_VETTING,
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+      guards: ['plotsValidated', 'formViiCleared'],
       metadata: { label: 'Forward to HQ Vetting', variant: 'primary' },
     },
     {
@@ -666,14 +676,15 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       action: 'RESOLVE',
       from: LA_DP_STATES.BOARD_ESCALATION,
       to: LA_DP_STATES.AREA_VETTING,
-      requiredRoles: ['GMLre', 'Board', 'CompanySecretary', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'CompanySecretary', 'Admin'],
+      guards: ['milestoneRecorded'],
       metadata: { label: 'Board Approval Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
       action: 'REJECT',
       from: LA_DP_STATES.BOARD_ESCALATION,
       to: LA_DP_STATES.REJECTED,
-      requiredRoles: ['Board', 'Admin'],
+      requiredRoles: ['GMLre', 'Admin'],
       metadata: { label: 'Board Rejection', variant: 'danger' },
     },
 
@@ -689,43 +700,43 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       action: 'FORWARD',
       from: LA_DP_STATES.HQ_VETTING,
       to: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
-      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'Admin'],
       metadata: { label: 'Submit Physical File to Directors', variant: 'primary' },
     },
     {
       action: 'REJECT',
       from: LA_DP_STATES.HQ_VETTING,
       to: LA_DP_STATES.REJECTED,
-      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'Admin'],
       metadata: { label: 'Reject at HQ Level', variant: 'danger' },
     },
     {
       action: 'RETURN',
       from: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
       to: LA_DP_STATES.HQ_VETTING,
-      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      requiredRoles: ['HqLreOfficer', 'GMLre', 'Admin'],
       metadata: { label: 'Directors Query / Return to HQ Vetting', variant: 'warning' },
     },
     {
       action: 'FORWARD',
       from: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
       to: LA_DP_STATES.CMD_SANCTION_PENDING,
-      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      requiredRoles: ['HqLreOfficer', 'GMLre', 'Admin'],
       metadata: { label: 'Forward Consented File to CMD', variant: 'primary' },
     },
     {
       action: 'RETURN',
       from: LA_DP_STATES.CMD_SANCTION_PENDING,
       to: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
-      requiredRoles: ['CMD', 'GMLre', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'Admin'],
       metadata: { label: 'CMD Query / Return to Directors', variant: 'warning' },
     },
     {
       action: 'SANCTION',
       from: LA_DP_STATES.CMD_SANCTION_PENDING,
       to: LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
-      requiredRoles: ['CMD', 'GMLre', 'Admin'],
-      guards: ['dossierSealed', 'cmdSanctionCompleted'],
+      requiredRoles: ['GMLre', 'Admin'],
+      guards: ['dossierSealed', 'cmdSanctionCompleted', 'milestoneRecorded'],
       metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
     },
 
@@ -841,6 +852,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.MUTATION_PENDING,
       to: LA_DP_STATES.PUBLISHED,
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'Admin'],
+      guards: ['milestoneRecorded'],
       metadata: { label: 'Mutation Completed — Title Vested in ECL', variant: 'secondary' },
     },
   ],
@@ -885,12 +897,12 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
     [LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING]: {
       code: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
       label: 'Director Consent (File Out)',
-      assignedRole: 'DirectorTechnical',
+      assignedRole: 'HqLreOfficer',
     },
     [LA_RFCTLARR_STATES.CMD_SANCTION_PENDING]: {
       code: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
       label: 'CMD Sanction (File Out)',
-      assignedRole: 'CMD',
+      assignedRole: 'GMLre',
     },
     [LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL]: {
       code: LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL,
@@ -900,7 +912,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
     [LA_RFCTLARR_STATES.BOARD_ESCALATION]: {
       code: LA_RFCTLARR_STATES.BOARD_ESCALATION,
       label: 'Board Escalation',
-      assignedRole: 'Board',
+      assignedRole: 'GMLre',
     },
     [LA_RFCTLARR_STATES.STATE_LA_APPLICATION_PENDING]: {
       code: LA_RFCTLARR_STATES.STATE_LA_APPLICATION_PENDING,
@@ -936,7 +948,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
     [LA_RFCTLARR_STATES.REJECTED]: {
       code: LA_RFCTLARR_STATES.REJECTED,
       label: 'Rejected (Terminal)',
-      assignedRole: 'Board',
+      assignedRole: 'GMLre',
       isTerminal: true,
     },
   },
@@ -947,7 +959,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.DRAFTING,
       to: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
       requiredRoles: ['Surveyor', 'LandClerk', 'Admin'],
-      guards: ['checklistComplete'],
+      guards: ['plotsValidated', 'draftingRequirementsCleared', 'checklistComplete'],
       metadata: { label: 'Submit for Unit Title Search & Survey', variant: 'primary' },
     },
     {
@@ -955,7 +967,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
       to: LA_RFCTLARR_STATES.AREA_VETTING,
       requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
-      guards: ['checklistComplete'],
+      guards: ['plotsValidated', 'checklistComplete'],
       metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
     },
     {
@@ -1000,7 +1012,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_RFCTLARR_STATES.AREA_VETTING,
       requiredRoles: ['AreaGeneralManager', 'AreaLandOfficer', 'Admin'],
-      guards: ['adjacentConcurrenceSigned'],
+      guards: ['adjacentConcurrenceSigned', 'formViiCleared'],
       metadata: { label: 'Concurrence Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
@@ -1022,6 +1034,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.AREA_VETTING,
       to: LA_RFCTLARR_STATES.HQ_VETTING,
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+      guards: ['plotsValidated', 'formViiCleared'],
       metadata: { label: 'Forward to HQ Vetting', variant: 'primary' },
     },
     {
@@ -1042,14 +1055,15 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       action: 'RESOLVE',
       from: LA_RFCTLARR_STATES.BOARD_ESCALATION,
       to: LA_RFCTLARR_STATES.AREA_VETTING,
-      requiredRoles: ['GMLre', 'Board', 'CompanySecretary', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'CompanySecretary', 'Admin'],
+      guards: ['milestoneRecorded'],
       metadata: { label: 'Board Approval Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
       action: 'REJECT',
       from: LA_RFCTLARR_STATES.BOARD_ESCALATION,
       to: LA_RFCTLARR_STATES.REJECTED,
-      requiredRoles: ['Board', 'Admin'],
+      requiredRoles: ['GMLre', 'Admin'],
       metadata: { label: 'Board Rejection', variant: 'danger' },
     },
 
@@ -1065,43 +1079,43 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       action: 'FORWARD',
       from: LA_RFCTLARR_STATES.HQ_VETTING,
       to: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
-      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'Admin'],
       metadata: { label: 'Submit Physical File to Directors', variant: 'primary' },
     },
     {
       action: 'REJECT',
       from: LA_RFCTLARR_STATES.HQ_VETTING,
       to: LA_RFCTLARR_STATES.REJECTED,
-      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'Admin'],
       metadata: { label: 'Reject at HQ Level', variant: 'danger' },
     },
     {
       action: 'RETURN',
       from: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
       to: LA_RFCTLARR_STATES.HQ_VETTING,
-      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      requiredRoles: ['HqLreOfficer', 'GMLre', 'Admin'],
       metadata: { label: 'Directors Query / Return to HQ Vetting', variant: 'warning' },
     },
     {
       action: 'FORWARD',
       from: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
       to: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
-      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      requiredRoles: ['HqLreOfficer', 'GMLre', 'Admin'],
       metadata: { label: 'Forward Consented File to CMD', variant: 'primary' },
     },
     {
       action: 'RETURN',
       from: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
       to: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
-      requiredRoles: ['CMD', 'GMLre', 'Admin'],
+      requiredRoles: ['GMLre', 'HqLreOfficer', 'Admin'],
       metadata: { label: 'CMD Query / Return to Directors', variant: 'warning' },
     },
     {
       action: 'SANCTION',
       from: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
       to: LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL,
-      requiredRoles: ['CMD', 'GMLre', 'Admin'],
-      guards: ['dossierSealed'],
+      requiredRoles: ['GMLre', 'Admin'],
+      guards: ['dossierSealed', 'cmdSanctionCompleted', 'milestoneRecorded'],
       metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
     },
 
@@ -1125,6 +1139,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.STATE_LA_APPLICATION_PENDING,
       to: LA_RFCTLARR_STATES.COST_DEPOSIT_PENDING,
       requiredRoles: ['AreaFinance', 'AreaOffice', 'Admin'],
+      guards: ['edxOutcome'],
       metadata: { label: 'Deposit Acquisition Cost Funds', variant: 'primary' },
     },
     {
@@ -1139,6 +1154,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.COST_DEPOSIT_PENDING,
       to: LA_RFCTLARR_STATES.SEC19_PENDING,
       requiredRoles: ['GMLre', 'Admin'],
+      guards: ['edxOutcome'],
       metadata: { label: 'Request Section 19 Gazette Declaration', variant: 'primary' },
     },
     {
@@ -1153,6 +1169,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.SEC19_PENDING,
       to: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
       requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      guards: ['milestoneRecorded', 'edxOutcome'],
       metadata: { label: 'Record Section 19 Gazette Publication', variant: 'primary' },
     },
     {
@@ -1174,6 +1191,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.MUTATION_PENDING,
       to: LA_RFCTLARR_STATES.PUBLISHED,
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'Admin'],
+      guards: ['milestoneRecorded'],
       metadata: { label: 'Mutation Completed — Title Vested in ECL', variant: 'secondary' },
     },
   ],

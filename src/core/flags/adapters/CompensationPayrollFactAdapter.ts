@@ -96,6 +96,9 @@ export class CompensationPayrollFactAdapter implements IFactSourceAdapter {
       acq_mode: acqModeId,
       status: payroll.state,
       state: payroll.state,
+      stage: payroll.state,
+      current_state: payroll.state,
+      // Legacy show_if compatibility key backed by compensation_payroll.state
       current_stage_cd: payroll.state,
       total_award_amount: headerTotal.toNumber(),
       total_award: headerTotal.toNumber(),

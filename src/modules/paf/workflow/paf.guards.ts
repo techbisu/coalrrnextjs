@@ -47,11 +47,34 @@ export const pafGuards: Record<string, GuardFn> = {
   pafPanVerified: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
       const family = await loadFamily(ctx)
-      if (!family) return fail(`PAF census record ${ctx.entityId} not found`)
-      if (!family.pan_verified) {
-        return fail('PAN verification is pending for the family head (Contract C9)')
+      if (family) {
+        if (!family.pan_verified) {
+          return fail('PAN verification is pending for the family head (Contract C9)')
+        }
+        return { passed: true }
       }
-      return { passed: true }
+
+      // Support roll-level PAF_CENSUS processes keyed by proposal_id
+      if (ctx.flowCode === 'PAF_CENSUS') {
+        const client = await resolveClient(ctx)
+        if (typeof client?.paf_family?.findMany === 'function') {
+          const families = await client.paf_family.findMany({
+            where: { proposal_id: ctx.entityId, superseded_by: null },
+            select: { paf_id: true, pan_verified: true },
+          })
+          if (families.length > 0) {
+            const unverified = families.filter((f: any) => !f.pan_verified)
+            if (unverified.length > 0) {
+              return fail(
+                `PAN verification is pending for ${unverified.length} family record(s) in census roll (Contract C9)`
+              )
+            }
+            return { passed: true }
+          }
+        }
+      }
+
+      return fail(`PAF census record ${ctx.entityId} not found`)
     } catch (err: any) {
       return fail(`PAN verification guard failed: ${err?.message ?? 'unknown error'}`)
     }
@@ -66,10 +89,27 @@ export const pafGuards: Record<string, GuardFn> = {
       const count = await client.paf_family_member.count({
         where: { paf_id: ctx.entityId },
       })
-      if (!count || count < 1) {
-        return fail('Family member roster is empty — at least one member must be enumerated')
+      if (count && count >= 1) {
+        return { passed: true }
       }
-      return { passed: true }
+
+      // Support roll-level PAF_CENSUS processes keyed by proposal_id
+      if (ctx.flowCode === 'PAF_CENSUS' && typeof client?.paf_family?.findMany === 'function') {
+        const families = await client.paf_family.findMany({
+          where: { proposal_id: ctx.entityId, superseded_by: null },
+          select: { paf_id: true },
+        })
+        if (families.length > 0) {
+          const memberCount = await client.paf_family_member.count({
+            where: { paf_id: { in: families.map((f: any) => f.paf_id) } },
+          })
+          if (memberCount && memberCount >= 1) {
+            return { passed: true }
+          }
+        }
+      }
+
+      return fail('Family member roster is empty — at least one member must be enumerated')
     } catch (err: any) {
       return fail(`Member roster guard failed: ${err?.message ?? 'unknown error'}`)
     }

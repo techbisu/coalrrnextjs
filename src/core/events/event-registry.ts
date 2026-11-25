@@ -78,6 +78,8 @@ export const KNOWN_EVENTS = {
   POSSESSION_VERIFIED: 'POSSESSION_VERIFIED',
   MOUZA_ADDED_TO_PROJECT: 'MOUZA_ADDED_TO_PROJECT',
   FORM_XXII_APPROVED: 'FORM_XXII_APPROVED',
+  MILESTONE_PROGRESSION_COMPLETED: 'MILESTONE_PROGRESSION_COMPLETED',
+  PLOTS_RELEASED_TO_M3: 'PLOTS_RELEASED_TO_M3',
 
   // Compensation & Claims
   COMPENSATION_AWARD_PUBLISHED: 'COMPENSATION_AWARD_PUBLISHED',
@@ -231,6 +233,22 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     delivery: 'REACTION_SUBSCRIBED',
     sseBroadcast: false,
     description: 'Fired when Form-XXII deviation is approved.',
+  },
+  MILESTONE_PROGRESSION_COMPLETED: {
+    name: KNOWN_EVENTS.MILESTONE_PROGRESSION_COMPLETED,
+    module: 'workflow',
+    category: 'WORKFLOW',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when ProposalMilestoneProgressionService advances workflow state after a manual milestone.',
+  },
+  PLOTS_RELEASED_TO_M3: {
+    name: KNOWN_EVENTS.PLOTS_RELEASED_TO_M3,
+    module: 'claims',
+    category: 'DOMAIN',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when approved land acquisition plots are released and locked in M3 claims share_register.',
   },
 
   // Compensation & Claims

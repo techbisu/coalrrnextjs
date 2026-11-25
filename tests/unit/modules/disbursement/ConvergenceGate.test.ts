@@ -232,6 +232,47 @@ describe('ConvergenceGate (4-Way Convergence Verification Engine)', () => {
     expect(diagnosis.details.is_direct_purchase_bypass).toBe(true)
   })
 
+  // 5b. Possession bypass for Direct Purchase (acq_mode = 'DP' + deed_reg_no) per BR-4 -> passes
+  it('passes Pillar 3 when acq_mode is DP and registered deed_reg_no exists per BR-4', () => {
+    const dpWithDeed: ConvergenceCandidateInput = {
+      claim_id: 'claim-105-dp-deed',
+      award_state: 'AwardPublished',
+      claim_state: 'PaymentEligible',
+      possession_status: 'PENDING',
+      census_state: 'LOCKED',
+      acq_mode: 'DP',
+      deed_reg_no: 'DEED/2026/WB/98765',
+    }
+
+    const diagnosis = ConvergenceGate.evaluate(dpWithDeed)
+
+    expect(diagnosis.is_converged).toBe(true)
+    expect(diagnosis.missing_pillars).toHaveLength(0)
+    expect(diagnosis.details.possession_taken).toBe(true)
+    expect(diagnosis.details.is_direct_purchase_bypass).toBe(true)
+    expect(diagnosis.details.skip_pillar_3).toBe(true)
+  })
+
+  // 5c. Rejection for Direct Purchase when deed_reg_no is missing and possession is not taken
+  it('rejects Pillar 3 when acq_mode is DP but deed_reg_no is missing and physical possession is PENDING', () => {
+    const dpWithoutDeed: ConvergenceCandidateInput = {
+      claim_id: 'claim-105-dp-no-deed',
+      award_state: 'AwardPublished',
+      claim_state: 'PaymentEligible',
+      possession_status: 'PENDING',
+      census_state: 'LOCKED',
+      acq_mode: 'DP',
+      deed_reg_no: null,
+    }
+
+    const diagnosis = ConvergenceGate.evaluate(dpWithoutDeed)
+
+    expect(diagnosis.is_converged).toBe(false)
+    expect(diagnosis.missing_pillars).toContain(CONVERGENCE_PILLARS.POSSESSION_NOT_TAKEN)
+    expect(diagnosis.details.possession_taken).toBe(false)
+    expect(diagnosis.details.is_direct_purchase_bypass).toBe(false)
+  })
+
   // 6. Census in DRAFT or SUBMITTED (not LOCKED) -> rejects
   it('rejects when Pillar 4 (PAF Census) is in DRAFT, INTAKE, or SUBMITTED state', () => {
     const draftCensus: ConvergenceCandidateInput = {

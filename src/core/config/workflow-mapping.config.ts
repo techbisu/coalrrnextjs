@@ -556,8 +556,8 @@ export function resolveDocumentPhase(state: string, mode?: string | null): strin
  * - 'STRICT_SEQUENTIAL': Blocked. Step 1 must be signed before step 2.
  */
 export const SIGNATURE_SEQUENCE_POLICY = {
-  mode: (process.env.SIGNATURE_SEQUENCE_MODE || 'SUPERIOR_SUPREMACY') as 'SUPERIOR_SUPREMACY' | 'STRICT_SEQUENTIAL',
-  allowSuperiorBypassByDefault: true,
+  mode: (process.env.SIGNATURE_SEQUENCE_MODE || 'STRICT_SEQUENTIAL') as 'SUPERIOR_SUPREMACY' | 'STRICT_SEQUENTIAL',
+  allowSuperiorBypassByDefault: false,
 } as const
 
 export type SignatureSequenceMode = typeof SIGNATURE_SEQUENCE_POLICY.mode

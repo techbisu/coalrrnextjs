@@ -10,6 +10,7 @@ import {
 } from '@/infrastructure/di/Container'
 import { UpdateRnrPayrollStateSchema } from '@/shared/schemas/rnr-payroll.schema'
 import { AdvanceRnrPayrollUseCase } from '@/application/use-cases/rnr-payrolls/AdvanceRnrPayrollUseCase'
+import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -62,7 +63,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       const justification =
         parsed.data.reason ||
         `State transition to ${targetState} recorded for R&R payroll ${id} by ${auth.user.name || auth.user.email || 'user'}`
-      const advanceUseCase = new AdvanceRnrPayrollUseCase()
+      const advanceUseCase = new AdvanceRnrPayrollUseCase({ engine: workflowSpineEngine })
       const spineRes = await advanceUseCase.execute({
         payrollId: id,
         action,

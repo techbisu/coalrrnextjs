@@ -84,13 +84,18 @@ export function AuthView() {
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Failed to send OTP')
       setCitSessionId(data.sessionId)
-      setCitOtpSent(true)
-      toast.success(
-        data.message || 'OTP sent to your mobile number',
-        process.env.NODE_ENV !== 'production' && data.devOtp
-          ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 10000 }
-          : undefined
-      )
+      if (data.requireOtp === false) {
+        setCitizenStep(2)
+        toast.success(data.message || 'Mobile verified! Proceed with PAN & DOB')
+      } else {
+        setCitOtpSent(true)
+        toast.success(
+          data.message || 'OTP sent to your mobile number',
+          data.devOtp
+            ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 15000 }
+            : undefined
+        )
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to send OTP')
     } finally {
@@ -192,7 +197,7 @@ export function AuthView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sessionId: citSessionId,
-          otp: citOtp,
+          otp: citOtp || '000000',
           pan_number: citPan,
           dob: citDob,
           full_name: citLegalName.trim(),
@@ -243,8 +248,8 @@ export function AuthView() {
           setAuthStep('otp')
           toast.success(
             data.message,
-            process.env.NODE_ENV !== 'production' && data.devOtp
-              ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 10000 }
+            data.devOtp
+              ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 15000 }
               : undefined
           )
         } else {
@@ -267,16 +272,22 @@ export function AuthView() {
         const data = await r.json()
         if (!r.ok) throw new Error(data.error || 'Authentication failed')
 
-        setSessionId(data.sessionId)
-        setExpiresIn(600)
-        setResendCooldown(30)
-        setAuthStep('otp')
-        toast.success(
-          data.message || 'OTP sent',
-          process.env.NODE_ENV !== 'production' && data.devOtp
-            ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 10000 }
-            : undefined
-        )
+        if (data.requireOtp) {
+          setSessionId(data.sessionId)
+          setExpiresIn(600)
+          setResendCooldown(30)
+          setAuthStep('otp')
+          toast.success(
+            data.message || 'OTP sent',
+            data.devOtp
+              ? { description: `[TEST/DEV] OTP is: ${data.devOtp}`, duration: 15000 }
+              : undefined
+          )
+        } else {
+          await queryClient.invalidateQueries({ queryKey: ['citizen', 'me'] })
+          toast.success(data.message || 'Welcome back!')
+          window.location.href = '/citizen'
+        }
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Authentication failed')
@@ -326,8 +337,8 @@ export function AuthView() {
       if (!r.ok) throw new Error(data.error)
       toast.success(
         data.message,
-        process.env.NODE_ENV !== 'production' && data.devOtp
-          ? { description: `[TEST/DEV] Resent OTP is: ${data.devOtp}`, duration: 10000 }
+        data.devOtp
+          ? { description: `[TEST/DEV] Resent OTP is: ${data.devOtp}`, duration: 15000 }
           : undefined
       )
       setResendCooldown(30)

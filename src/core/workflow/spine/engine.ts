@@ -26,6 +26,7 @@ import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTra
 import { RoleHierarchyResolver } from '@/core/authorization/services/RoleHierarchyResolver'
 import { isPrivileged } from '@/core/authorization/privilege'
 import { db } from '@/lib/db'
+import { getRequestContext } from '@/core/context/RequestContext'
 
 export interface WorkflowSpineEngineOptions {
   prisma?: any
@@ -77,6 +78,8 @@ function mapActionToDTO(row: any): WorkflowActionDTO {
     justification: String(row.justification),
     recommendation: row.recommendation ? String(row.recommendation) : null,
     inReplyTo: row.in_reply_to ? String(row.in_reply_to) : null,
+    userAgent: row.user_agent ? String(row.user_agent) : null,
+    ipAddress: row.ip_address ? String(row.ip_address) : null,
     meta,
     tasksCompleted: meta?.tasks_completed || meta?.tasksCompleted || [],
     createdAt:
@@ -673,6 +676,7 @@ export class WorkflowSpineEngine {
       ...(compiledTasks.length > 0 ? { tasks_completed: compiledTasks } : {}),
     }
 
+    const reqCtx = getRequestContext()
     const actionRecord = await txClient.workflow_action.create({
       data: {
         process_id: params.processId,
@@ -683,6 +687,8 @@ export class WorkflowSpineEngine {
         justification,
         recommendation: params.recommendation ?? null,
         in_reply_to: params.inReplyTo ?? null,
+        user_agent: reqCtx.userAgent ?? null,
+        ip_address: reqCtx.ipAddress ?? null,
         meta: mergedMeta as any,
       },
     })

@@ -3,7 +3,6 @@ import {
   WorkflowInboxQuerySchema,
   CompleteWorkflowTaskSchema,
 } from '@/shared/schemas/workflow-inbox.schema'
-import { GetWorkflowInboxUseCase } from '@/application/use-cases/workflow/GetWorkflowInboxUseCase'
 import { IWorkflowTaskRepository } from '@/domain/repositories/IWorkflowTaskRepository'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/workflow/inbox/route'
@@ -111,70 +110,6 @@ describe('Workflow Inbox & Dashboard Overhaul (Phase 1 & 2)', () => {
 
       const invalidLimit = WorkflowInboxQuerySchema.safeParse({ page_size: '200' })
       expect(invalidLimit.success).toBe(false)
-    })
-  })
-
-  describe('GetWorkflowInboxUseCase', () => {
-    it('calls repository findTasks and getInboxStats in parallel', async () => {
-      const mockRepo: IWorkflowTaskRepository = {
-        findTasks: vi.fn().mockResolvedValue({
-          items: [
-            {
-              id: 'task-1',
-              workflow_task_id: 'task-1',
-              process_instance_id: 'inst-1',
-              task_type: 'REVIEW',
-              assigned_user_id: 10,
-              assigned_role: 'Surveyor',
-              assignment_scope: {},
-              status: 'PENDING',
-              due_at: null,
-              started_at: null,
-              completed_at: null,
-              completed_by: null,
-              phase_code: 'SURVEY',
-              task_label: 'Verify Plot Survey',
-              is_blocking: true,
-              metadata_json: null,
-              justification: null,
-              entry_ts: '2026-03-30T10:00:00.000Z',
-              updt_ts: '2026-03-30T10:00:00.000Z',
-              process_instance: null,
-              proposal: null,
-            },
-          ],
-          total: 1,
-          page: 1,
-          pageSize: 10,
-          totalPages: 1,
-        }),
-        getInboxStats: vi.fn().mockResolvedValue({
-          totalPending: 1,
-          totalCompleted: 0,
-          byType: { REVIEW: 1 },
-          byStatus: { PENDING: 1 },
-        }),
-        findById: vi.fn(),
-        getDistinctRolesForPhase: vi.fn(),
-      }
-
-      const useCase = new GetWorkflowInboxUseCase(mockRepo)
-      const res = await useCase.execute({
-        filter: {
-          userId: 10,
-          roles: ['Surveyor'],
-          status: 'PENDING',
-          page: 1,
-          pageSize: 10,
-        },
-      })
-
-      expect(res.isSuccess).toBe(true)
-      expect(res.value?.items).toHaveLength(1)
-      expect(res.value?.total).toBe(1)
-      expect(res.value?.stats.totalPending).toBe(1)
-      expect(mockRepo.findTasks).toHaveBeenCalledTimes(1)
-      expect(mockRepo.getInboxStats).toHaveBeenCalledTimes(1)
     })
   })
 

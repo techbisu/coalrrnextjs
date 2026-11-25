@@ -9,7 +9,6 @@ import { expireCaptchasHandler } from '../handlers/expireCaptchas.job'
 import { processNotificationEvent } from '../handlers/processNotificationEvent.job'
 import { dispatchNotification } from '../handlers/dispatchNotification.job'
 import { pollOutboxHandler } from '../handlers/pollOutbox.job'
-import { createReviewTasksHandler } from '../handlers/createReviewTasks.job'
 import { syncChecklistContextHandler } from '../handlers/syncChecklistContext.job'
 import { generateDocumentJob } from '../handlers/generateDocument.job'
 import { processDomainEventHandler } from '../handlers/processDomainEvent.job'
@@ -22,6 +21,7 @@ import { workflowRepairHandler } from '../handlers/workflowRepair.job'
 import { sendCitizenNotificationJob } from '../handlers/sendCitizenNotification.job'
 import { checklistDeadlineSweepJob } from '../handlers/checklistDeadlineSweep.job'
 import { form3WindowExpirySweepJob } from '../handlers/form3WindowExpirySweep.job'
+import { rfctlarrLapsingSweepJob } from '../handlers/rfctlarrLapsingSweep.job'
 
 // Job Registry — add new handlers here, never use magic strings at call sites
 export const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
@@ -30,7 +30,6 @@ export const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
   processNotificationEvent: processNotificationEvent,
   dispatchNotification:    dispatchNotification,
   pollOutbox:              pollOutboxHandler,
-  createReviewTasks:       createReviewTasksHandler,
   syncChecklistContext:    syncChecklistContextHandler,
   generateDocument:        generateDocumentJob,
   processDomainEvent:      processDomainEventHandler,
@@ -43,6 +42,7 @@ export const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
   sendCitizenNotification: sendCitizenNotificationJob,
   checklistDeadlineSweep:  checklistDeadlineSweepJob,
   form3WindowExpirySweep:  form3WindowExpirySweepJob,
+  rfctlarrLapsingSweep:    rfctlarrLapsingSweepJob,
 }
 
 import type { Queue } from 'bullmq'
@@ -65,6 +65,7 @@ export const SYSTEM_SCOPED_JOBS = new Set([
   'monthlyAnnuitySweep',
   'employmentPublicationSweep',
   'workflowRepair',
+  'rfctlarrLapsingSweep',
 ])
 
 export class JobDispatcherService {

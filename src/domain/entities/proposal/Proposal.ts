@@ -600,6 +600,11 @@ export class Proposal extends AggregateRoot<string> {
     return this._state.canAddPlots()
   }
 
+  /** Derived domain property: plots are locked once the proposal leaves Drafting. */
+  get plotsLocked(): boolean {
+    return !this._state.canAddPlots()
+  }
+
   canRemovePlots(): boolean {
     return this._state.canRemovePlots()
   }

@@ -194,8 +194,8 @@ export class ManualMilestoneService {
           const existingCompletedTypes = new Set(
             existingHistory.isSuccess
               ? existingHistory.value
-                  .filter((m: any) => m.outcome !== MILESTONE_STATUS.PENDING && m.outcome !== MILESTONE_STATUS.IN_PROGRESS)
-                  .map((m: any) => m.milestone_type)
+                .filter((m: any) => m.outcome !== MILESTONE_STATUS.PENDING && m.outcome !== MILESTONE_STATUS.IN_PROGRESS)
+                .map((m: any) => m.milestone_type)
               : []
           )
 
@@ -334,8 +334,8 @@ export class ManualMilestoneService {
           const existingCompletedTypes = new Set(
             existingHistory.isSuccess
               ? existingHistory.value
-                  .filter((m: any) => m.outcome !== MILESTONE_STATUS.PENDING && m.outcome !== MILESTONE_STATUS.IN_PROGRESS)
-                  .map((m: any) => m.milestone_type)
+                .filter((m: any) => m.outcome !== MILESTONE_STATUS.PENDING && m.outcome !== MILESTONE_STATUS.IN_PROGRESS)
+                .map((m: any) => m.milestone_type)
               : []
           )
 
@@ -466,18 +466,6 @@ export class ManualMilestoneService {
       } catch (progErr) {
         console.error('[ManualMilestoneService] progression hook error:', progErr)
       }
-
-      // Dispatch event to WorkflowReactionService (decoupled)
-      const { workflowReactionService } = await import('./WorkflowReactionService')
-      workflowReactionService.handleEvent('milestone_recorded', {
-        entityType: canonicalType,
-        entityId: data.entity_id,
-        data: {
-          milestone_code: data.milestone_type,
-          outcome: effectiveOutcome,
-          user_id: data.user_id,
-        },
-      }).catch(err => console.error('WorkflowReaction error:', err))
 
       // Dispatch ACQUISITION_NOTIFIED fork event for statutory declaration/execution milestones
       if (['SEC_9_NOTIFIED', 'SEC_19_NOTIFIED', 'RFT_S19_NOTIFIED', 'DEED_EXECUTED', 'DP_DEED_EXECUTED'].includes(data.milestone_type)) {

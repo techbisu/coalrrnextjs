@@ -14,7 +14,9 @@ export const CitizenVerifyOtpSchema = z.object({
   otp: z
     .string()
     .trim()
-    .regex(/^\d{6}$/, { message: 'validation.invalid_otp' }),
+    .regex(/^\d{6}$/, { message: 'validation.invalid_otp' })
+    .optional()
+    .or(z.literal('')),
   pan: z
     .string()
     .trim()

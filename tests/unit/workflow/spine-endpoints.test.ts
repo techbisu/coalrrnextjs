@@ -32,6 +32,8 @@ import * as ReadinessRoute from '@/app/api/workflow/spine/readiness/route'
 import * as InboxRoute from '@/app/api/workflow/spine/inbox/route'
 import * as ClaimRoute from '@/app/api/workflow/spine/claim/route'
 import * as HistoryRoute from '@/app/api/workflow/spine/history/route'
+import * as RoutingActionRoute from '@/app/api/workflow/routing-action/route'
+import * as ReExecuteRoute from '@/app/api/workflow/routing-action/[id]/re-execute/route'
 
 vi.mock('@/lib/db', () => ({
   db: {
@@ -459,6 +461,87 @@ describe('Derived Spine API Route Handlers (DEC-16)', () => {
     expect(json.error).toBe('validation.invalid_input')
   })
 
+  it.each([
+    ['director'],
+    ['Director'],
+    ['cmd'],
+    ['CMD'],
+    ['board'],
+    ['Board'],
+  ])('POST /api/workflow/spine/route rejects apex executive role "%s" before invoking spine engine', async (apexRole) => {
+    vi.spyOn(authorizeModule, 'authorizeApi').mockResolvedValueOnce({
+      success: true,
+      user: {
+        id: '300',
+        name: 'Apex Authority',
+        email: 'apex@coalrr.gov.in',
+        roles: [apexRole],
+        permissions: ['workflow.transition', 'proposal.edit', 'workflow.approve'],
+      } as any,
+    })
+    const routeSpy = vi.spyOn(WorkflowSpineEngine.prototype, 'route')
+
+    const req = new NextRequest('http://localhost:3000/api/workflow/spine/route', {
+      method: 'POST',
+      body: JSON.stringify({
+        processId: 'proc-123',
+        action: 'SANCTION',
+        toState: 'AdministrativeApproval',
+        justification: 'Attempting direct digital apex sanction transition',
+      }),
+    })
+
+    const res = await RouteRoute.POST(req)
+    expect(res.status).toBe(400)
+    const json = await res.json()
+    expect(json.error).toMatch(/Apex executive roles/)
+    expect(routeSpy).not.toHaveBeenCalled()
+  })
+
+  it('POST /api/workflow/spine/route allows authorized nodal officer (GM LRE) past apex guard', async () => {
+    vi.spyOn(authorizeModule, 'authorizeApi').mockResolvedValueOnce({
+      success: true,
+      user: {
+        id: '205',
+        name: 'GM LRE Nodal Officer',
+        email: 'gm.lre@coalrr.gov.in',
+        roles: ['GM LRE'],
+        permissions: ['workflow.transition', 'proposal.edit', 'workflow.approve', 'tier.hq_office'],
+      } as any,
+    })
+    const routeSpy = vi.spyOn(WorkflowSpineEngine.prototype, 'route').mockResolvedValueOnce({
+      isSuccess: true,
+      isFailure: false,
+      value: {
+        id: 'act-1',
+        processId: 'proc-123',
+        action: 'FORWARD',
+        fromState: 'HqVetting',
+        toState: 'AdministrativeApproval',
+        actorId: 205,
+        justification: 'External paper sanction recorded by GM LRE nodal officer',
+        recommendation: null,
+        inReplyTo: null,
+        meta: {},
+        createdAt: new Date(),
+      },
+    } as any)
+
+    const req = new NextRequest('http://localhost:3000/api/workflow/spine/route', {
+      method: 'POST',
+      body: JSON.stringify({
+        processId: 'proc-123',
+        action: 'FORWARD',
+        toState: 'AdministrativeApproval',
+        justification: 'External paper sanction recorded by GM LRE nodal officer',
+      }),
+    })
+
+    const res = await RouteRoute.POST(req)
+    expect(res.status).toBe(200)
+    expect(routeSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('GET /api/workflow/spine/inbox returns paged inbox for user', async () => {
     vi.spyOn(GetInboxUseCase.prototype, 'execute').mockResolvedValueOnce({
       isSuccess: true,
@@ -508,4 +591,181 @@ describe('Derived Spine API Route Handlers (DEC-16)', () => {
     const res = await ReadinessRoute.GET(req)
     expect(res.status).toBe(400)
   })
+
+  it('C1 & C7: spine routes use plugin-equipped DI singletons from workflow.di', async () => {
+    const {
+      workflowSpineEngine,
+      getProcessUseCase,
+      getAvailableRoutesUseCase,
+      checkReadinessUseCase,
+      claimProcessUseCase,
+    } = await import('@/infrastructure/di/modules/workflow.di')
+
+    // C1: workflowSpineEngine singleton must have MODULE_PLUGINS wired (including onTransition)
+    const pluginsMap = (workflowSpineEngine as any).plugins as Map<string, any>
+    expect(pluginsMap).toBeInstanceOf(Map)
+    expect(pluginsMap.size).toBeGreaterThan(0)
+    expect(typeof pluginsMap.get('LAND_SCHEDULE_CBA')?.onTransition).toBe('function')
+
+    // POST /api/workflow/spine/route must dispatch through the DI workflowSpineEngine singleton
+    const singletonSpy = vi.spyOn(workflowSpineEngine, 'route').mockResolvedValueOnce({
+      isSuccess: true,
+      isFailure: false,
+      value: {
+        id: 'act-di-1',
+        processId: 'proc-di-1',
+        action: 'FORWARD',
+        fromState: 'Drafting',
+        toState: 'UnitSubmitted',
+        actorId: 205,
+        justification: 'Routing through plugin-equipped workflowSpineEngine DI singleton',
+        recommendation: null,
+        inReplyTo: null,
+        meta: {},
+        createdAt: new Date(),
+      },
+    } as any)
+
+    const req = new NextRequest('http://localhost:3000/api/workflow/spine/route', {
+      method: 'POST',
+      body: JSON.stringify({
+        processId: 'proc-di-1',
+        action: 'FORWARD',
+        toState: 'UnitSubmitted',
+        justification: 'Routing through plugin-equipped workflowSpineEngine DI singleton',
+      }),
+    })
+    const res = await RouteRoute.POST(req)
+    expect(res.status).toBe(200)
+    expect(singletonSpy).toHaveBeenCalledTimes(1)
+
+    // C7: DI singletons for spine sub-routes are constructed and actively used
+    const getProcSpy = vi.spyOn(getProcessUseCase, 'execute').mockResolvedValueOnce({
+      isSuccess: true,
+      isFailure: false,
+      value: { id: 'proc-di-1', state: 'Drafting' },
+    } as any)
+    const procRes = await ProcessRoute.GET(
+      new NextRequest('http://localhost:3000/api/workflow/spine/process?processId=proc-di-1')
+    )
+    expect(procRes.status).toBe(200)
+    expect(getProcSpy).toHaveBeenCalledTimes(1)
+
+    const readinessSpy = vi.spyOn(checkReadinessUseCase, 'execute').mockResolvedValueOnce({
+      isSuccess: true,
+      isFailure: false,
+      value: { state: 'Drafting', canAdvance: true, gates: [] },
+    } as any)
+    const readRes = await ReadinessRoute.GET(
+      new NextRequest('http://localhost:3000/api/workflow/spine/readiness?processId=proc-di-1')
+    )
+    expect(readRes.status).toBe(200)
+    expect(readinessSpy).toHaveBeenCalledTimes(1)
+
+    const claimSpy = vi.spyOn(claimProcessUseCase, 'execute').mockResolvedValueOnce({
+      isSuccess: true,
+      isFailure: false,
+      value: { id: 'proc-di-1', claimedBy: 205 },
+    } as any)
+    const claimRes = await ClaimRoute.POST(
+      new NextRequest('http://localhost:3000/api/workflow/spine/claim', {
+        method: 'POST',
+        body: JSON.stringify({ processId: 'proc-di-1', action: 'CLAIM' }),
+      })
+    )
+    expect(claimRes.status).toBe(200)
+    expect(claimSpy).toHaveBeenCalledTimes(1)
+
+    const routesSpy = vi.spyOn(getAvailableRoutesUseCase, 'execute').mockResolvedValueOnce({
+      isSuccess: true,
+      isFailure: false,
+      value: { state: 'Drafting', routes: [] },
+    } as any)
+    const routesRes = await RouteRoute.GET(
+      new NextRequest('http://localhost:3000/api/workflow/spine/route?processId=proc-di-1')
+    )
+    expect(routesRes.status).toBe(200)
+    expect(routesSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('C19: routing-action & re-execute reject apex roles, forward actorPermissions, and Advance* use cases wire MODULE_PLUGINS', async () => {
+    const { AdvanceEmploymentWorkflowUseCase } = await import(
+      '@/application/use-cases/employment/AdvanceEmploymentWorkflowUseCase'
+    )
+    const { AdvanceLandAcquisitionWorkflowUseCase } = await import(
+      '@/application/use-cases/land-acquisition/AdvanceLandAcquisitionWorkflowUseCase'
+    )
+    const empUc = new AdvanceEmploymentWorkflowUseCase()
+    const laUc = new AdvanceLandAcquisitionWorkflowUseCase()
+    expect(((empUc as any).engine.plugins as Map<string, any>).size).toBeGreaterThan(0)
+    expect(((laUc as any).engine.plugins as Map<string, any>).size).toBeGreaterThan(0)
+
+    for (const apexRole of ['director', 'cmd', 'board']) {
+      vi.spyOn(authorizeModule, 'authorizeApi').mockResolvedValueOnce({
+        success: true,
+        user: { id: '300', roles: [apexRole], permissions: ['workflow.transition'] } as any,
+      })
+      const r1 = await RoutingActionRoute.POST(
+        new NextRequest('http://localhost:3000/api/workflow/routing-action', {
+          method: 'POST',
+          body: JSON.stringify({
+            entityType: 'acq_land_schedule',
+            entityId: 'p-1',
+            action: 'FORWARD',
+            toState: 'AdministrativeApproval',
+            justification: 'Attempting apex role routing-action directly',
+          }),
+        })
+      )
+      expect(r1.status).toBe(400)
+
+      vi.spyOn(authorizeModule, 'authorizeApi').mockResolvedValueOnce({
+        success: true,
+        user: { id: '300', roles: [apexRole], permissions: ['workflow.transition'] } as any,
+      })
+      const r2 = await ReExecuteRoute.POST(
+        new NextRequest('http://localhost:3000/api/workflow/routing-action/act-1/re-execute', {
+          method: 'POST',
+          body: JSON.stringify({
+            justification: 'Attempting apex role re-execute directly',
+          }),
+        }),
+        { params: Promise.resolve({ id: 'act-1' }) }
+      )
+      expect(r2.status).toBe(400)
+    }
+
+    const { workflowSpineEngine } = await import('@/infrastructure/di/modules/workflow.di')
+    const { db } = await import('@/lib/db')
+    vi.mocked(db.process.findFirst).mockResolvedValueOnce({ id: 'proc-ra-1', state: 'Drafting' } as any)
+    vi.spyOn(authorizeModule, 'authorizeApi').mockResolvedValueOnce({
+      success: true,
+      user: { id: '205', roles: ['Unit Surveyor'], permissions: ['workflow.transition', 'proposal.edit'] } as any,
+    })
+    const routeSpy = vi.spyOn(workflowSpineEngine, 'route').mockResolvedValueOnce({
+      isSuccess: true,
+      isFailure: false,
+      value: { id: 'act-ra-1' },
+    } as any)
+
+    const okRes = await RoutingActionRoute.POST(
+      new NextRequest('http://localhost:3000/api/workflow/routing-action', {
+        method: 'POST',
+        body: JSON.stringify({
+          entityType: 'acq_land_schedule',
+          entityId: 'p-1',
+          action: 'FORWARD',
+          toState: 'UnitSubmitted',
+          justification: 'Forwarding proposal through unified DI workflowSpineEngine',
+        }),
+      })
+    )
+    expect(okRes.status).toBe(200)
+    expect(routeSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        processId: 'proc-ra-1',
+        actorPermissions: ['workflow.transition', 'proposal.edit'],
+      })
+    )
+  }, 30000)
 })

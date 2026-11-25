@@ -17,7 +17,21 @@ const envSchema = z.object({
   CLAMAV_PORT: z.string().optional().transform(v => v ? parseInt(v, 10) : 3310),
 
   // Global Toggles
-  GLOBAL_OTP_ENABLED: z.string().optional().transform(v => v !== 'false'),
+  GLOBAL_OTP_ENABLED: z.string().optional().transform(v => {
+    if (v === undefined || v === null || v === '') return true
+    const lower = v.trim().toLowerCase()
+    return lower !== 'false' && lower !== '0' && lower !== 'off' && lower !== 'no'
+  }),
+  DISABLE_OTP: z.string().optional().transform(v => {
+    if (!v) return false
+    const lower = v.trim().toLowerCase()
+    return lower === 'true' || lower === '1' || lower === 'yes' || lower === 'on'
+  }),
+  NEXT_PUBLIC_DISABLE_OTP: z.string().optional().transform(v => {
+    if (!v) return false
+    const lower = v.trim().toLowerCase()
+    return lower === 'true' || lower === '1' || lower === 'yes' || lower === 'on'
+  }),
   ALLOW_TEST_OTP_EXPOSURE: z.string().default('true').transform(v => v === 'true' || v === '1'),
   NEXT_PUBLIC_APP_URL: z.string().default('http://localhost:3000'),
 

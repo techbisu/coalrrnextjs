@@ -348,7 +348,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Application and supporting proposal submitted for processing of the Section 4 Gazette Notification under the CBA Act.`,
       is_mandatory: true,
       display_order: 410,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_4"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_4"}]},
       input_schema: null,
     },
     {
@@ -359,7 +359,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Relevant project approval, prospecting approval, block allotment letter or CMD approval supporting the Section 4 proposal.`,
       is_mandatory: true,
       display_order: 420,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_4"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_4"}]},
       input_schema: null,
     },
     {
@@ -370,7 +370,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Block plan showing village boundaries together with the corresponding village schedule.`,
       is_mandatory: true,
       display_order: 430,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_4"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_4"}]},
       input_schema: null,
     },
     {
@@ -381,7 +381,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Certificate supporting that coal is likely to be found in the proposed area.`,
       is_mandatory: true,
       display_order: 440,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_4"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_4"}]},
       input_schema: null,
     },
     {
@@ -392,7 +392,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Certificate confirming that the proposed area is not leased for another purpose.`,
       is_mandatory: true,
       display_order: 450,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_4"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_4"}]},
       input_schema: null,
     },
     {
@@ -403,7 +403,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Certificate confirming that the plan and schedule are based on the required survey or revenue records.`,
       is_mandatory: true,
       display_order: 460,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_4"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_4"}]},
       input_schema: null,
     },
     {
@@ -414,7 +414,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `System-generated draft Section 4(1) notification prepared from the proposal and land schedule.`,
       is_mandatory: true,
       display_order: 470,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_4"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_4"}]},
       input_schema: {template_code:"CBA_SECTION_4_DRAFT_NOTIFICATION"},
     },
     {
@@ -425,7 +425,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Application and supporting proposal submitted for processing of the Section 7 Gazette Notification.`,
       is_mandatory: true,
       display_order: 510,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_7"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_7"}]},
       input_schema: null,
     },
     {
@@ -436,7 +436,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Detailed plan and schedule covering the area proposed for Section 7 notification.`,
       is_mandatory: true,
       display_order: 520,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_7"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_7"}]},
       input_schema: null,
     },
     {
@@ -447,7 +447,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `System-generated draft Section 7(1) notification prepared from the proposal and Section 7 schedule.`,
       is_mandatory: true,
       display_order: 530,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_7"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_7"}]},
       input_schema: {template_code:"CBA_SECTION_7_DRAFT_NOTIFICATION"},
     },
     {
@@ -458,7 +458,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Certificate confirming that the Section 7 area is not leased for another purpose.`,
       is_mandatory: true,
       display_order: 540,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_7"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_7"}]},
       input_schema: null,
     },
     {
@@ -469,7 +469,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Certificate confirming that the Section 7 plan and schedule are based on State revenue records.`,
       is_mandatory: true,
       display_order: 550,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_7"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_7"}]},
       input_schema: null,
     },
     {
@@ -480,7 +480,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Certificate supporting that sufficient coal is available in the proposed Section 7 area.`,
       is_mandatory: true,
       display_order: 560,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_7"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_7"}]},
       input_schema: null,
     },
     {
@@ -491,7 +491,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Certificate confirming that the Section 7 area is the same as or lies within the Section 4 notified area.`,
       is_mandatory: true,
       display_order: 570,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_7"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_7"}]},
       input_schema: null,
     },
     {
@@ -502,7 +502,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Application and supporting proposal submitted for processing of the Section 9 Gazette Notification.`,
       is_mandatory: true,
       display_order: 610,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_9"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_9"}]},
       input_schema: null,
     },
     {
@@ -513,7 +513,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `System-generated draft Section 9(1) declaration prepared from the proposal and Section 9 schedule.`,
       is_mandatory: true,
       display_order: 620,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_9"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_9"}]},
       input_schema: {template_code:"CBA_SECTION_9_DRAFT_NOTIFICATION"},
     },
     {
@@ -524,7 +524,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Detailed revenue plan and schedule covering the area proposed for Section 9 declaration.`,
       is_mandatory: true,
       display_order: 630,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_9"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_9"}]},
       input_schema: null,
     },
     {
@@ -535,7 +535,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `No Objection Certificate from the Coal Controller required for Section 9 processing.`,
       is_mandatory: true,
       display_order: 640,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_9"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_9"}]},
       input_schema: null,
     },
     {
@@ -546,7 +546,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `Application and supporting proposal submitted for processing of the Section 11 declaration.`,
       is_mandatory: true,
       display_order: 710,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_11"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_11"}]},
       input_schema: null,
     },
     {
@@ -557,7 +557,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `System-generated draft Section 11(1) order prepared according to the applicable prescribed format.`,
       is_mandatory: true,
       display_order: 720,
-      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"current_stage_cd",value:"SECTION_11"}]},
+      show_if: {and:[{op:"eq",field:"acq_mode_id",value:1},{op:"eq",field:"statutory_stage",value:"SECTION_11"}]},
       input_schema: {template_code:"CBA_SECTION_11_DRAFT_ORDER"},
     },
   ]

@@ -899,6 +899,8 @@
      Module business entities (such as `acq_proposal`, `compensation_payroll`, `employment_application`) maintain zero independent workflow state counters. Entity stage badges, timeline rendering, and readiness indicators are pure derived projections calculated from `process` and `workflow_action`.
   5. **FK Identity & Constraints**:
      In strict adherence to DEC-6, foreign keys strictly reference `public."user"(user_id)`. Comments and justifications are guarded by PostgreSQL DDL check constraints ($\ge 20$ trimmed characters per BR-29).
+  6. **Notify-Only Event Bus Discipline & Fan-Out (WORKFLOW_ROUTE_CHANGED)**:
+     Routing correctness NEVER rides asynchronous events (all state advancements and validations execute synchronously in-transaction). Domain event `WORKFLOW_ROUTE_CHANGED` is strictly notify-only and audit-only, fanning out in-app desk advisories (`processNotificationEvent`) and tamper-evident audit logs (`Audit.logCustomAction`) without altering transactional boundary state.
 - **Consequences**:
   - Eliminates multi-spine divergence and rogue state mutations across all 10 modules.
   - Guarantees fail-closed guard evaluation and atomic audit trail persistence.

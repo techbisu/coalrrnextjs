@@ -6,7 +6,10 @@ import type { NextRequest } from 'next/server'
 import { generateAndSendOTP } from '@/lib/otp'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
 import { headers } from 'next/headers'
-import { findCitizenByMobile } from '@/lib/citizen-auth'
+import { findCitizenByMobile, createCitizenSessionToken } from '@/lib/citizen-auth'
+import { systemConfigRepository } from '@/infrastructure/di/Container'
+import { authConfig } from '@/core/config/auth.config'
+import { db } from '@/lib/db'
 import { z } from 'zod'
 
 const CitizenLoginSchema = z.object({
@@ -39,6 +42,51 @@ export async function POST(req: NextRequest) {
       return badRequest('Mobile number is already registered. Please proceed to login.')
     }
 
+    // Check if OTP is globally enabled
+    const sysConfig = await systemConfigRepository.findByKey('global_otp_enabled')
+    const otpGloballyEnabled = authConfig.isOtpGloballyEnabled(sysConfig?.value)
+
+    if (!otpGloballyEnabled) {
+      if (mode === 'login' && registered) {
+        const sess = await createCitizenSessionToken(registered.id)
+        const response = ok({
+          requireOtp: false,
+          success: true,
+          sessionId: null,
+          isRegistered: true,
+          message: `Welcome back, ${registered.full_name}!`,
+          citizen: {
+            id: registered.id,
+            name: registered.full_name,
+            mobile: digits,
+          },
+        })
+        response.cookies.set(sess.cookieName, sess.token, sess.cookieOpts)
+        response.cookies.set(sess.timestampCookieName, Date.now().toString(), sess.cookieOpts)
+        return response
+      }
+
+      if (mode === 'register') {
+        const expires_at = new Date(Date.now() + 60 * 60 * 1000)
+        const session = await db.otp_session.create({
+          data: {
+            contact_value: digits,
+            purpose: 'CITIZEN_REGISTER',
+            otp_hash: 'BYPASSED_OTP_DISABLED',
+            is_used: true,
+            expires_at,
+          },
+        })
+        return ok({
+          requireOtp: false,
+          success: true,
+          sessionId: session.id,
+          isRegistered: false,
+          message: 'OTP verification bypassed. Please proceed with registration.',
+        })
+      }
+    }
+
     const h = await headers()
     const result = await generateAndSendOTP(
       null, // no employee user — citizen OTP rides contact_value only
@@ -49,6 +97,7 @@ export async function POST(req: NextRequest) {
     )
 
     return ok({
+      requireOtp: true,
       success: true,
       sessionId: result.sessionId,
       devOtp: result.devOtp,

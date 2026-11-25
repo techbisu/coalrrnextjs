@@ -467,7 +467,7 @@ describe('Plan 8.05: End-to-End M2 to M3 Terminal Hand-off Gate & Integration Ve
       actorRoles: ['GMLre'],
       justification: 'Drafting Gazette Section 4 notification for Ministry submission',
     })
-    await engine.route({
+    const rPublishS4 = await engine.route({
       processId,
       action: 'PUBLISH_S4',
       toState: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
@@ -475,6 +475,9 @@ describe('Plan 8.05: End-to-End M2 to M3 Terminal Hand-off Gate & Integration Ve
       actorRoles: ['AreaOffice'],
       justification: 'Central Gazette Section 4 Notification published in Official Gazette',
     })
+    if (!rPublishS4.isSuccess) {
+      console.error('rPublishS4 FAILED:', rPublishS4.error)
+    }
 
     // S4Published -> Sec7Preparation -> GazetteS7Pending -> GazetteS7Published
     await engine.route({
@@ -563,6 +566,10 @@ describe('Plan 8.05: End-to-End M2 to M3 Terminal Hand-off Gate & Integration Ve
       actorRoles: ['AreaLandOfficer', 'Admin'],
       justification: 'Statutory mutation complete and verified. Publishing acquisition and opening claim intake',
     })
+
+    if (!terminalHop.isSuccess) {
+      console.error('terminalHop FAILED:', terminalHop.error)
+    }
 
     expect(terminalHop.isSuccess).toBe(true)
     expect(terminalHop.value!.toState).toBe(LA_CBA_STATES.PUBLISHED)

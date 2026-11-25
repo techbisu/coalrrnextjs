@@ -33,7 +33,7 @@ export class DeletePlotUseCase implements IUseCase<DeletePlotRequest, DeletePlot
       const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
       const state = await resolveCurrentState(request.proposalId).catch(() => proposal.overall_status);
       const isEditable = isDraftingState(state);
-      if ((proposal as any).plots_locked || !isEditable) {
+      if (Boolean(proposal.plots_locked) || !isEditable) {
         return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
       }
 

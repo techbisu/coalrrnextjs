@@ -2,9 +2,7 @@ import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, badRequest, serverError } from '@/app/api/_lib'
 import { SpineInboxQuerySchema } from '@/shared/schemas/workflow-spine.schema'
-import { GetInboxUseCase } from '@/application/use-cases/workflow/spine/GetInboxUseCase'
-
-const getInboxUseCase = new GetInboxUseCase()
+import { getInboxUseCase } from '@/infrastructure/di/modules/workflow.di'
 
 export async function GET(req: NextRequest) {
   try {

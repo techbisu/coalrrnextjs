@@ -105,6 +105,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.THRESHOLD_MET,
       to: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
       requiredRoles: ['LandClerk', 'CollieryManager', 'Admin'],
+      guards: ['formAUploaded'],
       metadata: { label: 'Submit Form-V Nomination', variant: 'primary' },
     },
     {
@@ -112,6 +113,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.THRESHOLD_MET,
       to: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
       requiredRoles: ['LandClerk', 'CollieryManager', 'Admin'],
+      guards: ['formAUploaded'],
       metadata: { label: 'Submit Form-V Nomination', variant: 'primary' },
     },
     {
@@ -159,7 +161,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       to: EMPLOYMENT_STATES.APPOINTED,
       requiredRoles: ['GM_LRE', 'Admin'],
-      guards: ['eightGatesPass'],
+      guards: ['eightGatesPass', 'medicalPassed'],
       metadata: { label: 'Execute Appointment & Allocate Job Serial', variant: 'primary' },
     },
     {
@@ -167,7 +169,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       to: EMPLOYMENT_STATES.APPOINTED,
       requiredRoles: ['GM_LRE', 'Admin'],
-      guards: ['eightGatesPass'],
+      guards: ['eightGatesPass', 'medicalPassed'],
       metadata: { label: 'Execute Appointment & Allocate Job Serial', variant: 'primary' },
     },
 

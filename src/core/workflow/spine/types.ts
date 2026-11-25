@@ -149,6 +149,8 @@ export interface WorkflowActionDTO {
   justification: string
   recommendation: string | null
   inReplyTo: string | null
+  userAgent?: string | null
+  ipAddress?: string | null
   meta: Record<string, unknown> | null
   tasksCompleted?: WorkflowTaskCompleted[]
   createdAt: Date

@@ -36,6 +36,10 @@ export interface ProposalDTO {
   has_tribal_land?: boolean;
   is_disputed_land?: boolean;
   has_formal_negotiation?: boolean;
+  /**
+   * Derived domain/runtime lock flag computed from `!isDraftingState(state)` and entity_flag.
+   * NOT a persisted DB column on `acquisition.acq_proposal` (removed in M73).
+   */
   plots_locked?: boolean;
   entry_by: string;
 }
@@ -148,6 +152,7 @@ export interface IProposalRepository {
   addPlots(proposalId: string, plots: PlotScheduleDTO[], landTypes: PlotScheduleLandTypeDTO[]): Promise<void>;
   updatePlot(proposalId: string, plotNo: string, plotData: PlotScheduleDTO, landTypesData: PlotScheduleLandTypeDTO[]): Promise<void>;
   deletePlot(proposalId: string, plotNo: string): Promise<void>;
+  /** Returns derived plot lock state (`plots_locked` computed from spine state / entity_flag, not a DB column). */
   getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; plots_locked: boolean; plot_count: number } | null>;
     lockPlotSchedule(proposalId: string): Promise<void>;
     checkPlotModificationAllowed(proposalId: string): Promise<{ allowed: boolean; reason?: 'NOT_FOUND' | 'LOCKED' | 'NOT_DRAFTING' }>;

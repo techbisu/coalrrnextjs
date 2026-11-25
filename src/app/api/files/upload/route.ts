@@ -5,6 +5,10 @@ import { getCurrentUser } from '@/lib/auth';
 import { getCurrentCitizen } from '@/lib/citizen-auth';
 import path from 'path';
 
+export async function GET() {
+  return NextResponse.json({ status: 'ok', endpoint: '/api/files/upload' });
+}
+
 export async function POST(request: Request) {
   try {
     // Get authenticated user — support both enterprise employee session and public citizen portal session (DEC-3)
@@ -17,13 +21,15 @@ export async function POST(request: Request) {
     const owner_id = user ? user.id : citizen!.id;
 
     const formData = await request.formData();
-    const file = formData.get('file') as File;
+    const file = (formData.get('file') || formData.get('document') || formData.get('upload')) as File | null;
     const entity_type = formData.get('entity_type') as string | null;
     const entity_id = formData.get('entity_id') as string | null;
-    const module = formData.get('module') as string | null;
+    const category = formData.get('category') as string | null;
+    const module = (formData.get('module') as string | null) || category;
     const rawTags = formData.get('tags') as string | null;
     const tag = formData.get('tag') as string | null;
     const tagsList: string[] = [];
+
     if (rawTags) {
       try {
         const parsed = JSON.parse(rawTags);
@@ -33,6 +39,7 @@ export async function POST(request: Request) {
       }
     }
     if (tag && !tagsList.includes(tag)) tagsList.push(tag);
+    if (category && !tagsList.includes(category)) tagsList.push(category);
     if (module && !tagsList.includes(module)) tagsList.push(module);
     if (tagsList.length === 0) tagsList.push('documents');
 
@@ -40,8 +47,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
 
+    // Resolve MIME type fallback from filename extension if browser omitted file.type
+    const ext = path.extname(file.name).toLowerCase();
+    let resolvedMimeType = file.type;
+    if (!resolvedMimeType) {
+      if (ext === '.pdf') resolvedMimeType = 'application/pdf';
+      else if (ext === '.jpg' || ext === '.jpeg') resolvedMimeType = 'image/jpeg';
+      else if (ext === '.png') resolvedMimeType = 'image/png';
+      else if (ext === '.docx') resolvedMimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    }
+
     // Validate using the unified schema
-    const validation = DocumentUploadSchema.safeParse({ file });
+    const validation = DocumentUploadSchema.safeParse({
+      file: {
+        size: file.size,
+        type: resolvedMimeType,
+      },
+    });
     if (!validation.success) {
       const errorMsg = (validation.error as any).errors?.[0]?.message || 'Validation failed';
       return NextResponse.json(
@@ -58,7 +80,7 @@ export async function POST(request: Request) {
     const result = await uploadFileUseCase.execute({
       buffer,
       originalName: original_name,
-      mimeType: file.type,
+      mimeType: resolvedMimeType || 'application/octet-stream',
       sizeBytes: file.size,
       ownerId: owner_id,
       entityType: entity_type || undefined,
@@ -71,7 +93,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: result.error as string }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true, file_id: result.value?.id });
+    const fileId = result.value?.id;
+
+    return NextResponse.json({
+      success: true,
+      file_id: fileId,
+      fileId: fileId,
+      id: fileId,
+      data: {
+        id: fileId,
+        file_id: fileId,
+        fileId: fileId,
+      },
+    });
   } catch (error: any) {
     console.error('Upload Error:', error);
     return NextResponse.json({ error: 'Internal Server Error', details: error.message }, { status: 500 });

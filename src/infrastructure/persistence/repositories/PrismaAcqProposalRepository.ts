@@ -554,7 +554,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       has_tribal_land: flagMap['has_tribal_land'] ?? false,
       is_disputed_land: flagMap['is_disputed_land'] ?? false,
       has_formal_negotiation: flagMap['has_formal_negotiation'] ?? false,
-      plots_locked: !isDraftingState(prop.overall_status),
+      plots_locked: Boolean(flagMap['plots_locked']) || !isDraftingState(prop.overall_status),
       overall_status: prop.overall_status,
       entry_by: prop.entry_by
     };

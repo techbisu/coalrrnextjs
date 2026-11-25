@@ -325,9 +325,10 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
   })
 
   describe('Configurable Signature Sequence Policy', () => {
-    it('exports SIGNATURE_SEQUENCE_POLICY with SUPERIOR_SUPREMACY mode default', () => {
-      expect(SIGNATURE_SEQUENCE_POLICY.allowSuperiorBypassByDefault).toBe(true)
+    it('exports SIGNATURE_SEQUENCE_POLICY with STRICT_SEQUENTIAL mode default', () => {
+      expect(SIGNATURE_SEQUENCE_POLICY.allowSuperiorBypassByDefault).toBe(false)
       expect(['SUPERIOR_SUPREMACY', 'STRICT_SEQUENTIAL']).toContain(SIGNATURE_SEQUENCE_POLICY.mode)
+      expect(SIGNATURE_SEQUENCE_POLICY.mode).toBe('STRICT_SEQUENTIAL')
     })
   })
 })

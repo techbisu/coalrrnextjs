@@ -6,6 +6,7 @@ import { PrismaAcqProposalRepository } from '@/infrastructure/persistence/reposi
 import { NotFoundException } from '@/core/errors'
 import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
+import { isDraftingState } from '@/core/config/module-codes.config'
 import { proposalConfig } from '@/core/config/proposal.config'
 import { PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService'
 import { resolveProposalTitle, resolveProposalDescription } from '@/shared/utils/proposal.utils'
@@ -206,6 +207,11 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       };
     });
 
+    // Live workflow state is resolved through canonical Single Spine (BR-30)
+    const resolvedState = await resolveCurrentState(request.proposalId).catch(
+      () => data.overall_status || 'Drafting'
+    )
+
     const response: GetProposalDetailsResponse = {
       id: data.proposal_id.toString(),
       schedule_code: data.proposal_no,
@@ -227,7 +233,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
         : [],
       acq_mode_id: Number(data.acq_mode_id),
       // Live workflow state is resolved through canonical Single Spine (BR-30)
-      state: await resolveCurrentState(request.proposalId).catch(() => data.overall_status || 'Drafting'),
+      state: resolvedState,
       overall_status: data.overall_status || 'Drafting',
       proposal_title: resolveProposalTitle(data.purpose_justification, data.project?.projNm, data.proposal_no),
       description: resolveProposalDescription(data.purpose_justification, data.proposal_no),
@@ -256,7 +262,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       rate_tenancy_no_emp: data.rate_tenancy_land_no_emp?.toString() || '0',
       rate_govt_land: data.rate_govt_land?.toString() || '0',
       rate_forest_land: data.rate_forest_land?.toString() || '0',
-      plots_locked: (data as any).plots_locked ?? false,
+      plots_locked: !isDraftingState(resolvedState),
       items: items,
       entry_ts: new Date(data.proposal_dt).toISOString(),
     }

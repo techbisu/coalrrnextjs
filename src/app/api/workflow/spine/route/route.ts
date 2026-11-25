@@ -1,17 +1,9 @@
 import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
 import { ok, badRequest, notFound, serverError, readJson } from '@/app/api/_lib'
 import { GetAvailableRoutesQuerySchema, ExecuteRouteSchema } from '@/shared/schemas/workflow-spine.schema'
-import { GetAvailableRoutesUseCase } from '@/application/use-cases/workflow/spine/GetAvailableRoutesUseCase'
-import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
-import { FLOWS } from '@/core/workflow/spine/registry'
-import { GUARDS } from '@/core/workflow/spine/guards'
-
-const getAvailableRoutesUseCase = new GetAvailableRoutesUseCase()
-const engine = new WorkflowSpineEngine({
-  flows: FLOWS as any,
-  guards: GUARDS,
-})
+import { workflowSpineEngine, getAvailableRoutesUseCase } from '@/infrastructure/di/modules/workflow.di'
 
 export async function GET(req: NextRequest) {
   try {
@@ -78,11 +70,18 @@ export async function POST(req: NextRequest) {
       return badRequest('validation.invalid_input', parsed.error.format())
     }
 
+    // Reject apex executive roles: paper sanctions must be recorded by vetting/nodal officers
+    if (hasAnyRole(auth.user, ['director', 'cmd', 'board'])) {
+      return badRequest(
+        'Apex executive roles (director, cmd, board) do not perform digital workflow transitions directly. External paper sanctions must be recorded by authorized vetting/nodal officers.'
+      )
+    }
+
     const actorId = auth.user.id ? Number(auth.user.id) : 0
     const actorRoles = auth.user.roles ?? []
     const actorPermissions = auth.user.permissions ?? []
 
-    const result = await engine.route({
+    const result = await workflowSpineEngine.route({
       processId: parsed.data.processId,
       action: parsed.data.action,
       toState: parsed.data.toState,

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { POST } from '@/app/api/files/upload/route';
+import { POST, GET } from '@/app/api/files/upload/route';
 import { getCurrentUser } from '@/lib/auth';
 import { getCurrentCitizen } from '@/lib/citizen-auth';
 import { uploadFileUseCase } from '@/infrastructure/di/Container';
@@ -79,6 +79,8 @@ describe('POST /api/files/upload — Dual Realm Authentication (DEC-3)', () => {
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.file_id).toBe('file-uuid-1');
+    expect(json.fileId).toBe('file-uuid-1');
+    expect(json.id).toBe('file-uuid-1');
     expect(uploadFileUseCase.execute).toHaveBeenCalledWith(
       expect.objectContaining({
         ownerId: 'emp-456',
@@ -112,6 +114,7 @@ describe('POST /api/files/upload — Dual Realm Authentication (DEC-3)', () => {
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.file_id).toBe('file-uuid-citizen-doc');
+    expect(json.fileId).toBe('file-uuid-citizen-doc');
     expect(uploadFileUseCase.execute).toHaveBeenCalledWith(
       expect.objectContaining({
         ownerId: 'citizen-uuid-789',
@@ -120,5 +123,12 @@ describe('POST /api/files/upload — Dual Realm Authentication (DEC-3)', () => {
         entityId: 'claim-123',
       })
     );
+  });
+
+  it('responds with 200 on GET /api/files/upload health check', async () => {
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe('ok');
   });
 });

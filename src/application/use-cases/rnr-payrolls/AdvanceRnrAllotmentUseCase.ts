@@ -10,7 +10,7 @@ import { IUseCase, Result, Ok, Fail } from '@/core'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { RNR_ALLOTMENT_STATES } from '@/core/workflow/flows/rnr.flow'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
-import { FLOWS } from '@/core/workflow/spine/registry'
+import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
 import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
@@ -34,8 +34,7 @@ export interface AdvanceRnrAllotmentRequest {
 }
 
 export class AdvanceRnrAllotmentUseCase
-  implements IUseCase<AdvanceRnrAllotmentRequest, WorkflowActionDTO>
-{
+  implements IUseCase<AdvanceRnrAllotmentRequest, WorkflowActionDTO> {
   private engine: WorkflowSpineEngine
 
   constructor(options?: {
@@ -48,6 +47,7 @@ export class AdvanceRnrAllotmentUseCase
         prisma: options?.prisma,
         flows: FLOWS as any,
         guards: GUARDS,
+        plugins: [...MODULE_PLUGINS],
       })
   }
 

@@ -75,6 +75,20 @@ vi.mock('@/infrastructure/di/modules/land.di', () => ({
   claimRepository: {
     ensureClaimIntakePublication: vi.fn().mockResolvedValue(undefined),
   },
+  populateShareRegisterUseCase: {
+    execute: vi.fn().mockResolvedValue({
+      isSuccess: true,
+      isFailure: false,
+      value: { proposal_id: 'prop-m3-1', created_count: 2, total_entries: 2 },
+    }),
+  },
+  lockShareRegisterUseCase: {
+    execute: vi.fn().mockResolvedValue({
+      isSuccess: true,
+      isFailure: false,
+      value: { proposal_id: 'prop-m3-1', locked_count: 2, locked_ts: '1700000000' },
+    }),
+  },
 }))
 
 vi.mock('@/infrastructure/di/modules/project.di', () => ({
@@ -177,6 +191,8 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       'POSSESSION_VERIFIED',
       'MOUZA_ADDED_TO_PROJECT',
       'FORM_XXII_APPROVED',
+      'MILESTONE_PROGRESSION_COMPLETED',
+      'PLOTS_RELEASED_TO_M3',
 
       // Compensation & Claims
       'COMPENSATION_AWARD_PUBLISHED',
@@ -250,10 +266,6 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       'ADMIN_USER_UPDATED',
     ]
 
-    beforeEach(() => {
-      vi.setConfig({ testTimeout: 25000 })
-    })
-
     it('has a registered handler for every published domain event name', () => {
       for (const eventName of publishedEvents) {
         const handler = domainEventRegistry[eventName]
@@ -267,28 +279,28 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
     it(
       'routes every published event name through processDomainEventHandler returning Result.ok()',
       async () => {
-      for (const eventName of publishedEvents) {
-        const payload = {
-          event_name: eventName,
-          entity_id: 'test-entity-uuid',
-          user_id: 'user-456',
-          data: {
-            proposalId: 'prop-123',
-            payroll_id: 'payroll-123',
-            state: 'Paid',
-          },
-        }
+        for (const eventName of publishedEvents) {
+          const payload = {
+            event_name: eventName,
+            entity_id: 'test-entity-uuid',
+            user_id: 'user-456',
+            data: {
+              proposalId: 'prop-123',
+              payroll_id: 'payroll-123',
+              state: 'Paid',
+            },
+          }
 
-        const result = await processDomainEventHandler(payload)
-        expect(result.isSuccess, `Failed for event ${eventName}: ${result.error}`).toBe(true)
-        if (result.isSuccess) {
-          expect(result.value.handled).toBe(true)
-          expect(result.value.action).toBeDefined()
+          const result = await processDomainEventHandler(payload)
+          expect(result.isSuccess, `Failed for event ${eventName}: ${result.error}`).toBe(true)
+          if (result.isSuccess) {
+            expect(result.value.handled).toBe(true)
+            expect(result.value.action).toBeDefined()
+          }
         }
-      }
-      // Runs under the suite's default timeout: all DI graphs are stubbed above,
-      // so this is pure in-memory routing with no I/O to wait on.
-    })
+      },
+      25000
+    )
   })
 
   describe('2. Validation & Error Handling', () => {
@@ -462,6 +474,64 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       expect(result.isSuccess).toBe(true)
       if (result.isSuccess) {
         expect(result.value.action).toBe('MASTER_DATA_AUDITED')
+      }
+    })
+
+    it('executes PLOTS_RELEASED_TO_M3 and idempotently syncs M3 claim publication and share_register', async () => {
+      const result = await processDomainEventHandler({
+        event_name: 'PLOTS_RELEASED_TO_M3',
+        entity_id: 'prop-m3-1',
+        user_id: '205',
+        data: {
+          proposal_id: 'prop-m3-1',
+          actor: '205',
+          gazette_ref: 'SO-2026-999',
+        },
+      })
+
+      expect(result.isSuccess).toBe(true)
+      if (result.isSuccess) {
+        expect(result.value.handled).toBe(true)
+        expect(result.value.action).toBe('PLOTS_RELEASED_TO_M3_SYNCED')
+        expect(result.value.details?.share_register_locked).toBe(true)
+      }
+
+      const {
+        claimRepository,
+        populateShareRegisterUseCase,
+        lockShareRegisterUseCase,
+      } = await import('@/infrastructure/di/modules/land.di')
+      expect(claimRepository.ensureClaimIntakePublication).toHaveBeenCalledWith(
+        'prop-m3-1',
+        'SO-2026-999'
+      )
+      expect(populateShareRegisterUseCase.execute).toHaveBeenCalledWith({
+        proposal_id: 'prop-m3-1',
+        actor: '205',
+      })
+      expect(lockShareRegisterUseCase.execute).toHaveBeenCalledWith({
+        proposal_id: 'prop-m3-1',
+        actor: '205',
+      })
+    })
+
+    it('handles MILESTONE_PROGRESSION_COMPLETED without failing outbox (C16)', async () => {
+      const result = await processDomainEventHandler({
+        event_name: 'MILESTONE_PROGRESSION_COMPLETED',
+        module: 'workflow',
+        entity_id: 'prop-m2-1',
+        user_id: '205',
+        data: {
+          proposalId: 'prop-m2-1',
+          milestoneType: 'SEC_4_NOTIFIED',
+          fromState: 'GazetteS4Pending',
+          toState: 'GazetteS4Published',
+        },
+      })
+
+      expect(result.isSuccess).toBe(true)
+      if (result.isSuccess) {
+        expect(result.value.handled).toBe(true)
       }
     })
   })

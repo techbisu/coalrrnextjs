@@ -2924,6 +2924,8 @@ model workflow_action {
   in_reply_to    String?           @db.Uuid
   meta           Json?             @default("{}")
   created_at     DateTime          @default(now()) @db.Timestamptz(6)
+  user_agent     String?
+  ip_address     String?           @db.VarChar(45)
   actor          user              @relation("workflow_action_actor", fields: [actor_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "workflow_action_actor_id_fkey")
   parent_action  workflow_action?  @relation("workflow_action_reply", fields: [in_reply_to], references: [id], onUpdate: NoAction, map: "workflow_action_in_reply_to_fkey")
   replies        workflow_action[] @relation("workflow_action_reply")

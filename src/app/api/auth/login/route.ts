@@ -1,7 +1,8 @@
 // POST /api/auth/login — Login for ECL (email+password) and citizens (mobile+OTP)
 import { createSession } from '@/lib/auth'
-import { findCitizenByMobile } from '@/lib/citizen-auth'
+import { findCitizenByMobile, createCitizenSessionToken } from '@/lib/citizen-auth'
 import { adminUserRepository, systemConfigRepository } from '@/infrastructure/di/Container'
+import { authConfig } from '@/core/config/auth.config'
 import { ok, badRequest, serverError } from '../../_lib'
 import bcrypt from 'bcrypt'
 import type { NextRequest } from 'next/server'
@@ -51,9 +52,11 @@ export async function POST(req: NextRequest) {
 
       // Check if OTP is globally enabled or enabled for this user
       const sysConfig = await systemConfigRepository.findByKey('global_otp_enabled')
-      const isGlobalOtpEnabled = sysConfig?.value === 'true'
+      const isGlobalOtpEnabled = authConfig.isOtpGloballyEnabled(sysConfig?.value)
 
-      if (isGlobalOtpEnabled || user.otpEnabled) {
+      // When OTP is globally enabled, check user preference (defaults to true).
+      // When OTP is globally disabled, OTP is completely bypassed for everyone.
+      if (isGlobalOtpEnabled && user.otpEnabled) {
         const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
         const userAgent = req.headers.get('user-agent') || undefined;
         const { sessionId, devOtp } = await generateAndSendOTP(user.id, 'auth', user.email || undefined, 'AUTH_LOGIN', { ipAddress, userAgent })
@@ -61,7 +64,7 @@ export async function POST(req: NextRequest) {
       }
 
       const authUser = await createSession(user.id.toString())
-      return ok({ user: { id: authUser.id, name: authUser.name, tenant_id: authUser.tenant_id, email: authUser.email, designation: authUser.designation }, message: `Welcome back, ${authUser.name}` })
+      return ok({ requireOtp: false, user: { id: authUser.id, name: authUser.name, tenant_id: authUser.tenant_id, email: authUser.email, designation: authUser.designation }, message: `Welcome back, ${authUser.name}` })
     }
     if (portalCheck.data.portal === 'public') {
       const parsed = PublicLoginSchema.safeParse(body)
@@ -74,6 +77,28 @@ export async function POST(req: NextRequest) {
       const registered = await findCitizenByMobile(digits)
       if (!registered) {
         return badRequest('Mobile number is not registered. Please register your account first.')
+      }
+
+      const sysConfig = await systemConfigRepository.findByKey('global_otp_enabled')
+      const isGlobalOtpEnabled = authConfig.isOtpGloballyEnabled(sysConfig?.value)
+
+      if (!isGlobalOtpEnabled) {
+        const sess = await createCitizenSessionToken(registered.id)
+        const response = ok({
+          requireOtp: false,
+          success: true,
+          message: `Welcome back, ${registered.full_name}`,
+          user: {
+            id: registered.id,
+            name: registered.full_name,
+            tenant_id: 'public',
+            mobile: digits,
+            roles: ['citizen'],
+          }
+        })
+        response.cookies.set(sess.cookieName, sess.token, sess.cookieOpts)
+        response.cookies.set(sess.timestampCookieName, Date.now().toString(), sess.cookieOpts)
+        return response
       }
 
       const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined

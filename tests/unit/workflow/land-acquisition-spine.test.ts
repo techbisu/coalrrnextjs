@@ -37,6 +37,8 @@ function createMockPrisma() {
   const proposals = new Map<string, any>()
   const plotSchedules = new Map<string, any>()
   const shareRegisters = new Map<string, any>()
+  const documentInstances: any[] = []
+  const costRateSchedules: any[] = []
 
   const client: any = {
     acq_proposal: {
@@ -49,6 +51,23 @@ function createMockPrisma() {
         proposals.set(where.proposal_id, updated)
         return updated
       }),
+    },
+    cost_rate_schedule: {
+      findMany: vi.fn(async () => costRateSchedules),
+    },
+    document_instance: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        for (const d of documentInstances) {
+          if (where.proposal_id && d.proposal_id !== where.proposal_id) continue
+          if (where.application_id && d.application_id !== where.application_id && d.proposal_id !== where.application_id) continue
+          if (where.template_code && d.template_code !== where.template_code) continue
+          return { ...d }
+        }
+        return null
+      }),
+    },
+    mine: {
+      findMany: vi.fn(async () => []),
     },
     plot_schedule: {
       findMany: vi.fn(async ({ where }: any) => {
@@ -157,7 +176,7 @@ function createMockPrisma() {
     $queryRaw: vi.fn(async () => []),
   }
 
-  return { client, processes, actions, proposals, plotSchedules, shareRegisters }
+  return { client, processes, actions, proposals, plotSchedules, shareRegisters, documentInstances, costRateSchedules }
 }
 
 const mockSurveyorUser: AuthUserSubject = {
@@ -249,6 +268,33 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
     })
 
     it('should advance from Drafting to UnitSubmitted and directly to AreaVetting, and support Area-dispatched CrossCollieryVerification', async () => {
+      // Seed valid drafting prerequisites for fail-closed draftingRequirementsCleared & plotsValidated gates
+      mockPrisma.proposals.set(proposalId, {
+        proposal_id: proposalId,
+        acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        overall_status: LA_DP_STATES.DRAFTING,
+        cost_sheet_locked: true,
+        cross_colliery_cds: [],
+      })
+      mockPrisma.plotSchedules.set('sched-dp-init-1', {
+        schedule_id: 'sched-dp-init-1',
+        proposal_id: proposalId,
+        plot_no: '101',
+        total_ror_area: 4.0,
+        previously_purchased_area: 0,
+        available_area: 4.0,
+        annexure_state: 'A',
+        del_ts: null,
+      })
+      mockPrisma.costRateSchedules.push({ schedule_id: 'crs-dp-1', is_locked: true })
+      mockPrisma.documentInstances.push({
+        proposal_id: proposalId,
+        application_id: proposalId,
+        template_code: 'FORM_XVI',
+        status: 'SIGNED',
+        signature_data_json: [{ sig_permission: 'form_xvi.sign.surveyor', role: 'Surveyor' }],
+      })
+
       // Step 1: Drafting -> UnitSubmitted
       const step1 = await useCase.execute({
         proposalId,

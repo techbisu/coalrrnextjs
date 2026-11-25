@@ -10,7 +10,7 @@ import { IUseCase, Result, Ok, Fail } from '@/core'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { PROJECT_MASTER_STATES } from '@/core/workflow/flows/projectMaster.flow'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
-import { FLOWS } from '@/core/workflow/spine/registry'
+import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
 import {
@@ -33,8 +33,7 @@ export interface AdvanceProjectWorkflowRequest {
 }
 
 export class AdvanceProjectWorkflowUseCase
-  implements IUseCase<AdvanceProjectWorkflowRequest, WorkflowActionDTO>
-{
+  implements IUseCase<AdvanceProjectWorkflowRequest, WorkflowActionDTO> {
   private engine: WorkflowSpineEngine
   private projectRepo?: IProjectRepository
 
@@ -49,6 +48,7 @@ export class AdvanceProjectWorkflowUseCase
         prisma: options?.prisma,
         flows: FLOWS as any,
         guards: GUARDS,
+        plugins: [...MODULE_PLUGINS],
       })
     this.projectRepo = options?.projectRepo
   }

@@ -45,6 +45,34 @@ export const employmentGuards: Record<string, GuardFn> = {
   },
 
   /**
+   * formAUploaded (BR-FormA).
+   * Verifies signed physical Form-A document has been uploaded to the pool before application submission.
+   */
+  formAUploaded: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (ctx.meta?.skipFormACheck || ctx.meta?.bypassGuards) {
+        return { passed: true }
+      }
+      const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
+      const pool = await client?.nominee_pool?.findUnique?.({
+        where: { pool_id: ctx.entityId },
+        select: { signed_form_a_doc_id: true },
+      })
+      return pool?.signed_form_a_doc_id
+        ? { passed: true }
+        : {
+            passed: false,
+            reason: 'Form-A signed copy must be uploaded before employment application (BR-FormA)',
+          }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `Form-A upload guard evaluation error: ${err.message}`,
+      }
+    }
+  },
+
+  /**
    * medicalPassed.
    * Verifies candidate fitness certification prior to appointment order drafting.
    */

@@ -144,6 +144,37 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
       }
     }
   })
+
+  it('registers ChecklistFullySatisfiedGuard and attaches all C6 domain guards to flow edges', () => {
+    expect(GUARDS.ChecklistFullySatisfiedGuard).toBeTypeOf('function')
+
+    const c6Guards = [
+      'milestoneRecorded',
+      'plotsValidated',
+      'medicalPassed',
+      'draftingRequirementsCleared',
+      'formViiCleared',
+      'pafPanVerified',
+      'pafMembersVerified',
+    ]
+
+    const attachedGuards = new Set<string>()
+    for (const flow of ALL_FLOWS) {
+      for (const edge of flow.transitions) {
+        for (const g of edge.guards ?? []) {
+          attachedGuards.add(g)
+        }
+      }
+    }
+
+    for (const guardName of c6Guards) {
+      expect(GUARDS[guardName], `Guard "${guardName}" must be defined in GUARDS`).toBeTypeOf('function')
+      expect(
+        attachedGuards.has(guardName),
+        `Guard "${guardName}" must be attached to at least one flow transition edge`
+      ).toBe(true)
+    }
+  })
 })
 
 describe('Central Flow Registry (FLOWS) & resolveFlow() Resolver', () => {

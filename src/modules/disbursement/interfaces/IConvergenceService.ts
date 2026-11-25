@@ -11,6 +11,7 @@ export interface ConvergenceDetails {
   possession_taken: boolean
   census_locked: boolean
   is_direct_purchase_bypass: boolean
+  skip_pillar_3?: boolean
   encroachment_free?: boolean
 }
 
@@ -28,6 +29,9 @@ export interface ConvergenceCandidateInput {
   paf_id?: string | null
   plot_id?: string | null
   acq_mode_id?: number | bigint | null
+  acq_mode?: string | null
+  deed_reg_no?: string | null
+  skip_pillar_3?: boolean | null
   // Pre-resolved pillar states for testing or candidate evaluation
   award_state?: string | null
   claim_state?: string | null

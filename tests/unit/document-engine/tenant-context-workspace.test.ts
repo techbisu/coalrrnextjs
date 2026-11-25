@@ -78,7 +78,7 @@ describe('Document Engine - Robust Tenant Context Resolution', () => {
   })
 
   describe('StartDocumentWorkspaceUseCase', () => {
-    it('creates a new workspace instance and dispatches createReviewTasks with synthesized tenant context when no request context exists', async () => {
+    it('creates a new workspace instance cleanly without active request context', async () => {
       // Ensure no active tenant context
       expect(getTenantTransactionContext()).toBeUndefined()
 

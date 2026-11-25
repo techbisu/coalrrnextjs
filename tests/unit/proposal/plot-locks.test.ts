@@ -479,4 +479,42 @@ describe('M2 Lock Points: Layer 1 API Route Guards (409 Conflict)', () => {
     const json = await response.json()
     expect(json.error).toBe('Calculation sheet is locked. Cost calculations can only be edited during the Drafting or LimitBreached state.')
   })
+
+  it('C4: GetProposalDetailsUseCase derives plots_locked from workflow state instead of dropped DB column', async () => {
+    const { GetProposalDetailsUseCase } = await import(
+      '@/application/use-cases/proposal/GetProposalDetailsUseCase'
+    )
+
+    const baseProposalRow = {
+      proposal_id: 'prop-c4-1',
+      proposal_no: 'PROP/C4/001',
+      proposal_dt: new Date('2026-01-01T00:00:00Z'),
+      proj_cd: 'PROJ-1',
+      area_cd: 'AREA-1',
+      mine_cd: 'MINE-1',
+      acq_mode_id: 1,
+      purpose_justification: 'Expansion plot schedule',
+      overall_status: 'AreaVetting',
+      entry_by: 'surveyor-1',
+      cross_colliery_cds: [],
+      plot_schedule: [],
+    }
+
+    const mockRepo: any = {
+      getProposalDetailsWithPlots: vi
+        .fn()
+        .mockResolvedValueOnce(baseProposalRow)
+        .mockResolvedValueOnce({ ...baseProposalRow, overall_status: 'Drafting' }),
+      findMineAndAreaNameByCode: vi.fn().mockResolvedValue(null),
+    }
+
+    const useCase = new GetProposalDetailsUseCase(mockRepo)
+    const lockedRes = await useCase.execute({ proposalId: 'prop-c4-1' })
+    expect(lockedRes.isSuccess).toBe(true)
+    expect(lockedRes.value!.plots_locked).toBe(true)
+
+    const draftingRes = await useCase.execute({ proposalId: 'prop-c4-1' })
+    expect(draftingRes.isSuccess).toBe(true)
+    expect(draftingRes.value!.plots_locked).toBe(false)
+  })
 })

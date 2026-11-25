@@ -11,7 +11,7 @@ import { IUseCase, Result, Ok, Fail } from '@/core'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { RNR_PAYROLL_STATES } from '@/core/workflow/flows/rnr.flow'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
-import { FLOWS } from '@/core/workflow/spine/registry'
+import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
 import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
@@ -30,8 +30,7 @@ export interface AdvanceRnrPayrollRequest {
 }
 
 export class AdvanceRnrPayrollUseCase
-  implements IUseCase<AdvanceRnrPayrollRequest, WorkflowActionDTO>
-{
+  implements IUseCase<AdvanceRnrPayrollRequest, WorkflowActionDTO> {
   private engine: WorkflowSpineEngine
 
   constructor(options?: {
@@ -44,6 +43,7 @@ export class AdvanceRnrPayrollUseCase
         prisma: options?.prisma,
         flows: FLOWS as any,
         guards: GUARDS,
+        plugins: [...MODULE_PLUGINS],
       })
   }
 

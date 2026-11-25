@@ -2,9 +2,7 @@ import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, badRequest, notFound, serverError } from '@/app/api/_lib'
 import { CheckReadinessQuerySchema } from '@/shared/schemas/workflow-spine.schema'
-import { CheckReadinessUseCase } from '@/application/use-cases/workflow/spine/CheckReadinessUseCase'
-
-const checkReadinessUseCase = new CheckReadinessUseCase()
+import { checkReadinessUseCase } from '@/infrastructure/di/modules/workflow.di'
 
 export async function GET(req: NextRequest) {
   try {

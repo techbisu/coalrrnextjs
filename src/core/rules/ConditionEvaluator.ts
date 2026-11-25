@@ -109,15 +109,36 @@ export function extractTargetStageCode(node: any, currentStateCode: string): str
       if (res) return res;
     }
   }
-  if (node.field === 'current_stage_cd' || node.field === 'stage_code' || node.field === 'stage' || node.field === 'current_state') {
+  // Canonical stage/state keys take precedence; current_stage_cd retained only for legacy serialized rules
+  if (
+    node.field === 'stage' ||
+    node.field === 'current_state' ||
+    node.field === 'stage_code' ||
+    node.field === 'statutory_stage' ||
+    node.field === 'statutory_stage_cd' ||
+    node.field === 'current_stage_cd'
+  ) {
     if (Array.isArray(node.value)) {
       if (node.value.includes(currentStateCode)) return currentStateCode;
       return String(node.value[0]);
     }
     return String(node.value);
   }
-  if (node.current_stage_cd || node.stage_code || node.stage || node.current_state) {
-    const val = node.current_stage_cd || node.stage_code || node.stage || node.current_state;
+  if (
+    node.stage ||
+    node.current_state ||
+    node.stage_code ||
+    node.statutory_stage ||
+    node.statutory_stage_cd ||
+    node.current_stage_cd
+  ) {
+    const val =
+      node.stage ||
+      node.current_state ||
+      node.stage_code ||
+      node.statutory_stage ||
+      node.statutory_stage_cd ||
+      node.current_stage_cd;
     if (Array.isArray(val)) {
       if (val.includes(currentStateCode)) return currentStateCode;
       return String(val[0]);

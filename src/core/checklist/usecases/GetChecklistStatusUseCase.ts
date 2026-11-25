@@ -4,7 +4,6 @@ import { IChecklistRepository } from '../interfaces/IChecklistRepository'
 import { ChecklistContextRegistry } from '../registry/ChecklistContextRegistry'
 import { GeneratedDocumentChecklistAdapter } from '../services/GeneratedDocumentChecklistAdapter'
 import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
-import type { IWorkflowStateRepository } from '@/core/workflow/interfaces/IWorkflowStateRepository'
 import { evaluateConditionNode } from '@/core/rules'
 import { ACQ_MODE_ID, MODULE_CODES } from '@/core/config/module-codes.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
@@ -332,15 +331,15 @@ export function resolveCurrentStatutoryStageOrder(
       const hasS4 = mNorm.some(m => m.includes('SEC_4') || m.includes('SECTION_4') || m.includes('S4'));
 
       let milestoneOrder = 1;
-            if (hasS11) {
-              milestoneOrder = 5; // SECTION_11
-            } else if (hasS9) {
-              milestoneOrder = 4; // Section 9 completed unlocks Section 11!
-            } else if (hasS7) {
-              milestoneOrder = 3; // Section 7 completed unlocks Section 9!
-            } else if (hasS4) {
-              milestoneOrder = 2; // Section 4 completed unlocks Section 7!
-            }
+      if (hasS11) {
+        milestoneOrder = 5; // SECTION_11
+      } else if (hasS9) {
+        milestoneOrder = 4; // Section 9 completed unlocks Section 11!
+      } else if (hasS7) {
+        milestoneOrder = 3; // Section 7 completed unlocks Section 9!
+      } else if (hasS4) {
+        milestoneOrder = 2; // Section 4 completed unlocks Section 7!
+      }
 
       if (milestoneOrder > baseOrder) {
         const target = stages.find(s => s.order === milestoneOrder);
@@ -448,30 +447,30 @@ export function mapRuleToStatutoryStage(
   }
 
   // CBA Mode (or default Land Schedule)
-  if (code.startsWith('CBA_SECTION_11') || code === 'FORM_XI') {
+  if (code.startsWith('CBA_SECTION_11') || code.startsWith('CBA_SEC_11') || code === 'FORM_XI') {
     return stages.find(s => s.code === 'SECTION_11') || stages[0];
   }
-  if (code.startsWith('CBA_SECTION_9') || code === 'FORM_IX') {
+  if (code.startsWith('CBA_SECTION_9') || code.startsWith('CBA_SEC_9') || code === 'FORM_IX') {
     return stages.find(s => s.code === 'SECTION_9') || stages[0];
   }
-  if (code.startsWith('CBA_SECTION_7') || code === 'ENQUIRY_REPORT') {
+  if (code.startsWith('CBA_SECTION_7') || code.startsWith('CBA_SEC_7') || code === 'ENQUIRY_REPORT') {
     return stages.find(s => s.code === 'SECTION_7') || stages[0];
   }
-  if (code.startsWith('CBA_SECTION_4') || code === 'FORM_IV' || code === 'FORM_XXII') {
+  if (code.startsWith('CBA_SECTION_4') || code.startsWith('CBA_SEC_4') || code === 'FORM_IV' || code === 'FORM_XXII') {
     return stages.find(s => s.code === 'SECTION_4') || stages[0];
   }
 
   // Check show_if if rule has explicit stage condition
-  if (showIfStr.includes('SECTION_11') || showIfStr.includes('SECTION11')) {
+  if (showIfStr.includes('SECTION_11') || showIfStr.includes('SECTION11') || showIfStr.includes('SEC_11')) {
     return stages.find(s => s.code === 'SECTION_11') || stages[0];
   }
-  if (showIfStr.includes('SECTION_9') || showIfStr.includes('SECTION9')) {
+  if (showIfStr.includes('SECTION_9') || showIfStr.includes('SECTION9') || showIfStr.includes('SEC_9')) {
     return stages.find(s => s.code === 'SECTION_9') || stages[0];
   }
-  if (showIfStr.includes('SECTION_7') || showIfStr.includes('SECTION7')) {
+  if (showIfStr.includes('SECTION_7') || showIfStr.includes('SECTION7') || showIfStr.includes('SEC_7')) {
     return stages.find(s => s.code === 'SECTION_7') || stages[0];
   }
-  if (showIfStr.includes('SECTION_4') || showIfStr.includes('SECTION4')) {
+  if (showIfStr.includes('SECTION_4') || showIfStr.includes('SECTION4') || showIfStr.includes('SEC_4')) {
     return stages.find(s => s.code === 'SECTION_4') || stages[0];
   }
 
@@ -482,9 +481,8 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
   constructor(
     private repo: IChecklistRepository,
     private registry: ChecklistContextRegistry,
-    private documentAdapter?: GeneratedDocumentChecklistAdapter,
-    private workflowStateRepo?: IWorkflowStateRepository
-  ) {}
+    private documentAdapter?: GeneratedDocumentChecklistAdapter
+  ) { }
 
   async execute(req: GetChecklistStatusRequest): Promise<Result<any>> {
     try {
@@ -492,13 +490,16 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       const resolver = this.registry.getResolver(req.moduleCode);
       const context = await resolver.resolve(req.checkableId);
 
-      // Resolve entity current workflow state (currentStateCode is canonical per DEC-28/M72; current_stage_cd is deprecated)
+      // Resolve entity current workflow state (process.state / overall_status are canonical;
+      // current_stage_cd was dropped in M72 and is read last strictly for legacy test/AST compatibility).
       let currentStateCode =
         context.currentStateCode ||
         context.workflowState ||
         context.state ||
         context.current_state ||
-        context.current_stage_cd; // legacy fallback only
+        context.overall_status ||
+        context.stage ||
+        context.current_stage_cd;
 
       if (!currentStateCode) {
         const entityStatus = await workflowTargetResolverRegistry
@@ -511,7 +512,9 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       context.workflowState = currentStateCode;
       context.current_state = currentStateCode;
       context.state = currentStateCode;
-      // Backfill deprecated current_stage_cd strictly for legacy ConditionEvaluator show_if nodes
+      context.stage = context.stage || currentStateCode;
+      context.overall_status = context.overall_status || currentStateCode;
+      // Legacy show_if AST compatibility projection (not backed by any DB column)
       context.current_stage_cd = currentStateCode;
 
       // Extract or query completed milestones for statutory staircase progression
@@ -661,9 +664,9 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             completion_steps: Array.isArray(rule.input_schema?.completion_steps) && rule.input_schema.completion_steps.length > 0
               ? rule.input_schema.completion_steps
               : [
-                  { type: 'GENERATE', permission: 'form_vii.generate', label: 'Generate Form-VII' },
-                  { type: 'SIGN', label: 'Sign Form-VII' },
-                ],
+                { type: 'GENERATE', permission: 'form_vii.generate', label: 'Generate Form-VII' },
+                { type: 'SIGN', label: 'Sign Form-VII' },
+              ],
           };
 
           const crossCds =
@@ -720,8 +723,9 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             ? crossCds.length > 0
             : Boolean((context as any).is_cross_colliery || (context as any).has_cross_colliery);
 
-          // Preserve real workflow state in current_stage_cd and current_state.
-          // Expose statutory stage in dedicated keys (statutory_stage, statutory_stage_cd).
+          // Expose canonical workflow state (`stage`, `current_state`, `state`, `overall_status`)
+          // and statutory stage keys (`statutory_stage`, `statutory_stage_cd`), while keeping
+          // `current_stage_cd` populated only as a legacy ConditionEvaluator projection.
           const evalContext = {
             ...context,
             module_code: req.moduleCode,
@@ -730,6 +734,10 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             target_step: context.target_step || 'ACQUISITION_APPROVAL',
             acq_mode: (context as any).acq_mode ?? acqModeId,
             acq_mode_id: acqModeId,
+            stage: context.stage || currentStateCode,
+            state: context.state || currentStateCode,
+            current_state: context.current_state || currentStateCode,
+            overall_status: context.overall_status || currentStateCode,
             is_cross_colliery: isCrossColliery,
             has_cross_colliery: isCrossColliery,
             cross_colliery_cds: crossCds,
@@ -788,7 +796,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         let virtualRules: Array<{ rule: any; contextId?: string; suffix: string; virtualKey?: string }> = [
           { rule, contextId: undefined, suffix: '', virtualKey: genuineChkId }
         ];
-        
+
         if (isGeneratedDocument && rule.input_schema?.context_source === 'adjacent_mine_cds') {
           const cds = context.cross_colliery_cds || context.adjacent_mine_cds || context.adjacentCollieries || context.adjacent_colliery_cds || [];
           if (Array.isArray(cds) && cds.length > 0) {
@@ -804,10 +812,10 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         for (const { rule: vRule, contextId, suffix, virtualKey } of virtualRules) {
           let vSubmission = contextId
             ? submissions.find(s => {
-                const sChkId = (s as any).chk_id || (s as any).requirement_id;
-                const rCtx = (s as any).respondent_context;
-                return sChkId === genuineChkId && ((rCtx as any)?.contextId === contextId || (rCtx as any)?.context_id === contextId);
-              })
+              const sChkId = (s as any).chk_id || (s as any).requirement_id;
+              const rCtx = (s as any).respondent_context;
+              return sChkId === genuineChkId && ((rCtx as any)?.contextId === contextId || (rCtx as any)?.context_id === contextId);
+            })
             : (submissionsByReqId.get(genuineChkId) || submission);
           let vIsSatisfied = vSubmission?.status === 'SUBMITTED' || vSubmission?.status === 'AUTO_SATISFIED' || vSubmission?.status === 'APPROVED';
           let generatedDocInfo: any = undefined;
@@ -825,7 +833,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
                 vRule, req.checkableType, req.checkableId, vSubmission, (req as any).userPermissions || [], currentStateCode
               );
             }
-            
+
             if (docResult.newlySubmitted) {
               vSubmission = { status: 'SUBMITTED', document_id: docResult.generatedDocInfo.generatedDocId };
               vIsSatisfied = true;
@@ -855,41 +863,41 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             return 'SATISFIED';
           })();
 
-            const itemTitle = (vRule.title || vRule.label || vRule.chk_name || vRule.chk_code || 'Checklist Item') + suffix;
-            const itemTemplateCode =
-              vRule.input_schema?.template_code ||
-              vRule.input_schema?.templateCode ||
-              vRule.input_schema?.document_code ||
-              generatedDocInfo?.templateCode ||
-              (isFormVII ? 'FORM_VII' : undefined) ||
-              (isGeneratedDocument ? vRule.chk_code : undefined);
+          const itemTitle = (vRule.title || vRule.label || vRule.chk_name || vRule.chk_code || 'Checklist Item') + suffix;
+          const itemTemplateCode =
+            vRule.input_schema?.template_code ||
+            vRule.input_schema?.templateCode ||
+            vRule.input_schema?.document_code ||
+            generatedDocInfo?.templateCode ||
+            (isFormVII ? 'FORM_VII' : undefined) ||
+            (isGeneratedDocument ? vRule.chk_code : undefined);
 
-            const itemDTO = {
-              ruleId: genuineChkId,
-              virtualKey: virtualKey || genuineChkId,
-              chkCode: vRule.chk_code,
-              label: itemTitle,
-              title: itemTitle,
-              templateCode: itemTemplateCode,
-              description: vRule.description || '',
-              type: vRule.requirement_type || rule.input_schema?.type || 'user_input',
-              inputSchema: vRule.input_schema,
-              isMandatory: vRule.is_required || vRule.is_mandatory,
-              stageCode: ruleTargetStageCode || currentStateCode,
-              isSatisfied: vIsSatisfied,
-              satisfactionReason,
-              generatedDocInfo,
-              contextId,
-              submission: vSubmission ? {
-                status: vSubmission.status,
-                documentId: vSubmission.document_id,
-                userInput: vSubmission.user_input,
-                rejectionReason: vSubmission.rejection_reason
-              } : null
-            };
+          const itemDTO = {
+            ruleId: genuineChkId,
+            virtualKey: virtualKey || genuineChkId,
+            chkCode: vRule.chk_code,
+            label: itemTitle,
+            title: itemTitle,
+            templateCode: itemTemplateCode,
+            description: vRule.description || '',
+            type: vRule.requirement_type || rule.input_schema?.type || 'user_input',
+            inputSchema: vRule.input_schema,
+            isMandatory: vRule.is_required || vRule.is_mandatory,
+            stageCode: ruleTargetStageCode || currentStateCode,
+            isSatisfied: vIsSatisfied,
+            satisfactionReason,
+            generatedDocInfo,
+            contextId,
+            submission: vSubmission ? {
+              status: vSubmission.status,
+              documentId: vSubmission.document_id,
+              userInput: vSubmission.user_input,
+              rejectionReason: vSubmission.rejection_reason
+            } : null
+          };
 
           items.push(itemDTO);
-          
+
           if (ruleTargetStageCode && visibleStageMap.has(ruleTargetStageCode)) {
             visibleStageMap.get(ruleTargetStageCode)!.items.push(itemDTO);
           } else if (visibleStageMap.has(currentStatutoryStage.code)) {

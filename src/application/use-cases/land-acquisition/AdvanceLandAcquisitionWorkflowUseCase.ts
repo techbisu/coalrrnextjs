@@ -26,7 +26,7 @@ import {
   landAcquisitionRfctlarrFlow,
 } from '@/core/workflow/flows/landAcquisition.flow'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
-import { FLOWS, resolveFlow } from '@/core/workflow/spine/registry'
+import { FLOWS, MODULE_PLUGINS, resolveFlow } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
 import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
@@ -79,6 +79,7 @@ export class AdvanceLandAcquisitionWorkflowUseCase
         prisma: options?.prisma,
         flows,
         guards: GUARDS,
+        plugins: [...MODULE_PLUGINS],
         eventBus: options?.eventBus ?? (options?.prisma ? { publish: async () => {} } : undefined),
       })
     this.proposalRepo = options?.proposalRepo

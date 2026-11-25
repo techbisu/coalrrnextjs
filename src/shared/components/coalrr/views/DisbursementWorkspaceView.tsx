@@ -2111,7 +2111,11 @@ export function DisbursementWorkspaceView() {
           <div className="space-y-3 py-2 text-xs">
             <div>
               <Label className="text-xs text-muted-foreground">Proposal</Label>
-              <div className="font-medium text-sm font-mono">{selectedProposalId || 'None'}</div>
+              <div className="font-medium text-sm font-mono">
+                {proposals.find(p => p.id === selectedProposalId)?.proposal_code ||
+                 proposals.find(p => p.id === selectedProposalId)?.title ||
+                 selectedProposalId || 'None'}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

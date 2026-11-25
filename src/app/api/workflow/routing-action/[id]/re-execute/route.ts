@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
 import { isPrivileged } from '@/core/authorization/privilege'
 import { ok, badRequest, serverError } from '@/app/api/_lib'
 import { db } from '@/lib/db'
@@ -25,6 +26,13 @@ export async function POST(
     ])
     if (!auth.success) {
       return auth.response
+    }
+
+    // Reject apex executive roles: paper sanctions must be recorded by vetting/nodal officers
+    if (hasAnyRole(auth.user, ['director', 'cmd', 'board'])) {
+      return badRequest(
+        'Apex executive roles (director, cmd, board) do not perform digital workflow transitions directly. External paper sanctions must be recorded by authorized vetting/nodal officers.'
+      )
     }
 
     const { id } = await params

@@ -15,7 +15,6 @@ import { seedProjAprvLocation } from './proj_aprv_location.seed'
 import { seedFormIClaim } from './form_i_claim.seed'
 import { seedCompensationPayroll } from './compensation_payroll.seed'
 import { seedLandSchedule } from './land_schedule.seed'
-import { seedWorkflowReviewTask } from './workflow_review_task.seed'
 import { seedNomineePool } from './nominee_pool.seed'
 import { seedPafFamily } from './paf_family.seed'
 import { seedRnrAssetPayroll } from './rnr_asset_payroll.seed'
@@ -79,7 +78,6 @@ async function main() {
     // await seedFormIClaim(db)
     // await seedCompensationPayroll(db)
     // await seedLandSchedule(db)
-    // await seedWorkflowReviewTask(db)
     await seedNomineePool(db)
     // await seedRnrAssetPayroll(db)
     // await seedEmploymentApplication(db)

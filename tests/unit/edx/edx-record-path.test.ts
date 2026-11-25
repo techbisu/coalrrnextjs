@@ -117,18 +117,17 @@ describe('EDX production record route validation (BR-22)', () => {
   })
 })
 
-describe('CR3-a walk-harness entry gate helper', () => {
-  it('assertGuardBypassOff throws when EDX_BYPASS_GUARDS=true', async () => {
+describe('CR3-a EDX guard bypass production safety (C13/C20)', () => {
+  it('fails closed in production even if EDX_BYPASS_GUARDS or EDX_MOCK_ALL_SUCCESS is set', async () => {
+    ;(process.env as Record<string, string | undefined>).NODE_ENV = 'production'
     process.env.EDX_BYPASS_GUARDS = 'true'
-    const { assertGuardBypassOff } = await import('@/core/workflow/guards/EdxWalkGate')
-    expect(() => assertGuardBypassOff()).toThrow(/EDX_BYPASS_GUARDS/)
-  })
-
-  it('assertGuardBypassOff passes when the flag is absent or false', async () => {
-    delete process.env.EDX_BYPASS_GUARDS
-    const mod = await import('@/core/workflow/guards/EdxWalkGate')
-    expect(() => mod.assertGuardBypassOff()).not.toThrow()
-    process.env.EDX_BYPASS_GUARDS = 'false'
-    expect(() => mod.assertGuardBypassOff()).not.toThrow()
+    process.env.EDX_MOCK_ALL_SUCCESS = 'true'
+    const { EdxOutcomeGuard } = await import('@/core/workflow/guards/EdxOutcomeGuard')
+    const guard = new EdxOutcomeGuard({
+      loadFacts: vi.fn().mockResolvedValue({}),
+    } as any)
+    const res = await guard.checkPhaseEdxRequirement('acq_land_schedule', 'prop-1', 'GazetteS4Pending')
+    expect(res.isSuccess).toBe(false)
+    expect(res.error).toContain('MOC_GAZETTE_S4')
   })
 })

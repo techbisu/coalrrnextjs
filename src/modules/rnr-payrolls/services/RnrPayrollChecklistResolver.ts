@@ -62,6 +62,9 @@ export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
         proj_cd: p.proj_cd,
         proposal_id: p.proposal_id,
         state: p.state,
+        stage: p.state,
+        current_state: p.state,
+        // Legacy show_if compatibility key backed by rnr.payroll.state
         current_stage_cd: p.state,
         status: p.state,
         is_approved: p.state === 'RnRAwardApproved' || p.state === 'Approved',
@@ -106,6 +109,9 @@ export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
       proj_cd: prismaPayroll.acq_proposal?.proj_cd || undefined,
       proposal_id: (prismaPayroll as any).proposal_id,
       state: prismaPayroll.state,
+      stage: prismaPayroll.state,
+      current_state: prismaPayroll.state,
+      // Legacy show_if compatibility key backed by rnr.payroll.state
       current_stage_cd: prismaPayroll.state,
       status: prismaPayroll.state,
       is_approved: prismaPayroll.state === 'RnRAwardApproved' || prismaPayroll.state === 'Approved',

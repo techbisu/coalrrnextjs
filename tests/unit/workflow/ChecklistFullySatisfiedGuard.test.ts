@@ -170,6 +170,33 @@ describe('ChecklistFullySatisfiedGuard', () => {
     expect(mockUseCase.execute).not.toHaveBeenCalled()
   })
 
+  it('fails closed in production even when CHECKLIST_BYPASS_GUARDS is set to true', async () => {
+    const origNodeEnv = process.env.NODE_ENV
+    const origBypass = process.env.CHECKLIST_BYPASS_GUARDS
+    try {
+      ;(process.env as Record<string, string | undefined>).NODE_ENV = 'production'
+      process.env.CHECKLIST_BYPASS_GUARDS = 'true'
+
+      const mockUseCase = {
+        execute: vi.fn().mockResolvedValue(Result.fail('Database connection timeout')),
+      }
+
+      const guard = new ChecklistFullySatisfiedGuard(mockUseCase as any)
+      const result = await guard.checkPhaseChecklistRequirement(
+        CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        'prop-123',
+        'Drafting',
+        'UnitSubmitted'
+      )
+
+      expect(result.isSuccess).toBe(false)
+      expect(mockUseCase.execute).toHaveBeenCalled()
+    } finally {
+      ;(process.env as Record<string, string | undefined>).NODE_ENV = origNodeEnv
+      process.env.CHECKLIST_BYPASS_GUARDS = origBypass
+    }
+  })
+
   it('fails with descriptive error if status service returns failure', async () => {
     const mockUseCase = {
       execute: vi.fn().mockResolvedValue(Result.fail('Database connection timeout')),
@@ -186,6 +213,23 @@ describe('ChecklistFullySatisfiedGuard', () => {
 
     expect(result.isSuccess).toBe(false)
     expect(result.error).toContain('Checklist status evaluation failed: Database connection timeout')
+  })
+
+  it('is registered in canonical spine GUARDS map under ChecklistFullySatisfiedGuard', async () => {
+    const { GUARDS } = await import('@/core/workflow/spine/guards')
+    expect(GUARDS.ChecklistFullySatisfiedGuard).toBeTypeOf('function')
+
+    const bypassRes = await GUARDS.ChecklistFullySatisfiedGuard({
+      entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      entityId: 'prop-123',
+      flowCode: 'LAND_SCHEDULE_CBA',
+      fromState: 'Drafting',
+      toState: 'UnitSubmitted',
+      actorId: 1,
+      actorRoles: ['Surveyor'],
+      meta: { skipChecklist: true },
+    })
+    expect(bypassRes.passed).toBe(true)
   })
 })
 

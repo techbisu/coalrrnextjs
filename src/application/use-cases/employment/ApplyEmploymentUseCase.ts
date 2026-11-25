@@ -64,6 +64,11 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
         return Result.fail('POOL_THRESHOLD_NOT_MET')
       }
 
+      // Defense-in-depth: Form-A signed copy gate (BR-FormA)
+      if (!pool.signed_form_a_doc_id) {
+        return Result.fail('Form-A signed copy must be uploaded before submitting employment application')
+      }
+
       // d. Verify Candidate Identity:
       // When is_citizen_submission === true, verify candidate's PAN hash matches pool.nominee_pan_hash.
       // Reject if not matching with UNAUTHORIZED_NOMINEE_IDENTITY.

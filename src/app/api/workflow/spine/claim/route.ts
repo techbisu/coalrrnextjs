@@ -2,9 +2,7 @@ import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, badRequest, notFound, serverError, readJson } from '@/app/api/_lib'
 import { ClaimProcessSchema } from '@/shared/schemas/workflow-spine.schema'
-import { ClaimProcessUseCase } from '@/application/use-cases/workflow/spine/ClaimProcessUseCase'
-
-const claimProcessUseCase = new ClaimProcessUseCase()
+import { claimProcessUseCase } from '@/infrastructure/di/modules/workflow.di'
 
 export async function POST(req: NextRequest) {
   try {

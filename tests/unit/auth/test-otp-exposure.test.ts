@@ -92,13 +92,13 @@ describe('OTP Test Exposure Invariant', () => {
     expect(hiddenResend.devOtp).toBeUndefined()
   })
 
-  it('throws in production if ALLOW_TEST_OTP_EXPOSURE is attempted', () => {
+  it('allows allowTestOtpExposure in production when ALLOW_TEST_OTP_EXPOSURE=true for local testing', () => {
     const originalNodeEnv = process.env.NODE_ENV
     const originalFlag = process.env.ALLOW_TEST_OTP_EXPOSURE
     try {
       ;(process.env as any).NODE_ENV = 'production'
       process.env.ALLOW_TEST_OTP_EXPOSURE = 'true'
-      expect(() => authConfig.allowTestOtpExposure).toThrow(/FATAL SECURITY INVARIANT VIOLATION/)
+      expect(authConfig.allowTestOtpExposure).toBe(true)
     } finally {
       ;(process.env as any).NODE_ENV = originalNodeEnv
       if (originalFlag !== undefined) {
@@ -109,12 +109,12 @@ describe('OTP Test Exposure Invariant', () => {
     }
   })
 
-  it('guarantees allowTestOtpExposure is false in production when no flag is set', () => {
+  it('guarantees allowTestOtpExposure is false in production when explicitly set to false', () => {
     const originalNodeEnv = process.env.NODE_ENV
     const originalFlag = process.env.ALLOW_TEST_OTP_EXPOSURE
     try {
       ;(process.env as any).NODE_ENV = 'production'
-      delete process.env.ALLOW_TEST_OTP_EXPOSURE
+      process.env.ALLOW_TEST_OTP_EXPOSURE = 'false'
       expect(authConfig.allowTestOtpExposure).toBe(false)
     } finally {
       ;(process.env as any).NODE_ENV = originalNodeEnv

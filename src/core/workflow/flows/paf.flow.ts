@@ -301,6 +301,7 @@ export const pafCensusFlow: FlowDefinition = {
       from: PAF_CENSUS_STATES.CARDS_ISSUED,
       to: PAF_CENSUS_STATES.LOCKED,
       requiredRoles: ['GeneralManager', 'Admin'],
+      guards: ['pafPanVerified', 'pafMembersVerified'],
       metadata: { label: 'Lock Census Roll', variant: 'secondary' },
     },
     {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
 import { ok, badRequest, serverError } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
@@ -28,6 +29,13 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return badRequest(
         `Invalid routing action parameters: ${parsed.error.issues.map((i) => i.message).join(', ')}`
+      )
+    }
+
+    // Reject apex executive roles: paper sanctions must be recorded by vetting/nodal officers
+    if (hasAnyRole(auth.user, ['director', 'cmd', 'board'])) {
+      return badRequest(
+        'Apex executive roles (director, cmd, board) do not perform digital workflow transitions directly. External paper sanctions must be recorded by authorized vetting/nodal officers.'
       )
     }
 
@@ -60,6 +68,7 @@ export async function POST(req: NextRequest) {
       action: input.action as any,
       actorId: Number(auth.user.id),
       actorRoles: auth.user.roles || ['Surveyor'],
+      actorPermissions: auth.user.permissions || [],
       justification,
       recommendation: input.recommendation,
       inReplyTo: input.parentReturnId,

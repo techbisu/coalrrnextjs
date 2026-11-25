@@ -71,6 +71,9 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
         proj_cd: r.proj_cd,
         state: r.state,
         status: r.state,
+        stage: r.state,
+        current_state: r.state,
+        // Legacy show_if compatibility key backed by rnr.payroll.state
         current_stage_cd: r.state,
         is_approved: isApproved,
         has_award_no: hasAwardNo,
@@ -140,6 +143,9 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
           proj_cd: payroll.acq_proposal?.proj_cd || undefined,
           state: payroll.state,
           status: payroll.state,
+          stage: payroll.state,
+          current_state: payroll.state,
+          // Legacy show_if compatibility key backed by rnr.payroll.state
           current_stage_cd: payroll.state,
           is_approved: isApproved,
           has_award_no: hasAwardNo,

@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
         return badRequest('OTP has already been used or expired. Please request a new OTP.')
       }
     } else {
-      const result = await verifyOTP(dbSession.id, body.otp.trim())
+      const result = await verifyOTP(dbSession.id, (body.otp || '').trim())
       if (!result.success) {
         return badRequest(result.error || 'OTP verification failed')
       }

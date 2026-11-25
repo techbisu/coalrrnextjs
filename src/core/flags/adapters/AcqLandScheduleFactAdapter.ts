@@ -78,6 +78,24 @@ export class AcqLandScheduleFactAdapter implements IFactSourceAdapter {
     const grandTotal = Number(proposal.grand_total_cost_est || 0)
     const reqBoard = grandTotal > boardThreshold || hasCmdApproval
 
+    // Resolve live workflow state from public.process first, then acq_proposal.overall_status.
+    // Never rely on dropped acq_proposal.current_stage_cd column in DB (fallback only for legacy mock fixtures).
+    const processRecord =
+      typeof (db as any)?.process?.findFirst === 'function'
+        ? await (db as any).process
+          .findFirst({
+            where: { entity_id: entityId },
+            select: { state: true },
+          })
+          .catch(() => null)
+        : null
+
+    const canonicalStage =
+      processRecord?.state ||
+      proposal.overall_status ||
+      (proposal as any).current_stage_cd ||
+      'Drafting'
+
     return {
       // Land classification derived facts
       has_forest_land: cachedContext.has_forest_land ?? false,
@@ -92,8 +110,12 @@ export class AcqLandScheduleFactAdapter implements IFactSourceAdapter {
       acq_mode: acqModeId,
       acq_mode_id: acqModeId,
       acqModeId: acqModeId,
-      stage: proposal.overall_status,
-      current_stage_cd: proposal.overall_status,
+      stage: canonicalStage,
+      state: canonicalStage,
+      current_state: canonicalStage,
+      overall_status: proposal.overall_status ?? canonicalStage,
+      // Legacy show_if compatibility key (column acq_proposal.current_stage_cd dropped in M72)
+      current_stage_cd: canonicalStage,
 
       // Legacy fallback context facts (will be overridden by FactResolver if entity_flags exist)
       requires_board_approval: reqBoard,

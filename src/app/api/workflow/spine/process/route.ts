@@ -2,9 +2,7 @@ import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, badRequest, notFound, serverError, readJson } from '@/app/api/_lib'
 import { GetProcessQuerySchema, CreateProcessSchema } from '@/shared/schemas/workflow-spine.schema'
-import { GetProcessUseCase } from '@/application/use-cases/workflow/spine/GetProcessUseCase'
-
-const getProcessUseCase = new GetProcessUseCase()
+import { getProcessUseCase } from '@/infrastructure/di/modules/workflow.di'
 
 export async function GET(req: NextRequest) {
   try {

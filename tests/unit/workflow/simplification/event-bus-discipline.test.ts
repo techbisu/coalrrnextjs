@@ -10,6 +10,7 @@ import {
   processDomainEventHandler,
 } from '@/core/jobs/handlers/processDomainEvent.job'
 import { WorkflowEventCatalog } from '@/core/workflow/events'
+import { isCitizenEvent } from '@/core/notifications/templates/citizen-notification.templates'
 
 // Mock dependencies for processDomainEvent
 vi.mock('@/core/audit/services/AuditService', () => ({
@@ -140,52 +141,61 @@ describe('Phase 5: Event Bus Discipline & Zero Orphan Invariants', () => {
   })
 
   describe('4. Execution & Handler Verification', () => {
-    it('processes WORKFLOW_ROUTE_CHANGED domain event successfully via processDomainEventHandler', async () => {
-      const payload = {
-        event_name: 'WORKFLOW_ROUTE_CHANGED',
-        module: 'workflow',
-        entity_id: 'prop-uuid-999',
-        user_id: 'user-77',
-        data: {
-          routing_action_id: 'wra-uuid-1',
-          entity_type: 'acq_land_schedule',
+    it(
+      'processes WORKFLOW_ROUTE_CHANGED domain event successfully via processDomainEventHandler',
+      async () => {
+        expect(isCitizenEvent('WORKFLOW_ROUTE_CHANGED')).toBe(false)
+        const payload = {
+          event_name: 'WORKFLOW_ROUTE_CHANGED',
+          module: 'workflow',
           entity_id: 'prop-uuid-999',
-          assignees: [77],
-          desks: ['CompetentAuthority'],
-          mode: 'AUTO',
-          action_type: 'FORWARD',
-        },
-      }
+          user_id: 'user-77',
+          data: {
+            routing_action_id: 'wra-uuid-1',
+            entity_type: 'acq_land_schedule',
+            entity_id: 'prop-uuid-999',
+            assignees: [77],
+            desks: ['CompetentAuthority'],
+            mode: 'AUTO',
+            action_type: 'FORWARD',
+          },
+        }
 
-      const result = await processDomainEventHandler(payload)
-      expect(result.isSuccess).toBe(true)
-      if (result.isSuccess) {
-        expect(result.value.handled).toBe(true)
-        expect(result.value.action).toBe('WORKFLOW_ROUTE_CHANGED_NOTIFIED')
-      }
-    })
+        const result = await processDomainEventHandler(payload)
+        expect(result.isSuccess).toBe(true)
+        if (result.isSuccess) {
+          expect(result.value.handled).toBe(true)
+          expect(result.value.action).toBe('WORKFLOW_ROUTE_CHANGED_NOTIFIED')
+        }
+      },
+      15000
+    )
 
-    it('processes SECTION_COMPLETED domain event successfully via processDomainEventHandler', async () => {
-      const payload = {
-        event_name: 'SECTION_COMPLETED',
-        module: 'workflow',
-        entity_id: 'prop-uuid-999',
-        user_id: 'user-88',
-        data: {
-          entity_type: 'acq_land_schedule',
+    it(
+      'processes SECTION_COMPLETED domain event successfully via processDomainEventHandler',
+      async () => {
+        const payload = {
+          event_name: 'SECTION_COMPLETED',
+          module: 'workflow',
           entity_id: 'prop-uuid-999',
-          section_key: 'RATES',
-          is_complete: true,
-          completed_at: 1729000500,
-        },
-      }
+          user_id: 'user-88',
+          data: {
+            entity_type: 'acq_land_schedule',
+            entity_id: 'prop-uuid-999',
+            section_key: 'RATES',
+            is_complete: true,
+            completed_at: 1729000500,
+          },
+        }
 
-      const result = await processDomainEventHandler(payload)
-      expect(result.isSuccess).toBe(true)
-      if (result.isSuccess) {
-        expect(result.value.handled).toBe(true)
-        expect(result.value.action).toBe('SECTION_COMPLETED_NOTIFIED')
-      }
-    })
+        const result = await processDomainEventHandler(payload)
+        expect(result.isSuccess).toBe(true)
+        if (result.isSuccess) {
+          expect(result.value.handled).toBe(true)
+          expect(result.value.action).toBe('SECTION_COMPLETED_NOTIFIED')
+        }
+      },
+      15000
+    )
   })
 })

@@ -110,6 +110,23 @@ describe('ApplyEmploymentUseCase', () => {
     expect(result.error).toContain('POOL_THRESHOLD_NOT_MET')
   })
 
+  it('fails if Form-A signed copy is not uploaded to the pool', async () => {
+    vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: 'pan-hash-1',
+      nominee_name: 'John Doe',
+      status: 'THRESHOLD_MET',
+      pooled_acreage: '2.0000',
+      apply_button_unlocked: true,
+      signed_form_a_doc_id: null,
+    })
+
+    const result = await useCase.execute({ pool_id: 'pool-1', actor_id: 'user-1' })
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('Form-A signed copy must be uploaded')
+  })
+
   it('fails with UNAUTHORIZED_NOMINEE_IDENTITY if citizen PAN does not match nominee PAN', async () => {
     const nomineePan = 'ABCDE1234F'
     const nomineePanHash = IdentityCryptoService.hashPAN(nomineePan)!
@@ -123,6 +140,7 @@ describe('ApplyEmploymentUseCase', () => {
       status: 'THRESHOLD_MET',
       pooled_acreage: '2.0000',
       apply_button_unlocked: true,
+      signed_form_a_doc_id: 'doc-form-a-1',
     })
 
     const result = await useCase.execute({
@@ -148,6 +166,7 @@ describe('ApplyEmploymentUseCase', () => {
       status: 'THRESHOLD_MET',
       pooled_acreage: '2.5000',
       apply_button_unlocked: true,
+      signed_form_a_doc_id: 'doc-form-a-1',
     })
 
     vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue({
@@ -179,6 +198,7 @@ describe('ApplyEmploymentUseCase', () => {
       status: 'THRESHOLD_MET',
       pooled_acreage: '2.5000',
       apply_button_unlocked: true,
+      signed_form_a_doc_id: 'doc-form-a-1',
     })
 
     vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)

@@ -433,7 +433,39 @@ export function NomineeDashboardView({
         </div>
       )}
 
-      {thresholdMet && isCandidate && !hasSubmittedApp && (
+      {thresholdMet && isCandidate && !hasSubmittedApp && !activePool?.signed_form_a_doc_id && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-amber-100 p-2.5 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 shrink-0">
+                <AlertCircle className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-amber-950 dark:text-amber-200">
+                    Form-A Signed Copy Required
+                  </h3>
+                  <Badge variant="outline" className="border-amber-400 text-amber-800 dark:border-amber-700 dark:text-amber-300 text-[10px]">
+                    Action Required
+                  </Badge>
+                </div>
+                <p className="text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
+                  Complete Form-A upload first before starting the application. A physically signed and witnessed Form-A copy must be attached to the nomination pool to unlock the Employment Application (Form-V &amp; VI).
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={() => setFormAUploadOpen(true)}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
+            >
+              <UploadCloud className="h-4 w-4" />
+              Upload Signed Form-A
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {thresholdMet && isCandidate && !hasSubmittedApp && Boolean(activePool?.signed_form_a_doc_id) && (
         <div className="rounded-2xl border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-card p-5 shadow-xs dark:border-emerald-800 dark:from-emerald-950/40 dark:via-teal-950/20">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">

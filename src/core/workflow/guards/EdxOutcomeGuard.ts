@@ -172,7 +172,7 @@ const MICRO_TO_MACRO_MAPPING: Record<string, string> = {
 }
 
 export class EdxOutcomeGuard {
-  constructor(private readonly loader: EdxFactsLoader = edxFactsLoader) {}
+  constructor(private readonly loader: EdxFactsLoader = edxFactsLoader) { }
 
   /**
    * Retrieves the statutory exchange requirement for a given phase if one exists.
@@ -196,9 +196,12 @@ export class EdxOutcomeGuard {
     currentPhase: string,
     targetPhase?: string
   ): Promise<Result<boolean>> {
-    // In dev/test environments with explicit bypass configured, allow transition
+    // Non-production dev/test bypass only; fail-closed in production (C20)
     if (process.env.EDX_BYPASS_GUARDS === 'true' || process.env.EDX_MOCK_ALL_SUCCESS === 'true') {
-      return Ok(true)
+      if (process.env.NODE_ENV !== 'production') {
+        return Ok(true)
+      }
+      console.error('[SECURITY] EDX_BYPASS_GUARDS / EDX_MOCK_ALL_SUCCESS is ignored in production — failing closed.')
     }
 
     // Walk-hardened resolution: callers may pass the MICRO group code
@@ -277,8 +280,7 @@ export class EdxOutcomeGuard {
     if (!hasRequiredStatus || !hasAllowedOutcome) {
       const allowedOutcomes = requirement.allowedOutcomes
       return Fail(
-        `Cannot advance from phase "${currentPhase}"${targetPhase ? ` to "${targetPhase}"` : ''}: statutory exchange "${requirement.exchangeType}" requires status "${requirement.requiredStatus}"${
-          allowedOutcomes ? ` with outcome in [${allowedOutcomes.join(', ')}]` : ''
+        `Cannot advance from phase "${currentPhase}"${targetPhase ? ` to "${targetPhase}"` : ''}: statutory exchange "${requirement.exchangeType}" requires status "${requirement.requiredStatus}"${allowedOutcomes ? ` with outcome in [${allowedOutcomes.join(', ')}]` : ''
         }. Current status: ${fact?.status || 'NOT_DISPATCHED'}, outcome: ${fact?.outcomeCode || 'NONE'}.`
       )
     }

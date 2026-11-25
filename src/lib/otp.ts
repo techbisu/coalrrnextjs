@@ -138,6 +138,17 @@ export async function verifyOTP(sessionId: string, otp: string, reqInfo?: OtpReq
     return { success: false, error: 'Invalid OTP session' }
   }
 
+  // If OTP is globally disabled, allow verification to pass immediately
+  if (!authConfig.isOtpGloballyEnabled()) {
+    if (!session.is_used) {
+      await db.otp_session.update({
+        where: { id: sessionId },
+        data: { is_used: true }
+      }).catch(() => {})
+    }
+    return { success: true, session }
+  }
+
   if (session.is_used) {
     return { success: false, error: 'OTP already used' }
   }

@@ -92,6 +92,31 @@ The `BankBatchFileGenerator` compiles released payment lines into standard banki
   - The generator computes a whole-file SHA-256 cryptographic checksum across the entire CSV transmission stream.
   - The bank transmission officer validates this checksum against the colliery bank portal upload to ensure zero byte-level corruption or man-in-the-middle manipulation.
 
+### 2.4.1 Operational Offline Loop with Finance Department (Manual CSV Handoff & Return Ingestion)
+
+In public sector colliery governance (ADR DEC-56), the software operates within strict corporate boundaries with zero direct automated banking API tunnels. The payment execution follows an auditable **three-step offline loop with the Finance Department**:
+
+1. **Payment Initiation & Outbound Transmission CSV Export**:
+   - Accounts / Land Officers assemble payment orders bundling approved compensation payroll lines.
+   - Once the **4-Way Convergence Gate** is satisfied and the Area Finance Manager grants concurrence (`FINANCE_APPROVED`), the system generates an official **Outbound Bank Transmission CSV** (`GET /api/disbursement/batches/[id]/export`).
+   - The file adheres to standard SBI Corporate Cash Management (CMP) / PFMS format with encrypted account numbers safely decrypted in-memory.
+   - The file is manually transmitted to the Finance Department (via internal secure network or encrypted storage).
+
+2. **Offline Banking Execution by Finance Department**:
+   - The Finance Department uploads the transmission CSV into the SBI Corporate Portal / PFMS.
+   - The banking system executes the RTGS / NEFT debits and generates an electronic payment scroll / response CSV containing:
+     - Beneficiary Transaction Reference
+     - Bank UTR Number (Unique Transaction Reference)
+     - Transaction Status (`SUCCESS` / `PAID` / `FAILED` / `REJECTED`)
+     - Settlement Timestamp
+
+3. **Return CSV Ingestion & Bulk/Manual Settlement**:
+   - When Finance returns the response file, the operating officer opens the **Execute / Settle** dialog in Module 8 (`DisbursementWorkspaceView.tsx`).
+   - The officer can settle the records through two modes:
+     - **Mode A: Bulk Return CSV Upload**: The user uploads the CSV or pastes its raw content. The built-in parsing engine (`src/lib/utils/csv-parser.ts`, `parseBankReturnCsv`) automatically normalizes varied bank headers (`UTR Number`, `Bank Reference`, `Txn Ref`, `Status`), matches records against order lines, and submits bulk settlement (`POST /api/disbursement/batches/[id]/settle`).
+     - **Mode B: Manual Single-Record Update**: The officer can manually type or paste the specific UTR / URN number for a payment order (`POST /api/disbursement/orders/[id]/execute`), recording the execution immediately.
+   - In both cases, successful settlement triggers the atomic database transaction appending to the permanent Form-D ledger, advancing claims to `Paid`, and enforcing statutory XOR employment burns.
+
 ### 2.5 Claim Settlement & Promotion to `Paid`
 When a disbursement batch is settled (`settleDisbursementBatchUseCase`):
 - All linked Form-I claims (`claims.form_i_claim`) referencing settled payroll lines are atomically updated to `claim_state = 'Paid'`.

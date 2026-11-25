@@ -57,9 +57,23 @@ export class ConvergenceService implements IConvergenceService {
    * Atomically evaluates all 4 pillars and returns detailed diagnosis.
    */
   evaluateCandidate(candidate: ConvergenceCandidateInput): ConvergenceDiagnosis {
-    // Mode resolution
+    // Mode resolution & BR-4 Direct Purchase bypass
     const acqMode = candidate.acq_mode_id != null ? Number(candidate.acq_mode_id) : undefined
-    const isDirectPurchase = Boolean(candidate.is_direct_purchase || acqMode === 6)
+    const acqModeStr = candidate.acq_mode?.toUpperCase()
+    const hasDeedRegNo = Boolean(candidate.deed_reg_no && candidate.deed_reg_no.trim().length > 0)
+
+    // Statutory BR-4: Direct Purchase transactions bypass pre-payment possession gate (Pillar 3)
+    // when a registered sale deed exists (deed_reg_no IS NOT NULL)
+    let skipPillar3 = false
+    if (acqModeStr === 'DP' && hasDeedRegNo) {
+      skipPillar3 = true
+    } else if (candidate.skip_pillar_3 === true) {
+      skipPillar3 = true
+    } else if (candidate.is_direct_purchase || acqMode === 6) {
+      skipPillar3 = true
+    }
+
+    const isDirectPurchase = Boolean(candidate.is_direct_purchase || acqMode === 6 || acqModeStr === 'DP')
 
     // Pillar 1: Award Published
     const awardState = candidate.award_state?.trim() || ''
@@ -88,9 +102,9 @@ export class ConvergenceService implements IConvergenceService {
     let isDirectPurchaseBypass = false
     let encroachmentFree = true
 
-    if (isDirectPurchase) {
+    if (skipPillar3) {
       // Statutory BR-4: Private sale deed execution allows payout prior to physical handover
-      // Direct Purchase Mode 6 bypasses physical possession and encroachment blockers per statutory direct sale rules
+      // Direct Purchase Mode 6 / DP with deed_reg_no bypasses physical possession and encroachment blockers
       isDirectPurchaseBypass = true
       possessionTaken = true
       encroachmentFree = true
@@ -124,7 +138,7 @@ export class ConvergenceService implements IConvergenceService {
     if (!paymentEligible) {
       missingPillars.push(CONVERGENCE_PILLARS.CLAIM_NOT_PAYMENT_ELIGIBLE)
     }
-    if (!isDirectPurchase) {
+    if (!skipPillar3) {
       if (hasActiveEncroachments) {
         missingPillars.push(CONVERGENCE_PILLARS.ENCROACHMENT_ACTIVE_BLOCKER)
       }
@@ -150,6 +164,7 @@ export class ConvergenceService implements IConvergenceService {
         possession_taken: possessionTaken,
         census_locked: censusLocked,
         is_direct_purchase_bypass: isDirectPurchaseBypass,
+        skip_pillar_3: skipPillar3,
         encroachment_free: encroachmentFree,
       },
     }

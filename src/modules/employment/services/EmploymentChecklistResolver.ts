@@ -49,9 +49,11 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
       return {
         application_id: entityId,
         state: proc?.state || 'Draft',
-        current_stage_cd: proc?.state || 'Draft',
+        stage: proc?.state || 'Draft',
         status: proc?.state || 'Draft',
         current_state: proc?.state || 'Draft',
+        // Legacy show_if compatibility key backed by public.process.state
+        current_stage_cd: proc?.state || 'Draft',
         has_patta_land: factContext.has_patta_land ?? false,
         pool_has_patta_land: factContext.pool_has_patta_land ?? false,
         ...factContext,
@@ -123,9 +125,11 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
       has_patta_land: hasPattaLand,
       pool_has_patta_land: hasPattaLand,
       state: app.state,
-      current_stage_cd: app.state,
+      stage: app.state,
       status: app.state,
       current_state: app.state,
+      // Legacy show_if compatibility key backed by employment.application.state
+      current_stage_cd: app.state,
       pool_threshold_met: pooledAcreage >= 2.0,
       pool_pooled_acreage: pooledAcreage,
       pool_status: pool?.status ?? 'FORMING',

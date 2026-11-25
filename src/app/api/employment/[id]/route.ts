@@ -4,6 +4,7 @@ import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { employmentLedgerTemporalService } from '@/modules/employment/services/EmploymentLedgerTemporalService'
 import { AdvanceEmploymentWorkflowUseCase } from '@/application/use-cases/employment/AdvanceEmploymentWorkflowUseCase'
+import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 import {
   EMPLOYMENT_STATES,
   EMPLOYMENT_ALLOWED_TRANSITIONS,
@@ -123,7 +124,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         (body.reason as string) ||
         `Advancing employment application ${app.application_id} to ${targetState} by ${auth.user.name || auth.user.email || 'user'}`
 
-      const advanceUseCase = new AdvanceEmploymentWorkflowUseCase()
+      const advanceUseCase = new AdvanceEmploymentWorkflowUseCase({ engine: workflowSpineEngine })
       const spineRes = await advanceUseCase.execute({
         applicationId: app.application_id,
         action,
