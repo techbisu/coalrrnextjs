@@ -108,6 +108,9 @@ export class DocxGeneratorEngine {
       if (docXml.includes("{LandloserPhoto}") && !docXml.includes("{%LandloserPhoto}")) {
         docXml = docXml.replace(/\{LandloserPhoto\}/g, "{%LandloserPhoto}");
       }
+      if (docXml.includes("{NomineePhoto}") && !docXml.includes("{%NomineePhoto}")) {
+        docXml = docXml.replace(/\{NomineePhoto\}/g, "{%NomineePhoto}");
+      }
 
       // 6. Form-A Section 7: Use NomineeBlockName for block letters in Section 7 while keeping NomineeName normal in Table 1
       if (docXml.includes("Name of the Nominee (in Block Letter)")) {

@@ -3,6 +3,8 @@ import { FormIResolver } from './resolvers/FormIResolver'
 import { FormIIResolver } from './resolvers/FormIIResolver'
 import { FormIIIResolver } from './resolvers/FormIIIResolver'
 import { FormAResolver } from './resolvers/FormAResolver'
+import { FormVResolver } from './resolvers/FormVResolver'
+import { FormVIResolver } from './resolvers/FormVIResolver'
 import { FormXXIIResolver } from './resolvers/FormXXIIResolver'
 import { FormVIIResolver } from './resolvers/FormVIIResolver'
 import { FormXVIResolver } from './resolvers/FormXVIResolver'
@@ -19,6 +21,10 @@ export class ResolverRegistry {
     this.resolvers.set('FORM_II', new FormIIResolver())
     this.resolvers.set('FORM_III', new FormIIIResolver())
     this.resolvers.set('FORM_A', new FormAResolver())
+    this.resolvers.set('FORM_V', new FormVResolver())
+    this.resolvers.set('EMP_FORM_V', new FormVResolver())
+    this.resolvers.set('FORM_VI', new FormVIResolver())
+    this.resolvers.set('EMP_FORM_VI', new FormVIResolver())
     if (this.queryService) {
       this.resolvers.set('FORM_XXII', new FormXXIIResolver(this.queryService))
       this.resolvers.set('FORM_VII', new FormVIIResolver(this.queryService))
