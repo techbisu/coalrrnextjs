@@ -183,22 +183,33 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
       }
     }
 
+    // Handle institutional mapping for physical DB check constraint chk_do_payee
+    const dbPayeeType =
+      data.payee_type === disbursementConfig.payeeTypes.INSTITUTIONAL
+        ? disbursementConfig.payeeTypes.GOVERNMENT
+        : data.payee_type
+
+    const bankBytes = data.bank_details_enc
+      ? Buffer.from(data.bank_details_enc, 'utf8')
+      : null
+
     await client.$queryRaw`
       INSERT INTO disbursement.order (
         order_id, order_no, proposal_id, order_type, payee_type,
         payee_citizen, owner_id, payee_pan_hash, payee_pan_last4, court_id,
-        total_amount, amount_land, amount_rnr, status, entry_by, entry_ts
+        bank_details_enc, total_amount, amount_land, amount_rnr, status, entry_by, entry_ts
       ) VALUES (
         ${orderId}::uuid,
         ${orderNo},
         ${data.proposal_id}::uuid,
         ${data.order_type},
-        ${data.payee_type},
+        ${dbPayeeType},
         ${data.payee_citizen ? `${data.payee_citizen}::uuid` : null},
         ${data.owner_id ? `${data.owner_id}::uuid` : null},
         ${data.payee_pan_hash || null},
         ${data.payee_pan_last4 || null},
         ${data.court_id ? `${data.court_id}::uuid` : null},
+        ${bankBytes},
         ${Number(data.total_amount)},
         ${Number(data.amount_land || 0)},
         ${Number(data.amount_rnr || 0)},

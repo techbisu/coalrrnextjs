@@ -78,8 +78,20 @@ export function LandLoserKycStep({
     setChecking(true)
     try {
       const res = await fetch(`/api/claims/land-loser/lookup?authType=pan&identifier=${encodeURIComponent(validation.cleanValue)}`)
+
+      // C12 FIX: Only proceed with verification if the HTTP response is OK.
+      // setOtpVerified(true) must NEVER be called on a failed/error response.
+      if (!res.ok) {
+        setOtpVerified(false)
+        const errData = await res.json().catch(() => ({}))
+        const errMsg = errData?.message || `PAN validation failed (HTTP ${res.status}). Please try again.`
+        toast.error(errMsg)
+        return
+      }
+
       const data = await res.json().catch(() => ({}))
 
+      // Additionally confirm the response body signals verification success
       if (data && data.exists && data.profile) {
         setDetectedProfile(data.profile)
         onProfileDetected(data.profile)
@@ -89,16 +101,15 @@ export function LandLoserKycStep({
         onProfileDetected({ panNumber: validation.cleanValue })
       }
 
+      // Only unlock the form once the lookup has verifiably succeeded
       setOtpVerified(true)
       toast.success('PAN Validated & Identity Locked', {
         description: `Permanent Account Number (${validation.cleanValue}) verified. Claim form unlocked below.`,
       })
     } catch {
-      setOtpVerified(true)
-      onProfileDetected({ panNumber: validation.cleanValue })
-      toast.success('PAN Validated & Identity Locked', {
-        description: `PAN (${validation.cleanValue}) accepted. Claim form unlocked below.`,
-      })
+      // C12 FIX: Network/parse errors must NOT silently verify the citizen.
+      setOtpVerified(false)
+      toast.error('PAN validation failed due to a network error. Please check your connection and try again.')
     } finally {
       setChecking(false)
     }

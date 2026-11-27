@@ -16,6 +16,8 @@ export const DisbursementOrderTypeEnum = z.enum([
   disbursementConfig.orderTypes.COMBINED,
   disbursementConfig.orderTypes.TRIBUNAL,
   disbursementConfig.orderTypes.ANNUITY,
+  disbursementConfig.orderTypes.COLLECTOR_DEPOSIT,
+  disbursementConfig.orderTypes.TREASURY_ESCROW,
 ])
 
 export type DisbursementOrderType = z.infer<typeof DisbursementOrderTypeEnum>
@@ -25,6 +27,8 @@ export const DisbursementPayeeTypeEnum = z.enum([
   disbursementConfig.payeeTypes.LEGAL_HEIR,
   disbursementConfig.payeeTypes.TRIBUNAL,
   disbursementConfig.payeeTypes.GOVERNMENT,
+  disbursementConfig.payeeTypes.INSTITUTIONAL,
+  disbursementConfig.payeeTypes.COLLECTOR_ESCROW,
 ])
 
 export type DisbursementPayeeType = z.infer<typeof DisbursementPayeeTypeEnum>
@@ -87,6 +91,18 @@ export const CreateDisbursementOrderSchema = z.object({
   payee_pan_hash: z.string().length(64, 'validation.disbursement.invalid_pan_hash').optional().nullable(),
   payee_pan_last4: z.string().length(4, 'validation.disbursement.invalid_pan_last4').optional().nullable(),
   court_id: z.string().uuid('validation.disbursement.invalid_uuid').optional().nullable(),
+  // Institutional / Government routing fields (Mode 4 Forest / CAMPA)
+  payee_dept_code: z.string().optional().nullable(),
+  challan_ref: z.string().optional().nullable(),
+  sanction_ref: z.string().optional().nullable(),
+  account_details: z.object({
+    account_number: z.string().optional(),
+    ifsc: z.string().optional(),
+    bank_name: z.string().optional(),
+    branch: z.string().optional(),
+  }).optional().nullable(),
+  // Automated dispute transformation flag
+  auto_transform_disputed: z.boolean().optional(),
   total_amount: z.union([z.number(), z.string()]).refine((v) => {
     const n = Number(v)
     return !isNaN(n) && n >= disbursementConfig.limits.minAmount
@@ -107,6 +123,13 @@ export const CheckConvergenceSchema = z.object({
 
 export type CheckConvergenceInput = z.infer<typeof CheckConvergenceSchema>
 
+export const VerifyDisbursementConvergenceSchema = z.object({
+  order_id: z.string().uuid('validation.disbursement.invalid_uuid'),
+  skip_possession_override: z.boolean().optional(),
+}).strict()
+
+export type VerifyDisbursementConvergenceInput = z.infer<typeof VerifyDisbursementConvergenceSchema>
+
 export const RecordPaymentExecutionSchema = z.object({
   order_id: z.string().uuid('validation.disbursement.invalid_uuid'),
   rtgs_urn: z.string().min(3, 'validation.disbursement.invalid_rtgs_urn'),
@@ -119,10 +142,10 @@ export type RecordPaymentExecutionInput = z.infer<typeof RecordPaymentExecutionS
 export const TransformToTribunalSchema = z.object({
   order_id: z.string().uuid('validation.disbursement.invalid_uuid'),
   court_id: z.string().uuid('validation.disbursement.invalid_uuid'),
-  reason: z.string().min(5, 'validation.disbursement.reason_required'),
+  reason: z.string().min(5, 'validation.disbursement.reason_required').optional().default('Active title dispute referred to Judicial Tribunal'),
 }).strict()
 
-export type TransformToTribunalInput = z.infer<typeof TransformToTribunalSchema>
+export type TransformToTribunalInput = z.input<typeof TransformToTribunalSchema>
 
 export const AppendLedgerEntrySchema = z.object({
   order_id: z.string().uuid('validation.disbursement.invalid_uuid'),
@@ -197,6 +220,11 @@ export const ConvergenceCandidateSchema = z.object({
   proposal_id: z.string().uuid('validation.disbursement.invalid_uuid').optional().nullable(),
   paf_id: z.string().optional().nullable(),
   acq_mode_id: z.number().optional().nullable(),
+  acq_mode: z.string().optional().nullable(),
+  order_type: z.string().optional().nullable(),
+  is_section_38_deposit: z.boolean().optional().nullable(),
+  deed_reg_no: z.string().optional().nullable(),
+  skip_pillar_3: z.boolean().optional().nullable(),
   award_state: z.string().optional().nullable(),
   claim_state: z.string().optional().nullable(),
   possession_status: z.string().optional().nullable(),

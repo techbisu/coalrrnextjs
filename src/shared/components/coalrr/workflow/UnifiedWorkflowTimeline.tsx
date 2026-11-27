@@ -37,7 +37,7 @@ import { timeAgo, formatDate } from '@/lib/utils/formatters'
 import { cn } from '@/lib/utils'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 import { UserInfoBadge } from '../UserInfoBadge'
 
 export interface StageStep {
@@ -386,21 +386,34 @@ export function UnifiedWorkflowTimeline({
     })
   }, [stages, statesResponse?.states, resolvedCurrentState])
 
+  const effectiveProcessId = processId || headerResponse?.data?.processId
+  const candidateFlowCode = flowCode || headerResponse?.data?.flowCode || ''
+  const effectiveFlowCode =
+    candidateFlowCode &&
+    candidateFlowCode !== MODULE_CODES.LAND_SCHEDULE &&
+    !(
+      candidateFlowCode === moduleCode &&
+      (candidateFlowCode === MODULE_CODES.LAND_SCHEDULE ||
+        candidateFlowCode === MODULE_CODES.COMPENSATION_PAYROLL)
+    )
+      ? candidateFlowCode
+      : ''
+
   const queryParams = new URLSearchParams()
-  if (processId) queryParams.set('processId', processId)
+  if (effectiveProcessId) queryParams.set('processId', effectiveProcessId)
   if (effectiveEntityType) queryParams.set('entityType', effectiveEntityType)
   if (effectiveEntityId) queryParams.set('entityId', effectiveEntityId)
-  if (effectiveModule) queryParams.set('flowCode', effectiveModule)
+  if (effectiveFlowCode) queryParams.set('flowCode', effectiveFlowCode)
 
   // Query audit history supporting both spine and module endpoints
   const { data, isLoading, isError, error } = useQuery<{
     history: any[]
     parallelTasks?: ParallelReviewTask[]
   }>({
-    queryKey: ['workflow-history', processId, effectiveEntityType, effectiveEntityId, effectiveModule],
+    queryKey: ['workflow-history', effectiveProcessId, effectiveEntityType, effectiveEntityId, effectiveFlowCode],
     queryFn: async () => {
       // 1. Try spine endpoint first if processId or (entityType and entityId) is set
-      if (processId || (effectiveEntityType && effectiveEntityId)) {
+      if (effectiveProcessId || (effectiveEntityType && effectiveEntityId)) {
         try {
           const res = await fetch(`/api/workflow/spine/history?${queryParams.toString()}`)
           if (res.ok) {
@@ -430,7 +443,7 @@ export function UnifiedWorkflowTimeline({
 
       return { history: [], parallelTasks: [] }
     },
-    enabled: Boolean(processId || (effectiveEntityType && effectiveEntityId) || (effectiveModule && effectiveEntityId)),
+    enabled: Boolean(effectiveProcessId || (effectiveEntityType && effectiveEntityId) || (effectiveModule && effectiveEntityId)),
     staleTime: 10 * 1000,
   })
 

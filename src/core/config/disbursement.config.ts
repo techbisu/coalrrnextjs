@@ -13,6 +13,8 @@ export const disbursementConfig = {
     COMBINED: 'COMBINED',
     TRIBUNAL: 'TRIBUNAL',
     ANNUITY: 'ANNUITY',
+    COLLECTOR_DEPOSIT: 'COLLECTOR_DEPOSIT',
+    TREASURY_ESCROW: 'TREASURY_ESCROW',
   } as const,
 
   // Payee types
@@ -21,6 +23,14 @@ export const disbursementConfig = {
     LEGAL_HEIR: 'LEGAL_HEIR',
     TRIBUNAL: 'TRIBUNAL',
     GOVERNMENT: 'GOVERNMENT',
+    INSTITUTIONAL: 'INSTITUTIONAL',
+    COLLECTOR_ESCROW: 'COLLECTOR_ESCROW',
+  } as const,
+
+  // Institutional department & routing codes (Mode 4 / Forest & Statutory)
+  institutionalDeptCodes: {
+    FOREST_DEPT_NPV: 'FOREST_DEPT_NPV',
+    CAMPA_CA: 'CAMPA_CA',
   } as const,
 
   // Order statuses

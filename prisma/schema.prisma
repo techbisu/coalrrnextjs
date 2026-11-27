@@ -1286,6 +1286,8 @@ model acq_proposal {
   import_quarantine          import_quarantine[]
   paf_family                 paf_family[]
   compensation_payroll       compensation_payroll[]
+  encroachment               encroachment[]
+  possession_proposal        possession_proposal[]
   record                     record[]
   payroll                    payroll[]
 
@@ -1936,51 +1938,63 @@ model mobile_device {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model record {
-  possession_id                String       @id
-  proposal_id                  String       @db.Uuid
+  possession_id                String               @id
+  proposal_id                  String               @db.Uuid
   schedule_ids                 BigInt[]
   claim_id                     String?
   gps_trace                    Json
-  geofence_valid               Boolean      @default(false)
-  photo_file_ids               String[]     @default([])
-  structure_check              Json?        @default("[]")
-  freeze_diff                  Json?        @default("{}")
+  geofence_valid               Boolean              @default(false)
+  photo_file_ids               String[]             @default([])
+  structure_check              Json?                @default("[]")
+  freeze_diff                  Json?                @default("{}")
   form_ii_instance_id          String?
   form_iv_instance_id          String?
-  manager_signed               Boolean      @default(false)
-  manager_signed_by            String?      @db.VarChar(64)
+  manager_signed               Boolean              @default(false)
+  manager_signed_by            String?              @db.VarChar(64)
   manager_signed_ts            BigInt?
-  collector_signed             Boolean      @default(false)
-  collector_signed_by          String?      @db.VarChar(64)
-  collector_signed_name        String?      @db.VarChar(200)
-  collector_signed_designation String?      @db.VarChar(100)
-  collector_signed_date        DateTime?    @db.Date
+  collector_signed             Boolean              @default(false)
+  collector_signed_by          String?              @db.VarChar(64)
+  collector_signed_name        String?              @db.VarChar(200)
+  collector_signed_designation String?              @db.VarChar(100)
+  collector_signed_date        DateTime?            @db.Date
   collector_proof_file_id      String?
-  status                       String       @default("AWAITING_DISPATCH") @db.VarChar(20)
-  device_id                    String?      @db.Uuid
+  status                       String               @default("AWAITING_DISPATCH") @db.VarChar(20)
+  device_id                    String?              @db.Uuid
   client_ts                    BigInt
-  sync_id                      String?      @db.Uuid
-  taken_by                     String       @db.VarChar(64)
+  sync_id                      String?              @db.Uuid
+  taken_by                     String               @db.VarChar(64)
   taken_ts                     BigInt
   locked_ts                    BigInt?
   superseded_by                String?
   rejection_reason             String?
   incomplete_reason            String?
-  follow_up_date               DateTime?    @db.Date
-  entry_by                     String       @db.VarChar(64)
-  entry_ts                     BigInt       @default(dbgenerated("date_part('epoch'::text, now())"))
-  updt_by                      String?      @db.VarChar(64)
+  follow_up_date               DateTime?            @db.Date
+  entry_by                     String               @db.VarChar(64)
+  entry_ts                     BigInt               @default(dbgenerated("date_part('epoch'::text, now())"))
+  updt_by                      String?              @db.VarChar(64)
   updt_ts                      BigInt?
-  form_iii_publication_id      String?      @db.Uuid
-  acq_proposal                 acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction, map: "record_proposal_id_fkey")
-  record                       record?      @relation("recordTorecord", fields: [superseded_by], references: [possession_id], onDelete: NoAction, onUpdate: NoAction)
-  other_record                 record[]     @relation("recordTorecord")
+  form_iii_publication_id      String?              @db.Uuid
+  poss_proposal_id             String?              @db.Uuid
+  handover_type                String               @default("PHYSICAL") @db.VarChar(20)
+  pillars                      Json?                @default("[]")
+  closure_error_meters         Float?
+  deed_reference               String?              @db.VarChar(120)
+  collector_memo_no            String?              @db.VarChar(120)
+  seller_acknowledged          Boolean              @default(false)
+  seller_signed_name           String?              @db.VarChar(200)
+  seller_signed_date           DateTime?            @db.Date
+  seller_proof_file_id         String?
+  possession_proposal          possession_proposal? @relation(fields: [poss_proposal_id], references: [poss_proposal_id], onDelete: Restrict, onUpdate: NoAction)
+  acq_proposal                 acq_proposal         @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction, map: "record_proposal_id_fkey")
+  record                       record?              @relation("recordTorecord", fields: [superseded_by], references: [possession_id], onDelete: NoAction, onUpdate: NoAction)
+  other_record                 record[]             @relation("recordTorecord")
 
   @@index([proposal_id], map: "idx_pr_proposal")
   @@index([status], map: "idx_pr_status")
   @@index([proposal_id, status], map: "idx_pr_active", where: raw("(superseded_by IS NULL)"))
   @@index([claim_id], map: "idx_pr_claim", where: raw("(claim_id IS NOT NULL)"))
   @@index([locked_ts], map: "idx_pr_locked", where: raw("((status)::text = 'SIGNED_LOCKED'::text)"))
+  @@index([poss_proposal_id], map: "idx_pr_poss_proposal", where: raw("(poss_proposal_id IS NOT NULL)"))
   @@schema("possession")
 }
 
@@ -2945,6 +2959,64 @@ model payroll_family_materialization {
   @@id([payroll_id, paf_id], map: "pk_payroll_family_materialization")
   @@index([payroll_id], map: "idx_payroll_fam_mat_payroll")
   @@schema("rnr")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model encroachment {
+  encroachment_id       String       @id
+  proposal_id           String       @db.Uuid
+  plot_id               String
+  schedule_id           BigInt?
+  encroacher_name       String
+  encroached_area_acres Decimal      @db.Decimal(12, 4)
+  encroachment_type     String       @db.VarChar(50)
+  eviction_status       String       @default("DETECTED") @db.VarChar(30)
+  latitude              Float?
+  longitude             Float?
+  photo_file_ids        String[]     @default([])
+  detection_date        String
+  description           String?
+  notice_reference_no   String?
+  notice_stage          String?
+  hearing_date          String?
+  notice_remarks        String?
+  notice_issued_ts      BigInt?
+  resolution_type       String?
+  vacated_date          String?
+  certificate_file_id   String?
+  resolution_remarks    String?
+  resolved_ts           BigInt?
+  entry_by              String?      @db.VarChar(64)
+  entry_ts              BigInt       @default(dbgenerated("(EXTRACT(epoch FROM clock_timestamp()))::bigint"))
+  updt_ts               BigInt?
+  acq_proposal          acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction)
+
+  @@index([proposal_id, eviction_status], map: "idx_encroachment_active", where: raw("((eviction_status)::text <> ALL ((ARRAY['DEMOLISHED_VACATED'::character varying, 'CLOSED'::character varying])::text[]))"))
+  @@index([plot_id], map: "idx_encroachment_plot")
+  @@index([proposal_id], map: "idx_encroachment_proposal")
+  @@schema("possession")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model possession_proposal {
+  poss_proposal_id  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposal_id       String       @db.Uuid
+  poss_proposal_ref String       @unique @db.VarChar(64)
+  schedule_ids      BigInt[]     @default([])
+  total_area        Decimal      @default(0) @db.Decimal(12, 4)
+  status            String       @default("DRAFT") @db.VarChar(30)
+  remarks           String?
+  entry_by          String       @db.VarChar(64)
+  entry_ts          BigInt       @default(dbgenerated("(EXTRACT(epoch FROM clock_timestamp()))::bigint"))
+  updt_by           String?      @db.VarChar(64)
+  updt_ts           BigInt?
+  acq_proposal      acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction)
+  record            record[]
+
+  @@index([proposal_id], map: "idx_poss_proposal_proposal_id")
+  @@schema("possession")
 }
 
 enum ScopeLevel {

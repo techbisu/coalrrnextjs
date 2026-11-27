@@ -69,6 +69,61 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
         return Result.fail('Form-A signed copy must be uploaded before submitting employment application')
       }
 
+      // Defense-in-depth: Multi-pool Form-A signed copy gate (BR-FormA)
+      // All active nomination pools for this nominee PAN must have signed Form-A uploaded
+      let nomineePools: any[] = []
+      if (typeof this.employmentRepo.findPoolsByPanHash === 'function') {
+        nomineePools = await this.employmentRepo.findPoolsByPanHash(pool.nominee_pan_hash)
+      } else {
+        const client = this.prismaClient ?? (await import('@/lib/db')).db
+        if (client?.employment_nominee_pool?.findMany) {
+          nomineePools = await client.employment_nominee_pool.findMany({
+            where: {
+              nominee_pan_hash: pool.nominee_pan_hash,
+              status: { not: 'REVOKED' },
+            },
+            include: {
+              application: {
+                select: { application_id: true, state: true },
+              },
+            },
+          })
+          const otherIds = nomineePools
+            .map((p: any) => p.pool_id || p.id)
+            .filter((id: any) => Boolean(id) && id !== pool_id)
+          if (otherIds.length > 0 && client?.file_attachment?.findMany) {
+            const attachments = await client.file_attachment.findMany({
+              where: {
+                entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL', 'nominee_pool'] },
+                entity_id: { in: otherIds },
+              },
+              select: { entity_id: true, file_id: true },
+            })
+            const docMap = new Map(attachments.map((a: any) => [a.entity_id, a.file_id]))
+            nomineePools = nomineePools.map((p: any) => ({
+              ...p,
+              signed_form_a_doc_id: p.signed_form_a_doc_id || docMap.get(p.pool_id || p.id) || null,
+            }))
+          }
+        }
+      }
+
+      const pendingOtherPools = (nomineePools || []).filter((p: any) => {
+        const pid = p.pool_id || p.id
+        if (!pid || pid === pool_id) return false
+        if (p.status === 'REVOKED' || p.status === 'APPLICATION_SUBMITTED') return false
+        const hasSubmitted =
+          Array.isArray(p.application) && p.application.length > 0 && p.application[0]?.state !== 'POOLING'
+        if (hasSubmitted) return false
+        return !p.signed_form_a_doc_id
+      })
+
+      if (pendingOtherPools.length > 0) {
+        return Result.fail(
+          'All nomination pools for this nominee must have signed Form-A uploaded before submitting an employment application'
+        )
+      }
+
       // d. Verify Candidate Identity:
       // When is_citizen_submission === true, verify candidate's PAN hash matches pool.nominee_pan_hash.
       // Reject if not matching with UNAUTHORIZED_NOMINEE_IDENTITY.

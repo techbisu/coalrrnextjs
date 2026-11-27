@@ -10,6 +10,8 @@ import { PrismaConvergenceRepository } from '@/infrastructure/persistence/reposi
 import { ConvergenceService } from '@/modules/disbursement/services/ConvergenceService'
 import { FormDLedgerService } from '@/modules/disbursement/services/FormDLedgerService'
 import { CheckConvergenceUseCase } from '@/application/use-cases/disbursement/CheckConvergenceUseCase'
+import { VerifyDisbursementConvergenceUseCase } from '@/application/use-cases/disbursement/VerifyDisbursementConvergenceUseCase'
+import { DisbursementConvergenceGuard } from '@/core/workflow/guards/DisbursementConvergenceGuard'
 import { CreateDisbursementOrderUseCase } from '@/application/use-cases/disbursement/CreateDisbursementOrderUseCase'
 import { CreateDisbursementBatchUseCase } from '@/application/use-cases/disbursement/CreateDisbursementBatchUseCase'
 import { ReleaseDisbursementBatchUseCase } from '@/application/use-cases/disbursement/ReleaseDisbursementBatchUseCase'
@@ -25,9 +27,13 @@ import {
   DisbursementSecurityService,
   disbursementSecurityService,
 } from '@/modules/disbursement/services/DisbursementSecurityService'
+import {
+  ClaimDisputeDetectionService,
+  claimDisputeDetectionService,
+} from '@/modules/disbursement/services/ClaimDisputeDetectionService'
 import { transactionManager } from './transaction.di'
 
-export { disbursementSecurityService }
+export { disbursementSecurityService, claimDisputeDetectionService }
 
 const globalForDisbursementDI = globalThis as unknown as {
   disbursementRepository?: PrismaDisbursementRepository
@@ -35,6 +41,8 @@ const globalForDisbursementDI = globalThis as unknown as {
   convergenceService?: ConvergenceService
   formDLedgerService?: FormDLedgerService
   checkConvergenceUseCase?: CheckConvergenceUseCase
+  verifyDisbursementConvergenceUseCase?: VerifyDisbursementConvergenceUseCase
+  disbursementConvergenceGuard?: DisbursementConvergenceGuard
   createDisbursementOrderUseCase?: CreateDisbursementOrderUseCase
   createDisbursementBatchUseCase?: CreateDisbursementBatchUseCase
   releaseDisbursementBatchUseCase?: ReleaseDisbursementBatchUseCase
@@ -65,6 +73,14 @@ export const formDLedgerService =
 export const checkConvergenceUseCase =
   globalForDisbursementDI.checkConvergenceUseCase ??
   new CheckConvergenceUseCase(disbursementRepository)
+
+export const verifyDisbursementConvergenceUseCase =
+  globalForDisbursementDI.verifyDisbursementConvergenceUseCase ??
+  new VerifyDisbursementConvergenceUseCase(disbursementRepository)
+
+export const disbursementConvergenceGuard =
+  globalForDisbursementDI.disbursementConvergenceGuard ??
+  new DisbursementConvergenceGuard(disbursementRepository)
 
 export const createDisbursementOrderUseCase =
   globalForDisbursementDI.createDisbursementOrderUseCase ??
@@ -129,6 +145,8 @@ if (process.env.NODE_ENV !== 'production') {
   globalForDisbursementDI.convergenceService = convergenceService
   globalForDisbursementDI.formDLedgerService = formDLedgerService
   globalForDisbursementDI.checkConvergenceUseCase = checkConvergenceUseCase
+  globalForDisbursementDI.verifyDisbursementConvergenceUseCase = verifyDisbursementConvergenceUseCase
+  globalForDisbursementDI.disbursementConvergenceGuard = disbursementConvergenceGuard
   globalForDisbursementDI.createDisbursementOrderUseCase = createDisbursementOrderUseCase
   globalForDisbursementDI.createDisbursementBatchUseCase = createDisbursementBatchUseCase
   globalForDisbursementDI.releaseDisbursementBatchUseCase = releaseDisbursementBatchUseCase

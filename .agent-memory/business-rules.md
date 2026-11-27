@@ -50,16 +50,19 @@
 
 ---
 
-### BR-4: Possession-Before-Payment Sequence
+### BR-4: Possession-Before-Payment Sequence & RFCTLARR §38 / Mode 6 Specialization
 - **Category**: Acquisition Sequence / Statutory Mandate
-- **Rule Statement**: In statutory acquisition modes (CBA Act Mode 1 and RFCTLARR Mode 2), compensation disbursement cannot be released until physical land possession is formally executed and locked (`SIGNED_LOCKED`) on `possession.record`. For Direct Purchase (Mode 6), possession pre-condition is bypassed in favor of registered sale deed verification (`deed_reg_no IS NOT NULL`).
-- **Verification Status**: **HOLDS** (Verified 2026-09-28)
+- **Rule Statement**: In statutory acquisition modes (CBA Act Mode 1), compensation disbursement cannot be released until physical land possession is formally executed and locked (`SIGNED_LOCKED`) on `possession.record`. For Direct Purchase (Mode 6), possession pre-condition is bypassed in favor of registered sale deed verification (`deed_reg_no IS NOT NULL`); missing deed registration blocks payment. For RFCTLARR (Mode 2), pursuant to Section 38(1) of RFCTLARR Act 2013, compensation and R&R entitlements must be disbursed or deposited into Collector/Treasury Escrow (`COLLECTOR_DEPOSIT` / `TREASURY_ESCROW`) *before* physical possession can be taken; the convergence gate allows statutory escrow deposit orders without requiring prior physical possession, and once settled, satisfies the prerequisite for taking physical possession in Module 9.
+- **Verification Status**: **HOLDS** (Enhanced & Verified 2026-11-26)
 - **Code & Catalog Evidence**:
-  - PostgreSQL Procedure: `disbursement.check_convergence(order_id)` checks `possession.record.status = 'SIGNED_LOCKED'` for all plot schedules in `order_line.plots`
-  - Application Gate: `src/application/use-cases/disbursement/CheckConvergenceUseCase.ts`
-  - Unit Test: `tests/unit/possession/possession-gate.test.ts`
-- **Enforcement Layer**: PostgreSQL Convergence Guard + Use Case Validation
-- **Last Verified**: 2026-09-28
+  - PostgreSQL Procedure: `disbursement.check_convergence(order_id)` (M80) checks `deed_reg_no` for Mode 6 and allows §38 advance deposit bypass for Mode 2
+  - PostgreSQL Procedure: `possession.check_unlock_gate(proposal_id)` (M80) requires `v_payment` (`SECTION_38_DEPOSIT_PENDING`) for Mode 2 possession unlock
+  - Application Gate: `src/application/use-cases/disbursement/VerifyDisbursementConvergenceUseCase.ts` & `src/application/use-cases/disbursement/CheckConvergenceUseCase.ts`
+  - Domain Entity: `src/domain/entities/disbursement/DisbursementOrder.ts`
+  - Workflow Guard: `src/core/workflow/guards/DisbursementConvergenceGuard.ts`
+  - Unit Test: `tests/unit/disbursement/VerifyDisbursementConvergenceUseCase.test.ts`
+- **Enforcement Layer**: PostgreSQL Convergence Guard + Unlock Gate Procedure + Application Use Cases + Domain Invariants
+- **Last Verified**: 2026-11-26
 
 ---
 

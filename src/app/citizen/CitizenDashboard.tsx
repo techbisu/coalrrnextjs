@@ -39,6 +39,8 @@ import {
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { citizenConfig } from '@/core/config/citizen.config'
 import { NomineeDashboardView } from './components/NomineeDashboardView'
+import { CitizenDocumentLockerCard } from './components/CitizenDocumentLockerCard'
+import { CitizenPossessionStatusCard } from './components/CitizenPossessionStatusCard'
 
 function formatNumber(value: string | number | undefined | null, decimals = 2): string {
   const num = typeof value === 'number' ? value : parseFloat(String(value || 0))
@@ -761,7 +763,7 @@ export function CitizenDashboard({
                     <Button
                       size="sm"
                       className="mt-3 bg-amber-600 hover:bg-amber-700 text-white text-xs h-8"
-                      onClick={() => window.location.href = '/'}
+                      onClick={() => window.location.href = '/citizen/profile'}
                     >
                       Complete KYC Now <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                     </Button>
@@ -957,6 +959,25 @@ export function CitizenDashboard({
 
             {/* Claims Section */}
             <div id="claims-section" className="space-y-4">
+              {/* Statutory Document Locker */}
+              {claimsList.length > 0 && (
+                <CitizenDocumentLockerCard
+                  claims={claimsList.map((c: any) => ({
+                    id: c.id,
+                    claim_code: c.claim_code,
+                    state: c.status || c.state || 'Submitted',
+                  }))}
+                />
+              )}
+
+              {/* Cadastral Plot Possession Status */}
+              {claimsList.length > 0 && (
+                <CitizenPossessionStatusCard
+                  claimId={claimsList[0].id}
+                  claimCode={claimsList[0].claim_code}
+                />
+              )}
+
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">

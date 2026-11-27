@@ -7,8 +7,14 @@ import { normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config
 /**
  * POST /api/workflow/repair — Explicit repair endpoint for workflow state healing.
  * Decoupled from read-only snapshot queries to eliminate race conditions and poll-induced writes.
+ *
+ * SECURITY: This endpoint is restricted to development environments only.
+ * It is a 404 in production to prevent unauthorized workflow state manipulation.
  */
 export async function POST(req: NextRequest) {
+  if (process.env.NODE_ENV !== 'development') {
+    return NextResponse.json({ error: 'Not Found' }, { status: 404 })
+  }
   try {
     const authUser = await getCurrentUser();
     if (!authUser) {

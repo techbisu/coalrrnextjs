@@ -262,6 +262,13 @@ export function CitizenNominationView({
       if (!nomineeName.trim()) {
         throw new Error('Nominee full name is required')
       }
+      const cleanPan = nomineePan.replace(/\s+/g, '').toUpperCase()
+      if (!cleanPan) {
+        throw new Error('Nominee PAN is required')
+      }
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
+        throw new Error('Nominee PAN must be a valid 10-character alphanumeric PAN (e.g. ABCDE1234F)')
+      }
       if (!nomineeAadhaarEpic.trim()) {
         throw new Error('Aadhaar / EPIC identity is required')
       }
@@ -273,8 +280,8 @@ export function CitizenNominationView({
         claim_id: selectedPrimaryClaimId,
         nominee_name: nomineeName.trim(),
         relationship_with_landloser: relationship,
+        nominee_pan_no: cleanPan,
         nominee_aadhaar_epic: nomineeAadhaarEpic.trim().replace(/[^a-zA-Z0-9]/g, ''),
-        nominee_pan_no: nomineePan.trim() || undefined,
         date_of_birth: dob,
         gender,
         caste_category: casteCategory,
@@ -283,6 +290,7 @@ export function CitizenNominationView({
         nomination_share_percentage: 100,
         total_nominated_share_acres: selectedTotalAcres,
         nominated_share_acres: selectedTotalAcres,
+        form_d_declaration: Boolean(declarationAccepted),
       }
 
       const res = await fetch('/api/claims/nomination-form-a', {
@@ -730,22 +738,25 @@ export function CitizenNominationView({
                 </div>
 
                 <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Nominee PAN *</Label>
+                  <Input
+                    placeholder="e.g. ABCDE1234F"
+                    value={nomineePan}
+                    maxLength={10}
+                    onChange={(e) => setNomineePan(e.target.value.replace(/\s+/g, '').toUpperCase())}
+                    className="h-9 font-mono uppercase"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
                   <Label className="text-xs font-medium">Nominee Aadhaar / EPIC Number *</Label>
                   <Input
                     placeholder="12-digit Aadhaar or Voter ID"
                     value={nomineeAadhaarEpic}
                     onChange={(e) => setNomineeAadhaarEpic(e.target.value)}
                     className="h-9"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium">Nominee PAN (Optional)</Label>
-                  <Input
-                    placeholder="e.g. ABCDE1234F"
-                    value={nomineePan}
-                    onChange={(e) => setNomineePan(e.target.value.toUpperCase())}
-                    className="h-9 font-mono"
+                    required
                   />
                 </div>
 
@@ -843,7 +854,12 @@ export function CitizenNominationView({
                 </Button>
                 <Button
                   size="sm"
-                  disabled={submitNominationMutation.isPending || !nomineeName.trim() || !declarationAccepted}
+                  disabled={
+                    submitNominationMutation.isPending ||
+                    !nomineeName.trim() ||
+                    !nomineePan.trim() ||
+                    !declarationAccepted
+                  }
                   onClick={() => submitNominationMutation.mutate()}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
                 >

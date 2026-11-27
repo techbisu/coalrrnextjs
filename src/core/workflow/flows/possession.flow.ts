@@ -1,23 +1,33 @@
 /**
  * src/core/workflow/flows/possession.flow.ts
  *
- * Physical Possession & Geodesic Handover State Machine (9 states)
- * Module: POSSESSION
+ * Physical Possession & Geodesic Handover State Machine — SOP §9 canonical 7-state machine.
+ * Module: POSSESSION (Module 5)
+ *
+ * States match WORKFLOW_STATES.POSSESSION and public.workflow_states verbatim.
+ * Dead 9-state PascalCase machine (PendingSurvey..Superseded) is retired per DEC-35/Plan-14.03.
  */
 
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import type { FlowDefinition } from '../spine/types'
 
+const P = WORKFLOW_STATES.POSSESSION
+
+/**
+ * Canonical POSSESSION_STATES — 7 uppercase SNAKE_CASE codes matching DB workflow_states.
+ * Sequential: AWAITING_DISPATCH → DISPATCHED → CAPTURED → GEOTAG_VERIFIED → SIGNED_LOCKED
+ * Exception:  INCOMPLETE (structure standing / landowner not vacated)
+ * Exception:  REJECTED   (geodesic/closure failure → re-capture)
+ */
 export const POSSESSION_STATES = {
-  PENDING_SURVEY: 'PendingSurvey',
-  SURVEY_SCHEDULED: 'SurveyScheduled',
-  PILLARS_ERECTED: 'PillarsErected',
-  GEODESIC_VALIDATED: 'GeodesicValidated',
-  JOINT_INSPECTION_PENDING: 'JointInspectionPending',
-  SIGNED_COLLECTOR: 'SignedCollector',
-  SIGNED_PROJECT_OFFICER: 'SignedProjectOfficer',
-  SIGNED_LOCKED: 'SignedLocked',
-  SUPERSEDED: 'Superseded',
+  AWAITING_DISPATCH: P.AWAITING_DISPATCH,
+  DISPATCHED: P.DISPATCHED,
+  CAPTURED: P.CAPTURED,
+  GEOTAG_VERIFIED: P.GEOTAG_VERIFIED,
+  SIGNED_LOCKED: P.SIGNED_LOCKED,
+  INCOMPLETE: P.INCOMPLETE,
+  REJECTED: P.REJECTED,
 } as const
 
 export type PossessionState = (typeof POSSESSION_STATES)[keyof typeof POSSESSION_STATES]
@@ -25,129 +35,146 @@ export type PossessionState = (typeof POSSESSION_STATES)[keyof typeof POSSESSION
 export const possessionFlow: FlowDefinition = {
   flowCode: 'POSSESSION',
   moduleCode: MODULE_CODES.POSSESSION,
-  initialState: POSSESSION_STATES.PENDING_SURVEY,
+  initialState: POSSESSION_STATES.AWAITING_DISPATCH,
   states: {
-    [POSSESSION_STATES.PENDING_SURVEY]: {
-      code: POSSESSION_STATES.PENDING_SURVEY,
-      label: 'Demarcation Survey Pending',
-      assignedRole: 'Surveyor',
+    [POSSESSION_STATES.AWAITING_DISPATCH]: {
+      code: POSSESSION_STATES.AWAITING_DISPATCH,
+      label: 'Awaiting Field Team Dispatch',
+      assignedRole: 'Colliery Surveyor',
       isInitial: true,
+      phase_category: 'INITIAL',
     },
-    [POSSESSION_STATES.SURVEY_SCHEDULED]: {
-      code: POSSESSION_STATES.SURVEY_SCHEDULED,
-      label: 'Joint Survey Scheduled',
-      assignedRole: 'Surveyor',
+    [POSSESSION_STATES.DISPATCHED]: {
+      code: POSSESSION_STATES.DISPATCHED,
+      label: 'Field Team Dispatched',
+      assignedRole: 'Field Officer',
+      phase_category: 'EXECUTION',
     },
-    [POSSESSION_STATES.PILLARS_ERECTED]: {
-      code: POSSESSION_STATES.PILLARS_ERECTED,
-      label: 'Boundary Pillars Erected',
-      assignedRole: 'FieldOfficer',
+    [POSSESSION_STATES.CAPTURED]: {
+      code: POSSESSION_STATES.CAPTURED,
+      label: 'Field Inspection Captured',
+      assignedRole: 'Field Officer',
+      phase_category: 'EXECUTION',
     },
-    [POSSESSION_STATES.GEODESIC_VALIDATED]: {
-      code: POSSESSION_STATES.GEODESIC_VALIDATED,
-      label: 'DGPS Geodesic Polygon Validated',
-      assignedRole: 'Surveyor',
-    },
-    [POSSESSION_STATES.JOINT_INSPECTION_PENDING]: {
-      code: POSSESSION_STATES.JOINT_INSPECTION_PENDING,
-      label: 'Joint Inspection Certificate Pending',
-      assignedRole: 'RevenueOfficer',
-    },
-    [POSSESSION_STATES.SIGNED_COLLECTOR]: {
-      code: POSSESSION_STATES.SIGNED_COLLECTOR,
-      label: 'Form-IV Signed by District Collector',
-      assignedRole: 'DistrictCollector',
-    },
-    [POSSESSION_STATES.SIGNED_PROJECT_OFFICER]: {
-      code: POSSESSION_STATES.SIGNED_PROJECT_OFFICER,
-      label: 'Form-IV Counter-Signed by Project Officer',
-      assignedRole: 'ProjectOfficer',
+    [POSSESSION_STATES.GEOTAG_VERIFIED]: {
+      code: POSSESSION_STATES.GEOTAG_VERIFIED,
+      label: 'Geodesic Boundary Verified',
+      assignedRole: 'Colliery Surveyor',
+      phase_category: 'VERIFICATION',
     },
     [POSSESSION_STATES.SIGNED_LOCKED]: {
       code: POSSESSION_STATES.SIGNED_LOCKED,
       label: 'Possession Sealed & Locked',
-      assignedRole: 'ProjectOfficer',
+      assignedRole: 'Mine Manager',
       isTerminal: true,
+      phase_category: 'COMPLETED',
     },
-    [POSSESSION_STATES.SUPERSEDED]: {
-      code: POSSESSION_STATES.SUPERSEDED,
-      label: 'Possession Record Superseded',
-      assignedRole: 'Admin',
-      isTerminal: true,
+    [POSSESSION_STATES.INCOMPLETE]: {
+      code: POSSESSION_STATES.INCOMPLETE,
+      label: 'Possession Incomplete (Structure / Landowner)',
+      assignedRole: 'Field Officer',
+      phase_category: 'ESCALATION',
+    },
+    [POSSESSION_STATES.REJECTED]: {
+      code: POSSESSION_STATES.REJECTED,
+      label: 'Geodesic Capture Rejected — Re-survey Required',
+      assignedRole: 'Field Officer',
+      phase_category: 'REJECTED',
     },
   },
   transitions: [
+    // ── Main spine ──────────────────────────────────────────────────────────
     {
-      action: 'SCHEDULE_SURVEY',
-      from: POSSESSION_STATES.PENDING_SURVEY,
-      to: POSSESSION_STATES.SURVEY_SCHEDULED,
-      requiredRoles: ['Surveyor', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Schedule Joint Demarcation', variant: 'primary' },
+      action: 'DISPATCH_TEAM',
+      from: POSSESSION_STATES.AWAITING_DISPATCH,
+      to: POSSESSION_STATES.DISPATCHED,
+      requiredPermissions: ['possession.dispatch'],
+      metadata: { label: 'Dispatch Field Team', variant: 'primary' },
     },
     {
-      action: 'CONFIRM_PILLARS',
-      from: POSSESSION_STATES.SURVEY_SCHEDULED,
-      to: POSSESSION_STATES.PILLARS_ERECTED,
-      requiredRoles: ['Surveyor', 'FieldOfficer', 'Admin'],
-      metadata: { label: 'Confirm Pillar Erection', variant: 'primary' },
+      action: 'SUBMIT_FIELD_CAPTURE',
+      from: POSSESSION_STATES.DISPATCHED,
+      to: POSSESSION_STATES.CAPTURED,
+      requiredPermissions: ['possession.capture'],
+      metadata: { label: 'Submit Field Inspection Capture', variant: 'primary' },
     },
     {
-      action: 'VALIDATE_GEODESIC',
-      from: POSSESSION_STATES.PILLARS_ERECTED,
-      to: POSSESSION_STATES.GEODESIC_VALIDATED,
-      requiredRoles: ['Surveyor', 'Admin'],
-      guards: ['geodesicValidated'],
-      metadata: { label: 'Validate Boundary Polygon', variant: 'primary' },
+      action: 'VERIFY_GEOTAG',
+      from: POSSESSION_STATES.CAPTURED,
+      to: POSSESSION_STATES.GEOTAG_VERIFIED,
+      requiredPermissions: ['possession.verify_geotag'],
+      guards: ['geodesicValidated', 'zeroEncroachments'],
+      metadata: { label: 'Verify Geodesic & Geotag', variant: 'primary' },
     },
     {
-      action: 'RETURN',
-      from: POSSESSION_STATES.GEODESIC_VALIDATED,
-      to: POSSESSION_STATES.SURVEY_SCHEDULED,
-      requiredRoles: ['Surveyor', 'Admin'],
-      metadata: { label: 'Re-Schedule Demarcation', variant: 'warning' },
-    },
-    {
-      action: 'REQUEST_INSPECTION',
-      from: POSSESSION_STATES.GEODESIC_VALIDATED,
-      to: POSSESSION_STATES.JOINT_INSPECTION_PENDING,
-      requiredRoles: ['Surveyor', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Issue Joint Inspection Notice', variant: 'primary' },
-    },
-    {
-      action: 'RETURN',
-      from: POSSESSION_STATES.JOINT_INSPECTION_PENDING,
-      to: POSSESSION_STATES.PILLARS_ERECTED,
-      requiredRoles: ['RevenueOfficer', 'Admin'],
-      metadata: { label: 'Reject Boundary Demarcation', variant: 'danger' },
-    },
-    {
-      action: 'SIGN_COLLECTOR',
-      from: POSSESSION_STATES.JOINT_INSPECTION_PENDING,
-      to: POSSESSION_STATES.SIGNED_COLLECTOR,
-      requiredRoles: ['DistrictCollector', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Collector Attestation', variant: 'primary' },
-    },
-    {
-      action: 'SIGN_PO',
-      from: POSSESSION_STATES.SIGNED_COLLECTOR,
-      to: POSSESSION_STATES.SIGNED_PROJECT_OFFICER,
-      requiredRoles: ['ProjectOfficer', 'Admin'],
-      metadata: { label: 'Project Officer Attestation', variant: 'primary' },
-    },
-    {
-      action: 'LOCK_POSSESSION',
-      from: POSSESSION_STATES.SIGNED_PROJECT_OFFICER,
+      action: 'SIGN_AND_LOCK',
+      from: POSSESSION_STATES.GEOTAG_VERIFIED,
       to: POSSESSION_STATES.SIGNED_LOCKED,
-      requiredRoles: ['ProjectOfficer', 'Admin'],
-      guards: ['documentsSigned'],
-      metadata: { label: 'Lock Possession Record', variant: 'primary' },
+      requiredPermissions: ['possession.sign_manager'],
+      guards: ['geodesicValidated', 'zeroEncroachments'],
+      metadata: { label: 'Sign & Lock Possession Record', variant: 'primary' },
+    },
+
+    // ── FLAG_INCOMPLETE branch ───────────────────────────────────────────────
+    {
+      action: 'FLAG_INCOMPLETE',
+      from: POSSESSION_STATES.DISPATCHED,
+      to: POSSESSION_STATES.INCOMPLETE,
+      metadata: {
+        label: 'Flag as Incomplete (Structure / Landowner)',
+        variant: 'warning',
+        meta: { requiresRemarks: true },
+      },
     },
     {
-      action: 'SUPERSEDE',
-      from: POSSESSION_STATES.SIGNED_LOCKED,
-      to: POSSESSION_STATES.SUPERSEDED,
-      requiredRoles: ['Admin', 'ProjectOfficer'],
-      metadata: { label: 'Supersede Record', variant: 'danger' },
+      action: 'FLAG_INCOMPLETE',
+      from: POSSESSION_STATES.CAPTURED,
+      to: POSSESSION_STATES.INCOMPLETE,
+      metadata: {
+        label: 'Flag as Incomplete after Capture',
+        variant: 'warning',
+        meta: { requiresRemarks: true },
+      },
+    },
+
+    // ── RE_CAPTURE from INCOMPLETE ────────────────────────────────────────────
+    {
+      action: 'RE_CAPTURE_FROM_INCOMPLETE',
+      from: POSSESSION_STATES.INCOMPLETE,
+      to: POSSESSION_STATES.CAPTURED,
+      metadata: { label: 'Re-submit Field Capture (Obstruction Resolved)', variant: 'primary' },
+    },
+    {
+      action: 'RE_CAPTURE_FROM_INCOMPLETE',
+      from: POSSESSION_STATES.INCOMPLETE,
+      to: POSSESSION_STATES.DISPATCHED,
+      metadata: { label: 'Re-dispatch Team (Obstruction Resolved)', variant: 'secondary' },
+    },
+
+    // ── REJECT_GEOTAG branch ─────────────────────────────────────────────────
+    {
+      action: 'REJECT_GEOTAG',
+      from: POSSESSION_STATES.CAPTURED,
+      to: POSSESSION_STATES.REJECTED,
+      metadata: {
+        label: 'Reject Geodesic Capture (Closure Failure)',
+        variant: 'danger',
+        meta: { requiresRemarks: true },
+      },
+    },
+
+    // ── RE_CAPTURE from REJECTED ─────────────────────────────────────────────
+    {
+      action: 'RE_CAPTURE_FROM_REJECTED',
+      from: POSSESSION_STATES.REJECTED,
+      to: POSSESSION_STATES.CAPTURED,
+      metadata: { label: 'Re-submit Corrected Capture', variant: 'primary' },
+    },
+    {
+      action: 'RE_CAPTURE_FROM_REJECTED',
+      from: POSSESSION_STATES.REJECTED,
+      to: POSSESSION_STATES.DISPATCHED,
+      metadata: { label: 'Re-dispatch for Full Re-survey', variant: 'secondary' },
     },
   ],
 }

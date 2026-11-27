@@ -84,7 +84,9 @@ export function Wizard({
   // Auth State & Linked Citizen Account Profile
   const [authType, setAuthType] = React.useState<"pan" | "aadhaar" | "epic">("pan");
   const [identifier, setIdentifier] = React.useState("");
-  const [otpVerified, setOtpVerified] = React.useState(true);
+  // C13 FIX: Default to false (fail-closed). The form submission is blocked until
+  // setOtpVerified(true) is explicitly called by a successful API verification response.
+  const [otpVerified, setOtpVerified] = React.useState(false);
   const [showPan, setShowPan] = React.useState(false);
   const [citizenProfile, setCitizenProfile] = React.useState<any>(initialCitizenProfile || null);
 
@@ -799,6 +801,10 @@ export function Wizard({
 
   const validateStep0 = (): boolean => {
     markAllStep0Touched();
+    if (!otpVerified) {
+      toast.error("PAN / KYC Identity Verification is required before proceeding.");
+      return false;
+    }
     if (!form.claimant_name.trim()) {
       toast.error("1. Name of Land Loser is required.");
       return false;
@@ -952,6 +958,11 @@ export function Wizard({
 
   const submit = useMutation({
     mutationFn: async () => {
+      // C13 FIX: Prevent form submission unless otpVerified is explicitly confirmed
+      if (!otpVerified) {
+        toast.error("Identity verification required: PAN/KYC must be verified before submitting this claim.");
+        throw new Error("Identity verification required");
+      }
       if (form.is_free_from_disputes) {
         if (!form.dispute_details?.trim()) {
           toast.error("12. Dispute / Case Details are required when Question 12 is YES.");
@@ -1267,6 +1278,12 @@ export function Wizard({
         onStepChange={onStepChange}
         maxVisitedStep={maxVisited}
         onSubmit={() => {
+          if (!otpVerified) {
+            toast.error(
+              "Identity verification required: PAN/KYC must be verified before submitting this claim."
+            );
+            return;
+          }
           if (!form.certified_accurate) {
             toast.error(
               "Please check the Statutory Certification box to confirm accuracy before submitting."
@@ -1275,7 +1292,7 @@ export function Wizard({
           }
           submit.mutate();
         }}
-        isSubmitDisabled={step === 4 && !form.certified_accurate}
+        isSubmitDisabled={step === 4 && (!form.certified_accurate || !otpVerified)}
         submitting={submitting}
         submitLabel={
           initialClaim
@@ -4208,3 +4225,6 @@ export function InfoTile({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+export { Wizard as FormIWizardForm };
+

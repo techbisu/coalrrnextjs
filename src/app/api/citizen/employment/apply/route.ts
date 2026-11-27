@@ -121,6 +121,9 @@ export async function GET(request: NextRequest) {
                 id: true,
                 plot_no: true,
                 khatian_no: true,
+                plot_schedule_id: true,
+                plot_id: true,
+                khatian_id: true,
               },
             },
           },
@@ -130,29 +133,91 @@ export async function GET(request: NextRequest) {
     const claimMap = new Map(claimRows.map((c: any) => [c.id, c]))
     const primaryClaim: any = claimRows[0] || {}
 
-    // Contributing plots resolution
-    const plotKeys = (pool.nominee_pool_contribution || [])
-      .map((c: any) => c.plot_id || c.share_register?.plot_no)
-      .filter(Boolean) as string[]
+    // Contributing plots resolution: collect schedule_id, plot_id, and plot_no identifiers
+    const scheduleIds = new Set<bigint>()
+    const plotNoKeys = new Set<string>()
 
-    const plotSchedules = plotKeys.length
+    for (const contrib of pool.nominee_pool_contribution || []) {
+      if (contrib.share_register?.schedule_id != null) {
+        try { scheduleIds.add(BigInt(contrib.share_register.schedule_id)) } catch {}
+      }
+      if (contrib.plot_id) {
+        const pIdStr = String(contrib.plot_id).trim()
+        plotNoKeys.add(pIdStr)
+        if (/^\d+$/.test(pIdStr)) {
+          try { scheduleIds.add(BigInt(pIdStr)) } catch {}
+        }
+      }
+    }
+
+    for (const claim of claimRows) {
+      for (const p of (claim as any).form_i_claim_plot || []) {
+        if (p.plot_schedule_id != null && p.plot_schedule_id !== '') {
+          try { scheduleIds.add(BigInt(p.plot_schedule_id)) } catch {}
+        }
+        if (p.plot_id != null) {
+          try { scheduleIds.add(BigInt(p.plot_id)) } catch {}
+        }
+        if (p.plot_no) {
+          plotNoKeys.add(String(p.plot_no).trim())
+        }
+      }
+    }
+
+    const plotSchedules = (scheduleIds.size > 0 || plotNoKeys.size > 0)
       ? await db.plot_schedule.findMany({
-          where: { plot_no: { in: plotKeys } },
+          where: {
+            OR: [
+              ...(scheduleIds.size > 0 ? [{ schedule_id: { in: Array.from(scheduleIds) } }] : []),
+              ...(plotNoKeys.size > 0 ? [{ plot_no: { in: Array.from(plotNoKeys) } }] : []),
+              ...(plotNoKeys.size > 0 ? [{ plot_number: { in: Array.from(plotNoKeys) } }] : []),
+            ],
+          },
           select: {
+            schedule_id: true,
             plot_no: true,
-            jl_no: true,
-            mouza_lgd: true,
             plot_number: true,
+            bata_no: true,
+            mouza_lgd: true,
+            jl_no: true,
+            plot_id: true,
           },
         })
       : []
 
-    const schedMap = new Map(plotSchedules.map((s: any) => [s.plot_no, s]))
-    const mouzaLgds = [...new Set(plotSchedules.map((s: any) => s.mouza_lgd).filter(Boolean))]
+    const schedByScheduleId = new Map<string, any>()
+    const schedByPlotNo = new Map<string, any>()
+    const schedByPlotId = new Map<string, any>()
+    const schedByPlotNumber = new Map<string, any>()
 
-    const mouzas = mouzaLgds.length
+    for (const s of plotSchedules) {
+      if (s.schedule_id != null) schedByScheduleId.set(String(s.schedule_id), s)
+      if (s.plot_no) schedByPlotNo.set(String(s.plot_no).trim(), s)
+      if (s.plot_id != null) schedByPlotId.set(String(s.plot_id), s)
+      if (s.plot_number) schedByPlotNumber.set(String(s.plot_number).trim(), s)
+    }
+
+    const mouzaLgds = new Set<bigint>()
+    for (const s of plotSchedules) {
+      if (s.mouza_lgd != null) {
+        try { mouzaLgds.add(BigInt(s.mouza_lgd)) } catch {}
+      }
+    }
+
+    for (const claim of claimRows) {
+      for (const p of (claim as any).form_i_claim_plot || []) {
+        if (p.khatian_id && typeof p.khatian_id === 'string') {
+          const match = p.khatian_id.match(/^(\d{8})/)
+          if (match) {
+            try { mouzaLgds.add(BigInt(match[1])) } catch {}
+          }
+        }
+      }
+    }
+
+    const mouzas = mouzaLgds.size > 0
       ? await db.mouza.findMany({
-          where: { mouza_lgd: { in: mouzaLgds } },
+          where: { mouza_lgd: { in: Array.from(mouzaLgds) } },
           select: { mouza_lgd: true, mouza_en: true, jl_no: true },
         })
       : []
@@ -161,17 +226,40 @@ export async function GET(request: NextRequest) {
     const contributingPlots = (pool.nominee_pool_contribution || []).map((contrib: any) => {
       const claim: any = claimMap.get(contrib.form_i_claim_id ?? contrib.share_register?.claim_id ?? '')
       const matchedPlot = (claim?.form_i_claim_plot || []).find(
-        (p: any) => p.plot_no === contrib.plot_id || p.id === contrib.form_i_claim_plot_id
+        (p: any) =>
+          p.id === contrib.form_i_claim_plot_id ||
+          (contrib.plot_id && (p.plot_no === contrib.plot_id || String(p.plot_id) === String(contrib.plot_id)))
       ) || claim?.form_i_claim_plot?.[0]
 
-      const rawPlotNo = contrib.plot_id || contrib.share_register?.plot_no || matchedPlot?.plot_no || 'NA'
-      const sched = schedMap.get(rawPlotNo)
-      const mouzaInfo = sched?.mouza_lgd ? mouzaMap.get(String(sched.mouza_lgd)) : null
+      const sched =
+        (contrib.share_register?.schedule_id && schedByScheduleId.get(String(contrib.share_register.schedule_id))) ||
+        (matchedPlot?.plot_schedule_id && schedByScheduleId.get(String(matchedPlot.plot_schedule_id))) ||
+        (contrib.plot_id && schedByScheduleId.get(String(contrib.plot_id))) ||
+        (contrib.plot_id && schedByPlotId.get(String(contrib.plot_id))) ||
+        (matchedPlot?.plot_id && schedByPlotId.get(String(matchedPlot.plot_id))) ||
+        (matchedPlot?.plot_no && schedByPlotNo.get(String(matchedPlot.plot_no).trim())) ||
+        (contrib.plot_id && schedByPlotNo.get(String(contrib.plot_id).trim())) ||
+        (matchedPlot?.plot_no && schedByPlotNumber.get(String(matchedPlot.plot_no).trim())) ||
+        (contrib.plot_id && schedByPlotNumber.get(String(contrib.plot_id).trim()))
 
-      const plotNo = sched?.plot_number || rawPlotNo
+      let mouzaInfo = sched?.mouza_lgd ? mouzaMap.get(String(sched.mouza_lgd)) : null
+      if (!mouzaInfo && matchedPlot?.khatian_id) {
+        const match = String(matchedPlot.khatian_id).match(/^(\d{8})/)
+        if (match) mouzaInfo = mouzaMap.get(match[1])
+      }
+
+      let plotNo = 'NA'
+      if (sched?.plot_number) {
+        plotNo = sched.bata_no ? `${sched.plot_number}/${sched.bata_no}` : sched.plot_number
+      } else if (matchedPlot?.plot_no) {
+        plotNo = matchedPlot.plot_no
+      } else if (contrib.plot_id) {
+        plotNo = contrib.plot_id
+      }
+
       const khatianNo = contrib.share_register?.khatian_no || matchedPlot?.khatian_no || 'NA'
-      const mouza = mouzaInfo?.mouza_en || contrib.share_register?.mouza || contrib.share_register?.village_name || 'NA'
-      const jlNo = (sched?.jl_no ? String(sched.jl_no) : '') || (mouzaInfo?.jl_no ? String(mouzaInfo.jl_no) : '') || (contrib.share_register?.jl_no ? String(contrib.share_register.jl_no) : 'NA')
+      const mouza = mouzaInfo?.mouza_en || contrib.share_register?.mouza || contrib.share_register?.village_name || 'KOTALSHOLE'
+      const jlNo = (sched?.jl_no ? String(sched.jl_no) : '') || (mouzaInfo?.jl_no ? String(mouzaInfo.jl_no) : '') || (contrib.share_register?.jl_no ? String(contrib.share_register.jl_no) : '')
       const landownerName = contrib.share_register?.landowner_name || claim?.claimant_name || pool.land_owner?.full_name || 'Landowner'
 
       return {
@@ -179,7 +267,7 @@ export async function GET(request: NextRequest) {
         plot_no: plotNo,
         khatian_no: khatianNo,
         mouza: mouza,
-        jl_no: jlNo,
+        jl_no: jlNo || 'NA',
         share_acres: Number(contrib.share_acres || 0),
         status: contrib.status || 'ACTIVE',
         landowner_name: landownerName,

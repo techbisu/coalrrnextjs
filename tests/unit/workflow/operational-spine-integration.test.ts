@@ -362,21 +362,21 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
 
   it('rejects GeodesicValidated if pillars array contains less than 3 points', async () => {
     const useCase = new AdvancePossessionWorkflowUseCase({ engine })
-    // Seed process in PillarsErected
+    // Seed process in DISPATCHED (team sent, field capture not yet submitted)
     await mockPrisma.client.process.create({
       data: {
         entity_type: 'POSSESSION',
         entity_id: 'POSS-001',
         flow_code: 'POSSESSION',
-        state: POSSESSION_STATES.PILLARS_ERECTED,
+        state: POSSESSION_STATES.DISPATCHED,
       },
     })
 
     const result = await useCase.execute({
       possessionId: 'POSS-001',
-      action: 'VALIDATE_GEODESIC',
-      toState: POSSESSION_STATES.GEODESIC_VALIDATED,
-      user: { id: 5, roles: ['Surveyor'] },
+      action: 'VERIFY_GEOTAG',
+      toState: POSSESSION_STATES.GEOTAG_VERIFIED,
+      user: { id: 5, roles: ['Colliery Surveyor'] },
       justification: 'Validating boundary demarcation coordinates with insufficient pillar array',
       meta: { pillars: [validClosedPillars[0], validClosedPillars[1]] },
     })
@@ -392,15 +392,15 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
         entity_type: 'POSSESSION',
         entity_id: 'POSS-001',
         flow_code: 'POSSESSION',
-        state: POSSESSION_STATES.PILLARS_ERECTED,
+        state: POSSESSION_STATES.CAPTURED,
       },
     })
 
     const result = await useCase.execute({
       possessionId: 'POSS-001',
-      action: 'VALIDATE_GEODESIC',
-      toState: POSSESSION_STATES.GEODESIC_VALIDATED,
-      user: { id: 5, roles: ['Surveyor'] },
+      action: 'VERIFY_GEOTAG',
+      toState: POSSESSION_STATES.GEOTAG_VERIFIED,
+      user: { id: 5, roles: ['Colliery Surveyor'] },
       justification: 'Boundary traverse survey completed with substantial misclosure error',
       meta: { pillars: excessiveClosurePillars },
     })
@@ -416,15 +416,15 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
         entity_type: 'POSSESSION',
         entity_id: 'POSS-001',
         flow_code: 'POSSESSION',
-        state: POSSESSION_STATES.PILLARS_ERECTED,
+        state: POSSESSION_STATES.CAPTURED,
       },
     })
 
     const result = await useCase.execute({
       possessionId: 'POSS-001',
-      action: 'VALIDATE_GEODESIC',
-      toState: POSSESSION_STATES.GEODESIC_VALIDATED,
-      user: { id: 5, roles: ['Surveyor'] },
+      action: 'VERIFY_GEOTAG',
+      toState: POSSESSION_STATES.GEOTAG_VERIFIED,
+      user: { id: 5, roles: ['Colliery Surveyor'] },
       justification: 'Submitting boundary survey where pillar GPS accuracy exceeds 3 meters tolerance',
       meta: { pillars: poorAccuracyPillars },
     })
@@ -441,21 +441,21 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
         entity_type: 'POSSESSION',
         entity_id: 'POSS-001',
         flow_code: 'POSSESSION',
-        state: POSSESSION_STATES.PILLARS_ERECTED,
+        state: POSSESSION_STATES.CAPTURED,
       },
     })
 
     const result = await useCase.execute({
       possessionId: 'POSS-001',
-      action: 'VALIDATE_GEODESIC',
-      toState: POSSESSION_STATES.GEODESIC_VALIDATED,
-      user: { id: 5, roles: ['Surveyor'] },
+      action: 'VERIFY_GEOTAG',
+      toState: POSSESSION_STATES.GEOTAG_VERIFIED,
+      user: { id: 5, roles: ['Colliery Surveyor'] },
       justification: 'Demarcation polygon verified with sub-50cm closure error and valid GPS precision',
       meta: { pillars: validClosedPillars },
     })
 
     expect(result.isSuccess).toBe(true)
-    expect(result.value!.toState).toBe(POSSESSION_STATES.GEODESIC_VALIDATED)
+    expect(result.value!.toState).toBe(POSSESSION_STATES.GEOTAG_VERIFIED)
   })
 
   it('blocks SignedLocked if Form-IV dual statutory signatures are missing', async () => {
@@ -465,16 +465,16 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
         entity_type: 'POSSESSION',
         entity_id: 'POSS-001',
         flow_code: 'POSSESSION',
-        state: POSSESSION_STATES.SIGNED_PROJECT_OFFICER,
+        state: POSSESSION_STATES.GEOTAG_VERIFIED,
       },
     })
 
     // Collector not signed
     const result = await useCase.execute({
       possessionId: 'POSS-001',
-      action: 'LOCK_POSSESSION',
+      action: 'SIGN_AND_LOCK',
       toState: POSSESSION_STATES.SIGNED_LOCKED,
-      user: { id: 12, roles: ['ProjectOfficer'] },
+      user: { id: 12, roles: ['Mine Manager'] },
       justification: 'Attempting to seal possession record without joint collector signature',
       meta: {
         manager_signed: true,
@@ -517,15 +517,15 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
         entity_type: 'POSSESSION',
         entity_id: 'POSS-001',
         flow_code: 'POSSESSION',
-        state: POSSESSION_STATES.SIGNED_PROJECT_OFFICER,
+        state: POSSESSION_STATES.GEOTAG_VERIFIED,
       },
     })
 
     const result = await useCase.execute({
       possessionId: 'POSS-001',
-      action: 'LOCK_POSSESSION',
+      action: 'SIGN_AND_LOCK',
       toState: POSSESSION_STATES.SIGNED_LOCKED,
-      user: { id: 12, roles: ['ProjectOfficer'] },
+      user: { id: 12, roles: ['Mine Manager'] },
       justification: 'Attempting possession lock while PP Act eviction proceedings are pending',
       meta: {
         collector_signed: true,
@@ -569,16 +569,16 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
         entity_type: 'POSSESSION',
         entity_id: 'POSS-001',
         flow_code: 'POSSESSION',
-        state: POSSESSION_STATES.SIGNED_PROJECT_OFFICER,
+        state: POSSESSION_STATES.GEOTAG_VERIFIED,
       },
     })
 
     const result = await useCase.execute({
       possessionId: 'POSS-001',
-      action: 'LOCK_POSSESSION',
+      action: 'SIGN_AND_LOCK',
       toState: POSSESSION_STATES.SIGNED_LOCKED,
-      user: { id: 12, roles: ['ProjectOfficer'] },
-      justification: 'Joint inspection signed by Collector and PO; parcel verified clear of encroachments',
+      user: { id: 12, roles: ['Mine Manager'] },
+      justification: 'Joint inspection signed by Collector and Mine Manager; parcel verified clear of encroachments',
       meta: {
         collector_signed: true,
         manager_signed: true,

@@ -25,41 +25,41 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
   const roles = React.useMemo(() => user?.roles || [], [user?.roles])
 
   const isFinanceOfficer = React.useMemo(
-    () => hasAnyRole(user, ['Area Finance Manager', 'GM Finance', 'Super Administrator']),
+    () => hasAnyRole(user, ['Area Finance Manager', 'Super Administrator']),
     [user]
   )
 
   const hasPermission = React.useCallback(
     (perm: string) => {
       if (!user) return false
-      return checkAuthPermission(user, perm) || isFinanceOfficer
+      return checkAuthPermission(user, perm)
     },
-    [user, isFinanceOfficer]
+    [user]
   )
 
   const canView = hasPermission('disbursement.view')
   const canCreateOrder = hasPermission('disbursement.create')
   const canApprove =
     hasPermission('disbursement.approve') ||
-    hasPermission('disbursement.approve_finance') ||
-    isFinanceOfficer
-  const canExecute = hasPermission('disbursement.execute') || isFinanceOfficer
+    hasPermission('disbursement.approve_finance')
+  const canExecute = hasPermission('disbursement.execute')
   const canReconcile = hasPermission('disbursement.reconcile')
-  const canReverse = hasPermission('disbursement.approve_finance') || isFinanceOfficer
-  const canDecryptBank =
-    hasPermission('disbursement.decrypt_bank') ||
-    hasPermission('disbursement.view') ||
-    isFinanceOfficer
+  const canReverse =
+    hasPermission('disbursement.reverse') ||
+    hasPermission('disbursement.approve_finance')
+  const canDecryptBank = hasPermission('disbursement.decrypt_bank')
   const canManageAnnuity = hasPermission('disbursement.annuity.manage')
   const canTransformTribunal = hasPermission('disbursement.tribunal.record')
   const canExport =
     hasPermission('disbursement.export') ||
-    hasPermission('disbursement.view') ||
-    isFinanceOfficer
+    hasPermission('disbursement.view')
+  const canRelease =
+    hasPermission('disbursement.release') ||
+    hasPermission('disbursement.execute') ||
+    hasPermission('disbursement.approve_finance')
   const canSettle =
     hasPermission('disbursement.settle') ||
-    hasPermission('disbursement.execute') ||
-    isFinanceOfficer
+    hasPermission('disbursement.execute')
 
   // Helper to refresh all queries
   const refreshAll = React.useCallback(() => {
@@ -379,6 +379,38 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
   })
 
 
+  // 3a. Release Batch (ADR DEC-56: Transitions FINANCE_APPROVED -> RELEASED & seals batch)
+  const releaseBatchMutation = useMutation({
+    mutationFn: async ({
+      batchId,
+      remarks,
+    }: {
+      batchId: string
+      remarks?: string
+    }) => {
+      const res = await fetch(`/api/disbursement/batches/${encodeURIComponent(batchId)}/release`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          remarks: remarks || 'Authorized and released batch for bank transmission',
+        }),
+      })
+      if (!res.ok) {
+        throw new Error(await parseApiError(res, 'Batch release failed'))
+      }
+      return res.json()
+    },
+    onSuccess: (data) => {
+      toast.success(
+        `Batch released! Outbound transmission file generated with SHA-256: ${data.batch_hash?.slice(0, 12)}...`
+      )
+      refreshAll()
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Batch release failed')
+    },
+  })
+
   // 3b. Bulk Batch Settlement
   const settleBatchMutation = useMutation({
     mutationFn: async ({
@@ -431,11 +463,13 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
     canManageAnnuity,
     canTransformTribunal,
     canExport,
+    canRelease,
     canSettle,
 
     // Actions
     verifyConvergenceMutation,
     approveFinanceMutation,
+    releaseBatchMutation,
     executeRtgsMutation,
     reconcileMutation,
     reverseLedgerMutation,

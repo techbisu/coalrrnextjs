@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Route, Loader2 } from 'lucide-react'
+import { Route, Loader2, AlertTriangle, XCircle } from 'lucide-react'
 import { Progress } from '@/shared/components/ui/progress'
 import { Badge } from '@/shared/components/ui/badge'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
@@ -19,9 +19,9 @@ export interface WorkflowStateItem {
 export interface StageProgressLineProps {
   /** Optional pre-fetched workflow states */
   states?: WorkflowStateItem[]
-  /** Current active state code (e.g. 'Drafting', 'UnitSubmitted') */
+  /** Current active state code (e.g. 'AWAITING_DISPATCH', 'CAPTURED', 'INCOMPLETE') */
   currentStateCode: string
-  /** Optional workflow code used to fetch states dynamically if not provided (e.g. 'RNR_PAYROLL') */
+  /** Optional workflow code used to fetch states dynamically if not provided (e.g. 'POSSESSION') */
   workflowCode?: string
   /** Optional loading override */
   loading?: boolean
@@ -29,10 +29,23 @@ export interface StageProgressLineProps {
   className?: string
 }
 
+/** Branch/exception state codes that are not part of the linear spine progress. */
+const BRANCH_STATE_CODES = new Set(['INCOMPLETE', 'REJECTED', 'RETURNED', 'SUPERSEDED', 'LimitBreached'])
+
+function isBranchState(code: string): boolean {
+  if (BRANCH_STATE_CODES.has(code)) return true
+  const lower = code.toLowerCase()
+  return lower.includes('limitbreach') || lower.includes('superseded')
+}
+
 /**
  * StageProgressLine — Canonical slim horizontal stage progress stepper widget.
  * Displays live workflow state machine progression with progress bar,
  * current stage badge, and full theme & i18n compliance.
+ *
+ * Handles possession branch states (INCOMPLETE, REJECTED) by rendering
+ * the 5 sequential possession progress stages plus a contextual exception pill
+ * instead of returning null on findIndex(-1).
  */
 export function StageProgressLine({
   states: propStates,
@@ -71,21 +84,56 @@ export function StageProgressLine({
 
   if (rawStates.length === 0) return null
 
-  // Progressive staircase: exclude non-active terminal failure states like Rejected / LimitBreached
-  const effectiveStates = rawStates.filter((s) => {
-    if (s.state_code === currentStateCode) return true
-    const codeLower = s.state_code.toLowerCase()
-    if (codeLower.includes('reject') || codeLower.includes('limitbreach')) return false
+  // Detect whether the current state is a branch/exception state (not on the linear spine)
+  const isCurrentBranch = isBranchState(currentStateCode)
+
+  // Build the linear spine: exclude branch states UNLESS the current code matches
+  // (branch states may still appear in the states list from the DB)
+  const linearStates = rawStates.filter((s) => {
+    if (isBranchState(s.state_code) && s.state_code !== currentStateCode) return false
     return true
   })
 
-  const currentIdx = effectiveStates.findIndex((s) => s.state_code === currentStateCode)
-  if (currentIdx < 0) return null
+  // When currently in a branch state, exclude it from linear progression display
+  const spineStates = isCurrentBranch
+    ? rawStates.filter((s) => !isBranchState(s.state_code))
+    : linearStates
 
-  const currentOrder = effectiveStates[currentIdx].step_order
-  const doneCount = effectiveStates.filter((s) => s.step_order < currentOrder).length
-  const pct = Math.round((doneCount / Math.max(effectiveStates.length - 1, 1)) * 100)
-  const currentLabel = effectiveStates[currentIdx].label || effectiveStates[currentIdx].state_code
+  if (spineStates.length === 0) return null
+
+  // For branch states, the progress is anchored at the last visited linear state
+  // (determined by step_order comparison or last state before the branch)
+  const currentIdx = isCurrentBranch
+    ? spineStates.length - 1 // show progress up to last linear step
+    : spineStates.findIndex((s) => s.state_code === currentStateCode)
+
+  // If currentIdx is still < 0, default to first step rather than returning null
+  const effectiveIdx = currentIdx < 0 ? 0 : currentIdx
+
+  const currentOrder = spineStates[effectiveIdx].step_order
+  const doneCount = spineStates.filter((s) => s.step_order < currentOrder).length
+  const pct = isCurrentBranch
+    ? Math.round((effectiveIdx / Math.max(spineStates.length - 1, 1)) * 100)
+    : Math.round((doneCount / Math.max(spineStates.length - 1, 1)) * 100)
+  const currentLabel = isCurrentBranch
+    ? spineStates[effectiveIdx].label || spineStates[effectiveIdx].state_code
+    : (spineStates[effectiveIdx].label || spineStates[effectiveIdx].state_code)
+
+  // Branch state badge config
+  const branchConfig =
+    currentStateCode === 'INCOMPLETE'
+      ? {
+          icon: AlertTriangle,
+          label: t('stepper.branch_incomplete', 'Incomplete — Obstruction Pending'),
+          cls: 'border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+        }
+      : currentStateCode === 'REJECTED'
+      ? {
+          icon: XCircle,
+          label: t('stepper.branch_rejected', 'Rejected — Re-survey Required'),
+          cls: 'border-rose-500/40 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
+        }
+      : null
 
   return (
     <div
@@ -109,17 +157,28 @@ export function StageProgressLine({
         aria-label={t('stepper.stage_progress', 'Stage Progress')}
       />
 
-      <Badge
-        variant="secondary"
-        className="shrink-0 font-mono text-xs font-semibold border border-primary/20 bg-primary/5 text-primary"
-      >
-        {t('stepper.stage_of', {
-          current: currentIdx + 1,
-          total: effectiveStates.length,
-          label: currentLabel,
-          defaultValue: `Stage ${currentIdx + 1} of ${effectiveStates.length}: ${currentLabel}`,
-        })}
-      </Badge>
+      {/* Branch/exception state indicator pill */}
+      {isCurrentBranch && branchConfig ? (
+        <Badge
+          variant="outline"
+          className={cn('shrink-0 font-mono text-xs font-semibold border', branchConfig.cls)}
+        >
+          <branchConfig.icon className="h-3 w-3 mr-1 inline-block" aria-hidden="true" />
+          {branchConfig.label}
+        </Badge>
+      ) : (
+        <Badge
+          variant="secondary"
+          className="shrink-0 font-mono text-xs font-semibold border border-primary/20 bg-primary/5 text-primary"
+        >
+          {t('stepper.stage_of', {
+            current: effectiveIdx + 1,
+            total: spineStates.length,
+            label: currentLabel,
+            defaultValue: `Stage ${effectiveIdx + 1} of ${spineStates.length}: ${currentLabel}`,
+          })}
+        </Badge>
+      )}
     </div>
   )
 }

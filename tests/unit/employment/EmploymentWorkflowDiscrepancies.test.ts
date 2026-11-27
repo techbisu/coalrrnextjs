@@ -338,6 +338,7 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
           status: 'THRESHOLD_MET',
           pooled_acreage: '2.5000',
           apply_button_unlocked: true,
+          signed_form_a_doc_id: 'doc-form-a-999',
         }),
         getExistingJobConsumption: vi.fn().mockResolvedValue(null),
         findApplicationsByPanHash: vi.fn().mockResolvedValue([]),

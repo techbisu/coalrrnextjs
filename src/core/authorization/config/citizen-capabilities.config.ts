@@ -6,21 +6,36 @@
  * Strictly adheres to .agents/rules/config-management.md & security.md (zero drift).
  */
 
+// ─────────────────────────────────────────────────────────────────────────────
+// SECURITY-CRITICAL: This is the strict allowlist for citizen session capabilities.
+// Citizens may ONLY hold the specific permissions enumerated here.
+// NEVER add wildcard entries (e.g. 'document.*', 'claim.*') — they would permit
+// privilege escalation to admin-only actions such as:
+//   claim.approve, claim.certify, claim.withdraw.other,
+//   document.admin, document.sign, document.delete
+// Each entry must be a fully-qualified, non-wildcard permission string.
+// ─────────────────────────────────────────────────────────────────────────────
 export const CITIZEN_CAPABILITIES = [
   // ── Project & General ──────────────────────────────────────────────────
   'project.view',
 
-  // ── Claim Lifecycle (M3) ───────────────────────────────────────────────
+  // ── Claim Lifecycle (M3) — citizens may only view, submit, or withdraw their OWN claims ──
   'claim.view',
   'claim.create',
   'claim.submit',
   'claim.edit',
+  'claim.withdraw',
 
-  // ── Document Access & Generation (M11) ─────────────────────────────────
-  'document.*',
+  // ── Document Access (M11) — only own-document download, NO admin/sign/delete ───────────
   'document.view',
   'document.generate',
   'document.save',
+  'document.download.own',
+
+  // ── Grievance (M3-G) ──────────────────────────────────────────────────
+  'grievance.submit',
+  'grievance.view',
+  'grievance.withdraw',
 
   // ── Nominee Pooling (M9) ───────────────────────────────────────────────
   'pool.view.own',
@@ -32,7 +47,7 @@ export const CITIZEN_CAPABILITIES = [
   'employment.apply',
   'employment.form_v.submit',
 
-  // ── Payment / Compensation Tracking (M4) ───────────────────────────────
+  // ── Payment / Compensation Tracking (M4) — view only ──────────────────
   'disbursement.view',
 ] as const
 

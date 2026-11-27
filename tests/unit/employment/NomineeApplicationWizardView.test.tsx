@@ -125,6 +125,7 @@ describe('NomineeDashboardView Full-Page Wizard Integration', { timeout: 15000 }
     nominee_pan_last4: '1234',
     pooled_acreage: 2.5,
     threshold_met: true,
+    signed_form_a_doc_id: 'doc-form-a-signed-123',
     has_application: false,
     applications: [],
   }

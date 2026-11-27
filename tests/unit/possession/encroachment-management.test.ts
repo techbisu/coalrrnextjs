@@ -16,7 +16,7 @@ describe('Encroachment Management Use Cases', () => {
   const mockPlotId = 'plot-101'
 
   beforeEach(() => {
-    encroachmentRepo = new PrismaEncroachmentRepository()
+    encroachmentRepo = new PrismaEncroachmentRepository(new Map())
     encroachmentRepo.clear()
     recordUseCase = new RecordEncroachmentUseCase(encroachmentRepo)
     noticeUseCase = new IssueEvictionNoticeUseCase(encroachmentRepo)

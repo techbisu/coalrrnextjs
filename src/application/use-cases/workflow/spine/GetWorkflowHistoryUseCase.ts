@@ -8,8 +8,17 @@ import { IUseCase, Result, Ok, Fail } from '@/core'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
-import { normalizeModuleCode } from '@/core/config/module-codes.config'
+import {
+  MODULE_CODES,
+  normalizeCheckableEntityType,
+  normalizeModuleCode,
+} from '@/core/config/module-codes.config'
 import type { WorkflowActionDTO, WorkflowTaskCompleted } from '@/core/workflow/spine/types'
+
+const GENERIC_MODULE_CODES: ReadonlySet<string> = new Set([
+  MODULE_CODES.LAND_SCHEDULE,
+  MODULE_CODES.COMPENSATION_PAYROLL,
+])
 
 export type WorkflowTaskCompletedDTO = WorkflowTaskCompleted
 
@@ -90,11 +99,36 @@ export class GetWorkflowHistoryUseCase
         if (!request.entityType || !request.entityId) {
           return Fail('INVALID_REQUEST: Either processId or (entityType and entityId) is required')
         }
-        const procResult = await this.engine.getProcessByEntity(
-          request.entityType,
-          request.entityId,
-          request.flowCode
-        )
+        const isGenericFlowCode = Boolean(request.flowCode && GENERIC_MODULE_CODES.has(request.flowCode))
+        let procResult =
+          request.flowCode && !isGenericFlowCode
+            ? await this.engine.getProcessByEntity(
+                request.entityType,
+                request.entityId,
+                request.flowCode
+              )
+            : null
+
+        if (!procResult || procResult.isFailure || !procResult.value) {
+          procResult = await this.engine.getProcessByEntity(
+            request.entityType,
+            request.entityId
+          )
+        }
+
+        if (procResult.isFailure || !procResult.value) {
+          try {
+            const canonicalEntityType = normalizeCheckableEntityType(request.entityType)
+            if (canonicalEntityType !== request.entityType) {
+              procResult = await this.engine.getProcessByEntity(
+                canonicalEntityType,
+                request.entityId
+              )
+            }
+          } catch {
+            // Ignore non-standard entityType aliases
+          }
+        }
         if (procResult.isFailure || !procResult.value) {
           // If no process exists yet, auto-create if flowCode can be resolved, or return empty history
           let targetFlow = request.flowCode
@@ -144,16 +178,16 @@ export class GetWorkflowHistoryUseCase
 
       // Fetch actor names/emails in batch
       const actorIds = Array.from(new Set(actions.map((a: any) => Number(a.actor_id))))
-      const userMap = new Map<number, { full_name?: string; email?: string }>()
+      const userMap = new Map<number, { name?: string; email?: string }>()
 
       if (actorIds.length > 0 && client.user?.findMany) {
         try {
           const users = await client.user.findMany({
             where: { user_id: { in: actorIds } },
-            select: { user_id: true, full_name: true, email: true },
+            select: { user_id: true, name: true, email: true },
           })
           for (const u of users) {
-            userMap.set(Number(u.user_id), { full_name: u.full_name, email: u.email })
+            userMap.set(Number(u.user_id), { name: u.name ?? u.full_name, email: u.email })
           }
         } catch {
           // Ignore if user model lookup fails in isolated test environments
@@ -427,7 +461,7 @@ export class GetWorkflowHistoryUseCase
           fromState: String(a.from_state),
           toState: String(a.to_state),
           actorId: Number(a.actor_id),
-          actorName: user?.full_name,
+          actorName: user?.name,
           actorEmail: user?.email,
           actorRole,
           justification: String(a.justification),
@@ -443,7 +477,7 @@ export class GetWorkflowHistoryUseCase
           actioned_by: Number(a.actor_id),
           actioned_role: actorRole,
           actor: {
-            name: user?.full_name,
+            name: user?.name,
             email: user?.email,
           },
           created_at: createdAt,

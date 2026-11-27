@@ -39,6 +39,18 @@ export interface DisbursementOrderDTO {
   payee_pan_hash?: string | null
   payee_pan_last4?: string | null
   court_id?: string | null
+  payee_dept_code?: string | null
+  challan_ref?: string | null
+  sanction_ref?: string | null
+  account_details?: {
+    account_number?: string
+    ifsc?: string
+    bank_name?: string
+    branch?: string
+  } | null
+  is_disputed?: boolean
+  dispute_reason?: string | null
+  suggested_action?: 'TRIBUNAL_DEPOSIT' | 'PROCEED'
   bank_details_enc?: string | null
   total_amount: string | number
   amount_land?: string | number | null
@@ -66,6 +78,9 @@ export interface ConvergenceCheckResult {
   failures: string[]
   needs_tribunal: boolean
   tribunal_lines: number
+  is_disputed?: boolean
+  dispute_reason?: string | null
+  suggested_action?: 'TRIBUNAL_DEPOSIT' | 'PROCEED'
 }
 
 export interface PaymentRecordResult {

@@ -22,6 +22,8 @@ import { sendCitizenNotificationJob } from '../handlers/sendCitizenNotification.
 import { checklistDeadlineSweepJob } from '../handlers/checklistDeadlineSweep.job'
 import { form3WindowExpirySweepJob } from '../handlers/form3WindowExpirySweep.job'
 import { rfctlarrLapsingSweepJob } from '../handlers/rfctlarrLapsingSweep.job'
+import { grievanceEscalationSweepJob } from '../handlers/grievanceEscalationSweep.job'
+import { unclaimedShareSweepJob } from '../handlers/unclaimedShareSweep.job'
 
 // Job Registry — add new handlers here, never use magic strings at call sites
 export const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
@@ -43,6 +45,8 @@ export const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
   checklistDeadlineSweep:  checklistDeadlineSweepJob,
   form3WindowExpirySweep:  form3WindowExpirySweepJob,
   rfctlarrLapsingSweep:    rfctlarrLapsingSweepJob,
+  grievanceEscalationSweep: grievanceEscalationSweepJob,
+  unclaimedShareSweep:     unclaimedShareSweepJob,
 }
 
 import type { Queue } from 'bullmq'
@@ -66,6 +70,8 @@ export const SYSTEM_SCOPED_JOBS = new Set([
   'employmentPublicationSweep',
   'workflowRepair',
   'rfctlarrLapsingSweep',
+  'grievanceEscalationSweep',
+  'unclaimedShareSweep',
 ])
 
 export class JobDispatcherService {

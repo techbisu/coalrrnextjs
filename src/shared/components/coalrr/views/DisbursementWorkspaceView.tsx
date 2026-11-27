@@ -306,6 +306,15 @@ export function DisbursementWorkspaceView() {
     setParsedBankRecords(parsed)
   }
 
+  // Institutional / Department Payee state
+  const [selectedDeptCode, setSelectedDeptCode] = React.useState<string>('FOREST_DEPT_NPV')
+  const [deptName, setDeptName] = React.useState<string>('State Forest Department - NPV & CA Cell')
+  const [deptChallanRef, setDeptChallanRef] = React.useState<string>('')
+  const [deptSanctionRef, setDeptSanctionRef] = React.useState<string>('')
+  const [deptBankIfsc, setDeptBankIfsc] = React.useState<string>('SBIN0000001')
+  const [deptAccountNo, setDeptAccountNo] = React.useState<string>('30129481920')
+  const [collectorTreasuryCode, setCollectorTreasuryCode] = React.useState<string>('TREASURY-WB-BURDWAN-01')
+
   // Tribunal Modal State
   const [tribunalModalOpen, setTribunalModalOpen] = React.useState(false)
   const [orderToTribunal, setOrderToTribunal] = React.useState<any | null>(null)
@@ -318,6 +327,7 @@ export function DisbursementWorkspaceView() {
   const [newPayeeType, setNewPayeeType] = React.useState<string>(disbursementConfig.payeeTypes.INDIVIDUAL)
   const [newOrderAmount, setNewOrderAmount] = React.useState<string>('100000')
   const [newCitizenUuid, setNewCitizenUuid] = React.useState<string>('')
+  const [claimantSearchQuery, setClaimantSearchQuery] = React.useState<string>('')
 
   // Form Inputs
   const [rtgsUrn, setRtgsUrn] = React.useState('')
@@ -327,6 +337,7 @@ export function DisbursementWorkspaceView() {
   const [successorCitizenId, setSuccessorCitizenId] = React.useState('')
   const [successorBoardRef, setSuccessorBoardRef] = React.useState('')
   const [successorReason, setSuccessorReason] = React.useState('')
+  const [heirSearchQuery, setHeirSearchQuery] = React.useState('')
 
   // Create Annuity Form
   const [newAwardLineId, setNewAwardLineId] = React.useState('')
@@ -373,6 +384,84 @@ export function DisbursementWorkspaceView() {
     queryFn: () => fetchAnnuities(selectedProposalId),
   })
 
+  const { data: claimsData = [] } = useQuery({
+    queryKey: ['claims-for-disbursement', selectedProposalId],
+    queryFn: async () => {
+      const res = await fetch('/api/claims')
+      if (!res.ok) return []
+      const data = await res.json()
+      return Array.isArray(data) ? data : data?.data || []
+    },
+  })
+
+  // Selected proposal metadata
+  const currentProposal = React.useMemo(() => {
+    return proposals.find((p) => (p.proposal_id || p.id) === selectedProposalId) || null
+  }, [proposals, selectedProposalId])
+
+  const acquisitionModeId = Number(currentProposal?.acq_mode_id || 1)
+  const acquisitionModeBadge = React.useMemo(() => {
+    switch (acquisitionModeId) {
+      case 1:
+        return { label: 'Mode 1: CBA 1957', desc: 'Coal Bearing Areas Act · Direct Central Vesting' }
+      case 2:
+        return { label: 'Mode 2: RFCTLARR 2013', desc: 'Section 38 Statutory Pre-Deposit unlocks possession' }
+      case 4:
+        return { label: 'Mode 4: Forest Diversion', desc: 'FC Act 1980 / CAMPA & NPV statutory deposits' }
+      case 6:
+        return { label: 'Mode 6: Direct Purchase', desc: 'Bipartite Registered Sale Deed (BR-4)' }
+      default:
+        return { label: `Mode ${acquisitionModeId}: Standard`, desc: 'Standard Acquisition Procedure' }
+    }
+  }, [acquisitionModeId])
+
+  // Pre-configured Statutory Courts for Tribunal Deposit
+  const TRIBUNAL_COURTS = [
+    {
+      id: '00000000-0000-0000-0000-000000000001',
+      name: 'District Judge Court / Land Acquisition Tribunal, Paschim Bardhaman (Asansol)',
+      account: 'SBIN0000001 · A/C 10293847561',
+      jurisdiction: 'Paschim Bardhaman District',
+    },
+    {
+      id: '00000000-0000-0000-0000-000000000002',
+      name: 'Special Land Acquisition Tribunal / Civil Court, Dhanbad',
+      account: 'PUNB0000002 · A/C 20394857612',
+      jurisdiction: 'Dhanbad Mining Area',
+    },
+    {
+      id: '00000000-0000-0000-0000-000000000003',
+      name: 'RFCTLARR Authority / District Court, Ranchi',
+      account: 'SBIN0000003 · A/C 30495867123',
+      jurisdiction: 'Ranchi / Central Coalfields',
+    },
+  ]
+
+  // Pre-configured Institutional & Departmental Payees
+  const INSTITUTIONAL_DEPTS = [
+    {
+      code: 'FOREST_DEPT_NPV',
+      name: 'State Forest Department - NPV & CA Cell',
+      ifsc: 'SBIN0000001',
+      account: '30129481920',
+      description: 'Net Present Value (NPV) & Compensatory Afforestation Fund',
+    },
+    {
+      code: 'CAMPA_CA',
+      name: 'CAMPA Executive Authority (Compensatory Afforestation)',
+      ifsc: 'SBIN0000001',
+      account: '30129481921',
+      description: 'National / State CAMPA Afforestation Deposit Account',
+    },
+    {
+      code: 'REVENUE_DEPT',
+      name: 'State Land & Land Reforms / Revenue Department',
+      ifsc: 'SBIN0000002',
+      account: '20194827101',
+      description: 'State Treasury revenue land settlement & mutation consideration',
+    },
+  ]
+
   // ─── Custom Action Hook with RBAC & Mutations ──────────────────────────────
   const {
     canView,
@@ -385,9 +474,11 @@ export function DisbursementWorkspaceView() {
     canManageAnnuity,
     canTransformTribunal,
     canExport,
+    canRelease,
     canSettle,
     verifyConvergenceMutation,
     approveFinanceMutation,
+    releaseBatchMutation,
     executeRtgsMutation,
     settleBatchMutation,
     reconcileMutation,
@@ -580,12 +671,19 @@ export function DisbursementWorkspaceView() {
       {/* ─── Header & Proposal Selector ────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <CreditCard className="size-7 text-primary" />
-            Disbursement & Permanent Ledger Workspace
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+              <CreditCard className="size-7 text-primary" />
+              Disbursement & Permanent Ledger Workspace
+            </h1>
+            <Badge variant="outline" className="font-mono text-xs font-semibold px-2.5 py-0.5 bg-primary/10 border-primary/30 text-primary">
+              [{acquisitionModeBadge.label}]
+            </Badge>
+          </div>
           <p className="text-sm text-muted-foreground mt-1">
             Module M8 · Payment Orders, RTGS Execution, Form-D Ledger, Annuities & Bank Reconciliation
+            <span className="hidden sm:inline"> · </span>
+            <span className="text-xs text-primary font-medium">{acquisitionModeBadge.desc}</span>
           </p>
         </div>
 
@@ -705,13 +803,29 @@ export function DisbursementWorkspaceView() {
                               </Badge>
                             </td>
                             <td className="py-3 px-3">
-                              <div className="font-medium text-xs">{ord.payee_type}</div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <div className="font-medium text-xs">{ord.payee_type}</div>
+                                {ord.is_disputed && (
+                                  <Badge variant="destructive" className="text-[10px] px-1 py-0 uppercase">
+                                    DISPUTED TITLE
+                                  </Badge>
+                                )}
+                              </div>
                               <div className="text-xs text-muted-foreground font-mono">
                                 {ord.payee_pan_last4 ? `PAN: ••••${ord.payee_pan_last4}` : 'PAN: —'}
                               </div>
                             </td>
                             <td className="py-3 px-3 text-right font-mono font-medium">
-                              {formatINR(Number(ord.total_amount || 0))}
+                              <div>{formatINR(Number(ord.total_amount || 0))}</div>
+                              {/* Statutory Post-Disbursement Handoff Cues */}
+                              {['SETTLED', 'EXECUTED', 'RECONCILED'].includes(ord.status) && (
+                                <div className="text-[10px] font-sans font-normal text-success mt-0.5">
+                                  {acquisitionModeId === 1 && 'Ready for S-11 Statutory Vesting'}
+                                  {acquisitionModeId === 2 && 'Ready for State Land Revenue Mutation'}
+                                  {acquisitionModeId === 4 && 'Stage-II Forest Clearance Complete'}
+                                  {acquisitionModeId === 6 && 'Sale Deed Consideration Settled'}
+                                </div>
+                              )}
                             </td>
                             <td className="py-3 px-3">
                               <StateBadge state={ord.status} />
@@ -818,14 +932,29 @@ export function DisbursementWorkspaceView() {
                                 <Button
                                   size="sm"
                                   className="bg-brand hover:bg-brand/90 text-white"
+                                  onClick={async () => {
+                                    await releaseBatchMutation.mutateAsync({ batchId: ord.order_id })
+                                    handleExportRtgs(ord.order_id, ord.order_no)
+                                  }}
+                                  disabled={!canRelease || releaseBatchMutation.isPending}
+                                  title={canRelease ? 'Generate Outbound Transmission File & Release Batch' : 'Requires Release privilege'}
+                                >
+                                  Generate Outbound Transmission File
+                                </Button>
+                              )}
+
+                              {ord.status === disbursementConfig.orderStatuses.RELEASED && (
+                                <Button
+                                  size="sm"
+                                  className="bg-success hover:bg-success/90 text-white"
                                   onClick={() => {
                                     setSelectedOrder(ord)
                                     setExecuteModalOpen(true)
                                   }}
-                                  disabled={!canExecute}
-                                  title={canExecute ? 'Execute RTGS Payment' : 'Requires Execution privilege'}
+                                  disabled={!canSettle}
+                                  title={canSettle ? 'Acknowledge Bank Settlement (UTR / Return Scroll)' : 'Requires Settlement privilege'}
                                 >
-                                  Execute RTGS
+                                  Acknowledge Bank Settlement
                                 </Button>
                               )}
 
@@ -854,80 +983,148 @@ export function DisbursementWorkspaceView() {
               </SectionCard>
             </TabsContent>
 
-            {/* TAB 2: RTGS Execution */}
+            {/* TAB 2: RTGS Execution (ADR DEC-56 Offline Banking Workflow) */}
             <TabsContent value="rtgs" className="space-y-4 mt-4">
               <SectionCard
-                title="RTGS / Payment Execution Queue"
-                description="Seals Finance-Approved orders with real-time bank transaction UTR numbers"
+                title="RTGS / Offline Bank Transmission Queue"
+                description="Manage outbound transmission batches and ingest bank return scrolls under ADR DEC-56"
               >
-                {approvedOrders.length === 0 ? (
-                  <div className="p-8 text-center text-muted-foreground border border-dashed rounded-md">
-                    No orders currently in FINANCE_APPROVED status ready for RTGS execution.
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {approvedOrders.map((ord) => (
-                      <div
-                        key={ord.order_id}
-                        className="p-4 rounded-lg border flex items-center justify-between bg-card hover:bg-muted/30"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-sm font-semibold">
-                              {ord.order_no || ord.order_id}
-                            </span>
-                            <Badge variant="outline">{ord.order_type}</Badge>
-                          </div>
-                          <div className="text-xs text-muted-foreground mt-1">
-                            Payee: {ord.payee_type} · Lines: {ord.lines?.length || 0} · Approved TS:{' '}
-                            {ord.approved_ts ? new Date(ord.approved_ts * 1000).toLocaleDateString() : '—'}
-                          </div>
-                        </div>
+                {(() => {
+                  const eligibleRtgsOrders = orders.filter(
+                    (o) =>
+                      o.status === disbursementConfig.orderStatuses.FINANCE_APPROVED ||
+                      o.status === disbursementConfig.orderStatuses.RELEASED
+                  )
 
-                        <div className="flex items-center gap-4">
-                          <div className="text-right">
-                            <div className="font-mono font-bold text-base text-success dark:text-success">
-                              {formatINR(Number(ord.total_amount || 0))}
-                            </div>
-                            <div className="text-xs text-muted-foreground">Ready for UTR seal</div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="border-primary/40 text-primary hover:bg-primary/10 gap-1.5 font-medium shadow-sm"
-                              onClick={() => handleExportRtgs(ord.order_id, ord.order_no)}
-                              disabled={!canExport || isExporting === ord.order_id}
-                              title="Download RTGS bank batch CSV transmission file"
-                            >
-                              {isExporting === ord.order_id ? (
-                                <Loader2 className="size-3.5 animate-spin" />
-                              ) : (
-                                <Download className="size-3.5" />
-                              )}
-                              Export RTGS CSV
-                            </Button>
-
-                            <Button
-                              size="sm"
-                              className="bg-brand hover:bg-brand/90 text-white"
-                              onClick={() => {
-                                setSelectedOrder(ord)
-                                setExecuteModalOpen(true)
-                              }}
-                              disabled={!canExecute}
-                              title={canExecute ? 'Execute RTGS' : 'Requires Execution privilege'}
-                            >
-                              <Send className="size-4 mr-1.5" />
-                              Seal & Execute
-                            </Button>
-                          </div>
-                        </div>
+                  if (eligibleRtgsOrders.length === 0) {
+                    return (
+                      <div className="p-8 text-center text-muted-foreground border border-dashed rounded-md">
+                        No orders currently in FINANCE_APPROVED or RELEASED status awaiting bank transmission.
                       </div>
-                    ))}
-                  </div>
-                )}
+                    )
+                  }
+
+                  return (
+                    <div className="space-y-3">
+                      {eligibleRtgsOrders.map((ord) => (
+                        <div
+                          key={ord.order_id}
+                          className="p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card hover:bg-muted/30"
+                        >
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-sm font-semibold">
+                                {ord.order_no || ord.order_id}
+                              </span>
+                              <Badge variant="outline">{ord.order_type}</Badge>
+                              <StateBadge state={ord.status} />
+                              {ord.is_disputed && (
+                                <Badge variant="destructive" className="text-[10px] uppercase">
+                                  DISPUTED
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground mt-1">
+                              Payee: {ord.payee_type} · Lines: {ord.lines?.length || 0} · Approved TS:{' '}
+                              {ord.approved_ts ? new Date(ord.approved_ts * 1000).toLocaleDateString() : '—'}
+                              {ord.status === disbursementConfig.orderStatuses.RELEASED && (
+                                <span className="text-brand font-medium ml-2">
+                                  (Transmitted / Released to Bank)
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-4">
+                            <div className="text-right">
+                              <div className="font-mono font-bold text-base text-success dark:text-success">
+                                {formatINR(Number(ord.total_amount || 0))}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {ord.status === disbursementConfig.orderStatuses.FINANCE_APPROVED
+                                  ? 'Awaiting Batch Release'
+                                  : 'Awaiting Bank Scroll Ingestion'}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {/* If FINANCE_APPROVED: Provide "Release Batch & Export Outbound CSV" */}
+                              {ord.status === disbursementConfig.orderStatuses.FINANCE_APPROVED && (
+                                <Button
+                                  size="sm"
+                                  className="bg-brand hover:bg-brand/90 text-white gap-1.5 font-medium shadow-sm"
+                                  onClick={async () => {
+                                    await releaseBatchMutation.mutateAsync({ batchId: ord.order_id })
+                                    handleExportRtgs(ord.order_id, ord.order_no)
+                                  }}
+                                  disabled={!canRelease || releaseBatchMutation.isPending}
+                                  title="Transition batch to RELEASED and download outbound transmission CSV"
+                                >
+                                  {releaseBatchMutation.isPending ? (
+                                    <Loader2 className="size-3.5 animate-spin mr-1" />
+                                  ) : (
+                                    <Download className="size-3.5" />
+                                  )}
+                                  Release Batch & Export Outbound CSV
+                                </Button>
+                              )}
+
+                              {/* If already RELEASED: Provide Ingest Bank Return Scroll CSV or Record UTR */}
+                              {ord.status === disbursementConfig.orderStatuses.RELEASED && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-primary/40 text-primary hover:bg-primary/10 gap-1.5 font-medium shadow-sm"
+                                    onClick={() => handleExportRtgs(ord.order_id, ord.order_no)}
+                                    disabled={!canExport || isExporting === ord.order_id}
+                                    title="Re-download outbound bank CSV file"
+                                  >
+                                    {isExporting === ord.order_id ? (
+                                      <Loader2 className="size-3.5 animate-spin" />
+                                    ) : (
+                                      <Download className="size-3.5" />
+                                    )}
+                                    Download Outbound CSV
+                                  </Button>
+
+                                  <Button
+                                    size="sm"
+                                    className="bg-success hover:bg-success/90 text-white gap-1.5"
+                                    onClick={() => {
+                                      setSelectedOrder(ord)
+                                      setExecutionMode('csv')
+                                      setExecuteModalOpen(true)
+                                    }}
+                                    disabled={!canSettle}
+                                    title="Upload bank debit advice scroll CSV with UTR numbers"
+                                  >
+                                    <UploadCloud className="size-3.5" />
+                                    Ingest Bank Return Scroll CSV
+                                  </Button>
+
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => {
+                                      setSelectedOrder(ord)
+                                      setExecutionMode('single')
+                                      setExecuteModalOpen(true)
+                                    }}
+                                    disabled={!canSettle}
+                                    title="Manually input bank UTR reference"
+                                  >
+                                    Record Bank Debit Advice UTR
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                })()}
               </SectionCard>
             </TabsContent>
 
@@ -1209,6 +1406,33 @@ export function DisbursementWorkspaceView() {
                 </span>
               </div>
 
+              {/* Statutory Convergence Rules by Mode */}
+              <div className="p-2 rounded bg-muted/50 border border-muted text-[11px] space-y-1">
+                <div className="font-semibold text-foreground flex items-center gap-1">
+                  <span>Acquisition Mode Convergence:</span>
+                </div>
+                {acquisitionModeId === 2 && (
+                  <div className="text-primary">
+                    • <strong>Section 38 Statutory Pre-Deposit:</strong> Order release commits advance compensation with Treasury/Collector, unlocking lawful physical possession prior to individual apportionment.
+                  </div>
+                )}
+                {acquisitionModeId === 6 && (
+                  <div className="text-primary">
+                    • <strong>Bipartite Sale Deed (BR-4):</strong> Direct private purchase requires executed deed registration number (<code>deed_reg_no</code>) to satisfy possession convergence.
+                  </div>
+                )}
+                {acquisitionModeId === 4 && (
+                  <div className="text-primary">
+                    • <strong>Forest NPV & CAMPA Deposit:</strong> Stage-II clearance requires statutory transfer to Forest Dept & CAMPA Authority before possession vesting.
+                  </div>
+                )}
+                {acquisitionModeId === 1 && (
+                  <div className="text-muted-foreground">
+                    • <strong>CBA Section 11:</strong> Direct central vesting upon s.9(1) declaration; payment seals ledger entries.
+                  </div>
+                )}
+              </div>
+
               {selectedOrder ? (
                 <div className="space-y-2">
                   <div className="text-muted-foreground">Status:</div>
@@ -1275,13 +1499,28 @@ export function DisbursementWorkspaceView() {
                       <Button
                         size="sm"
                         className="w-full bg-brand hover:bg-brand/90 text-white"
+                        onClick={async () => {
+                          await releaseBatchMutation.mutateAsync({ batchId: selectedOrder.order_id })
+                          handleExportRtgs(selectedOrder.order_id, selectedOrder.order_no)
+                        }}
+                        disabled={!canRelease || releaseBatchMutation.isPending}
+                      >
+                        <Download className="size-3.5 mr-1.5" />
+                        Generate Outbound Transmission File
+                      </Button>
+                    )}
+
+                    {selectedOrder.status === disbursementConfig.orderStatuses.RELEASED && (
+                      <Button
+                        size="sm"
+                        className="w-full bg-success hover:bg-success/90 text-white"
                         onClick={() => {
                           setExecuteModalOpen(true)
                         }}
-                        disabled={!canExecute || executeRtgsMutation.isPending}
+                        disabled={!canSettle || executeRtgsMutation.isPending || settleBatchMutation.isPending}
                       >
-                        <Send className="size-3.5 mr-1.5" />
-                        Execute RTGS Payment
+                        <CheckCircle2 className="size-3.5 mr-1.5" />
+                        Acknowledge Bank Settlement
                       </Button>
                     )}
 
@@ -1444,8 +1683,8 @@ export function DisbursementWorkspaceView() {
             <DialogTitle className="flex items-center gap-2">
               <Send className="size-5 text-brand" />
               {selectedOrder?.status === disbursementConfig.orderStatuses.RELEASED
-                ? 'Acknowledge Bank Settlement & UTR Reference'
-                : 'Seal & Execute RTGS Payment'}
+                ? 'Acknowledge Bank Settlement & Debit Advice (ADR DEC-56)'
+                : 'Generate Outbound Transmission File & Authorize RTGS'}
             </DialogTitle>
             <DialogDescription>
               Record bank transaction UTR numbers for order{' '}
@@ -2032,16 +2271,24 @@ export function DisbursementWorkspaceView() {
             </div>
 
             <div>
-              <Label htmlFor="court_uuid" className="text-xs font-medium">
-                Competent Court / Tribunal UUID <span className="text-destructive">*</span>
+              <Label htmlFor="court_select" className="text-xs font-medium">
+                Competent Court / Land Acquisition Tribunal <span className="text-destructive">*</span>
               </Label>
-              <Input
-                id="court_uuid"
+              <select
+                id="court_select"
                 value={tribunalCourtId}
                 onChange={(e) => setTribunalCourtId(e.target.value)}
-                placeholder="e.g. 00000000-0000-0000-0000-000000000001"
-                className="mt-1 font-mono text-xs"
-              />
+                className="w-full h-9 mt-1 px-2.5 rounded-md border border-input bg-background text-xs"
+              >
+                {TRIBUNAL_COURTS.map((court) => (
+                  <option key={court.id} value={court.id}>
+                    {court.name} ({court.account})
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Selected Court UUID: <span className="font-mono">{tribunalCourtId}</span>
+              </p>
             </div>
 
             <div>
@@ -2133,6 +2380,7 @@ export function DisbursementWorkspaceView() {
                   <option value={disbursementConfig.orderTypes.RNR}>RNR_COMPENSATION</option>
                   <option value={disbursementConfig.orderTypes.COMBINED}>COMBINED</option>
                   <option value={disbursementConfig.orderTypes.ANNUITY}>ANNUITY_DISBURSEMENT</option>
+                  <option value={disbursementConfig.orderTypes.COLLECTOR_DEPOSIT}>COLLECTOR_DEPOSIT (Section 38)</option>
                 </select>
               </div>
 
@@ -2143,13 +2391,21 @@ export function DisbursementWorkspaceView() {
                 <select
                   id="payee_type_select"
                   value={newPayeeType}
-                  onChange={(e) => setNewPayeeType(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setNewPayeeType(val)
+                    if (val === 'COLLECTOR_ESCROW') {
+                      setNewOrderType(disbursementConfig.orderTypes.COLLECTOR_DEPOSIT)
+                    }
+                  }}
                   className="w-full h-9 mt-1 px-2.5 rounded-md border border-input bg-background text-xs"
                 >
-                  <option value={disbursementConfig.payeeTypes.INDIVIDUAL}>INDIVIDUAL</option>
+                  <option value={disbursementConfig.payeeTypes.INDIVIDUAL}>CITIZEN (Individual)</option>
                   <option value={disbursementConfig.payeeTypes.LEGAL_HEIR}>LEGAL_HEIR</option>
-                  <option value={disbursementConfig.payeeTypes.TRIBUNAL}>TRIBUNAL</option>
-                  <option value={disbursementConfig.payeeTypes.GOVERNMENT}>GOVERNMENT</option>
+                  <option value={disbursementConfig.payeeTypes.GOVERNMENT}>GOVERNMENT (State Dept)</option>
+                  <option value={disbursementConfig.payeeTypes.INSTITUTIONAL}>INSTITUTIONAL (CAMPA/NPV)</option>
+                  <option value={disbursementConfig.payeeTypes.COLLECTOR_ESCROW}>COLLECTOR_ESCROW (S-38 Deposit)</option>
+                  <option value={disbursementConfig.payeeTypes.TRIBUNAL}>TRIBUNAL (Judicial Deposit)</option>
                 </select>
               </div>
             </div>
@@ -2167,18 +2423,162 @@ export function DisbursementWorkspaceView() {
               />
             </div>
 
-            <div>
-              <Label htmlFor="new_citizen_uuid" className="text-xs">
-                Payee Citizen UUID (Optional)
-              </Label>
-              <Input
-                id="new_citizen_uuid"
-                placeholder="e.g. 00000000-0000-0000-0000-000000000000"
-                value={newCitizenUuid}
-                onChange={(e) => setNewCitizenUuid(e.target.value)}
-                className="mt-1 font-mono text-xs"
-              />
-            </div>
+            {/* Dynamic Payee Selection: CITIZEN vs GOVERNMENT/INSTITUTIONAL vs COLLECTOR_ESCROW */}
+            {(newPayeeType === disbursementConfig.payeeTypes.INDIVIDUAL ||
+              newPayeeType === disbursementConfig.payeeTypes.LEGAL_HEIR) && (
+              <div className="space-y-2 pt-2 border-t">
+                <Label className="text-xs font-medium">Select Beneficiary Claimant / Citizen</Label>
+                <Input
+                  placeholder="Filter claimants by name, PAN or claim ID..."
+                  value={claimantSearchQuery}
+                  onChange={(e) => setClaimantSearchQuery(e.target.value)}
+                  className="h-8 text-xs"
+                />
+                <div className="max-h-36 overflow-y-auto rounded border divide-y bg-muted/20">
+                  {claimsData
+                    .filter((c: any) => {
+                      if (!claimantSearchQuery) return true
+                      const q = claimantSearchQuery.toLowerCase()
+                      return (
+                        c.name?.toLowerCase().includes(q) ||
+                        c.citizen_name?.toLowerCase().includes(q) ||
+                        c.pan?.toLowerCase().includes(q) ||
+                        c.id?.toLowerCase().includes(q) ||
+                        c.khatian_no?.toLowerCase().includes(q) ||
+                        c.plot_no?.toLowerCase().includes(q)
+                      )
+                    })
+                    .slice(0, 15)
+                    .map((c: any) => {
+                      const citizenId = c.citizen_id || c.id
+                      const isSelected = newCitizenUuid === citizenId
+                      return (
+                        <div
+                          key={c.id}
+                          className={`p-2 text-xs flex items-center justify-between cursor-pointer hover:bg-muted/60 ${
+                            isSelected ? 'bg-primary/10 border-l-2 border-primary' : ''
+                          }`}
+                          onClick={() => {
+                            setNewCitizenUuid(citizenId)
+                            if (c.compensation_amount || c.total_amount) {
+                              setNewOrderAmount(String(c.compensation_amount || c.total_amount))
+                            }
+                          }}
+                        >
+                          <div>
+                            <div className="font-semibold text-foreground">
+                              {c.name || c.citizen_name || 'Claimant'}{' '}
+                              {c.pan ? <span className="font-mono text-muted-foreground font-normal">({c.pan})</span> : ''}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              Khatian: {c.khatian_no || '—'} · Plot: {c.plot_no || '—'} · Claim ID: {c.id?.slice(0, 8)}
+                            </div>
+                          </div>
+                          {isSelected && <Check className="size-4 text-primary" />}
+                        </div>
+                      )
+                    })}
+                </div>
+                {newCitizenUuid && (
+                  <p className="text-[11px] text-success">
+                    Selected Payee Citizen ID: <span className="font-mono">{newCitizenUuid}</span>
+                  </p>
+                )}
+              </div>
+            )}
+
+            {(newPayeeType === disbursementConfig.payeeTypes.GOVERNMENT ||
+              newPayeeType === disbursementConfig.payeeTypes.INSTITUTIONAL) && (
+              <div className="space-y-3 pt-2 border-t">
+                <div>
+                  <Label htmlFor="inst_dept_select" className="text-xs font-medium">
+                    Institutional / Department Payee <span className="text-destructive">*</span>
+                  </Label>
+                  <select
+                    id="inst_dept_select"
+                    value={selectedDeptCode}
+                    onChange={(e) => {
+                      const code = e.target.value
+                      setSelectedDeptCode(code)
+                      const dept = INSTITUTIONAL_DEPTS.find((d) => d.code === code)
+                      if (dept) {
+                        setDeptName(dept.name)
+                        setDeptBankIfsc(dept.ifsc)
+                        setDeptAccountNo(dept.account)
+                      }
+                    }}
+                    className="w-full h-9 mt-1 px-2.5 rounded-md border border-input bg-background text-xs"
+                  >
+                    {INSTITUTIONAL_DEPTS.map((dept) => (
+                      <option key={dept.code} value={dept.code}>
+                        {dept.name} ({dept.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="challan_ref" className="text-xs">
+                      Treasury Challan Ref <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="challan_ref"
+                      placeholder="e.g. CHLN-2026-WB-9821"
+                      value={deptChallanRef}
+                      onChange={(e) => setDeptChallanRef(e.target.value)}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="sanction_ref" className="text-xs">
+                      MoEFCC / Sanction Ref <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="sanction_ref"
+                      placeholder="e.g. MOEFCC/FC/2026/04-A"
+                      value={deptSanctionRef}
+                      onChange={(e) => setDeptSanctionRef(e.target.value)}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 p-2 rounded bg-muted/40 border">
+                  <div>
+                    <Label className="text-[11px] text-muted-foreground">Bank IFSC</Label>
+                    <div className="font-mono text-xs font-semibold">{deptBankIfsc}</div>
+                  </div>
+                  <div>
+                    <Label className="text-[11px] text-muted-foreground">Statutory Account No</Label>
+                    <div className="font-mono text-xs font-semibold">{deptAccountNo}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {newPayeeType === disbursementConfig.payeeTypes.COLLECTOR_ESCROW && (
+              <div className="space-y-3 pt-2 border-t">
+                <Alert className="border-primary/30 bg-primary/10 text-primary py-2">
+                  <AlertTitle className="text-xs font-semibold">RFCTLARR 2013 §38 Pre-Deposit</AlertTitle>
+                  <AlertDescription className="text-xs">
+                    Advance statutory compensation deposited with Land Acquisition Collector / State Treasury to unlock lawful physical possession prior to individual apportionment.
+                  </AlertDescription>
+                </Alert>
+
+                <div>
+                  <Label htmlFor="collector_treasury" className="text-xs font-medium">
+                    District Land Acquisition Collector Treasury Code
+                  </Label>
+                  <Input
+                    id="collector_treasury"
+                    value={collectorTreasuryCode}
+                    onChange={(e) => setCollectorTreasuryCode(e.target.value)}
+                    className="mt-1 font-mono text-xs"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <DialogFooter>
@@ -2188,19 +2588,35 @@ export function DisbursementWorkspaceView() {
             <Button
               onClick={() => {
                 if (selectedProposalId && Number(newOrderAmount) > 0) {
+                  const isDept =
+                    newPayeeType === disbursementConfig.payeeTypes.GOVERNMENT ||
+                    newPayeeType === disbursementConfig.payeeTypes.INSTITUTIONAL
+
                   createOrderMutation.mutate(
                     {
                       proposal_id: selectedProposalId,
                       order_type: newOrderType as any,
                       payee_type: newPayeeType as any,
                       total_amount: Number(newOrderAmount),
-                      payee_citizen: newCitizenUuid || null,
+                      payee_citizen: isDept || newPayeeType === 'COLLECTOR_ESCROW' ? null : (newCitizenUuid || null),
+                      payee_dept_code: isDept ? selectedDeptCode : (newPayeeType === 'COLLECTOR_ESCROW' ? collectorTreasuryCode : null),
+                      challan_ref: isDept ? deptChallanRef : null,
+                      sanction_ref: isDept ? deptSanctionRef : null,
+                      account_details: isDept
+                        ? {
+                            bank_name: deptName,
+                            ifsc: deptBankIfsc,
+                            account_number: deptAccountNo,
+                          }
+                        : null,
                     },
                     {
                       onSuccess: () => {
                         setCreateOrderModalOpen(false)
                         setNewOrderAmount('100000')
                         setNewCitizenUuid('')
+                        setDeptChallanRef('')
+                        setDeptSanctionRef('')
                       },
                     }
                   )
@@ -2232,16 +2648,68 @@ export function DisbursementWorkspaceView() {
 
           <div className="space-y-3 py-2 text-xs">
             <div>
-              <Label htmlFor="successor_citizen" className="text-xs">
-                Successor Citizen Account UUID <span className="text-destructive">*</span>
+              <Label htmlFor="successor_citizen_select" className="text-xs font-medium">
+                Designated Legal Heir / PAF Family Member <span className="text-destructive">*</span>
               </Label>
               <Input
-                id="successor_citizen"
-                placeholder="e.g. 00000000-0000-0000-0000-000000000000"
-                value={successorCitizenId}
-                onChange={(e) => setSuccessorCitizenId(e.target.value)}
-                className="mt-1 font-mono"
+                placeholder="Search heir by name, PAN or ID..."
+                value={heirSearchQuery}
+                onChange={(e) => setHeirSearchQuery(e.target.value)}
+                className="mt-1 h-8 text-xs"
               />
+              <div className="max-h-32 overflow-y-auto rounded border divide-y bg-muted/20 mt-1.5">
+                {claimsData
+                  .filter((c: any) => {
+                    if (!heirSearchQuery) return true
+                    const q = heirSearchQuery.toLowerCase()
+                    return (
+                      c.name?.toLowerCase().includes(q) ||
+                      c.citizen_name?.toLowerCase().includes(q) ||
+                      c.pan?.toLowerCase().includes(q) ||
+                      c.id?.toLowerCase().includes(q)
+                    )
+                  })
+                  .slice(0, 10)
+                  .map((c: any) => {
+                    const cid = c.citizen_id || c.id
+                    const isSelected = successorCitizenId === cid
+                    return (
+                      <div
+                        key={c.id}
+                        className={`p-2 text-xs flex items-center justify-between cursor-pointer hover:bg-muted/60 ${
+                          isSelected ? 'bg-primary/10 border-l-2 border-primary' : ''
+                        }`}
+                        onClick={() => setSuccessorCitizenId(cid)}
+                      >
+                        <div>
+                          <div className="font-semibold text-foreground">
+                            {c.name || c.citizen_name || 'Heir / PAF Member'}{' '}
+                            {c.pan ? <span className="font-mono text-muted-foreground font-normal">({c.pan})</span> : ''}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            Citizen ID: {cid?.slice(0, 8)}... · Khatian: {c.khatian_no || '—'}
+                          </div>
+                        </div>
+                        {isSelected && <Check className="size-4 text-primary" />}
+                      </div>
+                    )
+                  })}
+              </div>
+              {successorCitizenId ? (
+                <p className="text-[11px] text-success mt-1">
+                  Selected Successor ID: <span className="font-mono">{successorCitizenId}</span>
+                </p>
+              ) : (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Or manual ID:{' '}
+                  <input
+                    placeholder="UUID..."
+                    value={successorCitizenId}
+                    onChange={(e) => setSuccessorCitizenId(e.target.value)}
+                    className="font-mono bg-transparent border-b border-input focus:outline-none text-[11px] px-1"
+                  />
+                </p>
+              )}
             </div>
 
             <div>
@@ -2377,15 +2845,29 @@ export function DisbursementWorkspaceView() {
 
             <div>
               <Label htmlFor="citizen_id" className="text-xs">
-                Citizen Account UUID (Optional)
+                Beneficiary Claimant / Citizen (Optional)
               </Label>
-              <Input
+              <select
                 id="citizen_id"
-                placeholder="e.g. 00000000-0000-0000-0000-000000000000"
                 value={newCitizenId}
                 onChange={(e) => setNewCitizenId(e.target.value)}
-                className="mt-1 font-mono"
-              />
+                className="w-full h-9 mt-1 px-2.5 rounded-md border border-input bg-background text-xs"
+              >
+                <option value="">Select from registered claimants...</option>
+                {claimsData.map((c: any) => {
+                  const cid = c.citizen_id || c.id
+                  return (
+                    <option key={c.id} value={cid}>
+                      {c.name || c.citizen_name || 'Claimant'} ({c.pan || 'NO-PAN'}) - Plot {c.plot_no || '—'}
+                    </option>
+                  )
+                })}
+              </select>
+              {newCitizenId && (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Selected Citizen ID: <span className="font-mono">{newCitizenId}</span>
+                </p>
+              )}
             </div>
           </div>
 

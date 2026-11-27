@@ -587,3 +587,48 @@ The statutory 4-Way Convergence Gate (`ConvergenceGate` / `ConvergenceService`) 
 - [`tests/unit/possession/encroachment-management.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/encroachment-management.test.ts) — 7 tests (100% pass)
 - [`tests/unit/possession/convergence-encroachment-gate.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/convergence-encroachment-gate.test.ts) — 5 tests (100% pass)
 - Raw SQL migration script: [`scripts/migrations/create_possession_encroachment.sql`](file:///d:/coalrrnextjs/scripts/migrations/create_possession_encroachment.sql)
+
+---
+
+## 13. Production-Ready Dual-Mode Possession Architecture & SOP Alignment
+
+### 13.1 Statutory Dual-Mode Framework
+Statutory physical possession differs substantially between private negotiation/award-driven acquisitions and statutory public vesting:
+
+1. **Direct Purchase (DP / Mode 6) & RFCTLARR (Mode 2)**:
+   - **No Extra Proposal Required**: In DP and RFCTLARR modes, plots are already acquired, surveyed, and compensated under the primary acquisition proposal/deed. They do **not** require creating an extra possession proposal for verification.
+   - **Direct Physical Possession Workflow (5-Step Wizard)**:
+     - **Step 1: Plot Selection**: Select acquired plots directly from the project schedule. Shows plot number, mouza, area, and current status (`PENDING` vs `TAKEN`).
+     - **Step 2: Statutory Pre-Possession Verification**:
+       - *DP*: Verification of Registered Sale Deed number & date (`deed_reg_no`), payment disbursement settlement (`status = 'PAID'`), and zero active title grievances.
+       - *RFCTLARR*: Verification of Award publication, compensation deposit/payment under Section 77, 21-day public notice window, and zero active court stay / grievances.
+       - *Edge Cases Handled*: Warns if deed or payment is pending, allows excluding unready plots or attaching justification remarks.
+     - **Step 3: Ground Demarcation & Encroachment / Structure Clearance**:
+       - Boundary demarcation: Landmark descriptions (Four Bounds / Chauhaddi: North, South, East, West) or GPS coordinates.
+       - Encroachment check: Explicit toggle / check: "Is the parcel free from active encroachments?" If encroachments exist, captures encroacher name, encroached area, and mitigation remarks.
+       - PAF structures check: Cross-references PAF census structures. If standing dwellings exist (`STANDING`), warns and blocks handover until vacated.
+     - **Step 4: Statutory Handover & Dual Sign-off**:
+       - *DP*: Seller Handover Acknowledgment (Seller Name, Date, Attachment proof) + Colliery Mine Manager digital signature.
+       - *RFCTLARR*: District Collector / Competent Authority Handover Order (Collector Name, Designation, Memo No, Date, Attached scanned order) + Colliery Mine Manager digital signature.
+     - **Step 5: Review & Form-IV Execution**:
+       - Executes direct possession via `POST /api/possession` with `action: 'direct_possession'`.
+       - Creates locked possession record (`SIGNED_LOCKED`), generates Form-IV certificate, and marks `acquisition.plot_schedule.poss_status = 'TAKEN'`.
+
+2. **CBA Mode (Coal Bearing Areas Act 1957 — Mode 1)**:
+   - **Possession Proposal with Schedule of Plots Required**: Under CBA Sections 9, 10, 11, and 12, physical takeover of coal-bearing land requires creating a formal **Possession Proposal** (`proposal_type = 'POSSESSION'`) with a selected **Schedule of Plots** attached to the proposal.
+   - **Statutory CBA Verification Checklist (9 Invariants)**:
+     1. `CBA_SEC_9_GAZETTE`: Section 9 Gazette Publication Notification.
+     2. `CBA_SEC_10_VESTING`: Section 10 Statutory Vesting in Central Govt free from encumbrances.
+     3. `CBA_SEC_11_DIRECTIVE`: Section 11 Central Govt Directive Order vesting land/rights in Coal India / Subsidiary (ECL).
+     4. `CBA_SEC_12_NOTICE`: Section 12 Statutory 30-Day Notice to occupants served & expired.
+     5. `CBA_REVENUE_DEMARCATION`: Revenue Demarcation & Joint Inspection with District Revenue Officials / SDM / Kanungo.
+     6. `CBA_COLLIERY_PILLARS`: Colliery Mining Boundary Demarcation Pillars erected with WGS84 GPS coordinates.
+     7. `CBA_PAF_RES_DEMOLITION`: PAF Structure Demolition & Vacation (0 standing dwellings).
+     8. `CBA_FOREST_CLEARANCE`: Forest & MoEFCC Stage-II Clearance (if forest parcels included).
+     9. `CBA_LEGAL_CLEARANCE`: Legal & Dispute Clearance (0 active High Court / Civil Court injunctions).
+   - Once the statutory checklist is verified, it proceeds to on-ground joint inspection and Form-IV dual-signoff lock.
+
+### 13.2 Testing & Verification Suite
+- [`tests/unit/possession/direct-and-cba-possession.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/direct-and-cba-possession.test.ts) — 8 tests (100% pass)
+- Total Possession Suite: **9 test files, 73 unit tests (100% pass rate)**.
+

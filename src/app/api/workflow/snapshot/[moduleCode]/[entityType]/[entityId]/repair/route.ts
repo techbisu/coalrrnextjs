@@ -12,6 +12,10 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ moduleCode: string; entityType: string; entityId: string }> }
 ) {
+  // SECURITY: Explicit workflow repair endpoint is restricted to development environments only.
+  if (process.env.NODE_ENV !== 'development') {
+    return NextResponse.json({ error: 'Not Found' }, { status: 404 })
+  }
   try {
     const { moduleCode, entityType, entityId } = await params;
     if (!moduleCode || !entityType || !entityId) {

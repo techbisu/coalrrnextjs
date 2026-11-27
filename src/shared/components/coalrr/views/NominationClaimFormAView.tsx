@@ -951,10 +951,25 @@ export function NominationClaimFormAView() {
                   </select>
                 </div>
 
-                {/* 5. Nominee Aadhaar/EPIC (lg:col-span-3) */}
+                {/* 5. Nominee PAN Card Number (lg:col-span-3) */}
                 <div className="space-y-1 lg:col-span-3">
                   <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    5. Nominee Aadhaar / EPIC Number <span className="text-rose-600 font-bold ml-0.5">*</span>
+                    5. Nominee PAN Card Number (Item g) <span className="text-rose-600 font-bold ml-0.5">*</span>
+                  </label>
+                  <Input
+                    value={nomineePanNo}
+                    onChange={(e) => setNomineePanNo(e.target.value.replace(/\s+/g, '').toUpperCase())}
+                    placeholder="e.g. ABCDE1234F"
+                    maxLength={10}
+                    className="h-9 text-xs font-mono uppercase border-slate-300 dark:border-slate-700"
+                    required
+                  />
+                </div>
+
+                {/* 6. Nominee Aadhaar/EPIC (lg:col-span-3) */}
+                <div className="space-y-1 lg:col-span-3">
+                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    6. Nominee Aadhaar / EPIC Number <span className="text-rose-600 font-bold ml-0.5">*</span>
                   </label>
                   <Input
                     value={aadhaarEpic}
@@ -962,20 +977,6 @@ export function NominationClaimFormAView() {
                     placeholder="e.g. WBD1234567 or 12-digit Aadhaar Number"
                     className="h-9 text-xs font-mono uppercase border-slate-300 dark:border-slate-700"
                     required
-                  />
-                </div>
-
-                {/* 6. Nominee PAN Card Number (lg:col-span-3) */}
-                <div className="space-y-1 lg:col-span-3">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    6. Nominee PAN Card Number (Item g)
-                  </label>
-                  <Input
-                    value={nomineePanNo}
-                    onChange={(e) => setNomineePanNo(e.target.value.toUpperCase())}
-                    placeholder="e.g. ABCDE1234F"
-                    maxLength={10}
-                    className="h-9 text-xs font-mono uppercase border-slate-300 dark:border-slate-700"
                   />
                 </div>
 

@@ -49,6 +49,7 @@ export type StructureCheckItem = z.infer<typeof StructureCheckItemSchema>;
 
 export const CheckUnlockGateSchema = z.object({
   proposal_id: z.string().uuid('validation.invalid_uuid'),
+  enforce_rfctlarr_payment: z.boolean().optional(),
 }).strict();
 
 export type CheckUnlockGateInput = z.infer<typeof CheckUnlockGateSchema>;
@@ -240,3 +241,85 @@ export const PossessionHandoverInputSchema = z.object({
 }).strict();
 
 export type PossessionHandoverInput = z.infer<typeof PossessionHandoverInputSchema>;
+
+// ==========================================
+// Direct Physical Possession Schema (DP & RFCTLARR)
+// ==========================================
+
+export const DirectPossessionInputSchema = z.object({
+  proposal_id: z.string().uuid('validation.invalid_uuid'),
+  schedule_ids: z.array(z.coerce.bigint().or(z.number())).min(1, 'validation.at_least_one_plot_required'),
+  acq_mode_id: z.number().int().positive(),
+  // Title / Statutory Verification
+  deed_reference: z.string().optional().nullable(),
+  deed_reg_date: z.string().optional().nullable(),
+  disbursement_reference: z.string().optional().nullable(),
+  award_reference: z.string().optional().nullable(),
+  award_date: z.string().optional().nullable(),
+  // Boundary & Demarcation
+  boundary_demarcation: z.object({
+    north: z.string().optional().nullable(),
+    south: z.string().optional().nullable(),
+    east: z.string().optional().nullable(),
+    west: z.string().optional().nullable(),
+    gps_trace: z.array(GpsPointSchema).default([]),
+  }).optional().nullable(),
+  // Encroachment & Structure Check
+  encroachment_free: z.boolean().default(true),
+  encroachment_details: z.object({
+    encroacher_name: z.string().optional().nullable(),
+    encroached_area_acres: z.number().optional().nullable(),
+    encroachment_type: z.string().optional().nullable(),
+    action_taken: z.string().optional().nullable(),
+  }).optional().nullable(),
+  structure_check: z.array(StructureCheckItemSchema).default([]),
+  // Signatures
+  // Direct Purchase: Seller Handover
+  seller_acknowledged: z.boolean().optional().default(false),
+  seller_signed_name: z.string().optional().nullable(),
+  seller_signed_date: z.string().optional().nullable(),
+  seller_proof_file_id: z.string().optional().nullable(),
+  // RFCTLARR: Collector Handover
+  collector_signed: z.boolean().optional().default(false),
+  collector_signed_name: z.string().optional().nullable(),
+  collector_signed_designation: z.string().optional().nullable(),
+  collector_signed_date: z.string().optional().nullable(),
+  collector_proof_file_id: z.string().optional().nullable(),
+  // Mine Manager Sign-off
+  manager_signature_text: z.string().min(1, 'validation.required'),
+  remarks: z.string().optional().nullable(),
+  officer_user_id: z.string().optional().nullable(),
+}).strict();
+
+export type DirectPossessionInput = z.input<typeof DirectPossessionInputSchema>;
+
+// ==========================================
+// CBA Possession Proposal & Checklist Schemas
+// ==========================================
+
+export const CreateCbaPossessionProposalSchema = z.object({
+  parent_proposal_id: z.string().uuid('validation.invalid_uuid'),
+  proposal_no: z.string().min(3, 'validation.required').max(50),
+  purpose_justification: z.string().min(5, 'validation.required'),
+  schedule_ids: z.array(z.coerce.bigint().or(z.number())).min(1, 'validation.at_least_one_plot_required'),
+  target_possession_date: z.string().optional().nullable(),
+  mine_cd: z.string().optional().nullable(),
+  area_cd: z.string().optional().nullable(),
+  proj_cd: z.string().optional().nullable(),
+  officer_name: z.string().optional().nullable(),
+}).strict();
+
+export type CreateCbaPossessionProposalInput = z.input<typeof CreateCbaPossessionProposalSchema>;
+
+export const VerifyCbaChecklistItemSchema = z.object({
+  proposal_id: z.string().uuid('validation.invalid_uuid'),
+  chk_code: z.string().min(1, 'validation.required'),
+  status: z.enum(['VERIFIED', 'NOT_APPLICABLE', 'REJECTED']),
+  document_reference: z.string().optional().nullable(),
+  document_date: z.string().optional().nullable(),
+  remarks: z.string().optional().nullable(),
+  verified_by: z.string().optional().nullable(),
+}).strict();
+
+export type VerifyCbaChecklistItemInput = z.input<typeof VerifyCbaChecklistItemSchema>;
+

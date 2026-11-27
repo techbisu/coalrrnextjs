@@ -26,6 +26,10 @@ describe('CheckUnlockGateUseCase', () => {
       deed_executed: false,
       payment_recorded: false,
       s11_notified: true,
+      active_encroachment_count: 0,
+      freeze_baseline_captured: true,
+      form_ii_verified: true,
+      rr_payment_cleared: true,
       blockers: ['ACTIVE_GRIEVANCE_PENDING'],
     };
 
@@ -52,8 +56,12 @@ describe('CheckUnlockGateUseCase', () => {
       window_cleared: true,
       active_grievance_count: 0,
       deed_executed: false,
-      payment_recorded: false,
+      payment_recorded: true,
       s11_notified: false,
+      active_encroachment_count: 0,
+      freeze_baseline_captured: true,
+      form_ii_verified: true,
+      rr_payment_cleared: true,
       blockers: [],
     };
 
@@ -89,6 +97,10 @@ describe('CheckUnlockGateUseCase', () => {
       deed_executed: true,
       payment_recorded: false,
       s11_notified: false,
+      active_encroachment_count: 0,
+      freeze_baseline_captured: false,
+      form_ii_verified: false,
+      rr_payment_cleared: true,
       blockers: ['DISBURSEMENT_NOT_RECORDED'],
     };
 
@@ -116,6 +128,10 @@ describe('CheckUnlockGateUseCase', () => {
       deed_executed: true,
       payment_recorded: false,
       s11_notified: false,
+      active_encroachment_count: 0,
+      freeze_baseline_captured: false,
+      form_ii_verified: false,
+      rr_payment_cleared: true,
       blockers: ['STAGE_II_FOREST_CLEARANCE_PENDING'],
     };
 

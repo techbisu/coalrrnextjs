@@ -483,8 +483,12 @@ describe('Payroll Fork-Join Smoke — M4 batch to M5/M8 unlock (hermetic)', () =
       window_cleared: true,
       active_grievance_count: 0,
       deed_executed: false,
-      payment_recorded: false,
+      payment_recorded: true,
       s11_notified: false,
+      active_encroachment_count: 0,
+      freeze_baseline_captured: true,
+      form_ii_verified: true,
+      rr_payment_cleared: true,
       blockers: [],
     };
     const draftGate: UnlockGateStatus = {

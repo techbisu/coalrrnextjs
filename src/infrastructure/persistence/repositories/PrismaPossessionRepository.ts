@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+import Decimal from 'decimal.js';
 import { db } from '@/lib/db';
 import type { TxClient } from '@/core/database/ITransactionManager';
 import {
@@ -5,8 +7,23 @@ import {
   UnlockGateStatus,
   PossessionStatusSummary,
   PossessionRecordEntity,
+  RegisteredMobileDevice,
+  CbaPossessionProposalResult,
 } from '@/modules/possession/interfaces/IPossessionRepository';
-import { GpsPoint } from '@/shared/schemas/possession.schema';
+import {
+  GpsPoint,
+  StructureCheckItem,
+  PillarCoordinate,
+  DirectPossessionInput,
+  CreateCbaPossessionProposalInput,
+  VerifyCbaChecklistItemInput,
+} from '@/shared/schemas/possession.schema';
+import { RESOLVED_EVICTION_STATUSES } from '@/shared/schemas/encroachment.schema';
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
+import { disbursementConfig } from '@/core/config/disbursement.config';
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config';
+import { BoundaryDemarcationService } from '@/domain/services/possession/BoundaryDemarcationService';
+import { nowEpoch } from '@/shared/utils/epoch';
 
 function pointInRing(point: [number, number], ring: number[][]): boolean {
   const [x, y] = point; // x = lon, y = lat
@@ -105,6 +122,15 @@ export function evaluateFreezeDiff(
 }
 
 export class PrismaPossessionRepository implements IPossessionRepository {
+  private async safeQuery<T>(fn: () => Promise<T> | undefined, fallback: T): Promise<T> {
+    try {
+      const res = await Promise.resolve(fn());
+      return res === undefined ? fallback : res;
+    } catch {
+      return fallback;
+    }
+  }
+
   async checkUnlockGate(proposalId: string): Promise<UnlockGateStatus> {
     try {
       const rows = await db.$queryRaw<any[]>`
@@ -114,7 +140,7 @@ export class PrismaPossessionRepository implements IPossessionRepository {
       if (!rows || rows.length === 0) {
         return {
           can_dispatch: false,
-          acq_mode_id: 1,
+          acq_mode_id: 0,
           mode_name: 'Unknown',
           award_published: false,
           window_cleared: false,
@@ -122,6 +148,10 @@ export class PrismaPossessionRepository implements IPossessionRepository {
           deed_executed: false,
           payment_recorded: false,
           s11_notified: false,
+          active_encroachment_count: 0,
+          freeze_baseline_captured: false,
+          form_ii_verified: false,
+          rr_payment_cleared: false,
           blockers: ['PROPOSAL_NOT_FOUND'],
         };
       }
@@ -129,14 +159,18 @@ export class PrismaPossessionRepository implements IPossessionRepository {
       const r = rows[0];
       return {
         can_dispatch: Boolean(r.can_dispatch),
-        acq_mode_id: Number(r.acq_mode_id || 1),
-        mode_name: String(r.mode_name || ''),
+        acq_mode_id: r.acq_mode_id != null ? Number(r.acq_mode_id) : 0,
+        mode_name: String(r.mode_name || 'Unknown'),
         award_published: Boolean(r.award_published),
         window_cleared: Boolean(r.window_cleared),
-        active_grievance_count: Number(r.active_grievance_count || 0),
+        active_grievance_count: Number(r.active_grievance_count ?? 0),
         deed_executed: Boolean(r.deed_executed),
         payment_recorded: Boolean(r.payment_recorded),
         s11_notified: Boolean(r.s11_notified),
+        active_encroachment_count: Number(r.active_encroachment_count ?? 0),
+        freeze_baseline_captured: Boolean(r.freeze_baseline_captured),
+        form_ii_verified: Boolean(r.form_ii_verified),
+        rr_payment_cleared: Boolean(r.rr_payment_cleared),
         blockers: Array.isArray(r.blockers) ? r.blockers : [],
       };
     } catch (err: any) {
@@ -155,10 +189,10 @@ export class PrismaPossessionRepository implements IPossessionRepository {
       },
     });
 
-    if (!proposal) {
+    if (!proposal || proposal.acq_mode_id == null) {
       return {
         can_dispatch: false,
-        acq_mode_id: 1,
+        acq_mode_id: 0,
         mode_name: 'Unknown',
         award_published: false,
         window_cleared: false,
@@ -166,87 +200,264 @@ export class PrismaPossessionRepository implements IPossessionRepository {
         deed_executed: false,
         payment_recorded: false,
         s11_notified: false,
-        blockers: ['PROPOSAL_NOT_FOUND'],
+        active_encroachment_count: 0,
+        freeze_baseline_captured: false,
+        form_ii_verified: false,
+        rr_payment_cleared: false,
+        blockers: [!proposal ? 'PROPOSAL_NOT_FOUND' : 'ACQUISITION_MODE_MISSING'],
       };
     }
 
-    const modeId = Number(proposal.acq_mode_id || 1);
+    const modeId = Number(proposal.acq_mode_id);
     const s11Notified = Boolean(proposal.gazette_s11_dt);
     const deedExecuted = Boolean(proposal.deed_reg_dt);
 
     // M4 award check in payroll schema
-    const awardRecord = await db.compensation_payroll.findFirst({
-      where: {
-        proposal_id: proposalId,
-        state: 'AwardPublished',
-      },
-    }).catch(() => null);
+    const awardRecord = await Promise.resolve(
+      db.compensation_payroll?.findFirst?.({
+        where: {
+          proposal_id: proposalId,
+          state: WORKFLOW_STATES.COMPENSATION_PAYROLL.AWARD_PUBLISHED,
+        },
+      })
+    ).catch(() => null);
     const awardPublished = Boolean(awardRecord);
 
-    // Public window check (claims schema)
-    const windowClaim = await db.form_i_claim.findFirst({
-      where: {
-        proposal_id: proposalId,
-        transparency_window_ends_at: { gt: new Date() },
-      },
-    }).catch(() => null);
-    const windowCleared = !windowClaim;
+    // Public window check (claims.notification_publication FORM_III & claims.form_i_claim transparency_window_ends_at)
+    const windowClaim = await Promise.resolve(
+      db.form_i_claim?.findFirst?.({
+        where: {
+          proposal_id: proposalId,
+          transparency_window_ends_at: { gt: new Date() },
+        },
+      })
+    ).catch(() => null);
+    const unclearedFormIiiRows = await Promise.resolve(
+      db.$queryRaw<any[]>`
+        SELECT 1 FROM claims.notification_publication
+        WHERE proposal_id = ${proposalId}::uuid
+          AND is_window_clear = FALSE
+          AND publication_type = 'FORM_III'
+        LIMIT 1;
+      `
+    ).catch(() => [] as any[]);
+    const windowCleared = !windowClaim && !(Array.isArray(unclearedFormIiiRows) && unclearedFormIiiRows.length > 0);
 
     // Active grievances check (claims schema)
-    const activeGrievanceCount = await db.grievance.count({
-      where: {
-        capa_status: { in: ['OPEN', 'IN_REVIEW'] },
-        OR: [
-          { related_type: 'proposal', related_id: proposalId },
-          { related_id: proposalId },
-        ],
-      },
-    }).catch(() => 0);
+    const activeGrievanceCount = Number(
+      await Promise.resolve(
+        db.grievance?.count?.({
+          where: {
+            capa_status: { in: ['OPEN', 'IN_REVIEW'] },
+            OR: [
+              { related_type: 'proposal', related_id: proposalId },
+              { related_id: proposalId },
+            ],
+          },
+        })
+      ).catch(() => 0)
+    ) || 0;
 
-    // M8 payment check in disbursement schema
-    const paymentRecord = await db.order.findFirst({
-      where: {
-        proposal_id: proposalId,
-        status: { in: ['EXECUTED', 'RECONCILED', 'PAID'] },
-      },
-    }).catch(() => null);
-    const paymentRecorded = Boolean(paymentRecord);
+    // Active encroachments check (possession.encroachment excluding resolved statuses)
+    const activeEncroachmentCount = (db as any).encroachment?.count
+      ? Number(
+          await Promise.resolve(
+            db.encroachment.count({
+              where: {
+                proposal_id: proposalId,
+                eviction_status: { notIn: [...RESOLVED_EVICTION_STATUSES] },
+              },
+            })
+          ).catch(() => 0)
+        ) || 0
+      : 0;
+
+    // Satellite freeze baseline check (master.satellite_freeze)
+    const freezeCount = (db as any).satellite_freeze?.count
+      ? Number(
+          await Promise.resolve(
+            db.satellite_freeze.count({
+              where: { proposal_id: proposalId },
+            })
+          ).catch(() => 0)
+        ) || 0
+      : 0;
+    const freezeBaselineCaptured = freezeCount > 0;
+
+    // Form-II Land Use Certificate verification (public.document_instance)
+    const formIiDoc = (db as any).document_instance?.findFirst
+      ? await Promise.resolve(
+          db.document_instance.findFirst({
+            where: {
+              OR: [
+                { application_id: proposalId },
+                { context_id: proposalId },
+              ],
+              template_code: { in: ['FORM_II', 'CLAIM_FORM_II'] },
+              status: { in: ['APPROVED', 'SIGNED', 'SIGNED_AND_LOCKED', 'COMPLETED'] },
+            },
+            select: { document_instance_id: true },
+          })
+        ).catch(() => null)
+      : null;
+    const formIiVerified = Boolean(formIiDoc);
+
+    // M8 compensation payment / escrow check (disbursement.order + disbursement.form_d_ledger)
+    const settledOrderStatuses = [
+      disbursementConfig.orderStatuses.EXECUTED,
+      disbursementConfig.orderStatuses.RECONCILED,
+      'PAID',
+      disbursementConfig.orderStatuses.SETTLED,
+    ];
+    const paymentOrder = await Promise.resolve(
+      db.order?.findFirst?.({
+        where: {
+          proposal_id: proposalId,
+          status: { in: settledOrderStatuses },
+        },
+      })
+    ).catch(() => null);
+    const ledgerEntry = !paymentOrder && (db as any).form_d_ledger?.findFirst
+      ? await Promise.resolve(
+          db.form_d_ledger.findFirst({
+            where: {
+              proposal_id: proposalId,
+              state: { in: ['executed', 'EXECUTED', 'RELEASED', 'released', 'SETTLED', 'settled', 'RECONCILED', 'reconciled'] },
+            },
+          })
+        ).catch(() => null)
+      : null;
+    const paymentRecorded = Boolean(paymentOrder || ledgerEntry);
+
+    // M7 R&R payroll & settlement check (rnr.payroll + settled R&R order or Form-D R&R ledger)
+    let rrPaymentCleared = true;
+    if ((db as any).payroll?.findMany) {
+      const rnrPayrolls = await Promise.resolve(
+        db.payroll.findMany({
+          where: {
+            proposal_id: proposalId,
+            state: { not: WORKFLOW_STATES.RNR_PAYROLL.REJECTED },
+          },
+          select: {
+            id: true,
+            state: true,
+            total_award: true,
+          },
+        })
+      ).catch(() => [] as any[]);
+
+      if (Array.isArray(rnrPayrolls) && rnrPayrolls.length > 0) {
+        const approvedRnrStates = new Set<string>([
+          WORKFLOW_STATES.RNR_PAYROLL.RNR_AWARD_APPROVED,
+          'approved',
+          'published',
+        ]);
+        const allApproved = rnrPayrolls.every((rp: any) => approvedRnrStates.has(String(rp.state)));
+        const hasPayableRnr = rnrPayrolls.some((rp: any) => Number(rp.total_award || 0) > 0);
+
+        if (!allApproved) {
+          rrPaymentCleared = false;
+        } else if (hasPayableRnr) {
+          const rnrOrder = await Promise.resolve(
+            db.order?.findFirst?.({
+              where: {
+                proposal_id: proposalId,
+                status: { in: settledOrderStatuses },
+                OR: [
+                  {
+                    order_type: {
+                      in: [
+                        disbursementConfig.orderTypes.RNR,
+                        disbursementConfig.orderTypes.COMBINED,
+                        disbursementConfig.orderTypes.COLLECTOR_DEPOSIT,
+                        disbursementConfig.orderTypes.TREASURY_ESCROW,
+                        disbursementConfig.orderTypes.TRIBUNAL,
+                      ],
+                    },
+                  },
+                  {
+                    order_line: {
+                      some: { source_module: disbursementConfig.sourceModules.RNR_PAYROLL },
+                    },
+                  },
+                ],
+              },
+            })
+          ).catch(() => null);
+
+          const rnrLedger = !rnrOrder && (db as any).form_d_ledger?.findFirst
+            ? await Promise.resolve(
+                db.form_d_ledger.findFirst({
+                  where: {
+                    proposal_id: proposalId,
+                    amount_rnr: { gt: 0 },
+                    state: { in: ['executed', 'EXECUTED', 'RELEASED', 'released', 'SETTLED', 'settled', 'RECONCILED', 'reconciled'] },
+                  },
+                })
+              ).catch(() => null)
+            : null;
+
+          rrPaymentCleared = Boolean(rnrOrder || rnrLedger);
+        }
+      }
+    }
 
     // Stage-II Forest Clearance in edx schema
-    const forestStage2 = await db.exchange.findFirst({
-      where: {
-        entity_id: proposalId,
-        exchange_type: { in: ['FCA_STAGE_II', 'FOREST_STAGE2'] },
-        outcome_code: 'APPROVED',
-      },
-    }).catch(() => null);
+    const forestStage2 = await Promise.resolve(
+      db.exchange?.findFirst?.({
+        where: {
+          entity_id: proposalId,
+          exchange_type: { in: ['FCA_STAGE_II', 'FOREST_STAGE2'] },
+          outcome_code: 'APPROVED',
+        },
+      })
+    ).catch(() => null);
 
     const blockers: string[] = [];
 
-    if (modeId === 1 || modeId === 2) {
+    if (modeId === ACQ_MODE_ID.CBA) {
+      // Mode 1: CBA (A&D) Act 1957 — 7-point pre-dispatch check (S11 Gazette + Award + Window + Grievances + Encroachment + Freeze)
+      if (!s11Notified) blockers.push('S11_GAZETTE_NOT_PUBLISHED');
       if (!awardPublished) blockers.push('AWARD_NOT_PUBLISHED');
       if (!windowCleared) blockers.push('PUBLIC_WINDOW_OPEN');
       if (activeGrievanceCount > 0) blockers.push('ACTIVE_GRIEVANCE_PENDING');
-    } else if (modeId === 6) {
+      if (activeEncroachmentCount > 0) blockers.push('ACTIVE_ENCROACHMENT_PRESENT');
+      if (!freezeBaselineCaptured) blockers.push('FREEZE_BASELINE_MISSING');
+    } else if (modeId === ACQ_MODE_ID.RFCTLARR) {
+      // Mode 2: RFCTLARR 2013 §38(1) — Compensation & R&R settlement MUST precede physical possession
+      if (!awardPublished) blockers.push('AWARD_NOT_PUBLISHED');
+      if (!windowCleared) blockers.push('PUBLIC_WINDOW_OPEN');
+      if (activeGrievanceCount > 0) blockers.push('ACTIVE_GRIEVANCE_PENDING');
+      if (activeEncroachmentCount > 0) blockers.push('ACTIVE_ENCROACHMENT_PRESENT');
+      if (!paymentRecorded || !rrPaymentCleared) blockers.push('SECTION_38_DEPOSIT_PENDING');
+    } else if (modeId === ACQ_MODE_ID.DIRECT_PURCHASE) {
+      // Mode 6: Direct Purchase — Registered deed + M8 payment + 0 grievances + 0 encroachments
       if (!deedExecuted) blockers.push('DEED_NOT_EXECUTED');
       if (!paymentRecorded) blockers.push('DISBURSEMENT_NOT_RECORDED');
       if (activeGrievanceCount > 0) blockers.push('ACTIVE_GRIEVANCE_PENDING');
-    } else if (modeId === 3 || modeId === 4) {
+      if (activeEncroachmentCount > 0) blockers.push('ACTIVE_ENCROACHMENT_PRESENT');
+    } else if (modeId === ACQ_MODE_ID.GOVT_TRANSFER || modeId === ACQ_MODE_ID.LEASE_GOVT) {
+      // Modes 3 & 4: Govt Transfer / Govt Lease
       if (!deedExecuted) blockers.push('CONVEYANCE_NOT_EXECUTED');
       if (activeGrievanceCount > 0) blockers.push('ACTIVE_GRIEVANCE_PENDING');
-    } else if (modeId === 5) {
+      if (activeEncroachmentCount > 0) blockers.push('ACTIVE_ENCROACHMENT_PRESENT');
+    } else if (modeId === ACQ_MODE_ID.FOREST_DIVERSION) {
+      // Mode 5: Forest Diversion
       if (!deedExecuted) blockers.push('CONVEYANCE_NOT_EXECUTED');
       if (!forestStage2) blockers.push('STAGE_II_FOREST_CLEARANCE_PENDING');
       if (activeGrievanceCount > 0) blockers.push('ACTIVE_GRIEVANCE_PENDING');
+      if (activeEncroachmentCount > 0) blockers.push('ACTIVE_ENCROACHMENT_PRESENT');
+    } else {
+      blockers.push('UNSUPPORTED_ACQUISITION_MODE');
     }
 
     const modeNames: Record<number, string> = {
-      1: 'CBA (A&D) Act',
-      2: 'RFCTLARR Act',
-      3: 'Govt Transfer',
-      4: 'Govt Lease',
-      5: 'Forest Diversion',
-      6: 'Direct Purchase',
+      [ACQ_MODE_ID.CBA]: 'CBA (A&D) Act',
+      [ACQ_MODE_ID.RFCTLARR]: 'RFCTLARR Act',
+      [ACQ_MODE_ID.GOVT_TRANSFER]: 'Govt Transfer',
+      [ACQ_MODE_ID.LEASE_GOVT]: 'Govt Lease',
+      [ACQ_MODE_ID.FOREST_DIVERSION]: 'Forest Diversion',
+      [ACQ_MODE_ID.DIRECT_PURCHASE]: 'Direct Purchase',
     };
 
     return {
@@ -259,6 +470,10 @@ export class PrismaPossessionRepository implements IPossessionRepository {
       deed_executed: deedExecuted,
       payment_recorded: paymentRecorded,
       s11_notified: s11Notified,
+      active_encroachment_count: activeEncroachmentCount,
+      freeze_baseline_captured: freezeBaselineCaptured,
+      form_ii_verified: formIiVerified,
+      rr_payment_cleared: rrPaymentCleared,
       blockers,
     };
   }
@@ -294,20 +509,33 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     };
   }
 
+  private mapRecord(r: any): PossessionRecordEntity {
+    return {
+      ...r,
+      schedule_ids: (r.schedule_ids || []) as bigint[],
+      gps_trace: (r.gps_trace as GpsPoint[]) || [],
+      structure_check: (r.structure_check as StructureCheckItem[]) || [],
+      freeze_diff: (r.freeze_diff as Record<string, any>) || {},
+      pillars: Array.isArray(r.pillars) ? (r.pillars as PillarCoordinate[]) : [],
+      poss_proposal_id: r.poss_proposal_id ?? null,
+      handover_type: (r.handover_type as 'PHYSICAL' | 'SYMBOLIC') || 'PHYSICAL',
+      closure_error_meters: r.closure_error_meters ?? null,
+      deed_reference: r.deed_reference ?? null,
+      collector_memo_no: r.collector_memo_no ?? null,
+      seller_acknowledged: Boolean(r.seller_acknowledged),
+      seller_signed_name: r.seller_signed_name ?? null,
+      seller_signed_date: r.seller_signed_date ?? null,
+      seller_proof_file_id: r.seller_proof_file_id ?? null,
+    };
+  }
+
   async findById(possessionId: string): Promise<PossessionRecordEntity | null> {
     const r = await db.record.findUnique({
       where: { possession_id: possessionId },
     });
 
     if (!r) return null;
-
-    return {
-      ...r,
-      schedule_ids: r.schedule_ids as bigint[],
-      gps_trace: r.gps_trace as any,
-      structure_check: (r.structure_check as any) || [],
-      freeze_diff: (r.freeze_diff as any) || {},
-    };
+    return this.mapRecord(r);
   }
 
   async findByProposalId(proposalId: string): Promise<PossessionRecordEntity[]> {
@@ -316,13 +544,7 @@ export class PrismaPossessionRepository implements IPossessionRepository {
       orderBy: { entry_ts: 'desc' },
     });
 
-    return records.map((r) => ({
-      ...r,
-      schedule_ids: r.schedule_ids as bigint[],
-      gps_trace: r.gps_trace as any,
-      structure_check: (r.structure_check as any) || [],
-      freeze_diff: (r.freeze_diff as any) || {},
-    }));
+    return records.map((r) => this.mapRecord(r));
   }
 
   private getDb(tx?: TxClient): any {
@@ -332,86 +554,124 @@ export class PrismaPossessionRepository implements IPossessionRepository {
 
   async createRecord(record: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity> {
     const client = this.getDb(tx);
+    const epochTs = nowEpoch();
     const created = await client.record.create({
       data: {
         possession_id: record.possession_id!,
         proposal_id: record.proposal_id!,
+        poss_proposal_id: record.poss_proposal_id ?? null,
         schedule_ids: record.schedule_ids || [],
-        claim_id: record.claim_id,
-        gps_trace: (record.gps_trace as any) || [],
+        claim_id: record.claim_id ?? null,
+        gps_trace: (record.gps_trace as object) || [],
         geofence_valid: record.geofence_valid ?? false,
         photo_file_ids: record.photo_file_ids || [],
-        structure_check: (record.structure_check as any) || [],
-        freeze_diff: (record.freeze_diff as any) || {},
-        form_ii_instance_id: record.form_ii_instance_id,
-        form_iv_instance_id: record.form_iv_instance_id,
+        structure_check: (record.structure_check as object) || [],
+        freeze_diff: (record.freeze_diff as object) || {},
+        form_ii_instance_id: record.form_ii_instance_id ?? null,
+        form_iii_publication_id: record.form_iii_publication_id ?? null,
+        form_iv_instance_id: record.form_iv_instance_id ?? null,
+        handover_type: record.handover_type || 'PHYSICAL',
+        pillars: (record.pillars as object) || [],
+        closure_error_meters: record.closure_error_meters ?? null,
+        deed_reference: record.deed_reference ?? null,
+        collector_memo_no: record.collector_memo_no ?? null,
         manager_signed: record.manager_signed ?? false,
         collector_signed: record.collector_signed ?? false,
-        status: record.status || 'AWAITING_DISPATCH',
-        device_id: record.device_id,
-        client_ts: record.client_ts || BigInt(Math.floor(Date.now() / 1000)),
+        seller_acknowledged: record.seller_acknowledged ?? false,
+        seller_signed_name: record.seller_signed_name ?? null,
+        seller_signed_date: record.seller_signed_date
+          ? record.seller_signed_date instanceof Date
+            ? record.seller_signed_date
+            : new Date(record.seller_signed_date)
+          : null,
+        seller_proof_file_id: record.seller_proof_file_id ?? null,
+        status: record.status || WORKFLOW_STATES.POSSESSION.AWAITING_DISPATCH,
+        device_id: record.device_id ?? null,
+        client_ts: record.client_ts || epochTs,
         taken_by: record.taken_by || 'system',
-        taken_ts: record.taken_ts || BigInt(Math.floor(Date.now() / 1000)),
+        taken_ts: record.taken_ts || epochTs,
         entry_by: record.entry_by || 'system',
       },
     });
 
-    if (record.form_iii_publication_id) {
-      await client.$executeRaw`
-        UPDATE possession.record
-        SET form_iii_publication_id = ${record.form_iii_publication_id}::uuid
-        WHERE possession_id = ${created.possession_id};
-      `.catch(() => null);
-    }
-
-    return {
-      ...created,
-      form_iii_publication_id: record.form_iii_publication_id || null,
-      schedule_ids: created.schedule_ids as bigint[],
-      gps_trace: created.gps_trace as any,
-      structure_check: (created.structure_check as any) || [],
-      freeze_diff: (created.freeze_diff as any) || {},
-    };
+    return this.mapRecord(created);
   }
 
   async updateRecord(possessionId: string, data: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity> {
-    const client = this.getDb(tx);
-    const updated = await client.record.update({
-      where: { possession_id: possessionId },
-      data: {
-        ...(data.geofence_valid !== undefined ? { geofence_valid: data.geofence_valid } : {}),
-        ...(data.status ? { status: data.status } : {}),
-        ...(data.gps_trace ? { gps_trace: data.gps_trace as any } : {}),
-        ...(data.photo_file_ids ? { photo_file_ids: data.photo_file_ids } : {}),
-        ...(data.structure_check ? { structure_check: data.structure_check as any } : {}),
-        ...(data.freeze_diff ? { freeze_diff: data.freeze_diff as any } : {}),
-        ...(data.form_ii_instance_id ? { form_ii_instance_id: data.form_ii_instance_id } : {}),
-        ...(data.form_iv_instance_id ? { form_iv_instance_id: data.form_iv_instance_id } : {}),
-        ...(data.manager_signed !== undefined ? { manager_signed: data.manager_signed } : {}),
-        ...(data.manager_signed_by ? { manager_signed_by: data.manager_signed_by } : {}),
-        ...(data.manager_signed_ts ? { manager_signed_ts: data.manager_signed_ts } : {}),
-        ...(data.collector_signed !== undefined ? { collector_signed: data.collector_signed } : {}),
-        ...(data.collector_signed_by ? { collector_signed_by: data.collector_signed_by } : {}),
-        ...(data.collector_signed_name ? { collector_signed_name: data.collector_signed_name } : {}),
-        ...(data.collector_signed_designation ? { collector_signed_designation: data.collector_signed_designation } : {}),
-        ...(data.collector_signed_date ? { collector_signed_date: data.collector_signed_date } : {}),
-        ...(data.collector_proof_file_id ? { collector_proof_file_id: data.collector_proof_file_id } : {}),
-        ...(data.locked_ts ? { locked_ts: data.locked_ts } : {}),
-        ...(data.rejection_reason ? { rejection_reason: data.rejection_reason } : {}),
-        ...(data.incomplete_reason ? { incomplete_reason: data.incomplete_reason } : {}),
-        ...(data.follow_up_date ? { follow_up_date: data.follow_up_date } : {}),
-        updt_by: data.updt_by || 'system',
-        updt_ts: BigInt(Math.floor(Date.now() / 1000)),
-      },
-    });
+    const runUpdate = async (client: any): Promise<PossessionRecordEntity> => {
+      const updated = await client.record.update({
+        where: { possession_id: possessionId },
+        data: {
+          ...(data.poss_proposal_id !== undefined ? { poss_proposal_id: data.poss_proposal_id } : {}),
+          ...(data.handover_type ? { handover_type: data.handover_type } : {}),
+          ...(data.pillars !== undefined ? { pillars: data.pillars as object } : {}),
+          ...(data.closure_error_meters !== undefined ? { closure_error_meters: data.closure_error_meters } : {}),
+          ...(data.deed_reference !== undefined ? { deed_reference: data.deed_reference } : {}),
+          ...(data.collector_memo_no !== undefined ? { collector_memo_no: data.collector_memo_no } : {}),
+          ...(data.geofence_valid !== undefined ? { geofence_valid: data.geofence_valid } : {}),
+          ...(data.status ? { status: data.status } : {}),
+          ...(data.gps_trace ? { gps_trace: data.gps_trace as object } : {}),
+          ...(data.photo_file_ids ? { photo_file_ids: data.photo_file_ids } : {}),
+          ...(data.structure_check ? { structure_check: data.structure_check as object } : {}),
+          ...(data.freeze_diff ? { freeze_diff: data.freeze_diff as object } : {}),
+          ...(data.form_ii_instance_id !== undefined ? { form_ii_instance_id: data.form_ii_instance_id } : {}),
+          ...(data.form_iii_publication_id !== undefined ? { form_iii_publication_id: data.form_iii_publication_id } : {}),
+          ...(data.form_iv_instance_id !== undefined ? { form_iv_instance_id: data.form_iv_instance_id } : {}),
+          ...(data.manager_signed !== undefined ? { manager_signed: data.manager_signed } : {}),
+          ...(data.manager_signed_by ? { manager_signed_by: data.manager_signed_by } : {}),
+          ...(data.manager_signed_ts ? { manager_signed_ts: data.manager_signed_ts } : {}),
+          ...(data.collector_signed !== undefined ? { collector_signed: data.collector_signed } : {}),
+          ...(data.collector_signed_by ? { collector_signed_by: data.collector_signed_by } : {}),
+          ...(data.collector_signed_name ? { collector_signed_name: data.collector_signed_name } : {}),
+          ...(data.collector_signed_designation ? { collector_signed_designation: data.collector_signed_designation } : {}),
+          ...(data.collector_signed_date ? { collector_signed_date: data.collector_signed_date } : {}),
+          ...(data.collector_proof_file_id ? { collector_proof_file_id: data.collector_proof_file_id } : {}),
+          ...(data.seller_acknowledged !== undefined ? { seller_acknowledged: data.seller_acknowledged } : {}),
+          ...(data.seller_signed_name !== undefined ? { seller_signed_name: data.seller_signed_name } : {}),
+          ...(data.seller_signed_date !== undefined
+            ? {
+                seller_signed_date: data.seller_signed_date
+                  ? data.seller_signed_date instanceof Date
+                    ? data.seller_signed_date
+                    : new Date(data.seller_signed_date)
+                  : null,
+              }
+            : {}),
+          ...(data.seller_proof_file_id !== undefined ? { seller_proof_file_id: data.seller_proof_file_id } : {}),
+          ...(data.locked_ts ? { locked_ts: data.locked_ts } : {}),
+          ...(data.superseded_by !== undefined ? { superseded_by: data.superseded_by } : {}),
+          ...(data.rejection_reason ? { rejection_reason: data.rejection_reason } : {}),
+          ...(data.incomplete_reason ? { incomplete_reason: data.incomplete_reason } : {}),
+          ...(data.follow_up_date ? { follow_up_date: data.follow_up_date } : {}),
+          updt_by: data.updt_by || 'system',
+          updt_ts: nowEpoch(),
+        },
+      });
 
-    return {
-      ...updated,
-      schedule_ids: updated.schedule_ids as bigint[],
-      gps_trace: updated.gps_trace as any,
-      structure_check: (updated.structure_check as any) || [],
-      freeze_diff: (updated.freeze_diff as any) || {},
+      // Re-fetch record and affected plot_schedule rows after BR-33 trigger fires on SIGNED_LOCKED
+      if (data.status === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED) {
+        const refreshed =
+          typeof client.record?.findUnique === 'function'
+            ? await client.record.findUnique({ where: { possession_id: possessionId } })
+            : null;
+        const scheduleIds = refreshed?.schedule_ids ?? updated?.schedule_ids;
+        if (typeof client.plot_schedule?.findMany === 'function' && Array.isArray(scheduleIds) && scheduleIds.length > 0) {
+          await client.plot_schedule.findMany({
+            where: { schedule_id: { in: scheduleIds } },
+            select: { schedule_id: true, poss_status: true },
+          });
+        }
+        return this.mapRecord(refreshed ?? updated);
+      }
+
+      return this.mapRecord(updated);
     };
+
+    if (!tx && data.status === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED && typeof (db as any).$transaction === 'function') {
+      return (db as any).$transaction(async (innerTx: any) => runUpdate(innerTx));
+    }
+
+    return runUpdate(this.getDb(tx));
   }
 
   async findPlotSchedulesByIds(scheduleIds: bigint[]): Promise<any[]> {
@@ -468,6 +728,23 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     });
   }
 
+  async findRegisteredMobileDevices(): Promise<RegisteredMobileDevice[]> {
+    return db.mobile_device.findMany({
+      where: { status: 'ACTIVE' },
+      orderBy: { registered_ts: 'desc' },
+      select: {
+        device_id: true,
+        user_id: true,
+        device_name: true,
+        platform: true,
+        app_version: true,
+        status: true,
+        registered_ts: true,
+        last_sync_ts: true,
+      },
+    });
+  }
+
   async appendSyncOutbox(data: {
     device_id: string;
     payload_type: string;
@@ -499,7 +776,7 @@ export class PrismaPossessionRepository implements IPossessionRepository {
         server_status: status,
         reject_reason: rejectReason,
         result_ref: resultRef,
-        applied_ts: BigInt(Math.floor(Date.now() / 1000)),
+        applied_ts: nowEpoch(),
       },
     });
   }
@@ -687,6 +964,7 @@ export class PrismaPossessionRepository implements IPossessionRepository {
         purpose_justification: true,
         acq_mode_id: true,
         tot_acq_area: true,
+        proposal_type: true,
         plot_schedule: {
           select: {
             schedule_id: true,
@@ -709,6 +987,7 @@ export class PrismaPossessionRepository implements IPossessionRepository {
           proposal_id: p.proposal_id,
           proposal_code: p.proposal_no || p.proposal_id.slice(0, 8),
           proposal_title: p.purpose_justification,
+          proposal_type: p.proposal_type || 'STANDARD_LAP',
           acq_mode_id: Number(p.acq_mode_id || 1),
           total_plots: totalPlots,
           plots_possessed: possessedPlots,
@@ -804,4 +1083,579 @@ export class PrismaPossessionRepository implements IPossessionRepository {
 
     return created;
   }
+
+  async findPlotsWithAcquisitionDetails(proposalId: string): Promise<any[]> {
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
+      select: {
+        proposal_id: true,
+        proposal_no: true,
+        acq_mode_id: true,
+        deed_reg_dt: true,
+        deed_reg_no: true,
+      },
+    });
+
+    const plots = await db.plot_schedule.findMany({
+      where: { proposal_id: proposalId },
+      select: {
+        schedule_id: true,
+        plot_no: true,
+        mouza_lgd: true,
+        jl_no: true,
+        to_be_acquired_area: true,
+        acq_status: true,
+        poss_status: true,
+        poss_remarks: true,
+        total_poss_area: true,
+        total_ror_area: true,
+        previously_purchased_area: true,
+      },
+      orderBy: { schedule_id: 'asc' },
+    });
+
+    // Check award status for this proposal
+    const awardRecord = await db.compensation_payroll.findFirst({
+      where: { proposal_id: proposalId, state: WORKFLOW_STATES.COMPENSATION_PAYROLL.AWARD_PUBLISHED },
+    }).catch(() => null);
+
+    // Check disbursement status
+    const paymentRecord = await db.order.findFirst({
+      where: {
+        proposal_id: proposalId,
+        status: {
+          in: [
+            disbursementConfig.orderStatuses.EXECUTED,
+            disbursementConfig.orderStatuses.RECONCILED,
+            'PAID',
+            disbursementConfig.orderStatuses.SETTLED,
+          ],
+        },
+      },
+    }).catch(() => null);
+
+    // Check grievances
+    const activeGrievanceCount = await db.grievance.count({
+      where: {
+        capa_status: { in: ['OPEN', 'IN_REVIEW'] },
+        OR: [{ related_id: proposalId }, { related_type: 'proposal', related_id: proposalId }],
+      },
+    }).catch(() => 0);
+
+    const modeId = Number(proposal?.acq_mode_id || 0);
+
+    return plots.map((p) => {
+      const isDirectPurchase = modeId === ACQ_MODE_ID.DIRECT_PURCHASE;
+      const isRfctlarr = modeId === ACQ_MODE_ID.RFCTLARR;
+
+      // Settlement status evaluation
+      const hasDeed = Boolean(proposal?.deed_reg_no || proposal?.deed_reg_dt);
+      const isPaid = Boolean(paymentRecord);
+      const isAwarded = Boolean(awardRecord);
+
+      let settlementStatus = 'PENDING';
+      let settlementDetails = '';
+
+      if (isDirectPurchase) {
+        if (hasDeed && isPaid) {
+          settlementStatus = 'SETTLED';
+          settlementDetails = `Deed: ${proposal?.deed_reg_no || 'Registered'} | Payment: PAID`;
+        } else if (hasDeed) {
+          settlementStatus = 'PAYMENT_PENDING';
+          settlementDetails = `Deed: ${proposal?.deed_reg_no || 'Registered'} | Payment Pending`;
+        } else {
+          settlementStatus = 'DEED_MISSING';
+          settlementDetails = 'Registered sale deed not recorded';
+        }
+      } else if (isRfctlarr) {
+        if (isAwarded && isPaid) {
+          settlementStatus = 'SETTLED';
+          settlementDetails = 'Award Published & Compensation Deposited';
+        } else if (isAwarded) {
+          settlementStatus = 'PAYMENT_PENDING';
+          settlementDetails = 'Award Published | Payment Deposit Pending';
+        } else {
+          settlementStatus = 'AWARD_PENDING';
+          settlementDetails = 'Section 16/23 Award Pending';
+        }
+      } else {
+        settlementStatus = p.poss_status === 'TAKEN' ? 'POSSESSED' : 'STATUTORY_VESTED';
+        settlementDetails = 'CBA Statutory Vesting (Sec 10/11)';
+      }
+
+      return {
+        schedule_id: p.schedule_id.toString(),
+        plot_no: p.plot_no,
+        mouza: `Mouza LGD: ${p.mouza_lgd}${p.jl_no ? ` (JL ${p.jl_no})` : ''}`,
+        area_acres: Number(p.to_be_acquired_area || 0),
+        total_ror_area: Number(p.total_ror_area || 0),
+        poss_status: p.poss_status || 'PENDING',
+        poss_remarks: p.poss_remarks || '',
+        total_poss_area: p.total_poss_area ? Number(p.total_poss_area) : null,
+        settlement_status: settlementStatus,
+        settlement_details: settlementDetails,
+        has_deed: hasDeed,
+        deed_no: proposal?.deed_reg_no || null,
+        is_paid: isPaid,
+        is_awarded: isAwarded,
+        active_grievances: activeGrievanceCount,
+      };
+    });
+  }
+
+  async findCbaParentProposals(): Promise<any[]> {
+    const proposals = await db.acq_proposal.findMany({
+      where: {
+        acq_mode_id: ACQ_MODE_ID.CBA, // CBA Act
+        del_ts: null,
+      },
+      select: {
+        proposal_id: true,
+        proposal_no: true,
+        proj_cd: true,
+        mine_cd: true,
+        area_cd: true,
+        purpose_justification: true,
+        proposal_type: true,
+        plot_schedule: {
+          select: {
+            schedule_id: true,
+            plot_no: true,
+            to_be_acquired_area: true,
+            poss_status: true,
+            poss_proposal_id: true,
+          },
+        },
+      },
+      orderBy: { entry_ts: 'desc' },
+      take: 50,
+    });
+
+    return proposals.map((p) => {
+      const pendingPlots = p.plot_schedule.filter((s) => s.poss_status !== 'TAKEN');
+      return {
+        proposal_id: p.proposal_id,
+        proposal_no: p.proposal_no,
+        proj_cd: p.proj_cd,
+        mine_cd: p.mine_cd,
+        area_cd: p.area_cd,
+        title: p.purpose_justification,
+        proposal_type: (p as any).proposal_type || 'STANDARD_LAP',
+        total_plots: p.plot_schedule.length,
+        pending_plots_count: pendingPlots.length,
+        plots: p.plot_schedule.map((s) => ({
+          schedule_id: s.schedule_id.toString(),
+          plot_no: s.plot_no,
+          area_acres: Number(s.to_be_acquired_area || 0),
+          poss_status: s.poss_status || 'PENDING',
+          already_in_proposal: Boolean(s.poss_proposal_id),
+        })),
+      };
+    });
+  }
+
+  async executeDirectPossession(input: DirectPossessionInput, tx?: TxClient): Promise<PossessionRecordEntity> {
+    const epochTs = nowEpoch();
+    const possessionId = `POSS-DIR-${input.proposal_id.slice(0, 8)}-${randomUUID().slice(0, 8)}`;
+
+    // Standing structures check
+    const standing = (input.structure_check || []).filter((s) => s.status === 'STANDING');
+    if (standing.length > 0) {
+      throw new Error(`Cannot execute possession: ${standing.length} structure(s) remain STANDING. Statutory rules require vacant land.`);
+    }
+
+    const numericScheduleIds = input.schedule_ids.map((id: any) => BigInt(id));
+    const handoverType = input.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE ? 'SYMBOLIC' : 'PHYSICAL';
+    const gpsTrace: GpsPoint[] = input.boundary_demarcation?.gps_trace ?? [];
+
+    // Evaluate geofence dynamically when GPS coordinates are provided (never hardcode true)
+    let geofenceValid = false;
+    if (gpsTrace.length > 0) {
+      const projectBoundary = await this.findProjectBoundaryByProposalId(input.proposal_id);
+      if (projectBoundary) {
+        geofenceValid = await this.validateGeofence(gpsTrace, projectBoundary);
+      }
+    }
+
+    const pillars: PillarCoordinate[] = gpsTrace.map((pt, idx) => ({
+      pillar_id: pt.pillar_name || `P-${String(idx + 1).padStart(2, '0')}`,
+      sequence_no: idx + 1,
+      latitude: pt.lat,
+      longitude: pt.lon,
+      accuracy_meters: pt.accuracy_m ?? 1.0,
+      status: 'INSTALLED_INTACT',
+    }));
+
+    const closureErrorMeters =
+      pillars.length >= 3
+        ? BoundaryDemarcationService.verifyPillarSequence(pillars).closureErrorMeters
+        : null;
+
+    const runInTx = async (client: any): Promise<PossessionRecordEntity> => {
+      // Insert Possession Record in SIGNED_LOCKED status;
+      // BR-33 sole-writer PostgreSQL trigger possession.on_possession_locked() atomically
+      // sets acquisition.plot_schedule.poss_status = 'TAKEN' and stamps locked_ts.
+      const created = await client.record.create({
+        data: {
+          possession_id: possessionId,
+          proposal_id: input.proposal_id,
+          schedule_ids: numericScheduleIds,
+          handover_type: handoverType,
+          pillars: pillars as object,
+          closure_error_meters: closureErrorMeters,
+          deed_reference: input.deed_reference ?? null,
+          collector_memo_no: input.disbursement_reference ?? null,
+          gps_trace: gpsTrace as object,
+          geofence_valid: geofenceValid,
+          photo_file_ids: [],
+          structure_check: (input.structure_check as object) || [],
+          freeze_diff: {},
+          form_iv_instance_id: null,
+          manager_signed: true,
+          manager_signed_by: input.manager_signature_text,
+          manager_signed_ts: epochTs,
+          collector_signed: Boolean(input.collector_signed),
+          collector_signed_name: input.collector_signed_name ?? null,
+          collector_signed_designation: input.collector_signed_designation ?? null,
+          collector_signed_date: input.collector_signed_date ? new Date(input.collector_signed_date) : null,
+          collector_proof_file_id: input.collector_proof_file_id ?? null,
+          seller_acknowledged: Boolean(input.seller_acknowledged),
+          seller_signed_name: input.seller_signed_name ?? null,
+          seller_signed_date: input.seller_signed_date ? new Date(input.seller_signed_date) : null,
+          seller_proof_file_id: input.seller_proof_file_id ?? null,
+          status: WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED,
+          taken_by: input.officer_user_id || input.manager_signature_text || 'MINE_MANAGER',
+          taken_ts: epochTs,
+          locked_ts: epochTs,
+          client_ts: epochTs,
+          entry_by: input.officer_user_id || 'system',
+        },
+      });
+
+      // Re-fetch record and affected plot_schedule rows after DB trigger fires
+      const refreshed =
+        typeof client.record?.findUnique === 'function'
+          ? await client.record.findUnique({ where: { possession_id: created.possession_id } })
+          : null;
+      if (typeof client.plot_schedule?.findMany === 'function') {
+        await client.plot_schedule.findMany({
+          where: { schedule_id: { in: numericScheduleIds } },
+          select: { schedule_id: true, poss_status: true },
+        });
+      }
+
+      return this.mapRecord(refreshed ?? created);
+    };
+
+    if (tx) {
+      return runInTx(this.getDb(tx));
+    }
+    return (db as any).$transaction(async (innerTx: any) => runInTx(innerTx));
+  }
+
+  async createCbaPossessionProposal(
+    input: CreateCbaPossessionProposalInput,
+    tx?: TxClient
+  ): Promise<CbaPossessionProposalResult> {
+    const epochTs = nowEpoch();
+
+    const runInTx = async (client: any): Promise<CbaPossessionProposalResult> => {
+      const parent = await client.acq_proposal.findUnique({
+        where: { proposal_id: input.parent_proposal_id },
+        select: {
+          proposal_id: true,
+          proj_cd: true,
+          mine_cd: true,
+          area_cd: true,
+          acq_mode_id: true,
+        },
+      });
+
+      if (!parent) {
+        throw new Error(`Parent acquisition proposal ${input.parent_proposal_id} not found`);
+      }
+
+      if (Number(parent.acq_mode_id) !== ACQ_MODE_ID.CBA) {
+        throw new Error(
+          'CBA possession proposals are strictly permitted for CBA Act 1957 (Mode 1) proposals'
+        );
+      }
+
+      // Fetch selected plots belonging to this parent proposal
+      const numericIds = input.schedule_ids.map((id: any) => BigInt(id));
+      const plots = await client.plot_schedule.findMany({
+        where: {
+          schedule_id: { in: numericIds },
+          proposal_id: input.parent_proposal_id,
+        },
+        select: {
+          schedule_id: true,
+          plot_no: true,
+          to_be_acquired_area: true,
+          poss_status: true,
+          acq_status: true,
+        },
+      });
+
+      if (!plots || plots.length === 0) {
+        throw new Error('No valid plot schedules found under parent acquisition proposal');
+      }
+
+      const takenOrDropped = plots.filter(
+        (p: any) => p.poss_status === 'TAKEN' || p.acq_status === 'DROPPED'
+      );
+      if (takenOrDropped.length > 0) {
+        throw new Error(
+          `Cannot schedule ${takenOrDropped.length} plot(s) already possessed (TAKEN) or DROPPED`
+        );
+      }
+
+      // Decimal precision sum for total_area
+      const totalAreaDec = plots.reduce(
+        (acc: Decimal, p: any) => acc.plus(new Decimal(p.to_be_acquired_area?.toString() || '0')),
+        new Decimal(0)
+      );
+      const totalArea = totalAreaDec.toDecimalPlaces(4).toNumber();
+
+      // Atomic PP/<projCd>/<seq> reference allocation matching ^PP/[A-Za-z0-9_-]+/[0-9]{4,}$
+      const rawProjCd = String(input.proj_cd || parent.proj_cd || 'PROJ').trim();
+      const sanitizedProjCd = rawProjCd.replace(/[^A-Za-z0-9_-]/g, '_').replace(/^_+|_+$/g, '') || 'PROJ';
+      const refPrefix = `PP/${sanitizedProjCd}/`;
+
+      const existingProposals = await client.possession_proposal.findMany({
+        where: { poss_proposal_ref: { startsWith: refPrefix } },
+        select: { poss_proposal_ref: true },
+      });
+
+      let maxSeq = 0;
+      for (const existing of existingProposals) {
+        const match = String(existing.poss_proposal_ref).match(/\/([0-9]+)$/);
+        if (match) {
+          const seqVal = Number.parseInt(match[1], 10);
+          if (seqVal > maxSeq) maxSeq = seqVal;
+        }
+      }
+      const possProposalRef = `${refPrefix}${String(maxSeq + 1).padStart(4, '0')}`;
+
+      // 1. Insert canonical CBA Possession Proposal into possession.possession_proposal
+      const createdProposal = await client.possession_proposal.create({
+        data: {
+          proposal_id: input.parent_proposal_id,
+          poss_proposal_ref: possProposalRef,
+          schedule_ids: numericIds,
+          total_area: totalArea,
+          status: 'DRAFT',
+          remarks: input.purpose_justification,
+          entry_by: input.officer_name || 'SYSTEM',
+          entry_ts: epochTs,
+        },
+      });
+
+      // 2. Create initial linked possession.record in AWAITING_DISPATCH inside the same transaction
+      const possessionId = `POSS-${input.parent_proposal_id.slice(0, 8)}-${randomUUID().slice(0, 8)}`;
+      const createdRecord = await client.record.create({
+        data: {
+          possession_id: possessionId,
+          proposal_id: input.parent_proposal_id,
+          poss_proposal_id: createdProposal.poss_proposal_id,
+          schedule_ids: numericIds,
+          handover_type: 'PHYSICAL',
+          pillars: [],
+          gps_trace: [],
+          geofence_valid: false,
+          photo_file_ids: [],
+          structure_check: [],
+          freeze_diff: {},
+          manager_signed: false,
+          collector_signed: false,
+          status: WORKFLOW_STATES.POSSESSION.AWAITING_DISPATCH,
+          taken_by: input.officer_name || 'SYSTEM',
+          taken_ts: epochTs,
+          client_ts: epochTs,
+          entry_by: input.officer_name || 'SYSTEM',
+          entry_ts: epochTs,
+        },
+      });
+
+      // 3. Link non-TAKEN plot schedules to this possession proposal (BR-33: never write poss_status = 'TAKEN')
+      await client.plot_schedule.updateMany({
+        where: {
+          schedule_id: { in: numericIds },
+          poss_status: { not: 'TAKEN' },
+        },
+        data: {
+          poss_proposal_id: createdProposal.poss_proposal_id,
+          poss_remarks: `Scheduled under CBA Possession Proposal ${possProposalRef}`,
+        },
+      });
+
+      return {
+        poss_proposal_id: createdProposal.poss_proposal_id,
+        poss_proposal_ref: createdProposal.poss_proposal_ref,
+        proposal_id: input.parent_proposal_id,
+        proposal_no: createdProposal.poss_proposal_ref,
+        possession_id: createdRecord.possession_id,
+        status: createdRecord.status,
+        total_area: totalArea,
+        schedule_ids: numericIds,
+        record: this.mapRecord(createdRecord),
+      };
+    };
+
+    if (tx) {
+      return runInTx(this.getDb(tx));
+    }
+    return (db as any).$transaction(async (innerTx: any) => runInTx(innerTx));
+  }
+
+  async getCbaChecklist(proposalId: string): Promise<any[]> {
+    const context = await db.checklist_entity_context.findUnique({
+      where: {
+        checkable_type_checkable_id: {
+          checkable_type: 'possession_proposal',
+          checkable_id: proposalId,
+        },
+      },
+    });
+
+    if (context?.context_data && (context.context_data as any).items) {
+      return (context.context_data as any).items;
+    }
+
+    return [
+      {
+        chk_code: 'CBA_SEC_9_GAZETTE',
+        title: 'CBA Section 9 Gazette Notification',
+        description: 'Declaration of acquisition published in Gazette of India under Section 9 of CBA Act 1957',
+        is_mandatory: true,
+        status: 'PENDING',
+        document_reference: null,
+        document_date: null,
+        remarks: null,
+      },
+      {
+        chk_code: 'CBA_SEC_10_VESTING',
+        title: 'CBA Section 10 Statutory Vesting',
+        description: 'Confirmation that land and mineral rights vest absolutely in Central Government free from all encumbrances',
+        is_mandatory: true,
+        status: 'PENDING',
+        document_reference: null,
+        document_date: null,
+        remarks: null,
+      },
+      {
+        chk_code: 'CBA_SEC_11_DIRECTIVE',
+        title: 'CBA Section 11 Central Govt Directive',
+        description: 'Order from Ministry of Coal / Central Govt directing vesting of land/rights in Coal India / Subsidiary (ECL)',
+        is_mandatory: true,
+        status: 'PENDING',
+        document_reference: null,
+        document_date: null,
+        remarks: null,
+      },
+      {
+        chk_code: 'CBA_SEC_12_NOTICE',
+        title: 'CBA Section 12 Statutory 30-Day Notice',
+        description: 'Statutory 30-day notice to land occupants / raiyats to deliver peaceful possession served and expired',
+        is_mandatory: true,
+        status: 'PENDING',
+        document_reference: null,
+        document_date: null,
+        remarks: null,
+      },
+      {
+        chk_code: 'CBA_REVENUE_DEMARCATION',
+        title: 'Revenue DemarcATION & Joint Inspection',
+        description: 'Joint on-ground boundary demarcation conducted with District Revenue Authorities, SDM, and Kanungo',
+        is_mandatory: true,
+        status: 'PENDING',
+        document_reference: null,
+        document_date: null,
+        remarks: null,
+      },
+      {
+        chk_code: 'CBA_COLLIERY_PILLARS',
+        title: 'Mining Boundary Demarcation Pillars',
+        description: 'Permanent concrete boundary pillars erected at all perimeter points with WGS84 GPS coordinate validation',
+        is_mandatory: true,
+        status: 'PENDING',
+        document_reference: null,
+        document_date: null,
+        remarks: null,
+      },
+      {
+        chk_code: 'CBA_PAF_RES_DEMOLITION',
+        title: 'PAF Structure Demolition & Vacation',
+        description: 'Verification that all Project Affected Families have relocated and dwelling structures are demolished (0 standing)',
+        is_mandatory: true,
+        status: 'PENDING',
+        document_reference: null,
+        document_date: null,
+        remarks: null,
+      },
+      {
+        chk_code: 'CBA_FOREST_CLEARANCE',
+        title: 'Forest & MoEFCC Stage-II Clearance',
+        description: 'MoEFCC Stage-II clearance verified for any forest parcels included in the mining schedule',
+        is_mandatory: false,
+        status: 'NOT_APPLICABLE',
+        document_reference: null,
+        document_date: null,
+        remarks: null,
+      },
+      {
+        chk_code: 'CBA_LEGAL_CLEARANCE',
+        title: 'Legal & Dispute Clearance (Zero Injunctions)',
+        description: 'Confirmation from Legal Cell of zero High Court / Civil Court injunctions, stay orders, or pending title suits',
+        is_mandatory: true,
+        status: 'PENDING',
+        document_reference: null,
+        document_date: null,
+        remarks: null,
+      },
+    ];
+  }
+
+  async updateCbaChecklistItem(input: VerifyCbaChecklistItemInput, tx?: TxClient): Promise<any> {
+    const client = this.getDb(tx);
+    const existing = await this.getCbaChecklist(input.proposal_id);
+
+    const updated = existing.map((item) => {
+      if (item.chk_code === input.chk_code) {
+        return {
+          ...item,
+          status: input.status,
+          document_reference: input.document_reference || item.document_reference,
+          document_date: input.document_date || item.document_date,
+          remarks: input.remarks || item.remarks,
+          verified_by: input.verified_by || 'OFFICER',
+          verified_at: new Date().toISOString(),
+        };
+      }
+      return item;
+    });
+
+    await client.checklist_entity_context.upsert({
+      where: {
+        checkable_type_checkable_id: {
+          checkable_type: 'possession_proposal',
+          checkable_id: input.proposal_id,
+        },
+      },
+      update: {
+        context_data: { items: updated },
+        updt_by: input.verified_by || 'OFFICER',
+      },
+      create: {
+        checkable_type: 'possession_proposal',
+        checkable_id: input.proposal_id,
+        context_data: { items: updated },
+        entry_by: input.verified_by || 'OFFICER',
+        updt_by: input.verified_by || 'OFFICER',
+      },
+    });
+
+    return updated;
+  }
+
 }

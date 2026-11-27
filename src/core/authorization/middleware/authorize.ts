@@ -36,34 +36,33 @@ export async function authorize(permission: string, providedUserId?: string) {
 /**
  * API-friendly version that returns a Next.js Response if unauthorized,
  * or returns the user if authorized.
+ *
+ * Security model:
+ *  - Citizen sessions are verified exclusively via the cryptographically-signed
+ *    `coalrr_citizen_session` cookie. HTTP headers (Referer, X-Pathname) are NOT
+ *    used for permission resolution — they are trivially spoofable.
+ *  - Citizens may only exercise the specific capabilities in CITIZEN_CAPABILITIES.
+ *    No wildcard prefix matching (claim.*, document.*) is permitted.
  */
-import { headers } from 'next/headers'
-
 export async function authorizeApi(permission: string | string[]): Promise<AuthorizeApiResult> {
-  const h = await headers().catch(() => null)
-  const referer = h?.get('referer') || ''
-  const pathname = h?.get('x-pathname') || h?.get('x-invoke-path') || ''
-  const isCitizenContext =
-    referer.includes('/citizen') ||
-    referer.includes('/api/citizen') ||
-    pathname.startsWith('/citizen') ||
-    pathname.startsWith('/api/citizen')
-
+  // NOTE: Referer / pathname headers are NOT used for authorization decisions —
+  // they are trivially spoofable by any HTTP client and must never be treated as
+  // a security boundary. Only the cryptographically-verified session cookie is trusted.
   const { getCurrentCitizen } = await import('@/lib/citizen-auth')
   const citizen = await getCurrentCitizen().catch(() => null)
   const user = await getCurrentUser().catch(() => null)
 
-  // Explicit citizen routes/permissions: only authorized when visiting /citizen or /api/citizen/
-  if (citizen && isCitizenContext) {
+  // Citizen session guard — only valid for explicitly verified citizen sessions.
+  // NOTE: Referer/pathname headers are intentionally NOT used for permission resolution
+  // as they are trivially spoofable. Only a live citizen session cookie is trusted.
+  if (citizen) {
     const perms = Array.isArray(permission) ? permission : [permission]
     const citizenAllowedPerms = CITIZEN_CAPABILITIES as readonly string[]
-    const hasAccess = perms.every(
-      (p) =>
-        citizenAllowedPerms.includes(p) ||
-        p.startsWith('claim.') ||
-        p.startsWith('document.') ||
-        p === '*'
-    )
+    // Strict allowlist: citizens may ONLY hold the specific capabilities defined in
+    // CITIZEN_CAPABILITIES. Any permission outside this set returns 403 immediately.
+    // Wildcard prefixes such as `claim.*` and `document.*` are intentionally removed
+    // to prevent privilege escalation (e.g. claim.approve, claim.certify, document.admin).
+    const hasAccess = perms.every((p) => citizenAllowedPerms.includes(p))
     if (hasAccess) {
       return {
         success: true,

@@ -86,8 +86,8 @@ export class AdvancePossessionWorkflowUseCase
         }
       }
 
-      // 2. Gate GeodesicValidated: Perimeter closure <= 0.50m (DEC-35/BR-45) and GPS accuracy <= 3.0m
-      if (toState === POSSESSION_STATES.GEODESIC_VALIDATED) {
+      // 2. Gate GEOTAG_VERIFIED: Perimeter closure <= 0.50m (DEC-35/BR-45) and GPS accuracy <= 3.0m
+      if (toState === POSSESSION_STATES.GEOTAG_VERIFIED) {
         const pillars: PillarCoordinate[] =
           meta?.pillars ?? (record?.pillars as PillarCoordinate[]) ?? []
 
@@ -111,7 +111,7 @@ export class AdvancePossessionWorkflowUseCase
         }
       }
 
-      // 3. Gate SignedLocked: Dual statutory signatures and zero active encroachments (BR-47)
+      // 3. Gate SIGNED_LOCKED: Dual statutory signatures and zero active encroachments (BR-47)
       if (toState === POSSESSION_STATES.SIGNED_LOCKED) {
         // A. Dual Statutory Signatures (Form-IV joint certificate: Mine Manager + Competent Authority / Collector)
         const collectorSigned =
@@ -162,7 +162,7 @@ export class AdvancePossessionWorkflowUseCase
             entityType: MODULE_CODES.POSSESSION,
             entityId: possessionId,
             flowCode: 'POSSESSION',
-            initialState: POSSESSION_STATES.PENDING_SURVEY,
+            initialState: POSSESSION_STATES.AWAITING_DISPATCH,
           })
           if (createResult.isFailure) {
             return Fail(createResult.error)

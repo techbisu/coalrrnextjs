@@ -1448,7 +1448,8 @@ export function NomineeApplicationWizardView({
                                   <tr key={plot.contribution_id || idx} className="hover:bg-muted/30 transition-colors">
                                     <td className="py-2 px-2.5 font-medium text-muted-foreground">{idx + 1}</td>
                                     <td className="py-2 px-2.5 font-medium text-foreground">
-                                      {plot.mouza} {plot.jl_no && plot.jl_no !== 'NA' ? `(${plot.jl_no})` : ''}
+                                      {plot.mouza && plot.mouza !== 'NA' ? plot.mouza : '—'}
+                                      {plot.jl_no && plot.jl_no !== 'NA' ? ` (JL No: ${plot.jl_no})` : ''}
                                     </td>
                                     <td className="py-2 px-2.5 font-mono">{plot.khatian_no || 'NA'}</td>
                                     <td className="py-2 px-2.5 font-mono font-medium">{plot.plot_no || 'NA'}</td>

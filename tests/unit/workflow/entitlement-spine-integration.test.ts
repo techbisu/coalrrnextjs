@@ -577,7 +577,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
       batchId: 'BATCH-REL-01',
       action: 'RELEASE_FUNDS',
       toState: DISBURSEMENT_STATES.RELEASED,
-      user: { id: 99, roles: ['DirectorFinance'] },
+      user: { id: 99, roles: ['AreaFinanceManager'] },
       justification: 'Authorizing electronic batch transmission to SBI colliery payment gateway',
       meta: { lines: releaseLines },
     })
@@ -596,7 +596,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
       batchId: 'BATCH-REL-01',
       action: 'RELEASE_FUNDS',
       toState: DISBURSEMENT_STATES.RELEASED,
-      user: { id: 99, roles: ['DirectorFinance'] },
+      user: { id: 99, roles: ['AreaFinanceManager'] },
       justification: 'Re-transmitting release authorization to verify cryptographic idempotency',
       meta: { lines: releaseLines },
       processId: res1.value!.action.processId,

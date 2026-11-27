@@ -1,4 +1,12 @@
-import { GpsPoint, StructureCheckItem, PillarCoordinate, PossessionHandoverType } from '@/shared/schemas/possession.schema';
+import {
+  GpsPoint,
+  StructureCheckItem,
+  PillarCoordinate,
+  PossessionHandoverType,
+  DirectPossessionInput,
+  CreateCbaPossessionProposalInput,
+  VerifyCbaChecklistItemInput,
+} from '@/shared/schemas/possession.schema';
 import type { TxClient } from '@/core/database/ITransactionManager';
 
 export interface UnlockGateStatus {
@@ -11,7 +19,34 @@ export interface UnlockGateStatus {
   deed_executed: boolean;
   payment_recorded: boolean;
   s11_notified: boolean;
+  active_encroachment_count: number;
+  freeze_baseline_captured: boolean;
+  form_ii_verified: boolean;
+  rr_payment_cleared: boolean;
   blockers: string[];
+}
+
+export interface RegisteredMobileDevice {
+  device_id: string;
+  user_id: string;
+  device_name: string | null;
+  platform: string | null;
+  app_version: string | null;
+  status: string;
+  registered_ts: bigint;
+  last_sync_ts: bigint | null;
+}
+
+export interface CbaPossessionProposalResult {
+  poss_proposal_id: string;
+  poss_proposal_ref: string;
+  proposal_id: string;
+  proposal_no: string;
+  possession_id: string;
+  status: string;
+  total_area: number;
+  schedule_ids: bigint[];
+  record: PossessionRecordEntity;
 }
 
 export interface PossessionStatusSummary {
@@ -38,8 +73,9 @@ export interface PossessionRecordEntity {
   form_ii_instance_id?: string | null;
   form_iii_publication_id?: string | null;
   form_iv_instance_id?: string | null;
-  handover_type?: PossessionHandoverType | string | null;
-  pillars?: PillarCoordinate[] | null;
+  poss_proposal_id?: string | null;
+  handover_type?: PossessionHandoverType | 'PHYSICAL' | 'SYMBOLIC' | string | null;
+  pillars?: PillarCoordinate[] | any[] | null;
   demarcation_verified?: boolean;
   closure_perimeter_meters?: number | null;
   closure_error_meters?: number | null;
@@ -47,6 +83,7 @@ export interface PossessionRecordEntity {
   surveyor_signature?: string | null;
   ror_schedule_verified?: boolean;
   deed_reference?: string | null;
+  collector_memo_no?: string | null;
   notification_ref?: string | null;
   gazette_ref?: string | null;
   manager_signed: boolean;
@@ -58,6 +95,10 @@ export interface PossessionRecordEntity {
   collector_signed_designation?: string | null;
   collector_signed_date?: Date | null;
   collector_proof_file_id?: string | null;
+  seller_acknowledged?: boolean;
+  seller_signed_name?: string | null;
+  seller_signed_date?: Date | string | null;
+  seller_proof_file_id?: string | null;
   status: string;
   device_id?: string | null;
   client_ts: bigint;
@@ -86,6 +127,7 @@ export interface IPossessionRepository {
   findProjectBoundaryByProposalId(proposalId: string): Promise<string | null>;
   validateGeofence(gpsTrace: GpsPoint[], projectBoundaryGeoJson: string): Promise<boolean>;
   findMobileDevice(deviceId: string): Promise<{ device_id: string; public_key: string | null; status: string } | null>;
+  findRegisteredMobileDevices(): Promise<RegisteredMobileDevice[]>;
   appendSyncOutbox(data: {
     device_id: string;
     payload_type: string;
@@ -99,6 +141,7 @@ export interface IPossessionRepository {
   findM3FormIiiPublication(proposalId: string): Promise<{ id: string; is_window_clear: boolean; publication_date?: Date | null; expiry_date?: Date | null } | null>;
   findProposalAcqMode(proposalId: string): Promise<number | null>;
   hasPattaClaims(proposalId: string): Promise<boolean>;
+  /** @deprecated To be retired in Plan 14.04 once Form-IV generation migrates to DocumentInstanceRepository. */
   createFormIvDocumentInstance(params: {
     id: string;
     proposal_id: string;
@@ -111,6 +154,12 @@ export interface IPossessionRepository {
   findPlotsForProposal(proposalId: string): Promise<any[]>;
   findPlotsByProposalId(proposalId: string): Promise<any[]>;
   findPafStructuresForProposal(proposalId: string): Promise<any[]>;
+  findPlotsWithAcquisitionDetails(proposalId: string): Promise<any[]>;
+  findCbaParentProposals(): Promise<any[]>;
+  executeDirectPossession(input: DirectPossessionInput, tx?: TxClient): Promise<PossessionRecordEntity>;
+  createCbaPossessionProposal(input: CreateCbaPossessionProposalInput, tx?: TxClient): Promise<CbaPossessionProposalResult>;
+  getCbaChecklist(proposalId: string): Promise<any[]>;
+  updateCbaChecklistItem(input: VerifyCbaChecklistItemInput, tx?: TxClient): Promise<any>;
   supersedeRecord(
     possessionId: string,
     newRecord: Partial<PossessionRecordEntity>,

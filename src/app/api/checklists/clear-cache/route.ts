@@ -3,6 +3,11 @@ import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 
 export async function GET(req: NextRequest) {
+  // SECURITY: Cache-busting endpoint is restricted to development environments only.
+  if (process.env.NODE_ENV !== 'development') {
+    return NextResponse.json({ error: 'Not Found' }, { status: 404 })
+  }
+
   const auth = await authorizeApi('*');
   if (!auth.success) return auth.response;
 

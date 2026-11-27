@@ -1,10 +1,15 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { intakePAFUseCase } from '@/infrastructure/di/Container'
 import { RegisterPafCensusSchema } from '@/shared/schemas/paf-census.schema'
 
 export async function POST(req: NextRequest) {
+  // SECURITY: Census intake endpoint is restricted to development environments only.
+  if (process.env.NODE_ENV !== 'development') {
+    return NextResponse.json({ error: 'Not Found' }, { status: 404 })
+  }
+
   try {
     const auth = await authorizeApi(['paf.create', 'paf.census', '*'])
     if (!auth.success) return auth.response

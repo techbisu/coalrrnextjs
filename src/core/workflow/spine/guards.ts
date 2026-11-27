@@ -389,7 +389,9 @@ export const GUARDS: Record<string, GuardFn> = {
 
   /**
    * 10. geodesicValidated
-   * Validates geodesic survey coordinates and boundary enclosure.
+   * Validates geodesic survey coordinates and boundary enclosure (DEC-35/BR-45).
+   * Selects pillars, gps_trace, closure_error_meters, geofence_valid from possession.record.
+   * Fails closed if closure error > 0.50m or GPS accuracy > 3.0m.
    */
   geodesicValidated: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
@@ -399,14 +401,35 @@ export const GUARDS: Record<string, GuardFn> = {
         const client = db as any
         const rec = await client.record?.findUnique?.({
           where: { possession_id: ctx.entityId },
-          select: { gps_trace: true },
+          select: {
+            pillars: true,
+            gps_trace: true,
+            closure_error_meters: true,
+            geofence_valid: true,
+          },
         })
-        if (rec?.pillars) {
-          pillars = rec.pillars
+        // Resolve pillar sequence from meta > record.pillars > record.gps_trace
+        pillars = ctx.meta?.pillars ?? rec?.pillars ?? rec?.gps_trace ?? null
+
+        // Fast-fail: pre-computed closure_error_meters already exceeds tolerance
+        if (rec?.closure_error_meters != null && Number(rec.closure_error_meters) > 0.50) {
+          return {
+            passed: false,
+            reason: `Perimeter closure error ${rec.closure_error_meters}m exceeds statutory 0.50m limit (DEC-35/BR-45)`,
+            metadata: { closureErrorMeters: rec.closure_error_meters },
+          }
         }
       }
 
-      if (pillars && Array.isArray(pillars) && pillars.length > 0) {
+      if (!pillars || !Array.isArray(pillars) || pillars.length === 0) {
+        // No pillars and no gps_trace — fail closed
+        return {
+          passed: false,
+          reason: 'NO_GEODESIC_DATA: No boundary pillars or GPS trace found for possession record',
+        }
+      }
+
+      if (pillars.length > 0) {
         const { BoundaryDemarcationService } = await import(
           '@/domain/services/possession/BoundaryDemarcationService'
         )
@@ -436,6 +459,44 @@ export const GUARDS: Record<string, GuardFn> = {
         reason: `Geodesic guard evaluation failed: ${err.message}`,
       }
     }
+  },
+
+  /**
+   * 10b. zeroEncroachments (BR-47)
+   * Verifies no unresolved encroachments exist on the possession parcel.
+   * Checks both ctx.meta.activeEncroachments and DB encroachment count.
+   */
+  zeroEncroachments: async (ctx: GuardContext): Promise<GuardResult> => {
+    // Fast-fail from meta
+    if (ctx.meta?.activeEncroachments && Number(ctx.meta.activeEncroachments) > 0) {
+      return {
+        passed: false,
+        reason: `BR-47: Cannot proceed with ${ctx.meta.activeEncroachments} active encroachment(s) pending eviction`,
+      }
+    }
+    // DB-backed check when entityId is available
+    if (ctx.entityId) {
+      try {
+        const { db } = await import('@/lib/db')
+        const client = (ctx.tx ?? db) as any
+        const RESOLVED_EVICTION_STATUSES = ['DEMOLISHED_VACATED', 'CLOSED']
+        const count = await client?.encroachment?.count?.({
+          where: {
+            possession_id: ctx.entityId,
+            eviction_status: { notIn: RESOLVED_EVICTION_STATUSES },
+          },
+        })
+        if (count != null && Number(count) > 0) {
+          return {
+            passed: false,
+            reason: `BR-47: ${count} active encroachment(s) detected. Eviction must be resolved before possession lock`,
+          }
+        }
+      } catch {
+        // If encroachment table is absent or inaccessible, rely on meta check only
+      }
+    }
+    return { passed: true }
   },
 
   /**

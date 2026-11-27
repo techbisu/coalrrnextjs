@@ -18,13 +18,20 @@ import {
 } from '@/shared/schemas/disbursement.schema'
 import { disbursementConfig } from '@/core/config/disbursement.config'
 import { EventBus } from '@/core/notifications/EventBus'
+import {
+  ClaimDisputeDetectionService,
+  claimDisputeDetectionService,
+} from '@/modules/disbursement/services/ClaimDisputeDetectionService'
 
 export interface TransformToTribunalRequest extends TransformToTribunalInput {
   actor: string
 }
 
 export class TransformToTribunalUseCase implements IUseCase<TransformToTribunalRequest, TribunalTransformResult> {
-  constructor(private readonly disbursementRepository: IDisbursementRepository) {}
+  constructor(
+    private readonly disbursementRepository: IDisbursementRepository,
+    private readonly disputeDetectionService: ClaimDisputeDetectionService = claimDisputeDetectionService
+  ) {}
 
   async execute(request: TransformToTribunalRequest): Promise<Result<TribunalTransformResult>> {
     try {
@@ -38,12 +45,25 @@ export class TransformToTribunalUseCase implements IUseCase<TransformToTribunalR
         return Fail(parseResult.error.issues[0]?.message || 'validation.invalid_input')
       }
 
-      const { order_id, court_id, reason } = parseResult.data
+      let { order_id, court_id, reason } = parseResult.data
 
       // 2. Fetch order
       const order = await this.disbursementRepository.findOrderById(order_id)
       if (!order) {
         return Fail('validation.disbursement.order_not_found')
+      }
+
+      // If generic or default reason, attempt to auto-enrich from claims.grievance
+      if (!reason || reason === 'Active title dispute referred to Judicial Tribunal') {
+        if (order.lines && order.lines.length > 0) {
+          const disputeInfo = await this.disputeDetectionService.detectDisputeForLines(
+            order.lines,
+            order.payee_citizen
+          )
+          if (disputeInfo.is_disputed && disputeInfo.dispute_reason) {
+            reason = disputeInfo.dispute_reason
+          }
+        }
       }
 
       // 6-state machine: Tribunal transformation is only allowed from DRAFT or CONVERGENCE_VERIFIED

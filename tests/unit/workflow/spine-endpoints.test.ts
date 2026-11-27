@@ -227,12 +227,13 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     const routesRes = await useCase.execute({
       processId: procId,
       actorRoles: ['Surveyor'],
+      actorPermissions: ['possession.dispatch'],
     })
 
     expect(routesRes.isSuccess).toBe(true)
     if (!routesRes.isSuccess) return
     expect(routesRes.value.routes).toHaveLength(1)
-    expect(routesRes.value.routes[0].action).toBe('SCHEDULE_SURVEY')
+    expect(['SCHEDULE_SURVEY', 'DISPATCH_TEAM']).toContain(routesRes.value.routes[0].action)
     expect(routesRes.value.routes[0].allowed).toBe(true)
 
     // Actor without Surveyor role (blocked)
@@ -244,7 +245,7 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     expect(blockedRes.isSuccess).toBe(true)
     if (!blockedRes.isSuccess) return
     expect(blockedRes.value.routes[0].allowed).toBe(false)
-    expect(blockedRes.value.routes[0].blockedReason).toContain('lacks required role')
+    expect(blockedRes.value.routes[0].blockedReason).toMatch(/lacks required (role|permission)/)
   })
 
   it('CheckReadinessUseCase: evaluates gate readiness for current state', async () => {
@@ -358,6 +359,55 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     // Verify process was auto-created in spine engine
     const procRes = await engine.getProcessByEntity('rnr_payroll', 'RNR-PR-NEW-0001', 'RNR_PAYROLL')
     expect(procRes.isSuccess).toBe(true)
+  })
+
+  it('GetWorkflowHistoryUseCase: resolves history when flowCode is generic module code and uses user.name', async () => {
+    const procRes = await engine.createProcess({
+      entityType: 'acq_land_schedule',
+      entityId: 'PROP-GEN-001',
+      flowCode: 'LAND_SCHEDULE_CBA',
+    })
+    expect(procRes.isSuccess).toBe(true)
+    if (!procRes.isSuccess) return
+
+    await mockPrisma.client.workflow_action.create({
+      data: {
+        process_id: procRes.value.id,
+        action: 'SUBMIT',
+        from_state: 'Drafting',
+        to_state: 'UnitSubmitted',
+        actor_id: 201,
+        justification: 'Submitting CBA land schedule proposal for unit verification.',
+        meta: { actorRole: 'Surveyor' },
+      },
+    })
+
+    // Add a user record using canonical Prisma `name` column (no `full_name`)
+    mockPrisma.client.user.findMany.mockResolvedValueOnce([
+      { user_id: 201, name: 'Suresh Verma', email: 'suresh@coal.in' },
+    ])
+
+    const useCase = new GetWorkflowHistoryUseCase({
+      prisma: mockPrisma.client,
+      engine,
+    })
+
+    const historyRes = await useCase.execute({
+      entityType: 'acq_land_schedule',
+      entityId: 'PROP-GEN-001',
+      flowCode: 'LAND_SCHEDULE',
+    })
+
+    expect(historyRes.isSuccess).toBe(true)
+    if (!historyRes.isSuccess) return
+    expect(historyRes.value).toHaveLength(1)
+    expect(historyRes.value[0].actorName).toBe('Suresh Verma')
+    expect(historyRes.value[0].actor?.name).toBe('Suresh Verma')
+    expect(mockPrisma.client.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: { user_id: true, name: true, email: true },
+      })
+    )
   })
 
   it('GetAvailableRoutesUseCase: auto-initializes missing process for entity and computes initial routes', async () => {

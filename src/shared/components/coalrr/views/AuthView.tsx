@@ -3,6 +3,7 @@
 import * as React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useUiState } from '@/providers/UiStateProvider'
@@ -27,7 +28,19 @@ type Mode = 'login' | 'register'
 export function AuthView() {
   const t = useAppTranslation('auth')
   const { resolvedTheme, setTheme } = useTheme()
-  const [portal, setPortal] = React.useState<Portal>('ecl')
+  const searchParams = useSearchParams()
+  const portalParam = searchParams.get('portal')
+  const tabParam = searchParams.get('tab')
+  const initialPortal: Portal = portalParam === 'public' || tabParam === 'citizen' ? 'public' : 'ecl'
+  const [portal, setPortal] = React.useState<Portal>(initialPortal)
+
+  React.useEffect(() => {
+    if (portalParam === 'public' || tabParam === 'citizen') {
+      setPortal('public')
+    } else if (portalParam === 'ecl') {
+      setPortal('ecl')
+    }
+  }, [portalParam, tabParam])
   const [mode, setMode] = React.useState<Mode>('login')
   const [loading, setLoading] = React.useState(false)
   const { setView } = useUiState()

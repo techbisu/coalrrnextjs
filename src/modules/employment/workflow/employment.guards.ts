@@ -6,6 +6,7 @@
  */
 
 import type { GuardFn, GuardContext, GuardResult } from '@/core/workflow/spine/types'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export const employmentGuards: Record<string, GuardFn> = {
   /**
@@ -54,16 +55,56 @@ export const employmentGuards: Record<string, GuardFn> = {
         return { passed: true }
       }
       const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
-      const pool = await client?.nominee_pool?.findUnique?.({
+      const poolRepo = client?.employment_nominee_pool ?? client?.nominee_pool
+      const pool = await poolRepo?.findUnique?.({
         where: { pool_id: ctx.entityId },
-        select: { signed_form_a_doc_id: true },
+        select: { signed_form_a_doc_id: true, nominee_pan_hash: true },
       })
-      return pool?.signed_form_a_doc_id
-        ? { passed: true }
-        : {
-            passed: false,
-            reason: 'Form-A signed copy must be uploaded before employment application (BR-FormA)',
+      if (!pool?.signed_form_a_doc_id) {
+        return {
+          passed: false,
+          reason: 'Form-A signed copy must be uploaded before employment application (BR-FormA)',
+        }
+      }
+
+      if (pool?.nominee_pan_hash && poolRepo?.findMany) {
+        const allPools = await poolRepo.findMany({
+          where: {
+            nominee_pan_hash: pool.nominee_pan_hash,
+            status: { not: 'REVOKED' },
+          },
+          select: { pool_id: true, status: true, signed_form_a_doc_id: true },
+        })
+        const otherPools = (allPools || []).filter(
+          (p: any) => p.pool_id !== ctx.entityId && p.status !== 'APPLICATION_SUBMITTED'
+        )
+        const otherIdsWithoutDoc = otherPools
+          .filter((p: any) => !p.signed_form_a_doc_id)
+          .map((p: any) => p.pool_id)
+
+        if (otherIdsWithoutDoc.length > 0) {
+          let attachedSet = new Set<string>()
+          if (client?.file_attachment?.findMany) {
+            const attachments = await client.file_attachment.findMany({
+              where: {
+                entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL', 'nominee_pool'] },
+                entity_id: { in: otherIdsWithoutDoc },
+              },
+              select: { entity_id: true },
+            })
+            attachedSet = new Set((attachments || []).map((a: any) => a.entity_id))
           }
+          const stillMissing = otherIdsWithoutDoc.filter((id: string) => !attachedSet.has(id))
+          if (stillMissing.length > 0) {
+            return {
+              passed: false,
+              reason: 'All nomination pools for this nominee must have signed Form-A uploaded before employment application (BR-FormA)',
+            }
+          }
+        }
+      }
+
+      return { passed: true }
     } catch (err: any) {
       return {
         passed: false,

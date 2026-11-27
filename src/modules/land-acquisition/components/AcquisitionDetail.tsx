@@ -113,7 +113,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
   const handleProcessUpdated = useCallback(() => {
     qc.invalidateQueries({ queryKey: ['schedules'] })
     qc.invalidateQueries({ queryKey: ['schedule', schedule.id] })
-    qc.invalidateQueries({ queryKey: ['workflow', 'history', MODULE_CODES.LAND_SCHEDULE, schedule.id] })
+    qc.invalidateQueries({ queryKey: ['workflow-history'] })
     qc.invalidateQueries({ queryKey: ['proposals', schedule.id, 'milestones'] })
     qc.invalidateQueries({ queryKey: ['schedules', schedule.id, 'checklist-status'] })
     qc.invalidateQueries({
@@ -386,6 +386,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
         sidebarSlot={
           <UnifiedWorkflowTimeline
             moduleCode={MODULE_CODES.LAND_SCHEDULE}
+            flowCode={workflowCode}
             entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
             entityId={schedule.id}
             defaultOpen={false}

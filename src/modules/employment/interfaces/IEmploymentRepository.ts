@@ -39,6 +39,7 @@ export interface IEmploymentRepository {
     joiningDate: string
   }): Promise<AppointNomineeResult>
   findPoolById(poolId: string): Promise<any | null>
+  findPoolsByPanHash?(panHash: string): Promise<any[]>
   findApplicationsByPanHash?(panHash: string): Promise<any[]>
   upsertApplication(params: {
     poolId: string

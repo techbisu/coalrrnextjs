@@ -3,19 +3,28 @@
  *
  * Statutory Disbursement & Payout Order State Machine (7 states)
  * Module: DISBURSEMENT
+ * Aligned with ADR DEC-56 (No Apex Corporate Roles in In-App Flow)
+ * and unified with disbursement.config.ts / WORKFLOW_STATES SSoT.
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import type { FlowDefinition } from '../spine/types'
 
 export const DISBURSEMENT_STATES = {
-  DRAFT: 'Draft',
-  BATCH_GENERATED: 'BatchGenerated',
-  PILLARS_CONVERGED: 'PillarsConverged',
-  RELEASED: 'Released',
-  SETTLED: 'Settled',
-  REVERSED: 'Reversed',
-  ARCHIVED: 'Archived',
+  DRAFT: WORKFLOW_STATES.DISBURSEMENT.DRAFT,
+  CONVERGENCE_VERIFIED: WORKFLOW_STATES.DISBURSEMENT.CONVERGENCE_VERIFIED,
+  FINANCE_APPROVED: WORKFLOW_STATES.DISBURSEMENT.FINANCE_APPROVED,
+  RELEASED: WORKFLOW_STATES.DISBURSEMENT.RELEASED,
+  SETTLED: WORKFLOW_STATES.DISBURSEMENT.SETTLED,
+  RECONCILED: WORKFLOW_STATES.DISBURSEMENT.RECONCILED,
+  FAILED_EXECUTION: WORKFLOW_STATES.DISBURSEMENT.FAILED_EXECUTION,
+
+  // Backward compatibility aliases
+  BATCH_GENERATED: WORKFLOW_STATES.DISBURSEMENT.BATCH_GENERATED,
+  PILLARS_CONVERGED: WORKFLOW_STATES.DISBURSEMENT.PILLARS_CONVERGED,
+  REVERSED: WORKFLOW_STATES.DISBURSEMENT.REVERSED,
+  ARCHIVED: WORKFLOW_STATES.DISBURSEMENT.ARCHIVED,
 } as const
 
 export type DisbursementState = (typeof DISBURSEMENT_STATES)[keyof typeof DISBURSEMENT_STATES]
@@ -31,96 +40,137 @@ export const disbursementFlow: FlowDefinition = {
       assignedRole: 'AccountsOfficer',
       isInitial: true,
     },
-    [DISBURSEMENT_STATES.BATCH_GENERATED]: {
-      code: DISBURSEMENT_STATES.BATCH_GENERATED,
-      label: 'Payment Order Batch Formed',
-      assignedRole: 'FinanceManager',
-    },
-    [DISBURSEMENT_STATES.PILLARS_CONVERGED]: {
-      code: DISBURSEMENT_STATES.PILLARS_CONVERGED,
+    [DISBURSEMENT_STATES.CONVERGENCE_VERIFIED]: {
+      code: DISBURSEMENT_STATES.CONVERGENCE_VERIFIED,
       label: '4-Way Statutory Convergence Verified',
-      assignedRole: 'FinanceManager',
+      assignedRole: 'AreaFinanceManager',
+    },
+    [DISBURSEMENT_STATES.FINANCE_APPROVED]: {
+      code: DISBURSEMENT_STATES.FINANCE_APPROVED,
+      label: 'Finance Concurrence Granted',
+      assignedRole: 'AreaFinanceManager',
     },
     [DISBURSEMENT_STATES.RELEASED]: {
       code: DISBURSEMENT_STATES.RELEASED,
       label: 'Funds Released to Bank Gateway',
-      assignedRole: 'DirectorFinance',
+      assignedRole: 'AreaFinanceManager',
     },
     [DISBURSEMENT_STATES.SETTLED]: {
       code: DISBURSEMENT_STATES.SETTLED,
       label: 'Account Reconciliation Settled',
       assignedRole: 'AccountsOfficer',
+    },
+    [DISBURSEMENT_STATES.RECONCILED]: {
+      code: DISBURSEMENT_STATES.RECONCILED,
+      label: 'Audit Reconciled & Form-D Archived',
+      assignedRole: 'AccountsOfficer',
       isTerminal: true,
     },
-    [DISBURSEMENT_STATES.REVERSED]: {
-      code: DISBURSEMENT_STATES.REVERSED,
+    [DISBURSEMENT_STATES.FAILED_EXECUTION]: {
+      code: DISBURSEMENT_STATES.FAILED_EXECUTION,
       label: 'Payment Instruction Reversed/Failed',
-      assignedRole: 'FinanceManager',
-    },
-    [DISBURSEMENT_STATES.ARCHIVED]: {
-      code: DISBURSEMENT_STATES.ARCHIVED,
-      label: 'Audit Archived',
-      assignedRole: 'Admin',
-      isTerminal: true,
+      assignedRole: 'AreaFinanceManager',
     },
   },
   transitions: [
     {
-      action: 'GENERATE_BATCH',
-      from: DISBURSEMENT_STATES.DRAFT,
-      to: DISBURSEMENT_STATES.BATCH_GENERATED,
-      requiredRoles: ['AccountsOfficer', 'FinanceManager', 'Admin'],
-      metadata: { label: 'Compile Payment Batch', variant: 'primary' },
-    },
-    {
       action: 'VERIFY_CONVERGENCE',
-      from: DISBURSEMENT_STATES.BATCH_GENERATED,
-      to: DISBURSEMENT_STATES.PILLARS_CONVERGED,
-      requiredRoles: ['FinanceManager', 'Admin'],
+      from: DISBURSEMENT_STATES.DRAFT,
+      to: DISBURSEMENT_STATES.CONVERGENCE_VERIFIED,
+      requiredRoles: ['AccountsOfficer', 'FinanceManager', 'AreaFinanceManager', 'Admin'],
       guards: ['pillarsConverged'],
       metadata: { label: 'Audit Convergence Gates', variant: 'primary' },
     },
     {
+      action: 'GENERATE_BATCH',
+      from: DISBURSEMENT_STATES.DRAFT,
+      to: DISBURSEMENT_STATES.CONVERGENCE_VERIFIED,
+      requiredRoles: ['AccountsOfficer', 'FinanceManager', 'AreaFinanceManager', 'Admin'],
+      metadata: { label: 'Compile Payment Batch', variant: 'primary' },
+    },
+    {
+      action: 'APPROVE_FINANCE',
+      from: DISBURSEMENT_STATES.CONVERGENCE_VERIFIED,
+      to: DISBURSEMENT_STATES.FINANCE_APPROVED,
+      requiredRoles: ['AreaFinanceManager', 'FinanceManager', 'Admin'],
+      metadata: { label: 'Approve Payment Batch', variant: 'primary' },
+    },
+    {
       action: 'RETURN',
-      from: DISBURSEMENT_STATES.PILLARS_CONVERGED,
+      from: DISBURSEMENT_STATES.CONVERGENCE_VERIFIED,
       to: DISBURSEMENT_STATES.DRAFT,
-      requiredRoles: ['FinanceManager', 'Admin'],
+      requiredRoles: ['AreaFinanceManager', 'FinanceManager', 'Admin'],
       metadata: { label: 'Return for Recalculation', variant: 'warning' },
     },
     {
       action: 'RELEASE_FUNDS',
-      from: DISBURSEMENT_STATES.PILLARS_CONVERGED,
+      from: DISBURSEMENT_STATES.FINANCE_APPROVED,
       to: DISBURSEMENT_STATES.RELEASED,
-      requiredRoles: ['DirectorFinance', 'FinanceManager', 'Admin'],
+      requiredRoles: ['AreaFinanceManager', 'FinanceManager', 'Admin'],
       metadata: { label: 'Authorize Bank Release', variant: 'primary' },
+    },
+    {
+      action: 'RELEASE_FUNDS',
+      from: DISBURSEMENT_STATES.CONVERGENCE_VERIFIED,
+      to: DISBURSEMENT_STATES.RELEASED,
+      requiredRoles: ['AreaFinanceManager', 'FinanceManager', 'Admin'],
+      metadata: { label: 'Authorize Bank Release (Direct)', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: DISBURSEMENT_STATES.FINANCE_APPROVED,
+      to: DISBURSEMENT_STATES.DRAFT,
+      requiredRoles: ['AreaFinanceManager', 'FinanceManager', 'Admin'],
+      metadata: { label: 'Finance Return to Draft', variant: 'warning' },
     },
     {
       action: 'SETTLE',
       from: DISBURSEMENT_STATES.RELEASED,
       to: DISBURSEMENT_STATES.SETTLED,
-      requiredRoles: ['AccountsOfficer', 'FinanceManager', 'Admin'],
+      requiredRoles: ['AccountsOfficer', 'FinanceManager', 'AreaFinanceManager', 'Admin'],
       metadata: { label: 'Confirm UTR Settlement', variant: 'primary' },
     },
     {
       action: 'REVERSE',
       from: DISBURSEMENT_STATES.RELEASED,
-      to: DISBURSEMENT_STATES.REVERSED,
-      requiredRoles: ['FinanceManager', 'DirectorFinance', 'Admin'],
+      to: DISBURSEMENT_STATES.FAILED_EXECUTION,
+      requiredRoles: ['FinanceManager', 'AreaFinanceManager', 'Admin'],
       metadata: { label: 'Record Bank Failure / Reverse', variant: 'danger' },
     },
     {
-      action: 'RETRY',
-      from: DISBURSEMENT_STATES.REVERSED,
-      to: DISBURSEMENT_STATES.BATCH_GENERATED,
-      requiredRoles: ['FinanceManager', 'Admin'],
-      metadata: { label: 'Re-batch for Payment', variant: 'primary' },
+      action: 'FAIL_EXECUTION',
+      from: DISBURSEMENT_STATES.RELEASED,
+      to: DISBURSEMENT_STATES.FAILED_EXECUTION,
+      requiredRoles: ['FinanceManager', 'AreaFinanceManager', 'Admin'],
+      metadata: { label: 'Mark Payment Execution Failed', variant: 'danger' },
+    },
+    {
+      action: 'RECONCILE',
+      from: DISBURSEMENT_STATES.SETTLED,
+      to: DISBURSEMENT_STATES.RECONCILED,
+      requiredRoles: ['AccountsOfficer', 'FinanceManager', 'AreaFinanceManager', 'Admin'],
+      metadata: { label: 'Reconcile Bank Scroll', variant: 'primary' },
     },
     {
       action: 'ARCHIVE',
       from: DISBURSEMENT_STATES.SETTLED,
-      to: DISBURSEMENT_STATES.ARCHIVED,
-      requiredRoles: ['Admin'],
+      to: DISBURSEMENT_STATES.RECONCILED,
+      requiredRoles: ['AccountsOfficer', 'FinanceManager', 'AreaFinanceManager', 'Admin'],
       metadata: { label: 'Archive Record', variant: 'secondary' },
+    },
+    {
+      action: 'RETRY',
+      from: DISBURSEMENT_STATES.FAILED_EXECUTION,
+      to: DISBURSEMENT_STATES.DRAFT,
+      requiredRoles: ['FinanceManager', 'AreaFinanceManager', 'Admin'],
+      metadata: { label: 'Re-batch for Payment', variant: 'primary' },
+    },
+    {
+      action: 'RETRY_APPROVAL',
+      from: DISBURSEMENT_STATES.FAILED_EXECUTION,
+      to: DISBURSEMENT_STATES.FINANCE_APPROVED,
+      requiredRoles: ['FinanceManager', 'AreaFinanceManager', 'Admin'],
+      metadata: { label: 'Re-submit for Finance Approval', variant: 'primary' },
     },
   ],
 }

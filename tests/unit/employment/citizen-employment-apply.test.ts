@@ -63,6 +63,32 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
     expect(result.error).toBe('POOL_THRESHOLD_NOT_MET')
   })
 
+  // Test Case: Form-A Signed Copy Gate (BR-FormA)
+  it('rejects submission if pool.signed_form_a_doc_id is missing', async () => {
+    const nomineePan = 'ABCDE1234F'
+    const nomineePanHash = IdentityCryptoService.hashPAN(nomineePan)!
+
+    vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
+      pool_id: '11111111-1111-1111-1111-111111111111',
+      proj_cd: 'KOC',
+      status: 'THRESHOLD_MET',
+      pooled_acreage: '2.0000',
+      apply_button_unlocked: true,
+      nominee_pan_hash: nomineePanHash,
+      signed_form_a_doc_id: null,
+    })
+
+    const result = await useCase.execute({
+      pool_id: '11111111-1111-1111-1111-111111111111',
+      actor_id: 'citizen-001',
+      is_citizen_submission: true,
+      citizen_pan: nomineePan,
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toBe('Form-A signed copy must be uploaded before submitting employment application')
+  })
+
   // Test Case 2: Candidate Identity Gate
   it('rejects submission if authenticated citizen PAN hash does not match pool.nominee_pan_hash', async () => {
     const nomineePan = 'ABCDE1234F'
@@ -76,6 +102,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
       pooled_acreage: '2.0000',
       apply_button_unlocked: true,
       nominee_pan_hash: nomineePanHash,
+      signed_form_a_doc_id: 'doc-form-a-123',
     })
 
     const result = await useCase.execute({
@@ -101,6 +128,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
       pooled_acreage: '2.0000',
       apply_button_unlocked: true,
       nominee_pan_hash: nomineePanHash,
+      signed_form_a_doc_id: 'doc-form-a-123',
     })
 
     vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue({
@@ -134,6 +162,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
       nominee_pan_hash: nomineePanHash,
       nominee_name: 'Subhas Bose',
       owner_id: 'owner-001',
+      signed_form_a_doc_id: 'doc-form-a-123',
     })
 
     vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)

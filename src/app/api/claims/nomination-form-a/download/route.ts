@@ -161,7 +161,7 @@ export async function GET(req: NextRequest) {
       // Employee / Staff authentication & authorization check
       const auth = await authorizeApi(['claim.view', 'employment.view', 'disbursement.view', 'dashboard.view', 'project.view', '*'])
       if (!auth.success) {
-        return auth.response
+        return auth.response ?? new NextResponse('Unauthorized to download Form-A document', { status: 401 })
       }
       isAllowed = true
       actorUser = auth.user as any

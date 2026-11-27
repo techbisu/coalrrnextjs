@@ -12,6 +12,9 @@ import { SupersedePossessionRecordUseCase } from '@/application/use-cases/posses
 import { RecordEncroachmentUseCase } from '@/application/use-cases/possession/RecordEncroachmentUseCase';
 import { IssueEvictionNoticeUseCase } from '@/application/use-cases/possession/IssueEvictionNoticeUseCase';
 import { ResolveEncroachmentUseCase } from '@/application/use-cases/possession/ResolveEncroachmentUseCase';
+import { ExecuteDirectPossessionUseCase } from '@/application/use-cases/possession/ExecuteDirectPossessionUseCase';
+import { CreateCbaPossessionProposalUseCase } from '@/application/use-cases/possession/CreateCbaPossessionProposalUseCase';
+import { VerifyCbaChecklistItemUseCase } from '@/application/use-cases/possession/VerifyCbaChecklistItemUseCase';
 import { transactionManager } from './transaction.di';
 
 const possessionRepository = new PrismaPossessionRepository();
@@ -30,5 +33,9 @@ export const supersedePossessionRecordUseCase = new SupersedePossessionRecordUse
 export const recordEncroachmentUseCase = new RecordEncroachmentUseCase(encroachmentRepository, possessionRepository);
 export const issueEvictionNoticeUseCase = new IssueEvictionNoticeUseCase(encroachmentRepository);
 export const resolveEncroachmentUseCase = new ResolveEncroachmentUseCase(encroachmentRepository);
+
+export const executeDirectPossessionUseCase = new ExecuteDirectPossessionUseCase(possessionRepository);
+export const createCbaPossessionProposalUseCase = new CreateCbaPossessionProposalUseCase(possessionRepository);
+export const verifyCbaChecklistItemUseCase = new VerifyCbaChecklistItemUseCase(possessionRepository);
 
 export { possessionRepository, encroachmentRepository };

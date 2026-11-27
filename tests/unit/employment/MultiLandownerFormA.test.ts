@@ -838,7 +838,7 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
       vi.mocked(db.$queryRawUnsafe).mockResolvedValue([])
     })
 
-    it('rejects unrelated citizen from downloading Form-A with 401', async () => {
+    it('rejects unrelated citizen from downloading Form-A with 403', async () => {
       vi.mocked(getCurrentCitizen).mockResolvedValue({
         id: 'unrelated-citizen-id',
         name: 'Stranger',
@@ -852,7 +852,7 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
 
       const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a/download?pool_id=pool-dl-1')
       const res = await downloadGET(req)
-      expect(res.status).toBe(401)
+      expect(res.status).toBe(403)
     })
 
     it('allows candidate to download Form-A', async () => {

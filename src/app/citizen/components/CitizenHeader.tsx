@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { LogOut, ShieldCheck, Phone, BookOpen, ExternalLink, LogIn } from 'lucide-react'
+import { LogOut, ShieldCheck, Phone, BookOpen, ExternalLink, LogIn, Bell } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -22,6 +22,23 @@ export interface CitizenHeaderProps {
 export function CitizenHeader({ citizen }: CitizenHeaderProps) {
   const t = useAppTranslation('citizen')
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [unreadCount, setUnreadCount] = useState<number>(0)
+
+  useEffect(() => {
+    if (!citizen?.id) return
+    let isMounted = true
+    fetch('/api/citizen/notifications?limit=1')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isMounted && data?.unread_count != null) {
+          setUnreadCount(Number(data.unread_count))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      isMounted = false
+    }
+  }, [citizen?.id])
 
   const fullName = citizen?.full_name || 'Citizen'
   const panLast4 = citizen?.pan_last4 || ''
@@ -109,8 +126,23 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
           </Link>
         </div>
 
-        {/* Right actions: User Manual (opens in new tab) + Citizen Login or Logout */}
+        {/* Right actions: Notifications + User Manual + Citizen Login/Logout */}
         <div className="flex items-center gap-2">
+          {citizen && (
+            <Link
+              href="/citizen/notifications"
+              className="relative inline-flex items-center justify-center rounded-lg border border-border/80 bg-background/80 p-1.5 text-foreground/80 hover:bg-muted hover:text-foreground transition-colors shadow-2xs"
+              title="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground font-mono animate-in zoom-in-50">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </Link>
+          )}
+
           <Link
             href="/citizen/manual"
             target="_blank"
@@ -138,7 +170,7 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
             </Button>
           ) : (
             <Link
-              href="/"
+              href="/?portal=public"
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors"
             >
               <LogIn className="h-3.5 w-3.5" />

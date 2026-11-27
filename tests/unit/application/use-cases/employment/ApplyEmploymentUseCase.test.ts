@@ -248,4 +248,79 @@ describe('ApplyEmploymentUseCase', () => {
     expect(mockRepo.upsertApplication).toHaveBeenCalled()
     expect(mockRepo.updatePoolStatus).toHaveBeenCalledWith('pool-1', 'APPLICATION_SUBMITTED', 'citizen-id')
   })
+
+  it('fails if another active pool for the same nominee PAN is missing signed Form-A', async () => {
+    const nomineePan = 'ABCDE1234F'
+    const nomineePanHash = IdentityCryptoService.hashPAN(nomineePan)!
+
+    vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: nomineePanHash,
+      nominee_name: 'John Doe',
+      status: 'THRESHOLD_MET',
+      pooled_acreage: '2.5000',
+      apply_button_unlocked: true,
+      signed_form_a_doc_id: 'doc-form-a-1',
+    })
+
+    mockRepo.findPoolsByPanHash = vi.fn().mockResolvedValue([
+      { pool_id: 'pool-1', status: 'THRESHOLD_MET', signed_form_a_doc_id: 'doc-form-a-1' },
+      { pool_id: 'pool-2', status: 'THRESHOLD_MET', signed_form_a_doc_id: null },
+    ])
+
+    const result = await useCase.execute({
+      pool_id: 'pool-1',
+      actor_id: 'citizen-id',
+      citizen_pan: nomineePan,
+      is_citizen_submission: true,
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('All nomination pools for this nominee must have signed Form-A uploaded')
+  })
+
+  it('succeeds when all active pools for the same nominee PAN have signed Form-A uploaded', async () => {
+    const nomineePan = 'ABCDE1234F'
+    const nomineePanHash = IdentityCryptoService.hashPAN(nomineePan)!
+
+    vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: nomineePanHash,
+      nominee_name: 'John Doe',
+      status: 'THRESHOLD_MET',
+      pooled_acreage: '2.5000',
+      apply_button_unlocked: true,
+      signed_form_a_doc_id: 'doc-form-a-1',
+    })
+
+    mockRepo.findPoolsByPanHash = vi.fn().mockResolvedValue([
+      { pool_id: 'pool-1', status: 'THRESHOLD_MET', signed_form_a_doc_id: 'doc-form-a-1' },
+      { pool_id: 'pool-2', status: 'THRESHOLD_MET', signed_form_a_doc_id: 'doc-form-a-2' },
+    ])
+
+    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
+    vi.mocked(mockRepo.findApplicationsByPanHash!).mockResolvedValue([])
+    vi.mocked(mockRepo.upsertApplication!).mockResolvedValue({
+      application_id: 'app-uuid',
+      application_code: 'EMP/PRJ001/0002',
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: nomineePanHash,
+      nominee_name: 'John Doe',
+      state: 'FORM_V_SUBMITTED',
+      entry_by: 'citizen-id',
+    })
+    vi.mocked(mockRepo.updatePoolStatus!).mockResolvedValue()
+
+    const result = await useCase.execute({
+      pool_id: 'pool-1',
+      actor_id: 'citizen-id',
+      citizen_pan: nomineePan,
+      is_citizen_submission: true,
+    })
+
+    expect(result.isSuccess).toBe(true)
+  })
 })

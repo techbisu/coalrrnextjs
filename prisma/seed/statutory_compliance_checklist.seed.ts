@@ -1142,108 +1142,190 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       inherit_from: null,
     },
 
-    // Module 5: Physical Land Possession (POSSESSION)
+    // Module 5: Physical Land Possession (POSSESSION) - Canonical 8 CBA Possession Verification Checklist
     {
-      chk_code: 'POSSESSION_MOUZA_UTILIZATION_PLAN',
+      chk_code: 'POSSESSION_CBA_CHK_01',
       module_code: MODULE_CODES.POSSESSION,
-      requirement_type: 'DOCUMENT_UPLOAD',
-      title: 'Revenue Mouza Plan & Year-wise Land Utilization Plan',
-      description: 'A Revenue plan (mouza plan) showing the concerned land area that is to be possessed along with project boundary and year-wise land utilization plan.',
-      local_vernacular: 'एक राजस्व योजना (मौजा योजना) जो परियोजना सीमा और वर्ष-वार भूमि उपयोग योजना के साथ संबंधित भूमि क्षेत्र को दर्शाती है जिस पर कब्जा किया जाना है',
+      requirement_type: 'BOOLEAN_DECLARATION',
+      title: 'Ownership & Notification Schedule Verified',
+      description: 'Verification of land ownership, revenue records, and notification schedule against project boundary.',
+      local_vernacular: 'स्वामित्व एवं अधिसूचना अनुसूची का सत्यापन पूर्ण',
       is_mandatory: true,
       min_responses_required: 1,
-      display_order: 32,
+      display_order: 1,
+      show_if: { op: 'eq', field: 'acq_mode_id', value: 1 },
+      input_schema: {
+        control_type: 'BOOLEAN_DECLARATION',
+        stage_code: 'OPERATIONAL',
+        attestation_role: 'Area Land Officer',
+        form_fields: [
+          { name: 'ownership_schedule_verified', type: 'boolean', label: 'Land ownership, revenue records, and notification schedule verified against project boundary', required: true }
+        ]
+      },
+      inherit_from: null,
+    },
+    {
+      chk_code: 'POSSESSION_CBA_CHK_02',
+      module_code: MODULE_CODES.POSSESSION,
+      requirement_type: 'BOOLEAN_DECLARATION',
+      title: 'Section 11 Gazette Publication Verified',
+      description: 'Verification of Central Government Section 11 statutory gazette declaration published and on record.',
+      local_vernacular: 'धारा 11 राजपत्र प्रकाशन का सत्यापन',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 2,
+      show_if: { op: 'eq', field: 'acq_mode_id', value: 1 },
+      input_schema: {
+        control_type: 'BOOLEAN_DECLARATION',
+        stage_code: 'OPERATIONAL',
+        machine_verified: true,
+        fact_key: 's11_notified',
+        attestation_role: 'System (machine-verified)',
+        form_fields: [
+          { name: 's11_gazette_verified', type: 'boolean', label: 'Section 11 gazette notification published and on record', required: true }
+        ]
+      },
+      inherit_from: null,
+    },
+    {
+      chk_code: 'POSSESSION_CBA_CHK_03',
+      module_code: MODULE_CODES.POSSESSION,
+      requirement_type: 'BOOLEAN_DECLARATION',
+      title: 'Plot-wise Boundary & Area Reconciliation Verified',
+      description: 'Verification that plot boundaries, demarcated pillars, and verified area reconcile with revenue records.',
+      local_vernacular: 'भूखंड-वार सीमा एवं क्षेत्रफल समाधान का सत्यापन',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 3,
+      show_if: { op: 'eq', field: 'acq_mode_id', value: 1 },
+      input_schema: {
+        control_type: 'BOOLEAN_DECLARATION',
+        stage_code: 'OPERATIONAL',
+        attestation_role: 'Surveyor',
+        form_fields: [
+          { name: 'boundary_reconciled', type: 'boolean', label: 'Plot boundaries and demarcated pillars reconciled', required: true },
+          { name: 'plot_count', type: 'number', label: 'Total Reconciled Plots', required: true },
+          { name: 'verified_acres', type: 'number', label: 'Total Verified Area (Acres)', required: true }
+        ]
+      },
+      inherit_from: null,
+    },
+    {
+      chk_code: 'POSSESSION_CBA_CHK_04',
+      module_code: MODULE_CODES.POSSESSION,
+      requirement_type: 'DOCUMENT_UPLOAD',
+      title: 'Form-II Land Use Certificate Generated & Signed',
+      description: 'Form-II Land Use Certificate generated, approved, and signed by authorized officer.',
+      local_vernacular: 'प्रपत्र-II (भूमि उपयोग प्रमाण पत्र) तैयार एवं हस्ताक्षरित',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 4,
       show_if: { op: 'eq', field: 'acq_mode_id', value: 1 },
       input_schema: {
         control_type: 'DOCUMENT_UPLOAD',
+        stage_code: 'OPERATIONAL',
         requires_page_no: true,
         allowed_file_types: ['pdf'],
-        max_size_mb: 35,
+        max_size_mb: 25,
+        machine_verified_optional_fact: 'is_form_ii_verified',
+        attestation_role: 'Area Land Officer',
         form_fields: [
-          { name: 'possession_plan_ref', type: 'text', required: true },
-          { name: 'possession_target_financial_year', type: 'text', required: true }
+          { name: 'form_ii_certificate_ref', type: 'text', label: 'Form-II Certificate Reference', required: true },
+          { name: 'form_ii_signed_date', type: 'date', label: 'Form-II Signature Date', required: true }
         ]
       },
       inherit_from: null,
     },
     {
-      chk_code: 'POSSESSION_TENANCY_RATE_PROOF',
+      chk_code: 'POSSESSION_CBA_CHK_05',
       module_code: MODULE_CODES.POSSESSION,
-      requirement_type: 'DOCUMENT_UPLOAD',
-      title: 'Tenancy Land Compensation Rate Proof (Possession Parcel)',
-      description: 'Documents to substantiate rates of compensation of Tenancy land like copy of agreement with landowners, previous settlement minutes, or Government certified circle rates.',
-      local_vernacular: 'किरायेदारी भूमि के मुआवजे की दरों को प्रमाणित करने वाले दस्तावेज जैसे भूस्वामियों के साथ समझौते की प्रति/मुआवजे का पिछला निपटान, भूस्वामियों के साथ बैठक का कार्यवृत्त, सरकार द्वारा प्रमाणित बाजार मूल्य आदि।',
+      requirement_type: 'BOOLEAN_DECLARATION',
+      title: 'No Standing Encroachment / Eviction Clearance Verified',
+      description: 'Certification that no active encroachments exist on target plots (encroachment count is 0).',
+      local_vernacular: 'कोई स्थायी अतिक्रमण नहीं / बेदखली निकासी का सत्यापन',
       is_mandatory: true,
       min_responses_required: 1,
-      display_order: 36,
-      show_if: {
-        and: [
-          { op: 'eq', field: 'acq_mode_id', value: 1 },
-          { op: 'eq', field: 'has_tenancy_land', value: true }
-        ]
-      },
+      display_order: 5,
+      show_if: { op: 'eq', field: 'acq_mode_id', value: 1 },
       input_schema: {
-        control_type: 'DOCUMENT_UPLOAD',
-        requires_page_no: true,
-        allowed_file_types: ['pdf'],
-        max_size_mb: 25,
+        control_type: 'BOOLEAN_DECLARATION',
+        stage_code: 'OPERATIONAL',
+        machine_verified: true,
+        fact_key: 'no_active_encroachments',
+        attestation_role: 'System (machine-verified)',
         form_fields: [
-          { name: 'circle_rate_order_no', type: 'text', required: true },
-          { name: 'notified_rate_per_decimal', type: 'number', required: true }
+          { name: 'encroachment_clearance_verified', type: 'boolean', label: 'Target plots are free from standing encroachment / PP Act notices vacated', required: true }
         ]
       },
       inherit_from: null,
     },
     {
-      chk_code: 'POSSESSION_GOVT_RATE_PROOF',
+      chk_code: 'POSSESSION_CBA_CHK_06',
       module_code: MODULE_CODES.POSSESSION,
-      requirement_type: 'DOCUMENT_UPLOAD',
-      title: 'Government / Patta Land Rate Proof (Possession Parcel)',
-      description: 'Documents to substantiate rates of compensation of Government land/ Patta Land like copy of Government certified market value or demand of District Authority.',
-      local_vernacular: 'सरकारी भूमि/पट्टा भूमि के मुआवजे की दरों को प्रमाणित करने वाले दस्तावेज जैसे सरकार द्वारा प्रमाणित बाजार मूल्य की प्रति/जिला प्राधिकरण की मांग आदि।',
+      requirement_type: 'BOOLEAN_DECLARATION',
+      title: 'Award Published & Form-III 21-Day Grievance Window Cleared',
+      description: 'Compensation award published and mandatory statutory 21-day grievance window elapsed with zero pending objections.',
+      local_vernacular: 'मुआवजा अधिनिर्णय प्रकाशित एवं प्रपत्र-III 21-दिवसीय शिकायत अवधि समाप्त',
       is_mandatory: true,
       min_responses_required: 1,
-      display_order: 37,
-      show_if: {
-        and: [
-          { op: 'eq', field: 'acq_mode_id', value: 1 },
-          { op: 'eq', field: 'has_government_or_patta_land', value: true }
-        ]
-      },
+      display_order: 6,
+      show_if: { op: 'eq', field: 'acq_mode_id', value: 1 },
       input_schema: {
-        control_type: 'DOCUMENT_UPLOAD',
-        requires_page_no: true,
-        allowed_file_types: ['pdf'],
-        max_size_mb: 25,
+        control_type: 'BOOLEAN_DECLARATION',
+        stage_code: 'OPERATIONAL',
+        machine_verified: true,
+        fact_key: 'is_form_iii_cleared',
+        attestation_role: 'System (machine-verified)',
         form_fields: [
-          { name: 'district_collector_demand_ref', type: 'text', required: true }
+          { name: 'award_and_window_cleared', type: 'boolean', label: 'Award published, 21-day objection period elapsed, zero pending grievances', required: true }
         ]
       },
       inherit_from: null,
     },
     {
-      chk_code: 'POSSESSION_FOREST_RATE_PROOF',
+      chk_code: 'POSSESSION_CBA_CHK_07',
       module_code: MODULE_CODES.POSSESSION,
       requirement_type: 'DOCUMENT_UPLOAD',
-      title: 'Forest Land Compensation Rate Proof (Possession Parcel)',
-      description: 'Documents to substantiate the rates of compensation of Forest land like copies of demands of State Forest department.',
-      local_vernacular: 'वन भूमि के मुआवजे की दरों को प्रमाणित करने वाले दस्तावेज जैसे राज्य वन विभाग की मांग की प्रतियां आदि।',
+      title: 'PAF Compensation / R&R Disbursement Readiness Verified',
+      description: 'Verification of compensation payment / R&R entitlement readiness for affected families.',
+      local_vernacular: 'परियोजना प्रभावित परिवार मुआवजा / पुनर्वास एवं पुनःस्थापन संवितरण तत्परता सत्यापित',
       is_mandatory: true,
       min_responses_required: 1,
-      display_order: 38,
-      show_if: {
-        and: [
-          { op: 'eq', field: 'acq_mode_id', value: 1 },
-          { op: 'eq', field: 'has_forest_land', value: true }
-        ]
-      },
+      display_order: 7,
+      show_if: { op: 'eq', field: 'acq_mode_id', value: 1 },
       input_schema: {
         control_type: 'DOCUMENT_UPLOAD',
+        stage_code: 'OPERATIONAL',
         requires_page_no: true,
         allowed_file_types: ['pdf'],
         max_size_mb: 25,
+        attestation_role: 'Area Land Officer',
         form_fields: [
-          { name: 'forest_division_demand_no', type: 'text', required: true }
+          { name: 'treasury_ref_no', type: 'text', label: 'Treasury Reference / Account No', required: false },
+          { name: 'payroll_batch_id', type: 'text', label: 'Payroll Batch Reference', required: false }
+        ]
+      },
+      inherit_from: null,
+    },
+    {
+      chk_code: 'POSSESSION_CBA_CHK_08',
+      module_code: MODULE_CODES.POSSESSION,
+      requirement_type: 'BOOLEAN_DECLARATION',
+      title: 'Site Handover Team, Survey Instruments & Notices Mobilized',
+      description: 'Handover field team briefed, registered mobile survey devices verified, and prior notices served.',
+      local_vernacular: 'साइट हैंडओवर टीम, सर्वेक्षण उपकरण एवं नोटिस जुटाए गए',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 8,
+      show_if: { op: 'eq', field: 'acq_mode_id', value: 1 },
+      input_schema: {
+        control_type: 'BOOLEAN_DECLARATION',
+        stage_code: 'OPERATIONAL',
+        attestation_role: 'Area Land Officer',
+        form_fields: [
+          { name: 'handover_team_mobilized', type: 'boolean', label: 'Field handover team, instruments, and boundary pillars mobilized', required: true },
+          { name: 'device_id', type: 'text', label: 'Registered Mobile Device ID', required: false },
+          { name: 'team_lead_name', type: 'text', label: 'Field Team Lead Name', required: false }
         ]
       },
       inherit_from: null,

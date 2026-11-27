@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import { randomUUID } from 'crypto'
 import { IEmploymentRepository, ApplicationDTO, AppointNomineeResult } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { employmentConfig } from '@/core/config/employment.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { nowEpoch } from '@/shared/utils/epoch'
 
 export class PrismaEmploymentRepository implements IEmploymentRepository {
@@ -252,6 +253,35 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
         project: true,
       },
     })
+  }
+
+  async findPoolsByPanHash(panHash: string): Promise<any[]> {
+    const pools = await db.employment_nominee_pool.findMany({
+      where: {
+        nominee_pan_hash: panHash,
+        status: { not: 'REVOKED' },
+      },
+      include: {
+        application: {
+          select: { application_id: true, state: true },
+        },
+      },
+    })
+    const poolIds = pools.map((p) => p.pool_id)
+    if (poolIds.length === 0) return []
+
+    const attachments = await db.file_attachment.findMany({
+      where: {
+        entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL', 'nominee_pool'] },
+        entity_id: { in: poolIds },
+      },
+      select: { entity_id: true, file_id: true },
+    })
+    const docMap = new Map(attachments.map((a) => [a.entity_id, a.file_id]))
+    return pools.map((p) => ({
+      ...p,
+      signed_form_a_doc_id: (p as any).signed_form_a_doc_id || docMap.get(p.pool_id) || null,
+    }))
   }
 
   async findApplicationsByPanHash(panHash: string): Promise<any[]> {

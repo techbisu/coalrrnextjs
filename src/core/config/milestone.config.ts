@@ -59,6 +59,7 @@ export function getSeedMilestoneDefinitions() {
     { id: 'SECTION_11_NOTIFICATION', label: 'Section 11 Declaration', requires: ['SECTION_9_NOTIFICATION'] },
     { id: 'FORM_XXII_ISSUE', label: 'Form-XXII Public Notice', requires: [] },
     { id: 'CMD_SANCTION', label: 'CMD Administrative Sanction Order', requires: [] },
+    { id: 'POSSESSION_TAKEN', label: 'Physical Possession Taken & Handover Complete', requires: [] },
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
   ];
 
@@ -81,6 +82,12 @@ export function getSeedMilestoneDefinitions() {
     { id: 'MEDICAL_FITNESS_CERTIFICATE', label: 'Colliery Medical Board Fitness Certificate (Form-XXII)', requires: [] },
     { id: 'POLICE_VERIFICATION_CLEARANCE', label: 'District Police Verification & Character Clearance', requires: [] },
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
+  ];
+
+  // Physical Possession (Module 05) milestones
+  const POSSESSION: Array<{ id: string; label: string; requires: string[] }> = [
+    { id: 'POSSESSION_VERIFIED', label: 'Physical Possession Verified & Form-IV Prepared', requires: [] },
+    { id: 'POSSESSION_INCOMPLETE', label: 'Physical Possession Incomplete / Demarcation Defect', requires: [] },
   ];
 
   // Rehabilitation & Resettlement (Module 07) milestones
@@ -169,6 +176,16 @@ export function getSeedMilestoneDefinitions() {
       entityType: CHECKABLE_ENTITY_TYPES.RNR_PAYROLL,
       category: m.category,
       required_roles: m.required_roles,
+      requires: [...m.requires],
+    });
+  }
+
+  for (const m of POSSESSION) {
+    definitions.push({
+      moduleCode: MODULE_CODES.POSSESSION,
+      milestoneCode: m.id,
+      name: m.label,
+      entityType: CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD,
       requires: [...m.requires],
     });
   }

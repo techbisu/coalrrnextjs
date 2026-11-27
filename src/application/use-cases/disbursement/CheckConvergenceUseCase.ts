@@ -8,55 +8,24 @@
  */
 
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
-import { Result, Ok, Fail } from '@/core/result/Result'
+import { Result } from '@/core/result/Result'
 import {
   IDisbursementRepository,
   ConvergenceCheckResult,
 } from '@/modules/disbursement/interfaces/IDisbursementRepository'
 import {
-  CheckConvergenceSchema,
   CheckConvergenceInput,
 } from '@/shared/schemas/disbursement.schema'
-import { disbursementConfig } from '@/core/config/disbursement.config'
+import { VerifyDisbursementConvergenceUseCase } from './VerifyDisbursementConvergenceUseCase'
 
 export class CheckConvergenceUseCase implements IUseCase<CheckConvergenceInput, ConvergenceCheckResult> {
-  constructor(private readonly disbursementRepository: IDisbursementRepository) {}
+  private readonly verifyUseCase: VerifyDisbursementConvergenceUseCase
+
+  constructor(private readonly disbursementRepository: IDisbursementRepository) {
+    this.verifyUseCase = new VerifyDisbursementConvergenceUseCase(disbursementRepository)
+  }
 
   async execute(request: CheckConvergenceInput): Promise<Result<ConvergenceCheckResult>> {
-    try {
-      // 1. Validate input strictly using Zod (.safeParse)
-      const parseResult = CheckConvergenceSchema.safeParse(request)
-      if (!parseResult.success) {
-        return Fail(parseResult.error.issues[0]?.message || 'validation.invalid_input')
-      }
-
-      const { order_id } = parseResult.data
-
-      // 2. Fetch the order
-      const order = await this.disbursementRepository.findOrderById(order_id)
-      if (!order) {
-        return Fail('validation.disbursement.order_not_found')
-      }
-
-      // 6-state machine: Convergence check is only permissible for orders in DRAFT status
-      if (order.status !== disbursementConfig.orderStatuses.DRAFT) {
-        return Fail('validation.disbursement.order_not_draft')
-      }
-
-      // 3. Execute convergence check
-      const checkResult = await this.disbursementRepository.checkConvergence(order_id)
-
-      // 4. Update status if converged
-      if (checkResult.can_proceed) {
-        await this.disbursementRepository.updateOrderStatus(
-          order_id,
-          disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED
-        )
-      }
-
-      return Ok(checkResult)
-    } catch (error) {
-      return Fail(error instanceof Error ? error.message : String(error))
-    }
+    return this.verifyUseCase.execute(request)
   }
 }

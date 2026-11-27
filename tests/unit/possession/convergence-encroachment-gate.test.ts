@@ -15,7 +15,7 @@ describe('Convergence Gate Encroachment Hardening (Pillar 3 & Statutory Invarian
   let convergenceService: ConvergenceService
 
   beforeEach(() => {
-    encroachmentRepo = new PrismaEncroachmentRepository()
+    encroachmentRepo = new PrismaEncroachmentRepository(new Map())
     encroachmentRepo.clear()
     convergenceService = new ConvergenceService(undefined, encroachmentRepo)
   })

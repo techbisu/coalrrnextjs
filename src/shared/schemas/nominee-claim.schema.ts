@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
+
 export const nomineeClaimSchema = z.object({
   claim_id: z.string().min(1, 'validation.required'),
   plot_id: z.string().optional(),
@@ -16,12 +18,18 @@ export const nomineeClaimSchema = z.object({
   gender: z.string().optional(),
   caste_category: z.string().optional(),
   reason_for_nomination: z.string().optional(),
+  nominee_pan_no: z
+    .string({ message: 'validation.required' })
+    .trim()
+    .transform((s) => s.replace(/\s+/g, '').toUpperCase())
+    .refine((s) => PAN_REGEX.test(s), {
+      message: 'validation.invalid_pan',
+    }),
   nominee_aadhaar_epic: z.string().min(6, 'validation.required'),
-  nominee_pan_no: z.string().optional(),
   educational_qualification: z.string().min(1, 'validation.required'),
   nomination_share_percentage: z.coerce.number().min(1).max(100).default(100),
   form_a_signed_doc_id: z.string().optional(),
-  form_d_declaration: z.boolean().refine((val) => val === true, 'validation.declaration_required'),
+  form_d_declaration: z.boolean().optional().default(true).refine((val) => val === true, 'validation.declaration_required'),
 })
 
 export type NomineeClaimDTO = z.infer<typeof nomineeClaimSchema>

@@ -9,6 +9,9 @@ import {
   recordCollectorPaperSignUseCase,
   verifyGeotagUseCase,
   supersedePossessionRecordUseCase,
+  executeDirectPossessionUseCase,
+  createCbaPossessionProposalUseCase,
+  verifyCbaChecklistItemUseCase,
 } from '@/infrastructure/di/Container';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 
@@ -30,9 +33,24 @@ export async function GET(req: NextRequest) {
 
     const action = searchParams.get('action');
 
+    if (action === 'cba_parents') {
+      const parents = await possessionRepository.findCbaParentProposals();
+      return NextResponse.json({ data: parents });
+    }
+
     if (action === 'plots') {
       const plots = await possessionRepository.findPlotsByProposalId(proposalId);
       return NextResponse.json({ data: plots });
+    }
+
+    if (action === 'plots_detailed') {
+      const plots = await possessionRepository.findPlotsWithAcquisitionDetails(proposalId);
+      return NextResponse.json({ data: plots });
+    }
+
+    if (action === 'cba_checklist') {
+      const checklist = await possessionRepository.getCbaChecklist(proposalId);
+      return NextResponse.json({ data: checklist });
     }
 
     if (action === 'structures') {
@@ -144,6 +162,42 @@ export async function POST(req: NextRequest) {
         return auth.response;
       }
       const result = await supersedePossessionRecordUseCase.execute(payload);
+      if (!result.isSuccess) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      return NextResponse.json({ data: result.value }, { status: 200 });
+    }
+
+    if (action === 'direct_possession') {
+      const auth = await authorizeApi(['possession.dispatch', 'possession.sign_manager']);
+      if (!auth.success) {
+        return auth.response;
+      }
+      const result = await executeDirectPossessionUseCase.execute(payload);
+      if (!result.isSuccess) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      return NextResponse.json({ data: result.value }, { status: 201 });
+    }
+
+    if (action === 'create_cba_possession_proposal') {
+      const auth = await authorizeApi(['possession.dispatch', 'proposal.create']);
+      if (!auth.success) {
+        return auth.response;
+      }
+      const result = await createCbaPossessionProposalUseCase.execute(payload);
+      if (!result.isSuccess) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      return NextResponse.json({ data: result.value }, { status: 201 });
+    }
+
+    if (action === 'verify_cba_checklist_item') {
+      const auth = await authorizeApi('possession.dispatch');
+      if (!auth.success) {
+        return auth.response;
+      }
+      const result = await verifyCbaChecklistItemUseCase.execute(payload);
       if (!result.isSuccess) {
         return NextResponse.json({ error: result.error }, { status: 400 });
       }

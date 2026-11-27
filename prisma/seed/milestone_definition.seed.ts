@@ -21,6 +21,7 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
     { module_code: MODULE_CODES.COMPENSATION_PAYROLL, name: 'Compensation Payroll', description: 'Compensation calculation, award publication, and payroll generation' },
     { module_code: MODULE_CODES.EMPLOYMENT_APP, name: 'Employment Application', description: 'Land-loser employment proposals, nominee pooling, screening committee clearance' },
     { module_code: MODULE_CODES.RNR_PAYROLL, name: 'R&R Asset & Payroll', description: 'Rehabilitation & Resettlement asset valuation and payroll entitlement' },
+    { module_code: MODULE_CODES.POSSESSION, name: 'Physical Land Possession', description: 'Physical possession scheduling, demarcation, and handover verification' },
   ]
 
   // Referential integrity: milestone_definition has FK to app_modules

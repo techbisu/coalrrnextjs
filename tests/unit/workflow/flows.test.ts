@@ -54,7 +54,7 @@ const ALL_FLOWS: FlowDefinition[] = [
 describe('10-Module Flow Definitions Topology & State Invariants', () => {
   it('defines all discrete state machines with exact expected state counts', () => {
     expect(Object.keys(projectMasterFlow.states)).toHaveLength(5)
-    expect(Object.keys(possessionFlow.states)).toHaveLength(9)
+    expect(Object.keys(possessionFlow.states)).toHaveLength(7)
     expect(Object.keys(disbursementFlow.states)).toHaveLength(7)
     expect(Object.keys(payrollFlow.states)).toHaveLength(8)
     expect(Object.keys(payrollDpFlow.states)).toHaveLength(5)
@@ -72,7 +72,7 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
       (sum, flow) => sum + Object.keys(flow.states).length,
       0
     )
-    expect(totalStates).toBe(136)
+    expect(totalStates).toBe(134)
   })
 
   it('verifies that each machine has valid initial and terminal states', () => {
@@ -241,9 +241,9 @@ describe('Central Flow Registry (FLOWS) & resolveFlow() Resolver', () => {
   })
 
   it('retrieves state node correctly with getStateNode()', () => {
-    const node = getStateNode(possessionFlow, 'SignedLocked')
+    const node = getStateNode(possessionFlow, 'SIGNED_LOCKED')
     expect(node).toBeDefined()
-    expect(node?.code).toBe('SignedLocked')
+    expect(node?.code).toBe('SIGNED_LOCKED')
     expect(node?.isTerminal).toBe(true)
 
     const invalid = getStateNode(possessionFlow, 'NonExistentState')

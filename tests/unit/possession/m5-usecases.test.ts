@@ -31,6 +31,7 @@ describe('Module 5 (Possession) — Clean Architecture Use Cases', () => {
       findProjectBoundaryByProposalId: vi.fn(),
       validateGeofence: vi.fn(),
       findMobileDevice: vi.fn(),
+      findRegisteredMobileDevices: vi.fn(),
       appendSyncOutbox: vi.fn(),
       updateSyncOutbox: vi.fn(),
       checkFreezeDiff: vi.fn().mockResolvedValue({ total: 1, matched: 1, flagged: 0, details: [] }),
@@ -44,6 +45,12 @@ describe('Module 5 (Possession) — Clean Architecture Use Cases', () => {
       findPlotsForProposal: vi.fn(),
       findPlotsByProposalId: vi.fn(),
       findPafStructuresForProposal: vi.fn(),
+      findPlotsWithAcquisitionDetails: vi.fn(),
+      findCbaParentProposals: vi.fn(),
+      executeDirectPossession: vi.fn(),
+      createCbaPossessionProposal: vi.fn(),
+      getCbaChecklist: vi.fn(),
+      updateCbaChecklistItem: vi.fn(),
       supersedeRecord: vi.fn(),
     };
   });

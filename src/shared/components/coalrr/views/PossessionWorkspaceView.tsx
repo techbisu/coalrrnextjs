@@ -30,13 +30,18 @@ import {
   Building,
   Loader2,
   FileText,
+  Stamp,
+  ListChecks,
 } from 'lucide-react'
 
 import { PossessionOverviewTab } from '@/modules/possession/components/tabs/PossessionOverviewTab'
+import { CbaChecklistTab } from '@/modules/possession/components/tabs/CbaChecklistTab'
 import { DispatchWizardModal } from '@/modules/possession/components/DispatchWizardModal'
 import { FieldInspectionModal } from '@/modules/possession/components/FieldInspectionModal'
 import { RecordCollectorSignModal } from '@/modules/possession/components/RecordCollectorSignModal'
 import { SignLockPossessionModal } from '@/modules/possession/components/SignLockPossessionModal'
+import { DirectPossessionModal } from '@/modules/possession/components/DirectPossessionModal'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import {
   UnlockGateStatus,
   PossessionStatusSummary,
@@ -73,6 +78,7 @@ export function PossessionWorkspaceView({
   const [fieldInspectionModalOpen, setFieldInspectionModalOpen] = useState(false)
   const [collectorSignModalOpen, setCollectorSignModalOpen] = useState(false)
   const [signLockModalOpen, setSignLockModalOpen] = useState(false)
+  const [directPossessionModalOpen, setDirectPossessionModalOpen] = useState(false)
   const qc = useQueryClient()
 
   // Canonical RBAC Hooks
@@ -165,8 +171,22 @@ export function PossessionWorkspaceView({
           )}
         </div>
 
-        <div className="text-xs text-muted-foreground font-mono">
-          {statusSummary?.plots_possessed ?? 0} / {statusSummary?.total_plots ?? 0} plots possessed
+        <div className="flex items-center gap-3">
+          <div className="text-xs text-muted-foreground font-mono">
+            {statusSummary?.plots_possessed ?? 0} / {statusSummary?.total_plots ?? 0} plots possessed
+          </div>
+          {(gateStatus?.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE || gateStatus?.acq_mode_id === ACQ_MODE_ID.RFCTLARR) && !isTerminal && (
+            <Can permission="possession.dispatch">
+              <Button
+                size="sm"
+                onClick={() => setDirectPossessionModalOpen(true)}
+                className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              >
+                <Stamp className="h-3.5 w-3.5" />
+                Direct Physical Possession
+              </Button>
+            </Can>
+          )}
         </div>
       </div>
 
@@ -204,10 +224,15 @@ export function PossessionWorkspaceView({
         {/* LEFT 8 COLUMNS: TABBED WORKSPACE */}
         <div className="lg:col-span-8 space-y-4">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-4 sm:h-10 p-1">
+            <TabsList className={`flex w-full overflow-x-auto sm:grid ${gateStatus?.acq_mode_id === ACQ_MODE_ID.CBA ? 'sm:grid-cols-5' : 'sm:grid-cols-4'} sm:h-10 p-1`}>
               <TabsTrigger value="overview" className="text-xs font-semibold">
                 Overview &amp; Gates
               </TabsTrigger>
+              {gateStatus?.acq_mode_id === ACQ_MODE_ID.CBA && (
+                <TabsTrigger value="cba_checklist" className="text-xs font-semibold">
+                  CBA Checklist
+                </TabsTrigger>
+              )}
               <TabsTrigger value="evidence" className="text-xs font-semibold">
                 GPS &amp; Evidence
               </TabsTrigger>
@@ -226,6 +251,15 @@ export function PossessionWorkspaceView({
                 statusSummary={statusSummary}
               />
             </TabsContent>
+
+            {gateStatus?.acq_mode_id === ACQ_MODE_ID.CBA && (
+              <TabsContent value="cba_checklist" className="mt-4 animate-in fade-in-50 duration-200">
+                <CbaChecklistTab
+                  proposalId={proposalId}
+                  proposalCode={effectiveProposalCode}
+                />
+              </TabsContent>
+            )}
 
             <TabsContent value="evidence" className="mt-4 animate-in fade-in-50 duration-200">
               <PossessionEvidenceTab possession={latestRecord} />
@@ -317,6 +351,20 @@ export function PossessionWorkspaceView({
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
+                {(gateStatus?.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE || gateStatus?.acq_mode_id === ACQ_MODE_ID.RFCTLARR) && (
+                  <Can permission="possession.dispatch">
+                    <Button
+                      size="sm"
+                      variant="default"
+                      onClick={() => setDirectPossessionModalOpen(true)}
+                      className="w-full text-xs justify-start gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                    >
+                      <Stamp className="h-3.5 w-3.5" />
+                      Direct Physical Possession (Step-by-Step)
+                    </Button>
+                  </Can>
+                )}
+
                 <Can permission="possession.dispatch">
                   <Button
                     size="sm"
@@ -461,6 +509,24 @@ export function PossessionWorkspaceView({
           acqModeId={gateStatus?.acq_mode_id ?? 1}
           onLocked={() => {
             qc.invalidateQueries({ queryKey: ['possession_records', proposalId] })
+            qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })
+            qc.invalidateQueries({ queryKey: ['possession_unlock_gate', proposalId] })
+          }}
+        />
+      )}
+
+      {/* Direct Physical Possession Modal (DP & RFCTLARR) */}
+      {directPossessionModalOpen && (
+        <DirectPossessionModal
+          open={directPossessionModalOpen}
+          onOpenChange={setDirectPossessionModalOpen}
+          proposalId={proposalId}
+          proposalCode={effectiveProposalCode}
+          acqModeId={gateStatus?.acq_mode_id ?? ACQ_MODE_ID.DIRECT_PURCHASE}
+          onSuccess={() => {
+            qc.invalidateQueries({ queryKey: ['possession_records', proposalId] })
+            qc.invalidateQueries({ queryKey: ['possession_plots', proposalId] })
+            qc.invalidateQueries({ queryKey: ['possession_plots_detailed', proposalId] })
             qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })
             qc.invalidateQueries({ queryKey: ['possession_unlock_gate', proposalId] })
           }}

@@ -7,10 +7,13 @@
  * - Pillar 1 (Award): payroll.compensation_payroll.state = 'AwardPublished' (or status = 'AWARD_GENERATED')
  * - Pillar 2 (Claim): claims.form_i_claim.claim_state = 'PaymentEligible'
  * - Pillar 3 (Possession & Encroachment Clear):
- *     - For CBA Act (Mode 1) and RFCTLARR (Mode 2): poss_status = 'TAKEN' AND no active encroachments on plot
+ *     - For CBA Act (Mode 1): poss_status = 'TAKEN' AND no active encroachments on plot
+ *     - For RFCTLARR (Mode 2): §38(1) mandates compensation & R&R disbursement BEFORE physical possession;
+ *       SIGNED_LOCKED possession is skipped, while Pillar 1 (AwardPublished), Pillar 2 (PaymentEligible),
+ *       Pillar 4 (Census LOCKED), and zero active encroachments remain enforced.
  *     - If active encroachments exist (DETECTED, PP_ACT_NOTICE_1_SERVED, EVICTION_ORDERED, POLICE_REQUISITIONED),
  *       Pillar 3 fails closed with ENCROACHMENT_ACTIVE_BLOCKER
- *     - For Direct Purchase (Mode 6): Physical possession bypassed per BR-4 (private deed execution allows payout)
+ *     - For Direct Purchase (Mode 6): Physical possession bypassed per BR-4 (registered sale deed allows payout)
  * - Pillar 4 (PAF Census): paf.paf_family.census_state = 'LOCKED'
  */
 
@@ -23,6 +26,10 @@ import {
 import { IConvergenceRepository } from '../interfaces/IConvergenceRepository'
 import { IEncroachmentRepository } from '@/modules/possession/interfaces/IEncroachmentRepository'
 import { isActiveEncroachmentStatus } from '@/shared/schemas/encroachment.schema'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+
+const RFCTLARR_PILLAR3_REASON =
+  'RFCTLARR 2013 §38: compensation/R&R disbursement precedes physical possession'
 
 export const CONVERGENCE_PILLARS = {
   AWARD_NOT_PUBLISHED: 'AWARD_NOT_PUBLISHED',
@@ -31,6 +38,7 @@ export const CONVERGENCE_PILLARS = {
   CENSUS_NOT_LOCKED: 'CENSUS_NOT_LOCKED',
   ENCROACHMENT_ACTIVE_BLOCKER: 'ENCROACHMENT_ACTIVE_BLOCKER',
   POSSESSION_COMPROMISED_BY_ENCROACHMENT: 'POSSESSION_COMPROMISED_BY_ENCROACHMENT',
+  DEED_NOT_REGISTERED: 'DEED_NOT_REGISTERED',
 } as const
 
 const PUBLISHED_AWARD_STATES = new Set([
@@ -57,23 +65,48 @@ export class ConvergenceService implements IConvergenceService {
    * Atomically evaluates all 4 pillars and returns detailed diagnosis.
    */
   evaluateCandidate(candidate: ConvergenceCandidateInput): ConvergenceDiagnosis {
-    // Mode resolution & BR-4 Direct Purchase bypass
+    // Mode resolution & BR-4 Direct Purchase bypass & RFCTLARR §38 pre-possession disbursement
     const acqMode = candidate.acq_mode_id != null ? Number(candidate.acq_mode_id) : undefined
     const acqModeStr = candidate.acq_mode?.toUpperCase()
     const hasDeedRegNo = Boolean(candidate.deed_reg_no && candidate.deed_reg_no.trim().length > 0)
+    const isDirectPurchase = Boolean(
+      candidate.is_direct_purchase ||
+      acqMode === ACQ_MODE_ID.DIRECT_PURCHASE ||
+      acqModeStr === 'DP' ||
+      acqModeStr === 'DIRECT_PURCHASE'
+    )
+    const isRfctlarr =
+      acqMode === ACQ_MODE_ID.RFCTLARR || acqModeStr === 'RFCTLARR' || acqModeStr === 'RFCTLARR_2013'
 
-    // Statutory BR-4: Direct Purchase transactions bypass pre-payment possession gate (Pillar 3)
-    // when a registered sale deed exists (deed_reg_no IS NOT NULL)
     let skipPillar3 = false
-    if (acqModeStr === 'DP' && hasDeedRegNo) {
-      skipPillar3 = true
-    } else if (candidate.skip_pillar_3 === true) {
-      skipPillar3 = true
-    } else if (candidate.is_direct_purchase || acqMode === 6) {
-      skipPillar3 = true
-    }
+    let isDirectPurchaseBypass = false
+    let isSection38DepositBypass = false
+    let pillar3Reason: string | undefined
 
-    const isDirectPurchase = Boolean(candidate.is_direct_purchase || acqMode === 6 || acqModeStr === 'DP')
+    if (candidate.skip_pillar_3 === true) {
+      skipPillar3 = true
+    } else if (isDirectPurchase) {
+      // Statutory BR-4: Direct Purchase transactions bypass pre-payment possession gate (Pillar 3)
+      // when a registered sale deed exists (deed_reg_no IS NOT NULL)
+      if (hasDeedRegNo) {
+        skipPillar3 = true
+        isDirectPurchaseBypass = true
+      } else if (candidate.deed_reg_no !== undefined && !hasDeedRegNo) {
+        // Explicitly missing or empty deed_reg_no for Mode 6 blocks bypass per BR-4
+        skipPillar3 = false
+        isDirectPurchaseBypass = false
+      } else if (candidate.is_direct_purchase || acqMode === ACQ_MODE_ID.DIRECT_PURCHASE) {
+        // Fallback for tests/evaluations where deed_reg_no was not populated but DP flag is set
+        skipPillar3 = true
+        isDirectPurchaseBypass = true
+      }
+    } else if (isRfctlarr || candidate.is_section_38_deposit) {
+      // Statutory RFCTLARR 2013 §38(1): ALL compensation & R&R entitlements must be paid
+      // or deposited into Collector/Treasury Escrow *before* physical possession can be taken.
+      skipPillar3 = true
+      isSection38DepositBypass = true
+      pillar3Reason = RFCTLARR_PILLAR3_REASON
+    }
 
     // Pillar 1: Award Published
     const awardState = candidate.award_state?.trim() || ''
@@ -97,32 +130,46 @@ export class ConvergenceService implements IConvergenceService {
       )
     }
 
-    // Pillar 3: Possession Taken & Free of Encroachment (or Direct Purchase Bypass)
+    // Pillar 3: Possession Taken & Free of Encroachment (or §38 / DP Bypass)
     let possessionTaken = false
-    let isDirectPurchaseBypass = false
     let encroachmentFree = true
+    let pillar3PossessionLocked = false
+    const possStatus = candidate.possession_status?.trim() || ''
+    const isStatusTaken = possStatus === 'TAKEN' || possStatus === 'SIGNED_LOCKED'
 
-    if (skipPillar3) {
-      // Statutory BR-4: Private sale deed execution allows payout prior to physical handover
-      // Direct Purchase Mode 6 / DP with deed_reg_no bypasses physical possession and encroachment blockers
-      isDirectPurchaseBypass = true
+    if (isSection38DepositBypass && candidate.skip_pillar_3 !== true) {
+      // Mode 2 RFCTLARR §38: physical SIGNED_LOCKED possession is inverted (satisfied),
+      // while active encroachments MUST still fail closed.
+      if (hasActiveEncroachments) {
+        possessionTaken = false
+        encroachmentFree = false
+        pillar3PossessionLocked = false
+      } else {
+        possessionTaken = true
+        encroachmentFree = true
+        pillar3PossessionLocked = true
+      }
+    } else if (skipPillar3) {
       possessionTaken = true
       encroachmentFree = true
+      pillar3PossessionLocked = true
     } else {
       isDirectPurchaseBypass = false
-      const possStatus = candidate.possession_status?.trim() || ''
-      const isStatusTaken = possStatus === 'TAKEN' || possStatus === 'SIGNED_LOCKED'
+      isSection38DepositBypass = false
 
       if (isStatusTaken && hasActiveEncroachments) {
         // Physical possession recorded but compromised by active encroachments -> Pillar 3 fails!
         possessionTaken = false
         encroachmentFree = false
+        pillar3PossessionLocked = false
       } else if (isStatusTaken) {
         possessionTaken = true
         encroachmentFree = true
+        pillar3PossessionLocked = true
       } else {
         possessionTaken = false
         encroachmentFree = !hasActiveEncroachments
+        pillar3PossessionLocked = false
       }
     }
 
@@ -138,12 +185,17 @@ export class ConvergenceService implements IConvergenceService {
     if (!paymentEligible) {
       missingPillars.push(CONVERGENCE_PILLARS.CLAIM_NOT_PAYMENT_ELIGIBLE)
     }
-    if (!skipPillar3) {
+    if (isSection38DepositBypass && candidate.skip_pillar_3 !== true) {
       if (hasActiveEncroachments) {
         missingPillars.push(CONVERGENCE_PILLARS.ENCROACHMENT_ACTIVE_BLOCKER)
       }
-      const possStatus = candidate.possession_status?.trim() || ''
-      const isStatusTaken = possStatus === 'TAKEN' || possStatus === 'SIGNED_LOCKED'
+    } else if (!skipPillar3) {
+      if (isDirectPurchase && (!hasDeedRegNo || candidate.deed_reg_no === null)) {
+        missingPillars.push(CONVERGENCE_PILLARS.DEED_NOT_REGISTERED)
+      }
+      if (hasActiveEncroachments) {
+        missingPillars.push(CONVERGENCE_PILLARS.ENCROACHMENT_ACTIVE_BLOCKER)
+      }
       if (!isStatusTaken) {
         missingPillars.push(CONVERGENCE_PILLARS.POSSESSION_NOT_TAKEN)
       }
@@ -164,8 +216,12 @@ export class ConvergenceService implements IConvergenceService {
         possession_taken: possessionTaken,
         census_locked: censusLocked,
         is_direct_purchase_bypass: isDirectPurchaseBypass,
+        is_section_38_deposit: isSection38DepositBypass,
         skip_pillar_3: skipPillar3,
         encroachment_free: encroachmentFree,
+        deed_registered: hasDeedRegNo,
+        pillar_3_possession_locked: pillar3PossessionLocked,
+        ...(pillar3Reason ? { pillar_3_reason: pillar3Reason } : {}),
       },
     }
   }

@@ -6,7 +6,7 @@ import { ResolverRegistry } from '../ResolverRegistry'
 import { JobDispatcherService } from '@/core/jobs/services/JobDispatcherService'
 import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { SIGNATURE_SEQUENCE_POLICY } from '@/core/config/workflow-mapping.config'
+import { SIGNATURE_SEQUENCE_POLICY, resolveModeFromWorkflowCode } from '@/core/config/workflow-mapping.config'
 import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
 import { getTenantTransactionContext } from '@/core/context/RequestContext'
 import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
@@ -61,38 +61,57 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
         return Fail('Document instance not found')
       }
 
-      // 1. Resolve current workflow state for the entity
-      const currentState = await this.resolveCurrentWorkflowState(
+      // 1. Resolve current workflow state and mode for the entity
+      const { currentState, workflowCode } = await this.resolveCurrentWorkflowState(
         moduleCode || MODULE_CODES.LAND_SCHEDULE,
         entityType || CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         instance.application_id || ''
       )
+      const modeOverride = resolveModeFromWorkflowCode(workflowCode) ?? undefined
 
       // 2. Resolve signature rules from authoritative document_template_signature table
       const sigReq = await this.sigRequirementResolver.resolve(
         instance.template_code,
         instance.signature_data_json,
-        currentState
+        currentState,
+        undefined,
+        modeOverride
       )
 
       if (!sigReq.hasSignatureRules) {
         return Fail('No signature rules configured for this document template')
       }
 
-      const sortedRules = [...sigReq.allRules].sort((a, b) => (a.display_order || 0) - (b.display_order || 0))
+      const currentStateLower = currentState.trim().toLowerCase()
+      const isCurrentCrossColliery =
+        currentStateLower.includes('cross_colliery') || currentStateLower.includes('crosscolliery')
+      const stageRulesSource =
+        sigReq.currentStageRequiredRules.length > 0
+          ? sigReq.currentStageRequiredRules
+          : sigReq.allRules.filter((r) => {
+              const ws = (r.workflow_state || '').trim().toLowerCase()
+              if (!ws) return true
+              if (ws.includes('cross_colliery') || ws.includes('crosscolliery')) {
+                return isCurrentCrossColliery
+              }
+              return true
+            })
+      const sortedRules = [...stageRulesSource].sort((a, b) => (a.display_order || 0) - (b.display_order || 0))
       const existingSigs = Array.isArray(instance.signature_data_json) ? (instance.signature_data_json as any[]) : []
 
       const targetRuleNorm = targetPerm.includes('.')
         ? targetPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
         : targetPerm.replace(/[-_]/g, '').toLowerCase()
 
+      const matchesTargetRule = (r: { sig_permission: string }) => {
+        const rNorm = r.sig_permission.includes('.')
+          ? r.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
+          : r.sig_permission.replace(/[-_]/g, '').toLowerCase()
+        return r.sig_permission === targetPerm || rNorm === targetRuleNorm
+      }
+
       // 3. Validate that the requested signature is configured on the template
-      const isValidRule = sigReq.allRules.some((rule) => {
-        const ruleNorm = rule.sig_permission.includes('.')
-          ? rule.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-          : rule.sig_permission.replace(/[-_]/g, '').toLowerCase()
-        return rule.sig_permission === targetPerm || ruleNorm === targetRuleNorm
-      })
+      const isValidRule = sigReq.allRules.some(matchesTargetRule)
 
       if (!isValidRule) {
         return Fail(`Signature '${targetPerm}' is not configured for this document template`)
@@ -102,17 +121,33 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
       const allowSuperiorBypass = SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY' || SIGNATURE_SEQUENCE_POLICY.allowSuperiorBypassByDefault
 
       if (!allowSuperiorBypass) {
-        // Enforce STRICT_SEQUENTIAL: all preceding required rules must have been signed
-        const currentTargetRule = sortedRules.find((r) => {
-          const rNorm = r.sig_permission.includes('.')
-            ? r.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-            : r.sig_permission.replace(/[-_]/g, '').toLowerCase()
-          return r.sig_permission === targetPerm || rNorm === targetRuleNorm
-        })
+        // Enforce STRICT_SEQUENTIAL within the current stage's required rules
+        const currentTargetRule = sortedRules.find(matchesTargetRule) ?? sigReq.allRules.find(matchesTargetRule)
         const targetOrder = currentTargetRule?.display_order ?? 0
+        const isDraftingOrPrep =
+          currentStateLower === 'drafting' ||
+          currentState.toUpperCase().includes('PREPARATION') ||
+          Boolean(
+            currentTargetRule?.workflow_state &&
+              String(currentTargetRule.workflow_state).toUpperCase().includes('PREPARATION')
+          )
 
         const missingPreceding = sortedRules.some((r) => {
           if ((r.display_order ?? 0) >= targetOrder || !r.is_required) return false
+          // In Drafting / Preparation, co-equal unit roles (Land Clerk & Surveyor for Form-VII and Form-II) can sign in any order
+          const isPrevPrepOrDrafting =
+            !r.workflow_state ||
+            String(r.workflow_state).trim().toLowerCase() === 'drafting' ||
+            String(r.workflow_state).toUpperCase().includes('PREPARATION')
+          const isCoEqualRolePair =
+            String(currentTargetRule?.sig_permission).includes('form_vii') ||
+            String(r.sig_permission).includes('form_vii') ||
+            String(currentTargetRule?.sig_permission).includes('form_ii') ||
+            String(r.sig_permission).includes('form_ii')
+          if (isDraftingOrPrep && isPrevPrepOrDrafting && isCoEqualRolePair) {
+            return false
+          }
+
           const rNorm = r.sig_permission.includes('.')
             ? r.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
             : r.sig_permission.replace(/[-_]/g, '').toLowerCase()
@@ -278,16 +313,19 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
     moduleCode: string,
     entityType: string,
     applicationId: string
-  ): Promise<string> {
+  ): Promise<{ currentState: string; workflowCode?: string }> {
     try {
       const status = await workflowTargetResolverRegistry.resolveStatus(
         moduleCode,
         entityType,
         applicationId
       )
-      return status?.currentStateCode || 'Drafting'
+      return {
+        currentState: status?.currentStateCode || 'Drafting',
+        workflowCode: status?.workflowCode,
+      }
     } catch {
-      return 'Drafting'
+      return { currentState: 'Drafting', workflowCode: moduleCode }
     }
   }
 }

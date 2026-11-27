@@ -262,7 +262,7 @@ export function FormIWizardView({
     return Array.isArray(dbForm3Batches) ? (dbForm3Batches as Form3BatchRecord[]) : [];
   }, [dbForm3Batches]);
 
-  // Query Form-III Statutory 21-Day Public Notices from PostgreSQL DB
+  // Query Form-III Statutory 21-Day Public Notices from PostgreSQL DB (citizen safe fallback)
   const {
     data: dbNoticesData,
     refetch: refetchNotices,
@@ -270,7 +270,10 @@ export function FormIWizardView({
   } = useQuery({
     queryKey: ["claims_public_notices"],
     queryFn: async () => {
-      const res = await fetch("/api/claims/publish-form-iii");
+      let res = await fetch("/api/citizen/claims/form-iii-batch");
+      if (!res.ok) {
+        res = await fetch("/api/claims/publish-form-iii");
+      }
       if (!res.ok) return [];
       const json = await res.json();
       return Array.isArray(json.notices) ? (json.notices as PublicNoticeRecord[]) : [];

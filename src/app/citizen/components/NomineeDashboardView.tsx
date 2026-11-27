@@ -119,6 +119,14 @@ export function NomineeDashboardView({
     (activePool?.applications && activePool.applications.length > 0 && activePool.applications[0].state !== 'POOLING')
   )
 
+  const pendingFormAPools = nomineePools.filter(
+    (p) =>
+      p.role_in_pool === 'NOMINEE' &&
+      !p.signed_form_a_doc_id &&
+      !((p.applications && p.applications.length > 0 && p.applications[0].state !== 'POOLING') || p.has_application)
+  )
+  const allFormAUploaded = pendingFormAPools.length === 0
+
   const pooledAcreage = Number(activePool?.pooled_acreage ?? activeApp?.pooled_acreage ?? 0)
   const minRequiredAcreage = employmentConfig.minPoolAcreage
   const thresholdMet = pooledAcreage >= minRequiredAcreage || activePool?.threshold_met
@@ -272,6 +280,44 @@ export function NomineeDashboardView({
               {p.project_name || p.proj_cd} ({p.pooled_acreage?.toFixed(2) || '0.00'} Acres)
             </button>
           ))}
+        </div>
+      )}
+
+      {/* ─── MULTI-POOL FORM-A PENDING ALERTS ─── */}
+      {isCandidate && pendingFormAPools.length > 0 && (
+        <div className="rounded-2xl border border-orange-300 bg-orange-50/80 p-4 shadow-xs dark:border-orange-900/60 dark:bg-orange-950/30 space-y-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 text-orange-600 shrink-0" />
+            <h3 className="text-sm font-bold text-orange-950 dark:text-orange-200">
+              Form-A Signed Copy Pending Upload
+            </h3>
+            <Badge variant="outline" className="border-orange-400 text-orange-800 dark:border-orange-700 dark:text-orange-300 text-[10px] ml-auto">
+              {pendingFormAPools.length} Pool(s) Pending
+            </Badge>
+          </div>
+          <div className="space-y-1.5 text-xs">
+            {pendingFormAPools.map((p, i) => (
+                <div key={p.pool_id || i} className="flex items-center justify-between rounded-lg bg-orange-100/60 dark:bg-orange-900/30 px-3 py-1.5">
+                  <span className="font-medium text-orange-900 dark:text-orange-200">
+                    {p.project_name || p.proj_cd} — {Number(p.pooled_acreage || 0).toFixed(2)} Acres
+                  </span>
+                  <button
+                    onClick={() => {
+                      const idx = nomineePools.findIndex(np => np.pool_id === p.pool_id)
+                      if (idx >= 0) setSelectedPoolIndex(idx)
+                      setFormAUploadOpen(true)
+                    }}
+                    className="text-[11px] font-semibold text-orange-700 hover:text-orange-900 dark:text-orange-300 underline underline-offset-2 cursor-pointer"
+                  >
+                    Upload Now
+                  </button>
+                </div>
+              ))
+            }
+          </div>
+          <p className="text-[11px] text-orange-800/80 dark:text-orange-300/80">
+            Employment application cannot proceed until all nomination pools have a signed Form-A copy attached.
+          </p>
         </div>
       )}
 
@@ -465,7 +511,39 @@ export function NomineeDashboardView({
         </div>
       )}
 
-      {thresholdMet && isCandidate && !hasSubmittedApp && Boolean(activePool?.signed_form_a_doc_id) && (
+      {thresholdMet && isCandidate && !hasSubmittedApp && Boolean(activePool?.signed_form_a_doc_id) && !allFormAUploaded && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-amber-100 p-2.5 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 shrink-0">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-amber-950 dark:text-amber-200">
+                    All Nomination Pools Require Signed Form-A
+                  </h3>
+                  <Badge variant="outline" className="border-amber-400 text-amber-800 dark:border-amber-700 dark:text-amber-300 text-[10px]">
+                    {pendingFormAPools.length} Pending
+                  </Badge>
+                </div>
+                <p className="text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
+                  All nomination pools must have a signed Form-A uploaded first before starting the Employment Application (Form-V &amp; VI). Please upload the remaining {pendingFormAPools.length} Form-A document(s) above.
+                </p>
+              </div>
+            </div>
+            <Button
+              disabled
+              className="bg-amber-600/50 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-not-allowed"
+            >
+              <Lock className="h-4 w-4" />
+              Start Application (Form-V &amp; VI)
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {thresholdMet && isCandidate && !hasSubmittedApp && Boolean(activePool?.signed_form_a_doc_id) && allFormAUploaded && (
         <div className="rounded-2xl border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-card p-5 shadow-xs dark:border-emerald-800 dark:from-emerald-950/40 dark:via-teal-950/20">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -639,6 +717,20 @@ export function NomineeDashboardView({
       </div>
 
       {/* ─── 3. CANDIDATE ACTION CARDS (4 Cards Grid) ─── */}
+      {!hasSubmittedApp && isCandidate && (
+        <div className="rounded-2xl border border-border/60 bg-muted/20 p-5 flex items-center gap-4">
+          <div className="rounded-xl bg-muted p-3 shrink-0">
+            <Lock className="h-5 w-5 text-muted-foreground" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Sections 2–4 Unlocked After Application</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              The Statutory Checklist, Medical Board status, and Appointment Order sections will appear once you submit your Employment Application (Form-V & VI).
+            </p>
+          </div>
+        </div>
+      )}
+      {hasSubmittedApp && (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* ACTION CARD 1: Form-A Physical Execution */}
         <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs space-y-4 flex flex-col justify-between">
@@ -785,24 +877,40 @@ export function NomineeDashboardView({
               ECL Human Resource statutory standards before the scrutiny deadline.
             </p>
 
-            <div className="space-y-1.5 pt-1 text-xs">
-              <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5">
-                <span className="font-medium">10th / Matriculation Certificate (DOB)</span>
-                <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Verified
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5">
-                <span className="font-medium">₹100 Stamp Land Loser Affidavit</span>
-                <span className="text-blue-600 font-semibold flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" /> Under Scrutiny
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5">
-                <span className="font-medium">Police Character Verification</span>
-                <span className="text-muted-foreground font-medium">Clearance In Pipeline</span>
-              </div>
-            </div>
+            {(() => {
+              const sd = (activeApp?.screening_data as any) || null
+              const checks = [
+                { label: '10th / Matriculation Certificate (DOB)', key: 'age_proof_verified' },
+                { label: '₹100 Stamp Land Loser Affidavit', key: 'affidavit_verified' },
+                { label: 'Police Character Verification', key: 'police_clearance_verified' },
+                { label: 'Medical Fitness (Form-O)', key: 'medical_fitness_verified' },
+              ]
+              return (
+                <div className="space-y-1.5 pt-1 text-xs">
+                  {checks.map((c) => {
+                    const val = sd?.[c.key]
+                    return (
+                      <div key={c.key} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5">
+                        <span className="font-medium">{c.label}</span>
+                        {val === true ? (
+                          <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+                          </span>
+                        ) : val === false ? (
+                          <span className="text-red-600 font-semibold flex items-center gap-1">
+                            <AlertCircle className="h-3.5 w-3.5" /> Rejected
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground font-medium flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5" /> Awaiting Review
+                          </span>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
           </div>
 
           <div className="flex items-center justify-between pt-2 border-t border-border/50">
@@ -968,6 +1076,7 @@ export function NomineeDashboardView({
           </div>
         </div>
       </div>
+      )}
 
       {/* ─── HELPLINE & STATUTORY FOOTER ─── */}
       <div className="rounded-xl border border-border/70 bg-muted/30 p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">

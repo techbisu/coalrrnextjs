@@ -28,7 +28,8 @@ export async function GET() {
       citizen.owner_id
         ? shareRegisterRepository.findByOwnerId(citizen.owner_id)
         : Promise.resolve([]),
-      pafRepo.findByCitizen(citizen.pan_hash, citizen.owner_id),
+      // Only expose PAF family data to the actual PAF head or landowner, never to a pure nominee
+      pafRepo.findByCitizen(citizen.pan_hash, null),
       db.employment_nominee_pool.findMany({
         where: {
           OR: orPoolConditions,
