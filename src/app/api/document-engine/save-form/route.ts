@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { saveDocumentFormUseCase } from '@/infrastructure/di/Container'
@@ -36,18 +36,22 @@ export async function POST(req: NextRequest) {
 
     if (result.isFailure) {
       const err = result.error as string
-      if (err.includes('not found') || err.includes('required')) {
+      if (err === 'DOCUMENT_IMMUTABLE' || err === 'FORM_ALREADY_SUBMITTED') {
+        return NextResponse.json({ error: err }, { status: 409 })
+      }
+      if (err.includes('not found') || err.includes('required') || err.includes('validation.')) {
         return badRequest(err)
       }
       return serverError('Failed to save form data', err)
     }
 
-    const { contentChanged, signaturesInvalidated } = result.value
+    const { instance, contentChanged, signaturesInvalidated } = result.value
 
     return ok({
       success: true,
       contentChanged,
-      signaturesInvalidated
+      signaturesInvalidated,
+      form_submitted_at: (instance as any)?.form_submitted_at ?? null,
     })
   } catch (error: any) {
     console.error('Error saving form data:', error)

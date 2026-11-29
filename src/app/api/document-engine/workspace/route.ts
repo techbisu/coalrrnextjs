@@ -257,6 +257,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
       review_data: (instance as any).review_data_json ?? [],
       final_fields: instance.final_fields_json ?? {},
       status: instance.status,
+      form_submitted_at: (instance as any).form_submitted_at ?? null,
     },
     template: {
       template_code: template?.template_code || templateCode,

@@ -22,6 +22,10 @@ export interface DocumentAttestationResult {
 export class DocumentAttestationService {
   constructor(private readonly prismaClient?: any) {}
 
+  private isStrictAttestationEnvironment(): boolean {
+    return process.env.NODE_ENV === 'production' || process.env.APP_ENV === 'staging'
+  }
+
   private async getPrisma(tx?: any): Promise<any> {
     if (tx) return tx
     if (this.prismaClient) return this.prismaClient
@@ -51,6 +55,15 @@ export class DocumentAttestationService {
         }
 
         if (!client?.document_instance?.findFirst) {
+          if (this.isStrictAttestationEnvironment()) {
+            return {
+              allSigned: false,
+              unsignedCount: 1,
+              pendingDocuments: ['DOCUMENT_REPOSITORY_UNAVAILABLE'],
+              reason:
+                'DOCUMENT_REPOSITORY_UNAVAILABLE: Document attestation cannot bypass when document_instance repository is missing in staging or production',
+            }
+          }
           return { allSigned: true, unsignedCount: 0, pendingDocuments: [] }
         }
 
@@ -149,6 +162,15 @@ export class DocumentAttestationService {
 
       // Fallback for non-edge / status-based inquiries
       if (!client?.document_instance?.findMany) {
+        if (this.isStrictAttestationEnvironment()) {
+          return {
+            allSigned: false,
+            unsignedCount: 1,
+            pendingDocuments: ['DOCUMENT_REPOSITORY_UNAVAILABLE'],
+            reason:
+              'DOCUMENT_REPOSITORY_UNAVAILABLE: Document attestation cannot bypass when document_instance repository is missing in staging or production',
+          }
+        }
         return { allSigned: true, unsignedCount: 0, pendingDocuments: [] }
       }
 

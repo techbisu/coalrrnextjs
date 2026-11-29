@@ -806,7 +806,8 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
           if (P < 0) {
             P = await priorPurchaseResolutionService.resolvePurchasedAcres({
               mouzaLgd: plot.mouza_lgd,
-              plotNo: plot.plot_no
+              plotNo: plot.plot_no,
+              excludeProposalId: proposalId,
             });
           }
           P = Math.min(Math.max(0, P), T);

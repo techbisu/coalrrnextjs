@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  APP_ENV: z.enum(['development', 'test', 'staging', 'production']).optional(),
   DATABASE_URL: z.string().url().optional(),
   // Prisma 7 driver-adapter connection pool — consumed by src/core/config/database.config.ts
   DATABASE_POOL_MAX: z.string().optional(),

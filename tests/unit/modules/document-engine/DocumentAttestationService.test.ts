@@ -1,7 +1,10 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { DocumentAttestationService } from '@/modules/document-engine/application/services/DocumentAttestationService'
 
 describe('DocumentAttestationService', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
   it('returns allSigned: true when no pending document instances exist', async () => {
     const mockPrisma = {
       document_instance: {
@@ -187,5 +190,42 @@ describe('DocumentAttestationService', () => {
     expect(result.allSigned).toBe(false)
     expect(result.unsignedCount).toBe(1)
     expect(result.pendingDocuments[0]).toContain('Document attestation error: Connection lost')
+  })
+
+  it('fails closed in production when edge signatures are required and document_instance is missing (M2-5)', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    const service = new DocumentAttestationService({})
+    const result = await service.verifyRequiredSignatures('app-prod-1', [
+      { templateCode: 'FORM_XXI', stage: 'AreaVetting' },
+    ])
+
+    expect(result.allSigned).toBe(false)
+    expect(result.unsignedCount).toBe(1)
+    expect(result.pendingDocuments).toEqual(['DOCUMENT_REPOSITORY_UNAVAILABLE'])
+    expect(result.reason).toContain('DOCUMENT_REPOSITORY_UNAVAILABLE')
+  })
+
+  it('fails closed in staging (APP_ENV=staging) when fallback document_instance is missing (M2-5)', async () => {
+    vi.stubEnv('APP_ENV', 'staging')
+    const service = new DocumentAttestationService({})
+    const result = await service.verifyRequiredSignatures('app-stage-1')
+
+    expect(result.allSigned).toBe(false)
+    expect(result.unsignedCount).toBe(1)
+    expect(result.pendingDocuments).toEqual(['DOCUMENT_REPOSITORY_UNAVAILABLE'])
+    expect(result.reason).toContain('DOCUMENT_REPOSITORY_UNAVAILABLE')
+  })
+
+  it('allows mock fallback only in development/test when document_instance is absent (M2-5)', async () => {
+    vi.stubEnv('NODE_ENV', 'test')
+    vi.stubEnv('APP_ENV', '')
+    const service = new DocumentAttestationService({})
+    const result = await service.verifyRequiredSignatures('app-test-1', [
+      { templateCode: 'FORM_XXI', stage: 'AreaVetting' },
+    ])
+
+    expect(result.allSigned).toBe(true)
+    expect(result.unsignedCount).toBe(0)
+    expect(result.pendingDocuments).toEqual([])
   })
 })

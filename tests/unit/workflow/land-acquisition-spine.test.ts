@@ -32,6 +32,7 @@ import {
   landAcquisitionRfctlarrFlow,
 } from '@/core/workflow/flows/landAcquisition.flow'
 import { ACQ_MODE_ID, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
 import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
 
 function createMockPrisma() {
@@ -68,6 +69,17 @@ function createMockPrisma() {
           return { ...d }
         }
         return null
+      }),
+    },
+    document_template_signature: {
+      findMany: vi.fn(async ({ where }: any) => {
+        if (where?.template_code === DOCUMENT_TEMPLATES.FORM_XXI) {
+          return [
+            { sig_permission: 'form_xxi.sign.area_land_officer', is_required: true, workflow_state: 'AreaVetting', display_order: 1 },
+            { sig_permission: 'form_xxi.sign.area_gm', is_required: true, workflow_state: 'AreaVetting', display_order: 2 },
+          ]
+        }
+        return []
       }),
     },
     mine: {
@@ -985,6 +997,137 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       const entries = Array.from(mockPrisma.shareRegisters.values()).filter((e) => e.proposal_id === dpPropId)
       expect(entries.length).toBe(1)
       expect(entries[0].share_status).toBe('UNCLAIMED')
+    })
+  })
+
+  // ==========================================================================
+  // 6. Apex Sanction Document Signature Gates (M2-1)
+  // ==========================================================================
+  describe('Apex Sanction Document Signature Gates (M2-1)', () => {
+    it('declares documentsSigned and requiredSignatures (FORM_XXI) on all 3 LA SANCTION edges', () => {
+      for (const flow of [landAcquisitionCbaFlow, landAcquisitionDPFlow, landAcquisitionRfctlarrFlow]) {
+        const sanctionEdge = flow.transitions.find((t) => t.action === 'SANCTION')
+        expect(sanctionEdge, `SANCTION edge missing on ${flow.flowCode}`).toBeDefined()
+        expect(sanctionEdge!.guards).toContain('documentsSigned')
+        expect(sanctionEdge!.requiredSignatures).toEqual([
+          { templateCode: DOCUMENT_TEMPLATES.FORM_XXI, stage: 'AreaVetting' },
+        ])
+      }
+    })
+
+    it('blocks CMD_SANCTION_PENDING -> ADMINISTRATIVE_APPROVAL when FORM_XXI signatures are missing, and passes when signed', async () => {
+      const proposalId = 'prop-apex-sig-001'
+      mockPrisma.proposals.set(proposalId, {
+        proposal_id: proposalId,
+        acq_mode_id: ACQ_MODE_ID.CBA,
+        overall_status: LA_CBA_STATES.CMD_SANCTION_PENDING,
+      })
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          flow_code: landAcquisitionCbaFlow.flowCode,
+          state: LA_CBA_STATES.CMD_SANCTION_PENDING,
+        },
+      })
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          milestone_type: 'DOSSIER_SEALED',
+          outcome: 'COMPLETED',
+        },
+      })
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          milestone_type: 'CMD_SANCTION',
+          outcome: 'COMPLETED',
+        },
+      })
+
+      vi.spyOn(sealDossierUseCase, 'seal').mockResolvedValue(
+        Ok({
+          manifestSha256: 'mock-admin-approval-sha256',
+          zipSha256: null,
+          zipFileId: null,
+          exchangeId: null,
+          exchangeType: 'BOARD_DEVIATION',
+          triggerState: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
+          manifest: {
+            entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+            entity_id: proposalId,
+            workflow_code: landAcquisitionCbaFlow.flowCode,
+            trigger_state: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
+            exchange_type: 'BOARD_DEVIATION',
+            sealed_at: new Date().toISOString(),
+            actor_user_id: mockHqUser.id ?? 105,
+            artifact_count: 1,
+            artifacts: [],
+          },
+        })
+      )
+
+      // 1. Missing FORM_XXI -> fail-closed via documentsSigned
+      const blockedMissing = await useCase.execute({
+        proposalId,
+        action: 'SANCTION',
+        toState: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockHqUser,
+        justification: 'Recording CMD sanction order after dossier sealing for CBA proposal.',
+      })
+      expect(blockedMissing.isFailure).toBe(true)
+      expect(blockedMissing.error).toContain('MISSING_DOCUMENT: FORM_XXI')
+
+      // 2. Partially signed FORM_XXI -> fail-closed
+      mockPrisma.documentInstances.push({
+        application_id: proposalId,
+        proposal_id: proposalId,
+        template_code: DOCUMENT_TEMPLATES.FORM_XXI,
+        state: LA_CBA_STATES.AREA_VETTING,
+        status: 'PENDING_SIGNATURE',
+        signature_data_json: [
+          { sig_permission: 'form_xxi.sign.area_land_officer', signed_at: new Date().toISOString() },
+        ],
+      })
+
+      const blockedPartial = await useCase.execute({
+        proposalId,
+        action: 'SANCTION',
+        toState: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockHqUser,
+        justification: 'Recording CMD sanction order with incomplete FORM_XXI signatures.',
+      })
+      expect(blockedPartial.isFailure).toBe(true)
+      expect(blockedPartial.error).toContain('MISSING_SIGNATURE: form_xxi.sign.area_gm')
+
+      // 3. Fully signed FORM_XXI -> SUCCEEDS
+      mockPrisma.documentInstances.length = 0
+      mockPrisma.documentInstances.push({
+        application_id: proposalId,
+        proposal_id: proposalId,
+        template_code: DOCUMENT_TEMPLATES.FORM_XXI,
+        state: LA_CBA_STATES.AREA_VETTING,
+        status: 'SIGNED',
+        signature_data_json: [
+          { sig_permission: 'form_xxi.sign.area_land_officer', signed_at: new Date().toISOString() },
+          { sig_permission: 'form_xxi.sign.area_gm', signed_at: new Date().toISOString() },
+        ],
+      })
+
+      const passed = await useCase.execute({
+        proposalId,
+        action: 'SANCTION',
+        toState: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockHqUser,
+        justification: 'Recording CMD sanction order with sealed dossier and attested FORM_XXI.',
+      })
+      expect(passed.isSuccess).toBe(true)
+      expect(passed.value!.toState).toBe(LA_CBA_STATES.ADMINISTRATIVE_APPROVAL)
     })
   })
 })

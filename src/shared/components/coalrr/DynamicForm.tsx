@@ -19,9 +19,20 @@ interface DynamicFormProps {
   }>;
   onSuccess?: () => void;
   defaultValues?: Record<string, any>;
+  isLocked?: boolean;
+  submittedAt?: string | null;
+  lockReason?: string;
 }
 
-export function DynamicForm({ instanceId, fields, onSuccess, defaultValues = {} }: DynamicFormProps) {
+export function DynamicForm({
+  instanceId,
+  fields,
+  onSuccess,
+  defaultValues = {},
+  isLocked = false,
+  submittedAt = null,
+  lockReason,
+}: DynamicFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -47,6 +58,7 @@ export function DynamicForm({ instanceId, fields, onSuccess, defaultValues = {} 
   const watchedValues = useWatch({ control: form.control })
 
   const onSubmit = async (data: FormData) => {
+    if (isLocked) return
     setIsSubmitting(true)
     setError(null)
 
@@ -72,6 +84,12 @@ export function DynamicForm({ instanceId, fields, onSuccess, defaultValues = {} 
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      {isLocked && (
+        <div className="text-xs font-medium text-emerald-800 bg-emerald-50 p-2.5 rounded border border-emerald-200">
+          {lockReason ||
+            `Form submitted${submittedAt ? ` on ${new Date(submittedAt).toLocaleString()}` : ''}. Fields are locked against further edits.`}
+        </div>
+      )}
       {error && <div className="text-destructive text-xs font-semibold bg-destructive-soft p-2.5 rounded border border-destructive">{error}</div>}
       
       {fields.map((field: any) => {
@@ -91,7 +109,8 @@ export function DynamicForm({ instanceId, fields, onSuccess, defaultValues = {} 
             {isSelect ? (
               <select
                 {...form.register(field.field_key)}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                disabled={isLocked || isSubmitting}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <option value="">Select option...</option>
                 {Array.isArray(field.options) && field.options.map((opt: any, idx: number) => {
@@ -107,13 +126,15 @@ export function DynamicForm({ instanceId, fields, onSuccess, defaultValues = {} 
             ) : isTextarea ? (
               <textarea
                 {...form.register(field.field_key)}
+                disabled={isLocked || isSubmitting}
                 rows={3}
-                className="w-full rounded-md border border-input bg-background p-2.5 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full rounded-md border border-input bg-background p-2.5 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
                 placeholder="Enter details..."
               />
             ) : (
               <Input
                 type={field.field_type === 'date' ? 'date' : 'text'}
+                disabled={isLocked || isSubmitting}
                 {...form.register(field.field_key)}
                 className="text-xs h-9"
               />
@@ -129,10 +150,10 @@ export function DynamicForm({ instanceId, fields, onSuccess, defaultValues = {} 
       
       <Button 
         type="submit" 
-        disabled={isSubmitting}
+        disabled={isLocked || isSubmitting}
         className="w-full mt-4"
       >
-        {isSubmitting ? 'Saving...' : 'Save & Update Document'}
+        {isLocked ? 'Form Submitted & Locked' : isSubmitting ? 'Saving...' : 'Save & Update Document'}
       </Button>
     </form>
   )

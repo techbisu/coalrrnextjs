@@ -12,6 +12,7 @@
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import type { FlowDefinition } from '../spine/types'
 
@@ -318,8 +319,11 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.CMD_SANCTION_PENDING,
       to: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
       requiredRoles: ['GMLre', 'Admin'],
-      guards: ['dossierSealed', 'milestoneRecorded'],
+      guards: ['dossierSealed', 'milestoneRecorded', 'documentsSigned'],
       requiredMilestone: 'CMD_SANCTION',
+      requiredSignatures: [
+        { templateCode: DOCUMENT_TEMPLATES.FORM_XXI, stage: LA_CBA_STATES.AREA_VETTING },
+      ],
       autoProgressable: true,
       metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
     },
@@ -760,8 +764,11 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.CMD_SANCTION_PENDING,
       to: LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
       requiredRoles: ['GMLre', 'Admin'],
-      guards: ['dossierSealed', 'milestoneRecorded'],
+      guards: ['dossierSealed', 'milestoneRecorded', 'documentsSigned'],
       requiredMilestone: 'CMD_SANCTION',
+      requiredSignatures: [
+        { templateCode: DOCUMENT_TEMPLATES.FORM_XXI, stage: LA_DP_STATES.AREA_VETTING },
+      ],
       autoProgressable: true,
       metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
     },
@@ -1150,8 +1157,11 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
       to: LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL,
       requiredRoles: ['GMLre', 'Admin'],
-      guards: ['dossierSealed', 'milestoneRecorded'],
+      guards: ['dossierSealed', 'milestoneRecorded', 'documentsSigned'],
       requiredMilestone: 'CMD_SANCTION',
+      requiredSignatures: [
+        { templateCode: DOCUMENT_TEMPLATES.FORM_XXI, stage: LA_RFCTLARR_STATES.AREA_VETTING },
+      ],
       autoProgressable: true,
       metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
     },

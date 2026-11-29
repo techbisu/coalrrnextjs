@@ -36,6 +36,19 @@ export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, Sa
         return Fail('error.instance_not_found')
       }
 
+      // 1b. Hard-block form_data edits if digital signatures exist or status is SIGNED (M2-3)
+      const existingSigs = Array.isArray(instance.signature_data_json)
+        ? (instance.signature_data_json as any[])
+        : []
+      if (existingSigs.length > 0 || String(instance.status || '').toUpperCase() === 'SIGNED') {
+        return Fail('DOCUMENT_IMMUTABLE')
+      }
+
+      // 1c. Hard-block form_data edits once form_submitted_at is recorded (M2-4)
+      if ((instance as any).form_submitted_at) {
+        return Fail('FORM_ALREADY_SUBMITTED')
+      }
+
       // 2. Fetch template with fields for runtime dynamic validation
       const template = await this.templateRepository.findByCode(instance.template_code)
       let parsedData = formData
@@ -64,15 +77,12 @@ export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, Sa
         parsedData = parseResult.data
       }
 
-      // 3. Content Version Invalidation: Check if form data changed after reviews/signatures
+      // 3. Content Version Invalidation: Check if form data changed after reviews
       const oldFormDataStr = JSON.stringify(instance.form_data || {})
       const newFormDataStr = JSON.stringify(parsedData || {})
       const contentChanged = oldFormDataStr !== newFormDataStr
 
       let updatedReviews = (instance as any).review_data_json
-      const existingSigs = Array.isArray(instance.signature_data_json)
-        ? (instance.signature_data_json as any[])
-        : []
 
       if (contentChanged) {
         // Invalidate review approvals if form content changed after approval
@@ -88,27 +98,17 @@ export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, Sa
             invalidatedAt: new Date().toISOString(),
           }))
         }
-
-        if (existingSigs.length > 0) {
-          console.warn(
-            `[SaveDocumentFormUseCase] Content mutation detected for instance ${instanceId}. Invalidating ${existingSigs.length} prior signatures per BR-27.`
-          )
-        }
       }
 
-      // 4. Update payload construction
+      // 4. Update payload construction (M2-4: stamp form_submitted_at to lock subsequent edits)
+      const submittedAt = new Date()
       const updateData: any = {
         form_data: parsedData,
+        form_submitted_at: submittedAt,
       }
 
-      // SECURITY INVARIANT (BR-27): Content modification invalidates prior digital attestations
       if (contentChanged) {
         updateData.pdf_status = 'STALE'
-
-        if (existingSigs.length > 0) {
-          updateData.signature_data_json = []
-          updateData.status = 'DRAFT'
-        }
 
         if (updatedReviews !== (instance as any).review_data_json) {
           updateData.review_data_json = updatedReviews
@@ -128,12 +128,10 @@ export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, Sa
         browser: null,
       })
 
-      const signaturesInvalidated = contentChanged && existingSigs.length > 0
-
       return Ok({
         instance: updatedInstance,
         contentChanged,
-        signaturesInvalidated,
+        signaturesInvalidated: false,
       })
     } catch (error: any) {
       console.error('[SaveDocumentFormUseCase] Error:', error)

@@ -117,6 +117,7 @@ describe('SaveDocumentFormUseCase — Dynamic Form Validation & Signature Invali
       'inst-001',
       expect.objectContaining({
         form_data: validFormData,
+        form_submitted_at: expect.any(Date),
       })
     )
   })
@@ -229,7 +230,7 @@ describe('SaveDocumentFormUseCase — Dynamic Form Validation & Signature Invali
     expect(res.error).toContain('validation.invalid_number')
   })
 
-  it('content modification invalidates existing signatures and marks pdf_status STALE (BR-27)', async () => {
+  it('hard-blocks form_data edits with DOCUMENT_IMMUTABLE when signatures exist without wiping signatures (M2-3)', async () => {
     const existingInstance = {
       document_instance_id: 'inst-001',
       template_code: 'FORM_VII',
@@ -245,10 +246,6 @@ describe('SaveDocumentFormUseCase — Dynamic Form Validation & Signature Invali
     }
 
     vi.mocked(mockInstanceRepo.findById).mockResolvedValue(existingInstance as any)
-    vi.mocked(mockInstanceRepo.update).mockImplementation(async (id, data) => ({
-      ...existingInstance,
-      ...data,
-    } as any))
 
     const modifiedFormData = {
       applicant_name: 'Modified Name',
@@ -260,55 +257,54 @@ describe('SaveDocumentFormUseCase — Dynamic Form Validation & Signature Invali
       formData: modifiedFormData,
     })
 
-    expect(res.isSuccess).toBe(true)
-    expect(res.value!.contentChanged).toBe(true)
-    expect(res.value!.signaturesInvalidated).toBe(true)
-
-    expect(mockInstanceRepo.update).toHaveBeenCalledWith(
-      'inst-001',
-      expect.objectContaining({
-        signature_data_json: [],
-        status: 'DRAFT',
-        pdf_status: 'STALE',
-      })
-    )
+    expect(res.isFailure).toBe(true)
+    expect(res.error).toBe('DOCUMENT_IMMUTABLE')
+    expect(mockInstanceRepo.update).not.toHaveBeenCalled()
+    expect(mockInstanceRepo.addAuditLog).not.toHaveBeenCalled()
   })
 
-  it('unchanged content does not invalidate signatures or mark pdf_status STALE', async () => {
+  it('hard-blocks form_data edits with DOCUMENT_IMMUTABLE when status is SIGNED even if content is identical (M2-3)', async () => {
     const existingFormData = { applicant_name: 'Identical Name', total_acres: 10 }
-    const existingSignatures = [
-      { sig_permission: 'form_vii.sign.surveyor', signedAt: '2026-01-01T00:00:00Z' },
-    ]
     const existingInstance = {
       document_instance_id: 'inst-001',
       template_code: 'FORM_VII',
-      status: 'COMPLETED',
+      status: 'SIGNED',
       pdf_status: 'COMPLETED',
       form_data: existingFormData,
-      signature_data_json: existingSignatures,
+      signature_data_json: [],
     }
 
     vi.mocked(mockInstanceRepo.findById).mockResolvedValue(existingInstance as any)
-    vi.mocked(mockInstanceRepo.update).mockImplementation(async (id, data) => ({
-      ...existingInstance,
-      ...data,
-    } as any))
 
     const res = await useCase.execute({
       instanceId: 'inst-001',
       formData: existingFormData,
     })
 
-    expect(res.isSuccess).toBe(true)
-    expect(res.value!.contentChanged).toBe(false)
-    expect(res.value!.signaturesInvalidated).toBe(false)
+    expect(res.isFailure).toBe(true)
+    expect(res.error).toBe('DOCUMENT_IMMUTABLE')
+    expect(mockInstanceRepo.update).not.toHaveBeenCalled()
+  })
 
-    expect(mockInstanceRepo.update).toHaveBeenCalledWith(
-      'inst-001',
-      expect.not.objectContaining({
-        signature_data_json: [],
-        pdf_status: 'STALE',
-      })
-    )
+  it('hard-blocks subsequent form_data edits once form_submitted_at is already set (M2-4)', async () => {
+    const existingInstance = {
+      document_instance_id: 'inst-002',
+      template_code: 'FORM_VII',
+      status: 'DRAFT',
+      form_data: { applicant_name: 'Initial Name', total_acres: 10 },
+      signature_data_json: [],
+      form_submitted_at: new Date('2026-02-01T10:00:00Z'),
+    }
+
+    vi.mocked(mockInstanceRepo.findById).mockResolvedValue(existingInstance as any)
+
+    const res = await useCase.execute({
+      instanceId: 'inst-002',
+      formData: { applicant_name: 'Changed Name', total_acres: 12 },
+    })
+
+    expect(res.isFailure).toBe(true)
+    expect(res.error).toBe('FORM_ALREADY_SUBMITTED')
+    expect(mockInstanceRepo.update).not.toHaveBeenCalled()
   })
 })

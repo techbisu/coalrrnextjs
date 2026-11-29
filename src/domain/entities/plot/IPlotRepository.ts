@@ -51,7 +51,11 @@ export interface IPlotRepository {
     plotNo?: string | null
   }): Promise<number>
   getAttestedPurchasedAcres(plotId: bigint): Promise<number>
-  getAttestedPriorPurchaseFromSchedule(plotNo: string, mouzaLgd: bigint): Promise<number>
+  getAttestedPriorPurchaseFromSchedule(
+    plotNo: string,
+    mouzaLgd: bigint,
+    excludeProposalId?: string
+  ): Promise<number>
   getPlotsForAnnexureSummary(proposalId: string, inactiveStatuses: readonly string[] | string[]): Promise<any[]>
   getPlotsForReconciliation(proposalId?: string): Promise<any[]>
 }

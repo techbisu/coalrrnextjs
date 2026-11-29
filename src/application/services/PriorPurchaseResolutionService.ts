@@ -85,6 +85,7 @@ export class PriorPurchaseResolutionService {
     plotId?: bigint | number | string | null;
     mouzaLgd?: bigint | number | string | null;
     plotNo?: string | null;
+    excludeProposalId?: string | null;
   }): Promise<number> {
     const plotIdBigInt = params.plotId ? BigInt(params.plotId) : null;
     const mouzaLgdBigInt = params.mouzaLgd ? BigInt(params.mouzaLgd) : null;
@@ -118,7 +119,11 @@ export class PriorPurchaseResolutionService {
     // ── Precedence 3: plot_schedule existing attested value (if any) ──
     if (params.plotNo && mouzaLgdBigInt) {
       try {
-        const val = await this.plotRepository.getAttestedPriorPurchaseFromSchedule(params.plotNo, mouzaLgdBigInt);
+        const val = await this.plotRepository.getAttestedPriorPurchaseFromSchedule(
+          params.plotNo,
+          mouzaLgdBigInt,
+          params.excludeProposalId ?? undefined
+        );
         if (val > 0) return val;
       } catch {
         // Ignore
@@ -242,7 +247,8 @@ export class PriorPurchaseResolutionService {
       const resolvedP = await this.resolvePurchasedAcres({
         plotId: plot.plot_id,
         mouzaLgd: plot.mouza_lgd,
-        plotNo: plot.plot_no
+        plotNo: plot.plot_no,
+        excludeProposalId: plot.proposal_id,
       });
 
       const diff = Math.abs(storedP - resolvedP);

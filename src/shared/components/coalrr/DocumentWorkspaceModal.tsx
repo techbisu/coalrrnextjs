@@ -78,6 +78,8 @@ export function DocumentWorkspaceModal({
   const [currentState, setCurrentState] = useState<string>("Drafting");
 
   const [isFormCollapsed, setIsFormCollapsed] = useState<boolean>(false);
+  const [formSubmittedAt, setFormSubmittedAt] = useState<string | null>(null);
+  const [instanceStatus, setInstanceStatus] = useState<string>("DRAFT");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
@@ -96,6 +98,8 @@ export function DocumentWorkspaceModal({
       setUserPermissions([]);
       setSignatureInput("");
       setIsFormCollapsed(false);
+      setFormSubmittedAt(null);
+      setInstanceStatus("DRAFT");
       setError(null);
     }
   }, [isOpen]);
@@ -125,6 +129,11 @@ export function DocumentWorkspaceModal({
             );
             setSignatureRules(res.signatures || []);
             setAppliedSignatures(res.instance.signature_data || []);
+            setFormSubmittedAt(res.instance.form_submitted_at ?? null);
+            setInstanceStatus(res.instance.status ?? "DRAFT");
+            if (res.instance.form_submitted_at || (res.instance.signature_data?.length ?? 0) > 0) {
+              setIsFormCollapsed(true);
+            }
             setUserRoles(res.userRoles || []);
             setUserPermissions(res.userPermissions || []);
             setUserName(res.userName || res.userEmail || "Authorized Signee");
@@ -170,6 +179,12 @@ export function DocumentWorkspaceModal({
           }
           if (res.instance.signature_data) {
             setAppliedSignatures(res.instance.signature_data);
+          }
+          if (res.instance.form_submitted_at !== undefined) {
+            setFormSubmittedAt(res.instance.form_submitted_at);
+          }
+          if (res.instance.status) {
+            setInstanceStatus(res.instance.status);
           }
           if (
             (res.instance.status === "QUEUED" || res.instance.status === "GENERATING") &&
@@ -480,7 +495,16 @@ export function DocumentWorkspaceModal({
           >
             <div className="flex-1 overflow-y-auto p-6 space-y-6 max-h-full [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded">
               {/* Dynamic Form Section (Collapsible) */}
-              {fields.length > 0 && instanceId && (
+              {fields.length > 0 && instanceId && (() => {
+                const isFormLocked =
+                  Boolean(formSubmittedAt) ||
+                  appliedSignatures.length > 0 ||
+                  String(instanceStatus).toUpperCase() === "SIGNED";
+                const lockReason =
+                  appliedSignatures.length > 0 || String(instanceStatus).toUpperCase() === "SIGNED"
+                    ? "Document is digitally signed and immutable. Form fields are locked."
+                    : undefined;
+                return (
                 <Card className="shadow-sm overflow-hidden border-slate-200/60 bg-white transition-all duration-200">
                   <CardHeader
                     className="p-4 bg-slate-50/80 border-b flex flex-row items-center justify-between cursor-pointer hover:bg-slate-100/80 transition-colors select-none"
@@ -489,19 +513,21 @@ export function DocumentWorkspaceModal({
                     <div>
                       <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
                         <span>Additional Information</span>
-                        {isFormCollapsed && (
+                        {(isFormCollapsed || isFormLocked) && (
                           <Badge
                             variant="outline"
                             className="text-[10px] text-emerald-700 bg-emerald-50 border-emerald-200 font-normal"
                           >
-                            Submitted
+                            {isFormLocked ? "Submitted & Locked" : "Submitted"}
                           </Badge>
                         )}
                       </CardTitle>
                       <CardDescription className="text-xs mt-0.5">
-                        {isFormCollapsed
-                          ? "Click to expand and modify form fields"
-                          : "Required inputs for generating document placeholders"}
+                        {isFormLocked
+                          ? "Form submitted and locked against post-submission edits"
+                          : isFormCollapsed
+                            ? "Click to expand and modify form fields"
+                            : "Required inputs for generating document placeholders"}
                       </CardDescription>
                     </div>
                     <Button
@@ -523,10 +549,14 @@ export function DocumentWorkspaceModal({
                         instanceId={instanceId}
                         fields={fields}
                         defaultValues={savedValues}
+                        isLocked={isFormLocked}
+                        submittedAt={formSubmittedAt}
+                        lockReason={lockReason}
                         onSuccess={() => {
                           toast.success(
-                            "Form saved successfully. Auto-collapsing section…",
+                            "Form submitted and locked. Auto-collapsing section…",
                           );
+                          setFormSubmittedAt(new Date().toISOString());
                           setIsFormCollapsed(true);
                           handleGenerate();
                           invalidateParentCaches();
@@ -535,7 +565,8 @@ export function DocumentWorkspaceModal({
                     </CardContent>
                   )}
                 </Card>
-              )}
+                );
+              })()}
 
               {/* Authorized Signatures & Vetting Section (Sequential Role-Based Execution) */}
               {signatureRules.length > 0 && (

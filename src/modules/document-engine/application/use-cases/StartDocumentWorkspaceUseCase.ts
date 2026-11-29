@@ -170,14 +170,17 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         browser: null
       })
 
-      // Auto-generate docx on new instance creation so preview is immediately ready
-      const { generateDocumentUseCase } = await import('@/infrastructure/di/Container')
-      await generateDocumentUseCase.execute({
-        instanceId: instance.document_instance_id,
-        tenantId: tenantContext.tenant_id,
-        tenantContext,
-        userId: tenantContext.user_id,
-      })
+      // Dispatch background docx generation via JobDispatcherService
+      const { jobDispatcher } = await import('@/infrastructure/di/Container')
+      await this.instanceRepository.update(instance.document_instance_id, { status: 'QUEUED' })
+      await jobDispatcher.dispatchTenant(
+        'generateDocument',
+        { instanceId: instance.document_instance_id },
+        {
+          ...tenantContext,
+          access_mode: 'worker',
+        }
+      )
       
       const refreshedInstance = await this.instanceRepository.findById(instance.document_instance_id)
 

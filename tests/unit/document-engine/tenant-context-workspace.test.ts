@@ -14,6 +14,14 @@ const mockGenerateDocumentUseCase = {
   execute: vi.fn().mockResolvedValue(Ok({})),
 }
 
+vi.mock('@/lib/db', () => ({
+  db: {
+    process: {
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
+  },
+}))
+
 vi.mock('@/infrastructure/di/Container', () => ({
   jobDispatcher: mockJobDispatcherLocal,
   Container: {
@@ -31,6 +39,9 @@ describe('Document Engine - Robust Tenant Context Resolution', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    mockJobDispatcherLocal.dispatchTenant.mockClear()
+    mockJobDispatcherLocal.dispatch.mockClear()
+    mockGenerateDocumentUseCase.execute.mockClear()
 
     mockResolver = {
       resolve: vi.fn().mockResolvedValue({
@@ -128,6 +139,18 @@ describe('Document Engine - Robust Tenant Context Resolution', () => {
           user_id: 'usr-456',
         })
       )
+
+      // Verify new workspace queues background generation instead of blocking inline (M2-2)
+      expect(mockInstanceRepo.update).toHaveBeenCalledWith(
+        'inst-new-1',
+        expect.objectContaining({ status: 'QUEUED' })
+      )
+      expect(mockJobDispatcherLocal.dispatchTenant).toHaveBeenCalledWith(
+        'generateDocument',
+        { instanceId: 'inst-new-1' },
+        expect.objectContaining({ tenant_id: 'CUSTOM_TENANT', access_mode: 'worker' })
+      )
+      expect(mockGenerateDocumentUseCase.execute).not.toHaveBeenCalled()
     })
 
     it('falls back to DEFAULT_TENANT when tenantId is not provided', async () => {

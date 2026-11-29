@@ -298,10 +298,14 @@ export class PrismaPlotRepository implements IPlotRepository {
               AND m.status IN ('APPLIED', 'PROCESSED')
           ), 0)::numeric as pending_mutation_acres
         FROM master.khatian_share ks
-        JOIN master.khatian k     ON k.khatian_id = ks.khatian_id
+        JOIN master.khatian_plot kp ON (ks.khatian_plot_id = kp.khatian_plot_id OR (ks.khatian_plot_id IS NULL AND kp.khatian_id = ks.khatian_id))
+        LEFT JOIN master.land_plot lp ON lp.plot_id = kp.plot_id
         JOIN master.land_owner lo ON lo.owner_id  = ks.owner_id
-        WHERE (${plotIdBigInt}::bigint IS NOT NULL AND k.plot_id = ${plotIdBigInt})
-           OR (${mouzaLgdBigInt}::bigint IS NOT NULL AND k.mouza_lgd = ${mouzaLgdBigInt} AND ${params.plotNo || ''} != '' AND k.khatian_no = ${params.plotNo || ''})
+        WHERE (
+          (${plotIdBigInt}::bigint IS NOT NULL AND kp.plot_id = ${plotIdBigInt})
+          OR (${mouzaLgdBigInt}::bigint IS NOT NULL AND lp.mouza_lgd = ${mouzaLgdBigInt} AND ${params.plotNo || ''} != '' AND (lp.plot_number = ${params.plotNo || ''} OR CONCAT(lp.plot_number, '/', lp.bata_no) = ${params.plotNo || ''}))
+          OR (${plotIdBigInt}::bigint IS NULL AND ${mouzaLgdBigInt}::bigint IS NULL AND ${params.plotNo || ''} != '' AND (lp.plot_number = ${params.plotNo || ''} OR CONCAT(lp.plot_number, '/', lp.bata_no) = ${params.plotNo || ''}))
+        )
           AND lo.owner_code LIKE 'ECL%'
           AND ks.status = 'ACTIVE'
         GROUP BY ks.share_id;
@@ -336,23 +340,68 @@ export class PrismaPlotRepository implements IPlotRepository {
     return 0
   }
 
-  async getAttestedPriorPurchaseFromSchedule(plotNo: string, mouzaLgd: bigint): Promise<number> {
+  async getAttestedPriorPurchaseFromSchedule(
+    plotNo: string,
+    mouzaLgd: bigint,
+    excludeProposalId?: string
+  ): Promise<number> {
     try {
-      const sched = await db.plot_schedule.findFirst({
-        where: {
-          plot_no: plotNo,
-          mouza_lgd: mouzaLgd,
-          del_ts: null,
-        },
+      const where: any = {
+        plot_no: plotNo,
+        mouza_lgd: mouzaLgd,
+        del_ts: null,
+      }
+      if (excludeProposalId) {
+        where.proposal_id = { not: excludeProposalId }
+      }
+
+      const schedules = await db.plot_schedule.findMany({
+        where,
         select: {
+          schedule_id: true,
+          proposal_id: true,
           previously_purchased_area: true,
           annexure_b_exhausted_area: true,
+          to_be_acquired_area: true,
+          poss_status: true,
+          acq_status: true,
         },
       })
-      if (sched) {
-        const val = Number(sched.previously_purchased_area || sched.annexure_b_exhausted_area || 0)
-        if (val > 0) return Number(val.toFixed(4))
+
+      if (!schedules || schedules.length === 0) {
+        return 0
       }
+
+      // 1. Identify closed/completed proposals where possession was taken
+      const closedSchedules = schedules.filter(
+        (s) =>
+          s.poss_status === 'TAKEN' ||
+          ['CLOSED', 'COMPLETED'].includes(s.acq_status?.toUpperCase() || '')
+      )
+
+      const closedAcquiredArea = closedSchedules.reduce(
+        (sum, s) => sum + Number(s.to_be_acquired_area || 0),
+        0
+      )
+
+      // 2. Determine attested baseline previously_purchased_area
+      // To prevent double-counting: for each schedule, compute the baseline portion not
+      // already accounted for by other closed proposals' acquired area.
+      let maxBaseline = 0
+      for (const s of schedules) {
+        const rawP = Number(s.previously_purchased_area || s.annexure_b_exhausted_area || 0)
+        const otherClosedArea = closedSchedules
+          .filter((cs) => cs.schedule_id !== s.schedule_id)
+          .reduce((sum, cs) => sum + Number(cs.to_be_acquired_area || 0), 0)
+
+        const baselineCandidate = Math.max(0, rawP - otherClosedArea)
+        if (baselineCandidate > maxBaseline) {
+          maxBaseline = baselineCandidate
+        }
+      }
+
+      const totalPrior = maxBaseline + closedAcquiredArea
+      return Number(totalPrior.toFixed(4))
     } catch {
       // Ignore
     }
@@ -378,6 +427,7 @@ export class PrismaPlotRepository implements IPlotRepository {
       where,
       select: {
         schedule_id: true,
+        proposal_id: true,
         plot_no: true,
         plot_id: true,
         mouza_lgd: true,

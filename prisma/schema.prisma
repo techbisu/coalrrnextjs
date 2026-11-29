@@ -582,6 +582,7 @@ model document_instance {
   state                    String?           @db.VarChar(60)
   flow_code                String?           @db.VarChar(60)
   generated_by             Int?
+  form_submitted_at        DateTime?         @db.Timestamptz(6)
   file_record              file_record?      @relation(fields: [pdf_file_id], references: [file_id], onUpdate: NoAction)
   document_template        document_template @relation(fields: [template_code], references: [template_code], map: "document_instance_template_code_fkey")
 
