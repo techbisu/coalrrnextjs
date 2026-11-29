@@ -37,6 +37,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 ENV DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/coalrr?schema=public"
+ENV NODE_OPTIONS="--max-old-space-size=4096"
 
 # Generate Prisma Client & Build Standalone Next.js App
 RUN npx prisma generate
