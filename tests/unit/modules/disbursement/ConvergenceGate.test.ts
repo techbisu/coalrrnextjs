@@ -206,10 +206,9 @@ describe('ConvergenceGate (4-Way Convergence Verification Engine)', () => {
     expect(diagCba.details.is_direct_purchase_bypass).toBe(false)
 
     const diagRf = ConvergenceGate.evaluate(rfctlarrPending)
-    expect(diagRf.is_converged).toBe(false)
-    expect(diagRf.missing_pillars).toContain(CONVERGENCE_PILLARS.POSSESSION_NOT_TAKEN)
-    expect(diagRf.details.possession_taken).toBe(false)
-    expect(diagRf.details.is_direct_purchase_bypass).toBe(false)
+    // Under RFCTLARR §38(1), compensation disbursement precedes physical possession
+    expect(diagRf.is_converged).toBe(true)
+    expect(diagRf.details.is_section_38_deposit).toBe(true)
   })
 
   // 5. Possession bypass for Direct Purchase (Mode 6) -> passes

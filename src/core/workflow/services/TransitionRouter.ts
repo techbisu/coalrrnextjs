@@ -340,7 +340,14 @@ export async function usersForDesk(
         }
       }
     }
-  } catch {}
+  } catch (error) {
+    console.error('TransitionRouter: usersForDesk tier role lookup failed', {
+      role,
+      scope,
+      error,
+    })
+    throw error
+  }
 
   // model_has_role is polymorphic (no direct user back-relation): resolve holders
   // from the role side first, then scope-filter the user rows.
@@ -413,6 +420,10 @@ export async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | n
   }
 
   // Second, query Prisma model relations without raw SQL
+  if (!db.role?.findFirst) {
+    return null
+  }
+
   try {
     const canonicalName = resolveCanonicalRoleTitle(role)
     const roleRecord = await db.role.findFirst({
@@ -438,7 +449,10 @@ export async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | n
         if (pName === ROUTING_TIERS.HQ || pName === ROUTING_TIERS.BOARD) return 'hq'
       }
     }
-  } catch {}
+  } catch (error) {
+    console.error('TransitionRouter: roleTier lookup failed', { role, error })
+    throw error
+  }
 
   return null
 }
@@ -457,8 +471,14 @@ export class TransitionRouter {
     let entityScope: EntityScope = { areaCd: null, mineCd: null, crossCollieryCds: [] }
     try {
       entityScope = await loadEntityScope(entityId, params.entityType)
-    } catch {
+    } catch (error) {
       // Non-proposal or unresolvable entity scope falls back to empty scope
+      console.warn('TransitionRouter: resolveDeskForRole could not resolve entityScope; falling back to empty scope', {
+        role,
+        entityId,
+        entityType: params.entityType,
+        error: error instanceof Error ? error.message : String(error),
+      })
     }
 
     if (tier === 'unit') {
@@ -530,13 +550,20 @@ export class TransitionRouter {
     let machineCode = proc?.flow_code
     if (!machineCode && entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
       try {
-        const cp = await db.compensation_payroll.findUnique({
-          where: { id: entityId },
-          select: { acq_mode_id: true, acq_proposal: { select: { acq_mode_id: true } } },
-        })
+        const cp = db.compensation_payroll?.findUnique
+          ? await db.compensation_payroll.findUnique({
+              where: { id: entityId },
+              select: { acq_mode_id: true, acq_proposal: { select: { acq_mode_id: true } } },
+            })
+          : null
         const modeId = Number(cp?.acq_mode_id || cp?.acq_proposal?.acq_mode_id || 0)
         machineCode = modeId === 6 ? 'COMPENSATION_PAYROLL_DP' : 'COMPENSATION_PAYROLL'
-      } catch {
+      } catch (error) {
+        console.error('TransitionRouter: compensation_payroll flow lookup failed; falling back to COMPENSATION_PAYROLL', {
+          entityId,
+          entityType,
+          error,
+        })
         machineCode = 'COMPENSATION_PAYROLL'
       }
     }
@@ -588,9 +615,18 @@ export class TransitionRouter {
             for (const adjMineCd of entityScope.crossCollieryCds) {
               let adjAreaCd = entityScope.areaCd
               try {
-                const mine = await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
+                const mine = db.mine?.findUnique
+                  ? await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
+                  : null
                 if (mine?.area_cd) adjAreaCd = mine.area_cd
-              } catch {}
+              } catch (error) {
+                console.error('TransitionRouter: adjacent mine area lookup failed; falling back to entity areaCd', {
+                  entityId,
+                  adjMineCd,
+                  fallbackAreaCd: entityScope.areaCd,
+                  error,
+                })
+              }
               const scope = { level: 'UNIT' as const, areaCd: adjAreaCd, mineCd: adjMineCd }
               const assignees = await usersForDesk(role, scope)
               if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' on adjacent mine ${adjMineCd}`)

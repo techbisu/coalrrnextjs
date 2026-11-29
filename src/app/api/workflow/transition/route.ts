@@ -6,18 +6,24 @@ import { z } from 'zod';
 import { hasAnyRole, hasPermission } from '@/core/authorization/utils/auth-user-guards';
 import { db } from '@/lib/db';
 import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di';
+import { FLOWS } from '@/core/workflow/spine/registry';
+import type { FlowDefinition } from '@/core/workflow/spine/types';
 
 const WorkflowTransitionSchema = z.object({
   moduleCode: z.string().min(1),
   entityType: z.string().min(1),
   entityId: z.string().min(1),
-  transition: z.string().min(1), // Target Phase code, 'forward', or 'return_to_previous'
+  transition: z.string().min(1), // Target Phase code, 'forward', 'return', or 'return_to_previous'
+  action: z.enum(['FORWARD', 'RETURN', 'PEER_FORWARD']).optional(),
   role: z.string().optional(),
-  /** Required on every workflow forward/return action (schema-level, unconditional). */
+  /** Required on every workflow forward/return action (schema-level, unconditional, BR-29 >= 20 chars). */
   comments: z
     .string({ error: "A justification comment is required for every workflow forward or return action." })
     .trim()
-    .min(1, "A justification comment is required for every workflow forward or return action."),
+    .min(1, "A justification comment is required for every workflow forward or return action.")
+    .refine((s) => s.length === 0 || s.trim().length >= 20, {
+      message: "BR-29: Justification must be at least 20 characters",
+    }),
   area_cd: z.string().optional(),
   mine_cd: z.string().optional(),
   unit_cd: z.string().optional(),
@@ -51,6 +57,7 @@ export async function POST(req: NextRequest) {
       entityType,
       entityId,
       transition: targetPhase,
+      action: requestedAction,
       comments,
       mode,
       assignees: requestedAssignees,
@@ -81,6 +88,11 @@ export async function POST(req: NextRequest) {
       return auth.response;
     }
 
+    const actorId = Number(auth.user?.id);
+    if (!auth.user?.id || !Number.isFinite(actorId) || isNaN(actorId)) {
+      return NextResponse.json({ error: 'Unauthorized actor' }, { status: 401 });
+    }
+
     if (mode === 'override') {
       if (!overrideTarget) {
         return badRequest('mode=override requires `overrideTarget: { userId, reason }`.');
@@ -107,15 +119,105 @@ export async function POST(req: NextRequest) {
       return badRequest('No active workflow process found for this entity');
     }
 
-    const trimmedComments = comments?.trim() ?? '';
-    const justification =
-      trimmedComments.length >= 20 ? trimmedComments : `Transition to ${targetPhase} recorded`;
+    const justification = comments.trim();
+
+    const rawTransition = targetPhase.trim();
+    const lowerTransition = rawTransition.toLowerCase();
+    const isSymbolicReturn =
+      lowerTransition === 'return' || lowerTransition === 'return_to_previous';
+    const isSymbolicForward = lowerTransition === 'forward';
+    const isReturnIntent = requestedAction === 'RETURN' || isSymbolicReturn;
+
+    const flow = (FLOWS as Record<string, FlowDefinition | undefined>)[proc.flow_code];
+    let resolvedTargetState = rawTransition;
+    let resolvedAction: string = isReturnIntent
+      ? 'RETURN'
+      : requestedAction ?? 'FORWARD';
+
+    if (isSymbolicReturn) {
+      const returnEdge = flow?.transitions.find(
+        (t) =>
+          t.from === proc.state &&
+          (t.action.toUpperCase() === 'RETURN' ||
+            t.action.toLowerCase().startsWith('return'))
+      );
+      if (!returnEdge) {
+        return badRequest(`Current phase "${proc.state}" has no return target`);
+      }
+      resolvedTargetState = returnEdge.to;
+      resolvedAction = 'RETURN';
+    } else if (isSymbolicForward) {
+      if (requestedAction === 'PEER_FORWARD') {
+        const peerEdge = flow?.transitions.find(
+          (t) => t.from === proc.state && t.action.toUpperCase() === 'PEER_FORWARD'
+        );
+        if (!peerEdge) {
+          return badRequest(`Current phase "${proc.state}" has no peer forward target`);
+        }
+        resolvedTargetState = peerEdge.to;
+        resolvedAction = 'PEER_FORWARD';
+      } else {
+        const forwardCandidates = (flow?.transitions ?? []).filter(
+          (t) =>
+            t.from === proc.state &&
+            t.to !== proc.state &&
+            t.action.toUpperCase() !== 'RETURN' &&
+            t.action.toUpperCase() !== 'REJECT' &&
+            t.action.toUpperCase() !== 'ESCALATE' &&
+            t.action.toUpperCase() !== 'PEER_FORWARD' &&
+            t.action.toUpperCase() !== 'REQUEST_REVIEW' &&
+            !t.action.toLowerCase().includes('reject') &&
+            !t.action.toLowerCase().startsWith('return')
+        );
+        const forwardEdge =
+          forwardCandidates.find(
+            (t) => t.action.toUpperCase() === 'FORWARD' && t.metadata?.variant === 'primary'
+          ) ??
+          forwardCandidates.find((t) => t.action.toUpperCase() === 'FORWARD') ??
+          forwardCandidates.find((t) => t.metadata?.variant === 'primary') ??
+          forwardCandidates[0];
+        if (!forwardEdge) {
+          return badRequest(`Current phase "${proc.state}" has no forward target`);
+        }
+        resolvedTargetState = forwardEdge.to;
+        resolvedAction =
+          forwardEdge.action.toUpperCase() === 'FORWARD' ? 'FORWARD' : forwardEdge.action;
+      }
+    } else if (!requestedAction && !isReturnIntent && flow?.transitions) {
+      const matchingEdges = flow.transitions.filter(
+        (t) => t.from === proc.state && t.to === resolvedTargetState
+      );
+      if (matchingEdges.length > 0) {
+        const hasForwardOrPeer = matchingEdges.some(
+          (t) =>
+            t.action.toUpperCase() === 'FORWARD' ||
+            t.action.toUpperCase() === 'PEER_FORWARD'
+        );
+        const hasOnlyReturn = matchingEdges.every(
+          (t) =>
+            t.action.toUpperCase() === 'RETURN' ||
+            t.action.toLowerCase().startsWith('return')
+        );
+        if (hasOnlyReturn) {
+          resolvedAction = 'RETURN';
+        } else if (!hasForwardOrPeer) {
+          const specializedForward = matchingEdges.find(
+            (t) =>
+              t.action.toUpperCase() !== 'REJECT' &&
+              !t.action.toLowerCase().includes('reject')
+          );
+          if (specializedForward) {
+            resolvedAction = specializedForward.action;
+          }
+        }
+      }
+    }
 
     const result = await workflowSpineEngine.route({
       processId: proc.id,
-      action: 'FORWARD',
-      toState: targetPhase,
-      actorId: Number(auth.user.id),
+      action: resolvedAction,
+      toState: resolvedTargetState,
+      actorId,
       actorRoles: target_role ? [target_role] : (auth.user.roles || ['Surveyor']),
       actorPermissions: auth.user.permissions || [],
       justification,
@@ -137,7 +239,7 @@ export async function POST(req: NextRequest) {
         ? [overrideTarget.userId]
         : requestedAssignees && requestedAssignees.length > 0
           ? requestedAssignees.map((a) => Number(a))
-          : [Number(auth.user.id) || 1];
+          : [actorId];
 
     return ok({
       success: true,

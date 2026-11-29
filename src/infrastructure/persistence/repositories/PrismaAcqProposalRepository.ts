@@ -1,4 +1,4 @@
-import { IProposalRepository, ProposalDTO, PlotScheduleDTO, PlotScheduleLandTypeDTO, MouzaAbstractResultDTO, MouzaAbstractRowDTO, ProposalCostSheetData } from '@/domain/entities/proposal';
+import { IProposalRepository, ProposalDTO, PlotScheduleDTO, PlotScheduleLandTypeDTO, PlotPayload, MouzaAbstractResultDTO, MouzaAbstractRowDTO, ProposalCostSheetData } from '@/domain/entities/proposal';
 import { db } from '@/lib/db';
 import { priorPurchaseResolutionService, PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { Proposal, ProposalId, ScheduleCode, ProposalState, Checklist } from '@/domain/entities/proposal';
@@ -776,19 +776,211 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     }));
   }
 
-  async checkDuplicatePlots(plotNos: string[], mouzaLgd: number, excludeProposalId?: string): Promise<boolean> {
-    const duplicates = await db.plot_schedule.count({
-      where: {
-        plot_no: { in: plotNos },
-        mouza_lgd: BigInt(mouzaLgd),
-        ...(excludeProposalId ? { proposal_id: { not: excludeProposalId } } : {}),
-        acq_status: {
-          notIn: [...proposalConfig.inactivePlotStatuses]
+  async checkDuplicatePlots(
+    plotNosOrPlotsOrProposalId: string | (string | PlotScheduleDTO | PlotPayload)[],
+    mouzaLgdOrPlots?: number | bigint | (string | PlotScheduleDTO | PlotPayload)[],
+    excludeProposalId?: string
+  ): Promise<boolean> {
+    let proposalId: string | undefined = undefined;
+    let rawPlots: (string | PlotScheduleDTO | PlotPayload)[] = [];
+    let defaultMouzaLgd: bigint | undefined = undefined;
+
+    if (typeof plotNosOrPlotsOrProposalId === 'string' && Array.isArray(mouzaLgdOrPlots)) {
+      // Called as: checkDuplicatePlots(proposalId: string, plots: PlotPayload[])
+      proposalId = plotNosOrPlotsOrProposalId;
+      rawPlots = mouzaLgdOrPlots;
+      excludeProposalId = proposalId;
+    } else if (Array.isArray(plotNosOrPlotsOrProposalId)) {
+      // Called as: checkDuplicatePlots(plots: (string | PlotPayload)[], mouzaLgd?: number | bigint, excludeProposalId?: string)
+      rawPlots = plotNosOrPlotsOrProposalId;
+      if (mouzaLgdOrPlots !== undefined && (typeof mouzaLgdOrPlots === 'number' || typeof mouzaLgdOrPlots === 'bigint')) {
+        defaultMouzaLgd = BigInt(mouzaLgdOrPlots);
+      }
+      proposalId = excludeProposalId;
+    }
+
+    if (!rawPlots || rawPlots.length === 0) {
+      return false;
+    }
+
+    interface NormalizedPlot {
+      plot_no: string;
+      mouza_lgd?: bigint;
+      requestedArea?: number;
+      totalRorArea?: number;
+      previouslyPurchasedArea?: number;
+      availableArea?: number;
+    }
+
+    const normalizedPlots: NormalizedPlot[] = [];
+    for (const item of rawPlots) {
+      if (typeof item === 'string') {
+        const trimmed = item.trim();
+        if (trimmed) {
+          normalizedPlots.push({
+            plot_no: trimmed,
+            mouza_lgd: defaultMouzaLgd,
+          });
+        }
+      } else if (item && typeof item === 'object') {
+        const raw = item as any;
+        const pNo = (raw.plot_no || '').trim();
+        if (!pNo) continue;
+        const mLgd = raw.mouza_lgd !== undefined && raw.mouza_lgd !== null
+          ? BigInt(raw.mouza_lgd)
+          : defaultMouzaLgd;
+        const reqArea = raw.to_be_acquired_area !== undefined && raw.to_be_acquired_area !== null
+          ? Number(raw.to_be_acquired_area)
+          : (raw.requested_area !== undefined && raw.requested_area !== null
+            ? Number(raw.requested_area)
+            : (raw.area !== undefined && raw.area !== null ? Number(raw.area) : undefined));
+        const rorArea = raw.total_ror_area !== undefined && raw.total_ror_area !== null
+          ? Number(raw.total_ror_area)
+          : undefined;
+        const prevArea = raw.previously_purchased_area !== undefined && raw.previously_purchased_area !== null
+          ? Number(raw.previously_purchased_area)
+          : undefined;
+        const availArea = raw.available_area !== undefined && raw.available_area !== null
+          ? Number(raw.available_area)
+          : undefined;
+
+        normalizedPlots.push({
+          plot_no: pNo,
+          mouza_lgd: mLgd,
+          requestedArea: reqArea !== undefined && !isNaN(reqArea) ? reqArea : undefined,
+          totalRorArea: rorArea !== undefined && !isNaN(rorArea) ? rorArea : undefined,
+          previouslyPurchasedArea: prevArea !== undefined && !isNaN(prevArea) ? prevArea : undefined,
+          availableArea: availArea !== undefined && !isNaN(availArea) ? availArea : undefined,
+        });
+      }
+    }
+
+    if (normalizedPlots.length === 0) {
+      return false;
+    }
+
+    // 1. Intra-proposal payload check: Reject duplicate plot entries within the incoming payload itself
+    const seenPlots = new Set<string>();
+    for (const plot of normalizedPlots) {
+      const key = `${plot.mouza_lgd ? plot.mouza_lgd.toString() : ''}_${plot.plot_no}`;
+      if (seenPlots.has(key)) {
+        return true;
+      }
+      seenPlots.add(key);
+    }
+
+    // 2. Cross-proposal capacity check: Evaluate capacity and over-allocation across other active proposals
+    for (const plot of normalizedPlots) {
+      const activeSchedules = await db.plot_schedule.findMany({
+        where: {
+          plot_no: plot.plot_no,
+          ...(plot.mouza_lgd !== undefined && plot.mouza_lgd !== BigInt(0) ? { mouza_lgd: plot.mouza_lgd } : {}),
+          ...(excludeProposalId ? { proposal_id: { not: excludeProposalId } } : {}),
+          del_ts: null,
+          acq_status: {
+            notIn: [...proposalConfig.inactivePlotStatuses]
+          }
+        },
+        select: {
+          to_be_acquired_area: true,
+          total_ror_area: true,
+          previously_purchased_area: true,
+          available_area: true,
+        }
+      });
+
+      const alreadyAcquiringArea = activeSchedules.reduce(
+        (sum, s) => sum + Number(s.to_be_acquired_area || 0),
+        0
+      );
+
+      // Resolve available area (avail = T - P)
+      let availableArea: number | undefined = undefined;
+
+      if (plot.availableArea !== undefined) {
+        availableArea = Number(plot.availableArea);
+      } else if (plot.totalRorArea !== undefined) {
+        const T = Number(plot.totalRorArea);
+        let P = plot.previouslyPurchasedArea !== undefined ? Number(plot.previouslyPurchasedArea) : -1;
+        if (P < 0) {
+          P = await priorPurchaseResolutionService.resolvePurchasedAcres({
+            mouzaLgd: plot.mouza_lgd ? Number(plot.mouza_lgd) : undefined,
+            plotNo: plot.plot_no,
+            excludeProposalId,
+          });
+        }
+        P = Math.min(Math.max(0, P), T);
+        availableArea = Math.max(0, T - P);
+      } else if (activeSchedules.length > 0) {
+        const sample = activeSchedules[0];
+        const T = Number(sample.total_ror_area || 0);
+        const P = Number(sample.previously_purchased_area || 0);
+        availableArea = sample.available_area !== null && sample.available_area !== undefined
+          ? Number(sample.available_area)
+          : Math.max(0, T - P);
+      } else {
+        const existingSched = await db.plot_schedule.findFirst({
+          where: {
+            plot_no: plot.plot_no,
+            ...(plot.mouza_lgd !== undefined && plot.mouza_lgd !== BigInt(0) ? { mouza_lgd: plot.mouza_lgd } : {}),
+            del_ts: null,
+          },
+          select: {
+            total_ror_area: true,
+            previously_purchased_area: true,
+            available_area: true,
+          }
+        });
+
+        if (existingSched) {
+          const T = Number(existingSched.total_ror_area || 0);
+          const P = Number(existingSched.previously_purchased_area || 0);
+          availableArea = existingSched.available_area !== null && existingSched.available_area !== undefined
+            ? Number(existingSched.available_area)
+            : Math.max(0, T - P);
+        } else {
+          const lp = await db.land_plot.findFirst({
+            where: {
+              plot_number: plot.plot_no,
+              ...(plot.mouza_lgd !== undefined && plot.mouza_lgd !== BigInt(0) ? { mouza_lgd: plot.mouza_lgd } : {}),
+              del_ts: null,
+            },
+            select: { total_ror_area: true }
+          });
+
+          if (lp) {
+            const T = Number(lp.total_ror_area || 0);
+            const P = await priorPurchaseResolutionService.resolvePurchasedAcres({
+              mouzaLgd: plot.mouza_lgd ? Number(plot.mouza_lgd) : undefined,
+              plotNo: plot.plot_no,
+              excludeProposalId,
+            });
+            availableArea = Math.max(0, T - Math.min(Math.max(0, P), T));
+          }
         }
       }
-    });
 
-    return duplicates > 0;
+      // If no other proposal is actively acquiring this plot, and available area is not exhausted (or unseeded), no conflict
+      if (activeSchedules.length === 0 && (availableArea === undefined || availableArea > 0.0001)) {
+        continue;
+      }
+
+      const avail = availableArea ?? 0;
+      const requestedArea = plot.requestedArea;
+
+      if (requestedArea !== undefined && requestedArea > 0) {
+        if (alreadyAcquiringArea + requestedArea > avail + 0.0001) {
+          return true;
+        }
+      } else {
+        // Without explicit requestedArea, reject if active proposals already exhaust available area
+        if (alreadyAcquiringArea >= avail - 0.0001) {
+          return true;
+        }
+      }
+    }
+
+    return false;
   }
 
   async addPlots(proposalId: string, plots: PlotScheduleDTO[], landTypes: PlotScheduleLandTypeDTO[]): Promise<void> {
@@ -805,8 +997,11 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
           let P = plot.previously_purchased_area !== undefined ? Number(plot.previously_purchased_area) : -1;
           if (P < 0) {
             P = await priorPurchaseResolutionService.resolvePurchasedAcres({
+              plotId: plot.plot_id,
               mouzaLgd: plot.mouza_lgd,
               plotNo: plot.plot_no,
+              plotType: plot.plot_ty,
+              stateLgd: plot.state_lgd,
               excludeProposalId: proposalId,
             });
           }

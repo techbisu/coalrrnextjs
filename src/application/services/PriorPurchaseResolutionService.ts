@@ -85,10 +85,13 @@ export class PriorPurchaseResolutionService {
     plotId?: bigint | number | string | null;
     mouzaLgd?: bigint | number | string | null;
     plotNo?: string | null;
+    plotType?: string | null;
+    stateLgd?: bigint | number | string | null;
     excludeProposalId?: string | null;
   }): Promise<number> {
     const plotIdBigInt = params.plotId ? BigInt(params.plotId) : null;
     const mouzaLgdBigInt = params.mouzaLgd ? BigInt(params.mouzaLgd) : null;
+    const stateLgdBigInt = params.stateLgd ? BigInt(params.stateLgd) : null;
 
     // ── Precedence 1: Land-records era (master.khatian_share + master.mutation) ──
     try {
@@ -96,6 +99,8 @@ export class PriorPurchaseResolutionService {
         plotId: plotIdBigInt,
         mouzaLgd: mouzaLgdBigInt,
         plotNo: params.plotNo,
+        plotType: params.plotType,
+        stateLgd: stateLgdBigInt,
       });
       if (landRecordsAcres > 0) {
         return landRecordsAcres;
@@ -122,7 +127,9 @@ export class PriorPurchaseResolutionService {
         const val = await this.plotRepository.getAttestedPriorPurchaseFromSchedule(
           params.plotNo,
           mouzaLgdBigInt,
-          params.excludeProposalId ?? undefined
+          params.excludeProposalId ?? undefined,
+          plotIdBigInt ?? undefined,
+          stateLgdBigInt ?? undefined
         );
         if (val > 0) return val;
       } catch {

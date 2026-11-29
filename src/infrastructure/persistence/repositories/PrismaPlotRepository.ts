@@ -283,10 +283,73 @@ export class PrismaPlotRepository implements IPlotRepository {
     plotId?: bigint | null
     mouzaLgd?: bigint | null
     plotNo?: string | null
+    plotType?: string | null
+    stateLgd?: bigint | null
   }): Promise<number> {
     try {
-      const plotIdBigInt = params.plotId ?? null
+      let resolvedPlotId = params.plotId ?? null
       const mouzaLgdBigInt = params.mouzaLgd ?? null
+      let resolvedStateLgd = params.stateLgd ?? null
+      const plotType = params.plotType ?? null
+      const cleanPlotNo = (params.plotNo || '').trim()
+
+      let parsedPlotNumber = cleanPlotNo
+      let parsedBataNo = ''
+      if (cleanPlotNo.includes('/')) {
+        const slashIdx = cleanPlotNo.indexOf('/')
+        parsedPlotNumber = cleanPlotNo.substring(0, slashIdx).trim()
+        parsedBataNo = cleanPlotNo.substring(slashIdx + 1).trim()
+      }
+
+      // If plotId was not supplied directly, resolve plot_id using the full cadastral composite key:
+      // (state_lgd + mouza_lgd + plot_type + plot_number + bata_no = plot_id)
+      if (!resolvedPlotId && cleanPlotNo && mouzaLgdBigInt) {
+        // If state_lgd is not supplied directly, resolve it from master.mouza
+        if (!resolvedStateLgd) {
+          try {
+            const mouzaRows: any[] = await db.$queryRaw`
+              SELECT state_lgd FROM master.mouza WHERE mouza_lgd = ${mouzaLgdBigInt} LIMIT 1;
+            `
+            if (mouzaRows && mouzaRows.length > 0 && mouzaRows[0].state_lgd) {
+              resolvedStateLgd = BigInt(mouzaRows[0].state_lgd)
+            }
+          } catch {
+            // Fall through
+          }
+        }
+
+        try {
+          const lpRows: any[] = await db.$queryRaw`
+            SELECT plot_id
+            FROM master.land_plot lp
+            WHERE lp.mouza_lgd = ${mouzaLgdBigInt}
+              AND (${resolvedStateLgd}::bigint IS NULL OR lp.state_lgd = ${resolvedStateLgd})
+              AND (${plotType}::varchar IS NULL OR lp.plot_ty = ${plotType})
+              AND (
+                (lp.plot_number = ${parsedPlotNumber} AND (lp.bata_no = ${parsedBataNo} OR (${parsedBataNo} = '' AND (lp.bata_no IS NULL OR lp.bata_no = ''))))
+                OR lp.plot_number = ${cleanPlotNo}
+                OR CONCAT(lp.plot_number, '/', lp.bata_no) = ${cleanPlotNo}
+              )
+              AND lp.del_ts IS NULL
+            ORDER BY 
+              CASE WHEN ${resolvedStateLgd}::bigint IS NOT NULL AND lp.state_lgd = ${resolvedStateLgd} THEN 0 ELSE 1 END,
+              CASE WHEN lp.plot_ty = 'LR' THEN 1 WHEN lp.plot_ty = 'RS' THEN 2 ELSE 3 END
+            LIMIT 1;
+          `
+          if (lpRows && lpRows.length > 0 && lpRows[0].plot_id) {
+            resolvedPlotId = BigInt(lpRows[0].plot_id)
+          }
+        } catch {
+          // Fall through
+        }
+      }
+
+      if (!resolvedPlotId) {
+        // Without an unambiguous plot_id, we fail safe and cannot query master.khatian_plot
+        return 0
+      }
+
+      // Query ECL shares in master.khatian_share joining master.khatian_plot kp directly on plot_id
       const landRecordsCheck: any[] = await db.$queryRaw`
         SELECT
           COALESCE(SUM(ks.share_acres), 0)::numeric as active_shares,
@@ -298,14 +361,12 @@ export class PrismaPlotRepository implements IPlotRepository {
               AND m.status IN ('APPLIED', 'PROCESSED')
           ), 0)::numeric as pending_mutation_acres
         FROM master.khatian_share ks
-        JOIN master.khatian_plot kp ON (ks.khatian_plot_id = kp.khatian_plot_id OR (ks.khatian_plot_id IS NULL AND kp.khatian_id = ks.khatian_id))
-        LEFT JOIN master.land_plot lp ON lp.plot_id = kp.plot_id
-        JOIN master.land_owner lo ON lo.owner_id  = ks.owner_id
-        WHERE (
-          (${plotIdBigInt}::bigint IS NOT NULL AND kp.plot_id = ${plotIdBigInt})
-          OR (${mouzaLgdBigInt}::bigint IS NOT NULL AND lp.mouza_lgd = ${mouzaLgdBigInt} AND ${params.plotNo || ''} != '' AND (lp.plot_number = ${params.plotNo || ''} OR CONCAT(lp.plot_number, '/', lp.bata_no) = ${params.plotNo || ''}))
-          OR (${plotIdBigInt}::bigint IS NULL AND ${mouzaLgdBigInt}::bigint IS NULL AND ${params.plotNo || ''} != '' AND (lp.plot_number = ${params.plotNo || ''} OR CONCAT(lp.plot_number, '/', lp.bata_no) = ${params.plotNo || ''}))
+        JOIN master.khatian_plot kp ON (
+          ks.khatian_plot_id = kp.khatian_plot_id 
+          OR (ks.khatian_plot_id IS NULL AND kp.khatian_id = ks.khatian_id)
         )
+        JOIN master.land_owner lo ON lo.owner_id  = ks.owner_id
+        WHERE kp.plot_id = ${resolvedPlotId}
           AND lo.owner_code LIKE 'ECL%'
           AND ks.status = 'ACTIVE'
         GROUP BY ks.share_id;
@@ -343,12 +404,65 @@ export class PrismaPlotRepository implements IPlotRepository {
   async getAttestedPriorPurchaseFromSchedule(
     plotNo: string,
     mouzaLgd: bigint,
-    excludeProposalId?: string
+    excludeProposalId?: string,
+    plotId?: bigint | null,
+    stateLgd?: bigint | null
   ): Promise<number> {
     try {
+      let resolvedPlotId = plotId ?? null
+      let resolvedStateLgd = stateLgd ?? null
+      const cleanPlotNo = (plotNo || '').trim()
+
+      if (!resolvedStateLgd && mouzaLgd) {
+        try {
+          const mouzaRows: any[] = await db.$queryRaw`
+            SELECT state_lgd FROM master.mouza WHERE mouza_lgd = ${mouzaLgd} LIMIT 1;
+          `
+          if (mouzaRows && mouzaRows.length > 0 && mouzaRows[0].state_lgd) {
+            resolvedStateLgd = BigInt(mouzaRows[0].state_lgd)
+          }
+        } catch {
+          // Fall through
+        }
+      }
+
+      if (!resolvedPlotId && cleanPlotNo) {
+        try {
+          let parsedPlotNumber = cleanPlotNo
+          let parsedBataNo = ''
+          if (cleanPlotNo.includes('/')) {
+            const slashIdx = cleanPlotNo.indexOf('/')
+            parsedPlotNumber = cleanPlotNo.substring(0, slashIdx).trim()
+            parsedBataNo = cleanPlotNo.substring(slashIdx + 1).trim()
+          }
+
+          const lp = await db.land_plot.findFirst({
+            where: {
+              mouza_lgd: mouzaLgd,
+              ...(resolvedStateLgd ? { state_lgd: resolvedStateLgd } : {}),
+              del_ts: null,
+              OR: [
+                { plot_number: cleanPlotNo },
+                { plot_number: parsedPlotNumber, bata_no: parsedBataNo },
+              ],
+            },
+            select: { plot_id: true },
+          })
+          if (lp?.plot_id) {
+            resolvedPlotId = lp.plot_id
+          }
+        } catch {
+          // Fall through
+        }
+      }
+
+      const orConditions: any[] = [{ plot_no: plotNo, mouza_lgd: mouzaLgd }]
+      if (resolvedPlotId) {
+        orConditions.push({ plot_id: resolvedPlotId })
+      }
+
       const where: any = {
-        plot_no: plotNo,
-        mouza_lgd: mouzaLgd,
+        OR: orConditions,
         del_ts: null,
       }
       if (excludeProposalId) {

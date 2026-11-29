@@ -569,8 +569,8 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
    * Delegates to fail-closed canonical spine guard.
    */
   dossierSealed: async (ctx: GuardContext): Promise<GuardResult> => {
-    const { GUARDS } = await import('@/core/workflow/spine/guards')
-    return GUARDS.dossierSealed(ctx)
+    const { evaluateDossierSealedGuard } = await import('@/core/workflow/spine/guards')
+    return evaluateDossierSealedGuard(ctx)
   },
 
   /**

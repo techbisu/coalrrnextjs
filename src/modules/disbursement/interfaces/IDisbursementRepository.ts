@@ -105,6 +105,11 @@ export interface ExhaustMonetaryResult {
   already_burned: boolean
 }
 
+export interface PlotPurchaseStatusSyncResult {
+  plots_synced: number
+  total_acres_settled: number
+}
+
 export interface AppendLedgerEntryDTO {
   order_id: string
   payroll_line_id: string
@@ -218,6 +223,7 @@ export interface IDisbursementRepository {
   createFormDLedgerRecord?(data: CreateFormDRecordDTO, tx?: TxClient): Promise<FormDLedgerRecordDTO>
   settleFormDLedgerRecord?(entryId: string, utr: string, actor: string, tx?: TxClient): Promise<boolean>
   updateClaimPaymentStatus?(claimId: string, state: string, actor: string, tx?: TxClient): Promise<boolean>
+  syncSettledBatchToPurchaseStatus?(orderId: string, actor: string, tx?: TxClient): Promise<PlotPurchaseStatusSyncResult>
   countFormDLedgerEntries(proposalId?: string): Promise<number>
   verifyLedgerChain(): Promise<ChainVerificationResult>
 

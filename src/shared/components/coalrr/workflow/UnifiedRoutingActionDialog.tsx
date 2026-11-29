@@ -45,7 +45,7 @@ import { usePermission } from '@/core/authorization/hooks/usePermission'
 import { isPrivileged } from '@/core/authorization/privilege'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { toast } from 'sonner'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, resolveModuleCodeForEntityType } from '@/core/config/module-codes.config'
 import { DocumentUploader, type UploadedDoc } from '@/shared/components/coalrr/DocumentUploader'
 import {
   WorkflowActionSchema,
@@ -59,6 +59,7 @@ export interface UnifiedRoutingActionDialogProps {
   processId?: string
   entityType?: string
   entityId: string
+  moduleCode?: string
   defaultAction?: WorkflowActionType | 'ESCALATE' | 'REVIEW_REQUEST'
   targetPhase?: string
   targetTransitionLabel?: string
@@ -155,6 +156,7 @@ export function UnifiedRoutingActionDialog({
   processId: initialProcessId,
   entityType = CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
   entityId,
+  moduleCode,
   defaultAction = 'FORWARD',
   targetPhase,
   targetTransitionLabel,
@@ -201,18 +203,10 @@ export function UnifiedRoutingActionDialog({
   // Attached supporting documents managed via Global File Uploader
   const [attachedDocs, setAttachedDocs] = useState<UploadedDoc[]>([])
 
-  const routingModuleCode = useMemo<string>(() => {
-    if (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
-      return MODULE_CODES.COMPENSATION_PAYROLL
-    } else if (entityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
-      return MODULE_CODES.RNR_PAYROLL
-    } else if (entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
-      return MODULE_CODES.PAF_CENSUS
-    } else if (entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
-      return MODULE_CODES.EMPLOYMENT_APP
-    }
-    return MODULE_CODES.LAND_SCHEDULE
-  }, [entityType])
+  const routingModuleCode = useMemo<string>(
+    () => resolveModuleCodeForEntityType(entityType, moduleCode),
+    [entityType, moduleCode]
+  )
 
   const watchedAction = watch('action')
   const watchedComments = watch('comments') || ''
@@ -254,23 +248,15 @@ export function UnifiedRoutingActionDialog({
     entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
 
   const { data: routePreviewData, isLoading: isDesksLoading } = useQuery({
-    queryKey: ['workflow-route-preview', entityType, entityId, watchedAction, watchedToState],
+    queryKey: ['workflow-route-preview', routingModuleCode, entityType, entityId, watchedAction, watchedToState],
     queryFn: async () => {
-      const transitionParam = watchedAction === 'RETURN' ? 'return' : watchedToState || 'forward'
-      let moduleParam: string = MODULE_CODES.LAND_SCHEDULE
-      if (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
-        moduleParam = MODULE_CODES.COMPENSATION_PAYROLL
-      } else if (entityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
-        moduleParam = MODULE_CODES.RNR_PAYROLL
-      } else if (entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
-        moduleParam = MODULE_CODES.PAF_CENSUS
-      } else if (entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
-        moduleParam = MODULE_CODES.EMPLOYMENT_APP
-      }
+      const isReturn = watchedAction === 'RETURN'
+      const transitionParam = isReturn ? watchedToState || 'return' : watchedToState || 'forward'
+      const intentParam = isReturn ? '&intent=return' : ''
       const res = await fetch(
-        `/api/workflow/route-preview/${moduleParam}/${encodeURIComponent(entityType)}/${encodeURIComponent(
+        `/api/workflow/route-preview/${encodeURIComponent(routingModuleCode)}/${encodeURIComponent(entityType)}/${encodeURIComponent(
           entityId
-        )}?transition=${encodeURIComponent(transitionParam)}`
+        )}?transition=${encodeURIComponent(transitionParam)}${intentParam}`
       )
       if (!res.ok) return null
       return res.json()

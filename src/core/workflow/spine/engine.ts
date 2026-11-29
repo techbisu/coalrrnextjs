@@ -108,7 +108,7 @@ export class WorkflowSpineEngine {
         ? new PrismaTransactionManager(options.prisma)
         : new PrismaTransactionManager())
     this.flows = options.flows ?? {}
-    this.guards = options.guards ?? { ...GUARDS }
+    this.guards = options.guards ? { ...options.guards } : { ...GUARDS }
     this.eventBus = options.eventBus
 
     if (options.plugins) {

@@ -346,4 +346,128 @@ describe('workflow/transition route — comments required on every forward/retur
       })
     )
   })
+
+  it('rejects comments shorter than 20 characters with BR-29 error and does not pad', async () => {
+    const res = await POST(postJson({ ...BASE, comments: 'Too short note' }))
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error).toContain('BR-29: Justification must be at least 20 characters')
+    expect(mockWorkflowSpineEngine.route).not.toHaveBeenCalled()
+  })
+
+  it('passes trimmed 20+ character comments directly without silent padding', async () => {
+    const res = await POST(postJson({ ...BASE, comments: '  Verified all 20 chars!  ' }))
+    expect(res.status).toBe(200)
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
+      expect.objectContaining({
+        justification: 'Verified all 20 chars!',
+      })
+    )
+  })
+})
+
+describe('workflow/transition route — Wave 2 action resolution & strict actor auth', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    clearWorkflowAuthorityCaches()
+  })
+
+  it('forwards explicit action=RETURN with explicit target state to workflowSpineEngine.route', async () => {
+    vi.mocked(db.process.findFirst).mockResolvedValueOnce({
+      id: 'proc-1',
+      entity_type: 'acq_land_schedule',
+      entity_id: 'p1',
+      flow_code: 'LAND_SCHEDULE_CBA',
+      state: 'UnitSubmitted',
+    } as any)
+
+    const res = await POST(
+      postJson({
+        ...BASE,
+        transition: 'Drafting',
+        action: 'RETURN',
+        comments: 'Returning proposal to drafting for plot correction',
+      })
+    )
+    expect(res.status).toBe(200)
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
+      expect.objectContaining({
+        processId: 'proc-1',
+        action: 'RETURN',
+        toState: 'Drafting',
+        justification: 'Returning proposal to drafting for plot correction',
+      })
+    )
+  })
+
+  it('resolves symbolic transition=return_to_previous from FLOWS[proc.flow_code] and sets action=RETURN', async () => {
+    vi.mocked(db.process.findFirst).mockResolvedValueOnce({
+      id: 'proc-1',
+      entity_type: 'acq_land_schedule',
+      entity_id: 'p1',
+      flow_code: 'LAND_SCHEDULE_CBA',
+      state: 'UnitSubmitted',
+    } as any)
+
+    const res = await POST(
+      postJson({
+        ...BASE,
+        transition: 'return_to_previous',
+        comments: 'Returning to previous state due to missing Form VII',
+      })
+    )
+    expect(res.status).toBe(200)
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
+      expect.objectContaining({
+        processId: 'proc-1',
+        action: 'RETURN',
+        toState: 'Drafting',
+      })
+    )
+  })
+
+  it('resolves symbolic transition=forward from FLOWS[proc.flow_code]', async () => {
+    const res = await POST(
+      postJson({
+        ...BASE,
+        transition: 'forward',
+        comments: 'Submitting proposal from Drafting to Unit office',
+      })
+    )
+    expect(res.status).toBe(200)
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
+      expect.objectContaining({
+        processId: 'proc-1',
+        action: 'FORWARD',
+        toState: 'UnitSubmitted',
+      })
+    )
+  })
+
+  it('returns 401 Unauthorized actor when auth.user.id is missing or invalid', async () => {
+    setActor({ id: undefined as any, name: 'No Id', email: 'noid@example.com', roles: ['Land Clerk'], permissions: ['proposal.submit'] })
+    const resMissing = await POST(postJson({ ...BASE }))
+    expect(resMissing.status).toBe(401)
+    const bodyMissing = await resMissing.json()
+    expect(bodyMissing.error).toBe('Unauthorized actor')
+
+    setActor({ id: 'not-a-number' as any, name: 'Bad Id', email: 'badid@example.com', roles: ['Land Clerk'], permissions: ['proposal.submit'] })
+    const resNaN = await POST(postJson({ ...BASE }))
+    expect(resNaN.status).toBe(401)
+    const bodyNaN = await resNaN.json()
+    expect(bodyNaN.error).toBe('Unauthorized actor')
+  })
+
+  it('uses actual numeric actor id in routedAssignees without || 1 fallback', async () => {
+    setActor({ id: 42, name: 'Surveyor 42', email: 's42@example.com', roles: ['Land Clerk'], permissions: ['proposal.submit'] })
+    const res = await POST(postJson({ ...BASE, mode: 'auto' }))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.routedAssignees).toEqual([42])
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: 42,
+      })
+    )
+  })
 })

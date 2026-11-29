@@ -110,6 +110,32 @@ class InMemoryDisbursementRepository implements Partial<IDisbursementRepository>
     return record
   }
 
+  async appendLedgerEntry(data: any): Promise<any> {
+    for (const entry of this.ledgerEntries.values()) {
+      if (entry.idempotency_key === data.idempotency_key) {
+        return { success: true, entry_id: entry.id, already_paid: true }
+      }
+    }
+    const id = `fld-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const record: FormDLedgerRecordDTO = {
+      id,
+      order_id: data.order_id,
+      proposal_id: 'mock-proposal',
+      payee_type: data.payee_type,
+      payee_pan_hash: data.payee_pan_hash || null,
+      payee_name: data.payee_name || 'Payee',
+      amount_land: data.amount_land,
+      amount_rnr: data.amount_rnr,
+      idempotency_key: data.idempotency_key,
+      paid_at: new Date(),
+      state: 'RELEASED',
+      entry_by: data.entry_by,
+      entry_ts: new Date(),
+    }
+    this.ledgerEntries.set(id, record)
+    return { success: true, entry_id: id, already_paid: false }
+  }
+
   async settleFormDLedgerRecord(entryId: string, utr: string, actor: string): Promise<boolean> {
     let matched = false
     for (const [id, record] of this.ledgerEntries.entries()) {
@@ -228,6 +254,7 @@ describe('Wave 3: Form-D Ledger & RTGS Payment Batches ($C9$, BR-6)', () => {
         beneficiary_name: 'Priya Sharma',
         amount: 250000.5,
         ifsc: 'SBIN0001234',
+        payroll_line_id: 'm4-line-001',
         entry_by: 'finance_officer',
       }
 

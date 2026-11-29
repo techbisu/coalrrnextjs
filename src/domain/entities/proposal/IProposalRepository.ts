@@ -47,6 +47,7 @@ export interface ProposalDTO {
 export interface PlotScheduleDTO {
   schedule_id?: string;
   proposal_id: string;
+  plot_id?: string | bigint | number | null;
   plot_no: string;
   plot_ty?: string;
   plot_number?: string;
@@ -69,6 +70,18 @@ export interface PlotScheduleDTO {
   available_area?: number;
   annexure_state?: 'A' | 'B' | 'C' | string;
 }
+
+export type PlotPayload = string | {
+  plot_no: string;
+  mouza_lgd?: number | bigint | string;
+  to_be_acquired_area?: number | string | any;
+  total_ror_area?: number | string | any;
+  previously_purchased_area?: number | string | any;
+  available_area?: number | string | any;
+  area?: number | string | any;
+  requested_area?: number | string | any;
+  [key: string]: any;
+};
 
 export interface PlotScheduleLandTypeDTO {
   schedule_land_type_id?: number;
@@ -138,7 +151,11 @@ export interface IProposalRepository {
   getPlotsByProposalId(proposalId: string): Promise<PlotScheduleDTO[]>;
   getLandTypesByScheduleId(scheduleId: string): Promise<PlotScheduleLandTypeDTO[]>;
   getLandTypeDetails(landtIds: (string | number)[]): Promise<any[]>;
-  checkDuplicatePlots(plotNos: string[], mouzaLgd: number, excludeProposalId?: string): Promise<boolean>;
+  checkDuplicatePlots(
+    plotNosOrPlotsOrProposalId: string | (string | PlotScheduleDTO | PlotPayload)[],
+    mouzaLgdOrPlots?: number | bigint | (string | PlotScheduleDTO | PlotPayload)[],
+    excludeProposalId?: string
+  ): Promise<boolean>;
   getProposalDetailsWithPlots(proposalId: string): Promise<any>;
   getMouzaAbstract(proposalId: string): Promise<MouzaAbstractResultDTO | null>;
   updateProposalCostSheet(proposalId: string, costData: ProposalCostSheetData): Promise<ProposalDTO>;

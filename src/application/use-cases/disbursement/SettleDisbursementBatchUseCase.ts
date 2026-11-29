@@ -41,6 +41,7 @@ export interface SettleDisbursementBatchResult {
   settled_lines_count: number
   claims_marked_paid: number
   settled_at: number
+  plots_synced?: number
 }
 
 export class SettleDisbursementBatchUseCase
@@ -190,6 +191,17 @@ export class SettleDisbursementBatchUseCase
           tx
         )
 
+        // Sync settled batch to master.plot_purchase_status & update plot_schedule (Vulnerability 4)
+        let plotsSynced = 0
+        if (this.disbursementRepository.syncSettledBatchToPurchaseStatus) {
+          const syncRes = await this.disbursementRepository.syncSettledBatchToPurchaseStatus(
+            batch.order_id,
+            request.actor,
+            tx
+          )
+          plotsSynced = syncRes?.plots_synced || 0
+        }
+
         // Publish DISBURSEMENT_SETTLED Outbox Event
         await EventBus.publish(
           {
@@ -206,6 +218,7 @@ export class SettleDisbursementBatchUseCase
               settled_lines_count: linesSettled,
               lines_settled: linesSettled,
               claims_marked_paid: claimsUpdated,
+              plots_synced: plotsSynced,
               settled_at: epochNow,
               status: 'SETTLED',
             },
@@ -217,6 +230,7 @@ export class SettleDisbursementBatchUseCase
           lines_settled: linesSettled,
           settled_lines_count: linesSettled,
           claims_marked_paid: claimsUpdated,
+          plots_synced: plotsSynced,
         }
       })
 
@@ -227,6 +241,7 @@ export class SettleDisbursementBatchUseCase
         lines_settled: settlementData.lines_settled,
         settled_lines_count: settlementData.settled_lines_count,
         claims_marked_paid: settlementData.claims_marked_paid,
+        plots_synced: settlementData.plots_synced,
         settled_at: epochNow,
       })
     } catch (error) {

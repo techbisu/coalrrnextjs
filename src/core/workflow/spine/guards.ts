@@ -24,6 +24,74 @@ import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { PHASE_EDX_REQUIREMENTS } from '@/core/workflow/guards/EdxOutcomeGuard'
 
 /**
+ * Canonical dossier sealing verification helper (BR-21, C5).
+ * Extracted as a named function so module plugins cannot trigger recursion if GUARDS is shadowed.
+ */
+export async function evaluateDossierSealedGuard(
+  ctx: GuardContext
+): Promise<GuardResult> {
+  try {
+    const txClient = ctx.tx as any
+    const client = txClient?.manual_milestone ? txClient : ((await import('@/lib/db')).db as any)
+
+    if (typeof client?.manual_milestone?.findFirst !== 'function') {
+      return {
+        passed: false,
+        reason: 'DOSSIER_NOT_SEALED',
+      }
+    }
+
+    const milestone = await client.manual_milestone.findFirst({
+      where: {
+        entity_id: ctx.entityId,
+        milestone_type: 'DOSSIER_SEALED',
+        outcome: 'COMPLETED',
+      },
+      orderBy: { entry_ts: 'desc' },
+    })
+
+    if (!milestone) {
+      return {
+        passed: false,
+        reason: 'DOSSIER_NOT_SEALED',
+      }
+    }
+
+    // When found -> verify SHA256 integrity if meta_json.manifest_sha256 is present
+    let manifestSha256: string | undefined = (milestone as any).meta_json?.manifest_sha256
+    if (!manifestSha256 && milestone.remarks) {
+      try {
+        const parsed = JSON.parse(milestone.remarks)
+        manifestSha256 = parsed?.manifest_sha256
+      } catch {
+        // not JSON remarks
+      }
+    }
+
+    if (manifestSha256) {
+      const { sealDossierUseCase } = await import('@/core/workflow/services/SealDossierUseCase')
+      const sealResult = await sealDossierUseCase.verifySeal({
+        entityType: ctx.entityType,
+        entityId: ctx.entityId,
+      })
+      if (!sealResult.isSuccess || !sealResult.value.intact) {
+        return {
+          passed: false,
+          reason: `Dossier seal broken or missing: ${sealResult.error ?? 'Integrity verification failed'}`,
+        }
+      }
+    }
+
+    return { passed: true }
+  } catch {
+    return {
+      passed: false,
+      reason: 'DOSSIER_NOT_SEALED',
+    }
+  }
+}
+
+/**
  * Universal Guard Map
  */
 export const GUARDS: Record<string, GuardFn> = {
@@ -243,65 +311,7 @@ export const GUARDS: Record<string, GuardFn> = {
    * Fail-closed: requires a valid COMPLETED DOSSIER_SEALED milestone record in the database.
    */
   dossierSealed: async (ctx: GuardContext): Promise<GuardResult> => {
-    try {
-      const txClient = ctx.tx as any
-      const client = txClient?.manual_milestone ? txClient : ((await import('@/lib/db')).db as any)
-
-      if (typeof client?.manual_milestone?.findFirst !== 'function') {
-        return {
-          passed: false,
-          reason: 'DOSSIER_NOT_SEALED',
-        }
-      }
-
-      const milestone = await client.manual_milestone.findFirst({
-        where: {
-          entity_id: ctx.entityId,
-          milestone_type: 'DOSSIER_SEALED',
-          outcome: 'COMPLETED',
-        },
-        orderBy: { entry_ts: 'desc' },
-      })
-
-      if (!milestone) {
-        return {
-          passed: false,
-          reason: 'DOSSIER_NOT_SEALED',
-        }
-      }
-
-      // When found -> verify SHA256 integrity if meta_json.manifest_sha256 is present
-      let manifestSha256: string | undefined = (milestone as any).meta_json?.manifest_sha256
-      if (!manifestSha256 && milestone.remarks) {
-        try {
-          const parsed = JSON.parse(milestone.remarks)
-          manifestSha256 = parsed?.manifest_sha256
-        } catch {
-          // not JSON remarks
-        }
-      }
-
-      if (manifestSha256) {
-        const { sealDossierUseCase } = await import('@/core/workflow/services/SealDossierUseCase')
-        const sealResult = await sealDossierUseCase.verifySeal({
-          entityType: ctx.entityType,
-          entityId: ctx.entityId,
-        })
-        if (!sealResult.isSuccess || !sealResult.value.intact) {
-          return {
-            passed: false,
-            reason: `Dossier seal broken or missing: ${sealResult.error ?? 'Integrity verification failed'}`,
-          }
-        }
-      }
-
-      return { passed: true }
-    } catch {
-      return {
-        passed: false,
-        reason: 'DOSSIER_NOT_SEALED',
-      }
-    }
+    return evaluateDossierSealedGuard(ctx)
   },
 
   /**

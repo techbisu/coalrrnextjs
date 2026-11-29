@@ -246,7 +246,7 @@ async function drainPendingTasks(proposalId: string, stepId: string): Promise<nu
     return r.rows as Array<{ user_id: number; email: string }>
   })
   const emailByUserId = new Map(users.map(u => [u.user_id, u.email]))
-  const personaByEmail = new Map(Object.entries(PERSONAS).map(([k, v]) => [v.email, k as PersonaKey]))
+  const personaByEmail = new Map<string, PersonaKey>(Object.entries(PERSONAS).map(([k, v]) => [v.email, k as PersonaKey]))
   const personaByRole = new Map(Object.entries(ROLE_BY_PERSONA).map(([p, role]) => [role, p as PersonaKey]))
 
   let completed = 0
@@ -293,7 +293,7 @@ async function forward(proposalId: string, persona: PersonaKey, stepId: string, 
       entityId: proposalId,
       transition,
       mode: 'auto',
-      comments: 'm2 walk harness',
+      comments: 'm2 walk harness transition verification',
     })
     if (res.status === 200 && res.json?.success) {
       record(`${stepId}:forward(${PERSONAS[p].label})`, true, `→ ${res.json?.toState}`)
@@ -418,7 +418,7 @@ async function walkCba(): Promise<boolean> {
       // the EDX gate is the gate under test — never a desk mismatch.
       await drainPendingTasks(id, `${g.step}-neg`)
       const blocked = await api('superadmin', 'POST', '/api/workflow/transition', {
-        moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto', comments: 'm2 walk N3 test',
+        moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto', comments: 'm2 walk N3 edx gate verification test',
       })
       record(`${g.step}-N3-edx-block`, blocked.status === 400 && JSON.stringify(blocked.json).includes(g.type),
         blocked.status === 400 ? 'blocked pre-record ✓' : `HTTP ${blocked.status} ${JSON.stringify(blocked.json).slice(0, 160)}`)
@@ -508,7 +508,7 @@ async function walkRf(): Promise<boolean> {
     ok = assertEq('RF-08-at', await currentState(id), 'StateLaApplicationPending') && ok
     await drainPendingTasks(id, 'RF-09-N3-drain')
     const blocked = await api('superadmin', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto', comments: 'm2 walk N3 test',
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto', comments: 'm2 walk N3 state LA edx gate test',
     })
     const n3body = JSON.stringify(blocked.json)
     const n3ok = blocked.status === 400 && /STATE_LA_APPLICATION|StateLaApplication/i.test(n3body)
@@ -553,7 +553,7 @@ async function t3Negatives(): Promise<boolean> {
 
     // N1: wrong-area actor attempts a forward.
     const n1 = await api('adjClerk', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto', comments: 'm2 walk N3 test',
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto', comments: 'm2 walk N1 wrong area authorization test',
     })
     record('T3-N1-wrong-area-403', [401, 403].includes(n1.status), `HTTP ${n1.status} ${JSON.stringify(n1.json).slice(0, 140)}`)
     ok = [401, 403].includes(n1.status) && ok
@@ -563,14 +563,14 @@ async function t3Negatives(): Promise<boolean> {
     // block comes from FSM validation, not the earlier phase-role gate: no FSM
     // row HqVetting→Published exists.
     const n2 = await api('gmplanning', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'Published', mode: 'auto',
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'Published', mode: 'auto', comments: 'm2 walk N2 skip ahead transition test',
     })
     record('T3-N2-skip-ahead-4xx', n2.status >= 400 && n2.status < 500, `HTTP ${n2.status} ${JSON.stringify(n2.json).slice(0, 140)}`)
     ok = (n2.status >= 400 && n2.status < 500) && ok
 
     // N4: deprecated target_user_id.
     const n4 = await api('clerk', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', target_user_id: '39', comments: 'T3 N4 test',
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', target_user_id: '39', comments: 'm2 walk N4 deprecated target user id test',
     })
     record('T3-N4-target-user-id-400', n4.status === 400 && JSON.stringify(n4.json).includes('target_user_id'), `HTTP ${n4.status}`)
     ok = (n4.status === 400) && ok
@@ -579,7 +579,7 @@ async function t3Negatives(): Promise<boolean> {
     // Section 4.6 rejection (not the phase gate) produces the 400. 999999 is
     // necessarily outside the computed recipient set.
     const n5 = await api('areagm', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'suggest', assignees: [999999], comments: 'T3 N5 test',
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'suggest', assignees: [999999], comments: 'm2 walk N5 suggest outside computed set test',
     })
     record('T3-N5-suggest-outside-400', n5.status === 400 && JSON.stringify(n5.json).includes('not in the computed recipient set'),
       `HTTP ${n5.status} ${JSON.stringify(n5.json).slice(0, 140)}`)
@@ -590,7 +590,7 @@ async function t3Negatives(): Promise<boolean> {
     // permission, so the 403 is specifically the override-authority gate
     // (assignment ≠ authority).
     const n6 = await api('areagm', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'override', comments: 'T3 N6 test',
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'override', comments: 'm2 walk N6 non-privileged override test',
       overrideTarget: { userId: 39, reason: 'T3 negative: non-privileged override attempt' },
     })
     record('T3-N6-override-403', n6.status === 403 && JSON.stringify(n6.json).includes('proposal.reassign'),

@@ -42,8 +42,7 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
       }
 
       // Check duplicates
-      const plotNos = request.plots.map(p => p.plot_no);
-      const hasDuplicates = await this.proposalRepo.checkDuplicatePlots(plotNos, request.mouzaLgd);
+      const hasDuplicates = await this.proposalRepo.checkDuplicatePlots(request.plots, request.mouzaLgd, request.proposalId);
       if (hasDuplicates) {
         throw new DuplicatePlotException(`One or more requested plots have already been acquired or are in an active proposal. Hard Stop.`);
       }

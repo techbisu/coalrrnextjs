@@ -37,9 +37,39 @@ import * as ReExecuteRoute from '@/app/api/workflow/routing-action/[id]/re-execu
 vi.mock('@/lib/db', () => ({
   db: {
     checklist_submission: { findMany: vi.fn(async () => []) },
+    checklist_requirement_rule: { findMany: vi.fn(async () => []) },
     document_instance: { findMany: vi.fn(async () => []) },
     manual_milestone: { findMany: vi.fn(async () => [{ id: '1' }]) },
     plot_schedule: { findMany: vi.fn(async () => []) },
+    entity_flag: { findMany: vi.fn(async () => []) },
+    compensation_payroll: {
+      findUnique: vi.fn(async ({ where }: any) => ({
+        id: where?.id ?? 'PAY-301',
+        payroll_code: where?.id ?? 'PAY-301',
+        state: 'Drafting',
+        total_award: 0,
+        landowner_count: 0,
+        multiplication_factor: 1,
+        acq_mode_id: 2,
+        meta: null,
+        compensation_payroll_line: [],
+      })),
+    },
+    payroll: {
+      findUnique: vi.fn(async ({ where }: any) => ({
+        id: where?.id ?? 'RNR-PR-NEW-0002',
+        payroll_code: where?.id ?? 'RNR-PR-NEW-0002',
+        state: 'Drafting',
+        rr_award_no: null,
+        total_award: 0,
+        family_count: 0,
+        is_rfctlarr_mode: false,
+        acq_mode_id: 2,
+        meta: null,
+        acq_proposal: null,
+      })),
+    },
+    $queryRaw: vi.fn(async () => []),
     process: {
       findFirst: vi.fn(async () => null),
       findUnique: vi.fn(async () => null),

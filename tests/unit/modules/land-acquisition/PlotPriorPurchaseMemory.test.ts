@@ -6,6 +6,9 @@ import { db } from '@/lib/db'
 vi.mock('@/lib/db', () => ({
   db: {
     $queryRaw: vi.fn(),
+    land_plot: {
+      findFirst: vi.fn(),
+    },
     plot_schedule: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -41,6 +44,27 @@ describe('Plot Prior Purchase Memory & Land Records Query (Vulnerability Fixes)'
 
       expect(result).toBe(2.0)
       expect(db.$queryRaw).toHaveBeenCalledTimes(1)
+    })
+
+    it('resolves plot_id first from master.land_plot when plotId is not supplied directly', async () => {
+      // First query: resolution of plot_id from master.land_plot
+      vi.mocked(db.$queryRaw).mockResolvedValueOnce([
+        { plot_id: '205' },
+      ])
+      // Second query: actual share calculation on kp.plot_id = 205
+      vi.mocked(db.$queryRaw).mockResolvedValueOnce([
+        { active_shares: '3.0000', pending_mutation_acres: '0.5000' },
+      ])
+
+      const result = await repo.getLandRecordsPurchasedAcres({
+        mouzaLgd: BigInt(5001),
+        stateLgd: BigInt(19),
+        plotType: 'LR',
+        plotNo: '45/1',
+      })
+
+      expect(result).toBe(3.5)
+      expect(db.$queryRaw).toHaveBeenCalledTimes(2)
     })
 
     it('returns 0 when no ECL shares are found or table is empty', async () => {
@@ -123,23 +147,27 @@ describe('Plot Prior Purchase Memory & Land Records Query (Vulnerability Fixes)'
     it('excludes current proposal being edited to prevent double-counting', async () => {
       // Current proposal is prop-b being edited.
       // prop-a is closed with 1.5 acres acquired.
-      vi.mocked(db.plot_schedule.findMany).mockImplementationOnce(async (args: any) => {
-        expect(args.where.proposal_id).toEqual({ not: 'prop-b' })
-        return [
-          {
-            schedule_id: BigInt(1),
-            proposal_id: 'prop-a',
-            previously_purchased_area: 0,
-            annexure_b_exhausted_area: 0,
-            to_be_acquired_area: 1.5,
-            poss_status: 'TAKEN',
-            acq_status: 'CLOSED',
-          },
-        ] as any
-      })
+      vi.mocked(db.plot_schedule.findMany).mockResolvedValueOnce([
+        {
+          schedule_id: BigInt(1),
+          proposal_id: 'prop-a',
+          previously_purchased_area: 0,
+          annexure_b_exhausted_area: 0,
+          to_be_acquired_area: 1.5,
+          poss_status: 'TAKEN',
+          acq_status: 'CLOSED',
+        },
+      ] as any)
 
       const result = await repo.getAttestedPriorPurchaseFromSchedule('45', BigInt(5001), 'prop-b')
       expect(result).toBe(1.5)
+      expect(db.plot_schedule.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            proposal_id: { not: 'prop-b' },
+          }),
+        })
+      )
     })
 
     it('does not double-count when an open proposal already records previously_purchased_area derived from closed acquisition', async () => {
@@ -237,7 +265,44 @@ describe('Plot Prior Purchase Memory & Land Records Query (Vulnerability Fixes)'
       expect(mockPlotRepo.getAttestedPriorPurchaseFromSchedule).toHaveBeenCalledWith(
         '45',
         BigInt(5001),
-        'prop-current'
+        'prop-current',
+        undefined,
+        undefined
+      )
+    })
+
+    it('forwards plotId to getAttestedPriorPurchaseFromSchedule in Precedence 3 when supplied', async () => {
+      const mockPlotRepo = {
+        getLandRecordsPurchasedAcres: vi.fn().mockResolvedValue(0),
+        getAttestedPurchasedAcres: vi.fn().mockResolvedValue(0),
+        getAttestedPriorPurchaseFromSchedule: vi.fn().mockResolvedValue(2.5),
+        findById: vi.fn(),
+        findAllPlots: vi.fn(),
+        getPlotsByProposal: vi.fn(),
+        getPlotSchedulesByProposal: vi.fn(),
+        tagPriorPurchase: vi.fn(),
+        updatePlotScheduleArea: vi.fn(),
+        getPlotsForAnnexureSummary: vi.fn(),
+        getPlotsForReconciliation: vi.fn(),
+      }
+
+      const service = new PriorPurchaseResolutionService(mockPlotRepo as any)
+
+      const result = await service.resolvePurchasedAcres({
+        plotId: 205,
+        plotNo: '45/1',
+        mouzaLgd: 5001,
+        stateLgd: 19,
+        excludeProposalId: 'prop-current',
+      })
+
+      expect(result).toBe(2.5)
+      expect(mockPlotRepo.getAttestedPriorPurchaseFromSchedule).toHaveBeenCalledWith(
+        '45/1',
+        BigInt(5001),
+        'prop-current',
+        BigInt(205),
+        BigInt(19)
       )
     })
   })

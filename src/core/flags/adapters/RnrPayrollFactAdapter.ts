@@ -14,7 +14,9 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
 
   async resolveDomainFacts(entityId: string): Promise<Record<string, any>> {
     // 1. Primary Strategy: Query canonical rnr.payroll & rnr.payroll_line via raw query
-    const rawRows = await db.$queryRaw<any[]>`
+    const rawRows =
+      typeof (db as any)?.$queryRaw === 'function'
+        ? await db.$queryRaw<any[]>`
       SELECT 
         p.id,
         p.payroll_code,
@@ -37,6 +39,7 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
       WHERE p.id = ${entityId}
       GROUP BY p.id, p.payroll_code, p.proposal_id, ap.proj_cd, p.acq_mode_id, p.rr_award_no, p.state, p.family_count, p.total_award, p.is_rfctlarr_mode, p.meta
     `.catch(() => [] as any[])
+        : []
 
     if (rawRows.length > 0) {
       const r = rawRows[0]

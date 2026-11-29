@@ -234,6 +234,116 @@ export function normalizeModuleCode(rawCode?: string | null): CanonicalModuleCod
   return 'LAND_SCHEDULE' // Default safe fallback
 }
 
+const VALID_MODULE_CODE_VALUES = new Set<string>(Object.values(MODULE_CODES))
+
+const ENTITY_TYPE_TO_MODULE_CODE: Record<string, string> = {
+  // Land Acquisition
+  [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE]: MODULE_CODES.LAND_SCHEDULE,
+  land_schedule: MODULE_CODES.LAND_SCHEDULE,
+  proposal: MODULE_CODES.LAND_SCHEDULE,
+  acq_proposal: MODULE_CODES.LAND_SCHEDULE,
+  land_acq_proposal: MODULE_CODES.LAND_SCHEDULE,
+  land_acq_schedule: MODULE_CODES.LAND_SCHEDULE,
+  land_acquisition: MODULE_CODES.LAND_SCHEDULE,
+
+  // Compensation Payroll
+  [CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL]: MODULE_CODES.COMPENSATION_PAYROLL,
+  payroll: MODULE_CODES.COMPENSATION_PAYROLL,
+
+  // R&R Payroll / Allotment
+  [CHECKABLE_ENTITY_TYPES.RNR_PAYROLL]: MODULE_CODES.RNR_PAYROLL,
+  rnr_allotment: MODULE_CODES.RNR_PAYROLL,
+  rnr: MODULE_CODES.RNR_PAYROLL,
+  rnr_asset_payroll: MODULE_CODES.RNR_PAYROLL,
+
+  // PAF Census
+  [CHECKABLE_ENTITY_TYPES.PAF_FAMILY]: MODULE_CODES.PAF_CENSUS,
+  [CHECKABLE_ENTITY_TYPES.PAF_ASSET]: MODULE_CODES.PAF_CENSUS,
+  paf_census: MODULE_CODES.PAF_CENSUS,
+  paf: MODULE_CODES.PAF_CENSUS,
+
+  // Employment
+  [CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION]: MODULE_CODES.EMPLOYMENT_APP,
+  employment_app: MODULE_CODES.EMPLOYMENT_APP,
+  employment: MODULE_CODES.EMPLOYMENT_APP,
+
+  // Form-I Claim
+  [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM]: MODULE_CODES.FORM_I_CLAIM,
+  claims: MODULE_CODES.FORM_I_CLAIM,
+  claim: MODULE_CODES.FORM_I_CLAIM,
+  form_i: MODULE_CODES.FORM_I_CLAIM,
+
+  // Project Master
+  [CHECKABLE_ENTITY_TYPES.PROJECT]: MODULE_CODES.PROJECT_MASTER,
+  project_master: MODULE_CODES.PROJECT_MASTER,
+  project_module: MODULE_CODES.PROJECT_MASTER,
+  mst_project: MODULE_CODES.PROJECT_MASTER,
+
+  // Possession
+  [CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD]: MODULE_CODES.POSSESSION,
+  possession: MODULE_CODES.POSSESSION,
+  record: MODULE_CODES.POSSESSION,
+  physical_possession: MODULE_CODES.POSSESSION,
+
+  // Disbursement
+  [CHECKABLE_ENTITY_TYPES.DISBURSEMENT_ORDER]: MODULE_CODES.DISBURSEMENT,
+  disbursement: MODULE_CODES.DISBURSEMENT,
+  payout: MODULE_CODES.DISBURSEMENT,
+}
+
+/**
+ * Resolves the canonical MODULE_CODES value from an entityType and/or explicitModuleCode.
+ *
+ * Single source of truth for UI dialogs (ForwardDialog, ReturnDialog,
+ * UnifiedRoutingActionDialog) and workflow API routes.
+ */
+export function resolveModuleCodeForEntityType(
+  entityType?: string | null,
+  explicitModuleCode?: string | null
+): string {
+  if (explicitModuleCode && explicitModuleCode.trim()) {
+    const trimmedExplicit = explicitModuleCode.trim()
+    const upperExplicit = trimmedExplicit.toUpperCase()
+    if (upperExplicit === 'PAF') {
+      return MODULE_CODES.PAF_CENSUS
+    }
+    if (VALID_MODULE_CODE_VALUES.has(upperExplicit)) {
+      return upperExplicit
+    }
+    const normalizedExplicitKey = trimmedExplicit.toLowerCase().replace(/-/g, '_')
+    const mappedExplicit = ENTITY_TYPE_TO_MODULE_CODE[normalizedExplicitKey]
+    if (mappedExplicit) {
+      return mappedExplicit
+    }
+    console.warn('resolveModuleCodeForEntityType: unrecognized explicitModuleCode', {
+      explicitModuleCode,
+      entityType,
+    })
+  }
+
+  if (!entityType || !entityType.trim()) {
+    return MODULE_CODES.LAND_SCHEDULE
+  }
+
+  const trimmedEntity = entityType.trim()
+  const normalizedEntityKey = trimmedEntity.toLowerCase().replace(/-/g, '_')
+  const mappedEntity = ENTITY_TYPE_TO_MODULE_CODE[normalizedEntityKey]
+  if (mappedEntity) {
+    return mappedEntity
+  }
+
+  const upperEntity = trimmedEntity.toUpperCase()
+  if (VALID_MODULE_CODE_VALUES.has(upperEntity)) {
+    return upperEntity
+  }
+
+  console.warn('resolveModuleCodeForEntityType: unexpected entityType, defaulting to LAND_SCHEDULE', {
+    entityType,
+    explicitModuleCode,
+  })
+  return MODULE_CODES.LAND_SCHEDULE
+}
+
 /**
  * Returns the canonical module code string used for entity_type, workflow_code, and module_code in DB queries.
  */

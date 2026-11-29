@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -9,9 +9,15 @@ import {
   DialogFooter,
 } from '@/shared/components/ui/dialog'
 import { Button } from '@/shared/components/ui/button'
-import { Label } from '@/shared/components/ui/label'
-import { Textarea } from '@/shared/components/ui/textarea'
 import { RotateCcw, Loader2, AlertCircle } from 'lucide-react'
+import { resolveModuleCodeForEntityType } from '@/core/config/module-codes.config'
+import {
+  BR29_MIN_JUSTIFICATION_LENGTH,
+  RoutePreviewRecipientSection,
+  WorkflowJustificationField,
+  postWorkflowTransition,
+  useWorkflowRoutePreview,
+} from './workflow/RoutePreviewRecipientSection'
 
 export interface ReturnDialogProps {
   open: boolean
@@ -19,7 +25,10 @@ export interface ReturnDialogProps {
   entityType: string
   entityId: string
   targetState: string
+  moduleCode?: string
   actionLabel?: string
+  /** Override mode renders only for users holding proposal.reassign or '*'. */
+  canOverride?: boolean
   onSuccess?: () => void
 }
 
@@ -29,16 +38,55 @@ export function ReturnDialog({
   entityType,
   entityId,
   targetState,
+  moduleCode,
   actionLabel = 'Return for Correction',
+  canOverride = false,
   onSuccess,
 }: ReturnDialogProps) {
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [reason, setReason] = useState('')
+  const [reasonTouched, setReasonTouched] = useState(false)
+
+  const activeModule = resolveModuleCodeForEntityType(entityType, moduleCode)
+  const isReasonValid = reason.trim().length >= BR29_MIN_JUSTIFICATION_LENGTH
+
+  const {
+    loadingRoute,
+    error,
+    setError,
+    route,
+    mode,
+    setMode,
+    selectedUserId,
+    setSelectedUserId,
+  } = useWorkflowRoutePreview({
+    open,
+    activeModule,
+    entityType,
+    entityId,
+    targetState,
+    intent: 'return',
+  })
+
+  useEffect(() => {
+    if (open && entityType && entityId) {
+      setReason('')
+      setReasonTouched(false)
+    }
+  }, [open, activeModule, entityType, entityId, targetState])
 
   const handleReturn = async () => {
-    if (!reason.trim()) {
-      setError('Please provide a reason / correction instructions before returning.')
+    setReasonTouched(true)
+    if (!isReasonValid) {
+      setError(`BR-29: Return reason must be at least ${BR29_MIN_JUSTIFICATION_LENGTH} characters.`)
+      return
+    }
+    if (mode === 'suggest' && !selectedUserId) {
+      setError('Choose a return recipient from the computed list, or switch to Auto.')
+      return
+    }
+    if (mode === 'override' && !selectedUserId) {
+      setError('Select or enter a target User ID for Override mode.')
       return
     }
 
@@ -46,27 +94,22 @@ export function ReturnDialog({
       setSubmitting(true)
       setError(null)
 
-      const res = await fetch('/api/workflow/transition', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          entityType,
-          entityId,
-          toState: targetState,
-          actionName: actionLabel,
-          justification: reason,
-        }),
+      await postWorkflowTransition({
+        moduleCode: activeModule,
+        entityType,
+        entityId,
+        transition: targetState,
+        action: 'RETURN',
+        comments: reason,
+        mode,
+        selectedUserId,
+        fallbackError: 'Return failed',
       })
 
-      const json = await res.json()
-      if (json.ok) {
-        onOpenChange(false)
-        if (onSuccess) onSuccess()
-      } else {
-        setError(json.reason ?? json.error ?? 'Return transition blocked by workflow engine')
-      }
-    } catch (e: any) {
-      setError(e.message ?? 'Failed to execute return transition')
+      onOpenChange(false)
+      if (onSuccess) onSuccess()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Return failed')
     } finally {
       setSubmitting(false)
     }
@@ -74,7 +117,7 @@ export function ReturnDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px]">
+      <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <RotateCcw className="w-5 h-5" />
@@ -89,32 +132,48 @@ export function ReturnDialog({
           </div>
         )}
 
-        <div className="space-y-3 py-2">
+        <div className="space-y-4 py-2">
           <p className="text-xs text-muted-foreground">
-            The proposal will be returned to stage <span className="font-semibold">{targetState}</span>. Please specify the required corrections or missing documents.
+            The item will be returned to stage <span className="font-semibold">{targetState}</span>. Specify required corrections or missing documents.
           </p>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="return-reason" className="text-xs font-semibold">
-              Return Reason & Correction Instructions *
-            </Label>
-            <Textarea
-              id="return-reason"
-              placeholder="Specify what needs to be corrected or resubmitted..."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={4}
-              className="text-xs"
-            />
-          </div>
+          <RoutePreviewRecipientSection
+            route={route}
+            loadingRoute={loadingRoute}
+            mode={mode}
+            onModeChange={setMode}
+            selectedUserId={selectedUserId}
+            onSelectUserId={setSelectedUserId}
+            canOverride={canOverride}
+            intent="return"
+          />
+
+          <WorkflowJustificationField
+            id="return-reason"
+            label="Return Reason & Correction Instructions *"
+            placeholder="Specify what needs to be corrected or resubmitted..."
+            value={reason}
+            onChange={setReason}
+            touched={reasonTouched}
+            onBlur={() => setReasonTouched(true)}
+            rows={4}
+          />
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={handleReturn} disabled={submitting}>
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RotateCcw className="w-4 h-4 mr-2" />}
+          <Button
+            variant="destructive"
+            onClick={handleReturn}
+            disabled={submitting || !isReasonValid}
+          >
+            {submitting ? (
+              <Loader2 className="w-4 h-4 animate-spin mr-2" />
+            ) : (
+              <RotateCcw className="w-4 h-4 mr-2" />
+            )}
             Confirm Return
           </Button>
         </DialogFooter>

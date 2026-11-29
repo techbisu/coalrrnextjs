@@ -23,9 +23,12 @@ export class PayrollChecklistResolver implements IChecklistContextResolver {
 
     // Direct fallback from DB if fact adapter didn't return facts
     if (Object.keys(factContext).length === 0) {
-      const payroll = await db.compensation_payroll.findUnique({
-        where: { id: entityId },
-      });
+      const payroll =
+        typeof (db as any)?.compensation_payroll?.findUnique === 'function'
+          ? await db.compensation_payroll.findUnique({
+              where: { id: entityId },
+            })
+          : null;
 
       if (!payroll) {
         throw new Error(`Compensation payroll ${entityId} not found`);

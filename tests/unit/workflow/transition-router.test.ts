@@ -115,7 +115,7 @@ vi.mock('@/lib/db', () => {
   }
 })
 
-import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
+import { TransitionRouter, roleTier, usersForDesk } from '@/core/workflow/services/TransitionRouter'
 const clearWorkflowAuthorityCaches = () => { }
 
 describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
@@ -271,5 +271,45 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
         actorUserId: 1,
       }),
     ).rejects.toThrow(/Workflow code unresolved|not found/)
+  })
+
+  it('roleTier returns null when db.role is absent and logs + rethrows on genuine DB error', async () => {
+    expect(await roleTier('UnmappedCustomRole')).toBeNull()
+
+    const { db } = await import('@/lib/db')
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    ;(db as any).role = {
+      findFirst: vi.fn().mockRejectedValueOnce(new Error('DB connection lost')),
+    }
+    try {
+      await expect(roleTier('UnmappedCustomRole')).rejects.toThrow('DB connection lost')
+      expect(errorSpy).toHaveBeenCalledWith(
+        'TransitionRouter: roleTier lookup failed',
+        expect.objectContaining({ role: 'UnmappedCustomRole' }),
+      )
+    } finally {
+      delete (db as any).role
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('usersForDesk logs structured error and rethrows when db.role.findMany throws', async () => {
+    const { db } = await import('@/lib/db')
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    ;(db as any).role = {
+      findMany: vi.fn().mockRejectedValueOnce(new Error('Prisma timeout')),
+    }
+    try {
+      await expect(
+        usersForDesk('Surveyor', { level: 'UNIT', areaCd: '4101', mineCd: '4103' }),
+      ).rejects.toThrow('Prisma timeout')
+      expect(errorSpy).toHaveBeenCalledWith(
+        'TransitionRouter: usersForDesk tier role lookup failed',
+        expect.objectContaining({ role: 'Surveyor' }),
+      )
+    } finally {
+      delete (db as any).role
+      errorSpy.mockRestore()
+    }
   })
 })

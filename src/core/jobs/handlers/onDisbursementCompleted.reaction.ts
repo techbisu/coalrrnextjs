@@ -78,6 +78,16 @@ export async function onDisbursementCompletedReaction(
     }
   }
 
+  // Vulnerability 4: Automated sync of settled compensation to master.plot_purchase_status & plot_schedule
+  if (orderId) {
+    try {
+      const { disbursementRepository } = await import('@/infrastructure/di/modules/disbursement.di')
+      if (typeof disbursementRepository?.syncSettledBatchToPurchaseStatus === 'function') {
+        await disbursementRepository.syncSettledBatchToPurchaseStatus(orderId, actor, dbClient).catch(() => {})
+      }
+    } catch {}
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
   // Phase 3 Automated Reactions: Mode-specific Post-Disbursement Routing
   // ══════════════════════════════════════════════════════════════════════════

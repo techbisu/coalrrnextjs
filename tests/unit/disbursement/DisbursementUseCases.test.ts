@@ -23,6 +23,7 @@ import {
   AnnuityScheduleDTO,
   AnnuityInstallmentDTO,
   CreateAnnuityScheduleDTO,
+  PlotPurchaseStatusSyncResult,
 } from '@/modules/disbursement/interfaces/IDisbursementRepository'
 import { disbursementConfig } from '@/core/config/disbursement.config'
 
@@ -242,6 +243,15 @@ class MockDisbursementRepository implements IDisbursementRepository {
       entry_id: 'ledger-entry-1',
       already_paid: false,
     }
+  }
+
+  syncSettledBatchToPurchaseStatusCalls: Array<{ orderId: string; actor: string }> = []
+  async syncSettledBatchToPurchaseStatus(
+    orderId: string,
+    actor: string
+  ): Promise<PlotPurchaseStatusSyncResult> {
+    this.syncSettledBatchToPurchaseStatusCalls.push({ orderId, actor })
+    return { plots_synced: 1, total_acres_settled: 2.5 }
   }
 
   async findFormDLedgerEntries(): Promise<FormDLedgerRecordDTO[]> {
@@ -546,7 +556,10 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       if (settleResult.isSuccess) {
         expect(settleResult.value.status).toBe(disbursementConfig.orderStatuses.SETTLED)
         expect(settleResult.value.claims_marked_paid).toBe(1)
+        expect(settleResult.value.plots_synced).toBe(1)
       }
+      expect(repo.syncSettledBatchToPurchaseStatusCalls).toHaveLength(1)
+      expect(repo.syncSettledBatchToPurchaseStatusCalls[0].orderId).toBe(orderId)
 
       // Strict Idempotency: Second attempt to settle returns existing result without duplicating
       const secondAttempt = await settleUseCase.execute({

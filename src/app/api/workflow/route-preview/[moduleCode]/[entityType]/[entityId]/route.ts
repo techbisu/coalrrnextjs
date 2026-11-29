@@ -25,7 +25,9 @@ export async function GET(
 ) {
   try {
     const { moduleCode, entityType, entityId } = await params
-    const transition = req.nextUrl.searchParams.get('transition') ?? 'forward'
+    const transitionParam = req.nextUrl.searchParams.get('transition')
+    const intentParam = req.nextUrl.searchParams.get('intent')?.trim().toLowerCase() ?? null
+    const transition = transitionParam ?? 'forward'
     const auth = await authorizeApi(['proposal.view', 'payroll.view', 'rnr.view', 'paf.view', 'employment.view'])
     if (!auth.success) return auth.response
 
@@ -163,39 +165,42 @@ export async function GET(
     }
 
     const router = new TransitionRouter()
+    const lowerTransition = transition.trim().toLowerCase()
+    const isReturn =
+      intentParam === 'return' ||
+      lowerTransition === 'return_to_previous' ||
+      lowerTransition === 'return'
 
-    const isReturn = transition === 'return_to_previous' || transition === 'return'
     if (isReturn) {
-      let currentState: string | null = null
-      let flowCode: string | null = null
+      const isSymbolicReturnTarget =
+        !transitionParam ||
+        lowerTransition === 'return_to_previous' ||
+        lowerTransition === 'return' ||
+        lowerTransition === 'forward'
 
-      const proc = await db.process.findFirst({
-        where: { entity_type: entityType, entity_id: entityId },
-      })
-      if (proc) {
-        currentState = proc.state
-        flowCode = proc.flow_code
-      } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
-        const paf = await db.paf_family.findUnique({
-          where: { paf_id: entityId },
-          select: { census_state: true },
-        })
-        if (paf?.census_state) {
-          currentState = paf.census_state.startsWith('PAF_')
-            ? paf.census_state
-            : `PAF_${paf.census_state}`
-          flowCode = PAF_FAMILY_FLOW_CODE
+      let target = transition.trim()
+      if (isSymbolicReturnTarget) {
+        const procState = await resolveCurrentProcessState(entityType, entityId, canonicalEntity)
+        if (!procState.currentState) {
+          return NextResponse.json({ error: 'No active workflow process' }, { status: 404 })
         }
+
+        const { FLOWS } = await import('@/core/workflow/spine/registry')
+        const flow =
+          (procState.flowCode && (FLOWS as any)[procState.flowCode]) ||
+          (FLOWS as any)[moduleCode] ||
+          (FLOWS as any)[PAF_FAMILY_FLOW_CODE]
+        const returnTrans = flow?.transitions.find(
+          (t: any) =>
+            t.from === procState.currentState &&
+            (t.action?.toUpperCase() === 'RETURN' ||
+              t.action?.toLowerCase().startsWith('return'))
+        )
+        target =
+          returnTrans?.to ||
+          (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY ? 'PAF_INTAKE' : 'Drafting')
       }
 
-      if (!currentState) {
-        return NextResponse.json({ error: 'No active workflow process' }, { status: 404 })
-      }
-
-      const { FLOWS } = await import('@/core/workflow/spine/registry')
-      const flow = (flowCode && (FLOWS as any)[flowCode]) || (FLOWS as any)[moduleCode] || (FLOWS as any)[PAF_FAMILY_FLOW_CODE]
-      const returnTrans = flow?.transitions.find((t: any) => t.from === currentState && t.action === 'RETURN')
-      const target = returnTrans?.to || (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY ? 'PAF_INTAKE' : 'Drafting')
       const route = await router.resolveReturnRoute({
         entityId,
         targetStateOrPhase: target,
@@ -205,50 +210,44 @@ export async function GET(
       return NextResponse.json({ success: true, route: serializeRoute(route) })
     }
 
-    // Forward preview: to the next group in the chain (transition=forward) or
+    // Forward / peer preview: to the next group in the chain (transition=forward) or
     // to an explicit target state/phase (transition=<stateCode>).
-    let targetStateOrPhase = transition
-    if (transition === 'forward') {
-      let currentState: string | null = null
-      let flowCode: string | null = null
-
-      const proc = await db.process.findFirst({
-        where: { entity_type: entityType, entity_id: entityId },
-      })
-      if (proc) {
-        currentState = proc.state
-        flowCode = proc.flow_code
-      } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
-        const paf = await db.paf_family.findUnique({
-          where: { paf_id: entityId },
-          select: { census_state: true },
-        })
-        if (paf?.census_state) {
-          currentState = paf.census_state.startsWith('PAF_')
-            ? paf.census_state
-            : `PAF_${paf.census_state}`
-          flowCode = PAF_FAMILY_FLOW_CODE
-        }
-      }
-
-      if (!currentState) {
+    let targetStateOrPhase = transition.trim()
+    if (lowerTransition === 'forward') {
+      const procState = await resolveCurrentProcessState(entityType, entityId, canonicalEntity)
+      if (!procState.currentState) {
         return NextResponse.json({ error: 'No active workflow process' }, { status: 404 })
       }
 
       const { FLOWS } = await import('@/core/workflow/spine/registry')
-      const flow = (flowCode && (FLOWS as any)[flowCode]) || (FLOWS as any)[moduleCode] || (FLOWS as any)[PAF_FAMILY_FLOW_CODE]
-      const forwardTrans = flow?.transitions.find(
+      const flow =
+        (procState.flowCode && (FLOWS as any)[procState.flowCode]) ||
+        (FLOWS as any)[moduleCode] ||
+        (FLOWS as any)[PAF_FAMILY_FLOW_CODE]
+      const forwardCandidates = (flow?.transitions ?? []).filter(
         (t: any) =>
-          t.from === currentState &&
-          t.action !== 'RETURN' &&
-          t.action !== 'REJECT' &&
-          !t.action.toLowerCase().includes('reject')
+          t.from === procState.currentState &&
+          t.to !== procState.currentState &&
+          t.action?.toUpperCase() !== 'RETURN' &&
+          t.action?.toUpperCase() !== 'REJECT' &&
+          t.action?.toUpperCase() !== 'ESCALATE' &&
+          t.action?.toUpperCase() !== 'PEER_FORWARD' &&
+          t.action?.toUpperCase() !== 'REQUEST_REVIEW' &&
+          !t.action?.toLowerCase().includes('reject') &&
+          !t.action?.toLowerCase().startsWith('return')
       )
+      const forwardTrans =
+        forwardCandidates.find(
+          (t: any) => t.action?.toUpperCase() === 'FORWARD' && t.metadata?.variant === 'primary'
+        ) ??
+        forwardCandidates.find((t: any) => t.action?.toUpperCase() === 'FORWARD') ??
+        forwardCandidates.find((t: any) => t.metadata?.variant === 'primary') ??
+        forwardCandidates[0]
       if (forwardTrans) {
         targetStateOrPhase = forwardTrans.to
       }
 
-      if (!targetStateOrPhase || targetStateOrPhase === 'forward') {
+      if (!targetStateOrPhase || targetStateOrPhase.toLowerCase() === 'forward') {
         return NextResponse.json({ error: 'Current phase has no forward target' }, { status: 400 })
       }
     }
@@ -258,7 +257,7 @@ export async function GET(
       entityId,
       targetStateOrPhase,
       actorUserId: Number(auth.user.id),
-      intent: 'forward',
+      intent: intentParam === 'peer_forward' ? 'peer_forward' : 'forward',
     })
     return NextResponse.json({ success: true, route: serializeRoute(route) })
   } catch (e: unknown) {
@@ -296,4 +295,32 @@ function serializeRoute(route: {
     warnings: route.warnings,
     isAuto: route.isAuto,
   }
+}
+
+async function resolveCurrentProcessState(
+  entityType: string,
+  entityId: string,
+  canonicalEntity: string
+): Promise<{ currentState: string | null; flowCode: string | null }> {
+  const proc = await db.process.findFirst({
+    where: { entity_type: entityType, entity_id: entityId },
+  })
+  if (proc) {
+    return { currentState: proc.state, flowCode: proc.flow_code }
+  }
+  if (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
+    const paf = await db.paf_family.findUnique({
+      where: { paf_id: entityId },
+      select: { census_state: true },
+    })
+    if (paf?.census_state) {
+      return {
+        currentState: paf.census_state.startsWith('PAF_')
+          ? paf.census_state
+          : `PAF_${paf.census_state}`,
+        flowCode: PAF_FAMILY_FLOW_CODE,
+      }
+    }
+  }
+  return { currentState: null, flowCode: null }
 }
