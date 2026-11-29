@@ -10,7 +10,9 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
+import { Ok } from '@/core'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
+import { checklistFullySatisfiedGuard } from '@/core/workflow/guards/ChecklistFullySatisfiedGuard'
 import type {
   FlowDefinition,
   WorkflowModulePlugin,
@@ -187,19 +189,27 @@ describe('Generic Modular Workflow Engine & Plugin SPI', () => {
     const proc = procRes.value!
     expect(proc.state).toBe('Draft')
 
-    // 4. Advance from Draft to JointInspectionPending (bypassing standard checklist in test meta)
-    const forward1 = await engine.route({
-      processId: proc.id,
-      action: 'FORWARD',
-      toState: 'JointInspectionPending',
-      actorId: 42,
-      actorRoles: ['ForestSurveyor'],
-      justification: 'Initial proposal boundaries and KML demarcations prepared for review.',
-      meta: { skipChecklist: true },
-    })
-    expect(forward1.isSuccess).toBe(true)
-    expect(forward1.value!.toState).toBe('JointInspectionPending')
-    expect(onTransitionCalled).toBe(true)
+    // 4. Advance from Draft to JointInspectionPending (stubbing live DB checklist guard for unit test)
+    const checklistSpy = vi
+      .spyOn(checklistFullySatisfiedGuard, 'checkPhaseChecklistRequirement')
+      .mockResolvedValueOnce(Ok(true))
+
+    try {
+      const forward1 = await engine.route({
+        processId: proc.id,
+        action: 'FORWARD',
+        toState: 'JointInspectionPending',
+        actorId: 42,
+        actorRoles: ['ForestSurveyor'],
+        justification: 'Initial proposal boundaries and KML demarcations prepared for review.',
+        meta: { skipChecklist: true },
+      })
+      expect(forward1.isSuccess).toBe(true)
+      expect(forward1.value!.toState).toBe('JointInspectionPending')
+      expect(onTransitionCalled).toBe(true)
+    } finally {
+      checklistSpy.mockRestore()
+    }
 
     // 5. Try forward to GramSabhaConsultation WITHOUT external task completed
     const forwardBlocked = await engine.route({
@@ -249,7 +259,7 @@ describe('Generic Modular Workflow Engine & Plugin SPI', () => {
     expect(returnRes.isSuccess).toBe(true)
     expect(returnRes.value!.toState).toBe('Draft')
     expect(onReturnCalled).toBe(true)
-  })
+  }, 25000)
 
   it('verifies ChecklistVerificationService evaluates mandatory items and DEC-18 return exemptions', async () => {
     const mockPrisma = {

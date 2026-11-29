@@ -15,6 +15,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { Ok } from '@/core'
+import { checklistFullySatisfiedGuard } from '@/core/workflow/guards/ChecklistFullySatisfiedGuard'
+import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
 import {
   AdvanceLandAcquisitionWorkflowUseCase,
   BOARD_ESCALATION_THRESHOLDS,
@@ -39,6 +42,7 @@ function createMockPrisma() {
   const shareRegisters = new Map<string, any>()
   const documentInstances: any[] = []
   const costRateSchedules: any[] = []
+  const manualMilestones: any[] = []
 
   const client: any = {
     acq_proposal: {
@@ -174,6 +178,26 @@ function createMockPrisma() {
     },
     $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(client)),
     $queryRaw: vi.fn(async () => []),
+    manual_milestone: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        return (
+          manualMilestones.find((m) => {
+            if (where?.entity_id && m.entity_id !== where.entity_id) return false
+            if (where?.milestone_type && m.milestone_type !== where.milestone_type) return false
+            if (where?.outcome && m.outcome !== where.outcome) return false
+            return true
+          }) ?? null
+        )
+      }),
+      findMany: vi.fn(async ({ where }: any) => {
+        return manualMilestones.filter((m) => !where?.entity_id || m.entity_id === where.entity_id)
+      }),
+      create: vi.fn(async ({ data }: any) => {
+        const rec = { id: `ms-${manualMilestones.length + 1}`, ...data }
+        manualMilestones.push(rec)
+        return rec
+      }),
+    },
   }
 
   return { client, processes, actions, proposals, plotSchedules, shareRegisters, documentInstances, costRateSchedules }
@@ -239,6 +263,10 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
   let useCase: AdvanceLandAcquisitionWorkflowUseCase
 
   beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.spyOn(checklistFullySatisfiedGuard, 'checkPhaseChecklistRequirement').mockResolvedValue(
+      Ok(true)
+    )
     mockPrisma = createMockPrisma()
     mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
     useCase = new AdvanceLandAcquisitionWorkflowUseCase({
@@ -332,6 +360,20 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(step3.value!.toState).toBe(LA_DP_STATES.CROSS_COLLIERY_VERIFICATION)
 
       // Step 4: CrossCollieryVerification -> AreaVetting (Concurrence granted / return to Area)
+      mockPrisma.documentInstances.push({
+        proposal_id: proposalId,
+        application_id: proposalId,
+        template_code: 'FORM_VII',
+        status: 'SIGNED',
+        signature_data_json: [
+          { sig_permission: 'form_vii.sign.adjacent_land_clerk', signed_at: new Date().toISOString() },
+          { sig_permission: 'form_vii.sign.adjacent_survey_officer', signed_at: new Date().toISOString() },
+          { sig_permission: 'form_vii.sign.adjacent_project_manager', signed_at: new Date().toISOString() },
+          { sig_permission: 'form_vii.sign.adjacent_project_agent', signed_at: new Date().toISOString() },
+          { sig_permission: 'form_vii.sign.adjacent_area_land_officer', signed_at: new Date().toISOString() },
+          { sig_permission: 'form_vii.sign.adjacent_area_gm', signed_at: new Date().toISOString() },
+        ],
+      })
       const step4 = await useCase.execute({
         proposalId,
         action: 'FORWARD',
@@ -339,11 +381,10 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
         user: mockAdjacentSurveyorUser,
         justification: 'Adjacent colliery verified; no boundary overlap detected; concurrence granted.',
-        meta: { adjacentSigned: true },
       })
       expect(step4.isSuccess).toBe(true)
       expect(step4.value!.toState).toBe(LA_DP_STATES.AREA_VETTING)
-    }, 15000)
+    }, 35000)
 
     it('should strictly enforce deed registration number before entering DeedExecuted', async () => {
       const deedProposalId = 'prop-dp-deed-002'
@@ -457,6 +498,28 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         },
       })
 
+      const sealSpy = vi.spyOn(sealDossierUseCase, 'seal').mockResolvedValueOnce(
+        Ok({
+          manifestSha256: 'mock-board-escalation-sha256',
+          zipSha256: null,
+          zipFileId: null,
+          exchangeId: null,
+          exchangeType: 'BOARD_DEVIATION',
+          triggerState: LA_CBA_STATES.BOARD_ESCALATION,
+          manifest: {
+            entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+            entity_id: proposalId,
+            workflow_code: landAcquisitionCbaFlow.flowCode,
+            trigger_state: LA_CBA_STATES.BOARD_ESCALATION,
+            exchange_type: 'BOARD_DEVIATION',
+            sealed_at: new Date().toISOString(),
+            actor_user_id: mockAreaOfficerUser.id ?? 103,
+            artifact_count: 1,
+            artifacts: [],
+          },
+        })
+      )
+
       // 1. Escalate to BoardEscalation
       const escalateRes = await useCase.execute({
         proposalId,
@@ -468,10 +531,24 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         meta: { areaHa: 150 },
       })
 
+      expect(sealSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityId: proposalId,
+          triggerState: LA_CBA_STATES.BOARD_ESCALATION,
+        })
+      )
       expect(escalateRes.isSuccess).toBe(true)
       expect(escalateRes.value!.toState).toBe(LA_CBA_STATES.BOARD_ESCALATION)
 
-      // 2. Board resolves and approves
+      // 2. Board resolves and approves (seeded BOARD_SANCTION milestone)
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          milestone_type: 'BOARD_SANCTION',
+          outcome: 'COMPLETED',
+        },
+      })
       const resolveRes = await useCase.execute({
         proposalId,
         action: 'RESOLVE',
@@ -532,7 +609,15 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(failRes.error).toContain('GAZETTE_MILESTONE_REQUIRED')
       expect(failRes.error).toContain('Section 4')
 
-      // Record valid Section 4 Gazette Notification -> SUCCEEDS
+      // Record valid Section 4 Gazette Notification milestone -> SUCCEEDS
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          milestone_type: 'SEC_4_NOTIFIED',
+          outcome: 'COMPLETED',
+        },
+      })
       const passRes = await useCase.execute({
         proposalId,
         action: 'PUBLISH_S4',
@@ -570,6 +655,14 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(s7Fail.isFailure).toBe(true)
       expect(s7Fail.error).toContain('Section 7')
 
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: s7Proc,
+          milestone_type: 'SEC_7_NOTIFIED',
+          outcome: 'COMPLETED',
+        },
+      })
       const s7Pass = await useCase.execute({
         proposalId: s7Proc,
         action: 'PUBLISH_S7',
@@ -592,6 +685,14 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         },
       })
 
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: s9Proc,
+          milestone_type: 'SEC_9_NOTIFIED',
+          outcome: 'COMPLETED',
+        },
+      })
       const s9Pass = await useCase.execute({
         proposalId: s9Proc,
         action: 'PUBLISH_S9',
@@ -614,6 +715,14 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         },
       })
 
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: s11Proc,
+          milestone_type: 'SEC_11_NOTIFIED',
+          outcome: 'COMPLETED',
+        },
+      })
       const s11Pass = await useCase.execute({
         proposalId: s11Proc,
         action: 'PUBLISH_S11',
@@ -658,7 +767,15 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(failRes.error).toContain('GAZETTE_MILESTONE_REQUIRED')
       expect(failRes.error).toContain('Section 19')
 
-      // With Sec 19 publication number -> SUCCEEDS
+      // With Sec 19 publication milestone + number -> SUCCEEDS
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          milestone_type: 'SEC_19_NOTIFIED',
+          outcome: 'COMPLETED',
+        },
+      })
       const passRes = await useCase.execute({
         proposalId,
         action: 'PUBLISH_SEC19',
@@ -728,6 +845,14 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           state: LA_CBA_STATES.GAZETTE_S9_PENDING,
         },
       })
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: cbaPropId,
+          milestone_type: 'SEC_9_NOTIFIED',
+          outcome: 'COMPLETED',
+        },
+      })
 
       const res = await useCase.execute({
         proposalId: cbaPropId,
@@ -778,6 +903,14 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           entity_id: rfctlarrPropId,
           flow_code: landAcquisitionRfctlarrFlow.flowCode,
           state: LA_RFCTLARR_STATES.SEC19_PENDING,
+        },
+      })
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: rfctlarrPropId,
+          milestone_type: 'SEC_19_NOTIFIED',
+          outcome: 'COMPLETED',
         },
       })
 

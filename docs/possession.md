@@ -630,5 +630,23 @@ Statutory physical possession differs substantially between private negotiation/
 
 ### 13.2 Testing & Verification Suite
 - [`tests/unit/possession/direct-and-cba-possession.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/direct-and-cba-possession.test.ts) — 8 tests (100% pass)
-- Total Possession Suite: **9 test files, 73 unit tests (100% pass rate)**.
+- [`tests/unit/possession/generate-form-iv.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/generate-form-iv.test.ts) — 9 tests (real DOCX generation + DP symbolic bypass)
+- [`tests/unit/possession/lock-possession.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/lock-possession.test.ts) — 10 tests (CBA/RFCTLARR/DP locking + `POSSESSION_VERIFIED` outbox & milestone sync)
+
+---
+
+## 14. Real Form-IV Certificate Generation, DP Symbolic Bypass & Milestone Sync (Plan 14.04)
+
+1. **`GenerateFormIvCertificateUseCase` (`src/application/use-cases/possession/GenerateFormIvCertificateUseCase.ts`)**:
+   - **CBA (Mode 1) & RFCTLARR (Mode 2)**: Loads the active `FORM_IV_POSSESSION` template from `IDocumentTemplateRepository` (failing closed if missing/inactive; zero `DOC-FORM-IV-*` stub IDs), resolves plot schedule and WGS84 pillar tables via `FormIVPossessionResolver`, renders a real DOCX buffer via `DocxGeneratorEngine`, uploads via `UploadFileUseCase` (DEC-18 partitioned storage under `MODULE_CODES.POSSESSION` / `CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD`), optionally generates a baked PDF when an `IPdfConversionAdapter` is available, persists `public.document_instance` (`status: 'SIGNED_AND_LOCKED'`), and stamps `possession.record.form_iv_instance_id`.
+   - **Direct Purchase (Mode 6) & `SYMBOLIC` Handover**: Validates `deed_reference` / `acq_proposal.deed_reg_no` exists and explicitly skips `FORM_IV_POSSESSION` generation (`skipped: true, handoverType: 'SYMBOLIC', instanceId: null, fileId: null`).
+2. **`LockPossessionUseCase` (`src/application/use-cases/possession/LockPossessionUseCase.ts`)**:
+   - Resolves acquisition mode via `IPossessionRepository.findProposalById` (failing closed if missing).
+   - Enforces Collector proof (plus `collector_memo_no` for RFCTLARR) and invokes `GenerateFormIvCertificateUseCase` before sealing `SIGNED_LOCKED` via `lockRecord`.
+   - For Direct Purchase (Mode 6), bypasses Form-IV (`form_iv_instance_id: null`, `handover_type: 'SYMBOLIC'`), verifies `deed_reference`, and accepts either seller acknowledgment (`seller_acknowledged`, `seller_signed_name`) or documented seller refusal/unavailability (`remarks`/`justification` `>= 20` chars per BR-29 + `witness_note`).
+   - Leaves `acquisition.plot_schedule.poss_status = 'TAKEN'` strictly to the `possession.on_possession_locked()` PostgreSQL trigger (BR-33).
+   - Publishes `POSSESSION_VERIFIED` to `EventBus` carrying `{ proposal_id, possession_id, acq_mode_id, schedule_ids, locked_ts, actor, handover_type, form_iv_instance_id, deed_reference, collector_memo_no }`.
+3. **`processDomainEvent.job.ts` (`POSSESSION_VERIFIED`)**:
+   - Extracts `proposal_id` across both nested `payload.data` and EventBus-flattened payloads, returns `handled: false` with warning/audit entry if `proposal_id` is absent or `ManualMilestoneService.recordMilestone` fails (zero silent `catch {}`), and synchronizes the `POSSESSION_TAKEN` milestone on `CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE`.
+
 

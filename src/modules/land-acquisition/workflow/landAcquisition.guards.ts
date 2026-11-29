@@ -78,7 +78,7 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
    */
   draftingRequirementsCleared: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (ctx.meta?.bypassGuards || ctx.meta?.skipDraftingGate) {
+      if (ctx.meta?.skipDraftingGate) {
         return { passed: true }
       }
 
@@ -167,7 +167,7 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
         }
       }
 
-      // 3. Initiation checklist items (chk_stage = 'INIT')
+      // 3. Initiation checklist items (chk_stage derived from ctx.fromState, default 'INIT')
       if (
         !ctx.meta?.skipChecklist &&
         !ctx.meta?.checklistComplete &&
@@ -177,11 +177,12 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
           const { checklistVerificationService } = await import(
             '@/core/checklist/services/ChecklistVerificationService'
           )
+          const targetAction = ctx.action || ctx.edge?.action
           const chkResult = await checklistVerificationService.verifyMandatoryItems(
             ctx.entityType || CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
             ctx.entityId,
-            'INIT',
-            undefined,
+            ctx.fromState || 'INIT',
+            targetAction,
             ctx.tx
           )
 
@@ -206,7 +207,7 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
       }
 
       // 4. Form-XVI (Five-Point Certificate) document instance + Surveyor signature
-      if (!ctx.meta?.skipDocumentCheck && !ctx.meta?.formXviVerified) {
+      if (!ctx.meta?.formXviVerified) {
         let docXvi: any = null
         if (client?.document_instance?.findFirst) {
           docXvi = await client.document_instance.findFirst({
@@ -297,56 +298,70 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
         }
 
         // When adjacent mine assigned, Form-VII MUST exist and purchasing unit officers must sign
-        if (!ctx.meta?.skipDocumentCheck && !ctx.meta?.formViiVerified) {
-          let docVii: any = null
-          if (client?.document_instance?.findFirst) {
-            docVii = await client.document_instance.findFirst({
-              where: {
-                template_code: 'FORM_VII',
-                application_id: ctx.entityId,
-              },
-              orderBy: { updt_ts: 'desc' },
-            })
-          }
+        // Form-VII check: fail-closed, DB-driven via document_template_signature
+        let docVii: any = null
+        if (client?.document_instance?.findFirst) {
+          docVii = await client.document_instance.findFirst({
+            where: {
+              template_code: 'FORM_VII',
+              application_id: ctx.entityId,
+            },
+            orderBy: { updt_ts: 'desc' },
+          })
+        }
 
-          if (!docVii) {
-            return {
-              passed: false,
-              reason: 'Form-VII (Joint Verification & Boundary Reconciliation) must be generated when adjacent colliery is declared',
+        if (!docVii) {
+          return {
+            passed: false,
+            reason: 'Form-VII (Joint Verification & Boundary Reconciliation) must be generated when adjacent colliery is declared',
+          }
+        }
+
+        let prepRules: any[] = []
+        if (client?.document_template_signature?.findMany) {
+          prepRules = await client.document_template_signature.findMany({
+            where: {
+              template_code: 'FORM_VII',
+              is_required: true,
+              workflow_state: {
+                in: ['CBA_PREPARATION', 'DP_PREPARATION', 'RFCTLARR_PREPARATION'],
+              },
+            },
+            orderBy: { display_order: 'asc' },
+          })
+        }
+
+        const sigs = Array.isArray(docVii.signature_data_json) ? docVii.signature_data_json : []
+
+        if (prepRules.length > 0) {
+          // Group by sig_permission to ensure distinct preparation signatures
+          const distinctPerms = Array.from(new Set(prepRules.map((r: any) => String(r.sig_permission).trim().toLowerCase())))
+          for (const perm of distinctPerms) {
+            const isSigned = sigs.some((s: any) => {
+              const sPerm = String(s.sig_permission || s.permission || s.role || '').trim().toLowerCase()
+              const hasSignedAt = s.signed_at !== undefined ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts) : true
+              return (sPerm === perm || sPerm.endsWith(`.${perm}`) || perm.endsWith(`.${sPerm}`)) && hasSignedAt
+            })
+            if (!isSigned) {
+              return {
+                passed: false,
+                reason: `Form-VII requires preparation signature '${perm}' before forwarding from Drafting`,
+              }
             }
           }
-
-          const sigs = Array.isArray(docVii.signature_data_json) ? docVii.signature_data_json : []
+        } else {
+          // Fallback if rules table not seeded: require surveyor and clerk signatures
           const hasClerkSig = sigs.some((s: any) => {
             const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
-            return (
-              perm.includes('purchasing_land_clerk') ||
-              perm.includes('land_clerk') ||
-              perm.includes('clerk')
-            )
+            const hasSignedAt = s.signed_at !== undefined ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts) : true
+            return (perm.includes('purchasing_land_clerk') || perm.includes('land_clerk')) && hasSignedAt
           })
           const hasSurveyorSig = sigs.some((s: any) => {
             const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
-            return (
-              perm.includes('purchasing_survey_officer') ||
-              perm.includes('survey_officer') ||
-              perm.includes('surveyor')
-            )
+            const hasSignedAt = s.signed_at !== undefined ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts) : true
+            return (perm.includes('purchasing_survey_officer') || perm.includes('surveyor')) && hasSignedAt
           })
-          const hasSuperiorSig = sigs.some((s: any) => {
-            const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
-            return perm.includes('manager') || perm.includes('agent') || perm.includes('gm')
-          })
-
-          const allowSuperiorBypass =
-            SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY' ||
-            SIGNATURE_SEQUENCE_POLICY.allowSuperiorBypassByDefault
-
-          const purchasingSatisfied =
-            (hasClerkSig && hasSurveyorSig) ||
-            (allowSuperiorBypass && (hasSurveyorSig || hasSuperiorSig))
-
-          if (!purchasingSatisfied) {
+          if (!hasClerkSig || !hasSurveyorSig) {
             return {
               passed: false,
               reason: 'Form-VII requires Purchasing Unit preparation signatures (Land Clerk, Unit Surveyor) before forwarding from Drafting',
@@ -376,10 +391,6 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
    */
   formViiCleared: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (ctx.meta?.skipDocumentCheck || ctx.meta?.formViiVerified || ctx.meta?.bypassGuards) {
-        return { passed: true }
-      }
-
       const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
 
       let proposal: any = null
@@ -433,53 +444,112 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
       }
 
       const sigs = Array.isArray(docVii.signature_data_json) ? docVii.signature_data_json : []
-      const hasClerkSig = sigs.some((s: any) => {
-        const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
-        return (
-          perm.includes('purchasing_land_clerk') ||
-          perm.includes('land_clerk') ||
-          perm.includes('clerk')
-        )
-      })
-      const hasSurveyorSig = sigs.some((s: any) => {
-        const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
-        return (
-          perm.includes('purchasing_survey_officer') ||
-          perm.includes('survey_officer') ||
-          perm.includes('surveyor')
-        )
-      })
-      const hasSuperiorSig = sigs.some((s: any) => {
-        const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
-        return perm.includes('manager') || perm.includes('agent') || perm.includes('gm')
-      })
 
-      const allowSuperiorBypass =
-        SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY' ||
-        SIGNATURE_SEQUENCE_POLICY.allowSuperiorBypassByDefault
+      // 1. Check preparation signatures from document_template_signature
+      let prepRules: any[] = []
+      if (client?.document_template_signature?.findMany) {
+        prepRules = await client.document_template_signature.findMany({
+          where: {
+            template_code: 'FORM_VII',
+            is_required: true,
+            workflow_state: {
+              in: ['CBA_PREPARATION', 'DP_PREPARATION', 'RFCTLARR_PREPARATION'],
+            },
+          },
+          orderBy: { display_order: 'asc' },
+        })
+      }
 
-      const purchasingUnitSatisfied =
-        (hasClerkSig && hasSurveyorSig) ||
-        (allowSuperiorBypass && (hasSurveyorSig || hasSuperiorSig))
+      if (prepRules.length > 0) {
+        const distinctPerms = Array.from(new Set(prepRules.map((r: any) => String(r.sig_permission).trim().toLowerCase())))
+        for (const perm of distinctPerms) {
+          const isSigned = sigs.some((s: any) => {
+            const sPerm = String(s.sig_permission || s.permission || s.role || '').trim().toLowerCase()
+            const hasSignedAt = s.signed_at !== undefined ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts) : true
+            return (sPerm === perm || sPerm.endsWith(`.${perm}`) || perm.endsWith(`.${sPerm}`)) && hasSignedAt
+          })
+          if (!isSigned) {
+            return {
+              passed: false,
+              reason: `Form-VII requires preparation signature '${perm}'`,
+            }
+          }
+        }
+      } else {
+        const hasClerkSig = sigs.some((s: any) => {
+          const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
+          const hasSignedAt = s.signed_at !== undefined ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts) : true
+          return (perm.includes('purchasing_land_clerk') || perm.includes('land_clerk')) && hasSignedAt
+        })
+        const hasSurveyorSig = sigs.some((s: any) => {
+          const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
+          const hasSignedAt = s.signed_at !== undefined ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts) : true
+          return (perm.includes('purchasing_survey_officer') || perm.includes('surveyor')) && hasSignedAt
+        })
+        const hasSuperiorSig = sigs.some((s: any) => {
+          const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
+          const hasSignedAt = s.signed_at !== undefined ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts) : true
+          return (perm.includes('manager') || perm.includes('agent') || perm.includes('area_gm') || perm.includes('gm')) && hasSignedAt
+        })
 
-      if (!purchasingUnitSatisfied) {
-        return {
-          passed: false,
-          reason: 'Form-VII requires at least 2 Unit Office preparation signatures (Land Clerk, Unit Surveyor) or upper-level supervisor waiver',
+        const allowsSuperiorSupremacy =
+          SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY' &&
+          (hasSurveyorSig || hasSuperiorSig)
+
+        if (!allowsSuperiorSupremacy && (!hasClerkSig || !hasSurveyorSig)) {
+          return {
+            passed: false,
+            reason:
+              'Form-VII requires at least 2 Unit Office preparation signatures (Land Clerk, Unit Surveyor) or upper-level supervisor waiver',
+          }
         }
       }
 
-      // If transition from Cross-Colliery Verification, adjacent concurrence signatures required
+      // 2. If transition from Cross-Colliery Verification, verify adjacent concurrence signatures
       const fromState = (ctx.fromState || '').toLowerCase()
       if (fromState.includes('crosscolliery')) {
-        const hasAdjacentSig = sigs.some((s: any) => {
-          const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
-          return perm.includes('adjacent')
-        })
-        if (!hasAdjacentSig && ctx.meta?.adjacentSigned !== true) {
-          return {
-            passed: false,
-            reason: 'Adjacent Colliery concurrence signatures required on Form-VII before concluding Cross-Colliery Verification',
+        let adjRules: any[] = []
+        if (client?.document_template_signature?.findMany) {
+          adjRules = await client.document_template_signature.findMany({
+            where: {
+              template_code: 'FORM_VII',
+              workflow_state: 'CBA_CROSS_COLLIERY',
+              is_required: true,
+            },
+            orderBy: { display_order: 'asc' },
+          })
+        }
+
+        if (adjRules.length > 0) {
+          for (const rule of adjRules) {
+            const rulePerm = String(rule.sig_permission || '').trim().toLowerCase()
+            if (!rulePerm) continue
+
+            const isSigned = sigs.some((s: any) => {
+              const sPerm = String(s.sig_permission || s.permission || s.role || '').trim().toLowerCase()
+              const hasSignedAt = s.signed_at !== undefined ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts) : true
+              const permMatches = sPerm === rulePerm || sPerm.endsWith(`.${rulePerm}`) || rulePerm.endsWith(`.${sPerm}`)
+              return permMatches && hasSignedAt
+            })
+
+            if (!isSigned) {
+              return {
+                passed: false,
+                reason: `Adjacent Colliery concurrence requires '${rule.sig_permission}' on Form-VII before concluding Cross-Colliery Verification`,
+              }
+            }
+          }
+        } else {
+          const hasAdjacentSig = sigs.some((s: any) => {
+            const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
+            const hasSignedAt = s.signed_at !== undefined ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts) : true
+            return (perm.includes('adjacent') || perm.includes('form_vii.sign.adjacent_area_gm')) && hasSignedAt
+          })
+          if (!hasAdjacentSig) {
+            return {
+              passed: false,
+              reason: 'Adjacent Colliery concurrence signatures required on Form-VII before concluding Cross-Colliery Verification',
+            }
           }
         }
       }
@@ -494,31 +564,13 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
   },
 
   /**
-   * dossierSealed (DEC-9 / BR-21).
+   * dossierSealed (DEC-9 / BR-21, C5).
    * Verifies that the case docket is cryptographically sealed before apex sanction.
+   * Delegates to fail-closed canonical spine guard.
    */
   dossierSealed: async (ctx: GuardContext): Promise<GuardResult> => {
-    try {
-      const { sealDossierUseCase } = await import('@/core/workflow/services/SealDossierUseCase')
-      const sealResult = await sealDossierUseCase.verifySeal({
-        entityType: ctx.entityType || CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-        entityId: ctx.entityId,
-      })
-
-      if (!sealResult.isSuccess || !sealResult.value.intact) {
-        return {
-          passed: false,
-          reason: `Dossier seal broken or missing: ${sealResult.error ?? 'Unsealed docket'}`,
-        }
-      }
-
-      return { passed: true }
-    } catch (err: any) {
-      return {
-        passed: false,
-        reason: `Dossier seal evaluation failed: ${err.message}`,
-      }
-    }
+    const { GUARDS } = await import('@/core/workflow/spine/guards')
+    return GUARDS.dossierSealed(ctx)
   },
 
   /**

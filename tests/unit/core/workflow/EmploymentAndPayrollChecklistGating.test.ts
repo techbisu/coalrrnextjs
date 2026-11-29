@@ -677,7 +677,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           ...GUARDS,
           ...payrollGuards,
           checklistComplete: mockChecklistGuard,
-          cmdSanctionCompleted: vi.fn().mockResolvedValue({ passed: true }),
+          milestoneRecorded: vi.fn().mockResolvedValue({ passed: true }),
         },
         eventBus: { publish: vi.fn().mockResolvedValue(undefined) },
       })
@@ -718,7 +718,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           ...GUARDS,
           ...payrollGuards,
           checklistComplete: mockChecklistGuard,
-          cmdSanctionCompleted: vi.fn().mockResolvedValue({ passed: true }),
+          milestoneRecorded: vi.fn().mockResolvedValue({ passed: true }),
         },
         eventBus: { publish: vi.fn().mockResolvedValue(undefined) },
       })

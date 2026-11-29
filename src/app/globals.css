@@ -204,18 +204,38 @@
   }
 }
 
-/* Scrollbars are hidden app-wide for a clean, modern surface. Every
-   container remains fully scrollable (wheel / touch / keyboard) — only
-   the visual bar is removed. Firefox: scrollbar-width, legacy Edge:
-   -ms-overflow-style, Chromium/Safari: ::-webkit-scrollbar. */
-* {
+/* Scrollbars: native, tokenized thin bars everywhere so overflow stays
+   discoverable (tables, code blocks, modal bodies). Only the app's own nav
+   rails hide the bar — they remain scrollable by wheel/touch/keyboard. */
+.sidebar-scroll {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
-*::-webkit-scrollbar {
+.sidebar-scroll::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 24%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-clip: content-box;
+  background-color: color-mix(in oklab, var(--foreground) 24%, transparent);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--foreground) 38%, transparent);
 }
 
 /* Respect user motion preferences globally (vestibular safety). */

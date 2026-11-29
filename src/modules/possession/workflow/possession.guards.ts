@@ -1,31 +1,72 @@
 /**
  * src/modules/possession/workflow/possession.guards.ts
  *
- * Module 8 (Physical Possession) Workflow Guards.
- * Enforces WGS84 geodesic perimeter closure (<= 0.50m DEC-35/BR-45) and zero active encroachments (BR-47).
+ * Module 5 (Physical Possession) Workflow Guards.
+ * Enforces WGS84 geodesic perimeter closure (<= 0.50m DEC-35/BR-45), GPS accuracy (<= 3.0m),
+ * and zero active encroachments (BR-47).
  *
- * Note: `geodesicValidated` and `zeroEncroachments` are ALSO registered in
- * src/core/workflow/spine/guards.ts (universal GUARDS registry) so the spine
- * engine can resolve them. This module-level copy delegates to the same logic
- * and can be used for direct module guard calls.
+ * Single source of truth for possession guard evaluation; `src/core/workflow/spine/guards.ts`
+ * delegates `geodesicValidated` and `zeroEncroachments` here.
  */
 
 import type { GuardFn, GuardContext, GuardResult } from '@/core/workflow/spine/types'
+import { RESOLVED_EVICTION_STATUSES } from '@/shared/schemas/encroachment.schema'
+import type { PillarCoordinate } from '@/shared/schemas/possession.schema'
 
-/** Eviction statuses considered fully resolved (BR-47). */
-const RESOLVED_EVICTION_STATUSES = ['DEMOLISHED_VACATED', 'CLOSED'] as const
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Normalizes either PillarCoordinate[] or raw gps_trace[] ({ lat, lon, accuracy_m })
+ * into PillarCoordinate[] for BoundaryDemarcationService verification.
+ */
+export function normalizePossessionGeodesicPoints(rawPoints: unknown): PillarCoordinate[] | null {
+  if (!Array.isArray(rawPoints) || rawPoints.length === 0) {
+    return null
+  }
+
+  const normalized: PillarCoordinate[] = []
+  for (let i = 0; i < rawPoints.length; i++) {
+    const pt = rawPoints[i] as Record<string, any> | null | undefined
+    if (!pt || typeof pt !== 'object') return null
+
+    const latitude = pt.latitude ?? pt.lat
+    const longitude = pt.longitude ?? pt.lon
+    if (typeof latitude !== 'number' || typeof longitude !== 'number' || Number.isNaN(latitude) || Number.isNaN(longitude)) {
+      return null
+    }
+
+    const accuracy = pt.accuracy_meters ?? pt.accuracy_m ?? 1.0
+    normalized.push({
+      pillar_id: String(pt.pillar_id || pt.pillar_name || `P-${i + 1}`),
+      sequence_no: typeof pt.sequence_no === 'number' ? pt.sequence_no : i + 1,
+      latitude,
+      longitude,
+      accuracy_meters: typeof accuracy === 'number' ? accuracy : Number(accuracy),
+      status: pt.status || 'INSTALLED_INTACT',
+      elevation_meters: pt.elevation_meters ?? null,
+      photo_file_id: pt.photo_file_id ?? null,
+      timestamp: pt.timestamp ?? pt.ts ?? null,
+    })
+  }
+
+  return normalized
+}
 
 export const possessionGuards: Record<string, GuardFn> = {
   /**
    * geodesicValidated (DEC-35 / BR-45).
    * Validates geodesic survey coordinates and perimeter closure error.
    * Queries possession.record (Prisma model: `record`) selecting
-   * { pillars, gps_trace, closure_error_meters, geofence_valid }.
+   * { pillars, gps_trace, closure_error_meters, geofence_valid, schedule_ids, proposal_id }.
    */
   geodesicValidated: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      let pillars = ctx.meta?.pillars
-      if (!pillars && ctx.entityId) {
+      const hasExplicitMeta = ctx.meta?.pillars !== undefined || ctx.meta?.gps_trace !== undefined
+      let rawPoints: unknown = hasExplicitMeta
+        ? (ctx.meta?.pillars ?? ctx.meta?.gps_trace)
+        : null
+
+      if (!hasExplicitMeta && ctx.entityId) {
         const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
         const rec = await client?.record?.findUnique?.({
           where: { possession_id: ctx.entityId },
@@ -34,12 +75,12 @@ export const possessionGuards: Record<string, GuardFn> = {
             gps_trace: true,
             closure_error_meters: true,
             geofence_valid: true,
+            schedule_ids: true,
+            proposal_id: true,
           },
         })
-        // Resolve pillar sequence from meta > record.pillars > record.gps_trace
-        pillars = ctx.meta?.pillars ?? rec?.pillars ?? rec?.gps_trace ?? null
 
-        // Fast-fail: pre-computed closure error already exceeds tolerance
+        // Fast-fail: pre-computed closure error already exceeds statutory tolerance
         if (rec?.closure_error_meters != null && Number(rec.closure_error_meters) > 0.50) {
           return {
             passed: false,
@@ -47,38 +88,49 @@ export const possessionGuards: Record<string, GuardFn> = {
             metadata: { closureErrorMeters: rec.closure_error_meters },
           }
         }
+
+        if (rec?.geofence_valid === false && !ctx.meta?.forceOverride) {
+          return {
+            passed: false,
+            reason: 'Geofence validation flag is false on possession record (DEC-35/BR-45)',
+          }
+        }
+
+        const dbPillars = Array.isArray(rec?.pillars) && rec.pillars.length > 0 ? rec.pillars : null
+        const dbTrace = Array.isArray(rec?.gps_trace) && rec.gps_trace.length > 0 ? rec.gps_trace : null
+        rawPoints = dbPillars ?? dbTrace ?? null
       }
 
-      if (!pillars || !Array.isArray(pillars) || pillars.length === 0) {
+      const pillars = normalizePossessionGeodesicPoints(rawPoints)
+      if (!pillars || pillars.length === 0) {
         return {
           passed: false,
           reason: 'NO_GEODESIC_DATA: No boundary pillars or GPS trace found for possession record',
         }
       }
 
-      if (pillars.length > 0) {
-        const { BoundaryDemarcationService } = await import(
-          '@/domain/services/possession/BoundaryDemarcationService'
-        )
-        const verification = BoundaryDemarcationService.verifyPillarSequence(pillars)
-        if (!verification.isValid) {
-          return {
-            passed: false,
-            reason: `Boundary demarcation verification failed: ${verification.errors.join(', ')} (closure error: ${verification.closureErrorMeters}m)`,
-            metadata: {
-              closureErrorMeters: verification.closureErrorMeters,
-              errors: verification.errors,
-            },
-          }
-        }
-        if (verification.closureErrorMeters > 0.50) {
-          return {
-            passed: false,
-            reason: `Perimeter closure error ${verification.closureErrorMeters}m exceeds statutory 0.50m limit (DEC-35/BR-45)`,
-            metadata: { closureErrorMeters: verification.closureErrorMeters },
-          }
+      const { BoundaryDemarcationService } = await import(
+        '@/domain/services/possession/BoundaryDemarcationService'
+      )
+      const verification = BoundaryDemarcationService.verifyPillarSequence(pillars)
+      if (!verification.isValid) {
+        return {
+          passed: false,
+          reason: `Boundary demarcation verification failed: ${verification.errors.join(', ')} (closure error: ${verification.closureErrorMeters}m)`,
+          metadata: {
+            closureErrorMeters: verification.closureErrorMeters,
+            errors: verification.errors,
+          },
         }
       }
+      if (verification.closureErrorMeters > BoundaryDemarcationService.MAX_CLOSURE_ERROR_METERS) {
+        return {
+          passed: false,
+          reason: `Perimeter closure error ${verification.closureErrorMeters}m exceeds statutory 0.50m limit (DEC-35/BR-45)`,
+          metadata: { closureErrorMeters: verification.closureErrorMeters },
+        }
+      }
+
       return { passed: true }
     } catch (err: any) {
       return {
@@ -91,38 +143,68 @@ export const possessionGuards: Record<string, GuardFn> = {
   /**
    * zeroEncroachments (BR-47).
    * Verifies no unresolved encroachments exist on the possession parcel.
-   * Checks ctx.meta.activeEncroachments first, then queries DB encroachment count
-   * when ctx.entityId is available so DB encroachments cannot be bypassed via empty metadata.
+   * Checks ctx.meta.activeEncroachments / hasActiveEncroachments first, then resolves
+   * proposal_id and schedule_ids from possession.record and queries possession.encroachment
+   * (where proposal_id matches and eviction_status not in RESOLVED_EVICTION_STATUSES).
    */
   zeroEncroachments: async (ctx: GuardContext): Promise<GuardResult> => {
     // Fast-fail from meta
-    if (ctx.meta?.activeEncroachments && Number(ctx.meta.activeEncroachments) > 0) {
+    if (
+      ctx.meta?.hasActiveEncroachments === true ||
+      (ctx.meta?.activeEncroachments && Number(ctx.meta.activeEncroachments) > 0)
+    ) {
       return {
         passed: false,
-        reason: `BR-47: Cannot lock possession parcel with ${ctx.meta.activeEncroachments} active encroachment(s) pending eviction`,
+        reason: `BR-47: Cannot lock possession parcel with ${ctx.meta.activeEncroachments || 1} active encroachment(s) pending eviction`,
       }
     }
-    // DB-backed check when entityId is available
-    if (ctx.entityId) {
+
+    // DB-backed check when entityId or proposalId is available
+    const metaProposalId = (ctx.meta?.proposalId || ctx.meta?.proposal_id) as string | undefined
+    if (ctx.entityId || metaProposalId) {
       try {
-        const { db } = await import('@/lib/db')
-        const client = (ctx.tx ?? db) as any
-        const count = await client?.encroachment?.count?.({
-          where: {
-            possession_id: ctx.entityId,
+        const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
+        let proposalId: string | undefined = metaProposalId
+        let scheduleIds: unknown = ctx.meta?.scheduleIds ?? ctx.meta?.schedule_ids
+
+        if ((!proposalId || !scheduleIds) && ctx.entityId && typeof client?.record?.findUnique === 'function') {
+          const rec = await client.record.findUnique({
+            where: { possession_id: ctx.entityId },
+            select: { proposal_id: true, schedule_ids: true },
+          })
+          proposalId = proposalId ?? rec?.proposal_id
+          scheduleIds = scheduleIds ?? rec?.schedule_ids
+        }
+
+        if (!proposalId && ctx.entityId && UUID_REGEX.test(ctx.entityId)) {
+          proposalId = ctx.entityId
+        }
+
+        if (typeof client?.encroachment?.count === 'function' && proposalId) {
+          const where: Record<string, unknown> = {
+            proposal_id: proposalId,
             eviction_status: { notIn: [...RESOLVED_EVICTION_STATUSES] },
-          },
-        })
-        if (count != null && Number(count) > 0) {
-          return {
-            passed: false,
-            reason: `BR-47: ${count} active encroachment(s) detected on parcel. Eviction must be resolved before possession lock`,
+          }
+          if (Array.isArray(scheduleIds) && scheduleIds.length > 0) {
+            where.OR = [{ schedule_id: { in: scheduleIds } }, { schedule_id: null }]
+          }
+
+          const count = await client.encroachment.count({ where })
+          if (count != null && Number(count) > 0) {
+            return {
+              passed: false,
+              reason: `BR-47: ${count} active encroachment(s) detected on parcel. Eviction must be resolved before possession lock`,
+            }
           }
         }
-      } catch {
-        // If encroachment table absent or inaccessible, rely on meta check only
+      } catch (err: any) {
+        return {
+          passed: false,
+          reason: `BR-47: Encroachment verification failed: ${err?.message || 'Database error'}`,
+        }
       }
     }
+
     return { passed: true }
   },
 }

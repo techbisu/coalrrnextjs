@@ -18,6 +18,8 @@ import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guard
 import type { IPossessionRepository, PossessionRecordEntity } from '@/modules/possession/interfaces/IPossessionRepository'
 import type { IEncroachmentRepository } from '@/modules/possession/interfaces/IEncroachmentRepository'
 import { BoundaryDemarcationService } from '@/domain/services/possession/BoundaryDemarcationService'
+import { isActiveEncroachmentStatus } from '@/shared/schemas/encroachment.schema'
+import { normalizePossessionGeodesicPoints } from '@/modules/possession/workflow/possession.guards'
 import type { PillarCoordinate } from '@/shared/schemas/possession.schema'
 
 export interface AdvancePossessionWorkflowRequest {
@@ -31,12 +33,7 @@ export interface AdvancePossessionWorkflowRequest {
   processId?: string
 }
 
-const ACTIVE_ENCROACHMENT_STATUSES = [
-  'DETECTED',
-  'PP_ACT_NOTICE_1_SERVED',
-  'EVICTION_ORDERED',
-  'POLICE_REQUISITIONED',
-]
+const CANONICAL_POSSESSION_STATES = new Set<string>(Object.values(POSSESSION_STATES))
 
 export class AdvancePossessionWorkflowUseCase
   implements IUseCase<AdvancePossessionWorkflowRequest, WorkflowActionDTO> {
@@ -69,6 +66,13 @@ export class AdvancePossessionWorkflowUseCase
       const { possessionId, action, toState, user, justification, recommendation, meta } =
         request
 
+      // 0. Reject legacy / non-canonical states (SOP §9 7-state machine only)
+      if (!CANONICAL_POSSESSION_STATES.has(toState)) {
+        return Fail(
+          `INVALID_POSSESSION_STATE: "${toState}" is not a canonical 7-state POSSESSION status (${Array.from(CANONICAL_POSSESSION_STATES).join(', ')})`
+        )
+      }
+
       // 1. Minimum 20-character justification check (BR-29)
       const trimmedJustification = (justification ?? '').trim()
       if (trimmedJustification.length < 20) {
@@ -84,30 +88,60 @@ export class AdvancePossessionWorkflowUseCase
         if (!record && !meta?.skipRecordLookup) {
           return Fail(`POSSESSION_RECORD_NOT_FOUND: Possession record "${possessionId}" not found`)
         }
+        if (record?.status === POSSESSION_STATES.SIGNED_LOCKED) {
+          return Fail(
+            `POSSESSION_RECORD_IMMUTABLE: Record "${possessionId}" is already SIGNED_LOCKED and immutable (SOP §9.2)`
+          )
+        }
       }
+
+      const recordPillars =
+        Array.isArray(record?.pillars) && record.pillars.length > 0
+          ? record.pillars
+          : Array.isArray(record?.gps_trace) && record.gps_trace.length > 0
+            ? record.gps_trace
+            : null
+      const resolvedPillars: PillarCoordinate[] =
+        normalizePossessionGeodesicPoints(
+          meta?.pillars !== undefined ? meta.pillars : recordPillars
+        ) ?? []
 
       // 2. Gate GEOTAG_VERIFIED: Perimeter closure <= 0.50m (DEC-35/BR-45) and GPS accuracy <= 3.0m
       if (toState === POSSESSION_STATES.GEOTAG_VERIFIED) {
-        const pillars: PillarCoordinate[] =
-          meta?.pillars ?? (record?.pillars as PillarCoordinate[]) ?? []
-
-        if (!pillars || pillars.length < 3) {
+        if (
+          record?.closure_error_meters != null &&
+          Number(record.closure_error_meters) > BoundaryDemarcationService.MAX_CLOSURE_ERROR_METERS
+        ) {
           return Fail(
-            'NO_PILLARS_RECORDED: Demarcation requires at least 3 GPS boundary pillars to enclose a polygon boundary'
+            `CLOSURE_ERROR_EXCEEDED: Perimeter closure error ${record.closure_error_meters}m exceeds statutory 0.50m limit (DEC-35/BR-45)`
           )
         }
 
-        const verification = BoundaryDemarcationService.verifyPillarSequence(pillars)
-        if (!verification.isValid) {
+        if (meta?.pillars === undefined && record?.geofence_valid === false && !meta?.forceOverride) {
           return Fail(
-            `GEODESIC_VALIDATION_FAILED: ${verification.errors.join(', ')} (closure error: ${verification.closureErrorMeters}m)`
+            'GEOFENCE_INVALID: Possession record geofence_valid is false; re-capture boundary before geotag verification'
           )
         }
 
-        if (verification.closureErrorMeters > BoundaryDemarcationService.MAX_CLOSURE_ERROR_METERS) {
-          return Fail(
-            `CLOSURE_ERROR_EXCEEDED: Perimeter closure error ${verification.closureErrorMeters}m exceeds statutory 0.50m limit (DEC-35/BR-45)`
-          )
+        if (this.possessionRepo || meta?.pillars !== undefined) {
+          if (!resolvedPillars || resolvedPillars.length < 3) {
+            return Fail(
+              'NO_PILLARS_RECORDED: Demarcation requires at least 3 GPS boundary pillars to enclose a polygon boundary'
+            )
+          }
+
+          const verification = BoundaryDemarcationService.verifyPillarSequence(resolvedPillars)
+          if (!verification.isValid) {
+            return Fail(
+              `GEODESIC_VALIDATION_FAILED: ${verification.errors.join(', ')} (closure error: ${verification.closureErrorMeters}m)`
+            )
+          }
+
+          if (verification.closureErrorMeters > BoundaryDemarcationService.MAX_CLOSURE_ERROR_METERS) {
+            return Fail(
+              `CLOSURE_ERROR_EXCEEDED: Perimeter closure error ${verification.closureErrorMeters}m exceeds statutory 0.50m limit (DEC-35/BR-45)`
+            )
+          }
         }
       }
 
@@ -136,7 +170,7 @@ export class AdvancePossessionWorkflowUseCase
           const proposalId = record?.proposal_id ?? meta?.proposalId
           const encroachments = await this.encroachmentRepo.findByProposalId(proposalId)
           const activeList = encroachments.filter((e) =>
-            ACTIVE_ENCROACHMENT_STATUSES.includes(e.eviction_status)
+            isActiveEncroachmentStatus(e.eviction_status)
           )
           if (activeList.length > 0) {
             return Fail(
@@ -175,10 +209,17 @@ export class AdvancePossessionWorkflowUseCase
       const actorId =
         user.id !== null && user.id !== undefined ? Number(user.id) : 1
 
-      const enrichedMeta = {
+      const enrichedMeta: Record<string, any> = {
         ...meta,
-        dualSignaturesVerified: toState === POSSESSION_STATES.SIGNED_LOCKED,
-        skipDocumentCheck: toState === POSSESSION_STATES.SIGNED_LOCKED,
+      }
+      if (resolvedPillars.length > 0 && enrichedMeta.pillars === undefined) {
+        enrichedMeta.pillars = resolvedPillars
+      }
+      if (record?.proposal_id && !enrichedMeta.proposalId) {
+        enrichedMeta.proposalId = record.proposal_id
+      }
+      if (record?.schedule_ids && !enrichedMeta.scheduleIds) {
+        enrichedMeta.scheduleIds = record.schedule_ids
       }
 
       const routeResult = await this.engine.route({

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CheckUnlockGateUseCase } from '@/application/use-cases/possession/CheckUnlockGateUseCase';
 import { DispatchPossessionUseCase } from '@/application/use-cases/possession/DispatchPossessionUseCase';
 import { IPossessionRepository, UnlockGateStatus, PossessionRecordEntity } from '@/modules/possession/interfaces/IPossessionRepository';
+import { IEncroachmentRepository } from '@/modules/possession/interfaces/IEncroachmentRepository';
+import { ChecklistVerificationService } from '@/core/checklist/services/ChecklistVerificationService';
 import { evaluateFreezeDiff } from '@/infrastructure/persistence/repositories/PrismaPossessionRepository';
 
 describe('CheckUnlockGateUseCase', () => {
@@ -151,6 +153,8 @@ describe('CheckUnlockGateUseCase', () => {
 
 describe('DispatchPossessionUseCase — Form-II & Form-III Prerequisite Verification', () => {
   let mockRepo: Partial<IPossessionRepository>;
+  let mockChecklistService: Partial<ChecklistVerificationService>;
+  let mockEncroachmentRepo: Partial<IEncroachmentRepository>;
   let useCase: DispatchPossessionUseCase;
 
   const validProposalId = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
@@ -161,9 +165,25 @@ describe('DispatchPossessionUseCase — Form-II & Form-III Prerequisite Verifica
       findM3FormIiInstance: vi.fn(),
       findM3FormIiiPublication: vi.fn(),
       findPlotSchedulesByIds: vi.fn(),
+      findByProposalId: vi.fn().mockResolvedValue([]),
       createRecord: vi.fn(),
+      updateRecord: vi.fn(),
     };
-    useCase = new DispatchPossessionUseCase(mockRepo as IPossessionRepository);
+    mockChecklistService = {
+      verifyMandatoryItems: vi.fn().mockResolvedValue({
+        isSatisfied: true,
+        unsatisfiedCount: 0,
+        missingItems: [],
+      }),
+    };
+    mockEncroachmentRepo = {
+      findActiveByPlotIds: vi.fn().mockResolvedValue([]),
+    };
+    useCase = new DispatchPossessionUseCase(
+      mockRepo as IPossessionRepository,
+      mockChecklistService as ChecklistVerificationService,
+      mockEncroachmentRepo as IEncroachmentRepository
+    );
   });
 
   it('blocks dispatch when unlock gate evaluates can_dispatch = false', async () => {

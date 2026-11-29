@@ -6,13 +6,22 @@ import { GeneratedDocumentChecklistAdapter } from '../services/GeneratedDocument
 import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
 import { evaluateConditionNode } from '@/core/rules'
 import { ACQ_MODE_ID, MODULE_CODES } from '@/core/config/module-codes.config'
+import {
+  getStatutoryStagesForModule,
+  type StatutoryStageConfig,
+} from '@/core/config/step-groups.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { db } from '@/lib/db'
+
+export { getStatutoryStagesForModule, type StatutoryStageConfig }
 
 export interface GetChecklistStatusRequest {
   moduleCode: string;
   checkableType: string;
   checkableId: string;
+  currentState?: string;
+  targetState?: string;
+  targetAction?: string;
   userPermissions?: string[];
 }
 
@@ -25,65 +34,11 @@ export interface ChecklistStageDTO {
   items: any[];
 }
 
-export interface StatutoryStageConfig {
-  code: string;
-  label: string;
-  order: number;
-}
-
-export function getStatutoryStagesForModule(moduleCode: string, acqModeId?: number): StatutoryStageConfig[] {
-  if (
-    moduleCode === MODULE_CODES.LAND_SCHEDULE ||
-    moduleCode === 'LAND_SCHEDULE_CBA' ||
-    moduleCode === 'LAND_SCHEDULE_DP' ||
-    moduleCode === 'LAND_SCHEDULE_RFCTLARR'
-  ) {
-    if (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE) {
-      return [
-        { code: 'INIT', label: 'Initiation & Title Checklist', order: 1 },
-        { code: 'NEGOTIATION', label: 'Price Negotiation Checklist', order: 2 },
-        { code: 'DEED_EXECUTION', label: 'Sale Deed Execution Checklist', order: 3 },
-        { code: 'MUTATION', label: 'Land Mutation & Handover Checklist', order: 4 },
-      ];
-    }
-    if (acqModeId === ACQ_MODE_ID.RFCTLARR || acqModeId === 3 || acqModeId === 6) {
-      return [
-        { code: 'INIT', label: 'Initiation Checklist', order: 1 },
-        { code: 'STATE_LA', label: 'State LA & Cost Deposit Checklist', order: 2 },
-        { code: 'SEC_19', label: 'Section 19 Declaration Checklist', order: 3 },
-        { code: 'MUTATION', label: 'Award & Mutation Checklist', order: 4 },
-      ];
-    }
-    // Default to CBA (acq_mode_id === 1 or CBA Act)
-    return [
-      { code: 'INIT', label: 'Initiation Checklist', order: 1 },
-      { code: 'SECTION_4', label: 'Section 4 Checklist', order: 2 },
-      { code: 'SECTION_7', label: 'Section 7 Checklist', order: 3 },
-      { code: 'SECTION_9', label: 'Section 9 Checklist', order: 4 },
-      { code: 'SECTION_11', label: 'Section 11 Checklist', order: 5 },
-    ];
-  }
-
-  if (moduleCode === MODULE_CODES.EMPLOYMENT_APP) {
-    return [
-      { code: 'UNIT_VERIFICATION', label: 'Unit Verification & Nominee Pooling', order: 1 },
-      { code: 'AREA_SCRUTINY', label: 'Area Scrutiny & Committee Clearances', order: 2 },
-      { code: 'HQ_SANCTION', label: 'Medical, Sanction & Appointment', order: 3 },
-    ];
-  }
-
-  if (moduleCode === MODULE_CODES.COMPENSATION_PAYROLL) {
-    return [
-      { code: 'UNIT_STAGE', label: 'Unit Roll Preparation & Verification', order: 1 },
-      { code: 'AREA_STAGE', label: 'Area Office Vetting & Public Notice', order: 2 },
-      { code: 'HQ_DISBURSEMENT', label: 'HQ Consent, Sanction & Disbursement', order: 3 },
-    ];
-  }
-
-  return [
-    { code: 'OPERATIONAL', label: 'Operational Clearances & Requirements', order: 1 },
-  ];
-}
+const CBA_POSSESSION_MACHINE_VERIFIED_MAP: Record<string, string> = {
+  POSSESSION_CBA_CHK_02: 's11_notified',
+  POSSESSION_CBA_CHK_05: 'no_active_encroachments',
+  POSSESSION_CBA_CHK_06: 'is_form_iii_cleared',
+};
 
 const CBA_STAGE_MAP: Record<string, string> = {
   // INIT (Order 1)
@@ -491,8 +446,10 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       const context = await resolver.resolve(req.checkableId);
 
       // Resolve entity current workflow state (process.state / overall_status are canonical;
+      // currentState passed explicitly from transition context takes priority,
       // current_stage_cd was dropped in M72 and is read last strictly for legacy test/AST compatibility).
       let currentStateCode =
+        req.currentState ||
         context.currentStateCode ||
         context.workflowState ||
         context.state ||
@@ -505,7 +462,11 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         const entityStatus = await workflowTargetResolverRegistry
           .resolveStatus(req.moduleCode, req.checkableType, req.checkableId)
           .catch(() => null);
-        currentStateCode = entityStatus?.currentStateCode || 'Drafting';
+        currentStateCode = entityStatus?.currentStateCode;
+      }
+
+      if (!currentStateCode) {
+        return Result.fail(`Cannot resolve active workflow state for ${req.moduleCode} entity ${req.checkableId}`);
       }
 
       context.currentStateCode = currentStateCode;
@@ -820,6 +781,24 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           let vIsSatisfied = vSubmission?.status === 'SUBMITTED' || vSubmission?.status === 'AUTO_SATISFIED' || vSubmission?.status === 'APPROVED';
           let generatedDocInfo: any = undefined;
 
+          // Machine-verified checklist rules (e.g. POSSESSION_CBA_CHK_02, 05, 06) strictly follow live DB context facts
+          const ruleChkCode = String(vRule.chk_code || '').toUpperCase();
+          let isMachineVerifiedRule = false;
+          let schemaObj = vRule.input_schema;
+          if (typeof schemaObj === 'string') {
+            try {
+              schemaObj = JSON.parse(schemaObj);
+            } catch {
+              schemaObj = null;
+            }
+          }
+          if (schemaObj?.machine_verified === true || CBA_POSSESSION_MACHINE_VERIFIED_MAP[ruleChkCode]) {
+            isMachineVerifiedRule = true;
+            const factKey =
+              schemaObj?.fact_key || CBA_POSSESSION_MACHINE_VERIFIED_MAP[ruleChkCode];
+            vIsSatisfied = Boolean(factKey && context && context[factKey] === true);
+          }
+
           if (isGeneratedDocument && this.documentAdapter) {
             // Support passing contextId to adapter
             let docResult;
@@ -855,6 +834,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           // Compute satisfaction reason
           const satisfactionReason: string | undefined = (() => {
             if (!vIsSatisfied) return undefined;
+            if (isMachineVerifiedRule) return 'AUTO_SATISFIED';
             if (generatedDocInfo?.status === 'COMPLETED') return 'DOC_COMPLETED';
             const s = vSubmission?.status;
             if (s === 'AUTO_SATISFIED') return 'AUTO_SATISFIED';

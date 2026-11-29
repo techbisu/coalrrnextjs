@@ -12,6 +12,9 @@ import { db } from '@/lib/db'
 // Mock DB and DI modules
 vi.mock('@/lib/db', () => ({
   db: {
+    process: {
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
     manual_milestone: {
       create: vi.fn(),
       findMany: vi.fn(),

@@ -185,51 +185,18 @@ export class DocumentSignatureRequirementResolver {
       )
     }
 
-    const affinityRank = (state: string | null | undefined): number => {
-      if (!state) return 2 // universal null
+    const matchesState = (state: string | null | undefined): boolean => {
+      if (!state) return false
       const normalized = state.trim().toLowerCase()
-      if (normalized === currentLower) return 0 // exact state match
-      if (currentDocPhase && normalized === currentDocPhase) return 0 // phase match (e.g. Drafting -> cba_preparation, UnitSubmitted -> cba_unit_verification)
+      if (normalized === currentLower) return true
+      if (currentDocPhase && normalized === currentDocPhase) return true
       if (currentLower === 'drafting' && currentMode && normalized === `${currentMode}_preparation`) {
-        return 0 // preparation phase matches Drafting
+        return true
       }
-      // Stage equivalence: mode-phased currentState matches canonical stage rule
-      if (
-        (currentLower.endsWith('_preparation') || currentLower.endsWith('_drafting')) &&
-        normalized === 'drafting'
-      ) {
-        return 0
+      if (isCrossColliery(currentLower) && (normalized === 'cba_cross_colliery' || isCrossColliery(normalized))) {
+        return true
       }
-      if (
-        (currentLower.endsWith('_unit_verification') || currentLower.endsWith('_unit_review')) &&
-        normalized === 'unitsubmitted'
-      ) {
-        return 0
-      }
-      if (
-        (currentLower.endsWith('_area_verification') || currentLower.endsWith('_area_review') || currentLower.endsWith('_area_vetting')) &&
-        normalized === 'areavetting'
-      ) {
-        return 0
-      }
-      if (
-        (currentLower.endsWith('_hq_vetting') || currentLower.endsWith('_hq_review')) &&
-        normalized === 'hqvetting'
-      ) {
-        return 0
-      }
-      if (isCrossColliery(currentLower)) {
-        if (
-          normalized === 'cba_cross_colliery' ||
-          (currentMode && normalized === `${currentMode}_cross_colliery`) ||
-          isCrossColliery(normalized)
-        ) {
-          return 0 // CrossCollieryVerification maps to CBA_CROSS_COLLIERY and cross-colliery variants
-        }
-      }
-      const mode = extractModePrefix(state)?.replace(/[-_]/g, '')
-      if (currentMode && mode && mode === currentMode) return 1 // same mode prefix
-      return 3 // foreign mode
+      return false
     }
 
     const byPerm = new Map<string, SignatureRule[]>()
@@ -242,16 +209,14 @@ export class DocumentSignatureRequirementResolver {
     }
     allRules = [...byPerm.values()]
       .map(candidates => {
-        let best = candidates[0]
-        let bestRank = affinityRank(best.workflow_state)
-        for (const candidate of candidates.slice(1)) {
-          const rank = affinityRank(candidate.workflow_state)
-          if (rank < bestRank || (rank === bestRank && candidate.display_order < best.display_order)) {
-            best = candidate
-            bestRank = rank
-          }
-        }
-        return best
+        // Exact state lookup: pick exact state match first, else universal rule (null), else first matching active mode
+        const exact = candidates.find(c => matchesState(c.workflow_state))
+        if (exact) return exact
+        const universal = candidates.find(c => !c.workflow_state)
+        if (universal) return universal
+        const sameMode = currentMode ? candidates.find(c => extractModePrefix(c.workflow_state)?.replace(/[-_]/g, '') === currentMode) : null
+        if (sameMode) return sameMode
+        return candidates[0]
       })
       .filter(best => {
         // Discard rules belonging to a foreign mode (e.g. CBA rules when in DP mode)
@@ -281,56 +246,15 @@ export class DocumentSignatureRequirementResolver {
       return { permission: rule.sig_permission, applied: isApplied }
     })
 
-    // DEC-21: State evaluation adheres strictly to exact canonical state_code identifiers
-    // Zero fuzzy aliases: state_code matches exactly, or preparation phase matches Drafting for the active mode, or universal (workflow_state: null)
+    // Exact state evaluation: state_code matches exactly or universal (workflow_state: null) (C9, DEC-21)
     const currentStageRequiredRules = allRules.filter(rule => {
       if (!rule.workflow_state) return true // Universal rules apply everywhere
-      const ruleLower = rule.workflow_state.trim().toLowerCase()
-      if (ruleLower === currentLower) return true
-      if (currentDocPhase && ruleLower === currentDocPhase) return true
-      if (currentLower === 'drafting' && currentMode && ruleLower === `${currentMode}_preparation`) {
-        return true
-      }
-      // Stage equivalence: mode-phased currentState matches canonical stage rule
-      if (
-        (currentLower.endsWith('_preparation') || currentLower.endsWith('_drafting')) &&
-        ruleLower === 'drafting'
-      ) {
-        return true
-      }
-      if (
-        (currentLower.endsWith('_unit_verification') || currentLower.endsWith('_unit_review')) &&
-        ruleLower === 'unitsubmitted'
-      ) {
-        return true
-      }
-      if (
-        (currentLower.endsWith('_area_verification') || currentLower.endsWith('_area_review') || currentLower.endsWith('_area_vetting')) &&
-        ruleLower === 'areavetting'
-      ) {
-        return true
-      }
-      if (
-        (currentLower.endsWith('_hq_vetting') || currentLower.endsWith('_hq_review') || currentLower.endsWith('_hq_screening')) &&
-        ruleLower === 'hqvetting'
-      ) {
-        return true
-      }
-      if (isCrossColliery(currentLower)) {
-        if (
-          ruleLower === 'cba_cross_colliery' ||
-          (currentMode && ruleLower === `${currentMode}_cross_colliery`) ||
-          isCrossColliery(ruleLower)
-        ) {
-          return true
-        }
-      }
-      return false
+      return matchesState(rule.workflow_state)
     })
 
     // Upper-Level Signature Supremacy: configurable via SIGNATURE_SEQUENCE_POLICY
     // When enabled, finding maximum display_order among applied signatures allows preceding lower-level steps to become optional
-    const allowSuperiorBypass = SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY' || SIGNATURE_SEQUENCE_POLICY.allowSuperiorBypassByDefault
+    const allowSuperiorBypass = SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY'
     let maxAppliedOrder = -1
     if (allowSuperiorBypass) {
       for (const rule of allRules) {

@@ -20,7 +20,11 @@ import type {
   WorkflowModulePlugin,
   WorkflowTaskCompleted,
 } from './types'
-import { GUARDS } from './guards'
+import {
+  GUARDS,
+  validateGuardsRegistered,
+  validateEdgeDeclarations,
+} from './guards'
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 import { RoleHierarchyResolver } from '@/core/authorization/services/RoleHierarchyResolver'
@@ -112,6 +116,9 @@ export class WorkflowSpineEngine {
         this.registerModule(plugin)
       }
     }
+
+    validateGuardsRegistered(this.flows, this.guards)
+    validateEdgeDeclarations(this.flows)
   }
 
   private getSharedClient(): any {
@@ -149,13 +156,16 @@ export class WorkflowSpineEngine {
    */
   public registerModule(plugin: WorkflowModulePlugin): void {
     this.plugins.set(plugin.flowCode, plugin)
-    this.registerFlow(plugin.flow)
 
     if (plugin.guards) {
       for (const [name, guardFn] of Object.entries(plugin.guards)) {
         this.registerGuard(name, guardFn)
       }
     }
+
+    validateGuardsRegistered([plugin.flow], this.guards)
+    validateEdgeDeclarations([plugin.flow])
+    this.registerFlow(plugin.flow)
   }
 
   /**
@@ -236,7 +246,7 @@ export class WorkflowSpineEngine {
    * enforces BR-29 (>= 20 chars), updates process.state, auto-releases claimed_by,
    * logs immutable workflow_action, and emits outbox event.
    */
-  public async route(params: RouteParams): Promise<Result<WorkflowActionDTO>> {
+  public async route(params: RouteParams, existingTx?: TxClient): Promise<Result<WorkflowActionDTO>> {
     // 1. Mandatory 20-character trimmed justification check (BR-29)
     const trimmedJustification = (params.justification ?? '').trim()
     if (trimmedJustification.length < 20) {
@@ -246,6 +256,10 @@ export class WorkflowSpineEngine {
     }
 
     try {
+      if (existingTx) {
+        return await this.executeRoute(existingTx, params, trimmedJustification)
+      }
+
       const txManager = await this.getTransactionManager()
 
       // Execute within transaction boundary (DEC-17 / BR-48)
@@ -265,15 +279,21 @@ export class WorkflowSpineEngine {
     // 2. Lock process row via SELECT ... FOR UPDATE (BR-48 Single-Writer State Mutex)
     let proc: any = null
     if (typeof txClient.$queryRaw === 'function') {
+      let rows: unknown
       try {
-        const rows = await txClient.$queryRaw`
+        rows = await txClient.$queryRaw`
           SELECT * FROM public.process WHERE id = ${params.processId}::uuid FOR UPDATE
         `
-        if (Array.isArray(rows) && rows.length > 0) {
-          proc = rows[0]
-        }
       } catch {
-        // Fall back to findUnique if raw query fails or is mocked
+        return Fail('LOCK_UNAVAILABLE: Failed to acquire pessimistic lock on process record')
+      }
+
+      if (!Array.isArray(rows)) {
+        return Fail('LOCK_UNAVAILABLE: Failed to acquire pessimistic lock on process record')
+      }
+
+      if (rows.length > 0) {
+        proc = rows[0]
       }
     }
 
@@ -324,7 +344,7 @@ export class WorkflowSpineEngine {
     const reqAction = params.action.toUpperCase()
     const isRecallToPreviousState = Boolean(
       isPreviousActor &&
-      (params.toState === latestAction?.from_state || reqAction === 'RETURN' || params.meta?.isRecall)
+      params.toState === latestAction?.from_state
     )
 
     // 3. Resolve Flow Definition
@@ -352,8 +372,15 @@ export class WorkflowSpineEngine {
       )
     }
 
-    // 5. Assert Scope & Roles (bypassed if recalling sender's own dispatch before claim or privileged)
-    if (edge.requiredRoles && edge.requiredRoles.length > 0 && !isRecallToPreviousState && !privileged) {
+    if (params.meta?.autoProgressed === true && edge.autoProgressable !== true) {
+      return Fail(
+        `AUTO_PROGRESSION_NOT_ALLOWED: Transition "${params.action}" from "${proc.state}" to "${params.toState}" in flow "${proc.flow_code}" is not autoProgressable`
+      )
+    }
+
+    // 5. Assert Scope & Roles (bypassed if recalling sender's own dispatch before claim, or privileged, or autoProgressable edge triggered via milestone autoProgressed)
+    const isAutoProgressed = params.meta?.autoProgressed === true && edge.autoProgressable === true
+    if (edge.requiredRoles && edge.requiredRoles.length > 0 && !isRecallToPreviousState && !privileged && !isAutoProgressed) {
       const hasRequiredRole = RoleHierarchyResolver.satisfiesAnyRole(
         actorRoles,
         edge.requiredRoles,
@@ -367,7 +394,7 @@ export class WorkflowSpineEngine {
     }
 
     // 6. Assert Permissions
-    if (edge.requiredPermissions && edge.requiredPermissions.length > 0) {
+    if (edge.requiredPermissions && edge.requiredPermissions.length > 0 && !isAutoProgressed) {
       const actorPerms = params.actorPermissions ?? []
       const actorRoles = params.actorRoles ?? []
       const hasRequiredPerm =
@@ -391,6 +418,7 @@ export class WorkflowSpineEngine {
         actorId: params.actorId,
         actorRoles: params.actorRoles ?? [],
         actorPermissions: params.actorPermissions,
+        edge,
         meta: params.meta,
         tx: txClient,
       }
@@ -635,6 +663,7 @@ export class WorkflowSpineEngine {
           actorId: params.actorId,
           actorRoles: params.actorRoles ?? [],
           actorPermissions: params.actorPermissions,
+          edge,
           meta: params.meta,
           tx: txClient,
         }
@@ -780,21 +809,14 @@ export class WorkflowSpineEngine {
     actionDTO.entityType = proc.entity_type
 
     // 11. Trigger module plugin lifecycle hooks (if registered)
+    // Hook errors must propagate to txManager.runInTransaction so failing hooks roll back the transition.
     const activePlugin = modulePlugin || this.plugins.get(proc.flow_code)
     if (activePlugin) {
       if (typeof activePlugin.onTransition === 'function') {
-        try {
-          await activePlugin.onTransition(actionDTO, txClient)
-        } catch (err: any) {
-          console.error(`[WorkflowSpineEngine] plugin.onTransition error in flow ${proc.flow_code}:`, err)
-        }
+        await activePlugin.onTransition(actionDTO, txClient)
       }
       if (params.action.toUpperCase() === 'RETURN' && typeof activePlugin.onReturn === 'function') {
-        try {
-          await activePlugin.onReturn(actionDTO, txClient)
-        } catch (err: any) {
-          console.error(`[WorkflowSpineEngine] plugin.onReturn error in flow ${proc.flow_code}:`, err)
-        }
+        await activePlugin.onReturn(actionDTO, txClient)
       }
     }
 

@@ -390,5 +390,45 @@ describe('Workflow Claim Exclusivity & Previous Actor Recall', () => {
       expect(managerForwardRes.isSuccess).toBe(true)
       expect(managerForwardRes.value?.toState).toBe('Area_Review')
     })
+
+    it('does not allow caller-supplied meta.isRecall to bypass requiredRoles for non-recall transitions (A11)', async () => {
+      const proc = await mockPrisma.client.process.create({
+        data: {
+          id: 'proc-recall-spoof',
+          entity_type: 'proposal',
+          entity_id: 'prop-203',
+          flow_code: testFlow.flowCode,
+          state: 'Drafting',
+          claimed_by: 101,
+        },
+      })
+
+      const forwardRes = await engine.route({
+        processId: proc.id,
+        toState: 'Submitted_To_Manager',
+        action: 'FORWARD',
+        actorId: 101,
+        actorRoles: ['Surveyor'],
+        actorPermissions: ['workflow.transition'],
+        justification: 'Forwarding proposal to manager for verification and vetting.',
+      })
+      expect(forwardRes.isSuccess).toBe(true)
+
+      // Previous actor tries to advance forward to Area_Review (requiring Colliery Manager)
+      // by spoofing meta.isRecall = true — must be rejected with UNAUTHORIZED_ROLE.
+      const spoofRes = await engine.route({
+        processId: proc.id,
+        toState: 'Area_Review',
+        action: 'FORWARD',
+        actorId: 101,
+        actorRoles: ['Surveyor'],
+        actorPermissions: ['workflow.transition'],
+        justification: 'Attempting unauthorized forward to Area_Review using spoofed meta.isRecall flag.',
+        meta: { isRecall: true },
+      })
+
+      expect(spoofRes.isFailure).toBe(true)
+      expect(spoofRes.error).toContain('UNAUTHORIZED_ROLE')
+    })
   })
 })

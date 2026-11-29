@@ -378,7 +378,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
         metadataSlot={<ProposalMetaBreakdownCard schedule={schedule} />}
         stageProgressSlot={
           <StageProgressLine
-            states={dbStatesData ?? []}
+            states={Array.isArray(dbStatesData) ? dbStatesData : ((dbStatesData as any)?.states ?? [])}
             currentStateCode={currentState}
             loading={statesLoading}
           />

@@ -3,6 +3,7 @@
 // ride a dedicated cookie (coalrr_citizen_session) so an employee login and a
 // citizen login can coexist in the same browser without clobbering each other.
 import { cookies, headers } from 'next/headers'
+import type { NextResponse } from 'next/server'
 import { randomUUID } from 'crypto'
 import { authConfig } from '@/core/config/auth.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
@@ -13,6 +14,18 @@ import { nowEpoch } from '@/shared/utils/epoch'
 
 export const CITIZEN_SESSION_COOKIE = authConfig.cookies.citizenSession
 const CITIZEN_SESSION_TTL_MS = 24 * 60 * 60 * 1000 // 24h — citizen sessions are shorter-lived than employee ones
+
+export function isCookieSecure(): boolean {
+  if (process.env.COOKIE_SECURE !== undefined) {
+    return process.env.COOKIE_SECURE === 'true' || process.env.COOKIE_SECURE === '1'
+  }
+  const rawUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.APP_URL ?? ''
+  const appUrl = typeof rawUrl === 'string' ? rawUrl.trim() : String(rawUrl || '')
+  if (appUrl.startsWith('http://') && !appUrl.includes('https://')) {
+    return false
+  }
+  return process.env.NODE_ENV === 'production' && !process.env.ALLOW_HTTP_COOKIES
+}
 
 export interface CitizenAuthUser {
   id: string
@@ -158,7 +171,7 @@ export async function createCitizenSessionToken(citizen_id: string): Promise<{
     sameSite: 'lax' as const,
     path: '/' as const,
     expires: expires_at,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isCookieSecure(),
   }
 
   return {
@@ -171,6 +184,33 @@ export async function createCitizenSessionToken(citizen_id: string): Promise<{
 }
 
 /**
+ * Attach citizen session cookies onto a NextResponse object.
+ * Safe for use in Route Handlers.
+ */
+export function applySessionCookies<T extends NextResponse>(
+  response: T,
+  sess: {
+    token: string
+    cookieName: string
+    timestampCookieName: string
+    cookieOpts: {
+      httpOnly: boolean
+      sameSite: 'lax' | 'strict' | 'none'
+      path: string
+      expires: Date
+      secure: boolean
+    }
+  }
+): T {
+  response.cookies.set(sess.cookieName, sess.token, sess.cookieOpts)
+  response.cookies.set(sess.timestampCookieName, Date.now().toString(), {
+    ...sess.cookieOpts,
+    httpOnly: false, // Activity timestamp is client-readable for idle timeout monitoring
+  })
+  return response
+}
+
+/**
  * Create a citizen session + set the cookie via next/headers cookies() store.
  * Use ONLY in Server Actions or Page components — NOT in Route Handlers.
  * For Route Handlers, use createCitizenSessionToken() + applySessionCookies().
@@ -179,7 +219,10 @@ export async function createCitizenSession(citizen_id: string): Promise<void> {
   const sess = await createCitizenSessionToken(citizen_id)
   const cookieStore = await cookies()
   cookieStore.set(sess.cookieName, sess.token, sess.cookieOpts)
-  cookieStore.set(sess.timestampCookieName, Date.now().toString(), sess.cookieOpts)
+  cookieStore.set(sess.timestampCookieName, Date.now().toString(), {
+    ...sess.cookieOpts,
+    httpOnly: false,
+  })
 }
 
 /** Destroy the current citizen session (token row + cookie). */

@@ -201,6 +201,8 @@ export const rnrPayrollFlow: FlowDefinition = {
       from: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
       to: RNR_PAYROLL_STATES.CMD_SANCTION,
       requiredRoles: ['tier.board', 'DirectorPersonnel', 'DirectorFinance', 'CMD', 'Admin', 'tier.hq_office', 'GeneralManager', 'GMLre'],
+      requiredMilestone: 'DIRECTOR_CONSENT',
+      autoProgressable: true,
       metadata: { label: 'Submit for CMD Sanction', variant: 'primary' },
     },
     {
@@ -233,6 +235,8 @@ export const rnrPayrollFlow: FlowDefinition = {
       from: RNR_PAYROLL_STATES.CMD_SANCTION,
       to: RNR_PAYROLL_STATES.RNR_AWARD_APPROVED,
       requiredRoles: ['tier.board', 'CMD', 'Admin', 'tier.hq_office', 'GeneralManager', 'GMLre'],
+      requiredMilestone: 'CMD_SANCTION',
+      autoProgressable: true,
       metadata: { label: 'Approve Statutory R&R Award', variant: 'primary' },
     },
     {

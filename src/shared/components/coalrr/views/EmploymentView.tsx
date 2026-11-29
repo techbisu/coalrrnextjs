@@ -559,9 +559,9 @@ export function EmploymentView() {
                 </div>
               </div>
 
-              {/* 5 Tabs: Dossier, Checklist, 8-Gates, Milestones, Timeline */}
+              {/* 4 Tabs: Dossier, Checklist, 8-Gates, Milestones */}
               <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full space-y-4">
-                <TabsList className="grid w-full grid-cols-5">
+                <TabsList className="grid w-full grid-cols-4">
                   <TabsTrigger value="dossier" className="text-xs gap-1.5">
                     <FileText className="h-3.5 w-3.5" />
                     Dossier &amp; Forms

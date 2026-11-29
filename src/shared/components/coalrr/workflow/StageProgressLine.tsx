@@ -6,6 +6,7 @@ import { Route, Loader2, AlertTriangle, XCircle } from 'lucide-react'
 import { Progress } from '@/shared/components/ui/progress'
 import { Badge } from '@/shared/components/ui/badge'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { cn } from '@/lib/utils'
 
 export interface WorkflowStateItem {
@@ -17,8 +18,8 @@ export interface WorkflowStateItem {
 }
 
 export interface StageProgressLineProps {
-  /** Optional pre-fetched workflow states */
-  states?: WorkflowStateItem[]
+  /** Optional pre-fetched workflow states (array, object map, or response container) */
+  states?: WorkflowStateItem[] | Record<string, any> | null
   /** Current active state code (e.g. 'AWAITING_DISPATCH', 'CAPTURED', 'INCOMPLETE') */
   currentStateCode: string
   /** Optional workflow code used to fetch states dynamically if not provided (e.g. 'POSSESSION') */
@@ -29,13 +30,90 @@ export interface StageProgressLineProps {
   className?: string
 }
 
-/** Branch/exception state codes that are not part of the linear spine progress. */
-const BRANCH_STATE_CODES = new Set(['INCOMPLETE', 'REJECTED', 'RETURNED', 'SUPERSEDED', 'LimitBreached'])
+const P = WORKFLOW_STATES.POSSESSION
 
-function isBranchState(code: string): boolean {
-  if (BRANCH_STATE_CODES.has(code)) return true
+/** Branch/exception state codes excluded from normal linear spine progression. */
+const NON_LINEAR_EXACT_CODES = new Set<string>([
+  P.INCOMPLETE,
+  P.REJECTED,
+  'RETURNED',
+  'SUPERSEDED',
+  'LimitBreached',
+])
+
+function isExcludedFromLinear(code?: string | null): boolean {
+  if (!code) return false
+  if (NON_LINEAR_EXACT_CODES.has(code)) return true
+  const lower = code.toLowerCase()
+  return lower.includes('reject') || lower.includes('limitbreach') || lower.includes('superseded')
+}
+
+function isPossessionBranchException(
+  code?: string | null,
+  matchedState?: WorkflowStateItem
+): boolean {
+  if (!code) return false
+  if (code === P.INCOMPLETE || code === 'RETURNED' || code === 'SUPERSEDED') return true
+  if (code === P.REJECTED && !matchedState?.is_terminal) return true
   const lower = code.toLowerCase()
   return lower.includes('limitbreach') || lower.includes('superseded')
+}
+
+/**
+ * Safely normalizes states from an array, an object with a .states array,
+ * or a key-value state dictionary into a uniform WorkflowStateItem array.
+ */
+function normalizeWorkflowStates(raw: unknown): WorkflowStateItem[] {
+  if (!raw) return []
+
+  let candidate: unknown = raw
+  if (typeof candidate === 'object' && candidate !== null && 'states' in candidate) {
+    const innerStates = (candidate as { states?: unknown }).states
+    if (innerStates) candidate = innerStates
+  }
+
+  if (Array.isArray(candidate)) {
+    return candidate
+      .filter((s): s is Record<string, any> => Boolean(s && typeof s === 'object'))
+      .map((s, idx) => ({
+        state_code: String(s.state_code || s.code || s.key || s.id || ''),
+        label: String(s.label || s.title || s.name || s.state_code || s.code || ''),
+        step_order: typeof s.step_order === 'number' ? s.step_order : idx + 1,
+        is_terminal: Boolean(s.is_terminal ?? s.isTerminal ?? false),
+        description: s.description ?? null,
+      }))
+      .filter((s) => Boolean(s.state_code))
+  }
+
+  if (typeof candidate === 'object' && candidate !== null) {
+    const items: WorkflowStateItem[] = []
+    for (const [key, val] of Object.entries(candidate)) {
+      if (typeof val === 'string') {
+        items.push({
+          state_code: val || key,
+          label: val || key,
+          step_order: items.length + 1,
+          is_terminal: false,
+          description: null,
+        })
+      } else if (val && typeof val === 'object') {
+        const item = val as Record<string, any>
+        const state_code = String(item.state_code || item.code || key)
+        if (state_code) {
+          items.push({
+            state_code,
+            label: String(item.label || item.title || item.name || item.state_code || key),
+            step_order: typeof item.step_order === 'number' ? item.step_order : items.length + 1,
+            is_terminal: Boolean(item.is_terminal ?? item.isTerminal ?? false),
+            description: item.description ?? null,
+          })
+        }
+      }
+    }
+    return items
+  }
+
+  return []
 }
 
 /**
@@ -45,7 +123,7 @@ function isBranchState(code: string): boolean {
  *
  * Handles possession branch states (INCOMPLETE, REJECTED) by rendering
  * the 5 sequential possession progress stages plus a contextual exception pill
- * instead of returning null on findIndex(-1).
+ * anchored at the field capture stage instead of returning null or showing 100%.
  */
 export function StageProgressLine({
   states: propStates,
@@ -70,10 +148,11 @@ export function StageProgressLine({
     staleTime: 60 * 1000,
   })
 
-  const rawStates = propStates ?? fetchedData?.states ?? []
-  const isLoading = propLoading ?? (fetchLoading && rawStates.length === 0)
+  const rawStates = propStates ?? fetchedData
+  const statesList = normalizeWorkflowStates(rawStates)
+  const isLoading = propLoading ?? (fetchLoading && statesList.length === 0)
 
-  if (isLoading && rawStates.length === 0) {
+  if (isLoading && statesList.length === 0) {
     return (
       <div className={cn('flex items-center gap-3 rounded-lg border border-border/60 bg-card px-4 py-2.5 shadow-xs', className)}>
         <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
@@ -82,58 +161,59 @@ export function StageProgressLine({
     )
   }
 
-  if (rawStates.length === 0) return null
+  if (statesList.length === 0) return null
 
-  // Detect whether the current state is a branch/exception state (not on the linear spine)
-  const isCurrentBranch = isBranchState(currentStateCode)
+  const currentMatchedState = statesList.find((s) => s.state_code === currentStateCode)
+  const isCurrentBranch = isPossessionBranchException(currentStateCode, currentMatchedState)
 
-  // Build the linear spine: exclude branch states UNLESS the current code matches
-  // (branch states may still appear in the states list from the DB)
-  const linearStates = rawStates.filter((s) => {
-    if (isBranchState(s.state_code) && s.state_code !== currentStateCode) return false
-    return true
-  })
-
-  // When currently in a branch state, exclude it from linear progression display
+  // When in a non-terminal branch state (INCOMPLETE, REJECTED), render the 5 linear spine steps;
+  // for standard flows, exclude non-linear states unless the active state itself is a terminal match (e.g. 'Rejected').
+  const linearOnly = statesList.filter((s) => !isExcludedFromLinear(s.state_code))
   const spineStates = isCurrentBranch
-    ? rawStates.filter((s) => !isBranchState(s.state_code))
-    : linearStates
+    ? (linearOnly.length > 0 ? linearOnly : statesList)
+    : statesList.filter((s) => s.state_code === currentStateCode || !isExcludedFromLinear(s.state_code))
 
   if (spineStates.length === 0) return null
 
-  // For branch states, the progress is anchored at the last visited linear state
-  // (determined by step_order comparison or last state before the branch)
-  const currentIdx = isCurrentBranch
-    ? spineStates.length - 1 // show progress up to last linear step
-    : spineStates.findIndex((s) => s.state_code === currentStateCode)
+  // For branch states (INCOMPLETE / REJECTED), anchor progress at the field capture stage (CAPTURED)
+  // rather than marking the final terminal stage (100% SIGNED_LOCKED).
+  let currentIdx = -1
+  if (isCurrentBranch) {
+    const capturedIdx = spineStates.findIndex((s) => s.state_code === P.CAPTURED)
+    currentIdx = capturedIdx >= 0 ? capturedIdx : Math.floor((spineStates.length - 1) / 2)
+  } else {
+    currentIdx = spineStates.findIndex((s) => s.state_code === currentStateCode)
+  }
 
   // If currentIdx is still < 0, default to first step rather than returning null
   const effectiveIdx = currentIdx < 0 ? 0 : currentIdx
 
-  const currentOrder = spineStates[effectiveIdx].step_order
+  const currentOrder = spineStates[effectiveIdx]?.step_order ?? 1
   const doneCount = spineStates.filter((s) => s.step_order < currentOrder).length
   const pct = isCurrentBranch
     ? Math.round((effectiveIdx / Math.max(spineStates.length - 1, 1)) * 100)
     : Math.round((doneCount / Math.max(spineStates.length - 1, 1)) * 100)
-  const currentLabel = isCurrentBranch
-    ? spineStates[effectiveIdx].label || spineStates[effectiveIdx].state_code
-    : (spineStates[effectiveIdx].label || spineStates[effectiveIdx].state_code)
+  const currentLabel = spineStates[effectiveIdx]?.label || spineStates[effectiveIdx]?.state_code || currentStateCode
 
   // Branch state badge config
   const branchConfig =
-    currentStateCode === 'INCOMPLETE'
+    currentStateCode === P.INCOMPLETE
       ? {
           icon: AlertTriangle,
           label: t('stepper.branch_incomplete', 'Incomplete — Obstruction Pending'),
           cls: 'border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
         }
-      : currentStateCode === 'REJECTED'
+      : currentStateCode === P.REJECTED
       ? {
           icon: XCircle,
           label: t('stepper.branch_rejected', 'Rejected — Re-survey Required'),
           cls: 'border-rose-500/40 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
         }
-      : null
+      : {
+          icon: AlertTriangle,
+          label: currentMatchedState?.label || currentStateCode,
+          cls: 'border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+        }
 
   return (
     <div
@@ -158,7 +238,7 @@ export function StageProgressLine({
       />
 
       {/* Branch/exception state indicator pill */}
-      {isCurrentBranch && branchConfig ? (
+      {isCurrentBranch ? (
         <Badge
           variant="outline"
           className={cn('shrink-0 font-mono text-xs font-semibold border', branchConfig.cls)}

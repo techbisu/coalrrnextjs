@@ -167,7 +167,7 @@ vi.mock('@/modules/file-management/storage/LocalStorageProvider', () => {
 })
 
 import { db } from '@/lib/db'
-import { SealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
+import { SealDossierUseCase, resolveSealExchangeType } from '@/core/workflow/services/SealDossierUseCase'
 
 // Mock-only test affordances (typed via the mock factory's any-shape).
 const testDb = (await import('@/lib/db')) as any
@@ -369,5 +369,25 @@ describe('DOWNLOAD — working and sealed docket ZIP export', () => {
     expect(res.value!.fileName).toBe('dossier-seal-p1.zip')
     expect(res.value!.artifactCount).toBe(4)
     expect(res.value!.buffer.length).toBeGreaterThan(100)
+  })
+})
+
+describe('VERIFY — unsealed dossier & StateDefinition sealRequired (C5, E3)', () => {
+  it('returns { exists: false, intact: false, voided: false } when no seal exists (C5)', async () => {
+    const res = await useCase.verifySeal(PARAMS)
+    expect(res.isSuccess).toBe(true)
+    expect(res.value).toEqual({ exists: false, intact: false, voided: false })
+
+    const noProc = await useCase.verifySeal({ entityType: 'acq_land_schedule', entityId: 'non-existent-entity' })
+    expect(noProc.isSuccess).toBe(true)
+    expect(noProc.value).toEqual({ exists: false, intact: false, voided: false })
+  })
+
+  it('resolveSealExchangeType ties seal trigger resolution to StateDefinition.sealRequired (E3)', () => {
+    expect(resolveSealExchangeType('CmdSanctionPending')).toBe('CMD_SANCTION')
+    expect(resolveSealExchangeType('DirectorConsentPending')).toBe('DIRECTOR_CONSENT')
+    expect(resolveSealExchangeType('AdministrativeApproval')).toBe('CMD_SANCTION')
+    expect(resolveSealExchangeType('BoardEscalation')).toBe('BOARD_DEVIATION')
+    expect(resolveSealExchangeType('AreaVetting')).toBeUndefined()
   })
 })

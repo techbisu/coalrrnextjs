@@ -17,6 +17,7 @@ import { useTheme } from 'next-themes'
 import { LanguageSwitcher } from '@/localization/components/LanguageSwitcher'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { cn } from '@/lib/utils'
+import { IndiaFlag } from '@/shared/components/coalrr/IndiaFlag'
 import { Captcha } from '@/modules/captcha/components/Captcha'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/shared/components/ui/input-otp'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -402,7 +403,7 @@ export function AuthView() {
             type="button"
             variant="outline"
             size="icon"
-            className="h-8 w-8 rounded-md bg-card/80 backdrop-blur-xs border-border/60 text-muted-foreground hover:text-foreground shrink-0 shadow-xs"
+            className="h-11 w-11 sm:h-8 sm:w-8 rounded-md bg-card/80 backdrop-blur-xs border-border/60 text-muted-foreground hover:text-foreground shrink-0 shadow-xs"
             onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
             aria-label="Toggle theme"
             title="Toggle theme"
@@ -486,28 +487,24 @@ export function AuthView() {
                     <div>
                       <div className="flex items-center justify-between">
                         <Label className="text-xs">{t('password', 'Password')}</Label>
-                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-[10px] text-primary hover:underline">{t('forgot_password', 'Forgot password?')}</button>
+                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-xs text-primary hover:underline">{t('forgot_password', 'Forgot password?')}</button>
                       </div>
                       <div className="relative mt-1">
                         <Lock className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input type="password" value={eclForm.password} onChange={(e) => setEclForm({ ...eclForm, password: e.target.value })} placeholder="••••••••" className="pl-9" onKeyDown={(e) => e.key === 'Enter' && submitCredentials()} />
                       </div>
                     </div>
-                    <Alert className="border-sky-200 bg-sky-50">
-                      <ShieldCheck className="h-4 w-4 text-sky-600" />
-                      <AlertDescription className="text-xs text-sky-800"><strong>Demo credentials:</strong> password <code className="rounded bg-sky-100 px-1">demo1234</code> for all seeded officers.</AlertDescription>
-                    </Alert>
+                    {process.env.NODE_ENV !== 'production' && (
+                      <Alert className="border-info-soft bg-info-soft">
+                        <ShieldCheck className="h-4 w-4 text-info-soft-foreground" />
+                        <AlertDescription className="text-xs text-info-soft-foreground"><strong>Demo credentials:</strong> password <code className="rounded bg-card px-1">demo1234</code> for all seeded officers.</AlertDescription>
+                      </Alert>
+                    )}
                     <Captcha purpose="ecl-login" onVerified={() => setEclCaptchaVerified(true)} />
                     <Button onClick={submitCredentials} disabled={loading || !eclForm.email || !eclForm.password || !eclCaptchaVerified} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md">
                       {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />} {t('sign_in_ecl', 'Sign in to ECL Portal')}
                     </Button>
-                    <div className="rounded-md bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
-                      <p className="mb-1 font-medium">{t('demo_accounts', 'Demo accounts:')}</p>
-                      <ul className="space-y-0.5 font-mono">
-                        <li>superadmin@coalrr.in — Super Admin</li>
-                      </ul>
-                    </div>
-                    <div className="pt-2 text-center">
+                                        <div className="pt-2 text-center">
                       <p className="text-xs text-muted-foreground">
                         New ECL Officer?{' '}
                         <button
@@ -584,7 +581,7 @@ export function AuthView() {
                           <Label className="text-xs font-medium">{t('mobile_number', 'Mobile Number')}</Label>
                           <div className="relative mt-1">
                             <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs font-bold text-foreground pointer-events-none pr-2 border-r border-border">
-                              <span className="text-sm">🇮🇳</span>
+                              <IndiaFlag />
                               <span>+91</span>
                             </div>
                             <Input
@@ -905,7 +902,7 @@ export function AuthView() {
                       <Label className="text-xs font-medium">{t('registered_mobile_number', 'Registered Mobile Number')}</Label>
                       <div className="relative mt-1">
                         <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs font-bold text-foreground pointer-events-none pr-2 border-r border-border">
-                          <span className="text-sm">🇮🇳</span>
+                          <IndiaFlag />
                           <span>+91</span>
                         </div>
                         <Input

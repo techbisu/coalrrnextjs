@@ -2,24 +2,13 @@
 import { NextResponse } from 'next/server'
 import { badRequest, serverError, readJson } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
-import { headers } from 'next/headers'
 import { verifyOTP } from '@/lib/otp'
 import { db } from '@/lib/db'
-import { bindCitizenAccount, createCitizenSessionToken, findCitizenByMobile } from '@/lib/citizen-auth'
+import { bindCitizenAccount, createCitizenSessionToken, findCitizenByMobile, applySessionCookies } from '@/lib/citizen-auth'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { CitizenVerifyOtpSchema } from '@/shared/schemas/citizen-auth.schema'
 import { Container } from '@/core/di/Container'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
-
-/** Helper: attach session cookies onto a NextResponse object (Route Handler safe). */
-function attachSessionCookies(
-  response: NextResponse,
-  sess: Awaited<ReturnType<typeof createCitizenSessionToken>>
-): NextResponse {
-  response.cookies.set(sess.cookieName, sess.token, sess.cookieOpts)
-  response.cookies.set(sess.timestampCookieName, Date.now().toString(), sess.cookieOpts)
-  return response
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -110,7 +99,7 @@ export async function POST(req: NextRequest) {
       // Record DPDP Act 2023 consent on login verification
       try {
         const ipAddress = await getRealIp()
-        const h = await headers()
+        const userAgent = req.headers.get('user-agent') ?? undefined
         await Container.citizenRepository.recordConsent({
           citizen_id: account.id,
           purpose: `DPDP_ACT_2023_v${dpdpConsentVersion}`,
@@ -118,7 +107,7 @@ export async function POST(req: NextRequest) {
             body.consent_text ||
             `DPDP Act 2023 Statutory Consent v${dpdpConsentVersion} captured during mobile OTP verification.`,
           ip_address: ipAddress ?? undefined,
-          user_agent: h.get('user-agent') ?? undefined,
+          user_agent: userAgent,
         }).catch(() => {})
       } catch {
         // Non-blocking consent record
@@ -147,7 +136,7 @@ export async function POST(req: NextRequest) {
           dpdp_consent_version: dpdpConsentVersion,
         },
       })
-      return attachSessionCookies(response, sess)
+      return applySessionCookies(response, sess)
     }
 
     // CASE 2: KYC registration / binding with PAN provided (Step 3)
@@ -191,8 +180,9 @@ export async function POST(req: NextRequest) {
         dpdp_consent_version: dpdpConsentVersion,
       },
     })
-    return attachSessionCookies(response, sess)
+    return applySessionCookies(response, sess)
   } catch (e) {
+    console.error('[Citizen Verify OTP Error]', e)
     return serverError('Failed to verify OTP', e instanceof Error ? e.message : String(e))
   }
 }

@@ -241,7 +241,7 @@ describe('Review Items 8.4 & 8.5: Workflow Snapshot & Self-Healing Architecture'
       vi.mocked(db.process.findFirst).mockResolvedValue({
         id: 'proc-poss',
         flow_code: 'POSSESSION',
-        state: 'SignedCollector',
+        state: 'GEOTAG_VERIFIED',
       } as any);
       vi.mocked(db.workflow_action.findMany).mockResolvedValue([] as any);
 
@@ -249,11 +249,32 @@ describe('Review Items 8.4 & 8.5: Workflow Snapshot & Self-Healing Architecture'
         MODULE_CODES.POSSESSION,
         CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD,
         'poss-1',
-        { userId: 50, userName: 'Collector', role: 'DistrictCollector' }
+        { userId: 50, userName: 'Colliery Surveyor', role: 'Colliery Surveyor' }
       );
 
-      expect(snapshot.currentState.stateCode).toBe('SignedCollector');
-      expect(snapshot.currentState.label).toBe('Form-IV Signed by District Collector');
+      expect(snapshot.currentState.stateCode).toBe('GEOTAG_VERIFIED');
+      expect(snapshot.currentState.label).toBe('Geodesic Boundary Verified');
+      expect(snapshot.currentState.isTerminal).toBe(false);
+    });
+
+    it('marks SIGNED_LOCKED as terminal for Possession flow snapshots', async () => {
+      vi.mocked(db.process.findFirst).mockResolvedValue({
+        id: 'proc-poss-locked',
+        flow_code: 'POSSESSION',
+        state: 'SIGNED_LOCKED',
+      } as any);
+      vi.mocked(db.workflow_action.findMany).mockResolvedValue([] as any);
+
+      const snapshot = await workflowFallbackSnapshotService.buildEntityFallbackSnapshot(
+        MODULE_CODES.POSSESSION,
+        CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD,
+        'poss-2',
+        { userId: 51, userName: 'Mine Manager', role: 'Mine Manager' }
+      );
+
+      expect(snapshot.currentState.stateCode).toBe('SIGNED_LOCKED');
+      expect(snapshot.currentState.label).toBe('Possession Sealed & Locked');
+      expect(snapshot.currentState.isTerminal).toBe(true);
     });
   });
 });

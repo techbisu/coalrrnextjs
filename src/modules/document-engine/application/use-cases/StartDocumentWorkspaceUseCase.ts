@@ -110,7 +110,31 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         display_order: rule.display_order
       }))
 
-      // 5. Create document instance
+      // 5. Read active workflow process to bind state and flow_code (C2)
+      let processState: string | null = null
+      let processFlowCode: string | null = null
+      try {
+        const { db } = await import('@/lib/db')
+        const proc = await db.process?.findFirst?.({
+          where: {
+            OR: [
+              { entity_id: applicationId },
+              ...(contextId ? [{ entity_id: contextId }] : []),
+            ],
+          },
+          select: { state: true, flow_code: true },
+        })
+        if (proc) {
+          processState = proc.state ?? null
+          processFlowCode = proc.flow_code ?? null
+        }
+      } catch {
+        // Non-blocking in decoupled test environments
+      }
+
+      const generatedByNum = !isNaN(Number(userId)) ? Number(userId) : null
+
+      // Create document instance
       const instance = await this.instanceRepository.create({
         template_code: templateCode,
         application_id: applicationId,
@@ -129,7 +153,10 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         resolver_signatures_json: pendingSignatures as any,
         resolver_version: null,
         context_id: contextId || null,
-        context_type: contextId ? 'proposal' : null
+        context_type: contextId ? 'proposal' : null,
+        state: processState,
+        flow_code: processFlowCode,
+        generated_by: generatedByNum,
       })
 
       // 6. Audit Log

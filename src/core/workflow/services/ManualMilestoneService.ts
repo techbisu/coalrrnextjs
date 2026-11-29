@@ -9,9 +9,16 @@ import { Result, Ok, Fail } from '@/core'
 import { db } from '@/lib/db'
 import { Audit } from '@/core/audit/services/AuditService'
 import { getMilestoneHook } from '../interfaces/IWorkflowMilestoneHook'
-import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, WORKFLOW_CODES, resolveWorkflowCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
-import { EventBus } from '@/core/notifications/EventBus'
+import {
+  CHECKABLE_ENTITY_TYPES,
+  MODULE_CODES,
+  WORKFLOW_CODES,
+  resolveWorkflowCode,
+  normalizeCheckableEntityType,
+  normalizeModuleCode,
+} from '@/core/config/module-codes.config'
 import { isPrivileged } from '@/core/authorization/privilege'
+import { FLOWS } from '../spine/registry'
 
 export const MILESTONE_STATUS = {
   PENDING: 'PENDING',
@@ -86,9 +93,9 @@ export class ManualMilestoneService {
         return Ok(true)
       }
 
-      // 2. Safe check if Prisma db.process is available (handles unit testing mock environments)
+      // 2. Fail closed if Prisma db.process is unavailable (D12)
       if (!db || typeof (db as any).process?.findFirst !== 'function') {
-        return Ok(true)
+        return Fail('Process repository unavailable for workflow claim validation')
       }
 
       const canonicalType = normalizeCheckableEntityType(entityType)
@@ -172,10 +179,11 @@ export class ManualMilestoneService {
       }
 
       const canonicalType = normalizeCheckableEntityType(data.entity_type)
+      const moduleCode = normalizeModuleCode(canonicalType)
 
       // ── DB-driven dependency check ──────────────────────────────────────
       const milestoneDef = await db.milestone_definition.findFirst({
-        where: { milestone_code: data.milestone_type, is_active: true },
+        where: { milestone_code: data.milestone_type, module_code: moduleCode, is_active: true },
         include: {
           milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: {
             include: {
@@ -295,6 +303,69 @@ export class ManualMilestoneService {
   }
 
   /**
+   * Validate that the entity's current process state matches an eligible `from`
+   * state for any transition edge declaring `requiredMilestone === milestoneType` (D10).
+   */
+  private async validateProcessStateForMilestone(
+    entityType: string,
+    entityId: string,
+    milestoneType: string
+  ): Promise<Result<boolean>> {
+    if (!db || typeof (db as any).process?.findFirst !== 'function') {
+      return Fail('Process repository unavailable for workflow state validation')
+    }
+
+    const canonicalType = normalizeCheckableEntityType(entityType)
+    const targetTypes = Array.from(
+      new Set([
+        canonicalType,
+        entityType,
+        ...(canonicalType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+          ? ['acq_proposal', 'proposal']
+          : []),
+      ])
+    )
+
+    const proc = await (db as any).process.findFirst({
+      where: {
+        entity_type: { in: targetTypes },
+        entity_id: entityId,
+      },
+      orderBy: { created_at: 'desc' },
+    })
+
+    if (!proc) {
+      return Ok(true)
+    }
+
+    if (!proc.flow_code || typeof proc.flow_code !== 'string') {
+      return Fail('FLOW_CODE_MISSING: Active workflow process is missing flow_code')
+    }
+
+    const flow = FLOWS[proc.flow_code]
+    if (!flow) {
+      return Ok(true)
+    }
+
+    const matchingEdges = flow.transitions.filter(
+      (t) => t.requiredMilestone === milestoneType
+    )
+    if (matchingEdges.length === 0) {
+      return Ok(true)
+    }
+
+    const matchesState = matchingEdges.some((t) => t.from === proc.state)
+    if (!matchesState) {
+      const expectedStates = Array.from(new Set(matchingEdges.map((t) => t.from)))
+      return Fail(
+        `INVALID_WORKFLOW_STATE: Milestone '${milestoneType}' cannot be recorded in state '${proc.state}'; expected state [${expectedStates.join(', ')}]`
+      )
+    }
+
+    return Ok(true)
+  }
+
+  /**
    * Record a milestone. Enforces prerequisite dependencies from `milestone_dependency` table.
    */
   async recordMilestone(data: RecordMilestoneDTO, user?: any): Promise<Result<any>> {
@@ -309,12 +380,39 @@ export class ManualMilestoneService {
         return Fail(claimCheck.error)
       }
 
-      const canonicalType = normalizeCheckableEntityType(data.entity_type)
+      // D11: Statutory gazette and deed milestones must include proof_document_id
+      const requiresProofDoc =
+        data.milestone_type.startsWith('SEC_') ||
+        data.milestone_type.startsWith('DEED_') ||
+        data.milestone_type.startsWith('DP_DEED_')
+      if (
+        requiresProofDoc &&
+        (typeof data.proof_document_id !== 'string' || data.proof_document_id.trim().length === 0)
+      ) {
+        return Fail(
+          `PROOF_DOCUMENT_REQUIRED: Proof document (proof_document_id) is required for statutory milestone '${data.milestone_type}'`
+        )
+      }
 
-      // ── DB-driven dependency check ──────────────────────────────────────
-      // Find the milestone definition matching this milestone_type
+      const stateCheck = await this.validateProcessStateForMilestone(
+        data.entity_type,
+        data.entity_id,
+        data.milestone_type
+      )
+      if (!stateCheck.isSuccess) {
+        return Fail(stateCheck.error)
+      }
+
+      const canonicalType = normalizeCheckableEntityType(data.entity_type)
+      const moduleCode = normalizeModuleCode(canonicalType)
+
+      // ── DB-driven dependency check (D9: scoped by module_code) ──────────
       const milestoneDef = await db.milestone_definition.findFirst({
-        where: { milestone_code: data.milestone_type, is_active: true },
+        where: {
+          milestone_code: data.milestone_type,
+          module_code: moduleCode,
+          is_active: true,
+        },
         include: {
           milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: {
             include: {
@@ -364,123 +462,134 @@ export class ManualMilestoneService {
         )
       }
 
-      // ── Persist (Update existing IN_PROGRESS / PENDING record or create new) ──
-      let milestone: any = null
-      let existingRecord: any = null
-
-      if (typeof (db as any).manual_milestone?.findFirst === 'function') {
-        existingRecord = await db.manual_milestone.findFirst({
-          where: {
-            entity_type: { in: [canonicalType, data.entity_type] },
-            entity_id: data.entity_id,
-            milestone_type: data.milestone_type,
-          },
-          orderBy: { entry_ts: 'desc' }
-        })
-      }
-
       const effectiveDate = data.milestone_date || new Date()
       const effectiveOutcome = data.outcome || MILESTONE_STATUS.COMPLETED
 
-      if (existingRecord && typeof (db as any).manual_milestone?.update === 'function') {
-        milestone = await db.manual_milestone.update({
-          where: { id: existingRecord.id },
-          data: {
-            authority_name: data.authority !== undefined ? data.authority : existingRecord.authority_name,
-            reference_no: data.reference_no !== undefined ? data.reference_no : existingRecord.reference_no,
-            received_at: effectiveDate,
-            outcome: effectiveOutcome,
-            remarks: data.remarks !== undefined ? data.remarks : existingRecord.remarks,
-            document_id: data.proof_document_id !== undefined ? data.proof_document_id : existingRecord.document_id,
-            updt_ts: new Date(),
-            updt_by: data.user_id,
-          }
-        })
-      } else {
-        milestone = await db.manual_milestone.create({
-          data: {
-            entity_type: canonicalType,
-            entity_id: data.entity_id,
-            milestone_type: data.milestone_type,
-            authority_name: data.authority,
-            reference_no: data.reference_no,
-            sent_at: effectiveDate,
-            received_at: effectiveDate,
-            outcome: effectiveOutcome,
-            remarks: data.remarks,
-            document_id: data.proof_document_id,
-            entry_by: data.user_id,
-          }
-        })
-      }
+      const persistAndProgress = async (txClient: any, insideTx: boolean): Promise<any> => {
+        let milestone: any = null
+        let existingRecord: any = null
 
-      // ── Ensure milestone document maps to file_attachment table ──
-      if (data.proof_document_id) {
-        try {
-          const existingAttachment = await db.file_attachment.findFirst({
+        if (typeof txClient.manual_milestone?.findFirst === 'function') {
+          existingRecord = await txClient.manual_milestone.findFirst({
             where: {
-              file_id: data.proof_document_id,
+              entity_type: { in: [canonicalType, data.entity_type] },
+              entity_id: data.entity_id,
+              milestone_type: data.milestone_type,
+            },
+            orderBy: { entry_ts: 'desc' }
+          })
+        }
+
+        if (existingRecord && typeof txClient.manual_milestone?.update === 'function') {
+          milestone = await txClient.manual_milestone.update({
+            where: { id: existingRecord.id },
+            data: {
+              authority_name: data.authority !== undefined ? data.authority : existingRecord.authority_name,
+              reference_no: data.reference_no !== undefined ? data.reference_no : existingRecord.reference_no,
+              received_at: effectiveDate,
+              outcome: effectiveOutcome,
+              remarks: data.remarks !== undefined ? data.remarks : existingRecord.remarks,
+              document_id: data.proof_document_id !== undefined ? data.proof_document_id : existingRecord.document_id,
+              updt_ts: new Date(),
+              updt_by: data.user_id,
+            }
+          })
+        } else {
+          milestone = await txClient.manual_milestone.create({
+            data: {
               entity_type: canonicalType,
               entity_id: data.entity_id,
-            },
+              milestone_type: data.milestone_type,
+              authority_name: data.authority,
+              reference_no: data.reference_no,
+              sent_at: effectiveDate,
+              received_at: effectiveDate,
+              outcome: effectiveOutcome,
+              remarks: data.remarks,
+              document_id: data.proof_document_id,
+              entry_by: data.user_id,
+            }
           })
-          if (!existingAttachment) {
-            await db.file_attachment.create({
-              data: {
-                file_attachment_id: data.proof_document_id,
+        }
+
+        // ── Ensure milestone document maps to file_attachment table ──
+        if (data.proof_document_id && txClient.file_attachment) {
+          try {
+            const existingAttachment = await txClient.file_attachment.findFirst({
+              where: {
                 file_id: data.proof_document_id,
                 entity_type: canonicalType,
                 entity_id: data.entity_id,
-                module: MODULE_CODES.LAND_SCHEDULE,
-                attached_by: data.user_id,
-                entry_ts: new Date(),
-                updt_ts: new Date(),
-                entry_by: data.user_id,
-                updt_by: data.user_id,
               },
             })
+            if (!existingAttachment) {
+              await txClient.file_attachment.create({
+                data: {
+                  file_attachment_id: data.proof_document_id,
+                  file_id: data.proof_document_id,
+                  entity_type: canonicalType,
+                  entity_id: data.entity_id,
+                  module: moduleCode,
+                  attached_by: data.user_id,
+                  entry_ts: new Date(),
+                  updt_ts: new Date(),
+                  entry_by: data.user_id,
+                  updt_by: data.user_id,
+                },
+              })
+            }
+          } catch (attachErr) {
+            console.error('[ManualMilestoneService] file_attachment creation failed:', attachErr)
           }
-        } catch (attachErr) {
-          console.error('[ManualMilestoneService] file_attachment creation failed:', attachErr)
         }
-      }
 
-      Audit.logCustomAction({
-        activity: `[MILESTONE_RECORDED] on MANUAL_MILESTONE (${milestone?.id ?? 'created'}) | ${JSON.stringify({ milestone: data.milestone_type, entity: data.entity_id, outcome: effectiveOutcome })}`,
-        userId: data.user_id || 'system'
-      }).catch(console.error)
-
-      // Trigger automatic workflow state progression via ProposalMilestoneProgressionService
-      try {
+        // D13: Verify automatic workflow progression succeeds inside the transaction before finalizing COMPLETED
         const { proposalMilestoneProgressionService } = await import('./ProposalMilestoneProgressionService')
         if (proposalMilestoneProgressionService) {
-          await proposalMilestoneProgressionService.handleMilestoneCompleted({
+          const progRes = await proposalMilestoneProgressionService.handleMilestoneCompleted({
             entityType: canonicalType,
             entityId: data.entity_id,
             milestoneType: data.milestone_type,
             referenceNo: data.reference_no,
             documentId: data.proof_document_id,
             userId: data.user_id,
+            tx: insideTx ? txClient : undefined,
           })
+
+          if (progRes && ((progRes as any).isFailure === true || (progRes as any).isSuccess === false)) {
+            const errMsg = (progRes as any).error || 'Automatic workflow progression failed'
+            if (!insideTx) {
+              // Compensating rollback in non-transactional mock environments
+              if (existingRecord && typeof txClient.manual_milestone?.update === 'function') {
+                await txClient.manual_milestone.update({
+                  where: { id: existingRecord.id },
+                  data: { outcome: existingRecord.outcome },
+                }).catch(() => {})
+              } else if (milestone?.id && typeof txClient.manual_milestone?.delete === 'function') {
+                await txClient.manual_milestone.delete({ where: { id: milestone.id } }).catch(() => {})
+              }
+            }
+            throw new Error(errMsg)
+          }
         }
-      } catch (progErr) {
-        console.error('[ManualMilestoneService] progression hook error:', progErr)
+
+        return milestone
       }
 
-      // Dispatch ACQUISITION_NOTIFIED fork event for statutory declaration/execution milestones
-      if (['SEC_9_NOTIFIED', 'SEC_19_NOTIFIED', 'RFT_S19_NOTIFIED', 'DEED_EXECUTED', 'DP_DEED_EXECUTED'].includes(data.milestone_type)) {
-        await EventBus.publish({
-          event_name: 'ACQUISITION_NOTIFIED',
-          module: MODULE_CODES.LAND_SCHEDULE,
-          entity_id: data.entity_id,
-          user_id: data.user_id,
-          data: {
-            proposalId: data.entity_id,
-            milestoneCode: data.milestone_type,
-            actor: data.user_id || 'system',
-          },
-        }).catch(err => console.error('[ManualMilestoneService] Failed to publish ACQUISITION_NOTIFIED:', err))
+      // ── Persist & progress atomically (D13) ───────────────────────────────
+      let milestone: any = null
+      if (typeof (db as any).$transaction === 'function') {
+        milestone = await (db as any).$transaction(async (tx: any) => {
+          return await persistAndProgress(tx, true)
+        })
+      } else {
+        milestone = await persistAndProgress(db, false)
       }
+
+      Audit.logCustomAction({
+        activity: `[MILESTONE_RECORDED] on MANUAL_MILESTONE (${milestone?.id ?? 'created'}) | ${JSON.stringify({ milestone: data.milestone_type, entity: data.entity_id, outcome: effectiveOutcome })}`,
+        userId: data.user_id || 'system'
+      }).catch(console.error)
 
       // ── Auto-complete matching MILESTONE workflow tasks ──────────────────
       // This unblocks Section 4/7/9/11 phases and other milestone-gated transitions.

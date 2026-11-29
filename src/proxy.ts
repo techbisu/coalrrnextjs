@@ -66,6 +66,17 @@ function isInternalStaffRoute(pathname: string): boolean {
   )
 }
 
+function isCookieSecure(): boolean {
+  if (process.env.COOKIE_SECURE !== undefined) {
+    return process.env.COOKIE_SECURE === 'true' || process.env.COOKIE_SECURE === '1'
+  }
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || ''
+  if (appUrl.startsWith('http://') && !appUrl.includes('https://')) {
+    return false
+  }
+  return process.env.NODE_ENV === 'production' && !process.env.ALLOW_HTTP_COOKIES
+}
+
 /**
  * Clear all authentication and activity cookies with Max-Age=0.
  */
@@ -251,7 +262,7 @@ export function proxy(req: NextRequest): NextResponse {
       path: '/',
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      secure: isCookieSecure(),
     })
   }
 

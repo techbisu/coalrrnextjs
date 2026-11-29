@@ -26,6 +26,7 @@ describe('Direct Possession & CBA Possession Use Cases', () => {
   const mockPlots = [
     {
       schedule_id: sampleScheduleId,
+      proposal_id: sampleProposalId,
       plot_no: 'Plot-402',
       to_be_acquired_area: 2.5,
       acq_status: 'PROPOSED',
@@ -55,7 +56,22 @@ describe('Direct Possession & CBA Possession Use Cases', () => {
     vi.clearAllMocks();
 
     mockRepo = {
-      checkUnlockGate: vi.fn(),
+      checkUnlockGate: vi.fn().mockResolvedValue({
+        can_dispatch: true,
+        acq_mode_id: ACQ_MODE_ID.CBA,
+        mode_name: 'CBA (A&D) Act',
+        award_published: true,
+        window_cleared: true,
+        active_grievance_count: 0,
+        deed_executed: false,
+        payment_recorded: false,
+        s11_notified: true,
+        active_encroachment_count: 0,
+        freeze_baseline_captured: true,
+        form_ii_verified: true,
+        rr_payment_cleared: true,
+        blockers: [],
+      }),
       getStatus: vi.fn(),
       findById: vi.fn(),
       findByProposalId: vi.fn(),
@@ -71,7 +87,15 @@ describe('Direct Possession & CBA Possession Use Cases', () => {
       checkFreezeDiff: vi.fn().mockResolvedValue({ total: 1, matched: 1, flagged: 0, details: [] }),
       findM3FormIiInstance: vi.fn(),
       findM3FormIiiPublication: vi.fn(),
-      findProposalAcqMode: vi.fn(),
+      findProposalAcqMode: vi.fn().mockResolvedValue(ACQ_MODE_ID.CBA),
+      findProposalById: vi.fn().mockResolvedValue({
+        proposal_id: sampleProposalId,
+        proposal_no: 'PROP/ECL/001',
+        proj_cd: 'ECL_EXP',
+        mine_cd: 'MINE_01',
+        area_cd: 'AREA_01',
+        acq_mode_id: ACQ_MODE_ID.CBA,
+      }),
       hasPattaClaims: vi.fn(),
       createFormIvDocumentInstance: vi.fn().mockResolvedValue(undefined),
       findProposalsForPossession: vi.fn(),
@@ -83,8 +107,15 @@ describe('Direct Possession & CBA Possession Use Cases', () => {
       findCbaParentProposals: vi.fn(),
       executeDirectPossession: vi.fn().mockResolvedValue(mockRecord),
       createCbaPossessionProposal: vi.fn().mockResolvedValue({
-        proposal_id: 'cba-poss-uuid-1',
-        proposal_no: 'CBA-POSS-2026-001',
+        poss_proposal_id: 'cba-poss-uuid-1',
+        poss_proposal_ref: 'PP/ECL_EXP/0001',
+        proposal_id: sampleProposalId,
+        proposal_no: 'PP/ECL_EXP/0001',
+        possession_id: 'POSS-CBA-001',
+        status: 'AWAITING_DISPATCH',
+        total_area: 2.5,
+        schedule_ids: [sampleScheduleId],
+        record: { ...mockRecord, possession_id: 'POSS-CBA-001', status: 'AWAITING_DISPATCH' },
       }),
       getCbaChecklist: vi.fn().mockResolvedValue([]),
       updateCbaChecklistItem: vi.fn().mockResolvedValue([]),
@@ -202,12 +233,11 @@ describe('Direct Possession & CBA Possession Use Cases', () => {
   });
 
   describe('CreateCbaPossessionProposalUseCase (CBA Mode)', () => {
-    it('successfully creates a formal CBA possession proposal with schedule of plots', async () => {
+    it('successfully creates a canonical PP/<projCd>/<seq> CBA possession proposal with AWAITING_DISPATCH record', async () => {
       const useCase = new CreateCbaPossessionProposalUseCase(mockRepo);
 
       const result = await useCase.execute({
         parent_proposal_id: sampleProposalId,
-        proposal_no: 'CBA-POSS-EXP-2026-001',
         purpose_justification: 'Colliery Surface Extraction and Infrastructure',
         schedule_ids: [sampleScheduleId],
         target_possession_date: '2026-06-30',
@@ -216,15 +246,66 @@ describe('Direct Possession & CBA Possession Use Cases', () => {
 
       expect(result.isSuccess).toBe(true);
       if (result.isSuccess) {
-        expect(result.value.proposal_no).toBe('CBA-POSS-2026-001');
-        expect(mockRepo.createCbaPossessionProposal).toHaveBeenCalledOnce();
+        expect(result.value.poss_proposal_ref).toBe('PP/ECL_EXP/0001');
+        expect(result.value.proposal_no).toBe('PP/ECL_EXP/0001');
+        expect(result.value.possession_id).toBe('POSS-CBA-001');
+        expect(result.value.status).toBe('AWAITING_DISPATCH');
+        expect(result.value.unlock_gate).toBeDefined();
+        expect(mockRepo.createCbaPossessionProposal).toHaveBeenCalledWith(
+          expect.objectContaining({
+            parent_proposal_id: sampleProposalId,
+            proj_cd: 'ECL_EXP',
+          })
+        );
       }
     });
 
-    it('rejects proposal creation if scheduled plots are already TAKEN', async () => {
+    it('rejects non-CBA source proposals (DP & RFCTLARR)', async () => {
+      (mockRepo.findProposalById as any).mockResolvedValue({
+        proposal_id: sampleProposalId,
+        acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+      });
+
+      const useCase = new CreateCbaPossessionProposalUseCase(mockRepo);
+      const result = await useCase.execute({
+        parent_proposal_id: sampleProposalId,
+        purpose_justification: 'Should fail for DP',
+        schedule_ids: [sampleScheduleId],
+      });
+
+      expect(result.isFailure).toBe(true);
+      expect(result.error).toContain(
+        'Possession Proposals are strictly applicable to CBA Act 1957 (Mode 1); use Direct Simplified Possession for DP and RFCTLARR'
+      );
+      expect(mockRepo.createCbaPossessionProposal).not.toHaveBeenCalled();
+    });
+
+    it('rejects plots that do not belong to the parent source proposal', async () => {
       (mockRepo.findPlotSchedulesByIds as any).mockResolvedValue([
         {
           schedule_id: sampleScheduleId,
+          proposal_id: 'b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a99',
+          plot_no: 'Plot-999',
+          poss_status: 'PENDING',
+        },
+      ]);
+
+      const useCase = new CreateCbaPossessionProposalUseCase(mockRepo);
+      const result = await useCase.execute({
+        parent_proposal_id: sampleProposalId,
+        purpose_justification: 'Foreign plot check',
+        schedule_ids: [sampleScheduleId],
+      });
+
+      expect(result.isFailure).toBe(true);
+      expect(result.error).toContain('do not belong to parent proposal');
+    });
+
+    it('rejects proposal creation if scheduled plots are already TAKEN or non-PENDING', async () => {
+      (mockRepo.findPlotSchedulesByIds as any).mockResolvedValue([
+        {
+          schedule_id: sampleScheduleId,
+          proposal_id: sampleProposalId,
           plot_no: 'Plot-402',
           poss_status: 'TAKEN', // Already taken
         },

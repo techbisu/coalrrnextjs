@@ -339,7 +339,10 @@ describe('Milestone Lifecycle & CBA Notification Staircase Suite', () => {
           processId: 'proc-board-1',
           action: 'RESOLVE',
           toState: LA_CBA.AREA_VETTING,
-          actorRoles: expect.arrayContaining(['GMLre']),
+          meta: expect.objectContaining({
+            autoProgressed: true,
+            milestoneType: 'BOARD_SANCTION',
+          }),
         })
       )
     })

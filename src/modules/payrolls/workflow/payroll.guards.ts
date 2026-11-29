@@ -42,7 +42,7 @@ export const payrollGuards: Record<string, GuardFn> = {
    */
   valuationReconciled: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (ctx.meta?.skipValuationReconciliation || ctx.meta?.bypassGuards) {
+      if (ctx.meta?.skipValuationReconciliation) {
         return { passed: true }
       }
       if (ctx.meta?.valuationReconciled === true) {
@@ -111,7 +111,6 @@ export const payrollGuards: Record<string, GuardFn> = {
     try {
       if (
         ctx.meta?.skipTitleSearch ||
-        ctx.meta?.bypassGuards ||
         ctx.meta?.titleSearchCleared === true ||
         ctx.meta?.title_search_cleared === true
       ) {
@@ -173,7 +172,6 @@ export const payrollGuards: Record<string, GuardFn> = {
     try {
       if (
         ctx.meta?.skipApcMinutes ||
-        ctx.meta?.bypassGuards ||
         ctx.meta?.apcMinutesAttached === true ||
         ctx.meta?.apc_minutes_attached === true
       ) {
@@ -235,7 +233,6 @@ export const payrollGuards: Record<string, GuardFn> = {
     try {
       if (
         ctx.meta?.skipDeedCheck ||
-        ctx.meta?.bypassGuards ||
         ctx.meta?.deedExecuted === true ||
         ctx.meta?.deed_executed === true
       ) {

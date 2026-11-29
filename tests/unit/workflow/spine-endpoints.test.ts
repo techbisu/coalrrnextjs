@@ -32,7 +32,6 @@ import * as ReadinessRoute from '@/app/api/workflow/spine/readiness/route'
 import * as InboxRoute from '@/app/api/workflow/spine/inbox/route'
 import * as ClaimRoute from '@/app/api/workflow/spine/claim/route'
 import * as HistoryRoute from '@/app/api/workflow/spine/history/route'
-import * as RoutingActionRoute from '@/app/api/workflow/routing-action/route'
 import * as ReExecuteRoute from '@/app/api/workflow/routing-action/[id]/re-execute/route'
 
 vi.mock('@/lib/db', () => ({
@@ -223,17 +222,17 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
 
     const useCase = new GetAvailableRoutesUseCase(engine)
 
-    // Actor with Surveyor role (authorized for SCHEDULE_SURVEY)
+    // Actor with Surveyor role & permission (authorized for DISPATCH_TEAM)
     const routesRes = await useCase.execute({
       processId: procId,
-      actorRoles: ['Surveyor'],
+      actorRoles: ['Colliery Surveyor'],
       actorPermissions: ['possession.dispatch'],
     })
 
     expect(routesRes.isSuccess).toBe(true)
     if (!routesRes.isSuccess) return
     expect(routesRes.value.routes).toHaveLength(1)
-    expect(['SCHEDULE_SURVEY', 'DISPATCH_TEAM']).toContain(routesRes.value.routes[0].action)
+    expect(routesRes.value.routes[0].action).toBe('DISPATCH_TEAM')
     expect(routesRes.value.routes[0].allowed).toBe(true)
 
     // Actor without Surveyor role (blocked)
@@ -340,7 +339,7 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     expect(historyRes.value[0].actorName).toBe('John Doe')
   })
 
-  it('GetWorkflowHistoryUseCase: auto-creates process and returns Ok([]) when process is missing for entity', async () => {
+  it('GetWorkflowHistoryUseCase: does not auto-create process and returns Ok([]) when process is missing for entity (A13)', async () => {
     const useCase = new GetWorkflowHistoryUseCase({
       prisma: mockPrisma.client,
       engine,
@@ -356,9 +355,9 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     if (!historyRes.isSuccess) return
     expect(historyRes.value).toEqual([])
 
-    // Verify process was auto-created in spine engine
+    // A13: Verify process was NOT mutated or created on read request
     const procRes = await engine.getProcessByEntity('rnr_payroll', 'RNR-PR-NEW-0001', 'RNR_PAYROLL')
-    expect(procRes.isSuccess).toBe(true)
+    expect(procRes.isFailure).toBe(true)
   })
 
   it('GetWorkflowHistoryUseCase: resolves history when flowCode is generic module code and uses user.name', async () => {
@@ -755,12 +754,11 @@ describe('Derived Spine API Route Handlers (DEC-16)', () => {
         success: true,
         user: { id: '300', roles: [apexRole], permissions: ['workflow.transition'] } as any,
       })
-      const r1 = await RoutingActionRoute.POST(
-        new NextRequest('http://localhost:3000/api/workflow/routing-action', {
+      const r1 = await RouteRoute.POST(
+        new NextRequest('http://localhost:3000/api/workflow/spine/route', {
           method: 'POST',
           body: JSON.stringify({
-            entityType: 'acq_land_schedule',
-            entityId: 'p-1',
+            processId: 'p-1',
             action: 'FORWARD',
             toState: 'AdministrativeApproval',
             justification: 'Attempting apex role routing-action directly',
@@ -798,12 +796,11 @@ describe('Derived Spine API Route Handlers (DEC-16)', () => {
       value: { id: 'act-ra-1' },
     } as any)
 
-    const okRes = await RoutingActionRoute.POST(
-      new NextRequest('http://localhost:3000/api/workflow/routing-action', {
+    const okRes = await RouteRoute.POST(
+      new NextRequest('http://localhost:3000/api/workflow/spine/route', {
         method: 'POST',
         body: JSON.stringify({
-          entityType: 'acq_land_schedule',
-          entityId: 'p-1',
+          processId: 'proc-ra-1',
           action: 'FORWARD',
           toState: 'UnitSubmitted',
           justification: 'Forwarding proposal through unified DI workflowSpineEngine',

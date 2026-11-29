@@ -6,6 +6,11 @@ import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './TimelineService'
 import { localStorageProvider } from '@/modules/file-management/storage/LocalStorageProvider'
 import { PHASE_EDX_REQUIREMENTS } from '@/core/workflow/guards/EdxOutcomeGuard'
+import {
+  landAcquisitionCbaFlow,
+  landAcquisitionDPFlow,
+  landAcquisitionRfctlarrFlow,
+} from '@/core/workflow/flows/landAcquisition.flow'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { LibreOfficeConversionAdapter } from '@/lib/engines/pdf/LibreOfficeConversionAdapter'
 import { WatermarkQrBakingService } from '@/lib/engines/pdf/WatermarkQrBakingService'
@@ -30,16 +35,41 @@ import { formatINR } from '@/lib/utils/formatters'
  *   - Authoritative `00_DOSSIER_INDEX.pdf` summarizing metadata, acreage, valuation, and SHA-256 digests.
  */
 
-export const SEAL_TRIGGER_STATES: Record<string, string> = {
-  ...Object.fromEntries(
-    Object.entries(PHASE_EDX_REQUIREMENTS)
-      .filter(([phase]) =>
-        phase === 'CmdSanctionPending' || phase === 'DirectorConsentPending' || phase === 'BoardEscalation'
-      )
-      .map(([phase, rule]) => [phase, rule.exchangeType]),
-  ),
-  AdministrativeApproval: 'CMD_SANCTION',
+const LAND_ACQUISITION_FLOWS = [
+  landAcquisitionCbaFlow,
+  landAcquisitionDPFlow,
+  landAcquisitionRfctlarrFlow,
+] as const
+
+export function resolveSealExchangeType(
+  triggerState: string,
+  workflowCode?: string | null
+): string | undefined {
+  const matchedFlows = workflowCode
+    ? LAND_ACQUISITION_FLOWS.filter((flow) => flow.flowCode === workflowCode)
+    : LAND_ACQUISITION_FLOWS
+  const candidateFlows = matchedFlows.length > 0 ? matchedFlows : LAND_ACQUISITION_FLOWS
+  const stateDef = candidateFlows
+    .map((flow) => flow.states[triggerState])
+    .find((state) => state?.sealRequired === true)
+
+  if (!stateDef) {
+    return undefined
+  }
+
+  return PHASE_EDX_REQUIREMENTS[stateDef.code]?.exchangeType ?? 'CMD_SANCTION'
 }
+
+export const SEAL_TRIGGER_STATES: Record<string, string> = Object.fromEntries(
+  LAND_ACQUISITION_FLOWS.flatMap((flow) =>
+    Object.values(flow.states)
+      .filter((state) => state.sealRequired === true)
+      .map((state) => [
+        state.code,
+        resolveSealExchangeType(state.code, flow.flowCode)!,
+      ])
+  )
+)
 
 const SEAL_EVENT = 'DOSSIER_SEALED'
 const BROKEN_EVENT = 'DOSSIER_SEAL_BROKEN'
@@ -130,9 +160,9 @@ async function convertOfficeOrUnknownToPdf(buf: Buffer, filename: string): Promi
   if (isPdfBuffer(buf)) return buf
   const ext = filename.split('.').pop()?.toLowerCase() || ''
   if (ext === 'png') {
-    try { return await imageToPdf(buf, true) } catch {}
+    try { return await imageToPdf(buf, true) } catch { }
   } else if (ext === 'jpg' || ext === 'jpeg') {
-    try { return await imageToPdf(buf, false) } catch {}
+    try { return await imageToPdf(buf, false) } catch { }
   } else if (ext === 'docx' || ext === 'doc') {
     try {
       const adapter = new LibreOfficeConversionAdapter()
@@ -311,7 +341,7 @@ export class SealDossierUseCase {
               pdfBytes = bytes
             }
           }
-        } catch {}
+        } catch { }
       }
 
       if (!pdfBytes && r.generated_docx_path) {
@@ -492,14 +522,14 @@ export class SealDossierUseCase {
           workflowAct = 'Compensation Payroll (Module 4)'
         }
       }
-    } catch {}
+    } catch { }
 
     const qrBase = uploadConfig?.qrBaseUrl || 'https://coalrr.coalindia.in'
     let qrImage: any = null
     try {
       const qrBuffer = await QRCode.toBuffer(`${qrBase}/verify/dossier/${params.manifestSha256.slice(0, 16)}`, { margin: 1, scale: 3 })
       qrImage = await doc.embedPng(new Uint8Array(qrBuffer))
-    } catch {}
+    } catch { }
 
     let page = doc.addPage([595.28, 841.89]) // A4
     const { width, height } = page.getSize()
@@ -684,10 +714,20 @@ export class SealDossierUseCase {
     processInstanceId?: string
     allowEmpty?: boolean
   }): Promise<Result<SealRecord>> {
+    if (!params.actorUserId || isNaN(Number(params.actorUserId))) {
+      return Fail('ACTOR_REQUIRED: actorUserId is mandatory to seal dossier')
+    }
+    const actorId = Number(params.actorUserId)
+
     try {
-      const exchangeType = SEAL_TRIGGER_STATES[params.triggerState]
+      const proposal = await db.acq_proposal?.findUnique({
+        where: { proposal_id: params.entityId },
+        select: { workflow_code: true },
+      }).catch(() => null)
+
+      const exchangeType = resolveSealExchangeType(params.triggerState, proposal?.workflow_code)
       if (!exchangeType) {
-        return Fail(`SealDossier: state '${params.triggerState}' is not a seal trigger (SEAL_TRIGGER_STATES)`)
+        return Fail(`SealDossier: state '${params.triggerState}' is not a seal trigger (sealRequired not enabled on flow state)`)
       }
 
       const instanceId = params.processInstanceId
@@ -711,11 +751,6 @@ export class SealDossierUseCase {
           return Fail('SealDossier: existing seal is BROKEN — dossier mutated after seal. Void the seal (Super Admin) and re-forward to re-seal.')
         }
       }
-
-      const proposal = await db.acq_proposal?.findUnique({
-        where: { proposal_id: params.entityId },
-        select: { workflow_code: true },
-      }).catch(() => null)
 
       const artifacts = await this.collectArtifacts(params.entityType, params.entityId)
       if (artifacts.length === 0 && !params.allowEmpty) {
@@ -767,7 +802,7 @@ export class SealDossierUseCase {
           if (!bytes && a.storage_path && !a.storage_path.startsWith('document_instance:')) {
             try {
               bytes = await localStorageProvider.download(a.storage_path)
-            } catch {}
+            } catch { }
           }
           if (bytes) {
             const folder = a.kind === 'attachment' ? 'attachments' : 'documents'
@@ -877,7 +912,7 @@ export class SealDossierUseCase {
               action: SEAL_EVENT,
               from_state: params.triggerState,
               to_state: params.triggerState,
-              actor_id: Number(params.actorUserId) || 1,
+              actor_id: actorId,
               justification: `Cryptographic dossier sealed for ${params.triggerState} (manifest ${manifestSha256.slice(0, 12)}…)`,
               meta: {
                 manifest_sha256: record.manifestSha256,
@@ -891,8 +926,31 @@ export class SealDossierUseCase {
             },
           })
         }
+
+        // Record statutory DOSSIER_SEALED milestone (C5)
+        if (db.manual_milestone?.create) {
+          await db.manual_milestone.create({
+            data: {
+              entity_type: params.entityType,
+              entity_id: params.entityId,
+              milestone_type: SEAL_EVENT,
+              authority_name: String(params.actorRole || 'CMD'),
+              reference_no: record.manifestSha256.slice(0, 32),
+              outcome: 'COMPLETED',
+              remarks: JSON.stringify({
+                manifest_sha256: record.manifestSha256,
+                zip_sha256: record.zipSha256,
+                zip_file_id: record.zipFileId,
+                trigger_state: record.triggerState,
+              }),
+              entry_by: String(params.actorUserId),
+              entry_ts: new Date(),
+              updt_ts: new Date(),
+            },
+          })
+        }
       } catch (err: any) {
-        console.warn('[SealDossierUseCase] workflow_action append failed:', err?.message)
+        console.warn('[SealDossierUseCase] workflow_action or manual_milestone append failed:', err?.message)
       }
 
       return Ok(record)
@@ -918,10 +976,10 @@ export class SealDossierUseCase {
     try {
       const instanceId = params.processInstanceId
         ?? (await findActiveInstance(params.entityType, params.entityId))?.id
-      if (!instanceId) return Ok({ exists: false, intact: true, voided: false })
+      if (!instanceId) return Ok({ exists: false, intact: false, voided: false })
 
       const lastSeal = await findLastEvent(instanceId, SEAL_EVENT)
-      if (!lastSeal) return Ok({ exists: false, intact: true, voided: false })
+      if (!lastSeal) return Ok({ exists: false, intact: false, voided: false })
 
       const seal = parseSealRecord(lastSeal)
       const lastVoid = await findLastEvent(instanceId, VOIDED_EVENT)
@@ -1000,6 +1058,21 @@ export class SealDossierUseCase {
         await db.exchange.update({
           where: { exchange_id: seal.exchangeId },
           data: { status: 'VOIDED', remarks: `Seal voided: ${params.reason}` },
+        }).catch(() => null)
+      }
+
+      if (db.manual_milestone?.updateMany) {
+        await db.manual_milestone.updateMany({
+          where: {
+            entity_id: params.entityId,
+            milestone_type: SEAL_EVENT,
+            outcome: 'COMPLETED',
+          },
+          data: {
+            outcome: 'VOIDED',
+            remarks: `Seal voided: ${params.reason}`,
+            updt_ts: new Date(),
+          },
         }).catch(() => null)
       }
 
@@ -1092,7 +1165,7 @@ export class SealDossierUseCase {
                     isSealed: true,
                     artifactCount: sealRecord.manifest?.artifact_count ?? 0,
                   })
-                } catch {}
+                } catch { }
               }
             }
           }
@@ -1160,7 +1233,7 @@ export class SealDossierUseCase {
           if (!bytes && a.storage_path && !a.storage_path.startsWith('document_instance:')) {
             try {
               bytes = await localStorageProvider.download(a.storage_path)
-            } catch {}
+            } catch { }
           }
           if (bytes) {
             const folder = a.kind === 'attachment' ? 'attachments' : 'documents'

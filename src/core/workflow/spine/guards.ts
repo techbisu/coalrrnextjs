@@ -6,7 +6,22 @@
  * milestone tracking, plot schedule balance (BR-9), and cryptographic dossier sealing (DEC-9/BR-21).
  */
 
-import type { GuardFn, GuardResult, GuardContext, FlowDefinition } from './types'
+import type {
+  GuardFn,
+  GuardResult,
+  GuardContext,
+  FlowDefinition,
+  WorkflowStateMachine,
+} from './types'
+import { getSeedMilestoneDefinitions } from '@/core/config/milestone.config'
+import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
+import {
+  STATUTORY_CHECKLIST_STAGE_CODES,
+  STEP_GROUPS_CONFIG,
+} from '@/core/config/step-groups.config'
+import { WORKFLOW_STATE_TO_DOC_PHASE } from '@/core/config/workflow-mapping.config'
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { PHASE_EDX_REQUIREMENTS } from '@/core/workflow/guards/EdxOutcomeGuard'
 
 /**
  * Universal Guard Map
@@ -14,71 +29,21 @@ import type { GuardFn, GuardResult, GuardContext, FlowDefinition } from './types
 export const GUARDS: Record<string, GuardFn> = {
   /**
    * 1. checklistComplete
-   * Delegates to ChecklistVerificationService to verify all mandatory statutory items are satisfied.
+   * Canonical statutory checklist completion guard.
+   * Evaluates stage-specific checklist requirements against live DB state without caller metadata bypasses (B-new, B7, B9).
    */
   checklistComplete: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (
-        ctx.meta?.skipChecklist ||
-        ctx.meta?.checklistComplete ||
-        ctx.meta?.mandatoryChecklistComplete === true
-      ) {
-        return { passed: true }
-      }
-
-      const { checklistVerificationService } = await import(
-        '@/core/checklist/services/ChecklistVerificationService'
-      )
-      const res = await checklistVerificationService.verifyMandatoryItems(
-        ctx.entityType,
-        ctx.entityId,
-        ctx.fromState,
-        undefined,
-        ctx.tx
-      )
-
-      if (!res.isSatisfied) {
-        return {
-          passed: false,
-          reason: `Unsatisfied mandatory checklist items: ${res.unsatisfiedCount} item(s) pending approval (${res.missingItems.slice(0, 3).join(', ')})`,
-          metadata: res.metadata,
-        }
-      }
-
-      return { passed: true }
-    } catch (err: any) {
-      // In disconnected or test environments, fail-closed unless explicit bypass
-      return {
-        passed: false,
-        reason: `Checklist guard evaluation failed: ${err.message}`,
-      }
-    }
-  },
-
-  /**
-   * 1b. ChecklistFullySatisfiedGuard
-   * Canonical adapter for ChecklistFullySatisfiedGuard.checkPhaseChecklistRequirement.
-   * Ensures any flow transition or checklist auto-advance trigger referencing
-   * 'ChecklistFullySatisfiedGuard' resolves in GUARDS without phantom mismatch.
-   */
-  ChecklistFullySatisfiedGuard: async (ctx: GuardContext): Promise<GuardResult> => {
-    try {
-      if (
-        ctx.meta?.skipChecklist ||
-        ctx.meta?.checklistComplete ||
-        ctx.meta?.mandatoryChecklistComplete === true
-      ) {
-        return { passed: true }
-      }
-
       const { checklistFullySatisfiedGuard } = await import(
         '@/core/workflow/guards/ChecklistFullySatisfiedGuard'
       )
+      const targetAction = ctx.action || ctx.edge?.action
       const res = await checklistFullySatisfiedGuard.checkPhaseChecklistRequirement(
         ctx.entityType,
         ctx.entityId,
         ctx.fromState,
-        ctx.toState
+        ctx.toState,
+        targetAction
       )
 
       if (res.isFailure) {
@@ -92,9 +57,18 @@ export const GUARDS: Record<string, GuardFn> = {
     } catch (err: any) {
       return {
         passed: false,
-        reason: `ChecklistFullySatisfiedGuard evaluation failed: ${err.message}`,
+        reason: `Checklist guard evaluation failed: ${err.message}`,
       }
     }
+  },
+
+  /**
+   * 1b. ChecklistFullySatisfiedGuard
+   * Canonical adapter for ChecklistFullySatisfiedGuard.checkPhaseChecklistRequirement.
+   * Delegates directly to checklistComplete to maintain 100% uniformity across flow definitions.
+   */
+  ChecklistFullySatisfiedGuard: async (ctx: GuardContext): Promise<GuardResult> => {
+    return GUARDS.checklistComplete(ctx)
   },
 
   /**
@@ -106,7 +80,6 @@ export const GUARDS: Record<string, GuardFn> = {
   edxOutcomeGuard: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
       if (
-        ctx.meta?.bypassGuards ||
         ctx.meta?.skipEdx ||
         ctx.meta?.edxOutcome === true ||
         ctx.meta?.gazette_no ||
@@ -155,12 +128,15 @@ export const GUARDS: Record<string, GuardFn> = {
   },
 
   /**
-   * 2. documentsSigned
-   * Delegates to DocumentAttestationService to verify required documents have valid digital attestations.
+   * 2. documentsSigned (C1)
+   * Delegates to DocumentAttestationService to verify required edge document signatures.
+   * Fail-closed: reads ctx.edge?.requiredSignatures. If none declared, passes.
+   * If declared, verifies all required digital attestations exist with signed_at present.
    */
   documentsSigned: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (ctx.meta?.skipDocumentCheck || ctx.meta?.dualSignaturesVerified) {
+      const requiredSignatures = ctx.edge?.requiredSignatures
+      if (!requiredSignatures || requiredSignatures.length === 0) {
         return { passed: true }
       }
 
@@ -169,14 +145,14 @@ export const GUARDS: Record<string, GuardFn> = {
       )
       const res = await documentAttestationService.verifyRequiredSignatures(
         ctx.entityId,
-        ctx.toState,
+        requiredSignatures,
         ctx.tx
       )
 
       if (!res.allSigned) {
         return {
           passed: false,
-          reason: `Mandatory documents pending signature: ${res.unsignedCount} document(s) unsigned (${res.pendingDocuments.slice(0, 3).join(', ')})`,
+          reason: res.reason || res.pendingDocuments?.[0] || 'Mandatory document signatures pending',
           metadata: res.metadata,
         }
       }
@@ -192,50 +168,49 @@ export const GUARDS: Record<string, GuardFn> = {
 
   /**
    * 3. milestoneRecorded
-   * Queries manual_milestone to verify statutory milestone prerequisites.
-   * Respects explicit bypass/gazette/apex milestone references in meta and uses ctx.tx when provided.
+   * Queries manual_milestone truthfully to verify statutory milestone prerequisites.
+   * When ctx.edge?.requiredMilestone is declared, requires that exact milestone_type
+   * with outcome = 'COMPLETED'. When not declared, verifies at least one milestone exists.
    */
   milestoneRecorded: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (
-        ctx.meta?.bypassGuards ||
-        ctx.meta?.skipMilestoneCheck ||
-        ctx.meta?.milestoneRecorded === true
-      ) {
+      const txClient = ctx.tx as any
+      const client = txClient?.manual_milestone ? txClient : ((await import('@/lib/db')).db as any)
+
+      if (typeof client?.manual_milestone?.findFirst !== 'function') {
+        return {
+          passed: false,
+          reason: 'Milestone repository unavailable; cannot verify statutory milestone record',
+        }
+      }
+
+      const requiredMilestone = ctx.edge?.requiredMilestone
+      if (requiredMilestone) {
+        const matched = await client.manual_milestone.findFirst({
+          where: {
+            entity_id: ctx.entityId,
+            milestone_type: requiredMilestone,
+            outcome: 'COMPLETED',
+          },
+        })
+
+        if (!matched) {
+          return {
+            passed: false,
+            reason: `Required statutory milestone '${requiredMilestone}' (COMPLETED) not recorded for entity ${ctx.entityId}`,
+          }
+        }
+
         return { passed: true }
       }
 
-      const hasMetaMilestoneRef = Boolean(
-        ctx.meta?.gazette_no ||
-          ctx.meta?.s4_gazette_no ||
-          ctx.meta?.s7_gazette_no ||
-          ctx.meta?.s9_gazette_no ||
-          ctx.meta?.s11_gazette_no ||
-          ctx.meta?.sec19_gazette_no ||
-          ctx.meta?.boardApproved === true ||
-          ctx.meta?.board_resolution_no ||
-          ctx.meta?.director_consent_ref ||
-          ctx.meta?.sanction_ref ||
-          ctx.meta?.cmd_sanction_ref ||
-          ctx.meta?.milestone_ref_no ||
-          ctx.meta?.milestoneId
-      )
-      if (hasMetaMilestoneRef) {
-        return { passed: true }
-      }
-
-      const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
-      if (ctx.tx && !client?.manual_milestone?.findMany) {
-        return { passed: true }
-      }
-
-      const milestones = await client.manual_milestone.findMany({
+      const milestone = await client.manual_milestone.findFirst({
         where: {
           entity_id: ctx.entityId,
         },
       })
 
-      if (!milestones || milestones.length === 0) {
+      if (!milestone) {
         return {
           passed: false,
           reason: `No required statutory milestones recorded for entity ${ctx.entityId}`,
@@ -264,27 +239,67 @@ export const GUARDS: Record<string, GuardFn> = {
 
   /**
    * 5. dossierSealed
-   * Verifies that the case docket is cryptographically sealed for apex sanction entry (BR-21).
+   * Verifies that the case docket is cryptographically sealed for apex sanction entry (BR-21, C5).
+   * Fail-closed: requires a valid COMPLETED DOSSIER_SEALED milestone record in the database.
    */
   dossierSealed: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      const { sealDossierUseCase } = await import('@/core/workflow/services/SealDossierUseCase')
-      const sealResult = await sealDossierUseCase.verifySeal({
-        entityType: ctx.entityType,
-        entityId: ctx.entityId,
-      })
-      if (!sealResult.isSuccess || !sealResult.value.intact) {
+      const txClient = ctx.tx as any
+      const client = txClient?.manual_milestone ? txClient : ((await import('@/lib/db')).db as any)
+
+      if (typeof client?.manual_milestone?.findFirst !== 'function') {
         return {
           passed: false,
-          reason: `Dossier seal broken or missing: ${sealResult.error ?? 'Unsealed docket'}`,
+          reason: 'DOSSIER_NOT_SEALED',
+        }
+      }
+
+      const milestone = await client.manual_milestone.findFirst({
+        where: {
+          entity_id: ctx.entityId,
+          milestone_type: 'DOSSIER_SEALED',
+          outcome: 'COMPLETED',
+        },
+        orderBy: { entry_ts: 'desc' },
+      })
+
+      if (!milestone) {
+        return {
+          passed: false,
+          reason: 'DOSSIER_NOT_SEALED',
+        }
+      }
+
+      // When found -> verify SHA256 integrity if meta_json.manifest_sha256 is present
+      let manifestSha256: string | undefined = (milestone as any).meta_json?.manifest_sha256
+      if (!manifestSha256 && milestone.remarks) {
+        try {
+          const parsed = JSON.parse(milestone.remarks)
+          manifestSha256 = parsed?.manifest_sha256
+        } catch {
+          // not JSON remarks
+        }
+      }
+
+      if (manifestSha256) {
+        const { sealDossierUseCase } = await import('@/core/workflow/services/SealDossierUseCase')
+        const sealResult = await sealDossierUseCase.verifySeal({
+          entityType: ctx.entityType,
+          entityId: ctx.entityId,
+        })
+        if (!sealResult.isSuccess || !sealResult.value.intact) {
+          return {
+            passed: false,
+            reason: `Dossier seal broken or missing: ${sealResult.error ?? 'Integrity verification failed'}`,
+          }
         }
       }
 
       return { passed: true }
-    } catch (err: any) {
+    } catch {
       return {
         passed: false,
-        reason: `Dossier seal evaluation failed: ${err.message}`,
+        reason: 'DOSSIER_NOT_SEALED',
       }
     }
   },
@@ -390,133 +405,35 @@ export const GUARDS: Record<string, GuardFn> = {
   /**
    * 10. geodesicValidated
    * Validates geodesic survey coordinates and boundary enclosure (DEC-35/BR-45).
-   * Selects pillars, gps_trace, closure_error_meters, geofence_valid from possession.record.
-   * Fails closed if closure error > 0.50m or GPS accuracy > 3.0m.
+   * Delegates to canonical module guard in possession.guards.ts (queries possession.record
+   * via ctx.tx ?? db selecting pillars, gps_trace, closure_error_meters, geofence_valid).
    */
   geodesicValidated: async (ctx: GuardContext): Promise<GuardResult> => {
-    try {
-      let pillars = ctx.meta?.pillars
-      if (!pillars && ctx.entityId) {
-        const { db } = await import('@/lib/db')
-        const client = db as any
-        const rec = await client.record?.findUnique?.({
-          where: { possession_id: ctx.entityId },
-          select: {
-            pillars: true,
-            gps_trace: true,
-            closure_error_meters: true,
-            geofence_valid: true,
-          },
-        })
-        // Resolve pillar sequence from meta > record.pillars > record.gps_trace
-        pillars = ctx.meta?.pillars ?? rec?.pillars ?? rec?.gps_trace ?? null
-
-        // Fast-fail: pre-computed closure_error_meters already exceeds tolerance
-        if (rec?.closure_error_meters != null && Number(rec.closure_error_meters) > 0.50) {
-          return {
-            passed: false,
-            reason: `Perimeter closure error ${rec.closure_error_meters}m exceeds statutory 0.50m limit (DEC-35/BR-45)`,
-            metadata: { closureErrorMeters: rec.closure_error_meters },
-          }
-        }
-      }
-
-      if (!pillars || !Array.isArray(pillars) || pillars.length === 0) {
-        // No pillars and no gps_trace — fail closed
-        return {
-          passed: false,
-          reason: 'NO_GEODESIC_DATA: No boundary pillars or GPS trace found for possession record',
-        }
-      }
-
-      if (pillars.length > 0) {
-        const { BoundaryDemarcationService } = await import(
-          '@/domain/services/possession/BoundaryDemarcationService'
-        )
-        const verification = BoundaryDemarcationService.verifyPillarSequence(pillars)
-        if (!verification.isValid) {
-          return {
-            passed: false,
-            reason: `Boundary demarcation verification failed: ${verification.errors.join(', ')} (closure error: ${verification.closureErrorMeters}m)`,
-            metadata: {
-              closureErrorMeters: verification.closureErrorMeters,
-              errors: verification.errors,
-            },
-          }
-        }
-        if (verification.closureErrorMeters > 0.50) {
-          return {
-            passed: false,
-            reason: `Perimeter closure error ${verification.closureErrorMeters}m exceeds statutory 0.50m limit (DEC-35/BR-45)`,
-            metadata: { closureErrorMeters: verification.closureErrorMeters },
-          }
-        }
-      }
-      return { passed: true }
-    } catch (err: any) {
-      return {
-        passed: false,
-        reason: `Geodesic guard evaluation failed: ${err.message}`,
-      }
-    }
+    const { possessionGuards } = await import('@/modules/possession/workflow/possession.guards')
+    return possessionGuards.geodesicValidated(ctx)
   },
 
   /**
    * 10b. zeroEncroachments (BR-47)
    * Verifies no unresolved encroachments exist on the possession parcel.
-   * Checks both ctx.meta.activeEncroachments and DB encroachment count.
+   * Delegates to canonical module guard in possession.guards.ts.
    */
   zeroEncroachments: async (ctx: GuardContext): Promise<GuardResult> => {
-    // Fast-fail from meta
-    if (ctx.meta?.activeEncroachments && Number(ctx.meta.activeEncroachments) > 0) {
-      return {
-        passed: false,
-        reason: `BR-47: Cannot proceed with ${ctx.meta.activeEncroachments} active encroachment(s) pending eviction`,
-      }
-    }
-    // DB-backed check when entityId is available
-    if (ctx.entityId) {
-      try {
-        const { db } = await import('@/lib/db')
-        const client = (ctx.tx ?? db) as any
-        const RESOLVED_EVICTION_STATUSES = ['DEMOLISHED_VACATED', 'CLOSED']
-        const count = await client?.encroachment?.count?.({
-          where: {
-            possession_id: ctx.entityId,
-            eviction_status: { notIn: RESOLVED_EVICTION_STATUSES },
-          },
-        })
-        if (count != null && Number(count) > 0) {
-          return {
-            passed: false,
-            reason: `BR-47: ${count} active encroachment(s) detected. Eviction must be resolved before possession lock`,
-          }
-        }
-      } catch {
-        // If encroachment table is absent or inaccessible, rely on meta check only
-      }
-    }
-    return { passed: true }
+    const { possessionGuards } = await import('@/modules/possession/workflow/possession.guards')
+    return possessionGuards.zeroEncroachments(ctx)
   },
 
   /**
-   * 11. adjacentConcurrenceSigned
-   * Verifies that all adjacent team signatures on Form-VII are signed before returning to Area Vetting (Directive 3).
+   * 11. adjacentConcurrenceSigned (C3)
+   * Verifies that all required adjacent team signatures on Form-VII are signed
+   * by querying document_template_signature for (FORM_VII, CBA_CROSS_COLLIERY).
    */
   adjacentConcurrenceSigned: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (
-        ctx.meta?.skipDocumentCheck ||
-        ctx.meta?.skipConcurrenceSignatures ||
-        ctx.meta?.dualSignaturesVerified ||
-        ctx.meta?.bypassGuards ||
-        ctx.meta?.adjacentSigned === true
-      ) {
-        return { passed: true }
-      }
+      const txClient = ctx.tx as any
+      const client = txClient?.document_instance ? txClient : ((await import('@/lib/db')).db as any)
 
-      const { db } = await import('@/lib/db')
-      const doc = await db.document_instance.findFirst({
+      const doc = await client.document_instance.findFirst({
         where: {
           template_code: 'FORM_VII',
           application_id: ctx.entityId,
@@ -525,23 +442,59 @@ export const GUARDS: Record<string, GuardFn> = {
       })
 
       if (!doc) {
-        if (ctx.meta?.adjacentSigned === true) return { passed: true }
         return {
           passed: false,
           reason: 'Form-VII (Joint Verification & Boundary Reconciliation) document instance not found',
         }
       }
 
-      const sigs = Array.isArray(doc.signature_data_json) ? doc.signature_data_json : []
-      const hasAdjacentSig = sigs.some((s: any) => {
-        const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
-        return perm.includes('adjacent') || perm.includes('form_vii.sign.adjacent_area_gm')
-      })
+      // Query document_template_signature for (FORM_VII, CBA_CROSS_COLLIERY)
+      let requiredRules: any[] = []
+      if (client?.document_template_signature?.findMany) {
+        requiredRules = await client.document_template_signature.findMany({
+          where: {
+            template_code: 'FORM_VII',
+            workflow_state: 'CBA_CROSS_COLLIERY',
+            is_required: true,
+          },
+          orderBy: { display_order: 'asc' },
+        })
+      }
 
-      if (!hasAdjacentSig && ctx.meta?.adjacentSigned !== true) {
-        return {
-          passed: false,
-          reason: 'Adjacent Area concurrence requires all adjacent signatures on Form-VII to be signed',
+      const sigs = Array.isArray(doc.signature_data_json) ? doc.signature_data_json : []
+
+      if (requiredRules.length > 0) {
+        for (const rule of requiredRules) {
+          const rulePerm = String(rule.sig_permission || '').trim().toLowerCase()
+          if (!rulePerm) continue
+
+          const isSigned = sigs.some((s: any) => {
+            const sPerm = String(s.sig_permission || s.permission || s.role || '').trim().toLowerCase()
+            const hasSignedAt = Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts)
+            const permMatches = sPerm === rulePerm || sPerm.endsWith(`.${rulePerm}`) || rulePerm.endsWith(`.${sPerm}`)
+            return permMatches && hasSignedAt
+          })
+
+          if (!isSigned) {
+            return {
+              passed: false,
+              reason: `Adjacent Area concurrence requires '${rule.sig_permission}' to be signed on Form-VII`,
+            }
+          }
+        }
+      } else {
+        // Fallback if template signatures not seeded
+        const hasAdjacentSig = sigs.some((s: any) => {
+          const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
+          const hasSignedAt = Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts)
+          return (perm.includes('adjacent') || perm.includes('form_vii.sign.adjacent_area_gm')) && hasSignedAt
+        })
+
+        if (!hasAdjacentSig) {
+          return {
+            passed: false,
+            reason: 'Adjacent Area concurrence requires all adjacent signatures on Form-VII to be signed',
+          }
         }
       }
 
@@ -556,59 +509,23 @@ export const GUARDS: Record<string, GuardFn> = {
 
   /**
    * 12. cmdSanctionCompleted
-   * Verifies that the offline CMD Sanction milestone is completed with scanned sanction uploaded (Directive 2).
+   * @deprecated Use 'milestoneRecorded' with edge.requiredMilestone: 'CMD_SANCTION'.
+   * Delegates cleanly to milestoneRecorded for backward compatibility.
    */
   cmdSanctionCompleted: async (ctx: GuardContext): Promise<GuardResult> => {
-    try {
-      if (
-        ctx.meta?.skipMilestoneCheck ||
-        ctx.meta?.bypassGuards ||
-        ctx.meta?.cmdSanctionRecorded === true ||
-        ctx.meta?.cmdSanctionCompleted === true
-      ) {
-        return { passed: true }
-      }
-
-      const { db } = await import('@/lib/db')
-      const client = (ctx.tx ?? db) as any
-      const milestone = await client.manual_milestone?.findFirst?.({
-        where: {
-          entity_id: ctx.entityId,
-          milestone_type: { in: ['CMD_SANCTION', 'CMD_APPROVAL', 'BOARD_SANCTION'] },
+    return GUARDS.milestoneRecorded({
+      ...ctx,
+      edge: ctx.edge?.requiredMilestone
+        ? ctx.edge
+        : {
+          ...(ctx.edge ?? {
+            action: 'SANCTION',
+            from: ctx.fromState,
+            to: ctx.toState,
+          }),
+          requiredMilestone: 'CMD_SANCTION',
         },
-        orderBy: { sent_at: 'desc' },
-      })
-
-      if (!milestone) {
-        if (ctx.meta?.cmdSanctionRecorded === true) return { passed: true }
-        return {
-          passed: false,
-          reason: 'CMD Sanction offline approval milestone not initiated',
-        }
-      }
-
-      const outcome = String(milestone.outcome || '').toUpperCase()
-      if (outcome === 'IN_PROGRESS') {
-        return {
-          passed: false,
-          reason: 'CMD Sanction offline approval is in progress. Upload scanned sanction copy to complete milestone.',
-        }
-      }
-
-      if (outcome !== 'COMPLETED' && outcome !== 'APPROVED') {
-        return {
-          passed: false,
-          reason: `CMD Sanction milestone has non-completion outcome: ${milestone.outcome}`,
-        }
-      }
-
-      return { passed: true }
-    } catch (err: any) {
-      return {
-        passed: false,
-        reason: `CMD sanction guard evaluation failed: ${err.message}`,
-      }
-    }
+    })
   },
 
   /**
@@ -718,7 +635,6 @@ export const GUARDS: Record<string, GuardFn> = {
     try {
       if (
         ctx.meta?.skipGatesCheck ||
-        ctx.meta?.bypassGuards ||
         ctx.meta?.eightGatesPass === true
       ) {
         return { passed: true }
@@ -786,7 +702,8 @@ export function registerGuard(name: string, fn: GuardFn): void {
  * Boot-time validator that ensures all guards referenced across flows are registered.
  */
 export function validateGuardsRegistered(
-  flows: FlowDefinition[] | Record<string, FlowDefinition>
+  flows: FlowDefinition[] | Record<string, FlowDefinition>,
+  registeredGuards: Record<string, GuardFn> = GUARDS
 ): void {
   const flowList = Array.isArray(flows) ? flows : Object.values(flows)
   const missingGuards: Array<{ flowCode: string; guardName: string }> = []
@@ -795,7 +712,7 @@ export function validateGuardsRegistered(
     for (const transition of flow.transitions) {
       if (transition.guards && transition.guards.length > 0) {
         for (const guardName of transition.guards) {
-          if (!GUARDS[guardName]) {
+          if (!registeredGuards[guardName]) {
             missingGuards.push({ flowCode: flow.flowCode, guardName })
           }
         }
@@ -808,5 +725,134 @@ export function validateGuardsRegistered(
       .map((m) => `[${m.flowCode} -> ${m.guardName}]`)
       .join(', ')
     throw new Error(`[WorkflowSpine] Boot-time guard registration validation failed! Missing guards: ${details}`)
+  }
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function buildKnownEdgeDomains(): {
+  milestones: Set<string>
+  templates: Set<string>
+  signatureStagesLower: Set<string>
+  checklistStages: Set<string>
+} {
+  const milestones = new Set<string>(
+    getSeedMilestoneDefinitions().map((def) => def.milestoneCode)
+  )
+  for (const rule of Object.values(PHASE_EDX_REQUIREMENTS)) {
+    milestones.add(rule.exchangeType)
+    for (const code of rule.milestoneCodes ?? []) {
+      milestones.add(code)
+    }
+  }
+
+  const templates = new Set<string>(Object.values(DOCUMENT_TEMPLATES))
+
+  const signatureStagesLower = new Set<string>()
+  for (const phaseMap of Object.values(WORKFLOW_STATE_TO_DOC_PHASE)) {
+    for (const phase of Object.values(phaseMap)) {
+      signatureStagesLower.add(phase.toLowerCase())
+    }
+  }
+  for (const machineStates of Object.values(WORKFLOW_STATES)) {
+    for (const stateCode of Object.values(machineStates)) {
+      signatureStagesLower.add(stateCode.toLowerCase())
+    }
+  }
+
+  const checklistStages = new Set<string>(STATUTORY_CHECKLIST_STAGE_CODES)
+  for (const moduleGroups of Object.values(STEP_GROUPS_CONFIG)) {
+    for (const [groupKey, groupConfig] of Object.entries(moduleGroups)) {
+      checklistStages.add(groupKey)
+      checklistStages.add(groupConfig.groupCode)
+    }
+  }
+
+  return { milestones, templates, signatureStagesLower, checklistStages }
+}
+
+/**
+ * Boot-time validator that verifies declared edge requirements
+ * (`requiredMilestone`, `requiredSignatures`, `requiredChecklistStage`)
+ * conform to registered domain milestone codes, document templates, and stages.
+ */
+export function validateEdgeDeclarations(
+  flows: WorkflowStateMachine[] | Record<string, WorkflowStateMachine>
+): void {
+  const flowList = Array.isArray(flows) ? flows : Object.values(flows)
+  if (flowList.length === 0) return
+
+  const known = buildKnownEdgeDomains()
+  const errors: string[] = []
+
+  for (const flow of flowList) {
+    const flowStatesLower = new Set(
+      Object.keys(flow.states).map((s) => s.toLowerCase())
+    )
+
+    for (const edge of flow.transitions) {
+      const ctxLabel = `${flow.flowCode}: ${edge.from} -> ${edge.to} (${edge.action})`
+
+      if (edge.requiredMilestone !== undefined) {
+        if (!isNonEmptyString(edge.requiredMilestone)) {
+          errors.push(`[${ctxLabel}] requiredMilestone must be a non-empty string`)
+        } else if (!known.milestones.has(edge.requiredMilestone.trim())) {
+          errors.push(`[${ctxLabel}] unknown requiredMilestone "${edge.requiredMilestone}"`)
+        }
+      }
+
+      if (edge.requiredSignatures !== undefined) {
+        if (!Array.isArray(edge.requiredSignatures) || edge.requiredSignatures.length === 0) {
+          errors.push(`[${ctxLabel}] requiredSignatures must be a non-empty array`)
+        } else {
+          edge.requiredSignatures.forEach((sig, index) => {
+            if (!sig || typeof sig !== 'object') {
+              errors.push(`[${ctxLabel}] requiredSignatures[${index}] must be an object`)
+              return
+            }
+            if (!isNonEmptyString(sig.templateCode)) {
+              errors.push(
+                `[${ctxLabel}] requiredSignatures[${index}].templateCode must be a non-empty string`
+              )
+            } else if (!known.templates.has(sig.templateCode.trim())) {
+              errors.push(
+                `[${ctxLabel}] unknown requiredSignatures[${index}].templateCode "${sig.templateCode}"`
+              )
+            }
+
+            if (!isNonEmptyString(sig.stage)) {
+              errors.push(
+                `[${ctxLabel}] requiredSignatures[${index}].stage must be a non-empty string`
+              )
+            } else {
+              const stageLower = sig.stage.trim().toLowerCase()
+              if (!known.signatureStagesLower.has(stageLower) && !flowStatesLower.has(stageLower)) {
+                errors.push(
+                  `[${ctxLabel}] unknown requiredSignatures[${index}].stage "${sig.stage}"`
+                )
+              }
+            }
+          })
+        }
+      }
+
+      if (edge.requiredChecklistStage !== undefined) {
+        if (!isNonEmptyString(edge.requiredChecklistStage)) {
+          errors.push(`[${ctxLabel}] requiredChecklistStage must be a non-empty string`)
+        } else if (!known.checklistStages.has(edge.requiredChecklistStage.trim())) {
+          errors.push(
+            `[${ctxLabel}] unknown requiredChecklistStage "${edge.requiredChecklistStage}"`
+          )
+        }
+      }
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(
+      `[WorkflowSpine] Boot-time edge declaration validation failed! Invalid declarations: ${errors.join('; ')}`
+    )
   }
 }

@@ -14,6 +14,11 @@ export interface ActionMetadata {
   meta?: Record<string, unknown>
 }
 
+export interface TransitionSignatureRequirement {
+  templateCode: string
+  stage: string
+}
+
 export interface TransitionEdge {
   action: string
   from: string
@@ -21,7 +26,16 @@ export interface TransitionEdge {
   requiredRoles?: string[]
   requiredPermissions?: string[]
   guards?: string[]
+  requiredMilestone?: string
+  requiredSignatures?: TransitionSignatureRequirement[]
+  requiredChecklistStage?: string
+  autoProgressable?: boolean
   metadata?: ActionMetadata
+}
+
+export interface StateDocumentRequirement {
+  templateCode: string
+  triggeredBy: 'onEnter' | 'manual'
 }
 
 export interface StateDefinition {
@@ -32,6 +46,9 @@ export interface StateDefinition {
   isTerminal?: boolean
   isFinal?: boolean
   phase_category?: string
+  sealRequired?: boolean
+  documentsToGenerate?: StateDocumentRequirement[]
+  isAcquisitionNotified?: boolean
   metadata?: Record<string, unknown>
 }
 
@@ -69,9 +86,11 @@ export interface GuardContext {
   flowCode: string
   fromState: string
   toState: string
+  action?: string
   actorId: number
   actorRoles: string[]
   actorPermissions?: string[]
+  edge?: TransitionEdge
   meta?: Record<string, unknown>
   tx?: unknown
 }

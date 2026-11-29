@@ -1,38 +1,66 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result, Ok, Fail } from '@/core/result/Result';
-import { IPossessionRepository, PossessionRecordEntity } from '@/modules/possession/interfaces/IPossessionRepository';
-import { LockPossessionSchema, LockPossessionInput } from '@/shared/schemas/possession.schema';
-import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
+import {
+  IPossessionRepository,
+  PossessionRecordEntity,
+  ProposalSummaryForPossession,
+} from '@/modules/possession/interfaces/IPossessionRepository';
+import {
+  LockPossessionSchema,
+  LockPossessionInput,
+  PossessionHandoverType,
+} from '@/shared/schemas/possession.schema';
+import { ACQ_MODE_ID, MODULE_CODES } from '@/core/config/module-codes.config';
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config';
+import { EventBus } from '@/core/notifications/EventBus';
 import { Audit } from '@/core/audit/services/AuditService';
 import { nowEpoch } from '@/shared/utils/epoch';
+import { GenerateFormIvCertificateUseCase } from './GenerateFormIvCertificateUseCase';
 
-export class LockPossessionUseCase implements IUseCase<LockPossessionInput, PossessionRecordEntity> {
-  constructor(private repo: IPossessionRepository) {}
+const MIN_REFUSAL_JUSTIFICATION_LEN = 20;
 
-  async execute(request: LockPossessionInput): Promise<Result<PossessionRecordEntity>> {
+export class LockPossessionUseCase
+  implements IUseCase<LockPossessionInput, PossessionRecordEntity>
+{
+  constructor(
+    private repo: IPossessionRepository,
+    private generateFormIvUseCase?: GenerateFormIvCertificateUseCase
+  ) {}
+
+  private resolveFormIvUseCase(): GenerateFormIvCertificateUseCase {
+    return (
+      this.generateFormIvUseCase ?? new GenerateFormIvCertificateUseCase(this.repo)
+    );
+  }
+
+  async execute(
+    request: LockPossessionInput
+  ): Promise<Result<PossessionRecordEntity>> {
     try {
       const parsed = LockPossessionSchema.safeParse(request);
       if (!parsed.success) {
-        return Fail(`Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`);
+        return Fail(
+          `Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`
+        );
       }
 
       const input = parsed.data;
+      const actorId =
+        (input.actor_id && input.actor_id.trim()) ||
+        input.manager_signature_text.trim() ||
+        'system';
 
-      // 1. Fetch record
+      // 1. Fetch possession record
       const record = await this.repo.findById(input.possession_id);
       if (!record) {
         return Fail(`Possession record ${input.possession_id} not found`);
       }
 
-      if (record.status === 'SIGNED_LOCKED') {
+      if (record.status === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED) {
         return Fail('Possession record is already signed and locked (immutable)');
       }
 
-      if (!record.geofence_valid) {
-        return Fail('Cannot lock record: GPS geofence validation is not valid');
-      }
-
-      // 2. Standing structure check
+      // 2. Standing structure check (BR-17 / BR-33)
       const standingStructures = (record.structure_check || []).filter(
         (s) => s.status === 'STANDING'
       );
@@ -42,82 +70,288 @@ export class LockPossessionUseCase implements IUseCase<LockPossessionInput, Poss
         );
       }
 
-      // 3. Mode-aware signature checks
-      const acqMode = await this.repo.findProposalAcqMode(record.proposal_id);
-      const isCbaOrRfctlarr = acqMode === ACQ_MODE_ID.CBA || acqMode === ACQ_MODE_ID.RFCTLARR;
-      const isDirectPurchase = acqMode === ACQ_MODE_ID.DIRECT_PURCHASE;
+      // 3. Resolve proposal & acq_mode_id (fail closed if missing)
+      let proposal: ProposalSummaryForPossession | null = null;
+      if (typeof this.repo.findProposalById === 'function') {
+        proposal = await this.repo.findProposalById(record.proposal_id);
+        if (!proposal) {
+          return Fail(
+            `Acquisition proposal ${record.proposal_id} not found for possession ${record.possession_id}`
+          );
+        }
+      }
 
-      if (isCbaOrRfctlarr) {
-        if (!input.collector_signed || !input.collector_signed_name || !input.collector_proof_file_id) {
+      const rawAcqMode =
+        proposal?.acq_mode_id ??
+        (typeof this.repo.findProposalAcqMode === 'function'
+          ? await this.repo.findProposalAcqMode(record.proposal_id)
+          : null);
+
+      if (rawAcqMode == null) {
+        return Fail(
+          `Cannot lock possession: acquisition mode (acq_mode_id) missing for proposal ${record.proposal_id}`
+        );
+      }
+
+      const acqModeId = Number(rawAcqMode);
+      const isCbaOrRfctlarr =
+        acqModeId === ACQ_MODE_ID.CBA || acqModeId === ACQ_MODE_ID.RFCTLARR;
+      const isDirectPurchase = acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE;
+
+      let handoverType: PossessionHandoverType = 'PHYSICAL';
+      let formIvInstanceId: string | null = null;
+      let deedReference: string | null =
+        (input.deed_reference ?? record.deed_reference ?? proposal?.deed_reg_no ?? '')
+          .trim() || null;
+
+      const collectorSigned = Boolean(input.collector_signed || record.collector_signed);
+      const collectorSignedName =
+        (input.collector_signed_name ?? record.collector_signed_name ?? '').trim() || null;
+      const collectorSignedDesignation =
+        (
+          input.collector_signed_designation ??
+          record.collector_signed_designation ??
+          ''
+        ).trim() || null;
+      const collectorSignedDate =
+        input.collector_signed_date ?? record.collector_signed_date ?? null;
+      const collectorProofFileId =
+        (input.collector_proof_file_id ?? record.collector_proof_file_id ?? '').trim() ||
+        null;
+      const collectorMemoNo =
+        (input.collector_memo_no ?? record.collector_memo_no ?? '').trim() || null;
+
+      let sellerAcknowledged = Boolean(
+        input.seller_acknowledged || record.seller_acknowledged
+      );
+      let sellerSignedName =
+        (input.seller_signed_name ?? record.seller_signed_name ?? '').trim() || null;
+      let sellerSignedDate =
+        input.seller_signed_date ?? record.seller_signed_date ?? null;
+      let sellerProofFileId =
+        (input.seller_proof_file_id ?? record.seller_proof_file_id ?? '').trim() || null;
+      let isSellerRefusalDocumented = false;
+
+      // 4. Mode-specific statutory gates & Form-IV orchestration
+      if (isDirectPurchase) {
+        handoverType = 'SYMBOLIC';
+        formIvInstanceId = null;
+
+        if (!deedReference) {
+          return Fail(
+            'Registered sale deed reference (deed_reference / deed_reg_no) is mandatory for Direct Purchase possession'
+          );
+        }
+
+        if (sellerAcknowledged) {
+          if (!sellerSignedName) {
+            return Fail(
+              'Seller acknowledgment and seller signed name are mandatory for Direct Purchase physical possession'
+            );
+          }
+        } else {
+          const noteText = (input.remarks ?? input.justification ?? '').trim();
+          const witnessNote = (input.witness_note ?? '').trim();
+
+          if (!noteText && !witnessNote) {
+            return Fail(
+              'Seller acknowledgment and seller signed name are mandatory for Direct Purchase physical possession (or provide >= 20 character refusal/unavailability justification and witness/officer note)'
+            );
+          }
+          if (noteText.length < MIN_REFUSAL_JUSTIFICATION_LEN) {
+            return Fail(
+              `Documented seller refusal/unavailability requires remarks or justification of at least ${MIN_REFUSAL_JUSTIFICATION_LEN} characters (BR-29)`
+            );
+          }
+          if (!witnessNote) {
+            return Fail(
+              'Documented seller refusal/unavailability requires a witness/officer note (witness_note)'
+            );
+          }
+          isSellerRefusalDocumented = true;
+        }
+      } else if (isCbaOrRfctlarr) {
+        handoverType = 'PHYSICAL';
+
+        if (!record.geofence_valid) {
+          return Fail('Cannot lock record: GPS geofence validation is not valid');
+        }
+
+        if (!collectorSigned || !collectorSignedName || !collectorProofFileId) {
           return Fail(
             'Collector signature, name, and proof file are mandatory for CBA/RFCTLARR physical possession'
           );
         }
-      }
 
-      if (isDirectPurchase) {
-        if (!input.seller_acknowledged || !input.seller_signed_name) {
+        if (acqModeId === ACQ_MODE_ID.RFCTLARR && !collectorMemoNo) {
           return Fail(
-            'Seller acknowledgment and seller signed name are mandatory for Direct Purchase physical possession'
+            'Collector handover order / memo number (collector_memo_no) is mandatory for RFCTLARR physical possession'
           );
         }
-      }
 
-      // 4. Generate Form-IV Document instance via repository
-      const formIvInstanceId = `DOC-FORM-IV-${Date.now().toString().slice(-6)}`;
-      try {
-        await this.repo.createFormIvDocumentInstance({
-          id: formIvInstanceId,
-          proposal_id: record.proposal_id,
-          possession_id: record.possession_id,
-          template_code: 'FORM_IV_POSSESSION',
-          form_data: {
-            possession_id: record.possession_id,
-            schedule_ids: record.schedule_ids.map((id) => id.toString()),
-            manager_signature: input.manager_signature_text,
-            collector_signature: {
-              signed: input.collector_signed,
-              name: input.collector_signed_name,
-              designation: input.collector_signed_designation,
-              date: input.collector_signed_date,
-              proof_file_id: input.collector_proof_file_id,
-            },
-            seller_signature: {
-              acknowledged: input.seller_acknowledged,
-              name: input.seller_signed_name,
-              date: input.seller_signed_date,
-              proof_file_id: input.seller_proof_file_id,
-            },
-          },
+        const formIvRes = await this.resolveFormIvUseCase().execute({
+          possessionId: record.possession_id,
+          actorId,
+          handoverType: 'PHYSICAL',
+          acqModeId,
+          collectorMemoNo,
+          managerSignatureText: input.manager_signature_text,
+          collectorName: collectorSignedName,
+          surveyorName:
+            input.surveyor_name ?? record.surveyor_name ?? record.taken_by,
         });
-      } catch (docErr) {
-        console.warn('[LockPossessionUseCase] Form-IV generation fallback:', docErr);
+
+        if (!formIvRes.isSuccess) {
+          const rawErr = formIvRes.error as unknown;
+          const errMsg =
+            typeof rawErr === 'string'
+              ? rawErr
+              : (rawErr as { message?: string } | null)?.message ||
+                'Form-IV certificate generation failed';
+          return Fail(errMsg);
+        }
+
+        formIvInstanceId =
+          formIvRes.value.instanceId ?? formIvRes.value.documentInstanceId;
+        if (!formIvInstanceId) {
+          return Fail(
+            'Form-IV certificate generation did not produce a valid document instance ID'
+          );
+        }
+      } else {
+        // Govt Transfer (3), Govt Lease (4), Forest Diversion (5)
+        const hasPhysicalBoundary =
+          Boolean(record.geofence_valid) &&
+          ((Array.isArray(record.pillars) && record.pillars.length >= 3) ||
+            (Array.isArray(record.gps_trace) && record.gps_trace.length >= 3));
+
+        if (hasPhysicalBoundary) {
+          handoverType = 'PHYSICAL';
+          const formIvRes = await this.resolveFormIvUseCase().execute({
+            possessionId: record.possession_id,
+            actorId,
+            handoverType: 'PHYSICAL',
+            acqModeId,
+            managerSignatureText: input.manager_signature_text,
+            collectorName: collectorSignedName ?? undefined,
+            surveyorName:
+              input.surveyor_name ?? record.surveyor_name ?? record.taken_by,
+          });
+          if (!formIvRes.isSuccess) {
+            const rawErr = formIvRes.error as unknown;
+            const errMsg =
+              typeof rawErr === 'string'
+                ? rawErr
+                : (rawErr as { message?: string } | null)?.message ||
+                  'Form-IV certificate generation failed';
+            return Fail(errMsg);
+          }
+          formIvInstanceId =
+            formIvRes.value.instanceId ?? formIvRes.value.documentInstanceId;
+        } else {
+          handoverType = 'SYMBOLIC';
+          formIvInstanceId = null;
+          const legalRef =
+            deedReference ||
+            record.gazette_ref ||
+            record.notification_ref ||
+            proposal?.gazette_s11_ref ||
+            proposal?.gazette_s9_ref;
+          if (!legalRef) {
+            return Fail(
+              'Conveyance deed or statutory notification reference is mandatory for inter-departmental symbolic possession'
+            );
+          }
+        }
       }
 
       const epochTs = nowEpoch();
 
-      // 5. Update and lock record — database trigger trg_possession_locked updates plot_schedule.poss_status = 'TAKEN'
-      const updated = await this.repo.updateRecord(record.possession_id, {
+      // 5. Seal record to SIGNED_LOCKED — PostgreSQL trigger possession.on_possession_locked()
+      // exclusively updates acquisition.plot_schedule.poss_status = 'TAKEN' (BR-33).
+      const sealPayload: Partial<PossessionRecordEntity> = {
         form_iv_instance_id: formIvInstanceId,
+        handover_type: handoverType,
+        deed_reference: deedReference,
+        collector_memo_no: collectorMemoNo,
         manager_signed: true,
         manager_signed_by: input.manager_signature_text,
         manager_signed_ts: epochTs,
-        collector_signed: Boolean(input.collector_signed),
-        collector_signed_name: input.collector_signed_name,
-        collector_signed_designation: input.collector_signed_designation,
-        collector_signed_date: input.collector_signed_date ? new Date(input.collector_signed_date) : null,
-        collector_proof_file_id: input.collector_proof_file_id,
-        status: 'SIGNED_LOCKED',
+        collector_signed: isDirectPurchase ? false : collectorSigned,
+        collector_signed_name: isDirectPurchase ? null : collectorSignedName,
+        collector_signed_designation: isDirectPurchase
+          ? null
+          : collectorSignedDesignation,
+        collector_signed_date:
+          !isDirectPurchase && collectorSignedDate
+            ? collectorSignedDate instanceof Date
+              ? collectorSignedDate
+              : new Date(collectorSignedDate)
+            : null,
+        collector_proof_file_id: isDirectPurchase ? null : collectorProofFileId,
+        seller_acknowledged: sellerAcknowledged,
+        seller_signed_name: sellerSignedName,
+        seller_signed_date: sellerSignedDate,
+        seller_proof_file_id: sellerProofFileId,
+        status: WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED,
         locked_ts: epochTs,
+        updt_by: actorId,
+      };
+
+      const locked =
+        typeof this.repo.lockRecord === 'function'
+          ? await this.repo.lockRecord(record.possession_id, sealPayload)
+          : await this.repo.updateRecord(record.possession_id, sealPayload);
+
+      const lockedTs = Number(locked.locked_ts ?? epochTs);
+
+      // 6. Publish POSSESSION_VERIFIED domain event to transactional outbox
+      await EventBus.publish({
+        event_name: 'POSSESSION_VERIFIED',
+        module: MODULE_CODES.POSSESSION,
+        entity_id: locked.possession_id,
+        user_id: actorId,
+        data: {
+          proposal_id: locked.proposal_id,
+          possession_id: locked.possession_id,
+          acq_mode_id: acqModeId,
+          schedule_ids: (locked.schedule_ids || []).map((id) => id.toString()),
+          locked_ts: lockedTs,
+          actor: actorId,
+          handover_type: locked.handover_type ?? handoverType,
+          form_iv_instance_id:
+            locked.form_iv_instance_id !== undefined
+              ? locked.form_iv_instance_id
+              : formIvInstanceId,
+          deed_reference: locked.deed_reference ?? deedReference,
+          collector_memo_no: locked.collector_memo_no ?? collectorMemoNo,
+          seller_refusal_documented: isSellerRefusalDocumented,
+        },
       });
 
-      // 6. Audit log the critical possession lock action
+      // 7. Audit log the critical possession lock action
       await Audit.logCustomAction({
-        activity: `POSSESSION_LOCKED: Form-IV executed and possession permanently locked for record ${record.possession_id} (Proposal: ${record.proposal_id}) by ${input.manager_signature_text}`,
-        userId: input.manager_signature_text,
+        activity: `POSSESSION_LOCKED: Possession sealed as SIGNED_LOCKED for record ${locked.possession_id} (Proposal: ${locked.proposal_id}, Mode: ${acqModeId}, Handover: ${locked.handover_type ?? handoverType}, Form-IV: ${formIvInstanceId ?? 'SKIPPED_SYMBOLIC'}, Deed: ${deedReference ?? 'N/A'}, CollectorMemo: ${collectorMemoNo ?? 'N/A'}) by ${actorId}`,
+        userId: actorId,
+        metadata: {
+          proposal_id: locked.proposal_id,
+          possession_id: locked.possession_id,
+          acq_mode_id: acqModeId,
+          handover_type: locked.handover_type ?? handoverType,
+          form_iv_instance_id: formIvInstanceId,
+          deed_reference: deedReference,
+          collector_memo_no: collectorMemoNo,
+          seller_refusal_documented: isSellerRefusalDocumented,
+          refusal_remarks: isSellerRefusalDocumented
+            ? (input.remarks ?? input.justification ?? '').trim()
+            : undefined,
+          witness_note: isSellerRefusalDocumented
+            ? (input.witness_note ?? '').trim()
+            : undefined,
+        },
       }).catch((err) => console.warn('[LockPossessionUseCase] Audit error:', err));
 
-      return Ok(updated);
+      return Ok(locked);
     } catch (e) {
       return Fail(e instanceof Error ? e.message : String(e));
     }

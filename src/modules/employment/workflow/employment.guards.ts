@@ -51,7 +51,7 @@ export const employmentGuards: Record<string, GuardFn> = {
    */
   formAUploaded: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (ctx.meta?.skipFormACheck || ctx.meta?.bypassGuards) {
+      if (ctx.meta?.skipFormACheck) {
         return { passed: true }
       }
       const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
@@ -135,7 +135,6 @@ export const employmentGuards: Record<string, GuardFn> = {
     try {
       if (
         ctx.meta?.skipGatesCheck ||
-        ctx.meta?.bypassGuards ||
         ctx.meta?.eightGatesPass === true
       ) {
         return { passed: true }

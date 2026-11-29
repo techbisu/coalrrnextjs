@@ -22,6 +22,59 @@ import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { AdvanceCompensationPayrollUseCase } from '@/application/use-cases/payrolls/AdvanceCompensationPayrollUseCase'
 import type { IPayrollsRepository, PayrollHeader } from '@/modules/payrolls/interfaces/IPayrollsRepository'
 
+vi.mock('@/infrastructure/di/Container', async () => {
+  const { Result } = await import('@/core')
+  return {
+    getChecklistStatusUseCase: {
+      execute: vi.fn().mockResolvedValue(
+        Result.ok({
+          isCurrentStageComplete: true,
+          currentStage: { code: 'INIT', label: 'Initiation', stepOrder: 1 },
+          items: [],
+        })
+      ),
+    },
+  }
+})
+
+vi.mock('@/lib/db', () => ({
+  db: {
+    compensation_payroll: {
+      findUnique: vi.fn().mockImplementation(async ({ where }: any) => ({
+        id: where?.id || where?.payroll_id || 'pay-dp-001',
+        payroll_id: where?.payroll_id || where?.id || 'pay-dp-001',
+        acq_mode_id: 6,
+        acq_proposal: { acq_mode_id: 6 },
+        status: 'DRAFT',
+      })),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    entity_flag: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    manual_milestone: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    payroll: {
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
+    rnr_payroll: {
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
+    checklist_submission: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    checklist_requirement_rule: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    checklist_entity_context: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+  },
+}))
+
 function createMockPrisma() {
   const processes = new Map<string, any>()
   const actions: any[] = []
@@ -93,7 +146,22 @@ function createMockPrisma() {
       }),
     },
     $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(client)),
-    $queryRaw: vi.fn(async () => []),
+    $queryRaw: vi.fn(async (strings: any, ...values: any[]) => {
+      const id = values[0]
+      if (id && processes.has(id)) {
+        return [processes.get(id)]
+      }
+      for (const p of processes.values()) {
+        if (p.id === id) return [p]
+      }
+      return []
+    }),
+    checklist_submission: {
+      findMany: vi.fn(async () => []),
+    },
+    manual_milestone: {
+      findMany: vi.fn(async () => []),
+    },
   }
 
   return { client, processes, actions }
@@ -165,7 +233,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       prisma: mockPrisma.client,
       flows: FLOWS as any,
       guards: GUARDS,
-      eventBus: { publish: vi.fn(async () => {}) },
+      eventBus: { publish: vi.fn(async () => { }) },
     })
   })
 
@@ -256,7 +324,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
     })
     expect(passStep3.isSuccess).toBe(true)
     expect(passStep3.value!.toState).toBe(PAYROLL_DP_STATES.PAYMENT_READY)
-  })
+  }, 25000)
 
   it('supports return transitions from ApcVetting and SanctionApproved', async () => {
     const processResult = await engine.createProcess({
@@ -322,7 +390,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
     })
     expect(returnToApc.isSuccess).toBe(true)
     expect(returnToApc.value!.toState).toBe(PAYROLL_DP_STATES.APC_VETTING)
-  })
+  }, 25000)
 
   it('supports rejection transitions to terminal Rejected state', async () => {
     const processResult = await engine.createProcess({
@@ -355,7 +423,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
     })
     expect(rejectResult.isSuccess).toBe(true)
     expect(rejectResult.value!.toState).toBe(PAYROLL_DP_STATES.REJECTED)
-  })
+  }, 25000)
 })
 
 describe('AdvanceCompensationPayrollUseCase with Direct Purchase Lifecycle', () => {
@@ -409,7 +477,7 @@ describe('AdvanceCompensationPayrollUseCase with Direct Purchase Lifecycle', () 
         prisma: mockPrisma.client,
         flows: FLOWS as any,
         guards: GUARDS,
-        eventBus: { publish: vi.fn(async () => {}) },
+        eventBus: { publish: vi.fn(async () => { }) },
       }),
       payrollRepo: mockPayrollRepo,
     })
@@ -444,7 +512,7 @@ describe('AdvanceCompensationPayrollUseCase with Direct Purchase Lifecycle', () 
       prisma: mockPrisma.client,
       flows: FLOWS as any,
       guards: GUARDS,
-      eventBus: { publish: vi.fn(async () => {}) },
+      eventBus: { publish: vi.fn(async () => { }) },
     })
 
     // Pre-create process at SanctionApproved

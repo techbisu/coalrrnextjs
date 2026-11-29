@@ -1,5 +1,5 @@
 import { PrismaNomineePoolRepository } from '@/infrastructure/persistence/repositories/PrismaNomineePoolRepository'
-import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { GetNomineePoolsUseCase } from '@/application/use-cases/employment/GetNomineePoolsUseCase'
 import { GetNomineePoolDetailUseCase } from '@/application/use-cases/employment/GetNomineePoolDetailUseCase'
 import { GetPoolDashboardUseCase } from '@/application/use-cases/employment/GetPoolDashboardUseCase'
@@ -45,6 +45,7 @@ import { PossessionFactAdapter } from '@/core/flags/adapters/PossessionFactAdapt
 import { RnrPayrollFactAdapter } from '@/core/flags/adapters/RnrPayrollFactAdapter'
 import { RnrPayrollChecklistResolver } from '@/modules/rnr-payrolls/services/RnrPayrollChecklistResolver'
 import { EmploymentChecklistResolver } from '@/modules/employment/services/EmploymentChecklistResolver'
+import { PossessionChecklistContextResolver } from '@/core/checklist/services/PossessionChecklistContextResolver'
 import { NomineePoolFactAdapter } from '@/core/flags/adapters/NomineePoolFactAdapter'
 import { DisbursementFactAdapter } from '@/core/flags/adapters/DisbursementFactAdapter'
 import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextBuilder'
@@ -110,13 +111,16 @@ factResolver.registerAdapter(new DisbursementFactAdapter())
 
 export const conditionContextBuilder = new ConditionContextBuilder(factResolver)
 
-const checklistRegistry = globalForCoreDI.checklistRegistry ?? new ChecklistContextRegistry()
+const checklistRegistry = globalForCoreDI.checklistRegistry ?? new ChecklistContextRegistry(conditionContextBuilder)
+checklistRegistry.setConditionContextBuilder(conditionContextBuilder)
 
 checklistRegistry.register('PROJECT', new ProjectChecklistResolver(new PrismaProjectRepository()))
 checklistRegistry.register(MODULE_CODES.LAND_SCHEDULE, new ProposalChecklistResolver(new PrismaAcqProposalRepository(), conditionContextBuilder))
 checklistRegistry.register(MODULE_CODES.COMPENSATION_PAYROLL, new PayrollChecklistResolver(conditionContextBuilder))
 checklistRegistry.register(MODULE_CODES.EMPLOYMENT_APP, new EmploymentChecklistResolver(conditionContextBuilder))
 checklistRegistry.register(MODULE_CODES.RNR_PAYROLL, new RnrPayrollChecklistResolver(conditionContextBuilder))
+checklistRegistry.register(MODULE_CODES.POSSESSION, new PossessionChecklistContextResolver(conditionContextBuilder))
+checklistRegistry.register(CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD, new PossessionChecklistContextResolver(conditionContextBuilder))
 
 export const checklistRepository = new PrismaChecklistRepository()
 const documentAdapter = new GeneratedDocumentChecklistAdapter(documentInstanceRepository, checklistRepository)

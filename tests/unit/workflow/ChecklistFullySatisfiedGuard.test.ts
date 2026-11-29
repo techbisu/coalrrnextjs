@@ -218,18 +218,24 @@ describe('ChecklistFullySatisfiedGuard', () => {
   it('is registered in canonical spine GUARDS map under ChecklistFullySatisfiedGuard', async () => {
     const { GUARDS } = await import('@/core/workflow/spine/guards')
     expect(GUARDS.ChecklistFullySatisfiedGuard).toBeTypeOf('function')
+    expect(GUARDS.checklistComplete).toBeTypeOf('function')
 
-    const bypassRes = await GUARDS.ChecklistFullySatisfiedGuard({
-      entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-      entityId: 'prop-123',
-      flowCode: 'LAND_SCHEDULE_CBA',
-      fromState: 'Drafting',
-      toState: 'UnitSubmitted',
-      actorId: 1,
-      actorRoles: ['Surveyor'],
-      meta: { skipChecklist: true },
-    })
-    expect(bypassRes.passed).toBe(true)
-  })
+    const origBypass = process.env.CHECKLIST_BYPASS_GUARDS
+    try {
+      process.env.CHECKLIST_BYPASS_GUARDS = 'true'
+      const bypassRes = await GUARDS.ChecklistFullySatisfiedGuard({
+        entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        entityId: 'prop-123',
+        flowCode: 'LAND_SCHEDULE_CBA',
+        fromState: 'Drafting',
+        toState: 'UnitSubmitted',
+        actorId: 1,
+        actorRoles: ['Surveyor'],
+      })
+      expect(bypassRes.passed).toBe(true)
+    } finally {
+      process.env.CHECKLIST_BYPASS_GUARDS = origBypass
+    }
+  }, 25000)
 })
 

@@ -482,20 +482,94 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   },
 
   POSSESSION_VERIFIED: async (payload: any) => {
-    const proposalId = String(payload.data?.proposal_id || payload.entity_id || '')
-    const actor = String(payload.user_id || 'system')
+    const data = payload?.data || payload?.payload || {}
+    const proposalId = String(
+      data?.proposal_id ||
+        payload?.proposal_id ||
+        data?.proposalId ||
+        payload?.proposalId ||
+        payload?.entity_id ||
+        ''
+    ).trim()
+    const actor = String(data?.actor || payload?.actor || payload?.user_id || 'system')
+
+    if (!proposalId) {
+      console.warn('[processDomainEvent.job] POSSESSION_VERIFIED missing proposal_id/entity_id:', payload)
+      await Audit.logCustomAction({
+        activity: 'POSSESSION_MILESTONE_SYNC_SKIPPED: Missing proposal_id in POSSESSION_VERIFIED payload',
+        userId: actor,
+      }).catch(() => {})
+      return {
+        handled: false,
+        action: 'POSSESSION_MILESTONE_MISSING_PROPOSAL_ID',
+      }
+    }
+
+    const deedRef = data?.deed_reference ?? payload?.deed_reference
+    const collectorMemoNo = data?.collector_memo_no ?? payload?.collector_memo_no
+    const formIvInstanceId = data?.form_iv_instance_id ?? payload?.form_iv_instance_id
+    const handoverType = data?.handover_type ?? payload?.handover_type ?? 'PHYSICAL'
+    const possessionId = data?.possession_id ?? payload?.possession_id ?? payload?.entity_id ?? ''
+    const referenceNo =
+      (deedRef ? String(deedRef) : undefined) ||
+      (collectorMemoNo ? String(collectorMemoNo) : undefined) ||
+      (formIvInstanceId ? String(formIvInstanceId) : undefined)
+    const remarks = `Possession locked (${handoverType}) by ${actor}${
+      possessionId ? ` [Record: ${possessionId}]` : ''
+    }${referenceNo ? ` [Ref: ${referenceNo}]` : ''}`
+
     try {
       const { manualMilestoneService } = await import('@/core/workflow/services/ManualMilestoneService')
-      await manualMilestoneService.recordMilestone({
+      const res = await manualMilestoneService.recordMilestone({
         entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entity_id: proposalId,
         milestone_type: 'POSSESSION_TAKEN',
+        reference_no: referenceNo,
         milestone_date: new Date(),
         outcome: 'COMPLETED',
-        user_id: actor,
+        remarks,
+        user_id: 'system',
       })
-    } catch {}
-    return { handled: true, action: 'POSSESSION_MILESTONE_SYNCED' }
+
+      if (!res.isSuccess) {
+        console.warn(
+          `[processDomainEvent.job] POSSESSION_VERIFIED milestone sync failed for proposal ${proposalId}: ${res.error}`
+        )
+        await Audit.logCustomAction({
+          activity: `POSSESSION_MILESTONE_SYNC_FAILED: Proposal ${proposalId} (${res.error})`,
+          userId: actor,
+        }).catch(() => {})
+        return {
+          handled: false,
+          action: 'POSSESSION_MILESTONE_SYNC_FAILED',
+          details: { proposal_id: proposalId, error: res.error },
+        }
+      }
+
+      return {
+        handled: true,
+        action: 'POSSESSION_MILESTONE_SYNCED',
+        details: {
+          proposal_id: proposalId,
+          milestone_type: 'POSSESSION_TAKEN',
+          reference_no: referenceNo ?? null,
+        },
+      }
+    } catch (err: any) {
+      console.error(
+        `[processDomainEvent.job] POSSESSION_VERIFIED milestone sync threw for proposal ${proposalId}:`,
+        err
+      )
+      await Audit.logCustomAction({
+        activity: `POSSESSION_MILESTONE_SYNC_ERROR: Proposal ${proposalId} (${err?.message || String(err)})`,
+        userId: actor,
+      }).catch(() => {})
+      return {
+        handled: false,
+        action: 'POSSESSION_MILESTONE_SYNC_FAILED',
+        details: { proposal_id: proposalId, error: err?.message || String(err) },
+      }
+    }
   },
 
   MOUZA_ADDED_TO_PROJECT: createAuditHandler('MOUZA_ATTACHED'),

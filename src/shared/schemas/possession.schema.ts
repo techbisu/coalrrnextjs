@@ -56,6 +56,8 @@ export type CheckUnlockGateInput = z.infer<typeof CheckUnlockGateSchema>;
 
 export const DispatchPossessionSchema = z.object({
   proposal_id: z.string().uuid('validation.invalid_uuid'),
+  possession_id: z.string().min(1).optional().nullable(),
+  poss_proposal_id: z.string().uuid('validation.invalid_uuid').optional().nullable(),
   schedule_ids: z.array(z.coerce.bigint().or(z.number())).min(1, 'validation.at_least_one_plot_required'),
   dispatched_to: z.string().min(1, 'validation.required'),
   target_date: z.string().optional(),
@@ -95,10 +97,17 @@ export const LockPossessionSchema = z.object({
   collector_signed_designation: z.string().optional().nullable(),
   collector_signed_date: z.string().optional().nullable(),
   collector_proof_file_id: z.string().optional().nullable(),
+  collector_memo_no: z.string().optional().nullable(),
   seller_acknowledged: z.boolean().optional().default(false),
   seller_signed_name: z.string().optional().nullable(),
   seller_signed_date: z.string().optional().nullable(),
   seller_proof_file_id: z.string().optional().nullable(),
+  deed_reference: z.string().optional().nullable(),
+  remarks: z.string().optional().nullable(),
+  justification: z.string().optional().nullable(),
+  witness_note: z.string().optional().nullable(),
+  surveyor_name: z.string().optional().nullable(),
+  actor_id: z.string().optional().nullable(),
 }).strict();
 
 export type LockPossessionInput = z.input<typeof LockPossessionSchema>;
@@ -299,7 +308,7 @@ export type DirectPossessionInput = z.input<typeof DirectPossessionInputSchema>;
 
 export const CreateCbaPossessionProposalSchema = z.object({
   parent_proposal_id: z.string().uuid('validation.invalid_uuid'),
-  proposal_no: z.string().min(3, 'validation.required').max(50),
+  proposal_no: z.string().min(3, 'validation.required').max(50).optional().nullable(),
   purpose_justification: z.string().min(5, 'validation.required'),
   schedule_ids: z.array(z.coerce.bigint().or(z.number())).min(1, 'validation.at_least_one_plot_required'),
   target_possession_date: z.string().optional().nullable(),

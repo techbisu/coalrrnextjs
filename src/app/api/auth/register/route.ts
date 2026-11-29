@@ -1,6 +1,6 @@
 // POST /api/auth/register — Public citizen registration (Mobile + OTP -> PAN + DOB)
 import { db } from '@/lib/db'
-import { bindCitizenAccount, createCitizenSession } from '@/lib/citizen-auth'
+import { bindCitizenAccount, createCitizenSessionToken } from '@/lib/citizen-auth'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { verifyOTP } from '@/lib/otp'
 import { ok, badRequest, serverError } from '../../_lib'
@@ -68,9 +68,9 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Open dedicated citizen realm session (stored in citizen.session + coalrr_citizen_session cookie)
-    await createCitizenSession(binding.account.id)
+    const sess = await createCitizenSessionToken(binding.account.id)
 
-    return ok(
+    const response = ok(
       {
         user: {
           id: binding.account.id,
@@ -82,6 +82,9 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     )
+    response.cookies.set(sess.cookieName, sess.token, sess.cookieOpts)
+    response.cookies.set(sess.timestampCookieName, Date.now().toString(), sess.cookieOpts)
+    return response
   } catch (e) {
     return serverError('Registration failed', e instanceof Error ? e.message : String(e))
   }

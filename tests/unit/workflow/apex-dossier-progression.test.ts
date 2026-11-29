@@ -40,6 +40,7 @@ describe('Apex Approval, Dossier ZIP Guarantee, and Milestone Progression Suite'
         entityId: 'pay-123',
         milestoneType: 'CMD_SANCTION',
         referenceNo: 'CMD/SANCTION/2026/001',
+        userId: 101,
       })
 
       expect(res.isSuccess).toBe(true)
@@ -86,6 +87,7 @@ describe('Apex Approval, Dossier ZIP Guarantee, and Milestone Progression Suite'
         entityId: 'rnr-456',
         milestoneType: 'CMD_SANCTION',
         referenceNo: 'CMD/RNR/SANCTION/2026/002',
+        userId: 101,
       })
 
       expect(res.isSuccess).toBe(true)

@@ -5,7 +5,7 @@
  * Module: POSSESSION (Module 5)
  *
  * States match WORKFLOW_STATES.POSSESSION and public.workflow_states verbatim.
- * Dead 9-state PascalCase machine (PendingSurvey..Superseded) is retired per DEC-35/Plan-14.03.
+ * Dead 9-state PascalCase machine is retired per DEC-35/Plan-14.03.
  */
 
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'

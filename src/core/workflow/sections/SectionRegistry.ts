@@ -329,10 +329,14 @@ export class SectionRegistry {
     // Dynamic checklist resolver: CL_CHECKLIST:<code>
     if (key.startsWith('CL_CHECKLIST:')) {
       const code = key.replace('CL_CHECKLIST:', '').trim()
+      // Canonical chk_code mappings from checklist_item_master (B10)
+      // Supports both canonical statutory chk_code and legacy aliases
       const MANDATORY_GATE_RULES: Record<string, string[]> = {
         'CL-1': ['REVENUE_PLAN', 'APPROVED_PR_SCHEME'],
         'CL-2': ['REVENUE_PLAN', 'APPROVED_PR_SCHEME'],
         'CL-4': ['REVENUE_PLAN', 'APPROVED_PR_SCHEME'],
+        'REVENUE_PLAN': ['REVENUE_PLAN'],
+        'APPROVED_PR_SCHEME': ['APPROVED_PR_SCHEME'],
       }
 
       return {
@@ -343,31 +347,36 @@ export class SectionRegistry {
           if (entity.checklists && typeof entity.checklists[code] === 'boolean') {
             return entity.checklists[code]
           }
-          if (Array.isArray(entity.checklistsSatisfied) && entity.checklistsSatisfied.includes(code)) {
+          if (Array.isArray(entity.checklistsSatisfied) && (entity.checklistsSatisfied.includes(code) || entity.checklistsSatisfied.includes(code.replace('-', '_')))) {
             return true
           }
           if (Array.isArray(entity.checklist_submissions)) {
-            // 1. Direct code match (e.g. checklist_code === 'CL-1' or 'CL-4')
-            const direct = entity.checklist_submissions.find((s: any) => s.checklist_code === code)
-            if (direct?.status === 'SUBMITTED' || direct?.status === 'VERIFIED') return true
+            // 1. Direct code match (e.g. checklist_code === 'CL-1' or canonical chk_code from checklist_item_master)
+            const direct = entity.checklist_submissions.find(
+              (s: any) => s.checklist_code === code || s.chk_code === code || s.checklist_requirement_rule?.chk_code === code
+            )
+            if (direct?.status === 'SUBMITTED' || direct?.status === 'VERIFIED' || direct?.status === 'APPROVED' || direct?.status === 'SATISFIED') return true
 
             // 2. Harmonized rule-based match for database submissions
             const submittedCodes = new Set(
               entity.checklist_submissions
-                .filter((s: any) => s.status === 'SUBMITTED' || s.status === 'VERIFIED')
-                .map((s: any) => s.checklist_code || s.chk_code || s.chk_id)
+                .filter((s: any) => {
+                  const st = String(s.status || '').toUpperCase()
+                  return st === 'SUBMITTED' || st === 'VERIFIED' || st === 'APPROVED' || st === 'SATISFIED'
+                })
+                .map((s: any) => s.checklist_code || s.chk_code || s.checklist_requirement_rule?.chk_code || s.chk_id)
             )
 
             const requiredRules = Array.isArray(entity.mandatory_checklist_rules)
               ? entity.mandatory_checklist_rules
-              : (MANDATORY_GATE_RULES[code] ?? ['REVENUE_PLAN'])
+              : (MANDATORY_GATE_RULES[code] ?? [code])
 
             if (requiredRules.length > 0 && requiredRules.every((r: string) => submittedCodes.has(r))) {
               return true
             }
 
             // Fallback: If REVENUE_PLAN is submitted
-            if (submittedCodes.has('REVENUE_PLAN')) {
+            if (submittedCodes.has('REVENUE_PLAN') || submittedCodes.has('APPROVED_PR_SCHEME')) {
               return true
             }
           }

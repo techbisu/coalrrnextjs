@@ -35,13 +35,17 @@ export class WorkflowActionHistoryService {
     const trimmed = (input.comments || '').trim()
     const justification = trimmed.length >= 20 ? trimmed : `Recorded action ${input.action}`
 
+    if (!input.userId || isNaN(Number(input.userId))) {
+      throw new Error('ACTOR_REQUIRED: Valid numeric userId is mandatory to record workflow action')
+    }
+
     const action = await client.workflow_action.create({
       data: {
         process_id: processId,
         action: input.action,
         from_state: input.fromState,
         to_state: input.toState,
-        actor_id: input.userId || 1,
+        actor_id: Number(input.userId),
         justification,
         recommendation: input.recommendations ? JSON.stringify(input.recommendations) : null,
       },

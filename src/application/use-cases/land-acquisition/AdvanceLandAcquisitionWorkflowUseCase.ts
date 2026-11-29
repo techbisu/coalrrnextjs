@@ -285,53 +285,41 @@ export class AdvanceLandAcquisitionWorkflowUseCase
         }
       }
 
-      // 8. Apex Sanction Dossier Sealing Gate Hook (DEC-9/BR-21)
-      const apexStates = [
-        LA_CBA_STATES.CMD_SANCTION_PENDING,
-        LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
-        LA_DP_STATES.CMD_SANCTION_PENDING,
-        LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
-        LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
-        LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL,
-      ]
+      // 8. Apex Sanction Dossier Sealing Gate Hook (DEC-9/BR-21, C7)
+      if (flow.states[toState]?.sealRequired === true && !meta?.skipDossierSeal) {
+        const sealRes = await sealDossierUseCase.seal({
+          entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entityId: proposalId,
+          triggerState: toState,
+          actorUserId: user.id ?? 1,
+          actorRole: user.roles?.[0] ?? 'CMD',
+          processInstanceId: processId,
+          allowEmpty: meta?.allowEmptyDossier ?? false,
+        })
 
-      if (apexStates.includes(toState as any) && !meta?.skipDossierSeal) {
-        try {
-          const sealRes = await sealDossierUseCase.seal({
-            entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-            entityId: proposalId,
-            triggerState: toState,
-            actorUserId: user.id ?? 1,
-            actorRole: user.roles?.[0] ?? 'CMD',
-            processInstanceId: processId,
-            allowEmpty: meta?.allowEmptyDossier ?? false,
-          })
-
-          if (sealRes.isFailure && !meta?.ignoreSealFailure) {
-            return Fail(`APEX_DOSSIER_SEAL_FAILED: ${sealRes.error}`)
-          }
-        } catch {
-          // If in mock test environment without DB, proceed unless strict
+        if (sealRes.isFailure && !meta?.ignoreSealFailure) {
+          return Fail(`APEX_DOSSIER_SEAL_FAILED: ${sealRes.error}`)
         }
       }
 
       // 9. Execute transition route via single-writer spine
-      const actorId =
-        user.id !== null && user.id !== undefined ? Number(user.id) : 1
+      if (!user || user.id === null || user.id === undefined || isNaN(Number(user.id))) {
+        return Fail('ACTOR_REQUIRED: Valid numeric user ID is mandatory to advance workflow')
+      }
+      const actorId = Number(user.id)
 
       const enrichedMeta = {
         ...meta,
         acqModeId,
         boardEscalated: toState === LA_CBA_STATES.BOARD_ESCALATION,
         boardApproved: action === 'RESOLVE' || meta?.boardApproved === true,
-        dossierSealed: true, // For transition guard satisfaction on AdministrativeApproval
       }
 
       const routeResult = await this.engine.route({
         processId,
         action,
         toState,
-        actorId: isNaN(actorId) ? 1 : actorId,
+        actorId,
         actorRoles: user.roles ?? [],
         actorPermissions: user.permissions ?? [],
         justification: trimmedJustification,
@@ -343,20 +331,15 @@ export class AdvanceLandAcquisitionWorkflowUseCase
         return routeResult
       }
 
-      // 10. Statutory Plot Release to Module 3 (Claims) & Proposal overall_status Synchronization
-      // - CBA Mode: Section 9 Gazette Publication (GazetteS9Published) vests land in Govt; unlocks citizen claims.
-      // - RFCTLARR Mode: Section 19 Publication (Sec19Published) publishes declaration; unlocks citizen claims.
-      // - Direct Purchase Mode: Deed Execution (DeedExecuted) registers sale deed; unlocks citizen claims/consideration.
-      const statutoryClaimTriggerStates = [
-        LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
-        LA_RFCTLARR_STATES.SEC19_PUBLISHED,
-        LA_DP_STATES.DEED_EXECUTED,
-        LA_CBA_STATES.PUBLISHED,
-        LA_DP_STATES.PUBLISHED,
-        LA_RFCTLARR_STATES.PUBLISHED,
-      ]
+      // 10. Statutory Plot Release to Module 3 (Claims)
+      // Driven by Flow StateDefinition (isAcquisitionNotified / terminal Published state).
+      // Note: Proposal overall_status is synchronized in-transaction via the module plugin's onTransition hook (A1).
+      const targetStateDef = flow.states[toState]
+      const shouldReleasePlotsToM3 =
+        targetStateDef?.isAcquisitionNotified === true ||
+        (targetStateDef?.isTerminal === true && toState !== LA_CBA_STATES.REJECTED)
 
-      if (statutoryClaimTriggerStates.includes(toState as any)) {
+      if (shouldReleasePlotsToM3) {
         try {
           const { ReleasePlotsToM3UseCase } = await import(
             '@/application/use-cases/land-acquisition/ReleasePlotsToM3UseCase'
@@ -367,28 +350,12 @@ export class AdvanceLandAcquisitionWorkflowUseCase
           })
           await releasePlotsUseCase.execute({
             proposalId,
-            actorUserId: user.id ?? 1,
+            actorUserId: actorId,
             targetStatus: toState,
             skipTransaction: true,
           })
         } catch (err: any) {
           console.warn('[AdvanceLandAcquisitionWorkflowUseCase] Plot release hook warning:', err?.message)
-        }
-      } else {
-        try {
-          const client = await (this.engine as any).getPrisma()
-          if (client?.acq_proposal?.update) {
-            await client.acq_proposal.update({
-              where: { proposal_id: proposalId },
-              data: {
-                overall_status: toState,
-                updt_by: String(user.id ?? 'system'),
-                updt_ts: new Date(),
-              },
-            })
-          }
-        } catch {
-          // Non-blocking in mock/isolated unit tests without DB
         }
       }
 

@@ -55,7 +55,7 @@ export interface WorkflowHeaderSummary {
 
 export class WorkflowHeaderService {
   async getHeaderSummary(entityType: string, entityId: string): Promise<WorkflowHeaderSummary> {
-    const { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType, normalizeModuleCode } = await import(
+    const { CHECKABLE_ENTITY_TYPES, MODULE_CODES, WORKFLOW_STATES, normalizeCheckableEntityType, normalizeModuleCode } = await import(
       '@/core/config/module-codes.config'
     )
     const canonicalEntityType = normalizeCheckableEntityType(entityType)
@@ -107,6 +107,22 @@ export class WorkflowHeaderService {
       }
     }
 
+    if (!proc && canonicalEntityType === CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD) {
+      flowCode = MODULE_CODES.POSSESSION
+      try {
+        const possRec = await (db as any).record?.findFirst?.({
+          where: {
+            OR: [{ possession_id: entityId }, { proposal_id: entityId }],
+          },
+          orderBy: { entry_ts: 'desc' },
+          select: { status: true },
+        })
+        stateCode = possRec?.status || WORKFLOW_STATES.POSSESSION.AWAITING_DISPATCH
+      } catch {
+        stateCode = WORKFLOW_STATES.POSSESSION.AWAITING_DISPATCH
+      }
+    }
+
     if (!stateCode) {
       try {
         stateCode = await resolveCurrentState(entityId, entityType)
@@ -120,6 +136,8 @@ export class WorkflowHeaderService {
 
     if (!flowCode && canonicalEntityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
       flowCode = 'EMPLOYMENT_APP'
+    } else if (!flowCode && canonicalEntityType === CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD) {
+      flowCode = MODULE_CODES.POSSESSION
     } else if (!flowCode && entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
       try {
         const cp = await db.compensation_payroll.findUnique({

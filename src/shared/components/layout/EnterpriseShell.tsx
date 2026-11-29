@@ -382,7 +382,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
         <Button
           variant="ghost"
           size="icon"
-          className="h-9 w-9 shrink-0"
+          className="h-11 w-11 shrink-0 sm:h-9 sm:w-9"
           onClick={toggleSidebar}
           aria-label={t('shell.toggle_sidebar', 'Toggle sidebar')}
           title={t('shell.toggle_sidebar', 'Toggle sidebar')}
@@ -419,7 +419,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9"
+            className="h-11 w-11 sm:h-9 sm:w-9"
             onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
             aria-label={t('theme.toggle', 'Toggle dark mode')}
             title={t('theme.toggle', 'Toggle dark mode')}
@@ -432,7 +432,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="flex items-center gap-1.5 rounded-md border border-border/60 bg-card py-1 pl-1 pr-1.5 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+                className="flex items-center gap-1.5 rounded-md border border-border/60 bg-card py-1 pl-1 pr-1.5 min-h-11 sm:min-h-9 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                 aria-label={t('shell.account_menu', 'Account menu')}
                 title={t('shell.profile', 'Profile')}
               >
@@ -693,7 +693,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
             onClick={() => setSidebarOpen(false)}
           />
         )}
-        <main id="main-content" tabIndex={-1} className="flex-1 overflow-x-hidden p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:p-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:p-8">
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-x-clip p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:p-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:p-8">
           <div className={cn('mx-auto', sidebarHidden ? 'max-w-none' : 'max-w-7xl')}>
             {children}
           </div>

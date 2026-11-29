@@ -579,9 +579,14 @@ model document_instance {
   pdf_status               String?           @default("NONE") @db.VarChar(20)
   pdf_generated_ts         BigInt?
   pdf_error_details        String?
+  state                    String?           @db.VarChar(60)
+  flow_code                String?           @db.VarChar(60)
+  generated_by             Int?
   file_record              file_record?      @relation(fields: [pdf_file_id], references: [file_id], onUpdate: NoAction)
   document_template        document_template @relation(fields: [template_code], references: [template_code], map: "document_instance_template_code_fkey")
 
+  @@index([state], map: "idx_document_instance_state")
+  @@index([flow_code], map: "idx_document_instance_flow_code")
   @@index([application_id, context_id], map: "idx_doc_instance_context")
   @@index([document_instance_id, pdf_fingerprint], map: "idx_document_instance_pdf_lookup")
   @@index([pdf_status], map: "idx_document_instance_pdf_status", where: raw("((pdf_status)::text = ANY (ARRAY[('STALE'::character varying)::text, ('GENERATING'::character varying)::text]))"))
@@ -1149,6 +1154,7 @@ model checklist_requirement_rule {
   sync_to_parent         Json?
   min_responses_required Int                    @default(1)
   is_mandatory           Boolean                @default(true)
+  stage_code             String?                @db.VarChar(40)
   display_order          Int                    @default(0)
   local_vernacular       String?
   is_active              Boolean                @default(true)
@@ -1171,6 +1177,7 @@ model checklist_submission {
   checkable_type             String                     @db.VarChar(50)
   checkable_id               String                     @db.VarChar(50)
   status                     String                     @db.VarChar(20)
+  state                      String?                    @db.VarChar(60)
   document_id                String?                    @db.VarChar(50)
   user_input                 Json?
   respondent_context         Json?

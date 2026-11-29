@@ -1,6 +1,6 @@
 import 'server-only';
 import { db } from '@/lib/db';
-import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, normalizeModuleCode, normalizeCheckableEntityType, WORKFLOW_STATES } from '@/core/config/module-codes.config';
 import { resolveFlow } from '../spine/registry';
 import type {
   WorkflowSnapshot,
@@ -140,7 +140,7 @@ export class WorkflowFallbackSnapshotService {
         if (proc?.state) {
           stateCode = proc.state;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.POSSESSION);
-          isTerminal = stateCode === 'SIGNED_LOCKED' || stateCode === 'SignedLocked';
+          isTerminal = stateCode === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED;
         } else {
           const record = await (db as any).record.findFirst({
             where: {
@@ -155,9 +155,9 @@ export class WorkflowFallbackSnapshotService {
           if (record?.status) {
             stateCode = record.status;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.POSSESSION);
-            isTerminal = stateCode === 'SIGNED_LOCKED' || stateCode === 'SignedLocked';
+            isTerminal = stateCode === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED;
           } else {
-            stateCode = 'AWAITING_DISPATCH';
+            stateCode = WORKFLOW_STATES.POSSESSION.AWAITING_DISPATCH;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.POSSESSION);
           }
         }

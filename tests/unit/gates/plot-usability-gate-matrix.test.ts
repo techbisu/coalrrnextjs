@@ -4,6 +4,8 @@ import { DispatchPossessionUseCase } from '@/application/use-cases/possession/Di
 import { AddPayrollLineUseCase } from '@/application/use-cases/payrolls/AddPayrollLineUseCase';
 import { CheckNominationEligibilityUseCase } from '@/application/use-cases/employment/CheckNominationEligibilityUseCase';
 import { IPossessionRepository } from '@/modules/possession/interfaces/IPossessionRepository';
+import { IEncroachmentRepository } from '@/modules/possession/interfaces/IEncroachmentRepository';
+import { ChecklistVerificationService } from '@/core/checklist/services/ChecklistVerificationService';
 import { IPayrollsRepository } from '@/modules/payrolls/interfaces/IPayrollsRepository';
 import { INomineePoolRepository } from '@/modules/employment/interfaces/INomineePoolRepository';
 import { db } from '@/lib/db';
@@ -130,7 +132,19 @@ describe('Plot-Usability Gate Matrix Verification Suite', () => {
           status: 'DISPATCHED',
         })),
       };
-      useCase = new DispatchPossessionUseCase(mockRepo as IPossessionRepository);
+      useCase = new DispatchPossessionUseCase(
+        mockRepo as IPossessionRepository,
+        {
+          verifyMandatoryItems: vi.fn().mockResolvedValue({
+            isSatisfied: true,
+            unsatisfiedCount: 0,
+            missingItems: [],
+          }),
+        } as unknown as ChecklistVerificationService,
+        {
+          findActiveByPlotIds: vi.fn().mockResolvedValue([]),
+        } as unknown as IEncroachmentRepository
+      );
     });
 
     it('blocks dispatch when a plot has possession status other than PENDING', async () => {

@@ -118,7 +118,7 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
       }
 
       // 4. Sequence policy check: Upper-Level Signature Supremacy vs Strict Sequential
-      const allowSuperiorBypass = SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY' || SIGNATURE_SEQUENCE_POLICY.allowSuperiorBypassByDefault
+      const allowSuperiorBypass = SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY'
 
       if (!allowSuperiorBypass) {
         // Enforce STRICT_SEQUENTIAL within the current stage's required rules

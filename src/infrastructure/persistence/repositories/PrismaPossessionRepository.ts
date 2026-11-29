@@ -9,6 +9,7 @@ import {
   PossessionRecordEntity,
   RegisteredMobileDevice,
   CbaPossessionProposalResult,
+  ProposalSummaryForPossession,
 } from '@/modules/possession/interfaces/IPossessionRepository';
 import {
   GpsPoint,
@@ -674,6 +675,22 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     return runUpdate(this.getDb(tx));
   }
 
+  async lockRecord(
+    possessionId: string,
+    data: Partial<PossessionRecordEntity>,
+    tx?: TxClient
+  ): Promise<PossessionRecordEntity> {
+    return this.updateRecord(
+      possessionId,
+      {
+        ...data,
+        status: WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED,
+        locked_ts: data.locked_ts ?? nowEpoch(),
+      },
+      tx
+    );
+  }
+
   async findPlotSchedulesByIds(scheduleIds: bigint[]): Promise<any[]> {
     return db.plot_schedule.findMany({
       where: {
@@ -868,6 +885,37 @@ export class PrismaPossessionRepository implements IPossessionRepository {
       select: { acq_mode_id: true },
     });
     return proposal?.acq_mode_id != null ? Number(proposal.acq_mode_id) : null;
+  }
+
+  async findProposalById(proposalId: string): Promise<ProposalSummaryForPossession | null> {
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
+      select: {
+        proposal_id: true,
+        proposal_no: true,
+        proj_cd: true,
+        mine_cd: true,
+        area_cd: true,
+        acq_mode_id: true,
+        deed_reg_no: true,
+        deed_reg_dt: true,
+        gazette_s9_ref: true,
+        gazette_s11_ref: true,
+      },
+    });
+    if (!proposal) return null;
+    return {
+      proposal_id: proposal.proposal_id,
+      proposal_no: proposal.proposal_no,
+      proj_cd: proposal.proj_cd,
+      mine_cd: proposal.mine_cd,
+      area_cd: proposal.area_cd,
+      acq_mode_id: proposal.acq_mode_id != null ? Number(proposal.acq_mode_id) : null,
+      deed_reg_no: proposal.deed_reg_no ?? null,
+      deed_reg_dt: proposal.deed_reg_dt ?? null,
+      gazette_s9_ref: proposal.gazette_s9_ref ?? null,
+      gazette_s11_ref: proposal.gazette_s11_ref ?? null,
+    };
   }
 
   async hasPattaClaims(proposalId: string): Promise<boolean> {

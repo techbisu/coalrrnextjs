@@ -42,7 +42,7 @@ export function NotificationBell({ notifications, onMarkAllRead, className }: No
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className={cn('relative h-9 w-9', className)} aria-label="Notifications">
+        <Button variant="ghost" size="icon" className={cn('relative h-11 w-11 sm:h-9 sm:w-9', className)} aria-label="Notifications">
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
             <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground">

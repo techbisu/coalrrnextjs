@@ -121,14 +121,16 @@ export class AdvanceClaimWorkflowUseCase
       }
 
       // 5. Execute transition route via single-writer spine
-      const actorId =
-        user.id !== null && user.id !== undefined ? Number(user.id) : 1
+      if (!user || user.id === null || user.id === undefined || isNaN(Number(user.id))) {
+        return Fail('ACTOR_REQUIRED: Valid numeric user ID is mandatory to advance claim workflow')
+      }
+      const actorId = Number(user.id)
 
       const routeResult = await this.engine.route({
         processId,
         action,
         toState,
-        actorId: isNaN(actorId) ? 1 : actorId,
+        actorId,
         actorRoles: user.roles ?? [],
         actorPermissions: user.permissions ?? [],
         justification: trimmedJustification,

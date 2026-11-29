@@ -1,10 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import PizZip from 'pizzip';
 import { GenerateFormIvCertificateUseCase } from '@/application/use-cases/possession/GenerateFormIvCertificateUseCase';
 import { FormIVPossessionResolver } from '@/modules/document-engine/application/resolvers/FormIVPossessionResolver';
 import { IPossessionRepository, PossessionRecordEntity } from '@/modules/possession/interfaces/IPossessionRepository';
+import { IDocumentTemplateRepository } from '@/modules/document-engine/domain/IDocumentTemplateRepository';
+import { IDocumentInstanceRepository } from '@/modules/document-engine/domain/IDocumentInstanceRepository';
+import { UploadFileUseCase } from '@/modules/file-management/application/use-cases/UploadFileUseCase';
+import { ACQ_MODE_ID, CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config';
+import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config';
 
 describe('GenerateFormIvCertificateUseCase & FormIVPossessionResolver', () => {
   let mockRepo: Partial<IPossessionRepository>;
+  let mockTemplateRepo: IDocumentTemplateRepository;
+  let mockInstanceRepo: IDocumentInstanceRepository;
+  let mockUploadFileUseCase: Pick<UploadFileUseCase, 'execute'>;
+  let uploadedBuffers: Buffer[];
   let resolver: FormIVPossessionResolver;
   let useCase: GenerateFormIvCertificateUseCase;
 
@@ -74,6 +84,7 @@ describe('GenerateFormIvCertificateUseCase & FormIVPossessionResolver', () => {
     manager_signed_by: 'Er. R. K. Singh, Colliery Agent',
     collector_signed: true,
     collector_signed_name: 'Shri A. K. Sharma, IAS, District Collector',
+    collector_memo_no: 'DM/LA/2026/402',
     status: 'GEOTAG_VERIFIED',
     taken_by: 'surveyor-ops',
     taken_ts: BigInt(1700000000),
@@ -83,24 +94,118 @@ describe('GenerateFormIvCertificateUseCase & FormIVPossessionResolver', () => {
   };
 
   beforeEach(() => {
+    uploadedBuffers = [];
     resolver = new FormIVPossessionResolver();
+
     mockRepo = {
       findById: vi.fn().mockResolvedValue({ ...validRecord }),
+      findProposalById: vi.fn().mockResolvedValue({
+        proposal_id: validRecord.proposal_id,
+        proposal_no: 'PROP-RAJMAHAL-01',
+        proj_cd: 'RAJMAHAL',
+        mine_cd: 'Rajmahal OCP',
+        area_cd: 'Eastern Coalfields Area',
+        acq_mode_id: ACQ_MODE_ID.CBA,
+        deed_reg_no: null,
+        gazette_s11_ref: 'SO-1123(E)/CBA/2026',
+      }),
+      findProposalAcqMode: vi.fn().mockResolvedValue(ACQ_MODE_ID.CBA),
+      findPlotSchedulesByIds: vi.fn().mockResolvedValue([
+        {
+          schedule_id: BigInt(201),
+          plot_no: '101/A',
+          total_ror_area: 1.45,
+          to_be_acquired_area: 1.45,
+          mouza_lgd: BigInt(190201),
+          annexure_state: 'A',
+        },
+        {
+          schedule_id: BigInt(202),
+          plot_no: '102/B',
+          total_ror_area: 2.1,
+          to_be_acquired_area: 2.1,
+          mouza_lgd: BigInt(190201),
+          annexure_state: 'C',
+        },
+      ]),
       updateRecord: vi.fn().mockImplementation(async (id, data) => ({
         ...validRecord,
         ...data,
       })),
-      createFormIvDocumentInstance: vi.fn().mockResolvedValue(undefined),
     };
+
+    mockTemplateRepo = {
+      findByCode: vi.fn().mockResolvedValue({
+        id: 'tpl_form_iv_possession',
+        template_code: DOCUMENT_TEMPLATES.FORM_IV_POSSESSION,
+        template_name: 'Form-IV: Handing cum Taking Physical Possession Certificate',
+        description: 'Statutory Form-IV',
+        storage_path: 'Form-IV-Template.docx',
+        config: { module_code: MODULE_CODES.POSSESSION },
+        is_active: true,
+        entry_ts: new Date(),
+        updt_ts: new Date(),
+        entry_by: 'seed',
+        updt_by: 'seed',
+        fields: [],
+      }),
+      findAll: vi.fn().mockResolvedValue([]),
+      findSignatureRules: vi.fn().mockResolvedValue([]),
+    };
+
+    mockInstanceRepo = {
+      findById: vi.fn().mockResolvedValue(null),
+      findDraft: vi.fn().mockResolvedValue(null),
+      findLatestByTemplateAndApplication: vi.fn().mockResolvedValue(null),
+      findManyByApplicationId: vi.fn().mockResolvedValue([]),
+      findManyByTemplateCode: vi.fn().mockResolvedValue([]),
+      findByFileId: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockImplementation(async (data) => ({
+        ...data,
+        document_instance_id:
+          data.document_instance_id || '8f14e45f-ceea-467a-9b90-010203040506',
+      })),
+      update: vi.fn().mockImplementation(async (id, data) => ({
+        ...data,
+        document_instance_id: id,
+      })),
+      addAuditLog: vi.fn().mockResolvedValue(undefined),
+      claimForGeneration: vi.fn().mockResolvedValue({ claimed: true }),
+      rollbackGenerationClaim: vi.fn().mockResolvedValue(undefined),
+      claimPdfGeneration: vi.fn().mockResolvedValue({ claimed: true }),
+      setPdfStatus: vi.fn().mockResolvedValue(undefined),
+      recordReview: vi.fn().mockResolvedValue({ reviews: [] }),
+      voidInstance: vi.fn(),
+      deleteDraft: vi.fn(),
+    } as unknown as IDocumentInstanceRepository;
+
+    mockUploadFileUseCase = {
+      execute: vi.fn().mockImplementation(async (req) => {
+        uploadedBuffers.push(req.buffer);
+        return {
+          isSuccess: true,
+          isFailure: false,
+          value: {
+            id: 'file-uuid-form-iv-001',
+            originalName: req.originalName,
+          } as any,
+        };
+      }),
+    };
+
     useCase = new GenerateFormIvCertificateUseCase(
       mockRepo as IPossessionRepository,
-      resolver
+      resolver,
+      mockTemplateRepo,
+      mockInstanceRepo,
+      mockUploadFileUseCase as unknown as UploadFileUseCase
     );
   });
 
   describe('FormIVPossessionResolver', () => {
     it('resolves all dynamic fields and table data correctly for Form-IV', async () => {
       const mockContext = {
+        skip_db: true,
         record: validRecord,
         proposal: {
           proposal_code: 'PROP-RAJMAHAL-01',
@@ -157,9 +262,10 @@ describe('GenerateFormIvCertificateUseCase & FormIVPossessionResolver', () => {
   });
 
   describe('GenerateFormIvCertificateUseCase Execution', () => {
-    it('successfully generates Form-IV certificate when boundary demarcation is verified', async () => {
+    it('renders real FORM_IV_POSSESSION DOCX, uploads file, persists document_instance, and links possession record for CBA', async () => {
       const result = await useCase.execute({
         possessionId: 'POSS-REC-101',
+        actorId: 'manager-42',
         handoverType: 'PHYSICAL',
         managerSignatureText: 'Er. R. K. Singh',
         collectorName: 'Shri A. K. Sharma, IAS',
@@ -167,18 +273,99 @@ describe('GenerateFormIvCertificateUseCase & FormIVPossessionResolver', () => {
 
       expect(result.isSuccess).toBe(true);
       if (result.isSuccess) {
-        expect(result.value.documentInstanceId).toMatch(/^DOC-FORM-IV-/);
-        expect(result.value.certificateUrl).toContain(result.value.documentInstanceId);
+        expect(result.value.skipped).toBe(false);
+        expect(result.value.handoverType).toBe('PHYSICAL');
+        expect(result.value.fileId).toBe('file-uuid-form-iv-001');
+        expect(result.value.documentInstanceId).not.toMatch(/^DOC-FORM-IV-/);
+        expect(result.value.instanceId).toBe(result.value.documentInstanceId);
+        expect(result.value.templateCode).toBe(DOCUMENT_TEMPLATES.FORM_IV_POSSESSION);
+        expect(result.value.certificateUrl).toBe('/api/files/file-uuid-form-iv-001/download');
         expect(result.value.closureErrorMeters).toBeLessThanOrEqual(0.5);
       }
+
+      // Verify genuine DOCX buffer was uploaded with DEC-18 metadata
+      expect(uploadedBuffers).toHaveLength(1);
+      expect(uploadedBuffers[0].slice(0, 2).toString()).toBe('PK');
+      const renderedZip = new PizZip(uploadedBuffers[0]);
+      const renderedXml = renderedZip.file('word/document.xml')?.asText() || '';
+      expect(renderedXml).toContain('101/A');
+      expect(renderedXml).toContain('102/B');
+      expect(renderedXml).toContain('3.5500');
+      expect(renderedXml).toContain('DM/LA/2026/402');
+
+      expect(mockUploadFileUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          module: MODULE_CODES.POSSESSION,
+          entityType: CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD,
+          entityId: 'POSS-REC-101',
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+      );
+
+      expect(mockInstanceRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          template_code: DOCUMENT_TEMPLATES.FORM_IV_POSSESSION,
+          application_id: validRecord.proposal_id,
+          context_id: 'POSS-REC-101',
+          context_type: CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD,
+          status: 'SIGNED_AND_LOCKED',
+          generated_docx_id: 'file-uuid-form-iv-001',
+          generated_docx_path: 'file-uuid-form-iv-001',
+          resolver_tables_json: expect.objectContaining({
+            PLOT_SCHEDULE_TABLE: expect.arrayContaining([
+              expect.objectContaining({ plot_no: '101/A' }),
+            ]),
+            DEMARCATION_PILLARS_TABLE: expect.arrayContaining([
+              expect.objectContaining({ pillar_id: 'P-01' }),
+            ]),
+          }),
+        })
+      );
 
       expect(mockRepo.updateRecord).toHaveBeenCalledWith(
         'POSS-REC-101',
         expect.objectContaining({
-          form_iv_instance_id: expect.stringMatching(/^DOC-FORM-IV-/),
+          form_iv_instance_id: expect.not.stringMatching(/^DOC-FORM-IV-/),
           handover_type: 'PHYSICAL',
         })
       );
+    });
+
+    it('fails closed when FORM_IV_POSSESSION template is missing or inactive (no DOC-FORM-IV stub)', async () => {
+      vi.mocked(mockTemplateRepo.findByCode).mockResolvedValue(null);
+
+      const result = await useCase.execute({
+        possessionId: 'POSS-REC-101',
+        handoverType: 'PHYSICAL',
+      });
+
+      expect(result.isFailure).toBe(true);
+      if (result.isFailure) {
+        expect(result.error.code).toBe('TEMPLATE_MISSING');
+        expect(result.error.message).toContain('FORM_IV_POSSESSION template missing or inactive');
+      }
+      expect(mockRepo.updateRecord).not.toHaveBeenCalled();
+      expect(mockUploadFileUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when UploadFileUseCase fails instead of returning fake document ID', async () => {
+      vi.mocked(mockUploadFileUseCase.execute).mockResolvedValue({
+        isSuccess: false,
+        isFailure: true,
+        error: 'Storage quota exceeded',
+      } as any);
+
+      const result = await useCase.execute({
+        possessionId: 'POSS-REC-101',
+        handoverType: 'PHYSICAL',
+      });
+
+      expect(result.isFailure).toBe(true);
+      if (result.isFailure) {
+        expect(result.error.code).toBe('FILE_UPLOAD_FAILED');
+      }
+      expect(mockInstanceRepo.create).not.toHaveBeenCalled();
+      expect(mockRepo.updateRecord).not.toHaveBeenCalled();
     });
 
     it('blocks Form-IV generation when boundary demarcation is unverified or missing', async () => {
@@ -248,30 +435,67 @@ describe('GenerateFormIvCertificateUseCase & FormIVPossessionResolver', () => {
       }
     });
 
-    it('allows symbolic handover generation without physical pillars when RoR and legal deed are present', async () => {
-      const symbolicRecord = {
+    it('skips Form-IV DOCX generation cleanly for Direct Purchase (Mode 6) SYMBOLIC handover with deed_reference', async () => {
+      (mockRepo.findProposalById as any).mockResolvedValue({
+        proposal_id: validRecord.proposal_id,
+        proposal_no: 'PROP-DP-06',
+        acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        deed_reg_no: 'DEED-WB-2026-019',
+      });
+      (mockRepo.findById as any).mockResolvedValue({
         ...validRecord,
         handover_type: 'SYMBOLIC',
         ror_schedule_verified: true,
         deed_reference: 'TITLE-DEED-2026/019',
-        notification_ref: 'CBA-SEC-9-001',
         pillars: [],
         gps_trace: [],
         geofence_valid: false,
-      };
-
-      (mockRepo.findById as any).mockResolvedValue(symbolicRecord);
+      });
 
       const result = await useCase.execute({
         possessionId: 'POSS-REC-101',
-        handoverType: 'SYMBOLIC',
       });
 
       expect(result.isSuccess).toBe(true);
       if (result.isSuccess) {
+        expect(result.value.skipped).toBe(true);
+        expect(result.value.handoverType).toBe('SYMBOLIC');
+        expect(result.value.instanceId).toBeNull();
+        expect(result.value.documentInstanceId).toBeNull();
+        expect(result.value.fileId).toBeNull();
+        expect(result.value.templateCode).toBeNull();
+        expect(result.value.certificateUrl).toBeNull();
         expect(result.value.closureErrorMeters).toBe(0);
-        expect(result.value.documentInstanceId).toBeDefined();
       }
+      expect(mockUploadFileUseCase.execute).not.toHaveBeenCalled();
+      expect(mockInstanceRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('fails closed for Direct Purchase (Mode 6) when registered sale deed reference is missing', async () => {
+      (mockRepo.findProposalById as any).mockResolvedValue({
+        proposal_id: validRecord.proposal_id,
+        proposal_no: 'PROP-DP-06',
+        acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        deed_reg_no: null,
+      });
+      (mockRepo.findById as any).mockResolvedValue({
+        ...validRecord,
+        handover_type: 'SYMBOLIC',
+        deed_reference: null,
+        pillars: [],
+        gps_trace: [],
+        geofence_valid: false,
+      });
+
+      const result = await useCase.execute({
+        possessionId: 'POSS-REC-101',
+      });
+
+      expect(result.isFailure).toBe(true);
+      if (result.isFailure) {
+        expect(result.error.code).toBe('DEED_REFERENCE_MISSING');
+      }
+      expect(mockUploadFileUseCase.execute).not.toHaveBeenCalled();
     });
   });
 });

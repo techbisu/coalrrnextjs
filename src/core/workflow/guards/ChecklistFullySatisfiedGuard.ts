@@ -24,7 +24,8 @@ export class ChecklistFullySatisfiedGuard {
     entityType: string,
     entityId: string,
     currentPhase: string,
-    targetPhase?: string
+    targetPhase?: string,
+    targetAction?: string
   ): Promise<Result<boolean>> {
     // 1. Non-production test/dev bypass only; fail-closed in production (C21)
     if (process.env.CHECKLIST_BYPASS_GUARDS === 'true') {
@@ -35,12 +36,12 @@ export class ChecklistFullySatisfiedGuard {
     }
 
     // 2. Exemption check: Return/rollback/rejection actions bypass checklist requirements (DEC-18)
+    const actionOrTarget = (targetAction || targetPhase || '').toLowerCase()
     if (
-      targetPhase &&
-      (targetPhase.toLowerCase().includes('return') ||
-        targetPhase.toLowerCase().includes('recall') ||
-        targetPhase.toLowerCase().includes('reject') ||
-        targetPhase.toLowerCase().includes('rollback'))
+      actionOrTarget.includes('return') ||
+      actionOrTarget.includes('recall') ||
+      actionOrTarget.includes('reject') ||
+      actionOrTarget.includes('rollback')
     ) {
       return Ok(true)
     }
@@ -63,6 +64,9 @@ export class ChecklistFullySatisfiedGuard {
       moduleCode,
       checkableType,
       checkableId: entityId,
+      currentState: currentPhase,
+      targetState: targetPhase,
+      targetAction,
     })
 
     if (!statusRes.isSuccess) {

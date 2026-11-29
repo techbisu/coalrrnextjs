@@ -116,6 +116,19 @@ export interface PossessionRecordEntity {
   updt_ts?: bigint | null;
 }
 
+export interface ProposalSummaryForPossession {
+  proposal_id: string;
+  proposal_no?: string | null;
+  proj_cd?: string | null;
+  mine_cd?: string | null;
+  area_cd?: string | null;
+  acq_mode_id: number | null;
+  deed_reg_no?: string | null;
+  deed_reg_dt?: Date | null;
+  gazette_s9_ref?: string | null;
+  gazette_s11_ref?: string | null;
+}
+
 export interface IPossessionRepository {
   checkUnlockGate(proposalId: string): Promise<UnlockGateStatus>;
   getStatus(proposalId: string): Promise<PossessionStatusSummary>;
@@ -123,6 +136,7 @@ export interface IPossessionRepository {
   findByProposalId(proposalId: string): Promise<PossessionRecordEntity[]>;
   createRecord(record: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
   updateRecord(possessionId: string, data: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
+  lockRecord?(possessionId: string, data: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
   findPlotSchedulesByIds(scheduleIds: bigint[]): Promise<any[]>;
   findProjectBoundaryByProposalId(proposalId: string): Promise<string | null>;
   validateGeofence(gpsTrace: GpsPoint[], projectBoundaryGeoJson: string): Promise<boolean>;
@@ -140,6 +154,7 @@ export interface IPossessionRepository {
   findM3FormIiInstance(proposalId: string): Promise<{ id: string; status: string; form_data?: any } | null>;
   findM3FormIiiPublication(proposalId: string): Promise<{ id: string; is_window_clear: boolean; publication_date?: Date | null; expiry_date?: Date | null } | null>;
   findProposalAcqMode(proposalId: string): Promise<number | null>;
+  findProposalById?(proposalId: string): Promise<ProposalSummaryForPossession | null>;
   hasPattaClaims(proposalId: string): Promise<boolean>;
   /** @deprecated To be retired in Plan 14.04 once Form-IV generation migrates to DocumentInstanceRepository. */
   createFormIvDocumentInstance(params: {

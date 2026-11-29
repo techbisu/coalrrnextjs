@@ -427,10 +427,13 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
       expect(res.reason).toContain('Form-VII requires at least 2 Unit Office preparation signatures')
 
       ;(SIGNATURE_SEQUENCE_POLICY as any).mode = originalMode
-      ;(SIGNATURE_SEQUENCE_POLICY as any).allowSuperiorBypassByDefault = true
+      ;(SIGNATURE_SEQUENCE_POLICY as any).allowSuperiorBypassByDefault = false
     })
 
     it('allows upper-level supervisor signature waiver under SUPERIOR_SUPREMACY', async () => {
+      const originalMode = SIGNATURE_SEQUENCE_POLICY.mode
+      ;(SIGNATURE_SEQUENCE_POLICY as any).mode = 'SUPERIOR_SUPREMACY'
+
       mockDb.acq_proposal.findUnique.mockResolvedValueOnce({
         cross_colliery_cds: ['COLLIERY_B'],
       })
@@ -449,6 +452,8 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
       })
 
       expect(res.passed).toBe(true)
+
+      ;(SIGNATURE_SEQUENCE_POLICY as any).mode = originalMode
     })
 
     it('enforces adjacent colliery concurrence signatures when concluding CrossCollieryVerification', async () => {

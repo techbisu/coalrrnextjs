@@ -38,6 +38,7 @@ import { cn } from '@/lib/utils'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { UserInfoBadge } from '../UserInfoBadge'
 
 export interface StageStep {
@@ -357,33 +358,70 @@ export function UnifiedWorkflowTimeline({
     staleTime: 60 * 1000,
   })
 
-  const effectiveStages = useMemo(() => {
-    if (stages && stages.length > 0) return stages
+  const { effectiveStages, possessionBranchState } = useMemo(() => {
+    if (stages && stages.length > 0) {
+      return { effectiveStages: stages, possessionBranchState: null as null | { code: string; label: string } }
+    }
     const rawStates = statesResponse?.states || []
-    if (rawStates.length === 0) return []
+    if (rawStates.length === 0) {
+      return { effectiveStages: [], possessionBranchState: null as null | { code: string; label: string } }
+    }
 
-    // Progressive staircase: exclude terminal failure states like Rejected / LimitBreached
-    // unless current state matches
+    const P = WORKFLOW_STATES.POSSESSION
+    const isNonLinear = (s: { state_code: string }) => {
+      const code = s.state_code
+      const lower = code.toLowerCase()
+      if (code === P.INCOMPLETE || code === P.REJECTED || code === 'RETURNED' || code === 'SUPERSEDED') return true
+      if (lower.includes('reject') || lower.includes('limitbreach') || lower.includes('superseded')) return true
+      return false
+    }
+
+    const currentRaw = rawStates.find((s) => s.state_code === resolvedCurrentState)
+    const isPossessionBranch =
+      resolvedCurrentState === P.INCOMPLETE ||
+      (resolvedCurrentState === P.REJECTED && !currentRaw?.is_terminal)
+
+    if (isPossessionBranch) {
+      const linearOnly = rawStates.filter((s) => !isNonLinear(s))
+      const spine = linearOnly.length > 0 ? linearOnly : rawStates
+      const capturedIdx = spine.findIndex((s) => s.state_code === P.CAPTURED)
+      const anchorIdx = capturedIdx >= 0 ? capturedIdx : Math.floor((spine.length - 1) / 2)
+
+      return {
+        effectiveStages: spine.map((s, idx) => ({
+          code: s.state_code,
+          label: s.label || s.state_code,
+          status: (idx < anchorIdx ? 'done' : idx === anchorIdx ? 'current' : 'pending') as 'done' | 'current' | 'pending',
+        })),
+        possessionBranchState: {
+          code: resolvedCurrentState,
+          label: currentRaw?.label || resolvedCurrentState,
+        },
+      }
+    }
+
+    // Progressive staircase: exclude branch / terminal failure states unless current state matches
     const filtered = rawStates.filter((s) => {
       if (s.state_code === resolvedCurrentState) return true
-      const codeLower = s.state_code.toLowerCase()
-      if (codeLower.includes('reject') || codeLower.includes('limitbreach')) return false
-      return true
+      return !isNonLinear(s)
     })
 
     const currIdx = filtered.findIndex((s) => s.state_code === resolvedCurrentState)
     const effectiveCurrIdx = currIdx >= 0 ? currIdx : 0
 
-    return filtered.map((s, idx) => {
-      let status: 'done' | 'current' | 'pending' = 'pending'
-      if (idx < effectiveCurrIdx) status = 'done'
-      else if (idx === effectiveCurrIdx) status = 'current'
-      return {
-        code: s.state_code,
-        label: s.label || s.state_code,
-        status,
-      }
-    })
+    return {
+      effectiveStages: filtered.map((s, idx) => {
+        let status: 'done' | 'current' | 'pending' = 'pending'
+        if (idx < effectiveCurrIdx) status = 'done'
+        else if (idx === effectiveCurrIdx) status = 'current'
+        return {
+          code: s.state_code,
+          label: s.label || s.state_code,
+          status,
+        }
+      }),
+      possessionBranchState: null as null | { code: string; label: string },
+    }
   }, [stages, statesResponse?.states, resolvedCurrentState])
 
   const effectiveProcessId = processId || headerResponse?.data?.processId
@@ -582,7 +620,15 @@ export function UnifiedWorkflowTimeline({
         label: t('action_dossier_sealed', 'Dossier Sealed'),
       }
     }
-    if (act.includes('REJECT')) {
+    if (act.includes('INCOMPLETE') && !act.includes('RE_CAPTURE')) {
+      return {
+        icon: AlertTriangle,
+        iconClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-500/30',
+        badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        label: t('action_flagged_incomplete', 'Flagged Incomplete'),
+      }
+    }
+    if (act.includes('REJECT') && !act.includes('RE_CAPTURE')) {
       return {
         icon: AlertTriangle,
         iconClass: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-500/30',
@@ -673,17 +719,31 @@ export function UnifiedWorkflowTimeline({
                     {t('stage_progression', 'Workflow Stage Progression')}
                   </span>
                 </div>
-                <Badge
-                  variant="secondary"
-                  className="font-mono text-xs font-semibold border border-primary/20 bg-primary/5 text-primary"
-                >
-                  {t('stage_counter', {
-                    current: currentIndex + 1,
-                    total: effectiveStages.length,
-                    label: currentStageObj?.label || 'Drafting',
-                    defaultValue: `Stage ${currentIndex + 1} of ${effectiveStages.length}: ${currentStageObj?.label || 'Drafting'}`,
-                  })}
-                </Badge>
+                {possessionBranchState ? (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'font-mono text-xs font-semibold border',
+                      possessionBranchState.code === WORKFLOW_STATES.POSSESSION.REJECTED
+                        ? 'border-rose-500/40 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                        : 'border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                    )}
+                  >
+                    {possessionBranchState.label}
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="secondary"
+                    className="font-mono text-xs font-semibold border border-primary/20 bg-primary/5 text-primary"
+                  >
+                    {t('stage_counter', {
+                      current: currentIndex + 1,
+                      total: effectiveStages.length,
+                      label: currentStageObj?.label || 'Drafting',
+                      defaultValue: `Stage ${currentIndex + 1} of ${effectiveStages.length}: ${currentStageObj?.label || 'Drafting'}`,
+                    })}
+                  </Badge>
+                )}
               </div>
 
               {/* Numbered Stepper Track */}
@@ -776,11 +836,29 @@ export function UnifiedWorkflowTimeline({
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-extrabold text-foreground">
-                      Stage {currentIndex + 1}: {currentStageObj?.label || 'Active Stage'}
+                      {possessionBranchState
+                        ? possessionBranchState.label
+                        : `Stage ${currentIndex + 1}: ${currentStageObj?.label || 'Active Stage'}`}
                     </span>
-                    <Badge variant="default" className="bg-info-solid text-info-foreground text-xs uppercase font-bold px-2 py-0.5">
-                      Current Stage
-                    </Badge>
+                    {possessionBranchState ? (
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-xs uppercase font-bold px-2 py-0.5 border',
+                          possessionBranchState.code === WORKFLOW_STATES.POSSESSION.REJECTED
+                            ? 'border-rose-500/40 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                            : 'border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                        )}
+                      >
+                        {possessionBranchState.code === WORKFLOW_STATES.POSSESSION.REJECTED
+                          ? t('action_rejected', 'Stage Rejected')
+                          : t('action_flagged_incomplete', 'Flagged Incomplete')}
+                      </Badge>
+                    ) : (
+                      <Badge variant="default" className="bg-info-solid text-info-foreground text-xs uppercase font-bold px-2 py-0.5">
+                        Current Stage
+                      </Badge>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {currentStageObj?.description || 'Tasks, signatures and clearances for this stage are tracked below.'}

@@ -6,7 +6,82 @@
  *
  * Conforms strictly to AGENTS.md rules and config-management.md requirements.
  */
-import { MODULE_CODES, type CanonicalModuleCode } from './module-codes.config'
+import { ACQ_MODE_ID, MODULE_CODES, type CanonicalModuleCode } from './module-codes.config'
+
+export interface StatutoryStageConfig {
+  code: string
+  label: string
+  order: number
+}
+
+/**
+ * Canonical statutory checklist stage registry (shared by GetChecklistStatusUseCase
+ * and WorkflowSpine boot-time edge declaration validation).
+ */
+export function getStatutoryStagesForModule(moduleCode: string, acqModeId?: number): StatutoryStageConfig[] {
+  if (
+    moduleCode === MODULE_CODES.LAND_SCHEDULE ||
+    moduleCode === 'LAND_SCHEDULE_CBA' ||
+    moduleCode === 'LAND_SCHEDULE_DP' ||
+    moduleCode === 'LAND_SCHEDULE_RFCTLARR'
+  ) {
+    if (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE) {
+      return [
+        { code: 'INIT', label: 'Initiation & Title Checklist', order: 1 },
+        { code: 'NEGOTIATION', label: 'Price Negotiation Checklist', order: 2 },
+        { code: 'DEED_EXECUTION', label: 'Sale Deed Execution Checklist', order: 3 },
+        { code: 'MUTATION', label: 'Land Mutation & Handover Checklist', order: 4 },
+      ]
+    }
+    if (acqModeId === ACQ_MODE_ID.RFCTLARR || acqModeId === 3 || acqModeId === 6) {
+      return [
+        { code: 'INIT', label: 'Initiation Checklist', order: 1 },
+        { code: 'STATE_LA', label: 'State LA & Cost Deposit Checklist', order: 2 },
+        { code: 'SEC_19', label: 'Section 19 Declaration Checklist', order: 3 },
+        { code: 'MUTATION', label: 'Award & Mutation Checklist', order: 4 },
+      ]
+    }
+    // Default to CBA (acq_mode_id === 1 or CBA Act)
+    return [
+      { code: 'INIT', label: 'Initiation Checklist', order: 1 },
+      { code: 'SECTION_4', label: 'Section 4 Checklist', order: 2 },
+      { code: 'SECTION_7', label: 'Section 7 Checklist', order: 3 },
+      { code: 'SECTION_9', label: 'Section 9 Checklist', order: 4 },
+      { code: 'SECTION_11', label: 'Section 11 Checklist', order: 5 },
+    ]
+  }
+
+  if (moduleCode === MODULE_CODES.EMPLOYMENT_APP) {
+    return [
+      { code: 'UNIT_VERIFICATION', label: 'Unit Verification & Nominee Pooling', order: 1 },
+      { code: 'AREA_SCRUTINY', label: 'Area Scrutiny & Committee Clearances', order: 2 },
+      { code: 'HQ_SANCTION', label: 'Medical, Sanction & Appointment', order: 3 },
+    ]
+  }
+
+  if (moduleCode === MODULE_CODES.COMPENSATION_PAYROLL) {
+    return [
+      { code: 'UNIT_STAGE', label: 'Unit Roll Preparation & Verification', order: 1 },
+      { code: 'AREA_STAGE', label: 'Area Office Vetting & Public Notice', order: 2 },
+      { code: 'HQ_DISBURSEMENT', label: 'HQ Consent, Sanction & Disbursement', order: 3 },
+    ]
+  }
+
+  return [
+    { code: 'OPERATIONAL', label: 'Operational Clearances & Requirements', order: 1 },
+  ]
+}
+
+export const STATUTORY_CHECKLIST_STAGE_CODES: ReadonlyArray<string> = Array.from(
+  new Set([
+    ...getStatutoryStagesForModule(MODULE_CODES.LAND_SCHEDULE, ACQ_MODE_ID.CBA).map((s) => s.code),
+    ...getStatutoryStagesForModule(MODULE_CODES.LAND_SCHEDULE, ACQ_MODE_ID.RFCTLARR).map((s) => s.code),
+    ...getStatutoryStagesForModule(MODULE_CODES.LAND_SCHEDULE, ACQ_MODE_ID.DIRECT_PURCHASE).map((s) => s.code),
+    ...getStatutoryStagesForModule(MODULE_CODES.EMPLOYMENT_APP).map((s) => s.code),
+    ...getStatutoryStagesForModule(MODULE_CODES.COMPENSATION_PAYROLL).map((s) => s.code),
+    ...getStatutoryStagesForModule('OPERATIONAL').map((s) => s.code),
+  ])
+)
 
 export interface StepDefinitionConfig {
   readonly stepKey: string

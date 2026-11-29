@@ -34,15 +34,6 @@ import {
   SelectValue,
 } from '@/shared/components/ui/select';
 import {
-  Sheet,
-  SheetContent as SheetContentEl,
-  SheetTrigger,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
-} from '@/shared/components/ui/sheet';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -55,17 +46,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/shared/components/ui/popover';
-import { Checkbox } from '@/shared/components/ui/checkbox';
 import { Badge } from '@/shared/components/ui/badge';
-import { Label } from '@/shared/components/ui/label';
-import { Separator } from '@/shared/components/ui/separator';
 import {
   ChevronLeft,
   ChevronRight,
   Search,
   ChevronsUpDown,
   ArrowUpDown,
-  Eye,
   Inbox,
   Loader2,
 } from 'lucide-react';
@@ -376,43 +363,9 @@ export function UniversalDataTable<T>({
           )}
 
           {hiddenColumns.length > 0 && (
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5">
-                  <Eye className="h-3.5 w-3.5" />
-                  <span>View All Columns ({hiddenColumns.length})</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContentEl className="w-72 p-4">
-                <SheetHeader>
-                  <SheetTitle>Column Visibility</SheetTitle>
-                  <SheetDescription>Choose which columns to display</SheetDescription>
-                </SheetHeader>
-                <Separator className="my-3" />
-                <div className="space-y-2 text-xs">
-                  {hiddenColumns.map((col) => (
-                    <div key={col.key} className="flex items-center justify-between gap-2">
-                      <Checkbox
-                        checked={false}
-                        onCheckedChange={() => {
-                          // Toggle column visibility via weight adjustment.
-                          // In a full implementation this persists user preference.
-                        }}
-                      />
-                      <Label className="cursor-pointer">{col.header}</Label>
-                      <Badge variant="outline" className="text-[10px] px-1.5 py-0.5">
-                        Weight {col.weight ?? DEFAULT_WEIGHT}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-                <SheetFooter>
-                  <Button variant="outline" size="sm" onClick={() => {}}>
-                    Done
-                  </Button>
-                </SheetFooter>
-              </SheetContentEl>
-            </Sheet>
+            <div className="text-xs text-muted-foreground">
+              {`${hiddenColumns.length} column${hiddenColumns.length > 1 ? 's' : ''} hidden at this width`}
+            </div>
           )}
 
           {showRecordCount && (

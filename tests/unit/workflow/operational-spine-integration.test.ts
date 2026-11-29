@@ -1,10 +1,13 @@
 /**
  * tests/unit/workflow/operational-spine-integration.test.ts
  *
- * Operational & Master Module Spine Integration Tests (Phase 7 Wave 3):
+ * Operational & Master Module Spine Integration Tests (Phase 7 Wave 3 + Plan 14.03):
  * - Project Master (MODULE_CODES.PROJECT_MASTER): baseline validation & role/tier authorization.
- * - Possession (MODULE_CODES.POSSESSION): geodesic boundary closure tolerance (<= 0.50m, DEC-35/BR-45),
- *   GPS accuracy (<= 3.0m), dual Form-IV joint signatures, and zero active encroachments (BR-47).
+ * - Possession (MODULE_CODES.POSSESSION): canonical 7-state SOP §9 lifecycle
+ *   (AWAITING_DISPATCH -> DISPATCHED -> CAPTURED -> GEOTAG_VERIFIED -> SIGNED_LOCKED
+ *    + INCOMPLETE / REJECTED exception branches), geodesic boundary closure tolerance
+ *   (<= 0.50m, DEC-35/BR-45), GPS accuracy (<= 3.0m), dual Form-IV joint signatures,
+ *   and zero active encroachments via possession.record & possession.encroachment (BR-47).
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -19,6 +22,8 @@ import type { PillarCoordinate } from '@/shared/schemas/possession.schema'
 
 function createMockPrisma() {
   const processes = new Map<string, any>()
+  const possessionRecords = new Map<string, any>()
+  const encroachments: any[] = []
   const actions: any[] = []
 
   const client: any = {
@@ -64,6 +69,33 @@ function createMockPrisma() {
         return { ...updated }
       }),
     },
+    record: {
+      findUnique: vi.fn(async ({ where }: any) => {
+        const rec = possessionRecords.get(where.possession_id)
+        return rec ? { ...rec } : null
+      }),
+    },
+    encroachment: {
+      count: vi.fn(async ({ where }: any) => {
+        return encroachments.filter((e) => {
+          if (where?.proposal_id && e.proposal_id !== where.proposal_id) return false
+          if (where?.eviction_status?.notIn && where.eviction_status.notIn.includes(e.eviction_status)) {
+            return false
+          }
+          if (Array.isArray(where?.OR)) {
+            const matchesOr = where.OR.some((clause: any) => {
+              if (clause.schedule_id === null) return e.schedule_id == null
+              if (Array.isArray(clause.schedule_id?.in)) {
+                return clause.schedule_id.in.includes(e.schedule_id)
+              }
+              return false
+            })
+            if (!matchesOr) return false
+          }
+          return true
+        }).length
+      }),
+    },
     workflow_action: {
       create: vi.fn(async ({ data }: any) => {
         const id = `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -91,7 +123,7 @@ function createMockPrisma() {
     $queryRaw: vi.fn(async () => []),
   }
 
-  return { client, processes, actions }
+  return { client, processes, possessionRecords, encroachments, actions }
 }
 
 describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
@@ -126,7 +158,6 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
 
   it('blocks transition to Approved if user lacks General Manager role or tier permissions', async () => {
     const useCase = new AdvanceProjectWorkflowUseCase({ engine })
-    // Seed process in ReviewPending
     await mockPrisma.client.process.create({
       data: {
         entity_type: 'PROJECT_MASTER',
@@ -153,7 +184,7 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
     const mockRepo: any = {
       findById: vi.fn(async () => ({
         id: 'PRJ-TEST-001',
-        isLocked: () => false, // Not baseline locked
+        isLocked: () => false,
       })),
     }
 
@@ -162,7 +193,6 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
       projectRepo: mockRepo,
     })
 
-    // Seed process in ReviewPending
     await mockPrisma.client.process.create({
       data: {
         entity_type: 'PROJECT_MASTER',
@@ -188,7 +218,7 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
     const mockRepo: any = {
       findById: vi.fn(async () => ({
         id: 'PRJ-TEST-001',
-        isLocked: () => true, // Baseline locked
+        isLocked: () => true,
       })),
     }
 
@@ -243,7 +273,7 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
   })
 })
 
-describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
+describe('AdvancePossessionWorkflowUseCase (Module 5 Integration — 7-State SOP §9)', () => {
   let mockPrisma: ReturnType<typeof createMockPrisma>
   let engine: WorkflowSpineEngine
 
@@ -360,15 +390,28 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
     })
   })
 
-  it('rejects GeodesicValidated if pillars array contains less than 3 points', async () => {
+  it('rejects retired 9-state PascalCase states explicitly (SOP §9 7-state invariant)', async () => {
     const useCase = new AdvancePossessionWorkflowUseCase({ engine })
-    // Seed process in DISPATCHED (team sent, field capture not yet submitted)
+    const result = await useCase.execute({
+      possessionId: 'POSS-001',
+      action: 'SCHEDULE_SURVEY',
+      toState: 'PendingSurvey',
+      user: { id: 5, roles: ['Colliery Surveyor'], permissions: ['possession.dispatch'] },
+      justification: 'Attempting deprecated 9-state transition which must be rejected',
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('INVALID_POSSESSION_STATE')
+  })
+
+  it('rejects GEOTAG_VERIFIED if pillars array contains less than 3 points', async () => {
+    const useCase = new AdvancePossessionWorkflowUseCase({ engine })
     await mockPrisma.client.process.create({
       data: {
         entity_type: 'POSSESSION',
         entity_id: 'POSS-001',
         flow_code: 'POSSESSION',
-        state: POSSESSION_STATES.DISPATCHED,
+        state: POSSESSION_STATES.CAPTURED,
       },
     })
 
@@ -376,7 +419,11 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
       possessionId: 'POSS-001',
       action: 'VERIFY_GEOTAG',
       toState: POSSESSION_STATES.GEOTAG_VERIFIED,
-      user: { id: 5, roles: ['Colliery Surveyor'] },
+      user: {
+        id: 5,
+        roles: ['Colliery Surveyor'],
+        permissions: ['possession.verify_geotag'],
+      },
       justification: 'Validating boundary demarcation coordinates with insufficient pillar array',
       meta: { pillars: [validClosedPillars[0], validClosedPillars[1]] },
     })
@@ -385,7 +432,7 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
     expect(result.error).toContain('NO_PILLARS_RECORDED')
   })
 
-  it('rejects GeodesicValidated when closure error exceeds statutory 0.50m limit (DEC-35/BR-45)', async () => {
+  it('rejects GEOTAG_VERIFIED when closure error exceeds statutory 0.50m limit (DEC-35/BR-45)', async () => {
     const useCase = new AdvancePossessionWorkflowUseCase({ engine })
     await mockPrisma.client.process.create({
       data: {
@@ -400,7 +447,11 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
       possessionId: 'POSS-001',
       action: 'VERIFY_GEOTAG',
       toState: POSSESSION_STATES.GEOTAG_VERIFIED,
-      user: { id: 5, roles: ['Colliery Surveyor'] },
+      user: {
+        id: 5,
+        roles: ['Colliery Surveyor'],
+        permissions: ['possession.verify_geotag'],
+      },
       justification: 'Boundary traverse survey completed with substantial misclosure error',
       meta: { pillars: excessiveClosurePillars },
     })
@@ -409,7 +460,7 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
     expect(result.error).toMatch(/CLOSURE_ERROR_EXCEEDED|GEODESIC_VALIDATION_FAILED/)
   })
 
-  it('rejects GeodesicValidated when GPS accuracy exceeds 3.0m threshold', async () => {
+  it('rejects GEOTAG_VERIFIED when GPS accuracy exceeds 3.0m threshold', async () => {
     const useCase = new AdvancePossessionWorkflowUseCase({ engine })
     await mockPrisma.client.process.create({
       data: {
@@ -424,7 +475,11 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
       possessionId: 'POSS-001',
       action: 'VERIFY_GEOTAG',
       toState: POSSESSION_STATES.GEOTAG_VERIFIED,
-      user: { id: 5, roles: ['Colliery Surveyor'] },
+      user: {
+        id: 5,
+        roles: ['Colliery Surveyor'],
+        permissions: ['possession.verify_geotag'],
+      },
       justification: 'Submitting boundary survey where pillar GPS accuracy exceeds 3 meters tolerance',
       meta: { pillars: poorAccuracyPillars },
     })
@@ -434,7 +489,7 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
     expect(result.error).toContain('POOR_GPS_ACCURACY')
   })
 
-  it('successfully transitions to GeodesicValidated when boundary closure <= 0.50m and accuracy <= 3.0m', async () => {
+  it('successfully transitions CAPTURED -> GEOTAG_VERIFIED when boundary closure <= 0.50m and accuracy <= 3.0m', async () => {
     const useCase = new AdvancePossessionWorkflowUseCase({ engine })
     await mockPrisma.client.process.create({
       data: {
@@ -449,7 +504,11 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
       possessionId: 'POSS-001',
       action: 'VERIFY_GEOTAG',
       toState: POSSESSION_STATES.GEOTAG_VERIFIED,
-      user: { id: 5, roles: ['Colliery Surveyor'] },
+      user: {
+        id: 5,
+        roles: ['Colliery Surveyor'],
+        permissions: ['possession.verify_geotag'],
+      },
       justification: 'Demarcation polygon verified with sub-50cm closure error and valid GPS precision',
       meta: { pillars: validClosedPillars },
     })
@@ -458,7 +517,55 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
     expect(result.value!.toState).toBe(POSSESSION_STATES.GEOTAG_VERIFIED)
   })
 
-  it('blocks SignedLocked if Form-IV dual statutory signatures are missing', async () => {
+  it('reads client.record (pillars, gps_trace, closure_error_meters, geofence_valid) cleanly in geodesicValidated guard', async () => {
+    // Seed possession.record directly in mockPrisma (empty meta -> must query client.record.findUnique)
+    mockPrisma.possessionRecords.set('POSS-DB-01', {
+      possession_id: 'POSS-DB-01',
+      proposal_id: 'PROP-DB-01',
+      schedule_ids: [BigInt(11)],
+      pillars: validClosedPillars,
+      gps_trace: [],
+      closure_error_meters: 0.0,
+      geofence_valid: true,
+    })
+
+    const useCase = new AdvancePossessionWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'POSSESSION',
+        entity_id: 'POSS-DB-01',
+        flow_code: 'POSSESSION',
+        state: POSSESSION_STATES.CAPTURED,
+      },
+    })
+
+    const result = await useCase.execute({
+      possessionId: 'POSS-DB-01',
+      action: 'VERIFY_GEOTAG',
+      toState: POSSESSION_STATES.GEOTAG_VERIFIED,
+      user: {
+        id: 5,
+        roles: ['Colliery Surveyor'],
+        permissions: ['possession.verify_geotag'],
+      },
+      justification: 'Verifying geodesic coordinates directly from persisted possession.record pillars',
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(mockPrisma.client.record.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { possession_id: 'POSS-DB-01' },
+        select: expect.objectContaining({
+          pillars: true,
+          gps_trace: true,
+          closure_error_meters: true,
+          geofence_valid: true,
+        }),
+      })
+    )
+  })
+
+  it('blocks SIGNED_LOCKED if Form-IV dual statutory signatures are missing', async () => {
     const useCase = new AdvancePossessionWorkflowUseCase({ engine })
     await mockPrisma.client.process.create({
       data: {
@@ -469,12 +576,15 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
       },
     })
 
-    // Collector not signed
     const result = await useCase.execute({
       possessionId: 'POSS-001',
       action: 'SIGN_AND_LOCK',
       toState: POSSESSION_STATES.SIGNED_LOCKED,
-      user: { id: 12, roles: ['Mine Manager'] },
+      user: {
+        id: 12,
+        roles: ['Mine Manager'],
+        permissions: ['possession.sign_manager'],
+      },
       justification: 'Attempting to seal possession record without joint collector signature',
       meta: {
         manager_signed: true,
@@ -486,21 +596,80 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
     expect(result.error).toContain('DUAL_SIGNATURES_REQUIRED')
   })
 
-  it('blocks SignedLocked if active encroachments exist on parcel (BR-47)', async () => {
+  it('blocks SIGNED_LOCKED if active encroachments exist on parcel in DB (BR-47)', async () => {
+    mockPrisma.possessionRecords.set('POSS-ENC-DB', {
+      possession_id: 'POSS-ENC-DB',
+      proposal_id: 'PROP-ENC-100',
+      schedule_ids: [BigInt(42)],
+      pillars: validClosedPillars,
+      gps_trace: [],
+      closure_error_meters: 0.0,
+      geofence_valid: true,
+      collector_signed: true,
+      manager_signed: true,
+    })
+    mockPrisma.encroachments.push({
+      encroachment_id: 'ENC-DB-01',
+      proposal_id: 'PROP-ENC-100',
+      schedule_id: BigInt(42),
+      eviction_status: 'PP_ACT_NOTICE_1_SERVED',
+    })
+
+    const useCase = new AdvancePossessionWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'POSSESSION',
+        entity_id: 'POSS-ENC-DB',
+        flow_code: 'POSSESSION',
+        state: POSSESSION_STATES.GEOTAG_VERIFIED,
+      },
+    })
+
+    // Empty meta encroachment flag -> zeroEncroachments guard MUST catch DB encroachment via client.encroachment.count
+    const result = await useCase.execute({
+      possessionId: 'POSS-ENC-DB',
+      action: 'SIGN_AND_LOCK',
+      toState: POSSESSION_STATES.SIGNED_LOCKED,
+      user: {
+        id: 12,
+        roles: ['Mine Manager'],
+        permissions: ['possession.sign_manager'],
+      },
+      justification: 'Attempting possession lock while DB PP Act eviction proceeding remains active',
+      meta: {
+        collector_signed: true,
+        manager_signed: true,
+      },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('BR-47')
+    expect(mockPrisma.client.encroachment.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          proposal_id: 'PROP-ENC-100',
+        }),
+      })
+    )
+  })
+
+  it('blocks SIGNED_LOCKED if active encroachments exist via repository (BR-47)', async () => {
     const mockEncroachmentRepo: any = {
       findByProposalId: vi.fn(async () => [
         {
           encroachment_id: 'ENC-01',
           proposal_id: 'PROP-100',
-          eviction_status: 'PP_ACT_NOTICE_1_SERVED', // Active encroachment!
+          eviction_status: 'PP_ACT_NOTICE_1_SERVED',
         },
       ]),
     }
 
     const mockPossessionRepo: any = {
       findById: vi.fn(async () => ({
-        possessionId: 'POSS-001',
+        possession_id: 'POSS-001',
         proposal_id: 'PROP-100',
+        pillars: validClosedPillars,
+        geofence_valid: true,
         collector_signed: true,
         manager_signed: true,
       })),
@@ -525,7 +694,11 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
       possessionId: 'POSS-001',
       action: 'SIGN_AND_LOCK',
       toState: POSSESSION_STATES.SIGNED_LOCKED,
-      user: { id: 12, roles: ['Mine Manager'] },
+      user: {
+        id: 12,
+        roles: ['Mine Manager'],
+        permissions: ['possession.sign_manager'],
+      },
       justification: 'Attempting possession lock while PP Act eviction proceedings are pending',
       meta: {
         collector_signed: true,
@@ -538,21 +711,23 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
     expect(result.error).toContain('ENCROACHMENT_ACTIVE_BLOCKER')
   })
 
-  it('successfully locks possession when dual signatures present and zero active encroachments', async () => {
+  it('successfully executes full 7-state spine AWAITING_DISPATCH -> DISPATCHED -> CAPTURED -> GEOTAG_VERIFIED -> SIGNED_LOCKED', async () => {
     const mockEncroachmentRepo: any = {
       findByProposalId: vi.fn(async () => [
         {
           encroachment_id: 'ENC-01',
           proposal_id: 'PROP-100',
-          eviction_status: 'DEMOLISHED_VACATED', // Resolved!
+          eviction_status: 'DEMOLISHED_VACATED',
         },
       ]),
     }
 
     const mockPossessionRepo: any = {
       findById: vi.fn(async () => ({
-        possessionId: 'POSS-001',
+        possession_id: 'POSS-FULL-01',
         proposal_id: 'PROP-100',
+        pillars: validClosedPillars,
+        geofence_valid: true,
         collector_signed: true,
         manager_signed: true,
       })),
@@ -564,20 +739,45 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
       encroachmentRepo: mockEncroachmentRepo,
     })
 
-    await mockPrisma.client.process.create({
-      data: {
-        entity_type: 'POSSESSION',
-        entity_id: 'POSS-001',
-        flow_code: 'POSSESSION',
-        state: POSSESSION_STATES.GEOTAG_VERIFIED,
-      },
+    // 1. AWAITING_DISPATCH -> DISPATCHED
+    const s1 = await useCase.execute({
+      possessionId: 'POSS-FULL-01',
+      action: 'DISPATCH_TEAM',
+      toState: POSSESSION_STATES.DISPATCHED,
+      user: { id: 5, roles: ['Colliery Surveyor'], permissions: ['possession.dispatch'] },
+      justification: 'Dispatching colliery demarcation survey team after unlock gate clearance',
     })
+    expect(s1.isSuccess).toBe(true)
+    expect(s1.value!.toState).toBe(POSSESSION_STATES.DISPATCHED)
 
-    const result = await useCase.execute({
-      possessionId: 'POSS-001',
+    // 2. DISPATCHED -> CAPTURED
+    const s2 = await useCase.execute({
+      possessionId: 'POSS-FULL-01',
+      action: 'SUBMIT_FIELD_CAPTURE',
+      toState: POSSESSION_STATES.CAPTURED,
+      user: { id: 8, roles: ['Field Officer'], permissions: ['possession.capture'] },
+      justification: 'Field inspection completed with GPS trace, photographs, and demolished structure check',
+    })
+    expect(s2.isSuccess).toBe(true)
+    expect(s2.value!.toState).toBe(POSSESSION_STATES.CAPTURED)
+
+    // 3. CAPTURED -> GEOTAG_VERIFIED
+    const s3 = await useCase.execute({
+      possessionId: 'POSS-FULL-01',
+      action: 'VERIFY_GEOTAG',
+      toState: POSSESSION_STATES.GEOTAG_VERIFIED,
+      user: { id: 5, roles: ['Colliery Surveyor'], permissions: ['possession.verify_geotag'] },
+      justification: 'Boundary pillars verified within 0.50m closure tolerance and zero encroachments',
+    })
+    expect(s3.isSuccess).toBe(true)
+    expect(s3.value!.toState).toBe(POSSESSION_STATES.GEOTAG_VERIFIED)
+
+    // 4. GEOTAG_VERIFIED -> SIGNED_LOCKED
+    const s4 = await useCase.execute({
+      possessionId: 'POSS-FULL-01',
       action: 'SIGN_AND_LOCK',
       toState: POSSESSION_STATES.SIGNED_LOCKED,
-      user: { id: 12, roles: ['Mine Manager'] },
+      user: { id: 12, roles: ['Mine Manager'], permissions: ['possession.sign_manager'] },
       justification: 'Joint inspection signed by Collector and Mine Manager; parcel verified clear of encroachments',
       meta: {
         collector_signed: true,
@@ -585,8 +785,63 @@ describe('AdvancePossessionWorkflowUseCase (Module 5 Integration)', () => {
         proposalId: 'PROP-100',
       },
     })
+    expect(s4.isSuccess).toBe(true)
+    expect(s4.value!.toState).toBe(POSSESSION_STATES.SIGNED_LOCKED)
+  })
 
-    expect(result.isSuccess).toBe(true)
-    expect(result.value!.toState).toBe(POSSESSION_STATES.SIGNED_LOCKED)
+  it('supports SOP §9 INCOMPLETE and REJECTED exception branches and re-capture recovery loops', async () => {
+    const useCase = new AdvancePossessionWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'POSSESSION',
+        entity_id: 'POSS-BRANCH-01',
+        flow_code: 'POSSESSION',
+        state: POSSESSION_STATES.DISPATCHED,
+      },
+    })
+
+    // DISPATCHED -> INCOMPLETE (standing structure)
+    const incRes = await useCase.execute({
+      possessionId: 'POSS-BRANCH-01',
+      action: 'FLAG_INCOMPLETE',
+      toState: POSSESSION_STATES.INCOMPLETE,
+      user: { id: 8, roles: ['Field Officer'], permissions: ['possession.capture'] },
+      justification: 'Dwelling structure still standing on parcel; family vacating within 14 days',
+    })
+    expect(incRes.isSuccess).toBe(true)
+    expect(incRes.value!.toState).toBe(POSSESSION_STATES.INCOMPLETE)
+
+    // INCOMPLETE -> CAPTURED (obstruction resolved)
+    const recapIncRes = await useCase.execute({
+      possessionId: 'POSS-BRANCH-01',
+      action: 'RE_CAPTURE_FROM_INCOMPLETE',
+      toState: POSSESSION_STATES.CAPTURED,
+      user: { id: 8, roles: ['Field Officer'], permissions: ['possession.capture'] },
+      justification: 'Standing dwelling demolished and fresh GPS capture uploaded for verification',
+    })
+    expect(recapIncRes.isSuccess).toBe(true)
+    expect(recapIncRes.value!.toState).toBe(POSSESSION_STATES.CAPTURED)
+
+    // CAPTURED -> REJECTED (geodesic closure failure)
+    const rejRes = await useCase.execute({
+      possessionId: 'POSS-BRANCH-01',
+      action: 'REJECT_GEOTAG',
+      toState: POSSESSION_STATES.REJECTED,
+      user: { id: 5, roles: ['Colliery Surveyor'], permissions: ['possession.verify_geotag'] },
+      justification: 'Geodesic misclosure exceeded 0.50m tolerance; returning for pillar re-survey',
+    })
+    expect(rejRes.isSuccess).toBe(true)
+    expect(rejRes.value!.toState).toBe(POSSESSION_STATES.REJECTED)
+
+    // REJECTED -> DISPATCHED (re-dispatch for full re-survey)
+    const redispRes = await useCase.execute({
+      possessionId: 'POSS-BRANCH-01',
+      action: 'RE_CAPTURE_FROM_REJECTED',
+      toState: POSSESSION_STATES.DISPATCHED,
+      user: { id: 5, roles: ['Colliery Surveyor'], permissions: ['possession.dispatch'] },
+      justification: 'Re-dispatching survey team with calibrated DGPS rover for boundary re-survey',
+    })
+    expect(redispRes.isSuccess).toBe(true)
+    expect(redispRes.value!.toState).toBe(POSSESSION_STATES.DISPATCHED)
   })
 })

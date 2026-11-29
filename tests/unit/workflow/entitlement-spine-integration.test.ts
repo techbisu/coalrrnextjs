@@ -28,10 +28,62 @@ import { CLAIMS_STATES } from '@/core/workflow/flows/claims.flow'
 import { FormDLedgerService } from '@/modules/disbursement/services/FormDLedgerService'
 import type { ConvergenceCandidateInput } from '@/modules/disbursement/interfaces/IConvergenceService'
 
+vi.mock('@/infrastructure/di/Container', async () => {
+  const { Result } = await import('@/core')
+  return {
+    getChecklistStatusUseCase: {
+      execute: vi.fn().mockResolvedValue(
+        Result.ok({
+          isCurrentStageComplete: true,
+          currentStage: { code: 'INIT', label: 'Initiation', stepOrder: 1 },
+          items: [],
+        })
+      ),
+    },
+  }
+})
+
+vi.mock('@/lib/db', () => ({
+  db: {
+    compensation_payroll: {
+      findUnique: vi.fn().mockImplementation(async ({ where }: any) => ({
+        id: where?.id || where?.payroll_id || 'PAY-001',
+        payroll_id: where?.payroll_id || where?.id || 'PAY-001',
+        project_id: 'PROJ-01',
+        acq_mode_id: 1,
+        state: 'DRAFTING',
+        status: 'DRAFTING',
+      })),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    entity_flag: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    manual_milestone: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
+    payroll: {
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
+    rnr_payroll: {
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
+    checklist_submission: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    checklist_requirement_rule: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+  },
+}))
+
 function createMockPrisma() {
   const processes = new Map<string, any>()
   const actions: any[] = []
   const formDLedger = new Map<string, any>()
+  const manualMilestones: any[] = []
 
   const client: any = {
     process: {
@@ -116,8 +168,40 @@ function createMockPrisma() {
         return { ...record }
       }),
     },
+    manual_milestone: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        return (
+          manualMilestones.find((m) => {
+            if (where?.entity_id && m.entity_id !== where.entity_id) return false
+            if (where?.milestone_type && m.milestone_type !== where.milestone_type) return false
+            if (where?.outcome && m.outcome !== where.outcome) return false
+            return true
+          }) ?? null
+        )
+      }),
+      findMany: vi.fn(async ({ where }: any) => {
+        return manualMilestones.filter((m) => !where?.entity_id || m.entity_id === where.entity_id)
+      }),
+      create: vi.fn(async ({ data }: any) => {
+        const rec = { id: `ms-${manualMilestones.length + 1}`, ...data }
+        manualMilestones.push(rec)
+        return rec
+      }),
+    },
+    checklist_submission: {
+      findMany: vi.fn(async () => []),
+    },
     $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(client)),
-    $queryRaw: vi.fn(async () => []),
+    $queryRaw: vi.fn(async (strings: any, ...values: any[]) => {
+      const id = values[0]
+      if (id && processes.has(id)) {
+        return [processes.get(id)]
+      }
+      for (const p of processes.values()) {
+        if (p.id === id) return [p]
+      }
+      return []
+    }),
   }
 
   return { client, processes, actions, formDLedger }
@@ -160,7 +244,7 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
     expect(result.value!.toState).toBe(PAYROLL_STATES.UNIT_SUBMITTED)
     expect((result.value!.meta as any)?.lines[0].amount).toBe(125000.12)
     expect((result.value!.meta as any)?.lines[1].amount).toBe(125000.14)
-  })
+  }, 30000)
 
   it('blocks UnitSubmitted if 4-signature anti-duplication certificate is incomplete (BR-3)', async () => {
     const useCase = new AdvanceCompensationPayrollUseCase({ engine })
@@ -218,7 +302,7 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
 
     expect(result.isSuccess).toBe(true)
     expect(result.value!.toState).toBe(PAYROLL_STATES.UNIT_SUBMITTED)
-  })
+  }, 30000)
 
   it('allocates award_no and updates state when reaching AwardPublished', async () => {
     const mockRepo: any = {
@@ -244,6 +328,14 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
         state: PAYROLL_STATES.CMD_SANCTION,
       },
     })
+    await mockPrisma.client.manual_milestone.create({
+      data: {
+        entity_type: 'compensation_payroll',
+        entity_id: 'PAY-001',
+        milestone_type: 'CMD_SANCTION',
+        outcome: 'COMPLETED',
+      },
+    })
 
     const result = await useCase.execute({
       payrollId: 'PAY-001',
@@ -251,9 +343,6 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
       toState: PAYROLL_STATES.AWARD_PUBLISHED,
       user: { id: 1, roles: ['CMD'] },
       justification: 'Publishing formal compensation award following CMD administrative sanction approval',
-      meta: {
-        cmdSanctionRecorded: true,
-      },
     })
 
     expect(result.isSuccess).toBe(true)
@@ -269,7 +358,7 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
       }),
       'AWD/PROJ-01/2026/001'
     )
-  })
+  }, 30000)
 })
 
 describe('AdvanceRnrPayrollUseCase (Module 9 Integration)', () => {

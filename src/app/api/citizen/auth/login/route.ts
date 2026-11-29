@@ -6,7 +6,7 @@ import type { NextRequest } from 'next/server'
 import { generateAndSendOTP } from '@/lib/otp'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
 import { headers } from 'next/headers'
-import { findCitizenByMobile, createCitizenSessionToken } from '@/lib/citizen-auth'
+import { findCitizenByMobile, createCitizenSessionToken, applySessionCookies } from '@/lib/citizen-auth'
 import { systemConfigRepository } from '@/infrastructure/di/Container'
 import { authConfig } from '@/core/config/auth.config'
 import { db } from '@/lib/db'
@@ -61,9 +61,7 @@ export async function POST(req: NextRequest) {
             mobile: digits,
           },
         })
-        response.cookies.set(sess.cookieName, sess.token, sess.cookieOpts)
-        response.cookies.set(sess.timestampCookieName, Date.now().toString(), sess.cookieOpts)
-        return response
+        return applySessionCookies(response, sess)
       }
 
       if (mode === 'register') {
@@ -77,13 +75,16 @@ export async function POST(req: NextRequest) {
             expires_at,
           },
         })
-        return ok({
+        const response = ok({
           requireOtp: false,
           success: true,
           sessionId: session.id,
           isRegistered: false,
           message: 'OTP verification bypassed. Please proceed with registration.',
         })
+        response.cookies.set(authConfig.cookies.citizenSession, '', { maxAge: 0, path: '/', expires: new Date(0) })
+        response.cookies.set(authConfig.cookies.citizenSessionTimestamp, '', { maxAge: 0, path: '/', expires: new Date(0) })
+        return response
       }
     }
 
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
       { ipAddress: (await getRealIp()) ?? undefined, userAgent: h.get('user-agent') ?? undefined }
     )
 
-    return ok({
+    const response = ok({
       requireOtp: true,
       success: true,
       sessionId: result.sessionId,
@@ -106,6 +107,9 @@ export async function POST(req: NextRequest) {
         ? 'OTP sent to your registered mobile number.'
         : 'OTP sent to your mobile number. Proceed to verify and complete registration.',
     })
+    response.cookies.set(authConfig.cookies.citizenSession, '', { maxAge: 0, path: '/', expires: new Date(0) })
+    response.cookies.set(authConfig.cookies.citizenSessionTimestamp, '', { maxAge: 0, path: '/', expires: new Date(0) })
+    return response
   } catch (e) {
     return serverError('Failed to send OTP', e instanceof Error ? e.message : String(e))
   }

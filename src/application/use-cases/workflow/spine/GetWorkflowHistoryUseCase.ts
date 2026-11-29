@@ -130,30 +130,9 @@ export class GetWorkflowHistoryUseCase
           }
         }
         if (procResult.isFailure || !procResult.value) {
-          // If no process exists yet, auto-create if flowCode can be resolved, or return empty history
-          let targetFlow = request.flowCode
-          if (!targetFlow && request.entityType) {
-            try {
-              targetFlow = normalizeModuleCode(request.entityType)
-            } catch {
-              // ignore
-            }
-          }
-
-          if (targetFlow && (FLOWS[targetFlow] || this.engine.getFlow?.(targetFlow))) {
-            const createResult = await this.engine.createProcess({
-              entityType: request.entityType,
-              entityId: request.entityId,
-              flowCode: targetFlow,
-            })
-            if (createResult.isSuccess && createResult.value) {
-              processId = createResult.value.id
-            } else {
-              return Ok([])
-            }
-          } else {
-            return Ok([])
-          }
+          // A13: Do not perform write/insert operations on a read endpoint.
+          // Return empty history if no process exists yet.
+          return Ok([])
         } else {
           processId = procResult.value.id
         }

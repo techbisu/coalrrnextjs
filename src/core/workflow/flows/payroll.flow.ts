@@ -162,6 +162,8 @@ export const payrollFlow: FlowDefinition = {
       to: PAYROLL_STATES.CMD_SANCTION,
       requiredRoles: ['tier.hq_office', 'GeneralManager', 'GMLre', 'Admin'],
       guards: ['checklistComplete'],
+      requiredMilestone: 'DIRECTOR_CONSENT',
+      autoProgressable: true,
       metadata: { label: 'Submit for CMD Sanction', variant: 'primary' },
     },
     {
@@ -179,7 +181,9 @@ export const payrollFlow: FlowDefinition = {
       from: PAYROLL_STATES.CMD_SANCTION,
       to: PAYROLL_STATES.AWARD_PUBLISHED,
       requiredRoles: ['tier.hq_office', 'GeneralManager', 'GMLre', 'Admin'],
-      guards: ['cmdSanctionCompleted', 'checklistComplete'],
+      guards: ['milestoneRecorded', 'checklistComplete'],
+      requiredMilestone: 'CMD_SANCTION',
+      autoProgressable: true,
       metadata: { label: 'Publish Land Compensation Award', variant: 'primary' },
     },
     {
@@ -187,7 +191,8 @@ export const payrollFlow: FlowDefinition = {
       from: PAYROLL_STATES.CMD_SANCTION,
       to: PAYROLL_STATES.AWARD_PUBLISHED,
       requiredRoles: ['tier.hq_office', 'GeneralManager', 'GMLre', 'Admin'],
-      guards: ['cmdSanctionCompleted', 'checklistComplete'],
+      guards: ['milestoneRecorded', 'checklistComplete'],
+      requiredMilestone: 'CMD_SANCTION',
       metadata: { label: 'Publish Land Compensation Award', variant: 'primary' },
     },
 

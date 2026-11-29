@@ -32,7 +32,11 @@ import {
   getAllowedTransitions,
   WorkflowFlowNotFoundError,
 } from '@/core/workflow/spine/registry'
-import { GUARDS, validateGuardsRegistered } from '@/core/workflow/spine/guards'
+import {
+  GUARDS,
+  validateGuardsRegistered,
+  validateEdgeDeclarations,
+} from '@/core/workflow/spine/guards'
 import type { FlowDefinition } from '@/core/workflow/spine/types'
 
 const ALL_FLOWS: FlowDefinition[] = [
@@ -145,6 +149,21 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
     }
   })
 
+  it('validates all edge declarations across all flows and marks sealRequired on apex land acquisition states', () => {
+    expect(() => validateEdgeDeclarations(ALL_FLOWS)).not.toThrow()
+
+    for (const flow of [
+      landAcquisitionCbaFlow,
+      landAcquisitionDPFlow,
+      landAcquisitionRfctlarrFlow,
+    ]) {
+      expect(flow.states.DirectorConsentPending.sealRequired).toBe(true)
+      expect(flow.states.CmdSanctionPending.sealRequired).toBe(true)
+      expect(flow.states.AdministrativeApproval.sealRequired).toBe(true)
+      expect(flow.states.BoardEscalation.sealRequired).toBe(true)
+    }
+  })
+
   it('registers ChecklistFullySatisfiedGuard and attaches all C6 domain guards to flow edges', () => {
     expect(GUARDS.ChecklistFullySatisfiedGuard).toBeTypeOf('function')
 
@@ -248,6 +267,37 @@ describe('Central Flow Registry (FLOWS) & resolveFlow() Resolver', () => {
 
     const invalid = getStateNode(possessionFlow, 'NonExistentState')
     expect(invalid).toBeUndefined()
+  })
+
+  it('enforces the canonical 7-state SOP §9 machine on possessionFlow with zero retired 9-state codes', () => {
+    const stateKeys = Object.keys(possessionFlow.states)
+    expect(stateKeys).toEqual([
+      'AWAITING_DISPATCH',
+      'DISPATCHED',
+      'CAPTURED',
+      'GEOTAG_VERIFIED',
+      'SIGNED_LOCKED',
+      'INCOMPLETE',
+      'REJECTED',
+    ])
+    expect(possessionFlow.initialState).toBe('AWAITING_DISPATCH')
+    expect(possessionFlow.states.INCOMPLETE.isTerminal).toBeFalsy()
+    expect(possessionFlow.states.REJECTED.isTerminal).toBeFalsy()
+    expect(possessionFlow.states.SIGNED_LOCKED.isTerminal).toBe(true)
+
+    const actions = new Set(possessionFlow.transitions.map((t) => t.action))
+    expect(Array.from(actions)).toEqual(
+      expect.arrayContaining([
+        'DISPATCH_TEAM',
+        'SUBMIT_FIELD_CAPTURE',
+        'VERIFY_GEOTAG',
+        'SIGN_AND_LOCK',
+        'FLAG_INCOMPLETE',
+        'RE_CAPTURE_FROM_INCOMPLETE',
+        'REJECT_GEOTAG',
+        'RE_CAPTURE_FROM_REJECTED',
+      ])
+    )
   })
 
   it('retrieves allowed transitions correctly with getAllowedTransitions()', () => {

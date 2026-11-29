@@ -15,7 +15,7 @@ describe('Module 4: Compensation Payroll Workflow Guards & State Projection', ()
   })
 
   describe('valuationReconciled Guard (BR-4 financial scrutiny)', () => {
-    it('passes when skipValuationReconciliation or bypassGuards is provided in meta', async () => {
+    it('passes when skipValuationReconciliation is provided in meta', async () => {
       const ctx1: GuardContext = {
         entityType: 'compensation_payroll',
         entityId: 'pay-1',
@@ -28,13 +28,6 @@ describe('Module 4: Compensation Payroll Workflow Guards & State Projection', ()
       }
       const res1 = await payrollGuards.valuationReconciled(ctx1)
       expect(res1.passed).toBe(true)
-
-      const ctx2: GuardContext = {
-        ...ctx1,
-        meta: { bypassGuards: true },
-      }
-      const res2 = await payrollGuards.valuationReconciled(ctx2)
-      expect(res2.passed).toBe(true)
     })
 
     it('passes when meta.valuationReconciled is explicitly true', async () => {
