@@ -42,10 +42,19 @@ export class ConfigCacheService {
   private static getRedis(): Redis | null {
     if (process.env.NODE_ENV === 'production' && !this.redisClient && process.env.REDIS_URL) {
       try {
-        this.redisClient = new Redis(process.env.REDIS_URL, {
-          maxRetriesPerRequest: 2,
+        const client = new Redis(process.env.REDIS_URL, {
+          maxRetriesPerRequest: 1,
           enableOfflineQueue: false,
+          connectTimeout: 2000,
+          lazyConnect: true,
         })
+        client.on('error', (err) => {
+          // Prevent unhandled error events from crashing or spamming stdout
+          if (process.env.NODE_ENV !== 'production') {
+            console.warn('[ConfigCacheService] Redis client error:', err.message)
+          }
+        })
+        this.redisClient = client
       } catch (err) {
         console.warn('[ConfigCacheService] Redis initialization failed, falling back to L1 cache:', err)
       }

@@ -276,6 +276,87 @@ export class PrismaClaimRepository implements IClaimRepository {
     });
   }
 
+  async findBlockingClaimForCitizenAndPlot(
+    citizen_id_hash: string,
+    plot_id: string,
+    exclude_states: readonly string[] = [],
+  ): Promise<any | null> {
+    return db.form_i_claim.findFirst({
+      where: {
+        OR: [
+          { citizen_id_hash },
+          { meta: { contains: citizen_id_hash } },
+        ],
+        form_i_claim_plot: {
+          some: {
+            OR: [{ plot_schedule_id: plot_id }, { plot_no: plot_id }],
+          },
+        },
+        AND: [
+          {
+            OR: [
+              { state: null },
+              { state: { notIn: [...exclude_states] } },
+            ],
+          },
+        ],
+      },
+      include: { form_i_claim_plot: true },
+    });
+  }
+
+  async countOpenUnverifiedClaimsByPanAndProposal(params: {
+    pan_hash: string;
+    proposal_id?: string | null;
+    exclude_states: readonly string[];
+  }): Promise<number> {
+    const where: any = {
+      match_status: 'UNVERIFIED',
+      AND: [
+        {
+          OR: [
+            { state: null },
+            { state: { notIn: [...params.exclude_states] } },
+          ],
+        },
+      ],
+    };
+    if (params.pan_hash) {
+      where.OR = [
+        { citizen_id_hash: params.pan_hash },
+        { meta: { contains: params.pan_hash } },
+      ];
+    }
+    if (params.proposal_id) where.proposal_id = params.proposal_id;
+    return db.form_i_claim.count({ where });
+  }
+
+  async countPayrollLinesForClaim(claimId: string): Promise<number> {
+    try {
+      return await db.compensation_payroll_line.count({ where: { claim_id: claimId } });
+    } catch {
+      return 0;
+    }
+  }
+
+  async releaseClaimedShareSlice(claimId: string): Promise<boolean> {
+    const claim = await db.form_i_claim.findUnique({
+      where: { id: claimId },
+      select: { id: true, state: true, share_reg_id: true },
+    });
+    if (!claim?.share_reg_id) return false;
+    if (claim.state === 'PaymentEligible' || claim.state === 'ApprovedForCompensation') return false;
+
+    const payrollLines = await db.compensation_payroll_line.count({ where: { claim_id: claimId } });
+    if (payrollLines > 0) return false;
+
+    const released = await db.share_register.updateMany({
+      where: { share_reg_id: claim.share_reg_id, claim_id: claimId },
+      data: { share_status: 'UNCLAIMED', claim_id: null, updt_ts: nowEpoch() },
+    });
+    return released.count > 0;
+  }
+
   async findByCitizen(criteria: { pan_hash?: string | null; citizen_id?: string | null }): Promise<any[]> {
     const orConditions: any[] = [];
     if (criteria.pan_hash) {

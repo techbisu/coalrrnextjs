@@ -66,6 +66,22 @@ export function formatDate(value: string | number | Date): string {
   return new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
+/**
+ * Date-of-birth display, DD/MM/YYYY (statutory form convention, e.g. "01/01/2000").
+ * Missing or unparseable values return the supplied fallback.
+ */
+export function formatDOB(
+  value: string | number | Date | null | undefined,
+  fallback = 'N/A'
+): string {
+  if (value === null || value === undefined || value === '') return fallback
+  const d = new Date(value)
+  if (isNaN(d.getTime())) return fallback
+  const day = String(d.getDate()).padStart(2, '0')
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  return `${day}/${month}/${d.getFullYear()}`
+}
+
 /** Date + time display, en-IN: "25 Aug 2026, 10:30 am". */
 export function formatDateTime(value: string | number | Date): string {
   return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))

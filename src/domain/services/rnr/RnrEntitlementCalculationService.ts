@@ -51,8 +51,7 @@ export interface RnrEntitlementItem {
     | 'HOUSE_PLOT'
     | 'SHIFTING'
     | 'SUBSISTENCE'
-    | 'CATTLE_SHED'
-    | 'VULNERABLE';
+    | 'CATTLE_SHED';
   name: string;
   amount: Decimal;
   description: string;
@@ -271,21 +270,6 @@ export class RnrEntitlementCalculationService {
           statutory_ref: 'RFCTLARR Act 2013 Schedule II, Para 7; CIL R&R Policy 2012',
         });
       }
-    }
-
-    // 5. Vulnerability Grant (for vulnerable families: SC, ST, BPL, female-headed, disabled)
-    if (isVulnerable) {
-      const vulnAmount = new Decimal(cfg.VULNERABILITY_GRANT).toDecimalPlaces(
-        2,
-        Decimal.ROUND_HALF_EVEN
-      );
-      items.push({
-        code: 'VULNERABLE',
-        name: 'Additional Vulnerability Grant',
-        amount: vulnAmount,
-        description: 'Statutory additional one-time grant for vulnerable families (SC/ST/BPL/female-headed/disabled).',
-        statutory_ref: 'RFCTLARR Act 2013 Schedule II, Para 5(2); CIL R&R Policy 2012',
-      });
     }
 
     // Total Cash Entitlement with Banker's Rounding

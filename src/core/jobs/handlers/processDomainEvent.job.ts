@@ -76,22 +76,9 @@ const handleCensusLockedReaction: DomainEventHandler = async (payload: any): Pro
           details.lines_created = populated.value.lines_created
           details.families_processed = populated.value.families_processed
           details.families_skipped = populated.value.families_skipped ?? 0
-        }
-
-        if (pafId) {
-          const vuln = await generateVulnerabilityLinesUseCase.execute({
-            payroll_id: activePayroll.id,
-            paf_id: pafId,
-          })
-          if (vuln.isFailure) {
-            console.error(
-              '[handleCensusLockedReaction] Failed to generate vulnerability lines:',
-              vuln.error
-            )
-            details.vulnerability_error = vuln.error
-          } else {
-            details.vulnerability_count = vuln.value.count
-          }
+          details.vulnerability_lines = populated.value.lines.filter(
+            (l: any) => l.vulnerability_flag != null
+          ).length
         }
       }
     } catch (err: any) {

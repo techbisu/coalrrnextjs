@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CLAIM_OWNERSHIP_SOURCES } from '@/core/config/claims.config'
 
 export const plotEntrySchema = z.object({
   plot_id: z.string().min(1, { message: 'validation.required' }),
@@ -37,7 +38,20 @@ export const plotEntrySchema = z.object({
 
 export const submitClaimSchema = z.object({
   share_reg_id: z.string().optional(),
-  ownership_source: z.enum(['RECORDED_OWNER', 'INHERITED', 'POST_NOTIFICATION_TRANSFEREE']).optional().default('RECORDED_OWNER'),
+  // Mirrors CLAIM_OWNERSHIP_SOURCES (src/core/config/claims.config.ts).
+  ownership_source: z
+    .enum([
+      CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER,
+      CLAIM_OWNERSHIP_SOURCES.INHERITED,
+      CLAIM_OWNERSHIP_SOURCES.POST_NOTIFICATION_TRANSFEREE,
+      CLAIM_OWNERSHIP_SOURCES.UNREGISTERED_CLAIMANT,
+    ])
+    .optional()
+    .default(CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER),
+  /** Set when the citizen re-files after a rejected/withdrawn/cancelled Form-I. */
+  supersedes_claim_id: z.string().min(1).optional(),
+  /** Mandatory acknowledgement of false-claim liability on the unverified track. */
+  false_claim_declaration_accepted: z.boolean().optional(),
   authType: z.enum(['pan', 'aadhaar', 'epic']).optional(),
   panNumber: z.string().optional(),
   pan_number: z.string().optional(),
@@ -127,7 +141,36 @@ export const submitClaimSchema = z.object({
     message: 'validation.caste_certificate_required',
     path: ['caste_certificate_doc_id'],
   }
+).refine(
+  (data) => {
+    if (data.ownership_source !== CLAIM_OWNERSHIP_SOURCES.UNREGISTERED_CLAIMANT) return true
+    // Unverified track: title proof + signed false-claim declaration are mandatory.
+    return Boolean(
+      data.false_claim_declaration_accepted === true &&
+        data.title_deed_doc_id &&
+        data.magistrate_affidavit_doc_id
+    )
+  },
+  {
+    message: 'claims.title_proof_required_for_unregistered_claim',
+    path: ['false_claim_declaration_accepted'],
+  }
 )
+
+export const rejectClaimSchema = z.object({
+  reason_code: z.string().min(1, { message: 'validation.required' }),
+  remarks: z.string().min(1, { message: 'validation.required' }),
+})
+
+export type RejectClaimInput = z.infer<typeof rejectClaimSchema>
+
+export const adjudicateUnverifiedClaimSchema = z.object({
+  /** Existing UNCLAIMED share_register slice to link. Omit to request amendment. */
+  share_reg_id: z.string().optional(),
+  remarks: z.string().optional(),
+})
+
+export type AdjudicateUnverifiedClaimInput = z.infer<typeof adjudicateUnverifiedClaimSchema>
 
 export type SubmitClaimInput = z.infer<typeof submitClaimSchema>
 export type PlotEntryInput = z.infer<typeof plotEntrySchema>

@@ -512,7 +512,7 @@ Non-discretionary statutory entitlement rules are encapsulated in `RnrEntitlemen
    - **Transportation / Shifting Allowance (Displaced)**: Flat ₹50,000 per family.
    - **Subsistence Allowance (Displaced)**: Flat ₹36,000 (₹3,000/month for 12 months) per family.
    - **Cattle Shed / Artisan Grant**: ₹25,000 for families owning livestock, dairy, cattle shed, or artisan assets.
-   - **Additional Vulnerability Grant**: ₹50,000 for SC, ST, BPL, female-headed, or disabled families.
+   - **Additional Vulnerability Grants (per-flag, DB-backed)**: Per-family statutory vulnerability grants sourced from `rnr.vulnerability_rate` — Female-headed ₹25,000, Disabled Member ₹30,000, SC/ST ₹20,000, BPL ₹15,000. No flat ₹50,000 vulnerability grant is created; eligibility is determined by `rnr.vulnerability_rate` flags, not by a flat domain-service amount.
 3. **Resettlement Colony 1-Plot-per-PAF Invariant (BR-46)**: Resettlement colony plots (`rnr.colony_plot`) are allotted strictly at most once per displaced PAF family head (`paf_id`). Re-allotment attempts fail closed with `FAMILY_ALREADY_ALLOTTED`.
 4. **Banker's Rounding (`HALF_EVEN`)**: All cash entitlements are computed via `decimal.js` with Banker's Rounding (`ROUND_HALF_EVEN`) to exactly 2 decimal places.
 
@@ -892,7 +892,7 @@ All permissions are registered under the canonical `'web'` guard namespace:
 | `DISPLACED_SHIFTING_GRANT`| CIL R&R Policy 2012 | Flat ₹50,000 per displaced family |
 | `DISPLACED_SUBSISTENCE` | CIL R&R Policy 2012 | Flat ₹36,000 (₹3,000/month $\times$ 12 months) |
 | `CATTLE_ARTISAN_GRANT` | CIL R&R Policy 2012 | ₹25,000 per eligible livestock/artisan family |
-| `VULNERABILITY_GRANT` | CIL R&R Policy 2012 | ₹50,000 per SC, ST, BPL, female-headed, or disabled family |
+| `VULNERABILITY_GRANT` | CIL R&R Policy 2012 | Per-flag vulnerability grants (FEMALE_HEADED ₹25k, DISABLED_MEMBER ₹30k, SC_ST ₹20k, BPL ₹15k) sourced from `rnr.vulnerability_rate`; no flat ₹50,000 line |
 | `NOMINEE_POOL_THRESHOLD` | CIL R&R Policy 2012 | $\ge 2.0000$ acres of compensated land per employment quota |
 
 ### Appendix C: Naming Convention & Key Identity Enforcement

@@ -82,6 +82,5 @@ export const rnrConfig = {
     SHIFTING_ALLOWANCE: 50000,
     SUBSISTENCE_ALLOWANCE: 36000, // ₹3,000/mo x 12 months
     CATTLE_SHED_ARTISAN_GRANT: 25000,
-    VULNERABILITY_GRANT: 50000,
   },
 } as const

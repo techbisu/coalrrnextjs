@@ -1389,8 +1389,9 @@ function VulnerabilityBenefitsTab({
   onOpenGenerateModal: () => void
 }) {
   const isDrafting = payroll.state === 'Drafting'
+  const SANCTIONED_VULN_FLAGS = ['FEMALE_HEADED', 'DISABLED_MEMBER', 'SC_ST', 'BPL'] as const
   const vulnLines = (payroll.lines || []).filter(
-    (l) => l.line_kind === 'VULNERABLE' || l.vulnerability_flag != null
+    (l) => l.vulnerability_flag != null && (SANCTIONED_VULN_FLAGS as readonly string[]).includes(l.vulnerability_flag)
   )
 
   const getVulnBadge = (flag?: string | null) => {

@@ -2,375 +2,247 @@ import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumen
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
-import { formatFixedNumber, maskPan, maskPhoneNumber } from '@/lib/utils/formatters'
+import { formatDOB, formatFixedNumber } from '@/lib/utils/formatters'
+import { storageProvider } from '@/infrastructure/di/modules/file.di'
 
-/**
- * Converts a Date object into English words (e.g. 15/08/1995 -> "Fifteenth August Nineteen Hundred Ninety Five")
- */
-function convertDateToWords(date: Date): string {
-  if (!date || isNaN(date.getTime())) return 'N/A'
-  const days = [
-    '', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth',
-    'Eleventh', 'Twelfth', 'Thirteenth', 'Fourteenth', 'Fifteenth', 'Sixteenth', 'Seventeenth', 'Eighteenth', 'Nineteenth', 'Twentieth',
-    'Twenty First', 'Twenty Second', 'Twenty Third', 'Twenty Fourth', 'Twenty Fifth', 'Twenty Sixth', 'Twenty Seventh', 'Twenty Eighth', 'Twenty Ninth', 'Thirtieth', 'Thirty First'
-  ]
-  const months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
-  ]
-  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen']
-  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-  const numToWords = (n: number): string => {
-    if (n < 20) return ones[n]
-    if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + ones[n % 10] : '')
-    if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 !== 0 ? ' ' + numToWords(n % 100) : '')
-    return String(n)
+function pickStr(fallback: string, ...candidates: unknown[]): string {
+  for (const val of candidates) {
+    if (val !== null && val !== undefined) {
+      const s = String(val).trim()
+      if (s.length > 0 && s !== 'null' && s !== 'undefined') {
+        return s
+      }
+    }
   }
-
-  const d = date.getDate()
-  const m = date.getMonth()
-  const y = date.getFullYear()
-
-  let yearWords = ''
-  if (y >= 2000 && y < 2100) {
-    const rem = y - 2000
-    yearWords = rem === 0 ? 'Two Thousand' : `Two Thousand ${numToWords(rem)}`
-  } else if (y >= 1900 && y < 2000) {
-    const rem = y - 1900
-    yearWords = rem === 0 ? 'Nineteen Hundred' : `Nineteen Hundred ${numToWords(rem)}`
-  } else {
-    yearWords = String(y)
-  }
-
-  const dayStr = days[d] || String(d)
-  const monthStr = months[m] || ''
-
-  return `${dayStr} ${monthStr} ${yearWords}`.trim()
+  return fallback
 }
 
-function formatDDMMYYYY(dateVal: any): string {
-  if (!dateVal) return 'N/A'
-  const d = new Date(dateVal)
-  if (isNaN(d.getTime())) return String(dateVal)
-  const day = String(d.getDate()).padStart(2, '0')
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const year = d.getFullYear()
-  return `${day}/${month}/${year}`
+function toNum(val: unknown): number {
+  if (val === null || val === undefined) return 0
+  const n = Number(val)
+  return Number.isFinite(n) ? n : 0
 }
 
 /**
- * FormVResolver — Statutory Form-V Nominee Employment Application Resolver
+ * FormVResolver — Statutory Form-V (Application of Nominee for Employment Against Land)
  *
- * Implements CIL R&R Policy 2012 / ECL SOP Form-V:
- * - 20 Statutory Bio-data fields
- * - Land Schedule Table (plots pooled across PAF/landowners meeting the 2-acre quota)
- * - Dual persona support: PAF nominee vs Fresh external registered nominee
- * - Anti-fraud statutory affirmations
+ * Resolves nominee demographics, educational/technical qualifications, ECL/CIL relative
+ * employment particulars, offered/pooled land parcel table rows, and possession summary
+ * for `src/lib/engines/docx/templates/FORM-V-Template.docx`.
+ *
+ * Template Codes: FORM_V, EMP_FORM_V
  */
 export class FormVResolver implements IDocumentResolver {
   async resolve(
     applicationId: string,
-    context?: Record<string, any>
+    context?: Record<string, unknown>
   ): Promise<DocumentResolverResult> {
     try {
       const cleanId = String(applicationId || '').trim()
+      const isUuid = UUID_REGEX.test(cleanId)
 
-      // 1. Resolve application and linked pool
-      let app = await db.application.findFirst({
-        where: {
-          OR: [
-            { application_id: cleanId },
-            { application_code: cleanId },
-            { pool_id: cleanId },
-          ],
-        },
-        include: {
-          nominee_pool: {
+      // 1. Resolve employment.application -> employment.nominee_pool -> fallback claims.form_i_claim
+      let app = cleanId
+        ? await db.application.findFirst({
+            where: {
+              OR: [
+                ...(isUuid ? [{ application_id: cleanId }] : []),
+                { application_code: cleanId },
+                ...(isUuid ? [{ pool_id: cleanId }] : []),
+              ],
+            },
             include: {
-              nominee_pool_contribution: {
+              project: true,
+              nominee_pool: {
                 include: {
-                  share_register: true,
+                  land_owner: true,
+                  project: true,
+                  nominee_pool_contribution: {
+                    include: {
+                      share_register: true,
+                    },
+                  },
                 },
               },
-              land_owner: true,
             },
-          },
-          project: true,
-        },
-      })
+          })
+        : null
 
-      let pool: any = app?.nominee_pool || null
+      let pool = app?.nominee_pool ?? null
 
-      if (!pool) {
+      if (!pool && cleanId) {
         pool = await db.employment_nominee_pool.findFirst({
           where: {
             OR: [
-              { pool_id: cleanId },
+              ...(isUuid ? [{ pool_id: cleanId }] : []),
               { nominee_pan_hash: cleanId },
               { nominee_name: cleanId },
             ],
           },
           include: {
+            land_owner: true,
+            project: true,
             nominee_pool_contribution: {
               include: {
                 share_register: true,
               },
             },
-            land_owner: true,
+          },
+        })
+      }
+
+      if (!app && pool?.pool_id) {
+        app = await db.application.findFirst({
+          where: { pool_id: pool.pool_id },
+          include: {
             project: true,
-            application: {
-              take: 1,
-              orderBy: { entry_ts: 'desc' },
-              include: { project: true },
+            nominee_pool: {
+              include: {
+                land_owner: true,
+                project: true,
+                nominee_pool_contribution: {
+                  include: {
+                    share_register: true,
+                  },
+                },
+              },
             },
           },
-        }) as any
-
-        if (pool?.application?.[0]) {
-          app = pool.application[0]
-        }
-      }
-
-      if (!app && !pool) {
-        return {
-          fields: {
-            ApplicationId: cleanId,
-            ApplicationCode: cleanId,
-            NomineeName: 'N/A',
-            CandidateName: 'N/A',
-            FatherHusbandName: 'N/A',
-            Status: 'NOT_FOUND',
-            DateOfApplication: new Date().toLocaleDateString('en-IN'),
-          },
-          tables: {
-            LandScheduleTable: [],
-            NominatedPlots: [],
-            Plots: [],
-            NomineePlotTable: [],
-          },
-        }
-      }
-
-      // 2. Fetch linked contributions and claims
-      const contributions = pool?.nominee_pool_contribution || []
-      const claimIds = [
-        ...new Set(
-          contributions
-            .map((c: any) => c.form_i_claim_id ?? c.share_register?.claim_id)
-            .filter(Boolean)
-        ),
-      ] as string[]
-
-      const claimRows = claimIds.length
-        ? await db.form_i_claim.findMany({
-          where: { id: { in: claimIds } },
-          include: { form_i_claim_plot: true },
         })
-        : []
-      const claimMap = new Map(claimRows.map((c) => [c.id, c]))
-      const primaryClaim: any = claimRows[0] || {}
+      }
 
-      // 3. Multi-source Candidate Bio-data resolution (form_v_data -> app -> pool -> citizen.account -> land_owner -> paf)
-      const formVData = (app?.form_v_data as Record<string, any>) || context?.form_data || context?.form_v_data || {}
-      const nomineePanHash = app?.nominee_pan_hash || pool?.nominee_pan_hash || ''
+      // Fallback: if applicationId is a form_i_claim id or claim_code
+      type ClaimWithPlots = NonNullable<
+        Awaited<ReturnType<typeof db.form_i_claim.findFirst<{ include: { form_i_claim_plot: true } }>>>
+      >
+      let directClaim: ClaimWithPlots | null = null
 
-      // Query citizen account if pan_hash exists
-      const citizenAcc = nomineePanHash
-        ? await db.account.findFirst({ where: { pan_hash: nomineePanHash } })
-        : null
-
-      // Query land_owner if owner_id exists
-      const landOwnerRec = (pool?.owner_id || app?.nominee_owner_id)
-        ? await db.land_owner.findFirst({
+      if (!pool && !app && cleanId) {
+        directClaim = await db.form_i_claim.findFirst({
           where: {
-            OR: [
-              { owner_id: pool?.owner_id || app?.nominee_owner_id },
-              ...(nomineePanHash ? [{ pan_hash: nomineePanHash }] : []),
-            ],
+            OR: [{ id: cleanId }, { claim_code: cleanId }],
+          },
+          include: {
+            form_i_claim_plot: true,
           },
         })
-        : (nomineePanHash ? await db.land_owner.findFirst({ where: { pan_hash: nomineePanHash } }) : null)
 
-      // Query paf_family_member if applicable (without enforcing PAF-only membership)
-      const pafMember = nomineePanHash
-        ? await db.paf_family_member.findFirst({
-          where: { pan_hash: nomineePanHash },
-          include: { paf_family: true },
-        })
+        if (directClaim) {
+          const linkedContrib = await db.employment_nominee_pool_contribution.findFirst({
+            where: { form_i_claim_id: directClaim.id },
+          })
+          if (linkedContrib?.pool_id) {
+            pool = await db.employment_nominee_pool.findUnique({
+              where: { pool_id: linkedContrib.pool_id },
+              include: {
+                land_owner: true,
+                project: true,
+                nominee_pool_contribution: {
+                  include: {
+                    share_register: true,
+                  },
+                },
+              },
+            })
+            if (pool?.pool_id) {
+              app = await db.application.findFirst({
+                where: { pool_id: pool.pool_id },
+                include: {
+                  project: true,
+                  nominee_pool: {
+                    include: {
+                      land_owner: true,
+                      project: true,
+                      nominee_pool_contribution: {
+                        include: {
+                          share_register: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              })
+            }
+          }
+        }
+      }
+
+      if (!app && !pool && !directClaim) {
+        return this.emptyResult()
+      }
+
+      // Merge saved form_v_data with runtime context
+      const appFormVData =
+        app?.form_v_data && typeof app.form_v_data === 'object' && !Array.isArray(app.form_v_data)
+          ? (app.form_v_data as Record<string, unknown>)
+          : {}
+      const ctxFormData =
+        context?.form_data && typeof context.form_data === 'object' && !Array.isArray(context.form_data)
+          ? (context.form_data as Record<string, unknown>)
+          : {}
+      const formData: Record<string, unknown> = {
+        ...appFormVData,
+        ...(context || {}),
+        ...ctxFormData,
+      }
+
+      // 2. Batch-fetch linked claims for contributions
+      const allContribs = pool?.nominee_pool_contribution ?? []
+      const activeContribs = allContribs.filter((c) => c.status !== 'REVOKED')
+      const contribsToUse = activeContribs.length > 0 ? activeContribs : allContribs
+
+      const claimIds = Array.from(
+        new Set(
+          contribsToUse
+            .map((c) => c.form_i_claim_id ?? c.share_register?.claim_id)
+            .filter((id): id is string => Boolean(id))
+        )
+      )
+
+      const claimRows: ClaimWithPlots[] =
+        claimIds.length > 0
+          ? await db.form_i_claim.findMany({
+              where: { id: { in: claimIds } },
+              include: { form_i_claim_plot: true },
+            })
+          : directClaim
+            ? [directClaim]
+            : []
+
+      const claimMap = new Map<string, ClaimWithPlots>(claimRows.map((c) => [c.id, c]))
+      const primaryClaim: ClaimWithPlots | null = claimRows[0] ?? directClaim ?? null
+
+      // 3. Resolve Nominee Profile (citizen.account + master.land_owner)
+      const nomineeOwnerId = app?.nominee_owner_id || pool?.owner_id || primaryClaim?.owner_id || null
+      const nomineePanHash = (app?.nominee_pan_hash || pool?.nominee_pan_hash || primaryClaim?.citizen_id_hash || '').trim()
+
+      let nomineeAcc = nomineeOwnerId
+        ? await db.account.findFirst({ where: { owner_id: nomineeOwnerId } }).catch(() => null)
         : null
-
-      // 3.1 Field 1: Candidate / Nominee Name
-      const nomineeName = (
-        formVData.NomineeName ||
-        formVData.CandidateName ||
-        formVData.nominee_name ||
-        app?.nominee_name ||
-        pool?.nominee_name ||
-        citizenAcc?.full_name ||
-        landOwnerRec?.full_name ||
-        pafMember?.member_name ||
-        'N/A'
-      ).trim()
-
-      // 3.2 Field 2: Father / Husband Name
-      const fatherHusbandName = (
-        formVData.FatherHusbandName ||
-        formVData.FatherName ||
-        formVData.father_husband_name ||
-        formVData.nominee_father_name ||
-        citizenAcc?.father_husband_name ||
-        primaryClaim.father_husband_name ||
-        'N/A'
-      ).trim()
-
-      // 3.3 Field 3: Permanent Address
-      const permanentAddress = (
-        formVData.PermanentAddress ||
-          formVData.permanent_address ||
-          app?.nominee_address ||
-          landOwnerRec?.permanent_address ||
-          citizenAcc?.full_name ? `${citizenAcc?.father_husband_name ? 'C/O ' + citizenAcc.father_husband_name + ', ' : ''}` : ''
-      ).trim() || landOwnerRec?.permanent_address || primaryClaim.permanent_address || primaryClaim.present_address || 'N/A'
-
-      // 3.4 Field 4: Present Address
-      const presentAddress = (
-        formVData.PresentAddress ||
-        formVData.present_address ||
-        landOwnerRec?.present_address ||
-        permanentAddress ||
-        'N/A'
-      ).trim()
-
-      // 3.5 Field 5: Date of Birth & Age
-      let dobDate: Date | null = null
-      if (formVData.NomineeDob || formVData.NomineeDOB || formVData.date_of_birth || formVData.nominee_dob) {
-        dobDate = new Date(formVData.NomineeDob || formVData.NomineeDOB || formVData.date_of_birth || formVData.nominee_dob)
-      } else if (app?.nominee_dob) {
-        dobDate = new Date(app.nominee_dob)
-      } else if (citizenAcc?.date_of_birth) {
-        dobDate = new Date(citizenAcc.date_of_birth)
+      if (!nomineeAcc && nomineePanHash) {
+        nomineeAcc = await db.account.findUnique({ where: { pan_hash: nomineePanHash } }).catch(() => null)
+      }
+      if (!nomineeAcc && primaryClaim?.citizen_id) {
+        nomineeAcc = await db.account.findUnique({ where: { id: primaryClaim.citizen_id } }).catch(() => null)
       }
 
-      const nomineeDobFormatted = dobDate && !isNaN(dobDate.getTime()) ? formatDDMMYYYY(dobDate) : (formVData.NomineeDOB || formVData.NomineeDob || 'N/A')
-      const nomineeDobWords = dobDate && !isNaN(dobDate.getTime()) ? convertDateToWords(dobDate) : nomineeDobFormatted
-
-      // 3.6 Field 6: Gender
-      const rawGender = formVData.Gender || formVData.NomineeGender || formVData.gender || app?.nominee_gender || citizenAcc?.gender || pafMember?.gender || 'M'
-      let nomineeGender = 'Male'
-      if (String(rawGender).toUpperCase().startsWith('F')) {
-        nomineeGender = 'Female'
-      } else if (String(rawGender).toUpperCase().startsWith('T')) {
-        nomineeGender = 'Transgender'
+      let nomineeLandOwner = pool?.land_owner ?? null
+      if (!nomineeLandOwner && nomineeOwnerId) {
+        nomineeLandOwner = await db.land_owner.findUnique({ where: { owner_id: nomineeOwnerId } }).catch(() => null)
+      }
+      if (!nomineeLandOwner && nomineePanHash) {
+        nomineeLandOwner = await db.land_owner.findFirst({ where: { pan_hash: nomineePanHash } }).catch(() => null)
       }
 
-      // 3.7 Field 7: Category (General / SC / ST / OBC)
-      const nomineeCategory = (
-        formVData.Category ||
-        formVData.NomineeCategory ||
-        formVData.caste_category ||
-        app?.nominee_category ||
-        landOwnerRec?.caste_category ||
-        pafMember?.paf_family?.sc_st_obc ||
-        primaryClaim.caste ||
-        'General'
-      ).trim()
-
-      // 3.8 Field 8: Academic Education
-      const nomineeEducation = (
-        formVData.Education ||
-        formVData.NomineeEducation ||
-        formVData.nominee_education ||
-        formVData.academic_qualification ||
-        app?.nominee_education ||
-        'Matriculate'
-      ).trim()
-
-      // 3.9 Field 9: Technical / Professional Qualification
-      const technicalQualification = (
-        formVData.TechnicalQualification ||
-        formVData.technical_qualification ||
-        formVData.technical_skills ||
-        'NIL'
-      ).trim()
-
-      // 3.10 Field 10: Work Experience
-      const workExperience = (
-        formVData.WorkExperience ||
-        formVData.work_experience ||
-        'NIL'
-      ).trim()
-
-      // 3.11 Field 11: Identification Marks
-      const identificationMarks = (
-        formVData.IdentificationMarks ||
-        formVData.identification_marks ||
-        '1. A mole on right hand   2. NIL'
-      ).trim()
-
-      // 3.12 Field 12: Voter EPIC No
-      let voterEpicNo = formVData.VoterEpicNo || formVData.VoterCardNo || formVData.voter_epic || formVData.voter_id || ''
-      if (!voterEpicNo && primaryClaim.epic_no_enc) {
-        voterEpicNo = IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || ''
-      }
-      if (!voterEpicNo && primaryClaim.epic_no) {
-        voterEpicNo = primaryClaim.epic_no
-      }
-      if (!voterEpicNo) voterEpicNo = 'N/A'
-
-      // 3.13 Field 13: PAN Number
-      let nomineePan = formVData.NomineePan || formVData.PanNo || formVData.nominee_pan || formVData.pan_number || ''
-      if (!nomineePan && citizenAcc?.pan_number_enc) {
-        nomineePan = IdentityCryptoService.decrypt(citizenAcc.pan_number_enc) || ''
-      }
-      if (!nomineePan && pool?.nominee_pan_last4) {
-        nomineePan = `***-****-${pool.nominee_pan_last4}`
-      }
-      if (!nomineePan && primaryClaim.pan_number) {
-        nomineePan = primaryClaim.pan_number
-      }
-      const nomineePanUpper = nomineePan && nomineePan !== 'N/A' ? String(nomineePan).toUpperCase() : 'N/A'
-
-      // 3.14 Field 14: Aadhaar (Masked)
-      let rawAadhaar = formVData.AadhaarNo || formVData.NomineeAadhaar || formVData.aadhaar_number || ''
-      if (!rawAadhaar && primaryClaim.pan_last4) {
-        rawAadhaar = primaryClaim.pan_last4
-      }
-      const nomineeAadhaarMasked = rawAadhaar && rawAadhaar.length >= 4
-        ? `XXXX-XXXX-${rawAadhaar.slice(-4).toUpperCase()}`
-        : (formVData.NomineeAadhaarMasked || 'XXXX-XXXX-1234')
-
-      // 3.15 Field 15: Marital Status
-      const maritalStatus = (formVData.MaritalStatus || formVData.marital_status || 'Unmarried').trim()
-
-      // 3.16 Field 16: Nominee Phone
-      let nomineePhone = formVData.NomineePhone || formVData.phone || app?.nominee_phone || ''
-      if (!nomineePhone && citizenAcc?.mobile_number_enc) {
-        nomineePhone = IdentityCryptoService.decrypt(citizenAcc.mobile_number_enc) || ''
-      }
-      if (!nomineePhone && primaryClaim.mobile_number_enc) {
-        nomineePhone = IdentityCryptoService.decrypt(primaryClaim.mobile_number_enc) || ''
-      }
-      if (!nomineePhone) nomineePhone = '—'
-
-      // 3.17 Field 17: Relative In ECL
-      const relativeInEcl = (formVData.RelativeInEcl || formVData.relative_in_ecl || 'NIL').trim()
-
-      // 3.18 Field 18: Project & Area Name
-      const projectName = (app?.project as any)?.projNm || (pool?.project as any)?.projNm || pool?.proj_cd || 'ECL Mining Project'
-      const areaName = pool?.proj_cd || 'ECL Operating Area'
-
-      // 3.19 Field 19: Application Code
-      const applicationCode = app?.application_code || (pool?.pool_id ? `EMP/POOL/${pool.pool_id.slice(0, 8).toUpperCase()}` : cleanId)
-
-      // 3.20 Field 20: Date of Application
-      const submissionDate = app?.entry_ts
-        ? new Date(Number(app.entry_ts) * 1000)
-        : (pool?.entry_ts ? new Date(Number(pool.entry_ts) * 1000) : new Date())
-      const dateOfApplication = formatDDMMYYYY(submissionDate)
-
-      // 4. Passport Photo Resolution
-      const photoDocId = formVData.photo_doc_id || formVData.photo_file_id || primaryClaim.photo_doc_id || ''
+      // 4. Resolve Nominee Photo Buffer
+      const photoDocId = pickStr(
+        '',
+        formData.NomineePhotoDocId,
+        formData.photo_doc_id,
+        primaryClaim?.photo_doc_id
+      )
       let photoBuffer: Buffer | null = null
       if (photoDocId) {
         try {
@@ -379,265 +251,500 @@ export class FormVResolver implements IDocumentResolver {
             include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
           })
           if (fileRec?.file_version?.[0]?.storage_path) {
-            const { storageProvider } = await import('@/infrastructure/di/modules/file.di')
             photoBuffer = await storageProvider.download(fileRec.file_version[0].storage_path)
           }
-        } catch (photoErr) {
-          console.warn('[FormVResolver] Photo download warning:', photoErr)
+        } catch (err) {
+          console.warn('FormVResolver: failed to download nominee photo:', err)
         }
       }
 
-      // 5. Build Land Schedule Table
-      const tableRows: any[] = []
-      const distinctLandowners = new Set<string>()
-      const distinctPlots = new Set<string>()
-      let totalPooledAcres = 0
+      // 5. Resolve Nominee Personal & Qualification Fields
+      const nomineeName = pickStr(
+        'N/A',
+        formData.NomineeName,
+        formData.nominee_name,
+        app?.nominee_name,
+        pool?.nominee_name,
+        nomineeAcc?.full_name,
+        nomineeLandOwner?.full_name,
+        primaryClaim?.claimant_name
+      )
 
-      // Iterate through pool contributions
-      let slNo = 1
-      for (const contrib of contributions) {
-        const claim: any = claimMap.get(contrib.form_i_claim_id ?? contrib.share_register?.claim_id ?? '')
-        const plotNo = contrib.plot_id || contrib.share_register?.plot_no || claim?.form_i_claim_plot?.[0]?.plot_no || 'NA'
-        const shareAcres = Number(contrib.share_acres || 0)
-        totalPooledAcres += shareAcres
+      const nomineeFatherName = pickStr(
+        'N/A',
+        formData.NomineeFatherName,
+        formData.nominee_father_name,
+        formData.FatherOrHusbandName,
+        formData.father_husband_name,
+        nomineeAcc?.father_husband_name
+      )
 
-        const landownerName = claim?.claimant_name || contrib.share_register?.landowner_name || pool?.land_owner?.full_name || 'Participating Landowner'
-        distinctLandowners.add(landownerName)
-        distinctPlots.add(plotNo)
+      const presentAddress = pickStr(
+        'N/A',
+        formData.PresentAddress,
+        formData.present_address,
+        app?.nominee_address,
+        nomineeLandOwner?.present_address,
+        primaryClaim?.present_address
+      )
 
-        const matchedPlot: any = (claim?.form_i_claim_plot || []).find(
-          (p: any) => p.plot_no === plotNo || p.id === contrib.form_i_claim_plot_id
-        ) || claim?.form_i_claim_plot?.[0]
+      const permanentAddress = pickStr(
+        presentAddress,
+        formData.PermanentAddress,
+        formData.permanent_address,
+        nomineeLandOwner?.permanent_address,
+        primaryClaim?.permanent_address,
+        app?.nominee_address
+      )
 
-        let mouzaName = matchedPlot?.mouza || contrib.share_register?.mouza || claim?.mouza || 'NA'
-        let jlNo = contrib.share_register?.jl_no ? String(contrib.share_register.jl_no) : 'NA'
-        let displayPlotNo = plotNo
-        let acqMethod = 'DIRECT_PURCHASE'
+      const rawDob =
+        formData.DateOfBirth ??
+        formData.date_of_birth ??
+        formData.nominee_dob ??
+        app?.nominee_dob ??
+        nomineeAcc?.date_of_birth
+      const formattedDob = formatDOB(rawDob as string | Date | null | undefined, 'N/A')
 
+      const educationalQualification = pickStr(
+        'N/A',
+        formData.EducationalQualification,
+        formData.educational_qualification,
+        formData.nominee_education,
+        app?.nominee_education
+      )
+
+      const technicalQualification = pickStr(
+        'N/A',
+        formData.TechnicalQualification,
+        formData.technical_qualification
+      )
+
+      // Identity numbers (Aadhaar & Voter Card / EPIC)
+      let epicNo = pickStr('', formData.VoterCardNo, formData.VoterNo, formData.epic_no, formData.EpicNumber)
+      if (!epicNo && primaryClaim?.epic_no_enc) {
         try {
-          const rawSched: any = await db.$queryRawUnsafe(
-            `SELECT am.aquisition_method, m.mouza_en, m.jl_no, ps.state_lgd, ps.mouza_lgd, ps.plot_ty, ps.plot_number
-             FROM acquisition.plot_schedule ps
-             JOIN acquisition.acq_proposal ap ON ap.proposal_id = ps.proposal_id
-             LEFT JOIN master.acqu_mode am ON am.acq_mode_id = ap.acq_mode_id
-             LEFT JOIN master.mouza m ON m.mouza_lgd = ps.mouza_lgd
-             WHERE ps.plot_no = $1
-             LIMIT 1`,
-            plotNo
-          )
-          if (rawSched?.[0]) {
-            if (rawSched[0].mouza_en && (!mouzaName || mouzaName === 'NA')) {
-              mouzaName = rawSched[0].mouza_en
-            }
-            if (rawSched[0].jl_no) {
-              jlNo = String(rawSched[0].jl_no)
-            }
-            if (rawSched[0].aquisition_method) {
-              acqMethod = rawSched[0].aquisition_method
-            }
-            if (rawSched[0].plot_number) {
-              displayPlotNo = rawSched[0].plot_number
-            } else {
-              displayPlotNo = getDisplayPlotNo(plotNo, rawSched[0].state_lgd, rawSched[0].mouza_lgd, rawSched[0].plot_ty)
-            }
-          } else {
-            displayPlotNo = getDisplayPlotNo(plotNo)
-          }
-        } catch (_) {
-          displayPlotNo = getDisplayPlotNo(plotNo)
+          epicNo = IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || ''
+        } catch {
+          epicNo = ''
         }
+      }
+      if (!epicNo) epicNo = 'N/A'
 
-        const khatianNo = matchedPlot?.khatian_no || contrib.share_register?.khatian_no || claim?.khatian_no || 'NA'
-        const totalPlotAreaVal = matchedPlot?.total_ror_area ? formatFixedNumber(Number(matchedPlot.total_ror_area), 4) : formatFixedNumber(shareAcres, 4)
-        const ownShareAreaVal = matchedPlot?.own_share_acres ? formatFixedNumber(Number(matchedPlot.own_share_acres), 4) : formatFixedNumber(shareAcres, 4)
-        const contributedAreaVal = formatFixedNumber(shareAcres, 4)
+      const rawAadhaar = pickStr(
+        '',
+        formData.AadhaarNo,
+        formData.aadhaar_no,
+        formData.nominee_aadhaar
+      )
+      const panLast4 = pool?.nominee_pan_last4 || nomineeLandOwner?.pan_last4 || ''
+      const aadhaarNo = rawAadhaar || (panLast4 ? `XXXX-XXXX-${panLast4.toUpperCase()}` : 'N/A')
 
-        // Calculate share ratio percentage
-        const totAreaNum = Number(totalPlotAreaVal) || shareAcres
-        const ratioPercent = totAreaNum > 0 ? ((shareAcres / totAreaNum) * 100).toFixed(2) + '%' : '100.00%'
+      const religion = pickStr(
+        'N/A',
+        formData.Religion,
+        formData.religion,
+        nomineeLandOwner?.religion,
+        primaryClaim?.religion
+      )
 
-        const isDirect = acqMethod.toUpperCase().includes('DIRECT') || acqMethod.toUpperCase().includes('PURCHASE')
-        const isCba = acqMethod.toUpperCase().includes('CBA')
-        const isLa = acqMethod.toUpperCase().includes('LA') || acqMethod.toUpperCase().includes('RFCTLARR')
+      const nationality = pickStr(
+        'Indian',
+        formData.Nationality,
+        formData.nationality,
+        nomineeLandOwner?.nationality,
+        primaryClaim?.nationality
+      )
 
-        tableRows.push({
-          SlNo: slNo++,
-          NomineeName: nomineeName,
-          LandOwnerName: landownerName,
-          LandownerName: landownerName,
-          RelationWithNominee: pool?.relationship_with_landloser || 'Nominee',
-          Relationship: pool?.relationship_with_landloser || 'Nominee',
-          Mouza: mouzaName,
-          MouzaName: mouzaName,
-          JLNo: jlNo,
-          PlotNo: displayPlotNo,
-          PlotNumber: displayPlotNo,
-          TotalPlotArea: totalPlotAreaVal,
-          TotalAreaAcres: totalPlotAreaVal,
-          KhatianNo: khatianNo,
-          KhNo: khatianNo,
-          OwnShareArea: ownShareAreaVal,
-          AcquiredAreaAcres: ownShareAreaVal,
-          ContributedAreaAcres: contributedAreaVal,
-          TotalArea: contributedAreaVal,
-          ShareRatio: ratioPercent,
-          OwnershipSource: 'Inherited',
-          OwnershipReference: 'RS/LR Record',
-          DirectPurchaseArea: isDirect ? contributedAreaVal : 'NA',
-          CBAArea: isCba ? contributedAreaVal : 'NA',
-          LAArea: isLa ? contributedAreaVal : 'NA',
-          DirectPurchaseReference: isDirect ? 'Direct Purchase' : 'NA',
-          CBALAReference: isCba ? 'CBA Act' : (isLa ? 'LA Act' : 'NA'),
-          Remarks: 'NIL',
-        })
+      const gender = pickStr(
+        'N/A',
+        formData.Gender,
+        formData.gender,
+        app?.nominee_gender,
+        nomineeAcc?.gender
+      )
+
+      const communityCategory = pickStr(
+        'General',
+        formData.CommunityCategory,
+        formData.caste_category,
+        app?.nominee_category,
+        nomineeLandOwner?.caste_category,
+        primaryClaim?.caste_category
+      )
+
+      const occupation = pickStr(
+        'N/A',
+        formData.Occupation,
+        formData.occupation,
+        nomineeLandOwner?.occupation,
+        primaryClaim?.occupation
+      )
+
+      const maritalStatus = pickStr(
+        'N/A',
+        formData.MaritalStatus,
+        formData.marital_status
+      )
+
+      // 6. ECL / CIL Relative Employee Details
+      const eclEmployeeName = pickStr(
+        'N/A',
+        formData.ECLEmployeeName,
+        formData.ecl_employee_name,
+        formData.relative_employee_name
+      )
+      const employeeDesignation = pickStr(
+        'N/A',
+        formData.EmployeeDesignation,
+        formData.employee_designation,
+        formData.relative_designation
+      )
+      const employeeUMNo = pickStr(
+        'N/A',
+        formData.EmployeeUMNo,
+        formData.employee_um_no,
+        formData.um_no
+      )
+      const employeeEIN = pickStr(
+        'N/A',
+        formData.EmployeeEIN,
+        formData.employee_ein,
+        formData.ein
+      )
+      const postingPlace = pickStr(
+        'N/A',
+        formData.PostingPlace,
+        formData.posting_place,
+        formData.present_posting_place
+      )
+
+      // 7. Build Offered/Pooled Land Parcel Rows
+      const contributorOwnerIds = Array.from(
+        new Set(
+          [
+            ...contribsToUse.map((c) => c.owner_id || c.share_register?.owner_id),
+            ...claimRows.map((c) => c.owner_id),
+          ].filter((id): id is string => Boolean(id))
+        )
+      )
+      const contributorOwners =
+        contributorOwnerIds.length > 0
+          ? await db.land_owner.findMany({
+              where: { owner_id: { in: contributorOwnerIds } },
+            })
+          : []
+      const ownerMap = new Map(contributorOwners.map((o) => [o.owner_id, o]))
+
+      const scheduleIds = Array.from(
+        new Set(
+          contribsToUse
+            .map((c) => c.share_register?.schedule_id)
+            .filter((id): id is bigint => id !== null && id !== undefined)
+        )
+      )
+      const plotSchedules =
+        scheduleIds.length > 0
+          ? await db.plot_schedule.findMany({
+              where: { schedule_id: { in: scheduleIds } },
+              include: {
+                mouza: true,
+                acq_proposal: {
+                  include: { acqu_mode: true },
+                },
+              },
+            })
+          : []
+      const scheduleMap = new Map(plotSchedules.map((ps) => [ps.schedule_id.toString(), ps]))
+
+      const tableRows: Array<Record<string, unknown>> = []
+      let totalOfferedSum = 0
+      const matchedScheduleIds = new Set<bigint>()
+
+      if (contribsToUse.length > 0) {
+        let slIdx = 1
+        for (const contrib of contribsToUse) {
+          const claimId = contrib.form_i_claim_id ?? contrib.share_register?.claim_id ?? ''
+          const claim = claimId ? claimMap.get(claimId) : undefined
+          const claimPlot = (claim?.form_i_claim_plot || []).find(
+            (fp) => fp.id === contrib.form_i_claim_plot_id || fp.share_reg_id === contrib.share_reg_id
+          ) ?? claim?.form_i_claim_plot?.[0]
+
+          const schedId = contrib.share_register?.schedule_id
+          let sched = schedId ? scheduleMap.get(schedId.toString()) : undefined
+          if (!sched && (claimPlot?.plot_schedule_id || claimPlot?.plot_no)) {
+            const psIdStr = claimPlot.plot_schedule_id
+            sched = (await db.plot_schedule.findFirst({
+              where: {
+                OR: [
+                  ...(psIdStr && !isNaN(Number(psIdStr)) ? [{ schedule_id: BigInt(psIdStr) }] : []),
+                  ...(claimPlot.plot_no ? [{ plot_no: claimPlot.plot_no }] : []),
+                ],
+              },
+              include: {
+                mouza: true,
+                acq_proposal: { include: { acqu_mode: true } },
+              },
+            })) ?? undefined
+          }
+
+          if (sched?.schedule_id) {
+            matchedScheduleIds.add(sched.schedule_id)
+          }
+
+          const shareAcres = toNum(contrib.share_acres ?? claimPlot?.own_share_acres)
+          totalOfferedSum += shareAcres
+
+          const totalPlotArea = toNum(claimPlot?.total_ror_area ?? sched?.total_ror_area ?? shareAcres)
+          const ownShareArea = toNum(claimPlot?.own_share_acres ?? shareAcres)
+
+          const acqMethod = String(sched?.acq_proposal?.acqu_mode?.aquisition_method || 'Direct Purchase')
+          const acqUpper = acqMethod.toUpperCase()
+          const isDirect = acqUpper.includes('DIRECT') || acqUpper.includes('PURCHASE')
+          const isCBAOrLA = !isDirect
+
+          const rawPlotNo = claimPlot?.plot_no || sched?.plot_no || sched?.plot_number || contrib.plot_id || 'N/A'
+          const displayPlotNo = getDisplayPlotNo(
+            rawPlotNo,
+            sched?.state_lgd ?? sched?.mouza?.state_lgd,
+            sched?.mouza_lgd ?? sched?.mouza?.mouza_lgd,
+            sched?.plot_ty
+          )
+
+          const mouzaName = pickStr(
+            'N/A',
+            sched?.mouza?.mouza_en,
+            sched?.jl_no ? `JL-${sched.jl_no}` : ''
+          )
+
+          const ownerId = contrib.owner_id || contrib.share_register?.owner_id || claim?.owner_id
+          const ownerRec = ownerId ? ownerMap.get(ownerId) : undefined
+          const landOwnerName = pickStr('N/A', ownerRec?.full_name, claim?.claimant_name, nomineeName)
+
+          const ownershipSource = claimPlot?.link_deed_no
+            ? `Purchase (Deed ${claimPlot.link_deed_no})`
+            : pickStr('Inherited', claim?.ownership_source)
+
+          tableRows.push({
+            SlNo: slIdx++,
+            NameOfNominee: nomineeName,
+            LandOwnerName: landOwnerName,
+            RelationWithNominee: pickStr('Self', pool?.relationship_with_landloser, formData.RelationWithNominee),
+            MouzaName: mouzaName,
+            PlotNo: displayPlotNo,
+            TotalPlotArea: formatFixedNumber(totalPlotArea, 4),
+            KhatianNo: pickStr('N/A', claimPlot?.khatian_no),
+            OwnShareArea: formatFixedNumber(ownShareArea, 4),
+            OwnershipSource: ownershipSource,
+            DirectPurchaseArea: isDirect ? formatFixedNumber(shareAcres, 4) : 'NA',
+            CBALAArea: isCBAOrLA ? formatFixedNumber(shareAcres, 4) : 'NA',
+            TotalArea: formatFixedNumber(shareAcres, 4),
+            DirectPurchaseReference: isDirect ? 'Direct Purchase' : 'NA',
+            CBALAReference: isCBAOrLA ? acqMethod : 'NA',
+            Remarks: pickStr('NA', sched?.remarks, claimPlot?.scrutiny_remarks),
+          })
+        }
+      } else if (primaryClaim?.form_i_claim_plot && primaryClaim.form_i_claim_plot.length > 0) {
+        let slIdx = 1
+        for (const fp of primaryClaim.form_i_claim_plot as Array<Record<string, unknown>>) {
+          const shareAcres = toNum(fp.own_share_acres)
+          totalOfferedSum += shareAcres
+          const totalPlotArea = toNum(fp.total_ror_area ?? shareAcres)
+
+          const psIdStr = fp.plot_schedule_id ? String(fp.plot_schedule_id) : ''
+          const plotNoStr = fp.plot_no ? String(fp.plot_no) : ''
+          const sched = (psIdStr || plotNoStr)
+            ? await db.plot_schedule.findFirst({
+                where: {
+                  OR: [
+                    ...(psIdStr && !isNaN(Number(psIdStr)) ? [{ schedule_id: BigInt(psIdStr) }] : []),
+                    ...(plotNoStr ? [{ plot_no: plotNoStr }] : []),
+                  ],
+                },
+                include: {
+                  mouza: true,
+                  acq_proposal: { include: { acqu_mode: true } },
+                },
+              }).catch(() => null)
+            : null
+
+          if (sched?.schedule_id) {
+            matchedScheduleIds.add(sched.schedule_id)
+          }
+
+          const acqMethod = String(sched?.acq_proposal?.acqu_mode?.aquisition_method || 'Direct Purchase')
+          const isDirect = acqMethod.toUpperCase().includes('DIRECT') || acqMethod.toUpperCase().includes('PURCHASE')
+          const displayPlotNo = getDisplayPlotNo(
+            plotNoStr || sched?.plot_no || 'N/A',
+            sched?.state_lgd ?? sched?.mouza?.state_lgd,
+            sched?.mouza_lgd ?? sched?.mouza?.mouza_lgd,
+            sched?.plot_ty
+          )
+
+          tableRows.push({
+            SlNo: slIdx++,
+            NameOfNominee: nomineeName,
+            LandOwnerName: pickStr('N/A', primaryClaim.claimant_name, nomineeName),
+            RelationWithNominee: pickStr('Self', pool?.relationship_with_landloser, formData.RelationWithNominee),
+            MouzaName: pickStr('N/A', sched?.mouza?.mouza_en, sched?.jl_no ? `JL-${sched.jl_no}` : ''),
+            PlotNo: displayPlotNo,
+            TotalPlotArea: formatFixedNumber(totalPlotArea, 4),
+            KhatianNo: pickStr('N/A', fp.khatian_no),
+            OwnShareArea: formatFixedNumber(shareAcres, 4),
+            OwnershipSource: fp.link_deed_no ? `Purchase (Deed ${String(fp.link_deed_no)})` : 'Inherited',
+            DirectPurchaseArea: isDirect ? formatFixedNumber(shareAcres, 4) : 'NA',
+            CBALAArea: !isDirect ? formatFixedNumber(shareAcres, 4) : 'NA',
+            TotalArea: formatFixedNumber(shareAcres, 4),
+            DirectPurchaseReference: isDirect ? 'Direct Purchase' : 'NA',
+            CBALAReference: !isDirect ? acqMethod : 'NA',
+            Remarks: pickStr('NA', sched?.remarks, fp.scrutiny_remarks),
+          })
+        }
       }
 
-      // If no contribution rows were found, create a fallback entry representing the application pool
-      if (tableRows.length === 0) {
-        const pooledAcresVal = formatFixedNumber(pool?.pooled_acreage ?? 2.0, 4)
-        tableRows.push({
-          SlNo: 1,
-          NomineeName: nomineeName,
-          LandOwnerName: pool?.land_owner?.full_name || 'Landowner',
-          LandownerName: pool?.land_owner?.full_name || 'Landowner',
-          RelationWithNominee: pool?.relationship_with_landloser || 'Nominee',
-          Relationship: pool?.relationship_with_landloser || 'Nominee',
-          Mouza: 'NA',
-          MouzaName: 'NA',
-          JLNo: 'NA',
-          PlotNo: 'NA',
-          PlotNumber: 'NA',
-          TotalPlotArea: pooledAcresVal,
-          TotalAreaAcres: pooledAcresVal,
-          KhatianNo: 'NA',
-          KhNo: 'NA',
-          OwnShareArea: pooledAcresVal,
-          AcquiredAreaAcres: pooledAcresVal,
-          ContributedAreaAcres: pooledAcresVal,
-          TotalArea: pooledAcresVal,
-          ShareRatio: '100.00%',
-          OwnershipSource: 'Inherited',
-          OwnershipReference: 'RS/LR Record',
-          DirectPurchaseArea: pooledAcresVal,
-          CBAArea: 'NA',
-          LAArea: 'NA',
-          DirectPurchaseReference: 'Direct Purchase',
-          CBALAReference: 'NA',
-          Remarks: 'NIL',
-        })
-        distinctLandowners.add(pool?.land_owner?.full_name || 'Landowner')
-        totalPooledAcres = Number(pool?.pooled_acreage ?? 2.0)
+      const pooledAcreage = toNum(pool?.pooled_acreage) || totalOfferedSum
+      const formattedTotalOffered = formatFixedNumber(totalOfferedSum > 0 ? totalOfferedSum : pooledAcreage, 4)
+
+      // 8. Possession Date & Area Summary
+      let possessionDate = pickStr('', formData.PossessionDate, formData.possession_date)
+      let possessionAreaNum = toNum(formData.PossessionArea ?? formData.possession_area)
+
+      if ((!possessionDate || possessionAreaNum === 0) && (claimIds.length > 0 || matchedScheduleIds.size > 0)) {
+        const possRecords = await db.record
+          .findMany({
+            where: {
+              superseded_by: null,
+              OR: [
+                ...(claimIds.length > 0 ? [{ claim_id: { in: claimIds } }] : []),
+                ...(matchedScheduleIds.size > 0 ? [{ schedule_ids: { hasSome: Array.from(matchedScheduleIds) } }] : []),
+              ],
+            },
+            orderBy: { taken_ts: 'desc' },
+            take: 5,
+          })
+          .catch(() => [])
+
+        if (possRecords.length > 0 && !possessionDate) {
+          const latest = possRecords[0]
+          const rawPossDate = latest.collector_signed_date ?? new Date(Number(latest.taken_ts) * 1000)
+          possessionDate = formatDOB(rawPossDate, 'N/A')
+        }
       }
 
-      const totalContributedFormatted = formatFixedNumber(totalPooledAcres, 4)
+      if (possessionAreaNum === 0 && plotSchedules.length > 0) {
+        possessionAreaNum = plotSchedules.reduce((acc, ps) => acc + toNum(ps.total_poss_area), 0)
+      }
 
-      // 6. Return standard statutory fields matching both CIL SOP and template keys
+      const firstRow = tableRows[0] ?? {}
+
       return {
         fields: {
-          // 20 Statutory Fields
-          NomineeName: nomineeName,
-          CandidateName: nomineeName,
-          FatherHusbandName: fatherHusbandName,
-          FatherName: fatherHusbandName,
-          PermanentAddress: permanentAddress,
-          PresentAddress: presentAddress,
-          NomineeDob: nomineeDobFormatted,
-          NomineeDOB: nomineeDobFormatted,
-          NomineeDobWords: nomineeDobWords,
-          NomineeGender: nomineeGender,
-          Gender: nomineeGender,
-          NomineeCategory: nomineeCategory,
-          Category: nomineeCategory,
-          NomineeEducation: nomineeEducation,
-          Education: nomineeEducation,
-          TechnicalQualification: technicalQualification,
-          WorkExperience: workExperience,
-          IdentificationMarks: identificationMarks,
-          VoterEpicNo: voterEpicNo,
-          VoterCardNo: voterEpicNo,
-          NomineePan: nomineePanUpper,
-          PanNo: nomineePanUpper,
-          NomineeAadhaarMasked: nomineeAadhaarMasked,
-          AadhaarNo: nomineeAadhaarMasked,
-          MaritalStatus: maritalStatus,
-          NomineePhone: nomineePhone,
-          RelativeInEcl: relativeInEcl,
-          ProjectName: projectName,
-          AreaName: areaName,
-          ApplicationCode: applicationCode,
-          DateOfApplication: dateOfApplication,
-
-          // Supporting & Template specific tags
-          Religion: formVData.Religion || landOwnerRec?.religion || primaryClaim.religion || 'Hindu',
-          NomineeOccupation: formVData.Occupation || formVData.NomineeOccupation || 'Unemployed',
           NomineePhoto: photoBuffer || null,
-          ApplicantPhoto: photoBuffer || null,
+          NomineeName: nomineeName,
+          NomineeFatherName: nomineeFatherName,
+          PresentAddress: presentAddress,
+          PermanentAddress: permanentAddress,
+          DateOfBirth: formattedDob,
+          EducationalQualification: educationalQualification,
+          TechnicalQualification: technicalQualification,
+          AadhaarNo: aadhaarNo,
+          VoterCardNo: epicNo,
+          VoterNo: epicNo,
+          Religion: religion,
+          Nationality: nationality,
+          Gender: gender,
+          CommunityCategory: communityCategory,
+          Occupation: occupation,
+          MaritalStatus: maritalStatus,
+          EmployeeDesignation: employeeDesignation,
+          EmployeeUMNo: employeeUMNo,
+          ECLEmployeeName: eclEmployeeName,
+          EmployeeEIN: employeeEIN,
+          PostingPlace: postingPlace,
 
-          // Table summary fields
-          TotalContributedAcres: totalContributedFormatted,
-          TotalOfferedArea: totalContributedFormatted,
-          GrandTotalLand: totalContributedFormatted,
-          TotalPlotsCount: distinctPlots.size || tableRows.length,
-          LandownersCount: distinctLandowners.size || 1,
-          PossessionArea: totalContributedFormatted,
-          PossessionDate: dateOfApplication,
+          // Top-level fallbacks for single-row / summary template tags
+          SlNo: firstRow.SlNo ?? 1,
+          NameOfNominee: nomineeName,
+          LandOwnerName: firstRow.LandOwnerName ?? nomineeName,
+          RelationWithNominee: firstRow.RelationWithNominee ?? 'Self',
+          MouzaName: firstRow.MouzaName ?? 'N/A',
+          PlotNo: firstRow.PlotNo ?? 'N/A',
+          TotalPlotArea: firstRow.TotalPlotArea ?? '0.0000',
+          KhatianNo: firstRow.KhatianNo ?? 'N/A',
+          OwnShareArea: firstRow.OwnShareArea ?? '0.0000',
+          OwnershipSource: firstRow.OwnershipSource ?? 'Inherited',
+          DirectPurchaseArea: firstRow.DirectPurchaseArea ?? 'NA',
+          CBALAArea: firstRow.CBALAArea ?? 'NA',
+          TotalArea: firstRow.TotalArea ?? '0.0000',
+          DirectPurchaseReference: firstRow.DirectPurchaseReference ?? 'NA',
+          CBALAReference: firstRow.CBALAReference ?? 'NA',
+          Remarks: firstRow.Remarks ?? 'NA',
 
-          // Anti-fraud affirmations
-          PastSale_status: formVData.PastSale_status || 'NO',
-          PastSaleDetails: formVData.PastSaleDetails || 'NIL',
-          PastCom_status: formVData.PastCom_status || 'NO',
-          PastCompensationDetails: formVData.PastCompensationDetails || 'NIL',
-          PastEmp_status: formVData.PastEmp_status || 'NO',
-          PastEmploymentDetails: formVData.PastEmploymentDetails || 'NIL',
-          Dispute_status: formVData.Dispute_status || 'NO',
-          DisputeDetails: formVData.DisputeDetails || 'NIL',
-          Encumb_status: formVData.Encumb_status || 'NO',
-          EncumbranceDetails: formVData.EncumbranceDetails || 'NIL',
-          Status: app?.state || pool?.status || 'SUBMITTED',
+          TotalOfferedArea: formattedTotalOffered,
+          TotalAreaInvolved: formattedTotalOffered,
+          PossessionDate: possessionDate || 'N/A',
+          PossessionArea: formatFixedNumber(possessionAreaNum > 0 ? possessionAreaNum : totalOfferedSum, 4),
         },
         tables: {
-          LandScheduleTable: tableRows,
           NominatedPlots: tableRows,
-          Plots: tableRows,
-          NomineePlotTable: tableRows,
+          LandParcels: tableRows,
         },
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error resolving FormVResolver:', err)
-      return {
-        fields: {
-          NomineeName: 'Error Loading',
-          CandidateName: 'Error Loading',
-          FatherHusbandName: 'N/A',
-          PermanentAddress: 'N/A',
-          PresentAddress: 'N/A',
-          NomineeDob: 'N/A',
-          NomineeDobWords: 'N/A',
-          NomineeGender: 'N/A',
-          NomineeCategory: 'General',
-          NomineeEducation: 'N/A',
-          TechnicalQualification: 'NIL',
-          WorkExperience: 'NIL',
-          IdentificationMarks: 'NIL',
-          VoterEpicNo: 'N/A',
-          NomineePan: 'N/A',
-          NomineeAadhaarMasked: 'N/A',
-          MaritalStatus: 'N/A',
-          NomineePhone: '—',
-          RelativeInEcl: 'NIL',
-          ProjectName: 'ECL Project',
-          AreaName: 'ECL Area',
-          ApplicationCode: applicationId,
-          DateOfApplication: new Date().toLocaleDateString('en-IN'),
-          Status: 'ERROR',
-        },
-        tables: {
-          LandScheduleTable: [],
-          NominatedPlots: [],
-          Plots: [],
-          NomineePlotTable: [],
-        },
-      }
+      return this.emptyResult()
+    }
+  }
+
+  private emptyResult(): DocumentResolverResult {
+    return {
+      fields: {
+        NomineePhoto: null,
+        NomineeName: 'N/A',
+        NomineeFatherName: 'N/A',
+        PresentAddress: 'N/A',
+        PermanentAddress: 'N/A',
+        DateOfBirth: 'N/A',
+        EducationalQualification: 'N/A',
+        TechnicalQualification: 'N/A',
+        AadhaarNo: 'N/A',
+        VoterCardNo: 'N/A',
+        VoterNo: 'N/A',
+        Religion: 'N/A',
+        Nationality: 'Indian',
+        Gender: 'N/A',
+        CommunityCategory: 'General',
+        Occupation: 'N/A',
+        MaritalStatus: 'N/A',
+        EmployeeDesignation: 'N/A',
+        EmployeeUMNo: 'N/A',
+        ECLEmployeeName: 'N/A',
+        EmployeeEIN: 'N/A',
+        PostingPlace: 'N/A',
+        SlNo: 1,
+        NameOfNominee: 'N/A',
+        LandOwnerName: 'N/A',
+        RelationWithNominee: 'N/A',
+        MouzaName: 'N/A',
+        PlotNo: 'N/A',
+        TotalPlotArea: '0.0000',
+        KhatianNo: 'N/A',
+        OwnShareArea: '0.0000',
+        OwnershipSource: 'N/A',
+        DirectPurchaseArea: 'NA',
+        CBALAArea: 'NA',
+        TotalArea: '0.0000',
+        DirectPurchaseReference: 'NA',
+        CBALAReference: 'NA',
+        Remarks: 'NA',
+        TotalOfferedArea: '0.0000',
+        TotalAreaInvolved: '0.0000',
+        PossessionDate: 'N/A',
+        PossessionArea: '0.0000',
+      },
+      tables: {
+        NominatedPlots: [],
+        LandParcels: [],
+      },
     }
   }
 }

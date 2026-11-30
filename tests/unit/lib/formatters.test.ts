@@ -3,6 +3,7 @@ import {
   formatINR,
   formatNumber,
   formatFixedNumber,
+  formatDOB,
   formatDate,
   formatDateTime,
   formatINRCompact,
@@ -57,6 +58,19 @@ describe('formatFixedNumber', () => {
     expect(formatFixedNumber(null)).toBe('0.00');
     expect(formatFixedNumber('abc', 4)).toBe('0.0000');
     expect(formatFixedNumber(undefined)).toBe('0.00');
+  });
+});
+
+describe('formatDOB', () => {
+  it('renders DD/MM/YYYY padded statutory form style', () => {
+    expect(formatDOB(new Date(2000, 0, 1))).toBe('01/01/2000');
+    expect(formatDOB(new Date(1990, 11, 31))).toBe('31/12/1990');
+  });
+
+  it('returns the fallback for missing or unparseable values', () => {
+    expect(formatDOB(null)).toBe('N/A');
+    expect(formatDOB(undefined, '-')).toBe('-');
+    expect(formatDOB('not-a-date')).toBe('N/A');
   });
 });
 

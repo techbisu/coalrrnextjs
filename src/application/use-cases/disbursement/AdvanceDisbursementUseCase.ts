@@ -104,6 +104,11 @@ export class AdvanceDisbursementUseCase
       const { batchId, action, toState, user, justification, recommendation, meta } =
         request
 
+      // Enforce valid numeric actor ID
+      if (!user || user.id === null || isNaN(Number(user.id))) {
+        return Fail('ACTOR_REQUIRED: Valid numeric user ID is mandatory to advance disbursement')
+      }
+
       // 1. Minimum 20-character justification check (BR-29)
       const trimmedJustification = (justification ?? '').trim()
       if (trimmedJustification.length < 20) {

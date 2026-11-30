@@ -238,7 +238,7 @@ export class PopulateRnrPayrollLinesUseCase
             entitlement_code: item.code,
             amount: itemAmountStr,
           },
-          vulnerability_flag: item.code === 'VULNERABLE' ? 'VULNERABLE_GRANT' : null,
+          vulnerability_flag: null,
           supersedes_id: supersedesLineId,
           paf_snapshot: pafSnapshot,
         });

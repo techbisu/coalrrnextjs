@@ -6,15 +6,25 @@ import {
   RnrPayrollLineData,
 } from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository'
 import { PafFamilyCensusInput } from '@/domain/services/rnr/RnrEntitlementCalculationService'
-import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import Decimal from 'decimal.js'
+
+const materializedMarkers = new Set()
 
 vi.mock('@/lib/db', () => ({
   db: {
     $transaction: vi.fn().mockImplementation(async (fn: any) => {
-      // Simulate successful marker insertion (return 1 row affected)
       return await fn({
-        $executeRaw: vi.fn().mockResolvedValue(1),
+        $executeRaw: vi.fn().mockImplementation(async (_sql: any, ...params: any[]) => {
+          const payrollId = params[0]
+          const pafId = params[1]
+          if (payrollId && pafId) {
+            const key = `${payrollId}|${pafId}`
+            if (materializedMarkers.has(key)) return 0
+            materializedMarkers.add(key)
+            return 1
+          }
+          return 1
+        }),
       })
     }),
   },
@@ -166,6 +176,7 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
   ];
 
   beforeEach(() => {
+    materializedMarkers.clear()
     repo = new MockRnrPayrollRepositoryForPopulate();
     useCase = new PopulateRnrPayrollLinesUseCase(repo);
 
@@ -214,40 +225,36 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
     // 2. SHIFTING (50,000)
     // 3. SUBSISTENCE (36,000)
     // 4. CATTLE_SHED (25,000)
-    // 5. VULNERABLE (50,000)
-    // Subtotal = 461,000
+    // No flat VULNERABLE grant — vulnerability is handled via per-flag DB rates
+    // Subtotal = 411,000
     //
     // Family 2 (Non-displaced + Vulnerable ST):
-    // 1. VULNERABLE (50,000)
-    // Subtotal = 50,000
+    // Not displaced -> no housing/shifting/subsistence lines.
+    // No flat VULNERABLE grant.
+    // Subtotal = 0
     //
-    // Total lines = 5 + 1 = 6 lines
-    // Total amount = 461,000 + 50,000 = 511,000
-    expect(result.value.lines_created).toBe(6);
-    expect(result.value.total_materialized).toBe('511000.00');
+    // Total lines = 4
+    // Total amount = 411,000
+    expect(result.value.lines_created).toBe(4);
+    expect(result.value.total_materialized).toBe('411000.00');
 
     // Verify lines saved in repo
-    expect(repo.lines.size).toBe(6);
+    expect(repo.lines.size).toBe(4);
 
     const f1Lines = Array.from(repo.lines.values()).filter((l) => l.paf_id === 'PAF_DISPLACED_01');
-    expect(f1Lines.length).toBe(5);
+    expect(f1Lines.length).toBe(4);
     expect(f1Lines.map((l) => l.line_kind)).toEqual(
-      expect.arrayContaining(['HOUSE_CASH_IN_LIEU', 'SHIFTING', 'SUBSISTENCE', 'CATTLE_SHED', 'VULNERABLE'])
+      expect.arrayContaining(['HOUSE_CASH_IN_LIEU', 'SHIFTING', 'SUBSISTENCE', 'CATTLE_SHED'])
     );
+    expect(f1Lines.find((l) => l.line_kind === 'VULNERABLE')).toBeUndefined();
 
     const f2Lines = Array.from(repo.lines.values()).filter((l) => l.paf_id === 'PAF_AFFECTED_02');
-    expect(f2Lines.length).toBe(1);
-    expect(f2Lines[0].line_kind).toBe('VULNERABLE');
-    expect(f2Lines[0].amount).toBe('50000.00');
-
-    // Verify PAN hash computation for family with pan_no
-    const expectedPanHash = IdentityCryptoService.hashPAN('ABCDE1234F');
-    expect(f2Lines[0].payee_pan_hash).toBe(expectedPanHash);
+    expect(f2Lines.length).toBe(0);
 
     // Verify payroll updated totals
     const updatedPayroll = repo.payrolls.get('PAYROLL_DRAFT_01');
-    expect(updatedPayroll?.family_count).toBe(2);
-    expect(updatedPayroll?.total_award).toBe('511000.00');
+    expect(updatedPayroll?.family_count).toBe(1);
+    expect(updatedPayroll?.total_award).toBe('411000.00');
   });
 
   it('rejects line population if payroll is not in Drafting state', async () => {
@@ -318,7 +325,16 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
       pan_last4: '8888',
       sc_st_obc: 'SC',
       category: 'VULNERABLE',
-      paf_assets: [],
+      is_urban: false,
+      housing_option: 'CASH_IN_LIEU',
+      paf_assets: [
+        {
+          asset_id: 'AST_SUCC_HOUSE',
+          asset_class: 'STRUCTURE',
+          asset_type: 'HOMESTEAD',
+          description: 'Residential dwelling house',
+        },
+      ],
     };
 
     const result = await useCase.execute({
@@ -332,9 +348,10 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
     // 3. Verify predecessor line was retired/deleted
     expect(repo.lines.has(predecessorLine.id)).toBe(false);
 
-    // 4. Verify successor line was materialized
+    // 4. Verify successor line(s) were materialized (no flat VULNERABLE grant)
     const successorLines = Array.from(repo.lines.values()).filter((l) => l.paf_id === 'PAF_SUCCESSOR_02');
-    expect(successorLines.length).toBe(1);
+    expect(successorLines.length).toBe(3);
+    expect(successorLines.find((l) => l.line_kind === 'VULNERABLE')).toBeUndefined();
     const line = successorLines[0];
 
     // 5. Verify supersedes_id links to old line ID
@@ -356,5 +373,99 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
 
     // 7. Verify recomputeTotal was called
     expect(repo.recomputeTotal).toHaveBeenCalledWith('PAYROLL_DRAFT_01');
+  });
+
+  it('regression: no flat VULNERABLE line — displaced vulnerable family gets exactly four statutory lines, not five', async () => {
+    const family: PafFamilyCensusInput = {
+      paf_id: 'PAF_REGRESS_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      family_head_name: 'Regress Head',
+      is_urban: false,
+      is_female_headed: true, // Vulnerable
+      housing_option: 'CASH_IN_LIEU',
+      paf_assets: [
+        {
+          asset_id: 'AST_HOUSE_R',
+          asset_class: 'STRUCTURE',
+          asset_type: 'HOMESTEAD',
+          description: 'Dwelling house',
+        },
+        {
+          asset_id: 'AST_SHED_R',
+          asset_class: 'STRUCTURE',
+          asset_type: 'CATTLE_SHED',
+          description: 'Cattle shed',
+        },
+      ],
+    };
+
+    const result = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      families: [family],
+    });
+
+    expect(result.isSuccess).toBe(true);
+    if (!result.isSuccess) return;
+
+    // Exactly 4 statutory lines: HOUSE_CASH_IN_LIEU + SHIFTING + SUBSISTENCE + CATTLE_SHED
+    // Over-count scenario would produce a 5th flat VULNERABLE line at ₹50,000.
+    expect(result.value.lines_created).toBe(4);
+    expect(result.value.total_materialized).toBe('411000.00');
+    expect(result.value.lines.find((l) => l.line_kind === 'VULNERABLE')).toBeUndefined();
+    expect(result.value.lines.find((l) => l.vulnerability_flag === 'VULNERABLE_GRANT'))?.toBeUndefined();
+
+    const lineKinds = result.value.lines.map((l) => l.line_kind);
+    expect(lineKinds).toEqual(
+      expect.arrayContaining(['HOUSE_CASH_IN_LIEU', 'SHIFTING', 'SUBSISTENCE', 'CATTLE_SHED'])
+    );
+  });
+
+  it('regression: repeated CENSUS_LOCKED population creates no duplicate lines (idempotent)', async () => {
+    const family: PafFamilyCensusInput = {
+      paf_id: 'PAF_IDEM_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      family_head_name: 'Idempotent Head',
+      is_urban: false,
+      housing_option: 'CASH_IN_LIEU',
+      paf_assets: [
+        {
+          asset_id: 'AST_HOUSE_I',
+          asset_class: 'STRUCTURE',
+          asset_type: 'HOMESTEAD',
+          description: 'Dwelling house',
+        },
+      ],
+    };
+
+    const run1 = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      families: [family],
+    });
+    expect(run1.isSuccess).toBe(true);
+    if (!run1.isSuccess) return;
+
+    const linesAfterFirst = Array.from(repo.lines.values()).filter(
+      (l) => l.paf_id === 'PAF_IDEM_01'
+    );
+    expect(linesAfterFirst.length).toBeGreaterThan(0);
+
+    // Second run for the same payroll + family — marker table should skip.
+    const run2 = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      families: [family],
+    });
+    expect(run2.isSuccess).toBe(true);
+    if (!run2.isSuccess) return;
+
+    expect(run2.value.families_skipped).toBe(1);
+    expect(run2.value.lines_created).toBe(0);
+
+    const linesAfterSecond = Array.from(repo.lines.values()).filter(
+      (l) => l.paf_id === 'PAF_IDEM_01'
+    );
+    expect(linesAfterSecond.length).toBe(linesAfterFirst.length);
   });
 });

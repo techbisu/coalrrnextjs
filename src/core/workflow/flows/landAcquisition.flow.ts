@@ -644,7 +644,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       action: 'PEER_FORWARD',
       from: LA_DP_STATES.AREA_VETTING,
       to: LA_DP_STATES.AREA_VETTING,
-      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaFinanceManager', 'AreaOffice', 'Admin'],
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaFinanceManager', 'AreaOffice', 'Admin', 'Area Land Cell Member'],
       metadata: { label: 'Peer Review (Area Office)', variant: 'secondary' },
     },
     {
@@ -891,6 +891,17 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       metadata: { label: 'Mutation Completed — Title Vested in ECL', variant: 'secondary' },
     },
   ],
+
+    // 5. Self-loop Review & Delegation Transitions (Directives 1 & 4)
+    ...Object.values(LA_DP_STATES)
+      .filter((st) => st !== LA_DP_STATES.PUBLISHED && st !== LA_DP_STATES.REJECTED)
+      .map((st) => ({
+        action: 'REQUEST_REVIEW',
+        from: st,
+        to: st,
+        metadata: { label: 'Request Review / Delegate Desk', variant: 'secondary' as const },
+      })),
+
 }
 
 // ============================================================================

@@ -11,6 +11,7 @@ import { ShareMatchService, ShareCandidate } from '@/modules/claims/services/Sha
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { db } from '@/lib/db'
+import type { ClaimOwnershipSource } from '@/core/config/claims.config'
 
 const STATUTORY_NOTIFIED_STATES_BY_MODE: Record<number, string[]> = {
   [ACQ_MODE_ID.CBA]: [
@@ -83,7 +84,7 @@ export interface ClaimDomainEventPublisher {
 export interface SubmitClaimDTO {
   // Auth & Identity
   share_reg_id?: string
-  ownership_source?: 'RECORDED_OWNER' | 'INHERITED' | 'POST_NOTIFICATION_TRANSFEREE'
+  ownership_source?: ClaimOwnershipSource
   authType?: 'pan' | 'aadhaar' | 'epic'
   panNumber?: string
   pan_number?: string

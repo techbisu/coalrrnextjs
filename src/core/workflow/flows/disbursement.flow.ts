@@ -8,6 +8,7 @@
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import type { FlowDefinition } from '../spine/types'
 
@@ -65,6 +66,7 @@ export const disbursementFlow: FlowDefinition = {
       label: 'Audit Reconciled & Form-D Archived',
       assignedRole: 'AccountsOfficer',
       isTerminal: true,
+      sealRequired: true,
     },
     [DISBURSEMENT_STATES.FAILED_EXECUTION]: {
       code: DISBURSEMENT_STATES.FAILED_EXECUTION,
@@ -106,15 +108,15 @@ export const disbursementFlow: FlowDefinition = {
       action: 'RELEASE_FUNDS',
       from: DISBURSEMENT_STATES.FINANCE_APPROVED,
       to: DISBURSEMENT_STATES.RELEASED,
-      requiredRoles: ['AreaFinanceManager', 'FinanceManager', 'Admin'],
+      requiredRoles: ['AreaFinanceManager', 'FinanceManager', 'Admin', 'FinanceOfficer'],
+      guards: ['pillarsConverged', 'beneficiaryAccountVerified', 'documentsSigned'],
+      requiredSignatures: [
+        {
+          templateCode: DOCUMENT_TEMPLATES.DISBURSEMENT_ORDER,
+          stage: DISBURSEMENT_STATES.FINANCE_APPROVED,
+        },
+      ],
       metadata: { label: 'Authorize Bank Release', variant: 'primary' },
-    },
-    {
-      action: 'RELEASE_FUNDS',
-      from: DISBURSEMENT_STATES.CONVERGENCE_VERIFIED,
-      to: DISBURSEMENT_STATES.RELEASED,
-      requiredRoles: ['AreaFinanceManager', 'FinanceManager', 'Admin'],
-      metadata: { label: 'Authorize Bank Release (Direct)', variant: 'primary' },
     },
     {
       action: 'RETURN',

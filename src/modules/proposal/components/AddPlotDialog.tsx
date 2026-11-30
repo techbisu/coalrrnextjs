@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 import { PlotScheduleSchema, Step1PlotSchema } from '@/shared/schemas/plot-schedule.schema'
 import { MasterAutocomplete, useMasterQuery } from '@/core/master-lookup'
@@ -269,6 +270,8 @@ export function AddPlotDialog({
   const [loading, setLoading] = useState(false)
   const [duplicateError, setDuplicateError] = useState<string | null>(null)
   const qc = useQueryClient()
+  const t = useAppTranslation('land_acquisition')
+  const hasProjectMouzas = projectMouzas.length > 0
 
   const form = useForm<PlotFormValues>({
     resolver: zodResolver(PlotScheduleSchema) as any,
@@ -663,22 +666,44 @@ export function AddPlotDialog({
                     <FormItem className="space-y-1">
                       <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Mouza *</FormLabel>
                       <FormControl>
-                        <MasterAutocomplete 
-                          master="mouza"
-                          dependsOn={{ mouza_lgd: projectMouzas.length > 0 ? projectMouzas.join(',') : '-1' }}
-                          value={field.value}
-                          onChange={((val: any, optionData: any) => {
-                            field.onChange(val)
-                            if (optionData?.state_lgd) {
-                              form.setValue('state_lgd', Number(optionData.state_lgd), { shouldValidate: true })
-                            } else {
-                              form.setValue('state_lgd', undefined, { shouldValidate: true })
-                            }
-                          }) as any}
-                          placeholder="Search Mouza..."
-                        />
+                        {hasProjectMouzas || field.value ? (
+                          <MasterAutocomplete
+                            master="mouza"
+                            dependsOn={hasProjectMouzas ? { mouza_lgd: projectMouzas.join(',') } : {}}
+                            value={field.value}
+                            disabled={!hasProjectMouzas}
+                            onChange={((val: any, optionData: any) => {
+                              field.onChange(val)
+                              if (optionData?.state_lgd) {
+                                form.setValue('state_lgd', Number(optionData.state_lgd), { shouldValidate: true })
+                              } else {
+                                form.setValue('state_lgd', undefined, { shouldValidate: true })
+                              }
+                            }) as any}
+                            placeholder="Search Mouza..."
+                          />
+                        ) : (
+                          <Input
+                            disabled
+                            readOnly
+                            value=""
+                            aria-invalid={true}
+                            aria-describedby="mouza-no-mapping-hint"
+                          />
+                        )}
                       </FormControl>
                       <FormMessage className="text-xs text-destructive font-medium" />
+                      {!hasProjectMouzas && (
+                        <p
+                          id="mouza-no-mapping-hint"
+                          className="text-xs font-medium text-warning"
+                        >
+                          {t(
+                            'plots.no_mapped_mouza',
+                            'This project has no mouzas mapped or baseline-approved. Add mouzas to the project master (Form-XXII) before scheduling plots.'
+                          )}
+                        </p>
+                      )}
                       <input type="hidden" {...form.register('state_lgd')} />
                     </FormItem>
                   )}

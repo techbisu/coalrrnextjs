@@ -45,7 +45,7 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
 
     // No cattle shed, no vulnerability
     expect(entitlement.items.find((i) => i.code === 'CATTLE_SHED')).toBeUndefined();
-    expect(entitlement.items.find((i) => i.code === 'VULNERABLE')).toBeUndefined();
+    expect(entitlement.items.find((i) => i.code === ('VULNERABLE' as string))).toBeUndefined();
 
     // Total = 300,000 + 50,000 + 36,000 = 386,000
     expect(entitlement.total_cash_entitlement.toNumber()).toBe(386000);
@@ -112,7 +112,7 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
     expect(entitlement.total_cash_entitlement.toNumber()).toBe(411000);
   });
 
-  it('vulnerable family (SC/ST/BPL/female-headed) receives vulnerability grant ₹50,000', () => {
+  it('vulnerable family (SC/ST/BPL/female-headed) is detected as vulnerable but receives no flat grant from domain service', () => {
     const criteriaCases: Array<Partial<PafFamilyCensusInput>> = [
       { is_female_headed: true },
       { has_disabled_member: true },
@@ -135,9 +135,11 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
       const entitlement = RnrEntitlementCalculationService.calculateEntitlements(family);
       expect(entitlement.is_vulnerable).toBe(true);
 
-      const vulnItem = entitlement.items.find((i) => i.code === 'VULNERABLE');
-      expect(vulnItem).toBeDefined();
-      expect(vulnItem?.amount.toNumber()).toBe(50000);
+      // Domain service no longer emits a flat VULNERABLE line.
+      // Per-flag vulnerability grants come from rnr.vulnerability_rate via the DB-backed generator.
+      const vulnItem = entitlement.items.find((i) => i.code === ('VULNERABLE' as string));
+      expect(vulnItem).toBeUndefined();
+      expect(entitlement.total_cash_entitlement.toNumber()).toBe(0);
     }
   });
 
@@ -171,11 +173,11 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
     const subsistenceItem = entitlement.items.find((i) => i.code === 'SUBSISTENCE');
     expect(subsistenceItem?.amount.toNumber()).toBe(36000);
 
-    const vulnItem = entitlement.items.find((i) => i.code === 'VULNERABLE');
-    expect(vulnItem?.amount.toNumber()).toBe(50000);
+    const vulnItem = entitlement.items.find((i) => i.code === ('VULNERABLE' as string));
+    expect(vulnItem).toBeUndefined();
 
-    // Total = 500,000 + 50,000 + 36,000 + 50,000 = 636,000
-    expect(entitlement.total_cash_entitlement.toNumber()).toBe(636000);
+    // Total = 500,000 + 50,000 + 36,000 = 586,000 (no flat vulnerability grant)
+    expect(entitlement.total_cash_entitlement.toNumber()).toBe(586000);
   });
 
   it('displaced family opting for house plot receives plot entitlement instead of cash-in-lieu', () => {

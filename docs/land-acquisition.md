@@ -333,6 +333,17 @@ $P$ has exactly two server-mediated write paths — it is never arbitrary user i
   - **M4 Compensation**: `PAY-ALREADY-PURCHASED` blocks creating compensation lines for Annexure B plots.
   - **M1 Project Limits**: Only Annexure C net area ($T - P$) is considered in land limit checks and employment quota calculation (`floor((net_tenancy + net_patta) / 2)`).
 
+## Plot Schedule Entry — Mouza Lookup Scope
+
+The **Add Plot Schedule Entry** dialog (`src/modules/proposal/components/AddPlotDialog.tsx`) restricts the Mouza picker to the project's master-mapped mouzas, supplied as `schedule.projectMouzas` (derived from `master.proj_aprv_location` in `GetProposalDetailsUseCase`).
+
+Lookup contract (`GET /api/master-data/lookup/mouza`):
+
+- A mouza lookup is **scoped** when it carries `q`/`search`, `values`, or one of `block_lgd`, `district_lgd`, `state_lgd`, `mouza_lgd`. Scoped queries are served; an unscoped mouza lookup returns `{ options: [] }` by design so the ~10k-row master is never streamed.
+- `mouza_lgd` accepts a comma-separated LGD list and is applied as an `IN` filter — this is the project-scope path used by the plot scheduler.
+- `take` follows the scope: explicit `limit`/`take` wins (cap 2000), a search returns 50, a scoped mouza list returns as many rows as requested LGDs (cap 2000).
+- A project locked without mapped mouzas yields an empty list; the dialog renders the field disabled with `land_acquisition.plots.no_mapped_mouza` guidance rather than searching outside the approved baseline.
+
 ## Universal Dossier Docket Download
 
 Reviewing officers across all verification stages (Unit, Cross-Colliery, Area, HQ, Apex Sanction) can download the complete case file archive at any point:

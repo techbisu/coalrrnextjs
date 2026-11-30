@@ -6,6 +6,48 @@ import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { unauthorized } from '@/app/api/_lib'
 
 /**
+ * A mouza lookup is "scoped" when the caller supplies a search term, an explicit
+ * id list, or a parent/cadastral filter. An unscoped mouza lookup would stream the
+ * entire ~10k-row master, so it is short-circuited to an empty option set.
+ *
+ * `mouza_lgd` is part of the whitelist because project-scoped pickers filter by the
+ * project's approved mouza LGDs (`master.proj_aprv_location`) rather than by
+ * block/district/state.
+ */
+export function isMouzaLookupScoped(searchParams: URLSearchParams): boolean {
+  if (searchParams.get('q')?.trim() || searchParams.get('search')?.trim()) return true
+  if (searchParams.get('values')) return true
+  return ['block_lgd', 'district_lgd', 'state_lgd', 'mouza_lgd'].some((key) =>
+    Boolean(searchParams.get(key))
+  )
+}
+
+/**
+ * Page size for a lookup. A scoped lookup is already bounded by its filter, so it
+ * returns the full requested set; a search returns a small page; a scoped mouza
+ * list returns exactly as many rows as LGDs were requested (cap 2000).
+ */
+export function resolveLookupTake(params: {
+  limitParam?: string | null
+  searchTerm?: string | null
+  normalizedTable: string
+  mouzaLgdCsv?: string | null
+}): number {
+  const { limitParam, searchTerm, normalizedTable, mouzaLgdCsv } = params
+
+  if (limitParam) return Math.min(Math.max(1, parseInt(limitParam, 10)), 2000)
+  if (searchTerm) return 50
+  if (normalizedTable !== 'mouza') return 2000
+
+  if (mouzaLgdCsv) {
+    const requested = mouzaLgdCsv.split(',').filter((value) => value.trim() !== '').length
+    if (requested > 0) return Math.min(requested, 2000)
+  }
+
+  return 50
+}
+
+/**
  * Master data lookup API.
  *
  * Returns the FULL dataset for the given table + dependency filters.
@@ -54,16 +96,9 @@ export async function GET(
     const valuesParam = searchParams.get('values')
     const limitParam = searchParams.get('limit') || searchParams.get('take')
 
-    // If mouza lookup without any search query, values, or cascade parent filters:
-    // Do NOT load all 10,000 mouzas into memory!
-    if (
-      normalizedTable === 'mouza' &&
-      !searchTerm &&
-      !valuesParam &&
-      !searchParams.get('block_lgd') &&
-      !searchParams.get('district_lgd') &&
-      !searchParams.get('state_lgd')
-    ) {
+    // Unscoped mouza lookups would stream all 10,000 mouzas into memory — refuse them.
+    // Scoped lookups (search, values, block/district/state, or project mouza_lgd) are served.
+    if (normalizedTable === 'mouza' && !isMouzaLookupScoped(searchParams)) {
       return NextResponse.json({ options: [] })
     }
 
@@ -148,13 +183,12 @@ export async function GET(
       return filters
     }
 
-    const take = limitParam
-      ? Math.min(Math.max(1, parseInt(limitParam, 10)), 2000)
-      : searchTerm
-      ? 50
-      : normalizedTable === 'mouza'
-      ? 50
-      : 2000
+    const take = resolveLookupTake({
+      limitParam,
+      searchTerm,
+      normalizedTable,
+      mouzaLgdCsv: searchParams.get('mouza_lgd'),
+    })
 
     const records = await Container.masterLookupRepository.findLookupRecords({
       modelName,

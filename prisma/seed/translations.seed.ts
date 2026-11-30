@@ -505,6 +505,10 @@ export async function seedTranslations(db: PrismaClient) {
         remove_confirm_btn: { en: 'Confirm Delete', hi: 'हटाने की पुष्टि करें' },
         locked_tooltip: { en: 'Plot schedule is locked after forward from Drafting.', hi: 'प्रारूप से आगे भेजने के बाद भूखंड अनुसूची लॉक हो जाती है।' },
         empty: { en: 'No plots found in the selected view.', hi: 'चयनित दृश्य में कोई भूखंड नहीं मिला।' },
+        no_mapped_mouza: {
+          en: 'This project has no mouzas mapped or baseline-approved. Add mouzas to the project master (Form-XXII) before scheduling plots.',
+          hi: 'इस परियोजना में कोई मौज़ा मैप या बेसलाइन-स्वीकृत नहीं है। भूखंड निर्धारित करने से पहले परियोजना मास्टर (फ़ॉर्म-XXII) में मौज़ा जोड़ें।',
+        },
         tag_desc: { en: 'SOP Phase 3 Verification: Attest previously purchased/exhausted acreage for plot {plot} ({mouza}).', hi: 'एसओपी चरण 3 सत्यापन: भूखंड {plot} ({mouza}) हेतु पूर्व क्रय/समाप्त क्षेत्रफल प्रमाणित करें।' },
         plot_number: { en: 'Plot Number:', hi: 'भूखंड संख्या:' },
         gross_ror_label: { en: 'Gross RoR Area (T):', hi: 'सकल आरओआर क्षेत्रफल (T):' },

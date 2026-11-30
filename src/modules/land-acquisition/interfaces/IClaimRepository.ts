@@ -26,6 +26,25 @@ export interface IClaimRepository {
   findAll(): Promise<any[]>
   findById(id: string): Promise<any | null>
   findByCitizenAndPlot(citizen_id_hash: string, plot_id: string): Promise<any | null>
+  /**
+   * Dedupe guard: returns an existing claim for citizen+plot whose state is NOT in
+   * exclude_states. Rejected/Withdrawn/CANCELLED claims are re-file-exempt.
+   */
+  findBlockingClaimForCitizenAndPlot?(
+    citizen_id_hash: string,
+    plot_id: string,
+    exclude_states: readonly string[]
+  ): Promise<any | null>
+  /** Counts open (non-inactive) UNVERIFIED claims for the PAN within a proposal. */
+  countOpenUnverifiedClaimsByPanAndProposal?(params: {
+    pan_hash: string
+    proposal_id?: string | null
+    exclude_states: readonly string[]
+  }): Promise<number>
+  /** Reverts a CLAIMED share_register slice to UNCLAIMED after claim rejection. */
+  releaseClaimedShareSlice?(claimId: string): Promise<boolean>
+  /** Payroll lines already raised against a claim (blocks rejection once paid). */
+  countPayrollLinesForClaim?(claimId: string): Promise<number>
   create(data: any): Promise<any>
   update(id: string, data: any): Promise<any>
   findByIdsOrCodes(ids: string[]): Promise<any[]>

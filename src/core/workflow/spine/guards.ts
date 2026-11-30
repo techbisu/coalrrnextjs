@@ -387,29 +387,23 @@ export const GUARDS: Record<string, GuardFn> = {
   },
 
   /**
-   * 9. pillarsConverged
+   * 9. pillarsConverged (DEC-33 / DEC-37)
    * Verifies 4-way statutory convergence (Title, Possession, Award, Demarcation).
+   * Delegates to canonical disbursement module guard in disbursement.guards.ts.
    */
   pillarsConverged: async (ctx: GuardContext): Promise<GuardResult> => {
-    try {
-      if (ctx.meta?.candidate) {
-        const { ConvergenceGate } = await import('@/modules/disbursement/services/ConvergenceGate')
-        const diagnosis = ConvergenceGate.evaluate(ctx.meta.candidate)
-        if (!diagnosis.is_converged) {
-          return {
-            passed: false,
-            reason: `4-way convergence incomplete. Missing pillars: ${diagnosis.missing_pillars.join(', ')}`,
-            metadata: { missing_pillars: diagnosis.missing_pillars },
-          }
-        }
-      }
-      return { passed: true }
-    } catch (err: any) {
-      return {
-        passed: false,
-        reason: `Convergence guard failed: ${err.message}`,
-      }
-    }
+    const { disbursementGuards } = await import('@/modules/disbursement/workflow/disbursement.guards')
+    return disbursementGuards.pillarsConverged(ctx)
+  },
+
+  /**
+   * 9b. beneficiaryAccountVerified
+   * Verifies beneficiary bank account status before transmission with PFMS/NPCI.
+   * Delegates to canonical disbursement module guard in disbursement.guards.ts.
+   */
+  beneficiaryAccountVerified: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { disbursementGuards } = await import('@/modules/disbursement/workflow/disbursement.guards')
+    return disbursementGuards.beneficiaryAccountVerified(ctx)
   },
 
   /**

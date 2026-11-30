@@ -432,19 +432,16 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       if (result.isSuccess) {
         expect(result.value.action).toBe('CENSUS_LOCKED_RNR_PRIMED')
         // Contract C10b: the lock must actually materialize R&R entitlement lines
-        // for the proposal, not merely top up vulnerability lines.
+        // for the proposal via the unified populate use case (vulnerability grants
+        // are per-flag DB-backed, not a separate flat-grant mechanism).
         expect(result.value.details?.lines_created).toBe(3)
       }
 
-      const { populateRnrPayrollLinesUseCase, generateVulnerabilityLinesUseCase } =
+      const { populateRnrPayrollLinesUseCase } =
         await import('@/infrastructure/di/modules/finance.di')
       expect(populateRnrPayrollLinesUseCase.execute).toHaveBeenCalledWith({
         payroll_id: 'payroll-1',
         proposal_id: 'prop-001',
-      })
-      expect(generateVulnerabilityLinesUseCase.execute).toHaveBeenCalledWith({
-        payroll_id: 'payroll-1',
-        paf_id: '4101847293051647',
       })
     })
 
