@@ -103,6 +103,7 @@ describe('Statutory Signature Integrity Gate — GenerateDocumentUseCase', () =>
     mockInstanceRepo = {
       findById: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
+      assertGenerationLease: vi.fn().mockResolvedValue(undefined),
     };
 
     mockTemplateRepo = {
@@ -165,7 +166,7 @@ describe('Statutory Signature Integrity Gate — GenerateDocumentUseCase', () =>
       mockPdfAdapter
     );
 
-    const result = await useCase.execute({ instanceId: 'inst-1' });
+    const result = await useCase.execute({ instanceId: 'inst-1', generation_lease_token: 'worker-token' });
     expect(result.isSuccess).toBe(true);
 
     // Verify instance update retained the valid signature and updated pdf_status to READY
@@ -174,11 +175,12 @@ describe('Statutory Signature Integrity Gate — GenerateDocumentUseCase', () =>
       expect.objectContaining({
         pdf_file_id: 'saved-pdf-file-id',
         pdf_status: 'READY',
-      })
+      }),
+      'worker-token'
     );
   });
 
-  it('invalidates drifted signature and resets status to DRAFT when payload changes post-signature', async () => {
+  it('invalidates a drifted signature and leaves the target status to fenced completion', async () => {
     // Current resolved data has modified area_acres
     mockResolver.resolve.mockResolvedValue({
       fields: { plot_no: '101', area_acres: '2.5', owner_name: 'Landowner A' }, // Altered from 1.5 to 2.5!
@@ -213,18 +215,71 @@ describe('Statutory Signature Integrity Gate — GenerateDocumentUseCase', () =>
       mockPdfAdapter
     );
 
-    const result = await useCase.execute({ instanceId: 'inst-2' });
+    const result = await useCase.execute({ instanceId: 'inst-2', generation_lease_token: 'worker-token' });
     expect(result.isSuccess).toBe(true);
 
-    // The gate must have stripped the drifted signature and reset status to DRAFT
+    // Keep the worker claim status intact; the fenced completion commits the target status.
     expect(mockInstanceRepo.update).toHaveBeenCalledWith(
       'inst-2',
       expect.objectContaining({
         signature_data_json: [],
-        status: 'DRAFT',
-      })
+      }),
+      'worker-token'
     );
+    expect(mockInstanceRepo.update.mock.calls[0][1]).not.toHaveProperty('status');
   });
+
+  it('fences worker drift, snapshot, and artifact writes and defers completion events to lease commit', async () => {
+    mockInstanceRepo.findById.mockResolvedValue({
+      document_instance_id: 'inst-worker',
+      template_code: 'FORM_IX',
+      application_id: 'app-worker',
+      status: 'GENERATING',
+      form_data: { plot_no: '101' },
+      signature_data_json: [{
+        role: 'surveyor',
+        sig_permission: 'surveyor',
+        signatureText: 'Digitally Signed by Surveyor',
+        signedAt: '2026-10-01T10:00:00Z',
+        signedPayloadHash: 'expired-payload-hash',
+      }],
+      review_data_json: [],
+    })
+
+    const useCase = new GenerateDocumentUseCase(
+      mockInstanceRepo,
+      mockTemplateRepo,
+      mockResolverRegistry,
+      mockPdfAdapter
+    )
+
+    const result = await useCase.execute({
+      instanceId: 'inst-worker',
+      generation_lease_token: 'worker-token',
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(mockInstanceRepo.update).toHaveBeenCalledTimes(3)
+    for (const [instanceId, data, token] of mockInstanceRepo.update.mock.calls) {
+      expect(instanceId).toBe('inst-worker')
+      expect(token).toBe('worker-token')
+    }
+
+    expect(mockInstanceRepo.update.mock.calls[0][1]).toMatchObject({ signature_data_json: [] })
+    expect(mockInstanceRepo.update.mock.calls[0][1]).not.toHaveProperty('status')
+    expect(mockInstanceRepo.update.mock.calls[2][1]).toMatchObject({
+      generated_docx_path: 'saved-docx-file-id',
+      pdf_file_id: 'saved-pdf-file-id',
+    })
+    expect(mockInstanceRepo.update.mock.calls[2][1]).not.toHaveProperty('status')
+    expect(result.value.generation_lease_events.map((event: { event_name: string }) => event.event_name))
+      .toEqual(['DOCUMENT_GENERATED', 'DOCUMENT_PDF_READY'])
+    expect(result.value.generation_lease_events[0]).toMatchObject({
+      entity_id: 'app-worker',
+      data: { instanceId: 'inst-worker', checkable_id: 'app-worker' },
+    })
+    expect(EventBus.publish).not.toHaveBeenCalled()
+  })
 });
 
 describe('WatermarkQrBakingService', () => {

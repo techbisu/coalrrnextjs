@@ -11,6 +11,7 @@ import { DocumentFingerprintService } from '../../domain/services/DocumentFinger
 import { getTenantTransactionContext } from '@/core/context/RequestContext'
 import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
 import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export interface SignDocumentRequest {
   instanceId: string
@@ -235,7 +236,7 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
             for (const id of rawIds) {
               try {
                 await this.claimRepository.updateClaimState(id, {
-                  state: 'FormIISigned',
+                  state: CLAIM_STATES.FORM_II_SIGNED,
                   updt_ts: new Date(),
                   updt_by: user.id ? String(user.id) : 'system',
                 })

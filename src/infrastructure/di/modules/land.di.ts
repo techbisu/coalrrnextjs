@@ -23,6 +23,8 @@ import { SyncVerifiedLandOwnerUseCase } from '@/application/use-cases/land-acqui
 import { CertifyClaimPlotUseCase } from '@/application/use-cases/land-acquisition/claims/CertifyClaimPlotUseCase'
 import { LookupLandLoserProfileUseCase } from '@/application/use-cases/land-acquisition/claims/LookupLandLoserProfileUseCase'
 import { MaterializeClaimUseCase } from '@/application/use-cases/land-acquisition/claims/MaterializeClaimUseCase'
+import { RejectClaimUseCase } from '@/application/use-cases/land-acquisition/claims/RejectClaimUseCase'
+import { AdjudicateUnverifiedClaimUseCase } from '@/application/use-cases/land-acquisition/claims/AdjudicateUnverifiedClaimUseCase'
 import { PopulateShareRegisterUseCase } from '@/application/use-cases/land-acquisition/claims/PopulateShareRegisterUseCase'
 import { LockShareRegisterUseCase } from '@/application/use-cases/land-acquisition/claims/LockShareRegisterUseCase'
 import { ImportRorScheduleUseCase } from '@/application/use-cases/land-acquisition/ImportRorScheduleUseCase'
@@ -75,6 +77,8 @@ const globalForLandDI = globalThis as unknown as {
 
   transitionClaimStateUseCase: TransitionClaimStateUseCase | undefined
   approveClaimUseCase: ApproveClaimUseCase | undefined
+  rejectClaimUseCase: RejectClaimUseCase | undefined
+  adjudicateUnverifiedClaimUseCase: AdjudicateUnverifiedClaimUseCase | undefined
   plotPrerequisiteRegistered: boolean | undefined
 }
 
@@ -84,6 +88,11 @@ export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?
 
 export const transitionClaimStateUseCase = globalForLandDI.transitionClaimStateUseCase ?? new TransitionClaimStateUseCase(claimRepository)
 export const approveClaimUseCase = globalForLandDI.approveClaimUseCase ?? new ApproveClaimUseCase(transactionManager, materializeClaimUseCase)
+export const rejectClaimUseCase =
+  globalForLandDI.rejectClaimUseCase ?? new RejectClaimUseCase(claimRepository)
+export const adjudicateUnverifiedClaimUseCase =
+  globalForLandDI.adjudicateUnverifiedClaimUseCase ??
+  new AdjudicateUnverifiedClaimUseCase(claimRepository, approveClaimUseCase)
 export const syncVerifiedLandOwnerUseCase = new SyncVerifiedLandOwnerUseCase(landOwnerRepository)
 export const certifyClaimPlotUseCase = new CertifyClaimPlotUseCase(claimRepository, syncVerifiedLandOwnerUseCase)
 export const lookupLandLoserProfileUseCase = new LookupLandLoserProfileUseCase(landOwnerRepository)
@@ -100,10 +109,14 @@ if (process.env.NODE_ENV === 'development') {
 
   globalForLandDI.transitionClaimStateUseCase = undefined
   globalForLandDI.approveClaimUseCase = undefined
+  globalForLandDI.rejectClaimUseCase = undefined
+  globalForLandDI.adjudicateUnverifiedClaimUseCase = undefined
 } else if (process.env.NODE_ENV !== 'production') {
   globalForLandDI.submitClaimUseCase = submitClaimUseCase
   globalForLandDI.updateDraftClaimUseCase = updateDraftClaimUseCase
 
   globalForLandDI.transitionClaimStateUseCase = transitionClaimStateUseCase
   globalForLandDI.approveClaimUseCase = approveClaimUseCase
+  globalForLandDI.rejectClaimUseCase = rejectClaimUseCase
+  globalForLandDI.adjudicateUnverifiedClaimUseCase = adjudicateUnverifiedClaimUseCase
 }

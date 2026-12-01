@@ -11,6 +11,7 @@ import {
 import { UpdateRnrPayrollStateSchema } from '@/shared/schemas/rnr-payroll.schema'
 import { AdvanceRnrPayrollUseCase } from '@/application/use-cases/rnr-payrolls/AdvanceRnrPayrollUseCase'
 import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -59,7 +60,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     const targetState = parsed.data.state
     if (targetState) {
-      const action = (body.action as string) || (targetState === 'Rejected' ? 'REJECT' : 'FORWARD')
+      const action = (body.action as string) || (dbValueToWorkflowStage(targetState) === WORKFLOW_STAGE.REJECTED ? 'REJECT' : 'FORWARD')
       const justification =
         parsed.data.reason ||
         `State transition to ${targetState} recorded for R&R payroll ${id} by ${auth.user.name || auth.user.email || 'user'}`

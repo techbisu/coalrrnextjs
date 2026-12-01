@@ -28,6 +28,7 @@ import { disbursementConfig } from '@/core/config/disbursement.config'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { EventBus } from '@/core/notifications/EventBus'
 import type { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export interface SettleDisbursementBatchRequest extends SettleDisbursementBatchInput {
   actor: string
@@ -143,7 +144,7 @@ export class SettleDisbursementBatchUseCase
             if (this.disbursementRepository.updateClaimPaymentStatus) {
               await this.disbursementRepository.updateClaimPaymentStatus(
                 line.claim_id,
-                'Paid',
+                CLAIM_STATES.PAID,
                 request.actor,
                 tx
               )
@@ -202,29 +203,23 @@ export class SettleDisbursementBatchUseCase
           plotsSynced = syncRes?.plots_synced || 0
         }
 
-        // Publish DISBURSEMENT_SETTLED Outbox Event
-        await EventBus.publish(
-          {
-            event_name: 'DISBURSEMENT_SETTLED',
-            module: 'disbursement',
-            user_id: request.actor,
-            entity_id: batch.order_id,
-            data: {
-              batch_id: batch.order_id,
-              order_id: batch.order_id,
-              lines: batch.lines,
-              payee_pan_hash: batch.payee_pan_hash,
-              batch_utr: batch_utr || batch.rtgs_urn,
-              settled_lines_count: linesSettled,
-              lines_settled: linesSettled,
-              claims_marked_paid: claimsUpdated,
-              plots_synced: plotsSynced,
-              settled_at: epochNow,
-              status: 'SETTLED',
-            },
+        // Publish DISBURSEMENT_COMPLETED for order-level completion tracking
+        await EventBus.publish({
+          event_name: 'DISBURSEMENT_COMPLETED',
+          module: 'disbursement',
+          user_id: request.actor,
+          entity_id: batch.order_id,
+          data: {
+            batch_id: batch.order_id,
+            order_id: batch.order_id,
+            settled_lines_count: linesSettled,
+            lines_settled: linesSettled,
+            claims_marked_paid: claimsUpdated,
+            plots_synced: plotsSynced,
+            settled_at: epochNow,
+            status: 'COMPLETED',
           },
-          tx
-        )
+        }, tx)
 
         return {
           lines_settled: linesSettled,

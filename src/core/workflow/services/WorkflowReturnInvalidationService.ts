@@ -14,6 +14,7 @@ import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType, MODULE_CODES } fr
 import { EventBus } from '@/core/notifications/EventBus'
 import { Audit } from '@/core/audit/services/AuditService'
 import { FLOWS } from '@/core/workflow/spine/registry'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import type { FlowDefinition } from '@/core/workflow/spine/types'
 
 export interface PhaseTransitionParams {
@@ -209,8 +210,8 @@ export class WorkflowReturnInvalidationService {
             shouldInvalidate =
               toStateOrder === 0 ||
               ruleOrder >= toStateOrder ||
-              sub.status === 'SUBMITTED' ||
-              sub.status === 'APPROVED'
+              sub.status === WORKFLOW_STAGE.SUBMITTED ||
+              sub.status === WORKFLOW_STAGE.APPROVED
           }
 
           if (shouldInvalidate && this.dbClient?.checklist_submission?.update) {

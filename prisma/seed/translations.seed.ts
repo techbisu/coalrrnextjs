@@ -127,6 +127,34 @@ export async function seedTranslations(db: PrismaClient) {
       },
       // Shared checklist workspace UI (src/core/checklist/components/*)
       checklist_ui: {
+        docx_engine_form: { en: 'Docx Engine Form', hi: 'डॉक्स इंजन फ़ॉर्म' },
+        required: { en: 'Required', hi: 'अनिवार्य' },
+        current_stage_signatures: { en: 'Current-stage signatures', hi: 'वर्तमान चरण के हस्ताक्षर' },
+        signature_progress: { en: '{completed} of {total} signatures', hi: '{total} में से {completed} हस्ताक्षर' },
+        awaiting_permission: { en: 'Awaiting: {permission}', hi: 'प्रतीक्षा में: {permission}' },
+        actionable_by_you: { en: 'Actionable by You ({count})', hi: 'आपके द्वारा की जाने वाली कार्रवाई ({count})' },
+        pending_other_roles: { en: 'Pending Other Roles ({count})', hi: 'अन्य भूमिकाओं के लिए लंबित ({count})' },
+        downstream_slots: { en: 'Downstream Slots ({count})', hi: 'आगामी चरण के स्लॉट ({count})' },
+        step_generate: { en: 'Generate', hi: 'जनरेट करें' },
+        step_additional_info: { en: 'Additional Info', hi: 'अतिरिक्त जानकारी' },
+        step_review: { en: 'Review', hi: 'समीक्षा' },
+        step_sign: { en: 'Sign', hi: 'हस्ताक्षर' },
+        finalized_complete: { en: 'Finalized & Complete', hi: 'अंतिम रूप से पूर्ण' },
+        generating: { en: 'Generating...', hi: 'तैयार हो रहा है...' },
+        generation_failed: { en: 'Generation Failed', hi: 'निर्माण विफल' },
+        signed_by_you_in_progress: { en: 'Signed by You (In Progress)', hi: 'आपके द्वारा हस्ताक्षरित (प्रगति में)' },
+        in_progress: { en: 'In Progress', hi: 'प्रगति में' },
+        not_started: { en: 'Not Started', hi: 'शुरू नहीं हुआ' },
+        document_compiled_reviewed_signed: { en: 'Document compiled, reviewed & signed', hi: 'दस्तावेज़ संकलित, समीक्षित एवं हस्ताक्षरित' },
+        next_action_required: { en: 'Next Action Required: {action}', hi: 'अगली आवश्यक कार्रवाई: {action}' },
+        awaiting_action: { en: 'Awaiting: {action} ({permission})', hi: 'प्रतीक्षा में: {action} ({permission})' },
+        next_signatory: { en: 'Next Signatory', hi: 'अगला हस्ताक्षरकर्ता' },
+        auto_populates_template: { en: 'Auto-populates domain fields into official .docx template', hi: 'आधिकारिक .docx टेम्पलेट में डोमेन फ़ील्ड स्वतः भरता है' },
+        view_file: { en: 'View File', hi: 'फ़ाइल देखें' },
+        locked: { en: 'Locked', hi: 'लॉक किया गया' },
+        start: { en: 'Start', hi: 'शुरू करें' },
+        continue_action: { en: 'Continue: {action}', hi: 'जारी रखें: {action}' },
+        open_workspace: { en: 'Open Workspace', hi: 'कार्यक्षेत्र खोलें' },
         status_title: { en: 'Compliance & Clearances Status', hi: 'अनुपालन एवं क्लियरेंस स्थिति' },
         all_mandatory_met: { en: 'All Mandatory Met', hi: 'सभी अनिवार्य पूर्ण' },
         mandatory_pending: { en: 'Mandatory Requirements Pending', hi: 'अनिवार्य आवश्यकताएँ लंबित' },
@@ -183,6 +211,108 @@ export async function seedTranslations(db: PrismaClient) {
         TYPE_STRING: { en: 'Text', hi: 'पाठ' },
         TYPE_BOOLEAN: { en: 'Toggle (Yes/No)', hi: 'टॉगल (हां/नहीं)' },
       }
+    },
+    // M3 Form-I claims: intake / adjudication / rejection errors and reason labels.
+    // Stored as module 'claims' + dotted key, matching the strings emitted by
+    // SubmitClaimUseCase, ApproveClaimUseCase, RejectClaimUseCase and
+    // AdjudicateUnverifiedClaimUseCase (see src/core/config/claims.config.ts).
+    claims: {
+      no_register_match_choose_track: {
+        en: 'No share-register slice matches this claimant on this plot. Correct the plot/khatian details, or file the claim as an unverified claimant with title proof for officer adjudication.',
+        hi: 'इस भूखंड पर इस दावेदार से मेल खाता कोई अंश-रजिस्टर रिकॉर्ड नहीं है। भूखंड/खतियान विवरण सुधारें, या अधिकारी अधिनिर्णय हेतु स्वत्व-प्रमाण के साथ अप्रमाणित दावेदार के रूप में दावा दाखिल करें।',
+      },
+      title_proof_required_for_unregistered_claim: {
+        en: 'An unverified claim requires a title deed, a first-class magistrate affidavit and the signed false-claim declaration.',
+        hi: 'अप्रमाणित दावे के लिए स्वत्व-विलेख, प्रथम श्रेणी मजिस्ट्रेट शपथ-पत्र तथा हस्ताक्षरित मिथ्या-दावा घोषणा आवश्यक है।',
+      },
+      unverified_claim_quota_exceeded: {
+        en: 'A maximum of 3 open unverified claims is allowed per PAN per proposal. Rejected claims do not count towards this limit.',
+        hi: 'प्रति पैन प्रति प्रस्ताव अधिकतम 3 खुले अप्रमाणित दावे ही अनुमत हैं। अस्वीकृत दावे इस सीमा में नहीं गिने जाते।',
+      },
+      active_claim_exists_for_plot: {
+        en: 'An active Form-I claim already exists for this citizen on this plot. A fresh claim may only be filed after the earlier claim is Rejected, Withdrawn or CANCELLED.',
+        hi: 'इस नागरिक का इस भूखंड पर एक सक्रिय फॉर्म-I दावा पहले से मौजूद है। नया दावा केवल तब दाखिल किया जा सकता है जब पूर्व दावा अस्वीकृत, वापस या रद्द हो चुका हो।',
+      },
+      invalid_supersedes_claim: {
+        en: 'The superseded claim does not belong to this citizen and plot, or is still active. Only a Rejected, Withdrawn or CANCELLED claim can be superseded.',
+        hi: 'प्रतिस्थापित दावा इस नागरिक और भूखंड का नहीं है, या अभी सक्रिय है। केवल अस्वीकृत, वापस या रद्द दावे का ही प्रतिस्थापन हो सकता है।',
+      },
+      adjudication_required: {
+        en: 'This claim is UNVERIFIED (claimant not found in the share register). An authorised officer must adjudicate and link a register slice before title clearance.',
+        hi: 'यह दावा अप्रमाणित है (दावेदार अंश-रजिस्टर में नहीं मिला)। स्वत्व निर्मुक्ति से पहले अधिकृत अधिकारी द्वारा अधिनिर्णय एवं अंश-रजिस्टर रिकॉर्ड लिंक करना आवश्यक है।',
+      },
+      adjudication_not_required: {
+        en: 'This claim is not UNVERIFIED; it has already been adjudicated or was filed against the share register.',
+        hi: 'यह दावा अप्रमाणित नहीं है; इसका अधिनिर्णय हो चुका है या यह अंश-रजिस्टर के विरुद्ध दाखिल किया गया था।',
+      },
+      adjudication_engine_unavailable: {
+        en: 'Title clearance engine is not configured; adjudication cannot be committed.',
+        hi: 'स्वत्व निर्मुक्ति इंजन कॉन्फ़िगर नहीं है; अधिनिर्णय दर्ज नहीं किया जा सकता।',
+      },
+      share_register_amendment_required: {
+        en: 'No share-register slice is available for this claim. Process a surveyor/register amendment and re-link the claim; a citizen declaration never fabricates a register row.',
+        hi: 'इस दावे के लिए कोई अंश-रजिस्टर रिकॉर्ड उपलब्ध नहीं है। सर्वेयर/रजिस्टर संशोधन की प्रक्रिया पूरी करें और दावे को पुनः लिंक करें; नागरिक घोषणा से रजिस्टर रिकॉर्ड नहीं बनाया जाता।',
+      },
+      share_register_slice_not_found: {
+        en: 'The selected share-register slice does not exist.',
+        hi: 'चयनित अंश-रजिस्टर रिकॉर्ड मौजूद नहीं है।',
+      },
+      share_register_slice_not_available: {
+        en: 'The selected share-register slice is not UNCLAIMED.',
+        hi: 'चयनित अंश-रजिस्टर रिकॉर्ड अनदावाकृत (UNCLAIMED) नहीं है।',
+      },
+      share_register_slice_plot_mismatch: {
+        en: 'The selected register slice belongs to a different plot schedule than the claim.',
+        hi: 'चयनित रजिस्टर रिकॉर्ड दावे के किसी अन्य भूखंड अनुसूची का है।',
+      },
+      share_register_slice_owner_mismatch: {
+        en: 'The selected register slice is recorded against a different PAN than the claimant.',
+        hi: 'चयनित रजिस्टर रिकॉर्ड दावेदार के अतिरिक्त किसी अन्य पैन पर दर्ज है।',
+      },
+      share_register_lookup_unavailable: {
+        en: 'Claim repository cannot resolve share-register slices.',
+        hi: 'दावा रिपॉज़िटरी अंश-रजिस्टर रिकॉर्ड नहीं खोज सकती।',
+      },
+      adjudication_area_exceeds_slice: {
+        en: 'The declared share exceeds the register slice acreage.',
+        hi: 'घोषित अंश रजिस्टर रिकॉर्ड के रकबे से अधिक है।',
+      },
+      invalid_rejection_reason: {
+        en: 'Unknown rejection reason code.',
+        hi: 'अज्ञात अस्वीकृति कारण कोड।',
+      },
+      rejection_remarks_required: {
+        en: 'Rejection remarks are mandatory.',
+        hi: 'अस्वीकृति के लिए टिप्पणी अनिवार्य है।',
+      },
+      claim_already_finalised: {
+        en: 'This claim is already Rejected, Withdrawn or CANCELLED.',
+        hi: 'यह दावा पहले ही अस्वीकृत, वापस या रद्द हो चुका है।',
+      },
+      rejection_blocked_after_payment_eligibility: {
+        en: 'A claim that has reached payment eligibility, or has a compensation payroll line, cannot be rejected. Reverse the payroll or award instead.',
+        hi: 'भुगतान-पात्रता प्राप्त दावे, या जिसकी मुआवज़ा पेरोल लाइन बन चुकी हो, को अस्वीकृत नहीं किया जा सकता। इसके बजाय पेरोल या अधिनिर्णय को प्रतिवर्तित करें।',
+      },
+      rejection_reason_title_defect: {
+        en: 'Title defect — ownership not established',
+        hi: 'स्वत्व दोष — स्वामित्व सिद्ध नहीं',
+      },
+      rejection_reason_not_register_holder: {
+        en: 'Claimant is not the recorded register holder',
+        hi: 'दावेदार रजिस्टर में दर्ज धारक नहीं है',
+      },
+      rejection_reason_duplicate_claim: {
+        en: 'Duplicate claim for the same share',
+        hi: 'उसी अंश के लिए दोहरा दावा',
+      },
+      rejection_reason_slice_already_claimed: {
+        en: 'Register slice already claimed by another claimant',
+        hi: 'रजिस्टर रिकॉर्ड पर किसी अन्य दावेदार का दावा पहले से है',
+      },
+      rejection_reason_insufficient_title_proof: {
+        en: 'Insufficient title proof for an unregistered claimant',
+        hi: 'अपंजीकृत दावेदार के लिए अपर्याप्त स्वत्व-प्रमाण',
+      },
     },
     project_master: {
       lock_error: { en: 'Failed to lock baseline' },

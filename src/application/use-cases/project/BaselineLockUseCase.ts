@@ -67,6 +67,7 @@ export class BaselineLockUseCase implements IUseCase<BaselineLockRequest, void> 
           userId: request.userId,
         })
       }
+      // Publish both canonical and alias events
       await EventBus.publish({
         event_name: 'PROJECT_BASELINE_LOCKED',
         module: MODULE_CODES.PROJECT,
@@ -77,6 +78,20 @@ export class BaselineLockUseCase implements IUseCase<BaselineLockRequest, void> 
           aprvRefNo: request.approvalRefNo,
           name: project.name,
           mine_cd: project.mineCds.join(', ')
+        }
+      })
+      // Canonical PROJECT_LOCKED event for cross-module consumers
+      await EventBus.publish({
+        event_name: 'PROJECT_LOCKED',
+        module: MODULE_CODES.PROJECT,
+        user_id: request.userId,
+        entity_id: project.id,
+        data: {
+          aprvId: approval.id,
+          aprvRefNo: request.approvalRefNo,
+          name: project.name,
+          mine_cd: project.mineCds.join(', '),
+          locked_at: new Date().toISOString()
         }
       })
 

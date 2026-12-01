@@ -9,11 +9,22 @@ import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTra
 import type { MaterializeClaimUseCase } from './MaterializeClaimUseCase'
 import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import { PrismaClaimRepository } from '@/infrastructure/persistence/repositories/PrismaClaimRepository'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { isClaimUnverified, mergeClaimMatchDetail } from '@/shared/utils/claim.utils'
+import { CLAIM_MATCH_STATUS, CLAIM_STATES } from '@/core/config/claims.config'
 
 export interface ApproveClaimRequest {
   claim_id: string
   approved_by?: string
   heir_verified?: boolean
+  /**
+   * Set only by AdjudicateUnverifiedClaimUseCase. When present, the register slice is
+   * linked inside this use case's transaction so link + title clearance commit atomically.
+   */
+  adjudication?: {
+    share_reg_id: string
+    provenance?: Record<string, any>
+  }
 }
 
 export interface ApproveClaimResponse {
@@ -47,6 +58,14 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
         return Fail('Claim not found')
       }
 
+      // UNVERIFIED claims (claimant absent from the ROR-derived share register) may only
+      // reach title clearance through AdjudicateUnverifiedClaimUseCase.
+      if (isClaimUnverified((claim as any).match_status) && !request.adjudication) {
+        return Fail(
+          'claims.adjudication_required: This claim is UNVERIFIED (claimant not found in the share register). An authorised officer must adjudicate and link a register slice before title clearance.'
+        )
+      }
+
       const approver = request.approved_by || 'ECL_LEGAL_LAWYER'
       const epochSeconds = nowEpoch()
       const plots = claim.form_i_claim_plot || []
@@ -67,10 +86,21 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
 
       // 3. Case B: Direct Purchase / Claim-First (no pre-populated share_reg_id)
       const hasPrepopulatedShareReg = Boolean(
-        claim.share_reg_id || plots.some((p) => Boolean(p.share_reg_id))
+        request.adjudication?.share_reg_id || claim.share_reg_id || plots.some((p) => Boolean(p.share_reg_id))
       )
 
-      if (!hasPrepopulatedShareReg && this.materializeClaimUseCase) {
+      if (!hasPrepopulatedShareReg) {
+        if (!this.materializeClaimUseCase) {
+          return Fail(
+            'claims.share_register_amendment_required: Claim has no linked share-register slice and no materialisation path is configured. Obtain a register amendment before title clearance.'
+          )
+        }
+        const modeId = Number(claim.acq_mode_id ?? ACQ_MODE_ID.DIRECT_PURCHASE)
+        if (modeId === ACQ_MODE_ID.CBA || modeId === ACQ_MODE_ID.RFCTLARR) {
+          return Fail(
+            `claims.share_register_amendment_required: Claim has no share-register slice and acquisition mode ${modeId} is register-first. Obtain a surveyor/register amendment and re-link the claim before title clearance; a citizen declaration never fabricates a register row.`
+          )
+        }
         const matResult = await this.materializeClaimUseCase.execute({
           claim_id: claim.id,
           actor: approver,
@@ -151,7 +181,11 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
       // 5. Execute Atomic Title Scrutiny Transition in Transaction
       const execResult = await this.transactionManager.runInTransaction(async (tx) => {
         // Resolve primary share register entry
-        let primaryShareRegId = claim.share_reg_id || plots.find((p) => p.share_reg_id)?.share_reg_id || ''
+        let primaryShareRegId =
+          request.adjudication?.share_reg_id ||
+          claim.share_reg_id ||
+          plots.find((p) => p.share_reg_id)?.share_reg_id ||
+          ''
         let shareReg: any = null
 
         if (primaryShareRegId) {
@@ -160,11 +194,27 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
           })
         }
 
-        if (!shareReg) {
+        // When adjudicating, only the requested slice is acceptable — never silently
+        // fall back to a slice already recorded against this claim.
+        if (!shareReg && !request.adjudication) {
           shareReg = await tx.share_register.findFirst({
             where: { claim_id: claim.id },
           })
           if (shareReg) primaryShareRegId = shareReg.share_reg_id
+        }
+
+        // Adjudication race guard: the slice must still exist and still be UNCLAIMED
+        // inside this transaction. The single share_register write happens after owner
+        // resolution, so link + title clearance commit (or roll back) together.
+        if (request.adjudication?.share_reg_id) {
+          if (!shareReg) {
+            throw new Error('claims.share_register_slice_not_found: The selected share-register slice no longer exists.')
+          }
+          if (String(shareReg.share_status || '').toUpperCase() !== 'UNCLAIMED') {
+            throw new Error(
+              `claims.share_register_slice_not_available: Slice ${shareReg.share_reg_id} is '${shareReg.share_status}', not UNCLAIMED.`
+            )
+          }
         }
 
         const isInherited = (claim.ownership_source || '').toUpperCase() === 'INHERITED'
@@ -276,6 +326,9 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
               pan_hash: panHash,
               owner_id: resolvedOwnerId,
               share_status: 'CLAIMED',
+              ...(request.adjudication
+                ? { claim_id: claim.id, claim_source: 'CITIZEN' }
+                : {}),
               updt_by: approver,
               updt_ts: epochSeconds,
             },
@@ -307,12 +360,21 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
         await this.claimRepository.updateClaimApprovalStatus(
           claim.id,
           {
-            state: 'TitleCleared',
+            state: CLAIM_STATES.TITLE_CLEARED,
             ecl_approval_status: 'APPROVED',
             ecl_approved_at: new Date(),
             ecl_approved_by: approver,
             owner_id: resolvedOwnerId,
             ...(primaryShareRegId ? { share_reg_id: primaryShareRegId } : {}),
+            ...(request.adjudication
+              ? {
+                  match_status: CLAIM_MATCH_STATUS.MATCH,
+                  match_score: 1,
+                  match_detail: mergeClaimMatchDetail(claim.match_detail, {
+                    adjudication: request.adjudication.provenance || {},
+                  }),
+                }
+              : {}),
             updt_ts: new Date(),
             updt_by: approver,
           },

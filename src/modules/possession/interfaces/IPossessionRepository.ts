@@ -132,30 +132,30 @@ export interface ProposalSummaryForPossession {
 export interface IPossessionRepository {
   checkUnlockGate(proposalId: string): Promise<UnlockGateStatus>;
   getStatus(proposalId: string): Promise<PossessionStatusSummary>;
-  findById(possessionId: string): Promise<PossessionRecordEntity | null>;
-  findByProposalId(proposalId: string): Promise<PossessionRecordEntity[]>;
-  createRecord(record: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
-  updateRecord(possessionId: string, data: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
-  lockRecord?(possessionId: string, data: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
-  findPlotSchedulesByIds(scheduleIds: bigint[]): Promise<any[]>;
-  findProjectBoundaryByProposalId(proposalId: string): Promise<string | null>;
-  validateGeofence(gpsTrace: GpsPoint[], projectBoundaryGeoJson: string): Promise<boolean>;
-  findMobileDevice(deviceId: string): Promise<{ device_id: string; public_key: string | null; status: string } | null>;
-  findRegisteredMobileDevices(): Promise<RegisteredMobileDevice[]>;
-  appendSyncOutbox(data: {
-    device_id: string;
-    payload_type: string;
-    payload: any;
-    client_ts: bigint;
-    signature?: string;
-  }, tx?: TxClient): Promise<{ sync_id: string }>;
-  updateSyncOutbox(syncId: string, status: string, rejectReason?: string, resultRef?: string, tx?: TxClient): Promise<void>;
-  checkFreezeDiff(proposalId: string, structures: any[]): Promise<{ total: number; matched: number; flagged: number; details: any }>;
-  findM3FormIiInstance(proposalId: string): Promise<{ id: string; status: string; form_data?: any } | null>;
-  findM3FormIiiPublication(proposalId: string): Promise<{ id: string; is_window_clear: boolean; publication_date?: Date | null; expiry_date?: Date | null } | null>;
-  findProposalAcqMode(proposalId: string): Promise<number | null>;
-  findProposalById?(proposalId: string): Promise<ProposalSummaryForPossession | null>;
-  hasPattaClaims(proposalId: string): Promise<boolean>;
+  findById(possessionId: string, tx?: TxClient): Promise<PossessionRecordEntity | null>;
+    findByProposalId(proposalId: string, tx?: TxClient): Promise<PossessionRecordEntity[]>;
+    createRecord(record: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
+    updateRecord(possessionId: string, data: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
+    lockRecord?(possessionId: string, data: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
+    findPlotSchedulesByIds(scheduleIds: bigint[], tx?: TxClient): Promise<any[]>;
+    findProjectBoundaryByProposalId(proposalId: string, tx?: TxClient): Promise<string | null>;
+    validateGeofence(gpsTrace: GpsPoint[], projectBoundaryGeoJson: string, tx?: TxClient): Promise<boolean>;
+    findMobileDevice(deviceId: string, tx?: TxClient): Promise<{ device_id: string; public_key: string | null; status: string } | null>;
+    findRegisteredMobileDevices(tx?: TxClient): Promise<RegisteredMobileDevice[]>;
+    appendSyncOutbox(data: {
+      device_id: string;
+      payload_type: string;
+      payload: any;
+      client_ts: bigint;
+      signature?: string;
+    }, tx?: TxClient): Promise<{ sync_id: string }>;
+    updateSyncOutbox(syncId: string, status: string, rejectReason?: string, resultRef?: string, tx?: TxClient): Promise<void>;
+    checkFreezeDiff(proposalId: string, structures: any[], tx?: TxClient): Promise<{ total: number; matched: number; flagged: number; details: any }>;
+    findM3FormIiInstance(proposalId: string, tx?: TxClient): Promise<{ id: string; status: string; form_data?: any } | null>;
+    findM3FormIiiPublication(proposalId: string, tx?: TxClient): Promise<{ id: string; is_window_clear: boolean; publication_date?: Date | null; expiry_date?: Date | null } | null>;
+    findProposalAcqMode(proposalId: string, tx?: TxClient): Promise<number | null>;
+    findProposalById?(proposalId: string, tx?: TxClient): Promise<ProposalSummaryForPossession | null>;
+    hasPattaClaims(proposalId: string, tx?: TxClient): Promise<boolean>;
   /** @deprecated To be retired in Plan 14.04 once Form-IV generation migrates to DocumentInstanceRepository. */
   createFormIvDocumentInstance(params: {
     id: string;

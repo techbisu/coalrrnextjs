@@ -6,20 +6,127 @@
  */
 
 import type { GuardFn, GuardContext, GuardResult } from '@/core/workflow/spine/types'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
+
+/**
+ * Mandatory 4-eye anti-duplication scrutiny roles per M4 Manual §3.6 / BR-12.
+ * Colliery Surveyor, Colliery Manager, Area Revenue Officer, Area Finance Manager.
+ * The Area Finance Manager is the financial checker that BR-12 mandates —
+ * omitting it breaks the 4-eye financial control.
+ */
+export const MANDATORY_ANTI_DUP_ROLES: ReadonlySet<string> = new Set([
+  'COLLIERY_SURVEYOR',
+  'COLLIERY_MANAGER',
+  'AREA_REVENUE_OFFICER',
+  'AREA_FINANCE_MANAGER',
+])
+
+/** Template code for the anti-duplication certificate document. */
+const ANTI_DUPLICATION_TEMPLATE_CODE = 'ANTI_DUPLICATION_CERT'
+
+/**
+ * Normalize a permission/role key for comparison: lowercase, trim, strip -/_ .
+ */
+function normalizeRoleKey(value: string | undefined | null): string {
+  if (!value) return ''
+  return String(value).trim().toLowerCase().replace(/[-_]/g, '')
+}
 
 export const payrollGuards: Record<string, GuardFn> = {
   /**
    * antiDuplicationSigned (BR-3).
-   * Verifies that anti-duplication affidavit and 4-tier scrutiny undertaking are signed.
+   * Verifies that anti-duplication affidavit and 4-tier scrutiny undertaking are signed
+   * by all mandatory roles: Colliery Surveyor, Colliery Manager, Area Revenue Officer,
+   * Area Finance Manager.
+   *
+   * Signatures are verified against document_template_signature + 
+   * document_instance.signature_data_json — NOT a caller-supplied meta flag.
+   * No bypass escape hatch exists.
    */
   antiDuplicationSigned: async (ctx: GuardContext): Promise<GuardResult> => {
-    if (ctx.meta?.antiDuplicationSigned === false) {
+    try {
+      const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
+
+      // 1. Resolve signature rules for the anti-duplication certificate template
+      let sigRules: any[] = []
+      if (client?.document_template_signature?.findMany) {
+        sigRules = await client.document_template_signature.findMany({
+          where: {
+            template_code: ANTI_DUPLICATION_TEMPLATE_CODE,
+            is_required: true,
+          },
+          orderBy: { display_order: 'asc' },
+        })
+      }
+
+      // 2. Find the anti-duplication document instance
+      let doc: any = null
+      if (client?.document_instance?.findFirst) {
+        doc = await client.document_instance.findFirst({
+          where: {
+            template_code: ANTI_DUPLICATION_TEMPLATE_CODE,
+            application_id: ctx.entityId,
+          },
+          orderBy: { updt_ts: 'desc' },
+        })
+      }
+
+      if (!doc) {
+        return {
+          passed: false,
+          reason: 'BR-3: Anti-duplication certificate document instance not found — all 4 scrutiny roles must sign',
+        }
+      }
+
+      const sigs = Array.isArray(doc.signature_data_json) ? doc.signature_data_json : []
+
+      // 3. If signature rules are seeded, verify each required role has signed
+      if (sigRules.length > 0) {
+        const distinctPerms = Array.from(
+          new Set(sigRules.map((r) => normalizeRoleKey(r.sig_permission)))
+        )
+        for (const perm of distinctPerms) {
+          const isSigned = sigs.some((s: any) => {
+            const sPerm = normalizeRoleKey(
+              s.sig_permission || s.permission || s.role || ''
+            )
+            const hasSignedAt =
+              s.signed_at !== undefined
+                ? Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts)
+                : true
+            return (sPerm === perm || sPerm.endsWith(`.${perm}`) || perm.endsWith(`.${sPerm}`)) && hasSignedAt
+          })
+          if (!isSigned) {
+            return {
+              passed: false,
+              reason: `BR-3: Anti-duplication certificate missing signature for role '${perm}'`,
+            }
+          }
+        }
+        return { passed: true }
+      }
+
+      // 4. Fallback: if no signature rules are seeded, verify the 4 mandatory roles directly
+      const signedRoles = new Set(
+        sigs.map((s: any) => normalizeRoleKey(s.sig_permission || s.permission || s.role || ''))
+      )
+      const missingRoles = Array.from(MANDATORY_ANTI_DUP_ROLES).filter(
+        (role) => !signedRoles.has(normalizeRoleKey(role))
+      )
+      if (missingRoles.length > 0) {
+        return {
+          passed: false,
+          reason: `BR-3: Anti-duplication certificate missing signatures for roles: ${missingRoles.join(', ')}`,
+        }
+      }
+
+      return { passed: true }
+    } catch (err: any) {
       return {
         passed: false,
-        reason: 'BR-3: Anti-duplication undertaking is missing or not signed by the scrutiny committee',
+        reason: `BR-3: Anti-duplication guard evaluation failed: ${err.message}`,
       }
     }
-    return { passed: true }
   },
 
   /**
@@ -137,7 +244,7 @@ export const payrollGuards: Record<string, GuardFn> = {
       })
       if (milestone) {
         const outcome = String(milestone.outcome || '').toUpperCase()
-        if (outcome === 'COMPLETED' || outcome === 'APPROVED' || outcome === 'VERIFIED') {
+        if (outcome === WORKFLOW_STAGE.COMPLETED || outcome === WORKFLOW_STAGE.APPROVED || outcome === WORKFLOW_STAGE.VERIFIED) {
           return { passed: true }
         }
       }
@@ -198,7 +305,7 @@ export const payrollGuards: Record<string, GuardFn> = {
       })
       if (milestone) {
         const outcome = String(milestone.outcome || '').toUpperCase()
-        if (outcome === 'COMPLETED' || outcome === 'APPROVED') {
+        if (outcome === WORKFLOW_STAGE.COMPLETED || outcome === WORKFLOW_STAGE.APPROVED) {
           return { passed: true }
         }
       }
@@ -259,7 +366,7 @@ export const payrollGuards: Record<string, GuardFn> = {
       })
       if (milestone) {
         const outcome = String(milestone.outcome || '').toUpperCase()
-        if (outcome === 'COMPLETED' || outcome === 'APPROVED') {
+        if (outcome === WORKFLOW_STAGE.COMPLETED || outcome === WORKFLOW_STAGE.APPROVED) {
           return { passed: true }
         }
       }

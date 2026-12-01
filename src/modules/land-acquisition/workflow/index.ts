@@ -5,6 +5,7 @@
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 import type {
   WorkflowModulePlugin,
   WorkflowActionDTO,
@@ -80,10 +81,8 @@ export async function handleLandAcquisitionTransition(
 
   // 2. Terminal statutory transition checks ('Published' or 'APPROVED')
   const isTerminal =
-    toState === 'Published' ||
-    toState.toUpperCase() === 'PUBLISHED' ||
-    toState === 'APPROVED' ||
-    toState.toUpperCase() === 'APPROVED'
+    dbValueToWorkflowStage(toState) === WORKFLOW_STAGE.PUBLISHED ||
+    dbValueToWorkflowStage(toState) === WORKFLOW_STAGE.APPROVED
 
   if (!isTerminal) {
     return

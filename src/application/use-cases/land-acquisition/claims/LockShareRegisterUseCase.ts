@@ -6,6 +6,7 @@ import { nowEpoch } from '@/shared/utils/epoch'
 import { ACQ_MODE_ID, MODULE_CODES } from '@/core/config/module-codes.config'
 import { EventBus } from '@/core/notifications/EventBus'
 import { randomUUID } from 'crypto'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export interface LockShareRegisterDTO {
   proposal_id: string
@@ -122,7 +123,7 @@ export class LockShareRegisterUseCase implements IUseCase<LockShareRegisterDTO, 
                   data: {
                     id: claimUuid,
                     claim_code: claimCode,
-                    state: 'PaymentEligible',
+                    state: CLAIM_STATES.PAYMENT_ELIGIBLE,
                     ownership_source: 'GOVT_ORDER',
                     payee_type: 'GOVT_DEPARTMENT',
                     claimant_name: ds.dept_name || 'Government Department',
@@ -139,7 +140,7 @@ export class LockShareRegisterUseCase implements IUseCase<LockShareRegisterDTO, 
               await tx.form_i_claim.update({
                 where: { id: claimId },
                 data: {
-                  state: 'PaymentEligible',
+                  state: CLAIM_STATES.PAYMENT_ELIGIBLE,
                   updt_by: 'system',
                 },
               })
@@ -172,7 +173,7 @@ export class LockShareRegisterUseCase implements IUseCase<LockShareRegisterDTO, 
                   dept_code: ds.dept_code,
                   owner_type: ds.owner_type,
                   share_status: 'AUTO_CLAIMED',
-                  state: 'PaymentEligible',
+                  state: CLAIM_STATES.PAYMENT_ELIGIBLE,
                   source: 'SYSTEM',
                   actor,
                 },

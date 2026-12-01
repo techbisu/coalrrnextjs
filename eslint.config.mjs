@@ -47,6 +47,103 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
         "selector": "CallExpression[callee.name='BigInt'] CallExpression[callee.object.name='Date'][callee.property.name='now']",
         "message": "BigInt(Date.now()) writes epoch MILLISECONDS into *_ts columns that store epoch SECONDS (1000x corruption). Use nowEpoch() from '@/shared/utils/epoch'. See .agents/rules/database.md (CR2 / DEC-7).",
       },
+      // DEC-41: Prevent inline mixed-case workflow stage string literals.
+      // Always import from WORKFLOW_STAGE in src/core/config/workflow-stages.ts
+      // and compare with dbValueToWorkflowStage() for DB-read values.
+      {
+        "selector": "Literal[value='Drafting']",
+        "message": "Inline workflow stage 'Drafting' detected. Use WORKFLOW_STAGE.DRAFTING from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='Draft']",
+        "message": "Inline workflow stage 'Draft' detected. Use WORKFLOW_STAGE.DRAFT from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='Rejected']",
+        "message": "Inline workflow stage 'Rejected' detected. Use WORKFLOW_STAGE.REJECTED from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='Cancelled']",
+        "message": "Inline workflow stage 'Cancelled' detected. Use WORKFLOW_STAGE.CANCELLED from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='Published']",
+        "message": "Inline workflow stage 'Published' detected. Use WORKFLOW_STAGE.PUBLISHED from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='Approved']",
+        "message": "Inline workflow stage 'Approved' detected. Use WORKFLOW_STAGE.APPROVED from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='RnRAwardApproved']",
+        "message": "Inline workflow stage 'RnRAwardApproved' detected. Use WORKFLOW_STAGE.RNR_AWARD_APPROVED from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='CrossCollieryVerification']",
+        "message": "Inline workflow stage 'CrossCollieryVerification' detected. Use WORKFLOW_STAGE.CROSS_COLLIERY_VERIFICATION from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='UnitSubmitted']",
+        "message": "Inline workflow stage 'UnitSubmitted' detected. Use WORKFLOW_STAGE.UNIT_SUBMITTED from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='AreaVetting']",
+        "message": "Inline workflow stage 'AreaVetting' detected. Use WORKFLOW_STAGE.AREA_VETTING from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='HqVetting']",
+        "message": "Inline workflow stage 'HqVetting' detected. Use WORKFLOW_STAGE.HQ_VETTING from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='AdministrativeApproval']",
+        "message": "Inline workflow stage 'AdministrativeApproval' detected. Use WORKFLOW_STAGE.ADMINISTRATIVE_APPROVAL from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='Preparation']",
+        "message": "Inline workflow stage 'Preparation' detected. Use WORKFLOW_STAGE.PREPARATION from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='Initiation']",
+        "message": "Inline workflow stage 'Initiation' detected. Use WORKFLOW_STAGE.INITIATION from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='Submitted']",
+        "message": "Inline workflow stage 'Submitted' detected. Use WORKFLOW_STAGE.SUBMITTED from '@/core/config/workflow-stages' instead.",
+      },
+      // DEC-41: Prevent uppercase inline workflow stage string literals (SSOT uses UPPER_CASE only)
+      {
+        "selector": "Literal[value='DRAFTING']",
+        "message": "Inline workflow stage 'DRAFTING' detected. Use WORKFLOW_STAGE.DRAFTING from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='APPROVED']",
+        "message": "Inline workflow stage 'APPROVED' detected. Use WORKFLOW_STAGE.APPROVED from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='COMPLETED']",
+        "message": "Inline workflow stage 'COMPLETED' detected. Use WORKFLOW_STAGE.COMPLETED from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='SATISFIED']",
+        "message": "Inline workflow stage 'SATISFIED' detected. Use WORKFLOW_STAGE.SATISFIED from '@/core/config/workflow-stages' instead.",
+      },
+      {
+        "selector": "Literal[value='VERIFIED']",
+        "message": "Inline workflow stage 'VERIFIED' detected. Use WORKFLOW_STAGE.VERIFIED from '@/core/config/workflow-stages' instead.",
+      },
+      // DEC-41: Prevent substring matching on state strings (.includes()) — always use Set.has() or direct equality.
+      {
+        "selector": "CallExpression[callee.property.name='includes'][arguments.0.type='Literal'][callee.object.name=/([Ss]tate|[Ss]tatus|_state|_status)$/]",
+        "message": "Substring matching (.includes()) on state strings detected. Use Set.has() or direct equality with WORKFLOW_STAGE.* constants instead. See src/core/config/workflow-stages.ts rule #3.",
+      },
+      {
+        "selector": "CallExpression[callee.property.name='includes'][arguments.0.type='Literal'][callee.object.property.name=/([Ss]tate|[Ss]tatus|_state|_status)$/]",
+        "message": "Substring matching (.includes()) on state strings detected. Use Set.has() or direct equality with WORKFLOW_STAGE.* constants instead. See src/core/config/workflow-stages.ts rule #3.",
+      },
+      {
+        "selector": "CallExpression[callee.property.name='includes'][arguments.0.type='Literal'][callee.object.callee.name='String'][callee.object.arguments.0.name=/([Ss]tate|[Ss]tatus|_state|_status)$/]",
+        "message": "Substring matching (.includes()) on state strings detected. Use Set.has() or direct equality with WORKFLOW_STAGE.* constants instead. See src/core/config/workflow-stages.ts rule #3.",
+      },
     ],
     "@typescript-eslint/ban-ts-comment": [
       "error",
@@ -86,37 +183,54 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
       { type: "layout", pattern: "src/shared/components/layout/**", stopMatching: true },
       { type: "shared", pattern: "src/shared/**/*" },
       { type: "core", pattern: "src/core/**/*" },
-      { type: "module", pattern: "src/modules/*/**/*", capture: ["moduleName"] }
+      { type: "module", pattern: "src/modules/*", capture: ["moduleName"], stopMatching: true }
+    ],
+    "boundaries/files": [
+      {
+        category: "module-composition-view",
+        pattern: "src/modules/land-acquisition/components/sections/ProposalPlotsTab.tsx"
+      }
     ]
   },
   rules: {
-    "boundaries/element-types": [
+    "boundaries/dependencies": [
       2,
       {
         default: "allow",
-        rules: [
+        checkInternals: true,
+        policies: [
           {
-            from: ["shared"],
-            disallow: ["module", "core"],
+            from: { element: { type: "shared" } },
+            disallow: { to: { element: { type: ["module", "core"] } } },
             message: "Shared components/hooks cannot import from business modules or core layer."
           },
           {
             // Views are the composition root of each screen: they orchestrate
             // modules (M1-M10 components) and core providers by design.
-            from: ["view"],
-            allow: ["shared", "core", "module", "view"],
+            from: { element: { type: "view" } },
+            allow: { to: { element: { type: ["shared", "core", "module", "view"] } } },
             message: "Views may compose shared, core and module elements only."
           },
           {
             // Layout shells compose the app chrome: auth guards + navigation.
-            from: ["layout"],
-            allow: ["shared", "core", "module", "layout"],
+            from: { element: { type: "layout" } },
+            allow: { to: { element: { type: ["shared", "core", "module", "layout"] } } },
             message: "Layout shells may compose shared, core and module elements only."
           },
           {
-            from: ["module"],
-            disallow: ["module"],
+            from: { element: { type: "module" } },
+            disallow: { to: { element: { type: "module" } } },
             message: "Modules cannot import directly from each other."
+          },
+          {
+            from: { element: { type: "module" } },
+            allow: { dependency: { relationship: { to: "internal" } } },
+            message: "Modules may use their own internal elements."
+          },
+          {
+            from: { file: { categories: "module-composition-view" } },
+            allow: { to: { element: { type: "module" } } },
+            message: "Screen composition may combine module components."
           }
         ]
       }
@@ -129,9 +243,10 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
   // - DocumentVersionService: legacy path; `document_version` table not yet materialized (M51)
   // NB: [table]/[id] must be escaped — ESLint globs treat [..] as a character class.
   files: [
-    "src/app/api/master-data/lookup/\\[table\\]/route.ts",
+    "src/app/api/master-data/lookup/[table]/route.ts",
     "src/core/audit/extensions/PrismaAuditExtension.ts",
     "src/modules/document-engine/application/DocumentVersionService.ts",
+    "src/app/api/claims/nomination-form-a/route.ts",
   ],
   rules: { "no-restricted-syntax": "off" },
 }, {

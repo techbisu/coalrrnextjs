@@ -7,6 +7,7 @@ import { FormIIResolver } from '@/modules/document-engine/application/resolvers/
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasAnyRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { randomUUID } from 'crypto'
+import { CLAIM_STATES, CLAIM_MATCH_STATUS } from '@/core/config/claims.config'
 
 export async function GET(req: NextRequest) {
   try {
@@ -89,7 +90,9 @@ export async function POST(req: NextRequest) {
       return badRequest('Remarks must contain at least 20 non-whitespace characters (BR-29)')
     }
 
-    // Verify claim exists and title is cleared
+        // 0. A UNVERIFIED claim (citizen absent from the ROR-derived share register) must be
+    // adjudicated via /api/claims/[id]/adjudicate before Form-II can be signed (BR-63).
+    // Fail closed when the claim cannot be read.
     const claim = await db.form_i_claim.findFirst({
       where: {
         OR: [{ id: claim_id }, { claim_code: claim_id }],
@@ -97,12 +100,17 @@ export async function POST(req: NextRequest) {
       include: { form_i_claim_plot: true },
     })
 
+
     if (!claim) {
       return notFound(`Claim not found with ID ${claim_id}`)
     }
 
-    if (claim.state !== 'TitleCleared') {
-      return badRequest(`Claim ${claim.id} is in '${claim.state}' state; must be in 'TitleCleared' state to sign Form-II`)
+    if (claim.match_status === CLAIM_MATCH_STATUS.UNVERIFIED) {
+      return badRequest('form_ii.adjudication_required: this claim has not been adjudicated. Use /api/claims/[id]/adjudicate first.')
+    }
+
+    if (claim.state !== CLAIM_STATES.TITLE_CLEARED) {
+      return badRequest(`Claim ${claim.id} is in '${claim.state}' state; must be in TITLE_CLEARED state to sign Form-II`)
     }
 
     const resolver = new FormIIResolver()
@@ -158,7 +166,7 @@ export async function POST(req: NextRequest) {
     await db.form_i_claim.update({
       where: { id: claim.id },
       data: {
-        state: 'FormIISigned',
+        state: CLAIM_STATES.FORM_II_SIGNED,
         updt_ts: now,
         updt_by: user?.id ? String(user.id) : 'system',
       },
@@ -169,7 +177,7 @@ export async function POST(req: NextRequest) {
       message: 'Form-II generated and signed successfully',
       instance,
       claim_id: claim.id,
-      state: 'FormIISigned',
+      state: CLAIM_STATES.FORM_II_SIGNED,
     })
   } catch (e) {
     return serverError('Failed to generate/sign Form-II', e instanceof Error ? e.message : String(e))

@@ -1294,3 +1294,10 @@
   - Eliminates RBAC drift between citizen runtime sessions and seeded database roles.
   - Secures citizen personal demographics under DPDP Act 2023.
   - Enforces CIL R&R Policy statutory employment vs monetary XOR invariants on write operations.
+
+## DEC-59: Fenced Database Lease for Document Generation Recovery
+- **Status**: **RATIFIED**
+- **Date**: 2026-12-01
+- **Context**: BullMQ can redeliver a job after worker loss while `document_instance` remains `GENERATING`. An age-only timestamp reclaim cannot prevent the old worker from later overwriting a recovered run.
+- **Decision**: Use a durable UUID lease token and expiry on `public.document_instance`. Claim and renew atomically; fence every worker-owned write by the current unexpired token; commit completion events, final status, and lease release together. Defer lease-contention retries in BullMQ without consuming an attempt. Keep lease SQL inside the Prisma repository and deliver the DDL as reviewed manual SQL.
+- **Consequences**: A stale worker cannot overwrite the recovery owner's state or publish completion events. Deployments must stop/drain workers, execute reviewed migration M106, run `prisma db pull` and `prisma generate`, then deploy/start the worker.

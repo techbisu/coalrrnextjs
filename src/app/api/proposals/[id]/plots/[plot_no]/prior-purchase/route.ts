@@ -6,6 +6,7 @@ import { PriorPurchaseResolutionService } from '@/application/services/PriorPurc
 import { db } from '@/lib/db';
 import { plotRepository } from '@/infrastructure/di/modules/land.di';
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
+import { EventBus } from '@/core/notifications/EventBus';
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
 
 export async function PATCH(
@@ -44,19 +45,34 @@ export async function PATCH(
       }
 
       // Amendment A6: Allowed ONLY when workflow_state = 'CrossCollieryVerification' (or Drafting for audited correction)
-      const allowedStages = ['CrossCollieryVerification', 'CROSS_COLLIERY_VERIFICATION', 'Drafting', 'DRAFT', 'INITIATION', 'PREPARATION'];
+      const PRIOR_PURCHASE_CUTOFF_STAGES = new Set([
+        'Drafting',
+        'DRAFT',
+        'DRAFTING',
+        'Preparation',
+        'PREPARATION',
+        'RFCTLARR_PREPARATION',
+        'CBA_PREPARATION',
+        'DP_PREPARATION',
+        'INITIATION',
+        'UnitSubmitted',
+        'SUBMITTED',
+        'CrossCollieryVerification',
+        'CROSS_COLLIERY_VERIFICATION',
+      ]);
       let currentStage = proposal.overall_status || '';
       try {
         currentStage = await resolveCurrentState(proposal.proposal_id);
       } catch {
         // Fall back to proposal.overall_status
       }
-      const isAllowedStage = allowedStages.some(s => currentStage.toUpperCase().includes(s.toUpperCase()));
+      const normalizedStage = currentStage.toUpperCase();
+      const isAllowedStage = PRIOR_PURCHASE_CUTOFF_STAGES.has(currentStage) || PRIOR_PURCHASE_CUTOFF_STAGES.has(normalizedStage);
 
       if (!isAllowedStage) {
         return NextResponse.json(
           {
-            error: `Prior purchase tagging is not allowed in stage '${currentStage}'. Allowed only during CrossCollieryVerification or Drafting.`
+            error: `Prior purchase tagging is not allowed in stage '${currentStage}'. Allowed only during CrossCollieryVerification or Drafting.`,
           },
           { status: 403 }
         );
@@ -132,8 +148,24 @@ export async function PATCH(
         entity_name: 'plot_schedule',
         entity_id: plot.schedule_id.toString(),
         user_id: userId,
-        remarks: `Tagged prior purchase P=${P} ac on plot ${plot.plot_no} (State=${state}, Available=${avail} ac).`
+        remarks: `Tagged prior purchase P=${P} ac on plot ${plot.plot_no} (State=${state}, Available=${avail} ac).`,
       });
+
+      // Fix 3: Emit PLOT_PRIOR_PURCHASE_TAGGED event to invalidate stale Form-VII/XVI/XXII
+      await EventBus.publish({
+        event_name: 'PLOT_PRIOR_PURCHASE_TAGGED',
+        module: 'LAND_SCHEDULE',
+        entity_id: proposal.proposal_id,
+        user_id: userId,
+        data: {
+          schedule_id: plot.schedule_id.toString(),
+          plot_no: plot.plot_no,
+          prior_purchased_area: P,
+          source_mine,
+          annexure_state: state,
+          available_area: avail,
+        },
+      }).catch((e) => console.error('[PriorPurchase] EventBus publish failed:', e));
 
       return NextResponse.json({
         success: true,

@@ -142,6 +142,17 @@ Every published event name across the codebase is registered in the subscriber m
 | 38 | `ADMIN_ROLE_CREATED` | `ADMIN_ROLE_UPDATED` | `AdminRole` | `role_id`, `name` | Security audit logging. |
 | 39 | `ADMIN_USER_CREATED` | `ADMIN_USER_UPDATED` | `AdminUser` | `user_id`, `email` | Security audit logging. |
 | 40 | `PafRegistered` / `Submitted` / `Verified` / `Locked` | — | `PafFamily` | `paf_id`, `actorUserId` | Census lifecycle auditing. |
+|| 41 | `SECTION_COMPLETED` | — | `UpdateProposalRatesUseCase`, `UpdateProposalCostSheetUseCase`, `DeletePlotUseCase`, `AddPlotsToProposalUseCase` | `entity_id`, `module`, `action`, `transition` | Powers workspace live badges & notifications, audit trail. |
+|| 42 | `DOCUMENT_PDF_READY` | — | `GenerateDocumentUseCase` | `instance_id`, `template_code` | Document generation completion notification. |
+|| 43 | `DOCUMENT_VOIDED` | — | `PrismaDocumentInstanceRepository` | `instance_id`, `template_code`, `application_id` | Document voided lifecycle sync to checklist & audit. |
+|| 44 | `DOCUMENT_DELETED` | — | `PrismaDocumentInstanceRepository` | `instance_id`, `template_code`, `application_id` | Document deleted lifecycle sync to checklist & audit. |
+|| 45 | `MILESTONE_PROGRESSION_COMPLETED` | — | `ProposalMilestoneProgressionService` | `entity_id`, `entity_type`, `milestone_type` | Audit logging for milestone progression. |
+|| 46 | `CHECKLIST_ITEM_SUBMITTED` | — | `UpdateChecklistSubmissionUseCase` | `checklist_id`, `item_id`, `submission_data` | Checklist item submission reaction handler. |
+|| 47 | `CHECKLIST_STAGE_SATISFIED` | — | `UpdateChecklistSubmissionUseCase` | `checklist_id`, `stage_id` | Checklist stage satisfaction reaction handler. |
+|| 48 | `CHECKLIST_DEADLINE_APPROACHING` | — | `checklistDeadlineSweep.job.ts` | `checklist_id`, `deadline_date`, `recipient_role` | Checklist deadline approaching notification. |
+|| 49 | `CHECKLIST_UPDATED` | — | `UpdateChecklistSubmissionUseCase`, `WorkflowReturnInvalidationService`, `processDomainEvent.job` | `instanceId`, `templateCode`, `applicationId`, `action` | Checklist context sync on document lifecycle changes. |
+
+
 
 ---
 

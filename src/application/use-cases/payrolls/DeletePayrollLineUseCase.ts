@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IPayrollsRepository } from '@/modules/payrolls/interfaces/IPayrollsRepository'
 import { Audit } from '@/core/audit/services/AuditService'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 import Decimal from 'decimal.js'
 
 // Precision must match CompensationCalculationService (financial compliance)
@@ -19,7 +20,7 @@ export class DeletePayrollLineUseCase implements IUseCase<DeletePayrollLineDTO, 
     try {
       const payroll = await this.repo.findPayrollById(request.id)
       if (!payroll) return Fail('Payroll not found')
-      if (payroll.state !== 'Drafting') return Fail(`Cannot delete line from payroll in state ${payroll.state}`)
+      if (dbValueToWorkflowStage(payroll.state) !== WORKFLOW_STAGE.DRAFTING) return Fail(`Cannot delete line from payroll in state ${payroll.state}`)
 
       const linesBefore = await this.repo.findPayrollLines(request.id)
       // Ownership check: the lineId must belong to THIS payroll. Without this, a

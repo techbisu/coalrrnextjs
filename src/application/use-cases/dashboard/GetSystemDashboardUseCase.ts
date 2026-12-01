@@ -1,6 +1,7 @@
 import { IUseCase, Result, Ok } from '@/core'
 import { IDashboardRepository } from '@/domain/repositories/IDashboardRepository'
 import Decimal from 'decimal.js'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 export interface GetSystemDashboardRequest {}
 
@@ -98,7 +99,7 @@ export class GetSystemDashboardUseCase implements IUseCase<GetSystemDashboardReq
     }, new Decimal(0))
 
     const totalAwardPending: Decimal = aggregates?.totalAwardPending ?? payrolls
-      .filter((p: any) => p.state !== 'Published')
+      .filter((p: any) => p.state !== WORKFLOW_STAGE.PUBLISHED)
       .reduce((sum: Decimal, p: any) => {
         const award = new Decimal(p.total_award?.toString() || '0')
         return sum.plus(award)

@@ -20,6 +20,7 @@ import {
   STEP_GROUPS_CONFIG,
 } from '@/core/config/step-groups.config'
 import { WORKFLOW_STATE_TO_DOC_PHASE } from '@/core/config/workflow-mapping.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { PHASE_EDX_REQUIREMENTS } from '@/core/workflow/guards/EdxOutcomeGuard'
 
@@ -511,6 +512,59 @@ export const GUARDS: Record<string, GuardFn> = {
     }
   },
 
+  /** 12b. hasAdjacentCollieries
+   * Entry guard for AREA_VETTING -> CROSS_COLLIERY_VERIFICATION.
+   * Passes only when the proposal declares at least one adjacent mine
+   * (cross_colliery_cds non-empty). Prevents dispatching into cross-colliery
+   * verification when there are no adjacent collieries to gather concurrence from.
+   */
+  hasAdjacentCollieries: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      const txClient = ctx.tx as any
+      const client = txClient?.acq_proposal ? txClient : ((await import('@/lib/db')).db as any)
+
+      let proposal: any = null
+      if (client?.acq_proposal?.findUnique) {
+        proposal = await client.acq_proposal.findUnique({
+          where: { proposal_id: ctx.entityId },
+          select: { cross_colliery_cds: true },
+        })
+      }
+
+      let adjacentCds: string[] = []
+      if (Array.isArray(proposal?.cross_colliery_cds)) {
+        adjacentCds = proposal.cross_colliery_cds
+      } else if (typeof proposal?.cross_colliery_cds === 'string') {
+        try {
+          const parsed = JSON.parse(proposal.cross_colliery_cds)
+          if (Array.isArray(parsed)) adjacentCds = parsed
+        } catch {
+          adjacentCds = proposal.cross_colliery_cds
+            .split(',')
+            .map((s: string) => s.trim())
+            .filter(Boolean)
+        }
+      }
+      if (adjacentCds.length === 0 && Array.isArray(ctx.meta?.cross_colliery_cds)) {
+        adjacentCds = ctx.meta.cross_colliery_cds
+      }
+
+      if (adjacentCds.length === 0) {
+        return {
+          passed: false,
+          reason: 'No adjacent collieries declared — Cross-Colliery Verification requires cross_colliery_cds to be non-empty',
+        }
+      }
+
+      return { passed: true }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `hasAdjacentCollieries guard failed: ${err.message}`,
+      }
+    }
+  },
+
   /**
    * 12. cmdSanctionCompleted
    * @deprecated Use 'milestoneRecorded' with edge.requiredMilestone: 'CMD_SANCTION'.
@@ -655,7 +709,7 @@ export const GUARDS: Record<string, GuardFn> = {
       }
       if (!res.value.all_gates_passed) {
         const failedGates = res.value.gates
-          .filter((g) => g.status === 'FAILED' || g.status === 'PENDING')
+          .filter((g) => g.status === WORKFLOW_STAGE.FAILED || g.status === WORKFLOW_STAGE.PENDING)
           .map((g) => `${g.title} (${g.status}): ${g.message}`)
         return {
           passed: false,

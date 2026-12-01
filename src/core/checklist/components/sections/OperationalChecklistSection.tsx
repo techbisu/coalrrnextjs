@@ -8,6 +8,7 @@ import { FileText, Filter } from 'lucide-react'
 import { DocumentUploadField } from '../fields/DocumentUploadField'
 import { GeneratedDocumentField } from '../fields/GeneratedDocumentField'
 import { BooleanField } from '../fields/BooleanField'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { TextInputField } from '../fields/TextInputField'
 import { NumberInputField } from '../fields/NumberInputField'
 import { DateField } from '../fields/DateField'
@@ -39,13 +40,13 @@ export function OperationalChecklistSection({
   if (items.length === 0) return null;
 
   const satisfiedCount = items.filter(item => 
-    item.submission?.status === 'SUBMITTED' || 
-    item.submission?.status === 'AUTO_SATISFIED' || 
-    item.submission?.status === 'APPROVED'
+    item.submission?.status === WORKFLOW_STAGE.SUBMITTED ||
+    item.submission?.status === WORKFLOW_STAGE.AUTO_SATISFIED ||
+    item.submission?.status === WORKFLOW_STAGE.APPROVED
   ).length;
 
   const filteredItems = items.filter(item => {
-    const isSatisfied = item.submission?.status === 'SUBMITTED' || item.submission?.status === 'AUTO_SATISFIED' || item.submission?.status === 'APPROVED';
+    const isSatisfied = item.submission?.status === WORKFLOW_STAGE.SUBMITTED || item.submission?.status === WORKFLOW_STAGE.AUTO_SATISFIED || item.submission?.status === WORKFLOW_STAGE.APPROVED;
     if (filter === 'pending') return !isSatisfied;
     if (filter === 'satisfied') return isSatisfied;
     return true;

@@ -7,6 +7,7 @@ import { CHECKABLE_ENTITY_TYPES } from "@/core/config/module-codes.config";
 import { nowEpoch } from "@/shared/utils/epoch";
 import { ITransactionManager, TxClient } from "@/core/database/ITransactionManager";
 import { PrismaTransactionManager } from "@/infrastructure/persistence/PrismaTransactionManager";
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export class PrismaClaimRepository implements IClaimRepository {
   private transactionManager: ITransactionManager
@@ -345,7 +346,7 @@ export class PrismaClaimRepository implements IClaimRepository {
       select: { id: true, state: true, share_reg_id: true },
     });
     if (!claim?.share_reg_id) return false;
-    if (claim.state === 'PaymentEligible' || claim.state === 'ApprovedForCompensation') return false;
+    if (claim.state === CLAIM_STATES.PAYMENT_ELIGIBLE || claim.state === CLAIM_STATES.APPROVED_FOR_COMPENSATION) return false;
 
     const payrollLines = await db.compensation_payroll_line.count({ where: { claim_id: claimId } });
     if (payrollLines > 0) return false;
@@ -451,7 +452,7 @@ export class PrismaClaimRepository implements IClaimRepository {
       match_status: claimData.match_status || 'PENDING_REVIEW',
       match_score: claimData.match_score != null ? claimData.match_score : null,
       match_detail: claimData.match_detail || null,
-      state: claimData.state || 'Drafting',
+      state: claimData.state || CLAIM_STATES.DRAFTING,
       submitted_at: claimData.submitted_at || null,
       transparency_window_ends_at: claimData.transparency_window_ends_at || null,
       form_v_eligible: claimData.form_v_eligible ?? false,
@@ -788,7 +789,7 @@ export class PrismaClaimRepository implements IClaimRepository {
     }
 
     if (data.signed_form_i_doc_id && !data.state) {
-      updatePayload.state = "UnitSubmitted";
+      updatePayload.state = CLAIM_STATES.UNIT_SUBMITTED;
     }
 
     delete updatePayload.plots;
@@ -996,6 +997,57 @@ async recordPublicationNotice(params: {
     } catch {
       // Non-blocking fallback
     }
+  }
+
+  /**
+   * Close any open Form-III publication window and deactivate the PAYOUT_FROZEN /
+   * POSSESSION_FROZEN workflow freezes that were created when the claim was published to
+   * Form-III. Safe to call when the claim is being rejected / withdrawn / cancelled.
+   */
+  async closeFinalisedClaimNoticeAndFreezes(
+    claimId: string,
+    now: Date = new Date(),
+    remarks?: string
+  ): Promise<{ window_closed: boolean; freezes_cleared: boolean }> {
+    let windowClosed = false
+    let freezesCleared = false
+
+    // 1. Close the open Form-III publication window, if any.
+    try {
+      const rows = await db.$executeRaw`
+        UPDATE claims.notification_publication
+        SET is_window_clear = true,
+            cleared_at = ${now},
+            cleared_reason = ${remarks || 'Claim finalised (rejected/withdrawn/cancelled); Form-III window closed'},
+            updt_ts = ${now}
+        WHERE claim_id = ${claimId}
+          AND is_window_clear = false
+          AND publication_type IN ('FORM_III', 'FORM_III_PUBLIC_NOTICE')
+      `
+      // $executeRaw returns the number of affected rows for UPDATE.
+      windowClosed = Number(rows) > 0
+    } catch {
+      // Table may not exist in dev; non-blocking fallback.
+    }
+
+    // 2. Deactivate disbursement.workflow_freeze entries for this claim.
+    try {
+      const rows = await db.$executeRaw`
+        UPDATE disbursement.workflow_freeze
+        SET status = 'CLEARED',
+            cleared_ts = ${now},
+            cleared_reason = ${remarks || 'Claim finalised; dual freezes cleared'},
+            is_active = false
+        WHERE entity_id = ${claimId}
+          AND freeze_type IN ('PAYOUT_FROZEN', 'POSSESSION_FROZEN')
+          AND status = 'ACTIVE'
+      `
+      freezesCleared = Number(rows) > 0
+    } catch {
+      // Non-blocking fallback.
+    }
+
+    return { window_closed: windowClosed, freezes_cleared: freezesCleared }
   }
 
   async updateClaimState(claimId: string, data: any): Promise<any> {

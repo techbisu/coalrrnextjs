@@ -9,6 +9,8 @@ import { EventBus } from '@/core/notifications/EventBus'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { getPlotTypeCode, extractCleanPlotNumber, resolveCompositePlotId } from '@/shared/utils/plot.utils'
 import { randomUUID } from 'crypto'
+import { isClaimUnverified } from '@/shared/utils/claim.utils'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export interface MaterializeClaimDTO {
   claim_id: string
@@ -49,6 +51,14 @@ export class MaterializeClaimUseCase implements IUseCase<MaterializeClaimDTO, Ma
 
         if (!claim) {
           throw new Error(`Claim ${claimId} not found`)
+        }
+
+        // Hard stop: an UNVERIFIED claim (claimant absent from the share register) must
+        // never materialise register rows from the citizen's own declaration.
+        if (isClaimUnverified((claim as any).match_status)) {
+          throw new Error(
+            'claims.adjudication_required: This claim is UNVERIFIED. Link an existing register slice through adjudication; the register is never fabricated from a citizen claim.'
+          )
         }
 
         const plots = claim.form_i_claim_plot || []
@@ -229,7 +239,7 @@ export class MaterializeClaimUseCase implements IUseCase<MaterializeClaimDTO, Ma
           data: {
             share_reg_id: primaryShareRegId,
             owner_id: primaryOwnerId,
-            state: 'TitleCleared',
+            state: CLAIM_STATES.TITLE_CLEARED,
             match_status: 'MATCH',
             match_score: 1.0000,
             ecl_approval_status: 'CLEAR',

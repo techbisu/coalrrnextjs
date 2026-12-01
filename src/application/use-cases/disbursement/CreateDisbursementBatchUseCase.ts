@@ -17,11 +17,7 @@ import {
   IDisbursementRepository,
   DisbursementOrderDTO,
 } from '@/modules/disbursement/interfaces/IDisbursementRepository'
-import {
-  IConvergenceService,
-  ConvergenceCandidateInput,
-} from '@/modules/disbursement/interfaces/IConvergenceService'
-import { ConvergenceGate } from '@/modules/disbursement/services/ConvergenceGate'
+import { IConvergenceService } from '@/modules/disbursement/interfaces/IConvergenceService'
 import {
   CreateDisbursementBatchSchema,
   CreateDisbursementBatchInput,
@@ -59,26 +55,22 @@ export class CreateDisbursementBatchUseCase
       const data = parseResult.data
 
       // ─── Convergence Gate Enforcement (Pillar 1-4) ───────────────────────────
-      for (const line of data.lines) {
-        let diagnosis = ConvergenceGate.evaluate(line as ConvergenceCandidateInput)
+      // Pillar 2 is resolved from the authoritative claim record, never from the request
+      // payload: a caller-supplied claim_state cannot prove a claim is not UNVERIFIED.
+      if (!this.convergenceService) {
+        return Fail(
+          'CONVERGENCE_SERVICE_UNAVAILABLE: Disbursement batch creation requires database-backed convergence verification'
+        )
+      }
 
-        // If line lacked pre-resolved states, attempt database lookup via convergenceService
-        if (
-          !diagnosis.is_converged &&
-          this.convergenceService &&
-          (line.claim_id || line.payroll_line_id)
-        ) {
-          if (line.claim_id) {
-            diagnosis = await this.convergenceService.checkClaim(line.claim_id)
-          } else if (line.payroll_line_id) {
-            diagnosis = await this.convergenceService.checkLine(line.payroll_line_id)
-          }
-        }
+      for (const line of data.lines) {
+        const diagnosis = line.claim_id
+          ? await this.convergenceService.checkClaim(line.claim_id)
+          : await this.convergenceService.checkLine(line.payroll_line_id)
 
         if (!diagnosis.is_converged) {
-          const lineRef = line.payroll_line_id || line.claim_id || 'unidentified_line'
           return Fail(
-            `Line ${lineRef} failed convergence gate. Missing pillars: ${diagnosis.missing_pillars.join(', ')}`
+            `Line ${line.payroll_line_id} failed convergence gate. Missing pillars: ${diagnosis.missing_pillars.join(', ')}`
           )
         }
       }

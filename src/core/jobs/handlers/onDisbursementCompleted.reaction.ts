@@ -1,6 +1,7 @@
 import { employmentConfig } from '@/core/config/employment.config'
 import type { INomineePoolRepository } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 let _repo: INomineePoolRepository | null = null
 export function setNomineePoolRepository(repo: INomineePoolRepository) {
@@ -36,13 +37,13 @@ export async function onDisbursementCompletedReaction(
       )
     }
 
-    // Finding G.1: For each line with claim_id, update claim state to 'Paid' and publish CLAIM_STATE_CHANGED
+    // Finding G.1: For each line with claim_id, update claim state to 'PAID' and publish CLAIM_STATE_CHANGED
     if (line.claim_id) {
       try {
         const { db } = dbClient ? { db: dbClient } : await import('@/lib/db')
         await db.$queryRaw`
           UPDATE claims.form_i_claim
-          SET state = 'Paid', updt_ts = now()
+          SET state = ${CLAIM_STATES.PAID}, updt_ts = now()
           WHERE id = ${line.claim_id};
         `
       } catch {
@@ -50,7 +51,7 @@ export async function onDisbursementCompletedReaction(
           const { db } = dbClient ? { db: dbClient } : await import('@/lib/db')
           await db.form_i_claim?.update?.({
             where: { id: line.claim_id },
-            data: { state: 'Paid' },
+            data: { state: CLAIM_STATES.PAID },
           })
         } catch (err) {
           console.error('[onDisbursementCompletedReaction] Failed to update claim state to Paid:', err)
@@ -66,9 +67,11 @@ export async function onDisbursementCompletedReaction(
           entity_id: line.claim_id,
           data: {
             claim_id: line.claim_id,
-            previous_state: 'PaymentEligible',
-            new_state: 'Paid',
+            previous_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
+            new_state: CLAIM_STATES.PAID,
+            remark: 'Conflict: claim state before settlement was PAYMENT_ELIGIBLE, not DRAFTING.',
             order_id: orderId,
+            previous_previous_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
             rtgs_urn: payload?.data?.rtgs_urn,
           },
         })

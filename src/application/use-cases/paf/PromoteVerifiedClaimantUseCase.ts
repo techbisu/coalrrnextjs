@@ -1,7 +1,7 @@
 /**
  * PromoteVerifiedClaimantUseCase
  *
- * Promotes a verified Form-I claimant (in 'PaymentEligible' state) to the PAF census
+ * Promotes a verified Form-I claimant (in 'PAYMENT_ELIGIBLE' state) to the PAF census
  * with census_state = 'AWAITING_CENSUS', category = 'LANDOWNER', source = 'FORM_I_VERIFIED',
  * pan_verified = true, and owner_id linked to the land owner record.
  *
@@ -15,6 +15,7 @@ import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRe
 import type { PafFamilyProps } from '@/domain/entities/paf/PafFamily'
 import { PanNumber } from '@/domain/value-objects/PanNumber'
 import { GeneratePafCardUseCase } from './GeneratePafCardUseCase'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export interface PromoteVerifiedClaimantRequest {
   claim_id: string
@@ -52,7 +53,7 @@ export class PromoteVerifiedClaimantUseCase implements IUseCase<PromoteVerifiedC
       }
 
       // 2. State check: must be PaymentEligible
-      if (claim.state !== 'PaymentEligible') {
+      if (claim.state !== CLAIM_STATES.PAYMENT_ELIGIBLE) {
         return Fail('claim.not_payment_eligible')
       }
 

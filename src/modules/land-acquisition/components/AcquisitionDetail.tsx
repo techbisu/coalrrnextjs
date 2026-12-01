@@ -28,6 +28,7 @@ import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useRole, usePermission } from '@/core/authorization/hooks'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
 import { resolveProposalTitle, resolveProposalSubtitle } from '@/shared/utils/proposal.utils'
 import { ScheduleDetail, MODE_META } from '../types'
@@ -90,10 +91,10 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
     actorRole
   )
 
-  const currentState = snapshot?.currentState?.stateCode || schedule.overall_status || schedule.state || 'Drafting'
+  const currentState = snapshot?.currentState?.stateCode || schedule.overall_status || schedule.state || WORKFLOW_STAGE.DRAFTING
 
   useEffect(() => {
-    if (currentState !== 'Drafting') {
+    if (dbValueToWorkflowStage(currentState) !== WORKFLOW_STAGE.DRAFTING) {
       fetch(`/api/proposals/${schedule.id}/form-xxii`)
         .then((res) => res.json())
         .then((data) => setFormXXIIStatus(data))

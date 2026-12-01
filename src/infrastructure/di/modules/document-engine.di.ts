@@ -3,6 +3,7 @@ import { PrismaDocumentTemplateRepository } from '@/modules/document-engine/infr
 import { StartDocumentWorkspaceUseCase } from '@/modules/document-engine/application/use-cases/StartDocumentWorkspaceUseCase'
 import { SaveDocumentFormUseCase } from '@/modules/document-engine/application/use-cases/SaveDocumentFormUseCase'
 import { GenerateDocumentUseCase } from '@/modules/document-engine/application/use-cases/GenerateDocumentUseCase'
+import { RunLeasedDocumentGenerationUseCase } from '@/modules/document-engine/application/use-cases/RunLeasedDocumentGenerationUseCase'
 import { GenerateDocumentInstanceUseCase } from '@/modules/document-engine/application/use-cases/GenerateDocumentInstanceUseCase'
 import { ReviewDocumentInstanceUseCase } from '@/modules/document-engine/application/use-cases/ReviewDocumentInstanceUseCase'
 import { ResolverRegistry } from '@/modules/document-engine/application/ResolverRegistry'
@@ -10,6 +11,7 @@ import { PrismaDocumentQueryService } from '@/modules/document-engine/infrastruc
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService'
 
 import { GetDocumentInstancesUseCase } from '@/modules/document-engine/application/use-cases/GetDocumentInstancesUseCase'
+import { GetDocumentInstanceStatusUseCase } from '@/modules/document-engine/application/use-cases/GetDocumentInstanceStatusUseCase'
 import { documentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
 import { claimRepository } from '@/infrastructure/di/modules/land.di'
 
@@ -19,9 +21,11 @@ const globalForDocEngineDI = globalThis as unknown as {
   startDocumentWorkspaceUseCase: StartDocumentWorkspaceUseCase | undefined
   saveDocumentFormUseCase: SaveDocumentFormUseCase | undefined
   generateDocumentUseCase: GenerateDocumentUseCase | undefined
+  runLeasedDocumentGenerationUseCase: RunLeasedDocumentGenerationUseCase | undefined
   generateDocumentInstanceUseCase: GenerateDocumentInstanceUseCase | undefined
   reviewDocumentInstanceUseCase: ReviewDocumentInstanceUseCase | undefined
   getDocumentInstancesUseCase: GetDocumentInstancesUseCase | undefined
+  getDocumentInstanceStatusUseCase: GetDocumentInstanceStatusUseCase | undefined
   signDocumentUseCase: SignDocumentUseCase | undefined
 }
 
@@ -47,6 +51,12 @@ export const generateDocumentUseCase = globalForDocEngineDI.generateDocumentUseC
   resolverRegistry
 )
 
+export const runLeasedDocumentGenerationUseCase =
+  globalForDocEngineDI.runLeasedDocumentGenerationUseCase ?? new RunLeasedDocumentGenerationUseCase(
+    documentInstanceRepository,
+    generateDocumentUseCase
+  )
+
 export const generateDocumentInstanceUseCase = globalForDocEngineDI.generateDocumentInstanceUseCase ?? new GenerateDocumentInstanceUseCase(
   documentInstanceRepository,
   jobDispatcher
@@ -62,6 +72,10 @@ export const getDocumentInstancesUseCase = globalForDocEngineDI.getDocumentInsta
   claimRepository
 )
 
+export const getDocumentInstanceStatusUseCase = globalForDocEngineDI.getDocumentInstanceStatusUseCase ?? new GetDocumentInstanceStatusUseCase(
+  documentInstanceRepository
+)
+
 export const signDocumentUseCase = globalForDocEngineDI.signDocumentUseCase ?? new SignDocumentUseCase(
   documentInstanceRepository,
   documentSignatureRequirementResolver,
@@ -74,8 +88,10 @@ if (process.env.NODE_ENV !== 'production') {
   globalForDocEngineDI.startDocumentWorkspaceUseCase = startDocumentWorkspaceUseCase
   globalForDocEngineDI.saveDocumentFormUseCase = saveDocumentFormUseCase
   globalForDocEngineDI.generateDocumentUseCase = generateDocumentUseCase
+  globalForDocEngineDI.runLeasedDocumentGenerationUseCase = runLeasedDocumentGenerationUseCase
   globalForDocEngineDI.generateDocumentInstanceUseCase = generateDocumentInstanceUseCase
   globalForDocEngineDI.reviewDocumentInstanceUseCase = reviewDocumentInstanceUseCase
   globalForDocEngineDI.getDocumentInstancesUseCase = getDocumentInstancesUseCase
+  globalForDocEngineDI.getDocumentInstanceStatusUseCase = getDocumentInstanceStatusUseCase
   globalForDocEngineDI.signDocumentUseCase = signDocumentUseCase
 }

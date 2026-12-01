@@ -27,6 +27,7 @@ The four statutory pillars enforced by `ConvergenceGate` and `ConvergenceService
    - `claims.form_i_claim.claim_state = 'PaymentEligible'`.
    - Confirms that title scrutiny, khatian ownership shares, and identity verification (PAN verification) have been fully vetted by Revenue Authority and Legal Cell.
    - For disputed claims, claims are transformed into `TribunalDeposited` (Pillar 2 holds for court deposit).
+   - An UNVERIFIED claim (`match_status = 'UNVERIFIED'`, claimant absent from the ROR-derived share register) fails Pillar 2 even when its state reads `PaymentEligible` — enforced in `ConvergenceService` and in `disbursement.check_convergence` (M105).
 3. **Pillar 3 — Possession Taken or Direct Purchase Bypass (M5 Possession)**:
    - **CBA Act 1957 (Mode 1) & RFCTLARR 2013 (Mode 2)**: Physical possession must be proven on the specific plot schedules (`poss_status = 'TAKEN'` or `'SIGNED_LOCKED'` with Form-IV joint sign-off). Schedules are checked via per-payee array containment (`@>`).
    - **Direct Purchase (Mode 6 Bypass)**: For Direct Purchase proposals (`acq_mode_id = 6` or `is_direct_purchase = true`), physical possession prior to payment is statutorily bypassed per BR-4. The execution and registration of the consensual private sale deed (`deed_reg_no IS NOT NULL` on `acq_proposal`) legally authorizes consideration payout.
@@ -242,7 +243,7 @@ DRAFT → CONVERGENCE_VERIFIED → FINANCE_APPROVED → EXECUTED → RECONCILED 
 
 | Function | Purpose |
 |---|---|
-| `disbursement.check_convergence(order_id)` | Per-payee convergence guard (source-module-aware, per-payee plot schedule isolation via `@>`, fail-closed fallbacks, Mode 6 deed verification per M44) |
+| `disbursement.check_convergence(order_id)` | Per-payee convergence guard (source-module-aware, per-payee plot schedule isolation via `@>`, fail-closed fallbacks, Mode 6 deed verification per M44, UNVERIFIED claim lockout per M105) |
 | `disbursement.append_ledger_entry(...)` | Atomic ledger append with idempotency check |
 | `disbursement.exhaust_for_monetary(...)` | XOR burn: monetary compensation exhausts employment quota (gated on `monetary_in_lieu === true`) |
 | `disbursement.allocate_order_no(project_id)` | Atomic order number allocation |
@@ -265,6 +266,7 @@ DRAFT → CONVERGENCE_VERIFIED → FINANCE_APPROVED → EXECUTED → RECONCILED 
 | `M39_convergence_guard_fixes.sql` | Fix R&R lines can never pass convergence guard | Applied |
 | `M40_hash_chain_scoping_and_trigger_fix.sql` | Scope hash chain per-proposal instead of global | Applied |
 | `M44_disbursement_p0_remediation.sql` | Add `monetary_in_lieu` to `order_line`, replace `check_convergence` with fail-closed fallbacks, per-payee schedule ID isolation, and Mode 6 deed check | Applied |
+| `M105_claims_unverified_payment_guard.sql` | Republish `check_convergence` so Pillar 2 rejects `match_status = 'UNVERIFIED'` claims in both the `claims` and legacy `public` branches (BR-63) | ⏳ awaiting manual execution |
 
 After applying migrations: `npx prisma db pull && npx prisma generate`
 

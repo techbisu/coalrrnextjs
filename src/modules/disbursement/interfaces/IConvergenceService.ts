@@ -17,6 +17,7 @@ export interface ConvergenceDetails {
   deed_registered?: boolean
   pillar_3_possession_locked?: boolean
   pillar_3_reason?: string
+  claim_unverified?: boolean
 }
 
 export interface ConvergenceDiagnosis {
@@ -41,6 +42,7 @@ export interface ConvergenceCandidateInput {
   // Pre-resolved pillar states for testing or candidate evaluation
   award_state?: string | null
   claim_state?: string | null
+  match_status?: string | null
   possession_status?: string | null
   census_state?: string | null
   is_direct_purchase?: boolean | null

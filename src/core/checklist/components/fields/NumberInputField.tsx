@@ -6,6 +6,7 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Input } from '@/shared/components/ui/input'
 import { CheckCircle2, Edit3, Send, Loader2, Lock, Hash } from 'lucide-react'
 import { z } from 'zod'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 interface NumberInputFieldProps {
   ruleId: string;
@@ -62,7 +63,7 @@ export function NumberInputField({
     }
   }, []);
 
-  const isSatisfied = submission?.status === 'SUBMITTED' || submission?.status === 'AUTO_SATISFIED' || submission?.status === 'APPROVED';
+  const isSatisfied = submission?.status === WORKFLOW_STAGE.SUBMITTED || submission?.status === WORKFLOW_STAGE.AUTO_SATISFIED || submission?.status === WORKFLOW_STAGE.APPROVED;
 
   const handleSave = async () => {
     // Zod Client-Side Numeric Validation

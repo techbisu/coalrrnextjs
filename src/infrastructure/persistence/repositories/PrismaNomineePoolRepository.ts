@@ -3,6 +3,9 @@ import { Decimal } from 'decimal.js'
 import { randomUUID, createHash } from 'crypto'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { EventBus } from '@/core/notifications/EventBus'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 import {
   INomineePoolRepository,
   PoolDashboardDto,
@@ -173,6 +176,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     )
 
     let newStatus = pool.status
+    const wasThresholdMet = pool.threshold_met === true
     if (newTotal.lt(employmentConfig.minPoolAcreage)) {
       newStatus = employmentConfig.poolStatuses.FORMING
     } else {
@@ -189,6 +193,23 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         status: newStatus,
       },
     })
+
+    // Publish POOL_THRESHOLD_MET when threshold is first crossed
+    if (!wasThresholdMet && newStatus === employmentConfig.poolStatuses.THRESHOLD_MET) {
+      await EventBus.publish({
+        event_name: 'POOL_THRESHOLD_MET',
+        module: MODULE_CODES.EMPLOYMENT_APP,
+        entity_id: poolId,
+        user_id: 'system',
+        data: {
+          pool_id: poolId,
+          pooled_acreage: newTotal.toString(),
+          threshold: employmentConfig.minPoolAcreage.toString(),
+          status: newStatus,
+          crossed_at: new Date().toISOString(),
+        },
+      })
+    }
   }
 
   async addContribution(data: AddContributionInput): Promise<any> {
@@ -791,7 +812,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
 
     const eligibleClaims = allClaims
       .filter((c: any) => {
-        const isApproved = c.state === 'APPROVED' || c.ecl_approval_status === 'APPROVED' || c.is_approved === true
+        const isApproved = dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.APPROVED || dbValueToWorkflowStage(c.ecl_approval_status) === WORKFLOW_STAGE.APPROVED || c.is_approved === true
         const hasForm3 = form3ClaimIdsSet.has(c.id) || form3ClaimIdsSet.has(c?.claim_code)
 
         const rawPlots = Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : []

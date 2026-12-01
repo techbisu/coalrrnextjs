@@ -7,6 +7,7 @@ import { Textarea } from '@/shared/components/ui/textarea'
 import { Input } from '@/shared/components/ui/input'
 import { CheckCircle2, Edit3, Send, Loader2, Lock } from 'lucide-react'
 import { z } from 'zod'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 interface TextInputFieldProps {
   ruleId: string;
@@ -47,7 +48,7 @@ export function TextInputField({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const isSatisfied = submission?.status === 'SUBMITTED' || submission?.status === 'AUTO_SATISFIED' || submission?.status === 'APPROVED';
+  const isSatisfied = submission?.status === WORKFLOW_STAGE.SUBMITTED || submission?.status === WORKFLOW_STAGE.AUTO_SATISFIED || submission?.status === WORKFLOW_STAGE.APPROVED;
 
   const handleSave = async () => {
     // Zod Client-Side Validation

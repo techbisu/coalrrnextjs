@@ -11,6 +11,7 @@ import { Area } from '@/domain/value-objects/Area'
 import { ProposalId } from './ProposalId'
 import { ScheduleCode } from './ScheduleCode'
 import { ProposalState } from './ProposalState'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { Checklist } from './Checklist'
 
 export interface ProposalProps {
@@ -426,7 +427,7 @@ export class Proposal extends AggregateRoot<string> {
     }))
 
     // Detect return to Unit (Gap 2.3)
-    if (newState.value === 'UnitSubmitted' && previousState.value === 'CrossCollieryVerification') {
+    if (newState.value === WORKFLOW_STAGE.UNIT_SUBMITTED && previousState.value === WORKFLOW_STAGE.CROSS_COLLIERY_VERIFICATION) {
       this.addDomainEvent(createDomainEvent('PROPOSAL_RETURNED', this.id, {
         scheduleCode: this._scheduleCode.value,
         previousState: previousState.value,

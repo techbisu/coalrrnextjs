@@ -6,6 +6,7 @@ import { db } from '@/lib/db'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { getCurrentUser } from '@/lib/auth'
 import { hasRole } from '@/core/authorization/utils/auth-user-guards'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export async function GET(req: NextRequest) {
   try {
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
     const publishedClaims = await db.form_i_claim.findMany({
       where: {
         OR: [
-          { state: 'Published' },
+          { state: CLAIM_STATES.PUBLISHED },
           { transparency_window_ends_at: { not: null } },
         ],
       },

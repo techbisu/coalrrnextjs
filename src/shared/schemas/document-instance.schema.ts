@@ -11,3 +11,10 @@ export const getDocumentInstancesQuerySchema = z.object({
 })
 
 export type GetDocumentInstancesQueryInput = z.infer<typeof getDocumentInstancesQuerySchema>
+
+export const getDocumentInstanceStatusQuerySchema = z.object({
+  document_instance_id: z.string().trim().min(1, 'validation.required'),
+  application_id: z.string().trim().min(1, 'validation.required'),
+}).strict()
+
+export type GetDocumentInstanceStatusQueryInput = z.infer<typeof getDocumentInstanceStatusQuerySchema>

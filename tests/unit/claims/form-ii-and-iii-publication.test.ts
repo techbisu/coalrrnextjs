@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 import { NextRequest } from 'next/server'
 
 // 1. Mock authorizeApi
@@ -201,14 +202,14 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
       const res = await postFormII(req)
       const json = await res.json()
       expect(res.status).toBe(400)
-      expect(json.error).toMatch(/TitleCleared/i)
+      expect(json.error).toMatch(/TITLE_CLEARED/i)
     })
 
     it('successfully endorses Form-II, creates document_instance and advances state to FormIISigned', async () => {
       ;((db as any).form_i_claim.findFirst as any).mockResolvedValue({
         id: 'claim-101',
         claim_code: 'CLM-101',
-        state: 'TitleCleared',
+        state: CLAIM_STATES.TITLE_CLEARED,
         proposal_id: 'prop-1',
       })
       ;((db as any).document_instance.findFirst as any).mockResolvedValue(null)
@@ -217,7 +218,7 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
       )
       ;((db as any).form_i_claim.update as any).mockResolvedValue({
         id: 'claim-101',
-        state: 'FormIISigned',
+        state: CLAIM_STATES.FORM_II_SIGNED,
       })
 
       const req = new NextRequest('http://localhost:3000/api/claims/form-ii', {
@@ -233,7 +234,7 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
 
       expect(res.status).toBe(200)
       expect(json.success).toBe(true)
-      expect(json.state).toBe('FormIISigned')
+      expect(json.state).toBe(CLAIM_STATES.FORM_II_SIGNED)
       expect(json.instance.template_code).toBe('CLAIM_FORM_II')
       expect(json.instance.status).toBe('COMPLETED')
 
@@ -249,7 +250,7 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
         expect.objectContaining({
           where: { id: 'claim-101' },
           data: expect.objectContaining({
-            state: 'FormIISigned',
+            state: CLAIM_STATES.FORM_II_SIGNED,
           }),
         })
       )
@@ -260,7 +261,7 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
         id: 'claim-101',
         claim_code: 'CLM-101',
         claimant_name: 'Joydev Mondal',
-        state: 'FormIISigned',
+        state: CLAIM_STATES.FORM_II_SIGNED,
         own_share_acres: 2.5,
       })
       ;((db as any).document_instance.findFirst as any).mockResolvedValue({
@@ -326,7 +327,7 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
       ;((db as any).form_i_claim.findFirst as any).mockResolvedValue({
         id: 'claim-101',
         claim_code: 'CLM-101',
-        state: 'TitleCleared', // Not FormIISigned
+        state: CLAIM_STATES.TITLE_CLEARED, // Not FormIISigned
         proposal_id: 'prop-1',
       })
 
@@ -338,14 +339,14 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
       const res = await publishFormIII(req)
       const json = await res.json()
       expect(res.status).toBe(400)
-      expect(json.error).toMatch(/FormIISigned/i)
+      expect(json.error).toMatch(/FORM_II_SIGNED/i)
     })
 
     it('rejects publication if Form-II document instance has not been signed', async () => {
       ;((db as any).form_i_claim.findFirst as any).mockResolvedValue({
         id: 'claim-101',
         claim_code: 'CLM-101',
-        state: 'FormIISigned',
+        state: CLAIM_STATES.FORM_II_SIGNED,
         proposal_id: 'prop-1',
       })
       // No signed Form-II document found
@@ -366,7 +367,7 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
       ;((db as any).form_i_claim.findFirst as any).mockResolvedValue({
         id: 'claim-101',
         claim_code: 'CLM-101',
-        state: 'FormIISigned',
+        state: CLAIM_STATES.FORM_II_SIGNED,
         proposal_id: 'b6f6f976-5fa4-46c4-b4a1-0985288df7ee',
       })
 
@@ -407,7 +408,7 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
 
       mockTx.form_i_claim.update.mockResolvedValue({
         id: 'claim-101',
-        state: 'Published',
+        state: CLAIM_STATES.PUBLISHED,
       })
 
       const req = new NextRequest('http://localhost:3000/api/claims/publish-form-iii', {
@@ -423,7 +424,7 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
 
       expect(res.status).toBe(200)
       expect(json.success).toBe(true)
-      expect(json.state).toBe('Published')
+      expect(json.state).toBe(CLAIM_STATES.PUBLISHED)
       expect(json.public_window_days).toBe(21)
       expect(json.web_url).toBe('/public/form-iii/claim-101')
 
@@ -462,7 +463,7 @@ describe('Form-II Digital Signature & Form-III 21-Day Publication Window', () =>
         expect.objectContaining({
           where: { id: 'claim-101' },
           data: expect.objectContaining({
-            state: 'Published',
+            state: CLAIM_STATES.PUBLISHED,
           }),
         })
       )

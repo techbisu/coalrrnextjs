@@ -2,8 +2,9 @@ import { IProposalRepository, ProposalDTO, PlotScheduleDTO, PlotScheduleLandType
 import { db } from '@/lib/db';
 import { priorPurchaseResolutionService, PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { Proposal, ProposalId, ScheduleCode, ProposalState, Checklist } from '@/domain/entities/proposal';
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES, resolveWorkflowCode, DRAFTING_PHASES, isDraftingState } from '@/core/config/module-codes.config';
-import { proposalConfig } from '@/core/config/proposal.config';
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES, resolveWorkflowCode, DRAFTING_PHASES, isDraftingState } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { proposalConfig } from '@/core/config/proposal.config'
 import { Area } from '@/domain/value-objects/Area';
 import { UserScopeService } from '@/core/authorization/services/UserScopeService';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
@@ -31,10 +32,10 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     const terminalStates = await ConfigCacheService.getTerminalStates();
 
     // Reject / Cancel are always domain terminal.
-    if (phaseCd === 'Rejected' || phaseCd === 'Cancelled') return 'Rejected';
+    if (dbValueToWorkflowStage(phaseCd) === WORKFLOW_STAGE.REJECTED || dbValueToWorkflowStage(phaseCd) === WORKFLOW_STAGE.CANCELLED) return 'Rejected';
 
     // Published is always a run-completion terminal → domain Approved.
-    if (phaseCd === 'Published') return 'Approved';
+    if (dbValueToWorkflowStage(phaseCd) === WORKFLOW_STAGE.PUBLISHED) return 'Approved';
 
     // AdministrativeApproval (M58) is a GATE terminal on the LAND_SCHEDULE machines:
     // the DB flags it terminal so getTerminalStates() returns it, but arrival there

@@ -35,6 +35,8 @@ const PERMISSIONS = [
   { name: 'claim.create', module: 'claim', group: 'M3: Form-I Claims' },
   { name: 'claim.edit', module: 'claim', group: 'M3: Form-I Claims' },
   { name: 'claim.verify', module: 'claim', group: 'M3: Form-I Claims' },
+  { name: 'claim.adjudicate', module: 'claim', group: 'M3: Form-I Claims' },
+  { name: 'claim.reject', module: 'claim', group: 'M3: Form-I Claims' },
   
   { name: 'payroll.view', module: 'payroll', group: 'M4: Compensation Payroll' },
   { name: 'payroll.create', module: 'payroll', group: 'M4: Compensation Payroll' },

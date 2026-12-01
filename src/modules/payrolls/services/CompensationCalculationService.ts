@@ -5,22 +5,53 @@
  */
 import Decimal from 'decimal.js';
 import { MoneyValue } from '@/lib/engines/math/value-objects';
-import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+// internal module type import required for rate snapshot typing
 import { CompRateConfigMap } from '@/modules/payrolls/interfaces/IPayrollsRepository';
+import { PAF_EXEMPT_ASSET_CLASSES, type PafFreezeStatus } from '@/core/config/paf.config';
 
 // Configure Decimal.js precision for financial compliance
 Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_EVEN });
+
+export interface AssetEvaluationInput {
+  asset_id?: string;
+  asset_class: string;
+  geometry?: any;
+  built_ts?: bigint | number | null;
+  entry_ts?: bigint | number | null;
+}
 
 export interface CalculateCompensationInput {
   acq_mode_id: number;
   base_market_value: string | number; // Guideline circle rate per acre
   multiplication_factor?: string | number; // 1.0 to 2.0 (RFCTLARR only)
   asset_value?: string | number; // Structures, trees, standing crops (from certificates)
+  structure_value?: string | number; // Structures only (subject to freeze excision)
+  crop_value?: string | number; // Crops (statutorily exempt from freeze)
   share_acres: string | number; // Land area in acres
   escalation_from?: string | Date | null; // Gazette S-9 (CBA) or S-19 (RFCTLARR) date
   award_date?: string | Date | null;
   years_since_notification?: number;
   is_s14_agreed?: boolean;
+  /** CBA agricultural land exemption — TDS waived under Sec 194LA */
+  is_agricultural_exempt?: boolean;
+  /** Section 197 lower/no deduction certificate */
+  sec197_certificate?: boolean;
+  /** Prior advances already paid against this award */
+  prior_advances?: string | number;
+  /** Bank lien amount to be deducted from award */
+  bank_lien_deduction?: string | number;
+  /** Proposal ID for satellite freeze baseline lookup (BR-17) */
+  proposal_id?: string;
+  /** Individual structure assets for freeze evaluation (BR-17) */
+  structure_assets?: AssetEvaluationInput[];
+  /** Pre-evaluated freeze results from SatelliteFreezeDiffService (BR-17) */
+  freeze_evaluation_results?: Array<{
+    asset_id?: string;
+    asset_class: string;
+    freeze_status: PafFreezeStatus;
+    reason?: string | null;
+  }>;
   rates?: CompRateConfigMap; // Resolved statutory rates from master.comp_rate_config
 }
 
@@ -31,6 +62,31 @@ export interface CompensationCalculationOutput {
   solatium_amount: MoneyValue;
   escalation_amount: MoneyValue;
   total_award: MoneyValue;
+  /** TDS deducted (CBA: 10% under Sec 194LA; RFCTLARR: 0 tax-exempt per Sec 96; DP: n/a) */
+  tds_amount: MoneyValue;
+  /** Prior advances already paid against this award */
+  prior_advances: MoneyValue;
+  /** Bank lien deduction (capped at 100% of award) */
+  bank_lien_deduction: MoneyValue;
+  /** Total deductions (TDS + prior_advances + bank_lien_deduction) */
+  total_deductions: MoneyValue;
+  /** Net payable = total_award - total_deductions, floored at ₹0 */
+  net_payable: MoneyValue;
+  /** True when deductions were capped at 100% of award */
+  deduction_capped: boolean;
+  /** True when net_payable floored at 0 due to debt exceeding award */
+  partial_debt_discharge: boolean;
+  /** True when BR-17 freeze excision flagged fraud alert */
+  br_17_fraud_alert: boolean;
+  /** Value of structures excised due to freeze violation */
+  excised_structure_value: MoneyValue;
+  /** Per-asset freeze evaluation results (audit trail) */
+  freeze_evaluation: Array<{
+    asset_id?: string;
+    asset_class: string;
+    freeze_status: PafFreezeStatus;
+    reason?: string | null;
+  }>;
   years_elapsed: string;
   rate_snapshot: {
     solatium: {
@@ -69,7 +125,6 @@ export class CompensationCalculationService {
     const baseRate = new Decimal(input.base_market_value || 0).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     const mf = new Decimal(input.multiplication_factor || 1.0);
     const shareAcres = new Decimal(input.share_acres || 0).toDecimalPlaces(4, Decimal.ROUND_HALF_EVEN);
-    const assetVal = new Decimal(input.asset_value || 0).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     const isS14Agreed = Boolean(input.is_s14_agreed);
 
     // 1. Calculate Land Value — Multiplication Factor is a statutory coefficient of
@@ -84,6 +139,48 @@ export class CompensationCalculationService {
       // RFCTLARR standard: Base Rate × Multiplication Factor × Share Acres
       landVal = baseRate.mul(mf).mul(shareAcres).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     }
+
+    // 1.5. BR-17 Satellite Freeze Excision — pre-evaluated by caller (SatelliteFreezeDiffService)
+    // Structures erected after the satellite baseline freeze date are FLAGGED and removed
+    // from asset_value. Crops are statutorily exempt (PAF_EXEMPT_ASSET_CLASSES).
+    // Caller evaluates freeze status before calling calculate(); results passed via input.
+    let br17FraudAlert = false;
+    let excisedStructureVal = new Decimal(0);
+    const freezeEvalResults: Array<{
+      asset_id?: string;
+      asset_class: string;
+      freeze_status: PafFreezeStatus;
+      reason?: string | null;
+    }> = input.freeze_evaluation_results ?? [];
+
+    // Count FLAGGED structures and compute excised value from prorated structure_value
+    const flaggedCount = freezeEvalResults.filter((e) => e.freeze_status === 'FLAGGED').length;
+    if (flaggedCount > 0) {
+      br17FraudAlert = true;
+    }
+
+    const structureVal = new Decimal(input.structure_value || 0).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+    const cropVal = new Decimal(input.crop_value || 0).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+
+    // If freeze evaluation was performed, excise FLAGGED structures from structure_value
+    if (freezeEvalResults.length > 0) {
+      const structureAssetCount = input.structure_assets?.filter(
+        (a) => a.asset_class?.toUpperCase() === 'STRUCTURE'
+      )?.length || 1;
+      excisedStructureVal = structureVal.div(structureAssetCount).mul(flaggedCount);
+    }
+
+    // Remaining structure value after excision + crop value (exempt from freeze)
+    const remainingStructureVal = structureVal.minus(excisedStructureVal);
+    const structureValueFromAssets = remainingStructureVal.greaterThan(0) ? remainingStructureVal : new Decimal(0);
+    const cropValueFromAssets = cropVal;
+
+    // Effective asset value = remaining structures (post-excision) + crops (exempt)
+    // Fall back to input.asset_value if structure_value/crop_value not provided
+    const assetValFromInputs = structureValueFromAssets.plus(cropValueFromAssets);
+    const assetVal = input.asset_value != null && freezeEvalResults.length === 0
+      ? new Decimal(input.asset_value).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN)
+      : assetValFromInputs.toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
 
     // 2. Base Compensation (Land + Assets)
     const baseCompensation = landVal.add(assetVal).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
@@ -185,7 +282,52 @@ export class CompensationCalculationService {
       );
     }
 
-    // 7. Rate Snapshot (Immutable Audit Trail)
+    // 7. TDS / deductions / net payable (Manual §3.4)
+    //    Net Payable = Gross Award − TDS − Prior Advances − Bank Lien
+    //    CBA → 10% under Sec 194LA (unless agricultural exemption / Sec 197)
+    //    RFCTLARR → ₹0 (Sec 96, tax-exempt, locked)
+    //    DP → n/a (₹0)
+    const isTdsExempt = input.is_agricultural_exempt || input.sec197_certificate;
+    let tdsAmt = new Decimal(0);
+    let tdsPct = 0;
+    let tdsRef = 'N/A';
+    if (mode === ACQ_MODE_ID.CBA && !isTdsExempt) {
+      tdsPct = 10;
+      tdsRef = 'Income Tax Act — Sec 194LA (10% on compensation)';
+      tdsAmt = totalAward.mul(new Decimal(tdsPct).div(100)).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+    } else if (mode === ACQ_MODE_ID.RFCTLARR) {
+      // RFCTLARR 2013 S.96 — compensation is tax-exempt, TDS locked at 0
+      tdsPct = 0;
+      tdsRef = 'RFCTLARR 2013 S.96 — tax-exempt, TDS locked at ₹0';
+    } else if (mode === ACQ_MODE_ID.DIRECT_PURCHASE) {
+      tdsPct = 0;
+      tdsRef = 'Direct Purchase — TDS n/a';
+    }
+
+    const priorAdvancesAmt = new Decimal(input.prior_advances || 0).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+    const bankLienAmt = new Decimal(input.bank_lien_deduction || 0).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+
+    // Bank lien capped at 100% of award (manual Edge Case 4.4 — partial debt discharge)
+    const maxBankLien = totalAward;
+    let bankLienFinal = bankLienAmt;
+    let deductionCapped = false;
+    if (bankLienFinal.gt(maxBankLien)) {
+      bankLienFinal = maxBankLien;
+      deductionCapped = true;
+    }
+
+    const totalDeductions = tdsAmt.add(priorAdvancesAmt).add(bankLienFinal).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+
+    // Zero-floor invariant: net_payable >= 0 (manual Edge Case 4.4)
+    let netPayable = totalAward.minus(totalDeductions);
+    let partialDebtDischarge = false;
+    if (netPayable.lt(0)) {
+      netPayable = new Decimal(0);
+      partialDebtDischarge = true;
+    }
+    netPayable = netPayable.toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+
+    // 8. Rate Snapshot (Immutable Audit Trail)
     const nowIso = new Date().toISOString();
     const rateSnapshot = {
       solatium: {
@@ -206,6 +348,14 @@ export class CompensationCalculationService {
         statute_ref: escalationRef,
         resolved_at: nowIso,
       },
+      tds: {
+        rate_code: 'TDS_PCT',
+        acq_mode_id: mode,
+        rate_value: tdsPct,
+        applies_to: mode === ACQ_MODE_ID.CBA ? 'GROSS_AWARD' : 'NONE',
+        statute_ref: tdsRef,
+        resolved_at: nowIso,
+      },
       multiplication_factor: mf.toString(),
       is_s14_agreed: isS14Agreed,
       escalation_from: input.escalation_from ? new Date(input.escalation_from).toISOString() : null,
@@ -224,6 +374,11 @@ export class CompensationCalculationService {
         solatium_amount: solatiumAmt.toFixed(2),
         escalation_amount: escalationAmt.toFixed(2),
         total_award: totalAward.toFixed(2),
+        tds_amount: tdsAmt.toFixed(2),
+        prior_advances: priorAdvancesAmt.toFixed(2),
+        bank_lien_deduction: bankLienFinal.toFixed(2),
+        total_deductions: totalDeductions.toFixed(2),
+        net_payable: netPayable.toFixed(2),
       },
       rates: rateSnapshot,
     });
@@ -235,6 +390,16 @@ export class CompensationCalculationService {
       solatium_amount: MoneyValue.from(solatiumAmt.toFixed(2)),
       escalation_amount: MoneyValue.from(escalationAmt.toFixed(2)),
       total_award: MoneyValue.from(totalAward.toFixed(2)),
+      tds_amount: MoneyValue.from(tdsAmt.toFixed(2)),
+      prior_advances: MoneyValue.from(priorAdvancesAmt.toFixed(2)),
+      bank_lien_deduction: MoneyValue.from(bankLienFinal.toFixed(2)),
+      total_deductions: MoneyValue.from(totalDeductions.toFixed(2)),
+      net_payable: MoneyValue.from(netPayable.toFixed(2)),
+      deduction_capped: deductionCapped,
+      partial_debt_discharge: partialDebtDischarge,
+      br_17_fraud_alert: br17FraudAlert,
+      excised_structure_value: MoneyValue.from(excisedStructureVal.toFixed(2)),
+      freeze_evaluation: freezeEvalResults,
       years_elapsed: yearsElapsed.toFixed(4),
       rate_snapshot: rateSnapshot,
       formula_snapshot: formulaSnapshot,

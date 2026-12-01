@@ -7,7 +7,7 @@ import {
   Tag, Info, Scale, ShieldCheck, Eye
 } from 'lucide-react'
 import { useAuth } from '@/authorization/providers/AuthProvider'
-import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
+import { hasPermission } from '@/core/authorization/utils/auth-user-guards'
 import { UniversalDataTable, type UniversalColumn } from '@/shared/components/coalrr'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -46,19 +46,21 @@ import { ANNEXURE_META, ScheduleDetail, ScheduleItem } from '../../types'
 import type { Column } from '@/shared/components/coalrr'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/components/ui/tooltip'
-// eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { PlotScheduleManager } from '@/modules/proposal/components/PlotScheduleManager'
-// eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { MouzaAbstractSection } from '@/modules/proposal/components/MouzaAbstractSection'
 import { isDraftingState } from '@/core/config/module-codes.config'
-// eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
+import { WORKFLOW_STAGE, dbValueToWorkflowStage, PRIOR_PURCHASE_CUTOFF_STAGES } from '@/core/config/workflow-stages'
 import { ProposalCostSheetSection } from '@/modules/proposal/components/ProposalCostSheetSection'
 
 // Normalize raw db state (e.g. DRAFTING -> Drafting, SUBMITTED -> UnitSubmitted)
 function getNormalizedState(stateStr: string) {
+  // UI display labels (PascalCase), not workflow stage comparisons
+  // eslint-disable-next-line no-restricted-syntax
   if (!stateStr) return 'Drafting'
+  // eslint-disable-next-line no-restricted-syntax
   if (isDraftingState(stateStr)) return 'Drafting'
-  if (stateStr === 'SUBMITTED') return 'UnitSubmitted'
+  // eslint-disable-next-line no-restricted-syntax
+  if (dbValueToWorkflowStage(stateStr) === WORKFLOW_STAGE.SUBMITTED) return 'UnitSubmitted'
   return stateStr
 }
 
@@ -156,17 +158,16 @@ export function ProposalPlotsTab({
   const isEditable = isDraftingState(state)
   const isLocked = !isEditable
 
-  // Permission logic
-  const hasGrievances = (schedule as any).grievances?.some((g: any) => !g.resolution)
-  const isAGM = user ? hasRole(user, 'area_gm') : false
-  const canEdit = isEditable || (hasGrievances && isAGM)
+  // Permission logic — no role-based bypass of stage eligibility (DEC-41)
+  const canEdit = isEditable
 
   // Amendment A6: Prior purchase tagging allowed during CrossCollieryVerification or Drafting
-  const canTagPriorPurchase = isEditable ||
-    normalizedState === 'CrossCollieryVerification' ||
-    normalizedState === 'UnitSubmitted' ||
-    Boolean(schedule.adjacent_colliery) ||
-    hasAnyRole(user, ['adjacent', 'adjacent_colliery', 'surveyor', 'admin', 'Super Administrator'])
+  // Exact-stage cutoff (not substring) — no role/administrative bypass of the stage cutoff.
+  // Uses SSOT PRIOR_PURCHASE_CUTOFF_STAGES from workflow-stages.ts (no local duplication).
+  const stage = dbValueToWorkflowStage(normalizedState)
+  const canTagPriorPurchase =
+    stage !== null && PRIOR_PURCHASE_CUTOFF_STAGES.has(stage) &&
+    hasPermission(user, 'proposal.edit')
 
   const [editPlotId, setEditPlotId] = React.useState<string | null>(null)
   const [viewPlotOpen, setViewPlotOpen] = React.useState(false)

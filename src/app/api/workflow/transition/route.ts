@@ -5,9 +5,11 @@ import { normalizeModuleCode } from '@/core/config/module-codes.config';
 import { z } from 'zod';
 import { hasAnyRole, hasPermission } from '@/core/authorization/utils/auth-user-guards';
 import { db } from '@/lib/db';
-import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di';
-import { FLOWS } from '@/core/workflow/spine/registry';
-import type { FlowDefinition } from '@/core/workflow/spine/types';
+import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
+import { FLOWS } from '@/core/workflow/spine/registry'
+import { transitionRouter } from '@/core/workflow/services/TransitionRouter'
+import { isMultiTargetState } from '@/core/config/workflow-mapping.config'
+import type { FlowDefinition } from '@/core/workflow/spine/types'
 
 const WorkflowTransitionSchema = z.object({
   moduleCode: z.string().min(1),
@@ -232,6 +234,49 @@ export async function POST(req: NextRequest) {
     if (!result.isSuccess) {
       const err = result.error;
       return badRequest(typeof err === 'string' ? err : 'Transition failed');
+    }
+
+    // GAP 2: Wire MULTI_TARGET fan-out — dispatch per-mine concurrence tasks
+    // when forwarding into a multi-target state (e.g. CrossCollieryVerification).
+    // Creates one pending manual_milestone per adjacent mine desk so adjacent
+    // colliery managers receive Form-VII concurrence signature tasks.
+    if (isMultiTargetState(resolvedTargetState)) {
+      try {
+        const route = await transitionRouter.resolveRoute({
+          entityType,
+          entityId,
+          targetStateOrPhase: resolvedTargetState,
+          actorUserId: actorId,
+          intent: 'forward',
+          action: resolvedAction,
+        })
+
+        for (const desk of route.desks) {
+          if (desk.scope.level === 'UNIT' && desk.scope.mineCd) {
+            await db.manual_milestone.create({
+              data: {
+                entity_type: entityType,
+                entity_id: entityId,
+                milestone_type: 'FORM_VII_CONCURRENCE',
+                outcome: 'PENDING',
+                authority_name: `Multi-mine concurrence: ${desk.scope.mineCd}`,
+                reference_no: desk.scope.mineCd,
+                entry_by: String(actorId),
+                remarks: JSON.stringify({
+                  mine_cd: desk.scope.mineCd,
+                  area_cd: desk.scope.areaCd,
+                  routing_type: 'MULTI_TARGET',
+                  vacant: desk.vacant,
+                  assignee_count: desk.assignees.length,
+                }),
+              },
+            })
+          }
+        }
+      } catch (err) {
+        // Don't fail the transition if fan-out fails — log and continue
+        console.error('[WorkflowTransition] MULTI_TARGET fan-out failed:', err)
+      }
     }
 
     const routedAssignees =

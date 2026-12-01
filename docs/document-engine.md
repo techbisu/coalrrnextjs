@@ -29,7 +29,7 @@ flowchart TD
     - **Debian / Container Package**: `libreoffice-nogui`, `fonts-liberation`, `fonts-dejavu-core`.
     - **RPM-based Systems (RHEL/Rocky/UBI)**: `libreoffice-headless`, `libreoffice-writer`, `liberation-serif-fonts`, `dejavu-sans-fonts`.
   - `WatermarkQrBakingService`: Stamps statutory watermark (`DRAFT` vs `APPROVED` / `SIGNED`) and verification QR code into PDF buffer at generation time before storing.
-- **Application Layer (`src/modules/document-engine/application/use-cases`)**: Clean Use Cases (`StartDocumentWorkspaceUseCase`, `GenerateDocumentUseCase`, `GenerateDocumentInstanceUseCase`, `SaveDocumentFormUseCase`, `ReviewDocumentInstanceUseCase`, `GetDocumentInstancesUseCase`).
+- **Application Layer (`src/modules/document-engine/application/use-cases`)**: Clean Use Cases (`StartDocumentWorkspaceUseCase`, `GenerateDocumentUseCase`, `RunLeasedDocumentGenerationUseCase`, `GenerateDocumentInstanceUseCase`, `SaveDocumentFormUseCase`, `ReviewDocumentInstanceUseCase`, `GetDocumentInstancesUseCase`, `GetDocumentInstanceStatusUseCase`).
 - **Configuration & Constants (`src/core/config/document-engine.config.ts`)**: Authoritative `DOCUMENT_TEMPLATES` dictionary and page size constraints.
 - **Domain Services (`src/modules/document-engine/domain/services`)**:
   - `DocumentFingerprintService`: Computes deterministic SHA-256 content fingerprint over template code, template version hash, form data, signatures, reviews, status, and resolver payload hash.
@@ -39,6 +39,18 @@ flowchart TD
 - **Database Persistence (`document_instance`)**:
   - Includes authoritative PDF pipeline columns added in Migration `M65`: `pdf_file_id`, `pdf_fingerprint`, `pdf_status`, `pdf_generated_ts`, `pdf_error_details`.
   - Guarded by unit test `tests/unit/core/audit/document-instance-audit.test.ts` and `tests/unit/document-engine/signature-integrity-gate.test.ts`.
+  - All generation entry points (BullMQ, legacy cron, and missing-file recovery) use `RunLeasedDocumentGenerationUseCase` to atomically claim `QUEUED` instances or `GENERATING` instances whose durable lease has expired. Each claim receives a new token and expiry; heartbeat renewal and every worker-owned `document_instance` write require that same unexpired token. A stale worker therefore cannot overwrite a recovery run. Lease contention is delayed in BullMQ without consuming the job's retry attempt. Final status and completion outbox events commit with lease release; failure clears the lease only for its current owner. Completion events retain the document instance ID in their data while using the application ID as their event entity for checklist refreshes.
+
+### Deploying document generation lease recovery
+
+The lease columns are added by manual migration `M106_document_generation_fenced_lease.sql`. Deploy in this order:
+
+1. Stop and drain every document-generation worker so no old worker can continue writing after the new fencing contract is installed.
+2. Review and manually execute `db/migrations/M106_document_generation_fenced_lease.sql`; do not run a Prisma migration command.
+3. Synchronize Prisma from the database with `npx prisma db pull && npx prisma generate`.
+4. Deploy the application and start the updated worker.
+
+BullMQ stalled-job redelivery re-enters the atomic database claim. A live lease causes the duplicate job to be delayed until after the configured lease, worker-lock, and stalled-check windows; the job is not acknowledged as complete. After a worker crash, the lease expires and the redelivered job can take ownership. Database or renewal errors are surfaced; there is no `updt_ts`-age reclaim or unfenced fallback.
 
 ---
 
@@ -218,7 +230,8 @@ To support the full statutory acquisition lifecycle across CBA Act 1957, RFCTLAR
 | Endpoint | Method | Permission | Description |
 | :--- | :--- | :--- | :--- |
 | `/api/document-engine/instances` | `GET` | `project.view` | Queries document instances by `template_code` (e.g. `FORM_II`, `FORM_III`) and optional `application_id`. Returns enriched summary DTO with dynamic signature status evaluated via `DocumentSignatureRequirementResolver` and resolved fields. |
-| `/api/document-engine/workspace` | `GET` / `POST` | `proposal.view` / `document.edit` | Initializes workspace draft, returns fields, signatures, review data. Accepts optional `contextId` (e.g. adjacent mine cd) to isolate target-specific forms. |
+| `/api/document-engine/workspace` | `GET` | `project.view` / `claim.view` | Read-only status lookup requiring `document_instance_id` and its `application_id`; the repository scopes the instance query to both IDs and returns only generation, PDF, signature, and submission status fields. |
+| `/api/document-engine/workspace` | `POST` | `project.view` / `claim.view` / `claim.create` | Initializes workspace draft and returns fields, signatures, review data. Accepts optional `contextId` (e.g. adjacent mine cd) to isolate target-specific forms. |
 | `/api/document-engine/generate` | `POST` | `document.generate` | Resolves fields, applies signatures, compiles `.docx` buffer. |
 | `/api/document-engine/save-form` | `POST` | `document.edit` | Saves dynamic form fields; invalidates stale reviews on content change. |
 | `/api/document-engine/review` | `POST` | `template_code.review` / `document.review` | Records `APPROVED` or `REVISION_REQUESTED` decision in `review_data_json`. |

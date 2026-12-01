@@ -8,6 +8,7 @@ import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow
 import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/workflow/UnifiedWorkflowTimeline'
 import { StageProgressLine } from '@/shared/components/coalrr/workflow/StageProgressLine'
 import { LimitCheckPanel, type LimitDetails } from '@/shared/components/coalrr/LimitCheckPanel'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 import { StateBadge } from '@/shared/components/coalrr/StateBadge'
 import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
@@ -460,7 +461,7 @@ export function PayrollBuilderView() {
           )}
 
           {/* Rejected Terminal Card (when in Rejected state) */}
-          {payroll.state === 'Rejected' && (
+          {dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.REJECTED && (
             <Card className="border-destructive bg-destructive-soft/70 dark:bg-destructive-soft shadow-md">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">

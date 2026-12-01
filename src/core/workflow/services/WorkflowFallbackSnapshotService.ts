@@ -1,12 +1,16 @@
 import 'server-only';
 import { db } from '@/lib/db';
-import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, normalizeModuleCode, normalizeCheckableEntityType, WORKFLOW_STATES } from '@/core/config/module-codes.config';
-import { resolveFlow } from '../spine/registry';
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
+import { resolveFlow, FLOWS, getAllowedTransitions } from '../spine/registry';
+import { GUARDS } from '../spine/guards';
+import { WORKFLOW_STAGE, type WorkflowStage, dbValueToWorkflowStage, workflowStageToDbValue } from '@/core/config/workflow-stages';
 import type {
   WorkflowSnapshot,
   WorkflowAssignmentNode,
   WorkflowActionItem,
 } from '../types/snapshot.types';
+import type { GuardContext, TransitionEdge } from '../spine/types';
+import type { WorkflowTransitionOption, WorkflowPendingAction, WorkflowRecommendationItem } from '../types/snapshot.types';
 
 /**
  * Formats a raw workflow stateCode into a clean title-case human label
@@ -17,6 +21,8 @@ export function formatPhaseLabel(stateCode: string): string {
   if (stateCode === 'NO_WORKFLOW_INSTANCE') {
     return 'No active workflow process found — contact administrator';
   }
+  // Intentional format check (underscore = UPPER_CASE), not a stage value comparison
+  // eslint-disable-next-line no-restricted-syntax
   if (stateCode.includes('_')) {
     return stateCode
       .split('_')
@@ -53,6 +59,169 @@ export class WorkflowFallbackSnapshotService {
     return formatPhaseLabel(stateCode);
   }
 
+  /**
+   * Build available transitions + pending actions for a given state by evaluating
+   * guards against the live database. Used to surface actionable items in the
+   * unified workflow UI (canSignPendingDocument / canRecordMilestone / pendingActions).
+   */
+  private async buildTransitionOptions(
+    flowCode: string,
+    stateCode: string,
+    entityId: string,
+    entityType: string,
+    context: { userId?: number; userName?: string; role?: string }
+  ): Promise<{
+    availableTransitions: WorkflowTransitionOption[];
+    pendingActions: WorkflowPendingAction[];
+    canSignPendingDocument: boolean;
+    canRecordMilestone: boolean;
+    recommendations: WorkflowRecommendationItem[];
+  }> {
+    const availableTransitions: WorkflowTransitionOption[] = [];
+    const pendingActions: WorkflowPendingAction[] = [];
+    let canSignPendingDocument = false;
+    let canRecordMilestone = false;
+    const recommendations: WorkflowRecommendationItem[] = [];
+
+    let flow;
+    try {
+      flow = resolveFlow(flowCode);
+    } catch {
+      return { availableTransitions, pendingActions, canSignPendingDocument, canRecordMilestone, recommendations };
+    }
+
+    const transitions = getAllowedTransitions(flow, stateCode);
+
+    for (const transition of transitions) {
+      const guardContext: GuardContext = {
+        entityType,
+        entityId,
+        flowCode,
+        fromState: stateCode,
+        toState: transition.to,
+        action: transition.action,
+        actorId: context.userId ?? 0,
+        actorRoles: context.role ? [context.role] : [],
+        edge: transition as TransitionEdge,
+        meta: {},
+        tx: db,
+      };
+
+      let canExecute = true;
+      const blockingReasons: Array<{ code: string; label: string; targetType: string; targetCode: string }> = [];
+
+      if (transition.guards && transition.guards.length > 0) {
+        for (const guardName of transition.guards) {
+          const guardFn = GUARDS[guardName as keyof typeof GUARDS];
+          if (guardFn) {
+            try {
+              const result = await guardFn(guardContext);
+              if (!result.passed) {
+                canExecute = false;
+                blockingReasons.push({
+                  code: guardName,
+                  label: result.reason || guardName,
+                  targetType: 'GUARD',
+                  targetCode: guardName,
+                });
+                // Surface unmet guard as a pending action
+                pendingActions.push({
+                  id: `${guardName}-${entityId}`,
+                  type: 'CHECKLIST_ITEM',
+                  code: guardName,
+                  label: result.reason || `Complete ${guardName}`,
+                  description: result.reason,
+                  status: 'PENDING',
+                  classification: 'BLOCKED_BY_PREREQUISITE',
+                  requiredRole: transition.requiredRoles?.[0],
+                  isAuthorizedForCurrentUser: true,
+                  metadata: { transition: transition.action, fromState: transition.from, toState: transition.to },
+                });
+              } else {
+                // Guard passed — milestone recording may be possible
+                if (guardName === 'milestoneRecorded' || guardName === 'checklistComplete') {
+                  canRecordMilestone = true;
+                }
+                if (guardName === 'antiDuplicationSigned') {
+                  canSignPendingDocument = true;
+                }
+              }
+            } catch {
+              // Guard evaluation failure — treat as blocking
+              canExecute = false;
+              blockingReasons.push({
+                code: guardName,
+                label: `${guardName} evaluation failed`,
+                targetType: 'GUARD',
+                targetCode: guardName,
+              });
+            }
+          }
+        }
+      }
+
+      if (transition.requiredMilestone) {
+        canRecordMilestone = true;
+        recommendations.push({
+          id: `milestone-${transition.requiredMilestone}-${entityId}`,
+          targetType: 'MILESTONE',
+          targetCode: transition.requiredMilestone,
+          label: `Record milestone: ${transition.requiredMilestone}`,
+          mode: 'REQUIRED',
+          reason: `Required before transition to ${transition.to}`,
+          status: 'PENDING',
+        });
+      }
+
+      if ((transition.requiredSignatures?.length ?? 0) > 0) {
+        canSignPendingDocument = true;
+        for (const sigReq of transition.requiredSignatures ?? []) {
+          pendingActions.push({
+            id: `signature-${sigReq.templateCode}-${entityId}`,
+            type: 'DOCUMENT_SIGNATURE',
+            code: sigReq.templateCode,
+            label: `Sign ${sigReq.templateCode}`,
+            description: `Required signature at stage ${sigReq.stage}`,
+            status: 'PENDING',
+            classification: 'ACTIONABLE_BY_ME',
+            requiredRole: transition.requiredRoles?.[0],
+            isAuthorizedForCurrentUser: true,
+          });
+        }
+      }
+
+      availableTransitions.push({
+        transitionId: transition.action,
+        name: transition.action,
+        label: transition.metadata?.label || transition.action,
+        fromState: transition.from,
+        toState: transition.to,
+        requiredRole: transition.requiredRoles?.[0] || '',
+        isAllowed: canExecute,
+        disabledReason: canExecute ? undefined : blockingReasons.map(b => b.label).join('; '),
+        recipient: undefined,
+        destination: {
+          state: transition.to,
+          label: undefined,
+          targetRole: transition.requiredRoles?.[0],
+        },
+        reason: canExecute ? undefined : { required: true },
+        supportingDocument: { allowed: true, required: (transition.requiredSignatures?.length ?? 0) > 0 },
+        guards: {
+          canExecute,
+          blockingReasons: blockingReasons.map(b => ({
+            code: b.code,
+            label: b.label,
+            targetType: b.targetType,
+            targetCode: b.targetCode,
+          })),
+        },
+      });
+    }
+
+    return { availableTransitions, pendingActions, canSignPendingDocument, canRecordMilestone, recommendations };
+  }
+
   async buildEntityFallbackSnapshot(
     moduleCode: string,
     entityType: string,
@@ -65,19 +234,24 @@ export class WorkflowFallbackSnapshotService {
       user?: any;
     }
   ): Promise<WorkflowSnapshot> {
-    let stateCode = 'INITIATION';
+    let stateCode = WORKFLOW_STAGE.INITIATION;
     let stateLabel = 'Initiation & Drafting';
     let isTerminal = false;
+    let availableTransitions: WorkflowTransitionOption[] = [];
+    let pendingActions: WorkflowPendingAction[] = [];
+    let canSignPendingDocument = false;
+    let canRecordMilestone = false;
+    let recommendations: WorkflowRecommendationItem[] = [];
 
     // Local terminal classification, consistent with the main getSnapshot path:
     // only run-completion terminals close the run; AdministrativeApproval is a gate
     // terminal (M58) that does NOT close it. Read off the same shared constant so the two
     // terminality interpretations cannot drift.
     const LAND_SCHEDULE_RUN_COMPLETION_TERMINALS = new Set([
-      'Published',
-      'Rejected',
-      'Cancelled',
-    ]) as ReadonlySet<string>;
+      WORKFLOW_STAGE.PUBLISHED,
+      WORKFLOW_STAGE.REJECTED,
+      WORKFLOW_STAGE.CANCELLED,
+    ]) as ReadonlySet<WorkflowStage>;
 
     const canonicalModule = normalizeModuleCode(moduleCode);
     const canonicalEntityType = normalizeCheckableEntityType(entityType);
@@ -117,9 +291,9 @@ export class WorkflowFallbackSnapshotService {
           const acqMode = proposal.acq_mode_id ? Number(proposal.acq_mode_id) : undefined;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code, acqMode);
           isTerminal =
-            proposal.overall_status === 'APPROVED' ||
-            proposal.overall_status === 'REJECTED' ||
-            LAND_SCHEDULE_RUN_COMPLETION_TERMINALS.has(stateCode);
+            dbValueToWorkflowStage(proposal.overall_status) === WORKFLOW_STAGE.APPROVED ||
+            dbValueToWorkflowStage(proposal.overall_status) === WORKFLOW_STAGE.REJECTED ||
+            LAND_SCHEDULE_RUN_COMPLETION_TERMINALS.has(dbValueToWorkflowStage(stateCode) as WorkflowStage);
         }
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch acq_proposal or process', err);
@@ -140,7 +314,7 @@ export class WorkflowFallbackSnapshotService {
         if (proc?.state) {
           stateCode = proc.state;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.POSSESSION);
-          isTerminal = stateCode === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED;
+          isTerminal = dbValueToWorkflowStage(stateCode) === WORKFLOW_STAGE.SIGNED_LOCKED;
         } else {
           const record = await (db as any).record.findFirst({
             where: {
@@ -155,9 +329,9 @@ export class WorkflowFallbackSnapshotService {
           if (record?.status) {
             stateCode = record.status;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.POSSESSION);
-            isTerminal = stateCode === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED;
+            isTerminal = dbValueToWorkflowStage(stateCode) === WORKFLOW_STAGE.SIGNED_LOCKED;
           } else {
-            stateCode = WORKFLOW_STATES.POSSESSION.AWAITING_DISPATCH;
+            stateCode = WORKFLOW_STAGE.AWAITING_DISPATCH;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.POSSESSION);
           }
         }
@@ -178,7 +352,7 @@ export class WorkflowFallbackSnapshotService {
         if (proc?.state) {
           stateCode = proc.state;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.RNR_PAYROLL);
-          isTerminal = proc.state === 'RnRAwardApproved' || proc.state === 'Published';
+          isTerminal = dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.RNR_AWARD_APPROVED || dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.PUBLISHED;
         } else {
           const pr = await (db as any).payroll.findFirst({
             where: {
@@ -192,9 +366,9 @@ export class WorkflowFallbackSnapshotService {
           if (pr?.state) {
             stateCode = pr.state;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.RNR_PAYROLL);
-            isTerminal = pr.state === 'RnRAwardApproved' || pr.state === 'Published';
+            isTerminal = dbValueToWorkflowStage(pr.state) === WORKFLOW_STAGE.RNR_AWARD_APPROVED || dbValueToWorkflowStage(pr.state) === WORKFLOW_STAGE.PUBLISHED;
           } else {
-            stateCode = 'Drafting';
+            stateCode = WORKFLOW_STAGE.DRAFTING;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.RNR_PAYROLL);
           }
         }
@@ -215,7 +389,7 @@ export class WorkflowFallbackSnapshotService {
         if (proc?.state) {
           stateCode = proc.state;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.COMPENSATION_PAYROLL);
-          isTerminal = proc.state === 'AwardApproved' || proc.state === 'Disbursed';
+          isTerminal = dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.AWARD_PUBLISHED || dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.DRAFTING;
         } else {
           const cp = await (db as any).compensation_payroll.findFirst({
             where: {
@@ -229,12 +403,26 @@ export class WorkflowFallbackSnapshotService {
           if (cp?.state) {
             stateCode = cp.state;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.COMPENSATION_PAYROLL);
-            isTerminal = cp.state === 'AwardApproved' || cp.state === 'Disbursed';
+            isTerminal = dbValueToWorkflowStage(cp.state) === WORKFLOW_STAGE.AWARD_PUBLISHED || dbValueToWorkflowStage(cp.state) === WORKFLOW_STAGE.DRAFTING;
           } else {
-            stateCode = 'Drafting';
+            stateCode = WORKFLOW_STAGE.DRAFTING;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.COMPENSATION_PAYROLL);
           }
         }
+
+        // Populate transitions, pending actions, and user capabilities for COMPENSATION_PAYROLL
+        const transitionResult = await this.buildTransitionOptions(
+          proc?.flow_code || MODULE_CODES.COMPENSATION_PAYROLL,
+          stateCode,
+          entityId,
+          canonicalModule,
+          { userId: context.userId, userName: context.userName, role: context.role }
+        );
+        availableTransitions = transitionResult.availableTransitions;
+        pendingActions = transitionResult.pendingActions;
+        canSignPendingDocument = transitionResult.canSignPendingDocument;
+        canRecordMilestone = transitionResult.canRecordMilestone;
+        recommendations = transitionResult.recommendations;
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch compensation payroll', err);
       }
@@ -252,7 +440,7 @@ export class WorkflowFallbackSnapshotService {
         if (proc?.state) {
           stateCode = proc.state;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.EMPLOYMENT_APP);
-          isTerminal = proc.state === 'APPOINTED' || proc.state === 'REJECTED';
+          isTerminal = dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.APPOINTED || dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.REJECTED;
         } else {
           const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId);
           const ea = await (db as any).application.findFirst({
@@ -267,9 +455,9 @@ export class WorkflowFallbackSnapshotService {
           if (ea?.state) {
             stateCode = ea.state;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.EMPLOYMENT_APP);
-            isTerminal = ea.state === 'APPOINTED' || ea.state === 'REJECTED';
+            isTerminal = dbValueToWorkflowStage(ea.state) === WORKFLOW_STAGE.APPOINTED || dbValueToWorkflowStage(ea.state) === WORKFLOW_STAGE.REJECTED;
           } else {
-            stateCode = 'Drafting';
+            stateCode = WORKFLOW_STAGE.DRAFTING;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.EMPLOYMENT_APP);
           }
         }
@@ -283,7 +471,7 @@ export class WorkflowFallbackSnapshotService {
         }).catch(() => null);
 
         if (proj) {
-          stateCode = proj.status === 1 ? 'ACTIVE' : 'DRAFT';
+          stateCode = proj.status === 1 ? WORKFLOW_STAGE.ACTIVE : WORKFLOW_STAGE.DRAFT;
           stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.PROJECT);
         }
       } catch (err) {
@@ -356,23 +544,23 @@ export class WorkflowFallbackSnapshotService {
         assignedRole: currentAssignmentNode.assignedRole,
         assignedUser: currentAssignmentNode.assignedUser,
         isCurrentUserAssigned: isMissingInstance ? false : Boolean(context.userId),
-        pendingActions: [],
-        recommendations: []
+        pendingActions,
+        recommendations,
       },
       assignments: [currentAssignmentNode],
-      pendingActions: [],
-      availableTransitions: [],
+      pendingActions,
+      availableTransitions,
       pendingWorkSummary: {
-        actionableByMeCount: 0,
-        waitingOnOthersCount: 0,
+        actionableByMeCount: pendingActions.filter(a => a.classification === 'ACTIONABLE_BY_ME').length,
+        waitingOnOthersCount: pendingActions.filter(a => a.classification === 'WAITING_ON_ASSIGNEE').length,
         completedCount: actions.length,
-        blockedCount: 0
+        blockedCount: pendingActions.filter(a => a.classification === 'BLOCKED_BY_PREREQUISITE').length,
       },
       currentUserCapabilities: {
         canPerformTransition: !isMissingInstance && !isTerminal,
-        canSignPendingDocument: false,
-        canRecordMilestone: false,
-        activeRole: context.role
+        canSignPendingDocument,
+        canRecordMilestone,
+        activeRole: context.role,
       },
       nextSuggestedRecipient: null,
       fromUser: context.userId ? {

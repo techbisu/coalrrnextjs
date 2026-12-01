@@ -98,7 +98,7 @@ The front-end layout provides a dual-section workflow:
 |  * Generated Form XXII (Draft)      |  * Forest Clearance Upload [FileManager]    |
 |    - Engine: Docx Engine Service    |  * Debottar Land Confirmation [Toggle]      |
 |    - Template: FORM_XXII            |  * Sanction Amount [Number Input]          |
-|    [Continue Draft / Generate PDF]  |  * Clearance Target Date [DatePicker]       |
+|    [Start / Continue / Open Workspace] [View File] |  * Clearance Target Date [DatePicker] |
 +-----------------------------------------------------------------------------------+
 ```
 
@@ -115,7 +115,7 @@ Every rule type is rendered by a dedicated micro-component with built-in Zod val
 
 | Component | Rule Type | Backend / Engine | Validation / Behavior |
 | :--- | :--- | :--- | :--- |
-| **`GeneratedDocumentField`** | `generated_document` | Docx Engine Service | Template workspace trigger (`DocumentWorkspaceModal`), draft state tracking, PDF view/download. |
+| **`GeneratedDocumentField`** | `generated_document` | Docx Engine Service | One contextual workspace CTA (`Start`, the actionable next step, or `Open Workspace`) plus a separate PDF view/download action. The CTA opens the workspace; it does not claim to generate or sign directly. |
 | **`DocumentUploadField`** | `document` / `file` | FileManager Service | Single/Multiple upload modal, virus scan status (`clean`/`infected`), file replacement. |
 | **`BooleanField`** | `boolean` / `system_check` | Internal Action | Auditor system check confirmation button with timestamping. |
 | **`TextInputField`** | `text` / `textarea` | Internal Action | Zod client string validation (min/max length constraints). |

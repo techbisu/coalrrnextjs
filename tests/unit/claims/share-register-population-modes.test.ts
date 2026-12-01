@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PopulateShareRegisterUseCase } from '@/application/use-cases/land-acquisition/claims/PopulateShareRegisterUseCase'
 import { LockShareRegisterUseCase } from '@/application/use-cases/land-acquisition/claims/LockShareRegisterUseCase'
 import { ACQ_MODE_ID, MODULE_CODES } from '@/core/config/module-codes.config'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 import { EventBus } from '@/core/notifications/EventBus'
 
 describe('Multi-Regime Share Register Population & Auto-Claim Lifecycle', () => {
@@ -401,7 +402,7 @@ describe('Multi-Regime Share Register Population & Auto-Claim Lifecycle', () => 
       mockTx.form_i_claim.create.mockResolvedValue({
         id: 'SYS-CLM-001',
         claim_code: 'CLM-SYS-F001',
-        state: 'PaymentEligible',
+        state: CLAIM_STATES.PAYMENT_ELIGIBLE,
       })
 
       mockShareRegisterRepo.lockRegister.mockResolvedValue(1)
@@ -417,8 +418,8 @@ describe('Multi-Regime Share Register Population & Auto-Claim Lifecycle', () => 
 
       // Verified: System form_i_claim created in PaymentEligible state
       expect(mockTx.form_i_claim.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          state: 'PaymentEligible',
+                data: expect.objectContaining({
+          state: CLAIM_STATES.PAYMENT_ELIGIBLE,
           ownership_source: 'GOVT_ORDER',
           payee_type: 'GOVT_DEPARTMENT',
           proposal_id: 'prop-forest-1',
@@ -448,7 +449,7 @@ describe('Multi-Regime Share Register Population & Auto-Claim Lifecycle', () => 
             share_reg_id: 'SRG-FOREST-001',
             claim_id: 'SYS-CLM-001',
             share_status: 'AUTO_CLAIMED',
-            state: 'PaymentEligible',
+            state: CLAIM_STATES.PAYMENT_ELIGIBLE,
             source: 'SYSTEM',
           }),
         }),

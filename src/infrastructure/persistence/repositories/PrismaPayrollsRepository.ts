@@ -539,6 +539,7 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
     id: string;
     state: string;
     claim_code: string;
+    match_status?: string | null;
     share_reg_id?: string | null;
     opted_monetary_in_lieu_of_employment?: boolean | null;
   } | null> {
@@ -564,6 +565,7 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
         id: true,
         state: true,
         claim_code: true,
+        match_status: true,
         share_reg_id: true,
         opted_monetary_in_lieu_of_employment: true,
       },
@@ -573,6 +575,7 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
           id: res.id,
           claim_code: res.claim_code,
           state: res.state || 'Drafting',
+          match_status: res.match_status ?? null,
           share_reg_id: res.share_reg_id ?? resolvedShareRegId ?? null,
           opted_monetary_in_lieu_of_employment: res.opted_monetary_in_lieu_of_employment ?? false,
         }

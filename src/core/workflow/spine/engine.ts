@@ -31,6 +31,7 @@ import { RoleHierarchyResolver } from '@/core/authorization/services/RoleHierarc
 import { isPrivileged } from '@/core/authorization/privilege'
 import { db } from '@/lib/db'
 import { getRequestContext } from '@/core/context/RequestContext'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 export interface WorkflowSpineEngineOptions {
   prisma?: any
@@ -543,7 +544,7 @@ export class WorkflowSpineEngine {
                 taskType: 'CHECKLIST',
                 title: sub.checklist_requirement_rule?.title || `Verified Checklist: ${sub.checklist_requirement_rule?.chk_code || sub.chk_id}`,
                 code: sub.checklist_requirement_rule?.chk_code,
-                status: sub.status === 'VERIFIED' ? 'VERIFIED' : 'COMPLETED',
+                status: sub.status === WORKFLOW_STAGE.VERIFIED ? WORKFLOW_STAGE.VERIFIED : WORKFLOW_STAGE.COMPLETED,
                 completedAt: sub.updt_ts || sub.entry_ts || new Date(),
                 completedBy: sub.updt_by || sub.entry_by || actorId,
                 documentId: sub.document_id || undefined,

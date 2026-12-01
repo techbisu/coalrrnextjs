@@ -6,6 +6,7 @@ import { IPaginatedResult, IQueryOptions } from '@/core/interfaces'
 import Decimal from 'decimal.js'
 import { PROJECT_CONFIG } from '@/core/config/project.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
@@ -716,9 +717,9 @@ export class PrismaProjectRepository implements IProjectRepository {
       for (const row of empGrouped) {
         const cur = empAgg.get(row.proj_cd) ?? { completedCount: 0, activeCount: 0 }
         const count = row._count?._all ?? 0
-        if (row.state === 'APPOINTED') {
+        if (row.state === WORKFLOW_STAGE.APPOINTED) {
           cur.completedCount += count
-        } else if (row.state !== 'REJECTED') {
+        } else if (row.state !== WORKFLOW_STAGE.REJECTED) {
           cur.activeCount += count
         }
         empAgg.set(row.proj_cd, cur)

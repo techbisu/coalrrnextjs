@@ -12,6 +12,7 @@ import {
 } from '@/modules/disbursement/interfaces/IDisbursementRepository'
 import { disbursementConfig } from '@/core/config/disbursement.config'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 import {
   ConvergenceService,
   CONVERGENCE_PILLARS,
@@ -402,7 +403,7 @@ describe('VerifyDisbursementConvergenceUseCase & Statutory Mode Enhancements', (
         acq_mode_id: 2,
         order_type: 'COLLECTOR_DEPOSIT',
         award_state: 'AwardPublished',
-        claim_state: 'PaymentEligible',
+        claim_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
         possession_status: 'PENDING',
         census_state: 'LOCKED',
       }
@@ -421,7 +422,7 @@ describe('VerifyDisbursementConvergenceUseCase & Statutory Mode Enhancements', (
         acq_mode_id: 6,
         deed_reg_no: 'DEED-98765',
         award_state: 'AwardPublished',
-        claim_state: 'PaymentEligible',
+        claim_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
         possession_status: 'PENDING',
         census_state: 'LOCKED',
       }
@@ -439,7 +440,7 @@ describe('VerifyDisbursementConvergenceUseCase & Statutory Mode Enhancements', (
         acq_mode_id: 6,
         deed_reg_no: null,
         award_state: 'AwardPublished',
-        claim_state: 'PaymentEligible',
+        claim_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
         possession_status: 'PENDING',
         census_state: 'LOCKED',
       }

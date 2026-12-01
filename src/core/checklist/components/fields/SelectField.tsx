@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from '@/shared/components/ui/select'
 import { CheckCircle2, Edit3, Send, Loader2, ListFilter, Lock } from 'lucide-react'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 interface SelectFieldProps {
   ruleId: string;
@@ -50,7 +51,7 @@ export function SelectField({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const isSatisfied = submission?.status === 'SUBMITTED' || submission?.status === 'AUTO_SATISFIED' || submission?.status === 'APPROVED';
+  const isSatisfied = submission?.status === WORKFLOW_STAGE.SUBMITTED || submission?.status === WORKFLOW_STAGE.AUTO_SATISFIED || submission?.status === WORKFLOW_STAGE.APPROVED;
 
   const selectedOptionLabel = options.find(o => o.value === value)?.label || value;
 

@@ -3,6 +3,20 @@
  * All magic numbers related to background jobs live here.
  * Per config-management.md: never hardcode these inline.
  */
+import { env } from './env'
+
+if (env.DOCUMENT_GENERATION_LEASE_DURATION_MS <= env.BULLMQ_LOCK_DURATION_MS) {
+  throw new Error('Document generation lease duration must exceed the BullMQ worker lock duration')
+}
+
+if (env.DOCUMENT_GENERATION_LEASE_RENEW_INTERVAL_MS >= env.DOCUMENT_GENERATION_LEASE_DURATION_MS) {
+  throw new Error('Document generation lease renewal interval must be shorter than its duration')
+}
+
+if (env.BULLMQ_LOCK_RENEW_TIME_MS >= env.BULLMQ_LOCK_DURATION_MS) {
+  throw new Error('BullMQ lock renewal time must be shorter than its lock duration')
+}
+
 export const jobConfig = {
   // Outbox poller — rows to process per poll cycle
   outboxBatchSize: Number(process.env.OUTBOX_BATCH_SIZE ?? 20),
@@ -22,6 +36,19 @@ export const jobConfig = {
 
   // BullMQ Worker concurrency (parallel jobs per worker process)
   workerConcurrency: Number(process.env.WORKER_CONCURRENCY ?? 5),
+
+  // Database-backed document generation lease and heartbeat
+  documentGenerationLeaseDurationMs: env.DOCUMENT_GENERATION_LEASE_DURATION_MS,
+  documentGenerationLeaseRenewIntervalMs: env.DOCUMENT_GENERATION_LEASE_RENEW_INTERVAL_MS,
+  documentGenerationLeaseRetryDelayMs:
+    env.DOCUMENT_GENERATION_LEASE_DURATION_MS +
+    env.BULLMQ_LOCK_DURATION_MS +
+    env.BULLMQ_STALLED_INTERVAL_MS,
+
+  // BullMQ lock/stall timing; the database lease outlives the worker lock
+  workerLockDurationMs: env.BULLMQ_LOCK_DURATION_MS,
+  workerLockRenewTimeMs: env.BULLMQ_LOCK_RENEW_TIME_MS,
+  workerStalledIntervalMs: env.BULLMQ_STALLED_INTERVAL_MS,
 
   // Citizen Notification Dispatcher defaults
   citizenNotificationRetryMax: Number(process.env.CITIZEN_NOTIFICATION_RETRY_MAX ?? 3),

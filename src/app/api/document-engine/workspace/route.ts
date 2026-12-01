@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { startDocumentWorkspaceUseCase, documentTemplateRepository, documentQueryService } from '@/infrastructure/di/modules/document-engine.di';
+import { getDocumentInstanceStatusUseCase, startDocumentWorkspaceUseCase, documentTemplateRepository, documentQueryService } from '@/infrastructure/di/modules/document-engine.di';
+import { getDocumentInstanceStatusQuerySchema } from '@/shared/schemas/document-instance.schema';
 import { runWithRequestContext } from '@/core/context/RequestContext';
 import {
   resolveModeFromWorkflowCode,
@@ -277,21 +278,48 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await authorizeApi(['project.view', 'claim.view', 'claim.create', 'dashboard.view', '*']);
+  const auth = await authorizeApi(['project.view', 'claim.view', 'dashboard.view', '*']);
   if (!auth.success) {
     return auth.response;
   }
 
   const { searchParams } = new URL(req.url);
-  const templateCode = searchParams.get('templateCode') || searchParams.get('template_code') || '';
-  const applicationId = searchParams.get('applicationId') || searchParams.get('application_id') || searchParams.get('scheduleId') || '';
-  const contextId = searchParams.get('contextId') || searchParams.get('context_id') || undefined;
+  const parseResult = getDocumentInstanceStatusQuerySchema.safeParse(Object.fromEntries(searchParams.entries()));
+  if (!parseResult.success) {
+    return badRequest('validation.invalid_input');
+  }
 
   try {
-    return await handleWorkspace(templateCode, applicationId, {}, auth.user, contextId);
+    const tenantId = auth.user?.tenant_id || auth.user?.scope?.tenant_id || 'DEFAULT_TENANT';
+    const userId = auth.user?.id ? String(auth.user.id) : 'system';
+    const result = await runWithRequestContext(
+      { userId, tenantId, accessMode: 'user' },
+      () => getDocumentInstanceStatusUseCase.execute(parseResult.data)
+    );
+    if (result.isFailure) {
+      if (result.error === 'error.document_instance_not_found') {
+        return NextResponse.json({ error: result.error }, { status: 404 });
+      }
+      return serverError('error.failed_to_fetch_document_status');
+    }
+
+    return ok({
+      success: true,
+      instance: {
+        id: result.value.document_instance_id,
+        document_instance_id: result.value.document_instance_id,
+        template_code: result.value.template_code,
+        status: result.value.status,
+        generated_docx_path: result.value.generated_docx_path,
+        pdf_file_id: result.value.pdf_file_id,
+        pdf_status: result.value.pdf_status,
+        signature_data: result.value.signature_data_json ?? [],
+        form_submitted_at: result.value.form_submitted_at,
+      },
+    });
   } catch (err: any) {
-    console.error('[DocumentWorkspaceAPI GET] Error:', err);
-    return serverError(err.message || 'Failed to fetch document workspace');
+    console.error('[DocumentWorkspaceAPI GET] Status lookup failed:', err);
+    return serverError('error.failed_to_fetch_document_status');
   }
 }
 

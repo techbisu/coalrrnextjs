@@ -31,6 +31,7 @@ import { AddPayrollLineSchema } from '@/shared/schemas/compensation-payroll.sche
 import { PAN_LAST4_LENGTH } from '@/shared/schemas/compensation-payroll.schema'
 import { validateForm, type FieldErrors } from '@/shared/utils/zod-validation'
 import { toast } from 'sonner'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 import {
   Plus,
   Trash2,
@@ -79,7 +80,7 @@ interface PayrollPayeeLinesProps {
 export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
   const t = useAppTranslation('payroll_builder')
   const qc = useQueryClient()
-  const isDrafting = payroll.state === 'Drafting'
+  const isDrafting = dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.DRAFTING
 
   // Inspect formula modal state
   const [inspectLine, setInspectLine] = React.useState<PayrollLine | null>(null)

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { CLAIM_STATES, CLAIM_MATCH_STATUS } from '@/core/config/claims.config';
 
 // In-memory mock states
 let mockNotices: any[] = [];
@@ -161,7 +162,7 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
 
     mockClaims['claim-unexpired-1'] = {
       id: 'claim-unexpired-1',
-      state: 'Published',
+      state: CLAIM_STATES.PUBLISHED,
       proposal_id: 'prop-1',
     };
 
@@ -202,7 +203,7 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
     expect(mockTx.workflow_freeze.updateMany).not.toHaveBeenCalled();
 
     // Assert claim state remains Published
-    expect(mockClaims['claim-unexpired-1'].state).toBe('Published');
+    expect(mockClaims['claim-unexpired-1'].state).toBe(CLAIM_STATES.PUBLISHED);
     expect(mockTx.form_i_claim.update).not.toHaveBeenCalled();
 
     // Assert domain event and PAF promotion were not triggered
@@ -229,7 +230,7 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
 
     mockClaims[claimId] = {
       id: claimId,
-      state: 'Published',
+      state: CLAIM_STATES.PUBLISHED,
       proposal_id: 'prop-blocked-1',
     };
 
@@ -267,6 +268,8 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
     expect(result.swept_count).toBe(1);
     expect(result.cleared_count).toBe(0);
     expect(result.blocked_by_grievance_count).toBe(1);
+    expect(result.blocked_by_adjudication_count).toBe(0);
+    expect(result.skipped_finalised_count).toBe(0);
     expect(result.blocked_claim_ids).toEqual([claimId]);
     expect(result.cleared_claim_ids).toEqual([]);
 
@@ -282,7 +285,7 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
     expect(mockTx.workflow_freeze.updateMany).not.toHaveBeenCalled();
 
     // Asserts claim state remains Published
-    expect(mockClaims[claimId].state).toBe('Published');
+    expect(mockClaims[claimId].state).toBe(CLAIM_STATES.PUBLISHED);
     expect(mockTx.form_i_claim.update).not.toHaveBeenCalled();
 
     // Asserts Audit logged the clearance block
@@ -318,7 +321,7 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
 
     mockClaims[claimId] = {
       id: claimId,
-      state: 'Published',
+      state: CLAIM_STATES.PUBLISHED,
       proposal_id: proposalId,
       owner_id: 'owner-uuid-1',
       citizen_id: 'citizen-uuid-1',
@@ -392,10 +395,10 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
     expect(mockTx.form_i_claim.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: claimId },
-        data: expect.objectContaining({ state: 'PaymentEligible' }),
+        data: expect.objectContaining({ state: CLAIM_STATES.PAYMENT_ELIGIBLE }),
       })
     );
-    expect(mockClaims[claimId].state).toBe('PaymentEligible');
+    expect(mockClaims[claimId].state).toBe(CLAIM_STATES.PAYMENT_ELIGIBLE);
 
     // Asserts share register updated to CONFIRMED
     expect(mockTx.share_register.updateMany).toHaveBeenCalledWith(
@@ -413,7 +416,7 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
         data: expect.objectContaining({
           claim_id: claimId,
           proposal_id: proposalId,
-          state: 'PaymentEligible',
+          state: CLAIM_STATES.PAYMENT_ELIGIBLE,
         }),
       })
     );
@@ -457,7 +460,7 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
 
     mockClaims[claimId] = {
       id: claimId,
-      state: 'Published',
+      state: CLAIM_STATES.PUBLISHED,
       proposal_id: 'prop-res-1',
     };
 
@@ -487,7 +490,9 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
     expect(result.swept_count).toBe(1);
     expect(result.cleared_count).toBe(1);
     expect(result.blocked_by_grievance_count).toBe(0);
-    expect(mockClaims[claimId].state).toBe('PaymentEligible');
+    expect(result.blocked_by_adjudication_count).toBe(0);
+    expect(result.skipped_finalised_count).toBe(0);
+    expect(mockClaims[claimId].state).toBe(CLAIM_STATES.PAYMENT_ELIGIBLE);
     expect(mockFreezes[0].status).toBe('CLEARED');
     expect(mockFreezes[0].is_active).toBe(false);
   });
@@ -526,9 +531,9 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
       },
     ];
 
-    mockClaims['claim-unexp'] = { id: 'claim-unexp', state: 'Published' };
-    mockClaims['claim-blocked'] = { id: 'claim-blocked', state: 'Published' };
-    mockClaims['claim-clean'] = { id: 'claim-clean', state: 'Published' };
+    mockClaims['claim-unexp'] = { id: 'claim-unexp', state: CLAIM_STATES.PUBLISHED };
+    mockClaims['claim-blocked'] = { id: 'claim-blocked', state: CLAIM_STATES.PUBLISHED };
+    mockClaims['claim-clean'] = { id: 'claim-clean', state: CLAIM_STATES.PUBLISHED };
 
     mockGrievances = [
       {
@@ -544,11 +549,120 @@ describe('Form-III Window Expiry Nightly Sweep Job (Plan 9.07)', () => {
     expect(result.swept_count).toBe(2); // Only the 2 expired notices
     expect(result.cleared_count).toBe(1);
     expect(result.blocked_by_grievance_count).toBe(1);
+    expect(result.blocked_by_adjudication_count).toBe(0);
+    expect(result.skipped_finalised_count).toBe(0);
     expect(result.cleared_claim_ids).toEqual(['claim-clean']);
     expect(result.blocked_claim_ids).toEqual(['claim-blocked']);
   });
 
-  it('6. Test JobDispatcher Registration: form3WindowExpirySweep is registered in JobDispatcherService and callable via dispatch', async () => {
+  it('6. Test Adjudication Block: an UNVERIFIED claim is never promoted to PaymentEligible', async () => {
+    const pastDate = new Date('2026-11-01T12:00:00.000Z');
+    const claimId = 'claim-unverified-1';
+
+    mockNotices = [
+      {
+        publication_id: 'pub-unverified-1',
+        publication_type: 'FORM_III',
+        claim_id: claimId,
+        proposal_id: 'prop-unverified-1',
+        expires_at: pastDate,
+        window_expires_ts: BigInt(Math.floor(pastDate.getTime() / 1000)),
+        is_window_clear: false,
+      },
+    ];
+
+    mockClaims[claimId] = {
+      id: claimId,
+      state: CLAIM_STATES.PUBLISHED,
+      proposal_id: 'prop-unverified-1',
+      match_status: CLAIM_MATCH_STATUS.UNVERIFIED,
+    };
+
+    mockFreezes = [
+      {
+        freeze_id: 'frz-u1',
+        entity_id: claimId,
+        freeze_type: 'PAYOUT_FROZEN',
+        status: 'ACTIVE',
+        is_active: true,
+      },
+    ];
+
+    mockGrievances = [];
+
+    const result = await form3WindowExpirySweepJob({ currentDate: baseDate });
+
+    expect(result.swept_count).toBe(1);
+    expect(result.cleared_count).toBe(0);
+    expect(result.blocked_by_grievance_count).toBe(0);
+    expect(result.blocked_by_adjudication_count).toBe(1);
+    expect(result.skipped_finalised_count).toBe(0);
+    expect(result.blocked_claim_ids).toEqual([claimId]);
+    expect(result.cleared_claim_ids).toEqual([]);
+
+    // Window, freezes and claim state stay untouched
+    expect(mockNotices[0].is_window_clear).toBe(false);
+    expect(mockTx.notification_publication.update).not.toHaveBeenCalled();
+    expect(mockFreezes[0].status).toBe('ACTIVE');
+    expect(mockFreezes[0].is_active).toBe(true);
+    expect(mockClaims[claimId].state).toBe(CLAIM_STATES.PUBLISHED);
+    expect(mockTx.form_i_claim.update).not.toHaveBeenCalled();
+
+    // No payment-eligible event and no PAF promotion
+    expect(EventBus.publish).not.toHaveBeenCalled();
+    expect(onClaimPaymentEligibleReaction).not.toHaveBeenCalled();
+    expect(Audit.logCustomAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        activity: expect.stringMatching(/UNVERIFIED \(adjudication pending\).*Clearance BLOCKED/i),
+        userId: 'SYSTEM',
+      })
+    );
+  });
+
+  it('6b. Test Skipped Finalised: a REJECTED/Withdrawn/CANCELLED claim is skipped (no clearance, no promotion)', async () => {
+    const pastDate = new Date('2026-11-01T12:00:00.000Z');
+    const claimId = 'claim-rejected-skip';
+
+    mockNotices = [
+      {
+        publication_id: 'pub-rejected',
+        publication_type: 'FORM_III',
+        claim_id: claimId,
+        proposal_id: 'prop-rejected',
+        expires_at: pastDate,
+        window_expires_ts: BigInt(Math.floor(pastDate.getTime() / 1000)),
+        is_window_clear: false,
+      },
+    ];
+
+    mockClaims[claimId] = {
+      id: claimId,
+      state: CLAIM_STATES.REJECTED,
+      proposal_id: 'prop-rejected',
+    };
+
+    mockFreezes = [];
+    mockGrievances = [];
+
+    const result = await form3WindowExpirySweepJob({ currentDate: baseDate });
+
+    expect(result.swept_count).toBe(1);
+    expect(result.cleared_count).toBe(0);
+    expect(result.blocked_by_grievance_count).toBe(0);
+    expect(result.blocked_by_adjudication_count).toBe(0);
+    expect(result.skipped_finalised_count).toBe(1);
+    expect(result.cleared_claim_ids).toEqual([]);
+    expect(result.blocked_claim_ids).toEqual([claimId]);
+
+    // Window, freezes and claim state stay untouched; no PAYMENT_ELIGIBLE event
+    expect(mockNotices[0].is_window_clear).toBe(false);
+    expect(mockTx.notification_publication.update).not.toHaveBeenCalled();
+    expect(mockTx.form_i_claim.update).not.toHaveBeenCalled();
+    expect(EventBus.publish).not.toHaveBeenCalled();
+    expect(onClaimPaymentEligibleReaction).not.toHaveBeenCalled();
+  });
+
+  it('7. Test JobDispatcher Registration: form3WindowExpirySweep is registered in JobDispatcherService and callable via dispatch', async () => {
     const fs = await import('fs');
     const path = await import('path');
     const serviceContent = fs.readFileSync(path.resolve(process.cwd(), 'src/core/jobs/services/JobDispatcherService.ts'), 'utf-8');

@@ -26,6 +26,9 @@ export const MODULE_CODES = {
   FILE_MANAGEMENT: 'FILE_MANAGEMENT',
 } as const
 
+import { DRAFTING_STATES, isDraftingStage } from './workflow-stages'
+
+
 
 export type CanonicalModuleCode = Exclude<keyof typeof MODULE_CODES, 'PAF'>
 
@@ -474,23 +477,11 @@ export { WORKFLOW_STATES, isKnownWorkflowState } from '@/core/workflow/config/wo
  *   workflowStateService.allowsEditSync(state)
  *
  * Retained strictly as a backward-compatible synchronous fallback for legacy tests or offline UI components.
+ * Delegates to `isDraftingStage()` from `src/core/config/workflow-stages`.
+ *
+ * @deprecated Use `isDraftingStage()` from `src/core/config/workflow-stages` directly.
  */
-export const DRAFTING_PHASES = new Set<string>([
-  'Drafting',
-  'DRAFT',
-  'DRAFTING',
-  'Preparation',
-  'PREPARATION',
-  'RFCTLARR_PREPARATION',
-  'CBA_PREPARATION',
-  'DP_PREPARATION',
-  'INITIATION',
-  'DOCKET_PREP',
-  'DocketPrep',
-  'LimitBreached',
-  'LIMIT_BREACHED',
-  'LIMITBREACHED',
-])
+export const DRAFTING_PHASES: ReadonlySet<string> = DRAFTING_STATES as unknown as ReadonlySet<string>;
 
 /**
  * Phase 2 Mutability Purge (DEC-4 / M73).
@@ -498,16 +489,11 @@ export const DRAFTING_PHASES = new Set<string>([
  *
  * Returns true if the given workflow state, phase, or overall status corresponds
  * to an editable drafting or preparation phase.
+ *
+ * @deprecated Use `isDraftingStage()` from `src/core/config/workflow-stages` directly.
  */
 export function isDraftingState(stateOrPhase?: string | null): boolean {
-  if (!stateOrPhase) return false
-  const trimmed = stateOrPhase.trim()
-  if (DRAFTING_PHASES.has(trimmed)) return true
-  const upper = trimmed.toUpperCase()
-  for (const phase of DRAFTING_PHASES) {
-    if (phase.toUpperCase() === upper) return true
-  }
-  return false
+  return isDraftingStage(stateOrPhase);
 }
 
 

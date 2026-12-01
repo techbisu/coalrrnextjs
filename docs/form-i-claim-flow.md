@@ -126,6 +126,32 @@ The Form-I lifecycle enforces a strict architectural boundary between citizen ap
 
 ---
 
+### 6. 🧾 UNVERIFIED Track (Claimant Absent from the Share Register) & Re-file
+
+When the claimant's PAN has no eligible slice in the ROR-derived share register, the citizen is not blocked: they may file a claim on the **UNVERIFIED** track, which an authorised officer must adjudicate before any money moves. The system never fabricates `claims.share_register` / `master.khatian_share` rows from a citizen declaration.
+
+**Intake (`POST /api/claims`)**
+- `ownership_source = 'UNREGISTERED_CLAIMANT'` selects the track. The false-claim liability declaration (`false_claim_declaration_accepted`, Q16) and at least one title-proof document are mandatory (`claims.title_proof_required_for_unregistered_claim`).
+- The claim is created with `share_reg_id = NULL`, `match_status = 'UNVERIFIED'`, and `match_detail` recording the track, proof document ids and any `supersedes_claim_id`.
+- A register MISMATCH without an explicit track choice fails with `claims.no_register_match_choose_track`.
+- Statutory gates 1–3 (plot active in `plot_schedule`, proposal statutorily notified, share register locked) and the per-citizen-per-plot dedupe still apply.
+- Quota: at most `CLAIM_UNVERIFIED_OPEN_QUOTA` (3) open UNVERIFIED claims per PAN per proposal (`claims.unverified_claim_quota_exceeded`). Rejected claims do not count.
+
+**Adjudication (`POST /api/claims/[id]/adjudicate`, permission `claim.adjudicate`)**
+- The officer selects an existing `UNCLAIMED` slice on the same plot whose owner matches the claimant PAN, and may not award more acres than the slice carries (`claims.adjudication_area_exceeds_slice`).
+- `AdjudicateUnverifiedClaimUseCase` only validates and then delegates to `ApproveClaimUseCase` with an `adjudication` payload. The slice link (`share_register.claim_id`, `claim_source = 'CITIZEN'`, `share_status = 'CLAIMED'`), `match_status = 'MATCH'`, `match_score = 1`, `match_detail.adjudication`, owner/bank sync and the `TitleCleared` transition all happen in **one transaction**, so a failed approval rolls the link back and cannot leave a half-linked claim.
+- No slice available ⇒ `claims.share_register_amendment_required` (surveyor/register amendment). Register-first modes (CBA, RFCTLARR) are refused the same way.
+
+**Rejection & re-file (`POST /api/claims/[id]/reject`, permission `claim.reject`)**
+- Requires a reason from `CLAIM_REJECTION_REASONS` plus remarks; blocked once the claim is `PaymentEligible` or a payroll line exists (`claims.rejection_blocked_after_payment_eligibility`, `claims.claim_already_finalised`).
+- Sets `state = 'Rejected'`, `match_status = 'REJECTED'`, releases any linked slice back to `UNCLAIMED` and publishes `CLAIM_REJECTED`.
+- A rejected citizen may re-file a fresh Form-I. `Rejected` / `Withdrawn` / `CANCELLED` are exempt from the active-claim dedupe index (mirrors `uq_form_i_claim_active_share_reg`), and the new claim may pass `supersedes_claim_id`.
+- The superseded claim is loaded by id and must belong to the same `citizen_id_hash`, cover the same plot and be inactive (`claims.invalid_supersedes_claim`) — no `findFirst` match on citizen+plot.
+
+**Payment lockout** — An UNVERIFIED claim can never be paid: `ApproveClaimUseCase` and `MaterializeClaimUseCase` refuse it (`claims.adjudication_required`), `AddPayrollLineUseCase` refuses it before the `PaymentEligible` check, `CreateDisbursementBatchUseCase` resolves Pillar 2 from the claim record (never from the request payload), and the 4-way convergence gate fails Pillar 2 (`CLAIM_NOT_PAYMENT_ELIGIBLE`) for any claim whose `match_status = 'UNVERIFIED'`. The order-based path is closed in the database too: migration **M105** redefines `disbursement.check_convergence` so Pillar 2 requires `match_status IS DISTINCT FROM 'UNVERIFIED'` in both the `claims` and legacy `public` branches. Upstream, `form3WindowExpirySweep` refuses to clear a Form-III window (and therefore to promote to `PaymentEligible`) while the claim is UNVERIFIED, reporting it in `blocked_by_adjudication_count`.
+
+---
+
 ## 📊 End-to-End File Map
 
 | Layer | File Path | Role |
@@ -135,6 +161,10 @@ The Form-I lifecycle enforces a strict architectural boundary between citizen ap
 | **API Route** | [`src/app/api/claims/route.ts`](file:///d:/COALRR/coalrrnextjs/src/app/api/claims/route.ts) | HTTP POST handler |
 | **DI Container** | [`src/infrastructure/di/Container.ts`](file:///d:/COALRR/coalrrnextjs/src/infrastructure/di/Container.ts) | Dependency injection registry |
 | **Use Case** | [`src/application/use-cases/land-acquisition/claims/SubmitClaimUseCase.ts`](file:///d:/COALRR/coalrrnextjs/src/application/use-cases/land-acquisition/claims/SubmitClaimUseCase.ts) | Application business logic |
+| **Adjudication Use Case** | [`src/application/use-cases/land-acquisition/claims/AdjudicateUnverifiedClaimUseCase.ts`](file:///d:/COALRR/coalrrnextjs/src/application/use-cases/land-acquisition/claims/AdjudicateUnverifiedClaimUseCase.ts) | Validates and links a register slice for an UNVERIFIED claim |
+| **Rejection Use Case** | [`src/application/use-cases/land-acquisition/claims/RejectClaimUseCase.ts`](file:///d:/COALRR/coalrrnextjs/src/application/use-cases/land-acquisition/claims/RejectClaimUseCase.ts) | Audited rejection + slice release for re-file |
+| **Adjudicate API** | [`src/app/api/claims/[id]/adjudicate/route.ts`](file:///d:/COALRR/coalrrnextjs/src/app/api/claims/[id]/adjudicate/route.ts) | Officer adjudication endpoint (`claim.adjudicate`) |
+| **Reject API** | [`src/app/api/claims/[id]/reject/route.ts`](file:///d:/COALRR/coalrrnextjs/src/app/api/claims/[id]/reject/route.ts) | Officer rejection endpoint (`claim.reject`) |
 | **Claim Repository** | [`src/infrastructure/persistence/repositories/PrismaClaimRepository.ts`](file:///d:/COALRR/coalrrnextjs/src/infrastructure/persistence/repositories/PrismaClaimRepository.ts) | Database operations on `form_i_claim` |
 | **Plot Repository** | [`src/infrastructure/persistence/repositories/PrismaPlotRepository.ts`](file:///d:/COALRR/coalrrnextjs/src/infrastructure/persistence/repositories/PrismaPlotRepository.ts) | Database operations on `acquisition.plot_schedule` |
 | **Schema** | [`prisma/schema.prisma`](file:///d:/COALRR/coalrrnextjs/prisma/schema.prisma) | Prisma ORM database models |

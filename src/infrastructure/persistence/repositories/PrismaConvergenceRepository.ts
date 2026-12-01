@@ -10,6 +10,7 @@ import { IConvergenceRepository } from '@/modules/disbursement/interfaces/IConve
 import { ConvergenceCandidateInput } from '@/modules/disbursement/interfaces/IConvergenceService'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export class PrismaConvergenceRepository implements IConvergenceRepository {
   async getClaimConvergenceData(claimId: string): Promise<ConvergenceCandidateInput | null> {
@@ -89,7 +90,7 @@ export class PrismaConvergenceRepository implements IConvergenceRepository {
     }
 
     // 2. Claim state
-    const claimState = claim.state || 'Drafting'
+    const claimState = claim.state || CLAIM_STATES.DRAFTING
 
     // 3. Possession status
     let possessionStatus = 'PENDING'
@@ -153,6 +154,7 @@ export class PrismaConvergenceRepository implements IConvergenceRepository {
       deed_reg_no: deedRegNo,
       award_state: awardState,
       claim_state: claimState,
+      match_status: claim.match_status ?? null,
       possession_status: possessionStatus,
       census_state: censusState,
       is_direct_purchase: isDirectPurchase,
@@ -266,6 +268,7 @@ export class PrismaConvergenceRepository implements IConvergenceRepository {
       deed_reg_no: lineDeedRegNo,
       award_state: payroll?.state ?? null,
       claim_state: line.form_i_claim?.state ?? null,
+      match_status: line.form_i_claim?.match_status ?? null,
       possession_status: possessionStatus,
       census_state: censusState,
       is_direct_purchase: isDirectPurchase,

@@ -1,4 +1,5 @@
 import type { document_instance, document_template } from '@/lib/generated/prisma/client'
+import type { GenerationLeaseClaim, GenerationLeaseEvent } from './GenerationLease'
 
 export type DocumentInstanceWithTemplate = document_instance & {
   document_template: document_template
@@ -9,6 +10,18 @@ export type DocumentInstanceLight = Pick<document_instance, 'document_instance_i
   id?: string
   document_template?: { template_name: string } | null
 }
+
+export type DocumentInstanceStatus = Pick<
+  document_instance,
+  | 'document_instance_id'
+  | 'template_code'
+  | 'status'
+  | 'generated_docx_path'
+  | 'pdf_file_id'
+  | 'pdf_status'
+  | 'signature_data_json'
+  | 'form_submitted_at'
+>
 
 export interface ReviewEntry {
   decision: string
@@ -25,6 +38,19 @@ export interface OutboxEventData {
   payload: any
 }
 
+export interface IDocumentInstanceStatusRepository {
+  findStatusById(id: string, applicationId: string): Promise<DocumentInstanceStatus | null>
+}
+
+export interface IDocumentInstanceGenerationRepository {
+  claimQueuedForGeneration(instanceId: string): Promise<boolean>
+  claimGenerationLease(instanceId: string, allowRegeneration?: boolean): Promise<GenerationLeaseClaim>
+  renewGenerationLease(instanceId: string, token: string): Promise<boolean>
+  assertGenerationLease(instanceId: string, token: string): Promise<void>
+  completeGenerationLease(instanceId: string, token: string, status: string, events: GenerationLeaseEvent[]): Promise<void>
+  failGenerationLease(instanceId: string, token: string): Promise<void>
+}
+
 export interface IDocumentInstanceRepository {
   findById(id: string): Promise<DocumentInstanceWithTemplate | null>
   findDraft(templateCode: string, applicationId: string, contextId?: string): Promise<document_instance | null>
@@ -35,7 +61,8 @@ export interface IDocumentInstanceRepository {
   findByTemplatesAndApplication?(templateCodes: string[], applicationId: string): Promise<document_instance | null>
   findByFileId(fileId: string): Promise<document_instance | null>
   create(data: Partial<document_instance> & { template_code: string; application_id: string }): Promise<document_instance>
-  update(id: string, data: Partial<document_instance>): Promise<document_instance>
+  update(id: string, data: Partial<document_instance>, generationLeaseToken?: string): Promise<document_instance>
+  assertGenerationLease?(instanceId: string, token: string): Promise<void>
   addAuditLog(log: any): Promise<any>
   claimForGeneration(instanceId: string): Promise<{ claimed: boolean; currentStatus?: string; notFound?: boolean }>
   rollbackGenerationClaim(instanceId: string): Promise<void>

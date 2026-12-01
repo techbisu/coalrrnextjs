@@ -32,14 +32,29 @@ export const CLAIM_OWNERSHIP_SOURCES = {
 export type ClaimOwnershipSource =
   (typeof CLAIM_OWNERSHIP_SOURCES)[keyof typeof CLAIM_OWNERSHIP_SOURCES]
 
-/** Workflow-relevant values stored in claims.form_i_claim.state. */
+/**
+ * Values persisted (and compared) in claims.form_i_claim.state.
+ *
+ * CONVENTION: every claim stage code is UPPER_SNAKE_CASE. They are persisted, compared
+ * and indexed as-is, and are always brought in from this module — never re-typed inline.
+ * This vocabulary is distinct from `public.workflow_states.state_code` (a global table
+ * shared by every module) and from other modules' state columns, which may legitimately
+ * use PascalCase values that look the same (e.g. payroll 'Drafting', proposal 'Published').
+ */
 export const CLAIM_STATES = {
-  DRAFTING: 'Drafting',
-  UNIT_SUBMITTED: 'UnitSubmitted',
-  TITLE_CLEARED: 'TitleCleared',
-  PAYMENT_ELIGIBLE: 'PaymentEligible',
-  REJECTED: 'Rejected',
-  WITHDRAWN: 'Withdrawn',
+  DRAFTING: 'DRAFTING',
+  UNIT_SUBMITTED: 'UNIT_SUBMITTED',
+  /** Legacy pre-adjudication label. No longer written; retained for reading old rows. */
+  TITLE_SCRUTINY: 'TITLE_SCRUTINY',
+  TITLE_CLEARED: 'TITLE_CLEARED',
+  FORM_II_SIGNED: 'FORM_II_SIGNED',
+  PUBLISHED: 'PUBLISHED',
+  PAYMENT_ELIGIBLE: 'PAYMENT_ELIGIBLE',
+  APPROVED_FOR_COMPENSATION: 'APPROVED_FOR_COMPENSATION',
+  PAID: 'PAID',
+  TRIBUNAL_DEPOSITED: 'TRIBUNAL_DEPOSITED',
+  REJECTED: 'REJECTED',
+  WITHDRAWN: 'WITHDRAWN',
   CANCELLED: 'CANCELLED',
 } as const
 
@@ -91,6 +106,9 @@ export const CLAIM_UNVERIFIED_PROOF_DOCS = [
   'passbook_doc_id',
   'photo_doc_id',
 ] as const
+
+/** Acreage tolerance (acres) when a declared share is matched against a register slice. */
+export const CLAIM_ADJUDICATION_AREA_TOLERANCE = 0.0001
 
 /** Statutory declaration question number appended for the UNVERIFIED track. */
 export const CLAIM_FALSE_CLAIM_DECLARATION_Q_NO = 16

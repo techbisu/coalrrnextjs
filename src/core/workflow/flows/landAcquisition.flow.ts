@@ -13,13 +13,13 @@
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
-import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import type { FlowDefinition } from '../spine/types'
 
 // Re-export state constants for backward compatibility and clean typed usage
-export const LA_CBA_STATES = WORKFLOW_STATES.LAND_SCHEDULE_CBA
-export const LA_DP_STATES = WORKFLOW_STATES.LAND_SCHEDULE_DP
-export const LA_RFCTLARR_STATES = WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR
+export const LA_CBA_STATES = WORKFLOW_STAGE
+export const LA_DP_STATES = WORKFLOW_STAGE
+export const LA_RFCTLARR_STATES = WORKFLOW_STAGE
 
 export type LaCbaState = (typeof LA_CBA_STATES)[keyof typeof LA_CBA_STATES]
 export type LaDpState = (typeof LA_DP_STATES)[keyof typeof LA_DP_STATES]
@@ -207,6 +207,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.AREA_VETTING,
       to: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+      guards: ['hasAdjacentCollieries'],
       metadata: { label: 'Dispatch for Cross-Colliery Verification', variant: 'secondary' },
     },
     {
@@ -652,6 +653,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.AREA_VETTING,
       to: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+      guards: ['hasAdjacentCollieries'],
       metadata: { label: 'Dispatch for Cross-Colliery Verification', variant: 'secondary' },
     },
     {
@@ -1056,6 +1058,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       from: LA_RFCTLARR_STATES.AREA_VETTING,
       to: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+      guards: ['hasAdjacentCollieries'],
       metadata: { label: 'Dispatch for Cross-Colliery Verification', variant: 'secondary' },
     },
     {

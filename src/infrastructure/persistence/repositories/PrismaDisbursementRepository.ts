@@ -29,6 +29,7 @@ import {
   VALID_ORDER_TRANSITIONS,
   DisbursementOrderStatus,
 } from '@/core/config/disbursement.config'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 import { Audit } from '@/core/audit/services/AuditService'
 import type { TxClient } from '@/core/database/ITransactionManager'
 import { ITransactionManager } from '@/core/database/ITransactionManager'
@@ -545,7 +546,7 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
       WHERE order_id = ${orderId}::uuid;
     `
 
-    // Finding C.2: Update claim state to 'TribunalDeposited' (DO NOT unfreeze possession here!)
+    // Finding C.2: Update claim state to 'TRIBUNAL_DEPOSITED' (DO NOT unfreeze possession here!)
     // Observability: $executeRaw returns affected row count so missing claim
     // records (0 rows) and real failures are warn-logged with claim_id context
     // for reconciliation, without failing the whole tribunal transformation.
@@ -556,7 +557,7 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
           try {
             const affected = await db.$executeRaw`
               UPDATE claims.form_i_claim
-              SET state = 'TribunalDeposited', updt_ts = now(), updt_by = ${actor}
+              SET state = ${CLAIM_STATES.TRIBUNAL_DEPOSITED}, updt_ts = now(), updt_by = ${actor}
               WHERE id = ${line.claim_id};
             `
             if (Number(affected) === 0) {

@@ -14,6 +14,7 @@
  */
 
 import { parseTimestamp } from '@/shared/utils/epoch'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 export interface ProposalSectionContext {
   workflowCode?: string
@@ -355,14 +356,14 @@ export class SectionRegistry {
             const direct = entity.checklist_submissions.find(
               (s: any) => s.checklist_code === code || s.chk_code === code || s.checklist_requirement_rule?.chk_code === code
             )
-            if (direct?.status === 'SUBMITTED' || direct?.status === 'VERIFIED' || direct?.status === 'APPROVED' || direct?.status === 'SATISFIED') return true
+            if (direct?.status === WORKFLOW_STAGE.SUBMITTED || direct?.status === WORKFLOW_STAGE.VERIFIED || direct?.status === WORKFLOW_STAGE.APPROVED || direct?.status === WORKFLOW_STAGE.SATISFIED) return true
 
             // 2. Harmonized rule-based match for database submissions
             const submittedCodes = new Set(
               entity.checklist_submissions
                 .filter((s: any) => {
                   const st = String(s.status || '').toUpperCase()
-                  return st === 'SUBMITTED' || st === 'VERIFIED' || st === 'APPROVED' || st === 'SATISFIED'
+                  return st === WORKFLOW_STAGE.SUBMITTED || st === WORKFLOW_STAGE.VERIFIED || st === WORKFLOW_STAGE.APPROVED || st === WORKFLOW_STAGE.SATISFIED
                 })
                 .map((s: any) => s.checklist_code || s.chk_code || s.checklist_requirement_rule?.chk_code || s.chk_id)
             )
@@ -386,7 +387,7 @@ export class SectionRegistry {
           const comp = SectionRegistry.isComplete(entity, key)
           if (!comp) return `Checklist ${code} incomplete`
           const count = Array.isArray(entity?.checklist_submissions)
-            ? entity.checklist_submissions.filter((s: any) => s.status === 'SUBMITTED' || s.status === 'VERIFIED').length
+            ? entity.checklist_submissions.filter((s: any) => s.status === WORKFLOW_STAGE.SUBMITTED || s.status === WORKFLOW_STAGE.VERIFIED).length
             : 0
           return count > 0 ? `Checklist ${code} satisfied (${count} submitted)` : `Checklist ${code} satisfied`
         },
@@ -398,7 +399,7 @@ export class SectionRegistry {
               const ts = direct.submitted_at || direct.verified_at || direct.updt_ts || entity.updt_ts
               return parseTimestamp(ts)
             }
-            const submitted = entity.checklist_submissions.filter((s: any) => s.status === 'SUBMITTED' || s.status === 'VERIFIED')
+            const submitted = entity.checklist_submissions.filter((s: any) => s.status === WORKFLOW_STAGE.SUBMITTED || s.status === WORKFLOW_STAGE.VERIFIED)
             if (submitted.length > 0) {
               const timestamps = submitted
                 .map((s: any) => parseTimestamp(s.submitted_at || s.verified_at || s.updt_ts))

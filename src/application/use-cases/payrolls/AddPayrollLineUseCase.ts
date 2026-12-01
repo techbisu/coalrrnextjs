@@ -1,11 +1,18 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result, Ok, Fail } from '@/core/result/Result';
-import { IPayrollsRepository, PayrollLine } from '@/modules/payrolls/interfaces/IPayrollsRepository';
+import {
+  ClaimCompensationState,
+  IPayrollsRepository,
+  PayrollLine,
+} from '@/modules/payrolls/interfaces/IPayrollsRepository';
 import { CompensationCalculationService } from '@/modules/payrolls/services/CompensationCalculationService';
 import { AddPayrollLineSchema, AddPayrollLineInput } from '@/shared/schemas/compensation-payroll.schema';
 import { Audit } from '@/core/audit/services/AuditService';
+import { isClaimUnverified } from '@/shared/utils/claim.utils';
 import Decimal from 'decimal.js';
 import crypto from 'crypto';
+import { CLAIM_STATES } from '@/core/config/claims.config'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 
 // Precision must match CompensationCalculationService (financial compliance)
 Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
@@ -25,63 +32,55 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
       const input = parsed.data;
       const payroll = await this.repo.findPayrollById(input.payroll_id);
       if (!payroll) return Fail('Payroll not found');
-      if (payroll.state !== 'Drafting') {
+      if (dbValueToWorkflowStage(payroll.state) !== WORKFLOW_STAGE.DRAFTING) {
         return Fail(`Cannot modify payroll in state ${payroll.state}`);
       }
 
-      let effectiveShareRegId = input.share_reg_id;
-      let claimResolvedMonetaryInLieu: boolean | undefined = undefined;
-
       // R-5 Gate: Claim State Verification (Contract C4 M3 -> M4)
-      // When claim_id is passed (or share_reg_id is linked to a claim), asserts claim.state === 'PaymentEligible'.
-      if (input.claim_id) {
-        if (!this.repo.findClaimStateForCompensation) {
+      // When claim_id is passed (or share_reg_id is linked to a claim), asserts the claim is
+      // PaymentEligible and not adjudication-pending (match_status = 'UNVERIFIED').
+      const findClaim = this.repo.findClaimStateForCompensation;
+
+      if (input.claim_id && !findClaim) {
+        return Fail(
+          'Compensation payroll repository does not implement claim state verification (findClaimStateForCompensation). Contract C4 (M3 -> M4) cannot be enforced.'
+        );
+      }
+
+      const resolvedClaim: ClaimCompensationState | null =
+        findClaim && (input.claim_id || input.share_reg_id)
+          ? await findClaim({ claimId: input.claim_id, shareRegId: input.share_reg_id })
+          : null;
+
+      if (input.claim_id && !resolvedClaim) {
+        return Fail(`Claim '${input.claim_id}' not found`);
+      }
+
+      if (resolvedClaim) {
+        // An UNVERIFIED claim (claimant absent from the ROR-derived share register) is
+        // adjudication-pending by definition: paying it would bypass officer adjudication
+        // even if its workflow state says PaymentEligible.
+        if (isClaimUnverified(resolvedClaim.match_status)) {
           return Fail(
-            'Compensation payroll repository does not implement claim state verification (findClaimStateForCompensation). Contract C4 (M3 -> M4) cannot be enforced.'
+            `claims.adjudication_required: Cannot add claim '${resolvedClaim.claim_code || resolvedClaim.id}' to compensation payroll — match_status is UNVERIFIED. An authorised officer must adjudicate and link a register slice first.`
           );
         }
-        const claim = await this.repo.findClaimStateForCompensation({
-          claimId: input.claim_id,
-          shareRegId: input.share_reg_id,
-        });
 
-        if (!claim) {
-          return Fail(`Claim '${input.claim_id}' not found`);
-        }
-
-        if (claim.state !== 'PaymentEligible') {
+        if (resolvedClaim.state !== CLAIM_STATES.PAYMENT_ELIGIBLE) {
           return Fail(
-            `PAY-CLAIM-NOT-ELIGIBLE: Cannot add claim '${claim.claim_code || claim.id}' to compensation payroll — claim state is '${claim.state}', expected 'PaymentEligible'`
+            `PAY-CLAIM-NOT-ELIGIBLE: Cannot add claim '${resolvedClaim.claim_code || resolvedClaim.id}' to compensation payroll — claim state is '${resolvedClaim.state}', expected CLAIM_STATES.PAYMENT_ELIGIBLE`
           );
-        }
-
-        if (!effectiveShareRegId && claim.share_reg_id) {
-          effectiveShareRegId = claim.share_reg_id;
-        }
-        if (claim.opted_monetary_in_lieu_of_employment !== undefined && claim.opted_monetary_in_lieu_of_employment !== null) {
-          claimResolvedMonetaryInLieu = Boolean(claim.opted_monetary_in_lieu_of_employment);
-        }
-      } else if (input.share_reg_id && this.repo.findClaimStateForCompensation) {
-        const claim = await this.repo.findClaimStateForCompensation({
-          shareRegId: input.share_reg_id,
-        });
-        if (claim) {
-          if (claim.state !== 'PaymentEligible') {
-            return Fail(
-              `PAY-CLAIM-NOT-ELIGIBLE: Cannot add claim '${claim.claim_code || claim.id}' to compensation payroll — claim state is '${claim.state}', expected 'PaymentEligible'`
-            );
-          }
-          if (claim.opted_monetary_in_lieu_of_employment !== undefined && claim.opted_monetary_in_lieu_of_employment !== null) {
-            claimResolvedMonetaryInLieu = Boolean(claim.opted_monetary_in_lieu_of_employment);
-          }
         }
       }
 
-      // Preserve Field 15: monetary_in_lieu
+      const effectiveShareRegId = input.share_reg_id ?? resolvedClaim?.share_reg_id ?? undefined;
+
+      // Preserve Field 15: an explicit request value wins, then the claim's own election.
       const resolvedMonetaryInLieu =
-        request.monetary_in_lieu !== undefined
-          ? input.monetary_in_lieu
-          : (claimResolvedMonetaryInLieu ?? input.monetary_in_lieu ?? false);
+        request.monetary_in_lieu ??
+        resolvedClaim?.opted_monetary_in_lieu_of_employment ??
+        input.monetary_in_lieu ??
+        false;
 
       // Anti-double-award checks (BR-3):
       // 1. Check against AwardPublished or CmdSanction payrolls in DB

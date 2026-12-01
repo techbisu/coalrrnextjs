@@ -5,6 +5,7 @@ import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/ICl
 import { PrismaClaimRepository } from '@/infrastructure/persistence/repositories/PrismaClaimRepository'
 import type { IDocumentInstanceRepository } from '@/modules/document-engine/domain/IDocumentInstanceRepository'
 import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export interface IssuePossessionNoticeDTO {
   claim_id: string
@@ -40,7 +41,7 @@ export class IssuePossessionNoticeUseCase implements IUseCase<IssuePossessionNot
 
       // 2. Advance Form-I Claim state to PaymentEligible
       await this.claimRepository.updateClaimState(claim.id, {
-        state: 'PaymentEligible',
+        state: CLAIM_STATES.PAYMENT_ELIGIBLE,
         ecl_approval_status: 'APPROVED',
         updt_ts: now,
         updt_by: officer_id,
@@ -90,7 +91,7 @@ export class IssuePossessionNoticeUseCase implements IUseCase<IssuePossessionNot
       return Ok({
         success: true,
         claim_id: claim.id,
-        state: 'PaymentEligible',
+        state: CLAIM_STATES.PAYMENT_ELIGIBLE,
         possession_notice_doc_id: form22Doc.document_instance_id,
         job_eligible_plots_count: jobPlots.length,
         money_eligible_plots_count: moneyPlots.length,

@@ -10,12 +10,15 @@ import { EventBus } from '@/core/notifications/EventBus'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { getTenantTransactionContext, runWithRequestContext } from '@/core/context/RequestContext'
 import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
+import { GenerationLeaseLostError } from '../../domain/GenerationLease'
+import type { GenerationLeaseEvent } from '../../domain/GenerationLease'
 
 export interface GenerateDocumentDTO {
   instanceId: string
   tenantId?: string | null
   tenantContext?: TenantTransactionContext
   userId?: string
+  generation_lease_token: string
 }
 
 export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, any> {
@@ -28,6 +31,14 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
     pdfAdapter?: IPdfConversionAdapter
   ) {
     this.pdfAdapter = pdfAdapter ?? new LibreOfficeConversionAdapter()
+  }
+
+  private async assertGenerationLease(instanceId: string, token: string): Promise<void> {
+    const assertLease = this.instanceRepository.assertGenerationLease
+    if (!assertLease) {
+      throw new Error('Generation lease validation is unavailable on the document repository')
+    }
+    await assertLease.call(this.instanceRepository, instanceId, token)
   }
 
   async execute(request: GenerateDocumentDTO): Promise<Result<any>> {
@@ -51,18 +62,21 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
             userId: tenantContext.user_id,
             accessMode: tenantContext.access_mode ?? 'worker',
           },
-          () => this.executeInternal(instanceId)
+          () => this.executeInternal(instanceId, request.generation_lease_token)
         )
       }
 
-      return this.executeInternal(instanceId)
+      return this.executeInternal(instanceId, request.generation_lease_token)
     } catch (error: any) {
-      console.error('Document Generation Failed:', error)
-      return Fail(error.message)
+      throw error
     }
   }
 
-  private async executeInternal(instanceId: string): Promise<Result<any>> {
+  private async executeInternal(instanceId: string, generationLeaseToken: string): Promise<Result<any>> {
+    const uploadedArtifactIds: string[] = []
+    let deleteFileUseCase: { execute: (input: { fileId: string }) => Promise<{ isFailure: boolean; error?: unknown }> } | undefined
+    let artifactReferencesPersisted = false
+
     try {
       const instance = await this.instanceRepository.findById(instanceId)
       if (!instance) return Fail("Instance not found")
@@ -95,11 +109,10 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
 
         if (signatureDriftDetected) {
           signatures = validSignatures;
-          // Invalidate signatures in database and reset status to DRAFT to prevent digital forgery
+          // Keep the worker claim status intact until its fenced completion commits.
           await this.instanceRepository.update(instanceId, {
             signature_data_json: validSignatures as any,
-            status: 'DRAFT',
-          });
+          }, generationLeaseToken)
         }
       }
       
@@ -162,7 +175,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         final_fields_json: resolvedData.fields as any,
         resolver_fields_json: resolvedData.fields as any,
         resolver_tables_json: resolvedData.tables as any
-      })
+      }, generationLeaseToken)
 
       // 5. Capture existing file references for single-instance cleanup
       const oldDocxFileId = instance.generated_docx_path
@@ -176,7 +189,8 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       const docxBuf = DocxGeneratorEngine.generate(template.storage_path, mergedPayload)
 
       // 7. Save new DOCX file via uploadFileUseCase FIRST
-      const { uploadFileUseCase, deleteFileUseCase } = await import('@/infrastructure/di/modules/file.di')
+      const { uploadFileUseCase, deleteFileUseCase: fileDeleteUseCase } = await import('@/infrastructure/di/modules/file.di')
+      deleteFileUseCase = fileDeleteUseCase
       const docxFileName = `${template.template_code}_${instance.application_id}.docx`
       
       const docxUploadResult = await uploadFileUseCase.execute({
@@ -197,6 +211,10 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       }
       
       const savedDocxFileId = docxUploadResult.value?.id
+      if (savedDocxFileId) uploadedArtifactIds.push(savedDocxFileId)
+      if (generationLeaseToken) {
+        await this.assertGenerationLease(instanceId, generationLeaseToken)
+      }
 
       // 8. Compute Canonical Document Fingerprint & Target Lifecycle Status
       const hasSigs = Array.isArray(signatures) && signatures.length > 0
@@ -223,14 +241,27 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       let pdfStatus: 'READY' | 'FAILED' = 'FAILED'
       let pdfErrorDetails: string | null = null
 
+      let bakedPdfBuf: Buffer | undefined
       try {
         const rawPdfBuf = await this.pdfAdapter.convert(docxBuf)
-        const bakedPdfBuf = await WatermarkQrBakingService.bake(rawPdfBuf, {
+        bakedPdfBuf = await WatermarkQrBakingService.bake(rawPdfBuf, {
           status: targetDocStatus,
           instanceId: instance.document_instance_id,
           applicationId: instance.application_id,
         })
+      } catch (pdfErr: unknown) {
+        if (pdfErr instanceof GenerationLeaseLostError) {
+          throw pdfErr
+        }
+        // PDF Conversion Failure Isolation: DOCX generation still succeeded.
+        console.error(`[GenerateDocumentUseCase] PDF conversion/baking failed for ${instanceId}:`, pdfErr)
+        pdfErrorDetails = pdfErr instanceof Error ? pdfErr.message : String(pdfErr)
+      }
 
+      if (bakedPdfBuf) {
+        if (generationLeaseToken) {
+          await this.assertGenerationLease(instanceId, generationLeaseToken)
+        }
         const pdfFileName = `${template.template_code}_${instance.application_id}.pdf`
         const pdfUploadResult = await uploadFileUseCase.execute({
           buffer: bakedPdfBuf,
@@ -247,20 +278,19 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
 
         if (pdfUploadResult.isSuccess && pdfUploadResult.value?.id) {
           savedPdfFileId = pdfUploadResult.value.id
+          uploadedArtifactIds.push(savedPdfFileId)
           pdfStatus = 'READY'
         } else {
           pdfErrorDetails = (pdfUploadResult.error as string) || 'Failed to store baked PDF artifact'
         }
-      } catch (pdfErr: any) {
-        // PDF Conversion Failure Isolation: DOCX generation still succeeded!
-        console.error(`[GenerateDocumentUseCase] PDF conversion/baking failed for ${instanceId}:`, pdfErr)
-        pdfErrorDetails = pdfErr.message || String(pdfErr)
+        if (generationLeaseToken) {
+          await this.assertGenerationLease(instanceId, generationLeaseToken)
+        }
       }
 
       // 10. Update document_instance with Authoritative Artifact References & Lifecycle Status
       if (pdfStatus === 'READY' && savedPdfFileId) {
         await this.instanceRepository.update(instance.document_instance_id, {
-          status: targetDocStatus,
           generated_docx_path: savedDocxFileId,
           pdf_file_id: savedPdfFileId,
           pdf_fingerprint: fingerprint,
@@ -271,11 +301,10 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           resolver_fields_json: resolvedData.fields as any,
           final_fields_json: resolvedData.fields as any,
           resolver_tables_json: (resolvedData.tables as any) || null,
-        } as any)
+        } as any, generationLeaseToken)
       } else {
         // PDF failed: preserve existing stale pdf_file_id for viewing continuity
         await this.instanceRepository.update(instance.document_instance_id, {
-          status: targetDocStatus,
           generated_docx_path: savedDocxFileId,
           pdf_status: 'FAILED',
           pdf_error_details: pdfErrorDetails,
@@ -283,13 +312,17 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           resolver_fields_json: resolvedData.fields as any,
           final_fields_json: resolvedData.fields as any,
           resolver_tables_json: (resolvedData.tables as any) || null,
-        } as any)
+        } as any, generationLeaseToken)
       }
+      artifactReferencesPersisted = true
       
       // 11. Single-Instance Replacement: Clean up old files cleanly
+      if (generationLeaseToken) {
+        await this.assertGenerationLease(instanceId, generationLeaseToken)
+      }
       if (oldDocxFileId && oldDocxFileId !== savedDocxFileId) {
         try {
-          await deleteFileUseCase.execute({ fileId: oldDocxFileId })
+          await fileDeleteUseCase.execute({ fileId: oldDocxFileId })
         } catch (delErr: any) {
           console.warn('[GenerateDocumentUseCase] Cleanup warning: Failed to delete previous docx file:', delErr.message)
         }
@@ -297,37 +330,39 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
 
       if (savedPdfFileId && oldPdfFileId && oldPdfFileId !== savedPdfFileId) {
         try {
-          await deleteFileUseCase.execute({ fileId: oldPdfFileId })
+          await fileDeleteUseCase.execute({ fileId: oldPdfFileId })
         } catch (delErr: any) {
           console.warn('[GenerateDocumentUseCase] Cleanup warning: Failed to delete previous pdf file:', delErr.message)
         }
       }
 
       // 12. Transactional Outbox Events
-      await EventBus.publish({
+      const completionEvents: GenerationLeaseEvent[] = [{
         event_name: 'DOCUMENT_GENERATED',
         module: 'DOCUMENT_ENGINE',
-        entity_id: instance.document_instance_id,
+        entity_id: instance.application_id || instance.document_instance_id,
         data: {
           instanceId: instance.document_instance_id,
           templateCode: instance.template_code,
           applicationId: instance.application_id,
+          checkable_id: instance.application_id,
           fileId: savedDocxFileId,
           pdfFileId: savedPdfFileId,
           fingerprint,
-          status: instance.status,
+          status: targetDocStatus,
         },
-      })
+      }]
 
       if (pdfStatus === 'READY' && savedPdfFileId) {
-        await EventBus.publish({
+        completionEvents.push({
           event_name: 'DOCUMENT_PDF_READY',
           module: 'DOCUMENT_ENGINE',
-          entity_id: instance.document_instance_id,
+          entity_id: instance.application_id || instance.document_instance_id,
           data: {
             instanceId: instance.document_instance_id,
             templateCode: instance.template_code,
             applicationId: instance.application_id,
+            checkable_id: instance.application_id,
             fileId: savedPdfFileId,
             fingerprint,
             status: targetDocStatus,
@@ -341,11 +376,27 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         pdfFileId: savedPdfFileId,
         fingerprint,
         status: targetDocStatus,
-        pdfStatus
+        pdfStatus,
+        generation_lease_events: completionEvents,
       })
-    } catch (error: any) {
-      console.error('Document Generation Failed:', error)
-      return Fail(error.message)
+    } catch (error: unknown) {
+      if (!artifactReferencesPersisted && uploadedArtifactIds.length > 0) {
+        if (!deleteFileUseCase) {
+          const fileModule = await import('@/infrastructure/di/modules/file.di')
+          deleteFileUseCase = fileModule.deleteFileUseCase
+        }
+        for (const fileId of uploadedArtifactIds) {
+          try {
+            const cleanup = await deleteFileUseCase.execute({ fileId })
+            if (cleanup.isFailure) {
+              console.error(`[GenerateDocumentUseCase] Failed to remove unreferenced artifact ${fileId}:`, cleanup.error)
+            }
+          } catch (cleanupError) {
+            console.error(`[GenerateDocumentUseCase] Failed to remove unreferenced artifact ${fileId}:`, cleanupError)
+          }
+        }
+      }
+      throw error
     }
   }
 }

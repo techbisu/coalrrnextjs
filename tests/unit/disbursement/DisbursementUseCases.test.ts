@@ -26,6 +26,7 @@ import {
   PlotPurchaseStatusSyncResult,
 } from '@/modules/disbursement/interfaces/IDisbursementRepository'
 import { disbursementConfig } from '@/core/config/disbursement.config'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 // Mock EventBus to prevent real DB calls during tests
 vi.mock('@/core/notifications/EventBus', () => ({
@@ -1115,7 +1116,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
           entity_id: 'claim-uuid-001',
           data: expect.objectContaining({
             claim_id: 'claim-uuid-001',
-            new_state: 'Paid',
+            new_state: CLAIM_STATES.PAID,
           }),
         })
       )
@@ -1125,7 +1126,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
           entity_id: 'claim-uuid-002',
           data: expect.objectContaining({
             claim_id: 'claim-uuid-002',
-            new_state: 'Paid',
+            new_state: CLAIM_STATES.PAID,
           }),
         })
       )

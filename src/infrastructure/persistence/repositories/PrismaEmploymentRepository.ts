@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto'
 import { IEmploymentRepository, ApplicationDTO, AppointNomineeResult } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 import { nowEpoch } from '@/shared/utils/epoch'
 
 export class PrismaEmploymentRepository implements IEmploymentRepository {
@@ -324,7 +325,7 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
           nominee_phone: params.nomineePhone !== undefined ? params.nomineePhone : existing.nominee_phone,
           form_v_data: (params.formVData ?? existing.form_v_data) as any,
           form_vi_data: (params.formVIData ?? existing.form_vi_data) as any,
-          state: params.state === 'Drafting' ? employmentConfig.appStates.POOLING : (params.state || employmentConfig.appStates.POOLING),
+          state: dbValueToWorkflowStage(params.state) === WORKFLOW_STAGE.DRAFTING ? employmentConfig.appStates.POOLING : (params.state || employmentConfig.appStates.POOLING),
           updt_by: params.actorId,
           updt_ts: nowEpoch(),
         },

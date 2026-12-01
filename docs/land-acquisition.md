@@ -47,7 +47,24 @@ Manages the full lifecycle of Land Acquisition Proposals (LAPs) under CIL collie
 | GET | `/api/claims` | `claim.view` | List Form-I land claims |
 | POST | `/api/claims` | `claim.create`, `citizen.formA.submit` | Submit Form-I claim (Wizard Journey B) |
 | PATCH | `/api/claims/[id]` | `claim.edit`, `citizen.formA.submit` | Update draft Form-I claim step |
+| POST | `/api/claims/[id]/adjudicate` | `claim.adjudicate` | Adjudicate an UNVERIFIED claim against an existing register slice |
+| POST | `/api/claims/[id]/reject` | `claim.reject` | Reject a claim with reason + remarks (enables re-file) |
 
+## Form-I Claim Tracks — Recorded Owner vs UNVERIFIED (Adjudication)
+
+Form-I intake resolves the claimant against the ROR-derived share register and branches:
+
+| Track | `ownership_source` | `match_status` | Path to payment |
+| :--- | :--- | :--- | :--- |
+| Recorded owner | `RECORDED_OWNER` / `INHERITED` / … | `MATCH` (slice linked at intake) | Title clearance → `PaymentEligible` |
+| Unregistered claimant | `UNREGISTERED_CLAIMANT` | `UNVERIFIED` (no slice) | Officer adjudication links an existing slice and flips to `MATCH`, then title clearance |
+
+- UNVERIFIED intake requires the false-claim declaration (Q16), a title-proof document, and occupies one of `CLAIM_UNVERIFIED_OPEN_QUOTA` (3) open slots per PAN per proposal.
+- Adjudication (`POST /api/claims/[id]/adjudicate`) may only link an `UNCLAIMED` slice on the same plot whose owner matches the claimant PAN, and never more acres than the slice carries. The link, `match_status = 'MATCH'` and the `TitleCleared` transition commit in one transaction.
+- No slice available ⇒ `claims.share_register_amendment_required`; the system never fabricates register rows from a citizen declaration.
+- Rejection (`POST /api/claims/[id]/reject`) records reason + remarks, releases the linked slice, and sets `Rejected` / `match_status = 'REJECTED'`. A rejected citizen may re-file a fresh Form-I that supersedes the prior claim (`supersedes_claim_id`, validated by id + citizen + plot + inactive state).
+- Payment lockout: payroll line creation and the 4-way convergence gate both refuse UNVERIFIED claims (`claims.adjudication_required`, Pillar 2 `CLAIM_NOT_PAYMENT_ELIGIBLE`).
+- Full walkthrough: [`docs/form-i-claim-flow.md`](form-i-claim-flow.md) §6.
 
 ## Modular Section UI Architecture (`src/modules/land-acquisition/components/sections/`)
 

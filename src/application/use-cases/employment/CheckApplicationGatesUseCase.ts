@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 import { nowEpoch } from '@/shared/utils/epoch'
 import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { PrismaEmploymentRepository } from '@/infrastructure/persistence/repositories/PrismaEmploymentRepository'
@@ -73,12 +74,12 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
 
       // ── Gate 3: Application State Valid ──
       // In appointment procedure: requires WEBSITE_PUBLICATION (or already APPOINTED)
-      const isStateValid = app.state === 'WEBSITE_PUBLICATION' || app.state === 'APPOINTED'
+      const isStateValid = dbValueToWorkflowStage(app.state) === WORKFLOW_STAGE.WEBSITE_PUBLICATION || dbValueToWorkflowStage(app.state) === WORKFLOW_STAGE.APPOINTED
       gates.push({
         gate_no: employmentConfig.gates.APPLICATION_STATE,
         code: 'GATE_3_APPLICATION_STATE',
         title: 'Application State (WEBSITE_PUBLICATION)',
-        status: isStateValid ? 'PASSED' : (app.state === 'REJECTED' ? 'FAILED' : 'PENDING'),
+        status: isStateValid ? 'PASSED' : (dbValueToWorkflowStage(app.state) === WORKFLOW_STAGE.REJECTED ? 'FAILED' : 'PENDING'),
         message: isStateValid
           ? `Application state '${app.state}' is eligible for appointment`
           : `Current stage '${app.state}'; expected stage 'WEBSITE_PUBLICATION'`,

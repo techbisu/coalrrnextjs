@@ -3,6 +3,7 @@ import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import type { PromoteVerifiedClaimantUseCase } from '@/application/use-cases/paf/PromoteVerifiedClaimantUseCase'
 import { EventBus } from '@/core/notifications/EventBus'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export interface TransitionClaimStateRequest {
   claim_id: string
@@ -44,7 +45,7 @@ export class TransitionClaimStateUseCase implements IUseCase<TransitionClaimStat
       let promotedPafId: string | undefined
 
       // When transitioning to PaymentEligible, auto-promote to PAF
-      if (request.new_state === 'PaymentEligible') {
+      if (request.new_state === CLAIM_STATES.PAYMENT_ELIGIBLE) {
         if (this.promoteClaimantUseCase) {
           const promoRes = await this.promoteClaimantUseCase.execute({
             claim_id: request.claim_id,
@@ -69,7 +70,7 @@ export class TransitionClaimStateUseCase implements IUseCase<TransitionClaimStat
               claim_id: request.claim_id,
               proposal_id: claim.proposal_id,
               proj_cd: claim.proj_cd,
-              state: 'PaymentEligible',
+              state: CLAIM_STATES.PAYMENT_ELIGIBLE,
               previous_state: previousState,
               pan: claim.pan,
               pan_hash: claim.pan_hash,

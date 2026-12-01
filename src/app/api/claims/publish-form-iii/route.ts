@@ -9,6 +9,7 @@ import { EventBus } from '@/core/notifications/EventBus'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { randomUUID } from 'crypto'
 import { z } from 'zod'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 export async function GET(req: NextRequest) {
   try {
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
     const publishedClaims = await db.form_i_claim.findMany({
       where: {
         OR: [
-          { state: 'Published' },
+          { state: CLAIM_STATES.PUBLISHED },
           { transparency_window_ends_at: { not: null } },
         ],
       },
@@ -160,9 +161,10 @@ export async function POST(req: NextRequest) {
         Array.isArray(formIIDoc.signature_data_json) &&
         (formIIDoc.signature_data_json as any[]).length > 0
 
-      if (claim.state !== 'FormIISigned') {
+            if (claim.state !== CLAIM_STATES.FORM_II_SIGNED) {
         return badRequest(
-          `Claim ${claim.claim_code || claim.id} must be in FormIISigned state (currently '${claim.state}'); Form-II inquiry must be completed first.`
+
+          `Claim ${claim.claim_code || claim.id} must be in FORM_II_SIGNED state (currently '${claim.state}'); Form-II inquiry must be completed first.`
         )
       }
       if (!hasSigs) {
@@ -280,7 +282,7 @@ export async function POST(req: NextRequest) {
         await tx.form_i_claim.update({
           where: { id: claim.id },
           data: {
-            state: 'Published',
+            state: CLAIM_STATES.PUBLISHED,
             transparency_window_ends_at: expiresAt,
             updt_ts: now,
             updt_by: user?.id ? String(user.id) : 'system',
@@ -291,7 +293,7 @@ export async function POST(req: NextRequest) {
           claim_id: claim.id,
           claim_code: claim.claim_code,
           claimant_name: claim.claimant_name,
-          state: 'Published',
+          state: CLAIM_STATES.PUBLISHED,
           public_window_days: windowDaysNum,
           published_at: now.toISOString(),
           expires_at: expiresAt.toISOString(),

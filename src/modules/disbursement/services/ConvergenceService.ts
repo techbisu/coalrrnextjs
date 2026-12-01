@@ -21,12 +21,15 @@ import {
   ConvergenceCandidateInput,
   ConvergenceDiagnosis,
   ConvergenceBatchResult,
+  ConvergenceDetails,
   IConvergenceService,
 } from '../interfaces/IConvergenceService'
 import { IConvergenceRepository } from '../interfaces/IConvergenceRepository'
 import { IEncroachmentRepository } from '@/modules/possession/interfaces/IEncroachmentRepository'
 import { isActiveEncroachmentStatus } from '@/shared/schemas/encroachment.schema'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { isClaimUnverified } from '@/shared/utils/claim.utils'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 const RFCTLARR_PILLAR3_REASON =
   'RFCTLARR 2013 §38: compensation/R&R disbursement precedes physical possession'
@@ -45,13 +48,14 @@ const PUBLISHED_AWARD_STATES = new Set([
   'AwardPublished',
   'AWARD_GENERATED',
   'published',
+  'PUBLISHED',
   'approved',
 ])
 
 const PAYMENT_ELIGIBLE_CLAIM_STATES = new Set([
-  'PaymentEligible',
-  'Paid',
-  'TribunalDeposited',
+  CLAIM_STATES.PAYMENT_ELIGIBLE,
+  CLAIM_STATES.PAID,
+  CLAIM_STATES.TRIBUNAL_DEPOSITED,
 ])
 
 export class ConvergenceService implements IConvergenceService {
@@ -114,7 +118,13 @@ export class ConvergenceService implements IConvergenceService {
 
     // Pillar 2: Claim Payment Eligible
     const claimState = candidate.claim_state?.trim() || ''
-    const paymentEligible = PAYMENT_ELIGIBLE_CLAIM_STATES.has(claimState)
+    // An UNVERIFIED claim is adjudication-pending: it fails Pillar 2 regardless of its
+    // workflow state, so money can never converge on an unadjudicated citizen claim.
+    const claimUnverified = isClaimUnverified(candidate.match_status)
+    // paymentEligible: only PAYMENT_ELIGIBLE/PAID/TRIBUNAL_DEPOSITED claim states count; UNVERIFIED claims
+    // always fail regardless of their stored state (BR-63).
+    const paymentEligible: boolean =
+      Boolean(claimState && PAYMENT_ELIGIBLE_CLAIM_STATES.has(claimState as any)) && !claimUnverified
 
     // Active Encroachment Resolution
     let hasActiveEncroachments = false
@@ -221,6 +231,7 @@ export class ConvergenceService implements IConvergenceService {
         encroachment_free: encroachmentFree,
         deed_registered: hasDeedRegNo,
         pillar_3_possession_locked: pillar3PossessionLocked,
+        claim_unverified: claimUnverified,
         ...(pillar3Reason ? { pillar_3_reason: pillar3Reason } : {}),
       },
     }
@@ -284,7 +295,7 @@ export class ConvergenceService implements IConvergenceService {
           is_direct_purchase_bypass: false,
           encroachment_free: true,
         },
-      }
+      } as ConvergenceDiagnosis
     }
 
     const enriched = await this.enrichCandidateWithEncroachments(candidate)
@@ -314,7 +325,7 @@ export class ConvergenceService implements IConvergenceService {
           is_direct_purchase_bypass: false,
           encroachment_free: true,
         },
-      }
+      } as ConvergenceDiagnosis
     }
 
     const enriched = await this.enrichCandidateWithEncroachments(candidate)

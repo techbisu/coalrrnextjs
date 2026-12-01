@@ -26,6 +26,7 @@ import {
 } from '@/shared/components/ui/dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { toast } from 'sonner'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import {
   Building2, MapPin, Lock, ShieldCheck, IndianRupee, Users, FileText, TreePine,
   Plus, Pencil, AlertTriangle, CheckCircle2, Loader2, FileWarning, Download, ArrowLeft,
@@ -179,10 +180,10 @@ export function ProjectMasterView({ initialMineCd }: { initialMineCd?: string })
     const items = checklistData.items;
     const mandatoryItems = items.filter((item: any) => item.isMandatory);
     const satisfiedMandatoryCount = mandatoryItems.filter((item: any) =>
-      item.submission?.status === 'SUBMITTED' ||
-      item.submission?.status === 'AUTO_SATISFIED' ||
-      item.submission?.status === 'APPROVED' ||
-      item.generatedDocInfo?.status === 'COMPLETED'
+      item.submission?.status === WORKFLOW_STAGE.SUBMITTED ||
+      item.submission?.status === WORKFLOW_STAGE.AUTO_SATISFIED ||
+      item.submission?.status === WORKFLOW_STAGE.APPROVED ||
+      item.generatedDocInfo?.status === WORKFLOW_STAGE.COMPLETED
     ).length;
     return mandatoryItems.length === 0 || satisfiedMandatoryCount === mandatoryItems.length;
   }, [checklistData])

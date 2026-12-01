@@ -243,7 +243,7 @@ flowchart LR
 - **Rural Multiplier Factor**: Applied directly to the land base:
   $$\text{Multiplier} = 1.0 + \left(\frac{\text{Distance from Urban Boundary in KM}}{10}\right) \quad (\text{min } 1.0, \text{ max } 2.0)$$
 - **Solatium**: Section 30 mandates **100% Solatium** on Total Market Value ($1.00 \times \text{TMV}$).
-- **Escalation**: Section 26(2) mandates **12% per annum** on Base Land Value calculated from the **Section 11 Preliminary Notification Date** to the date of award.
+- **Escalation**: Section 26(2) mandates **12% per annum** on Base Land Value calculated from the **Section 19 Preliminary Notification Date** to the date of award.
 - **Complete Tax Exemption**: Under Section 96 of the RFCTLARR Act 2013, **no income tax or TDS is deductible** on any compensation award or agreement, as affirmed in CBDT Circular No. 36/2016. The system forces TDS deduction to ₹0.00.
 
 ### 4.3 Mode 6: Direct Purchase Valuation Specifics

@@ -70,6 +70,19 @@ export interface IClaimRepository {
   findAccountByOwnerId(identifier: string): Promise<any | null>
   updateClaimApprovalStatus(claimId: string, data: any, tx?: any): Promise<any>
   clearDisbursementFreezesForClaim(claimId: string, remarks?: string, now?: Date): Promise<void>
+  /**
+   * When a claim is rejected (or otherwise finalised) while it still has an open
+   * Form-III publication window and/or active disbursement freezes, close them so the
+   * disbursement workflow can resume and no stale freeze lingers on an inactive claim.
+   */
+  closeFinalisedClaimNoticeAndFreezes?(
+    claimId: string,
+    now?: Date,
+    remarks?: string
+  ): Promise<{
+    window_closed: boolean
+    freezes_cleared: boolean
+  }>
   updateClaimState(claimId: string, data: any): Promise<any>
   getClaimsLookupContext(): Promise<ClaimsLookupContext>
   findPlotScheduleByNoOrId(params: { plotNo?: string | null; scheduleId?: string | bigint | null; includeProposal?: boolean }): Promise<any | null>

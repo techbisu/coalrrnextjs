@@ -159,16 +159,9 @@ export function DocumentWorkspaceModal({
   }, [isOpen, templateCode, businessId, contextId]);
 
   const pollWorkspace = (instId: string, attempts = 0) => {
-    fetch("/api/document-engine/workspace", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        templateCode,
-        applicationId: businessId,
-        extraData,
-        contextId: contextId || undefined,
-      }),
-    })
+    fetch(
+      `/api/document-engine/workspace?document_instance_id=${encodeURIComponent(instId)}&application_id=${encodeURIComponent(businessId)}`
+    )
       .then((res) => res.json())
       .then((res) => {
         if (res.success && res.instance) {

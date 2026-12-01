@@ -25,6 +25,8 @@ import {
 import { formatINR, formatFixedNumber } from "@/lib/utils/formatters"
 import { toast } from "sonner"
 import {
+  CLAIM_STATES } from '@/core/config/claims.config'
+import {
   FileSignature,
   ShieldCheck,
   CheckCircle2,
@@ -209,9 +211,9 @@ export function FormIIReviewAndSignDialog({
               {data?.state && (
                 <Badge
                   className={
-                    data.state === "FormIISigned"
+                    data.state === CLAIM_STATES.FORM_II_SIGNED
                       ? "bg-emerald-600 text-white"
-                      : data.state === "TitleCleared"
+                      : data.state === CLAIM_STATES.TITLE_CLEARED
                       ? "bg-blue-600 text-white"
                       : "bg-amber-600 text-white"
                   }

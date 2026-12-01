@@ -19,6 +19,9 @@ export interface HandleMilestoneCompletedRequest {
   entityType: string
   entityId: string
   milestoneType: string
+  proj_cd?: string
+  acq_mode_id?: string
+  gazette_ref?: string
   referenceNo?: string
   documentId?: string
   userId?: string | number
@@ -203,8 +206,11 @@ export class ProposalMilestoneProgressionService {
               entity_id: req.entityId,
               user_id: String(actorId),
               data: {
-                proposalId: req.entityId,
-                milestoneCode: req.milestoneType,
+                proposal_id: req.entityId,
+                proj_cd: req.proj_cd,
+                acq_mode_id: req.acq_mode_id,
+                gazette_ref: req.gazette_ref,
+                trigger_event: req.milestoneType,
                 actor: String(actorId),
               },
             })

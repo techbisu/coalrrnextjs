@@ -1,6 +1,10 @@
 import { db } from '@/lib/db'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 
-export const invalidateContextualDocumentsHandler = async (payload: any): Promise<void> => {
+export const invalidateContextualDocumentsHandler = async (
+  payload: any,
+  forceVoid = false
+): Promise<void> => {
   const proposalId = payload?.data?.proposal_id || payload?.entity_id
   
   if (!proposalId) {
@@ -19,13 +23,13 @@ export const invalidateContextualDocumentsHandler = async (payload: any): Promis
     payload?.newState ||
     payload?.to_state
 
-  let isReturnToDrafting = targetState === 'Drafting'
+  let isReturnToDrafting = dbValueToWorkflowStage(targetState) === WORKFLOW_STAGE.DRAFTING
   if (!targetState) {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
       select: { overall_status: true },
     })
-    isReturnToDrafting = proposal?.overall_status === 'Drafting'
+    isReturnToDrafting = dbValueToWorkflowStage(proposal?.overall_status) === WORKFLOW_STAGE.DRAFTING
   }
 
   // 1. Fetch matching contextual documents
@@ -54,6 +58,9 @@ export const invalidateContextualDocumentsHandler = async (payload: any): Promis
   // that already have signatures completed (especially multi-signed 12-signature Form-VII).
   const voidableDocIds = candidateDocs
     .filter((doc) => {
+      // forceVoid bypasses signature protection: prior-purchase attestation
+      // changes underlying plot/area data, so all docs must be voided/regenerated.
+      if (forceVoid) return true
       if (isReturnToDrafting) return true
 
       if (doc.status === 'PENDING_SIGNATURE') {

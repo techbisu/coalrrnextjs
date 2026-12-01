@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AddPayrollLineUseCase } from '@/application/use-cases/payrolls/AddPayrollLineUseCase';
 import { IPayrollsRepository, PayrollHeader, CompRateConfigMap } from '@/modules/payrolls/interfaces/IPayrollsRepository';
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
+import { CLAIM_MATCH_STATUS, CLAIM_STATES } from '@/core/config/claims.config';
 
 // Mock Audit and EventBus to prevent background Redis connections in unit tests
 vi.mock('@/core/audit/services/AuditService', () => ({
@@ -108,6 +109,33 @@ describe('AddPayrollLineUseCase Unit Tests', () => {
     expect(result.error).toContain('AWD/PREV/00042');
   });
 
+  it('should reject an UNVERIFIED claim even when its workflow state is PaymentEligible', async () => {
+    mockRepo.findClaimStateForCompensation = vi.fn().mockResolvedValue({
+      id: 'claim-unverified',
+      claim_code: 'FORM1-2026-00001',
+      state: 'PaymentEligible',
+      match_status: CLAIM_MATCH_STATUS.UNVERIFIED,
+      share_reg_id: null,
+      opted_monetary_in_lieu_of_employment: false,
+    });
+
+    const result = await useCase.execute({
+      payroll_id: 'pay-101',
+      claim_id: 'claim-unverified',
+      landowner_name: 'Bishnu Charan',
+      plot_no: 'Plot 101',
+      owner_id: 'OWNER-1',
+      base_market_value: 1000000,
+      asset_value: 100000,
+      own_share_acres: 1.0,
+      years_since_notification: 1,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    expect(result.error).toContain('claims.adjudication_required');
+    expect(mockRepo.createPayrollLine).not.toHaveBeenCalled();
+  });
+
   it('should reject when line total exceeds project budget ceiling', async () => {
     // Project ceiling is 50L. Attempting to add an award line totaling ~60L
     const result = await useCase.execute({
@@ -205,7 +233,7 @@ describe('AddPayrollLineUseCase Unit Tests', () => {
 
     expect(result.isSuccess).toBe(false);
     expect(result.error).toContain('PAY-CLAIM-NOT-ELIGIBLE');
-    expect(result.error).toContain("claim state is 'TitleCleared', expected 'PaymentEligible'");
+    expect(result.error).toContain("claim state is 'TitleCleared', expected CLAIM_STATES.PAYMENT_ELIGIBLE");
   });
 
   it('should reject with PAY-EXCEEDS-AVAILABLE-AREA when share acres exceed schedule available area (Contract C4 capacity guard)', async () => {
@@ -270,7 +298,7 @@ describe('AddPayrollLineUseCase Unit Tests', () => {
     mockRepo.findClaimStateForCompensation = vi.fn().mockResolvedValue({
       id: 'claim-field15',
       claim_code: 'CLM-F15-001',
-      state: 'PaymentEligible',
+      state: CLAIM_STATES.PAYMENT_ELIGIBLE,
       opted_monetary_in_lieu_of_employment: true,
     });
 

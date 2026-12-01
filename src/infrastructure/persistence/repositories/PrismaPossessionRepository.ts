@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import Decimal from 'decimal.js';
 import { db } from '@/lib/db';
 import type { TxClient } from '@/core/database/ITransactionManager';
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages';
 import {
   IPossessionRepository,
   UnlockGateStatus,
@@ -260,47 +261,54 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     ) || 0;
 
     // Active encroachments check (possession.encroachment excluding resolved statuses)
-    const activeEncroachmentCount = (db as any).encroachment?.count
-      ? Number(
-          await Promise.resolve(
-            db.encroachment.count({
-              where: {
-                proposal_id: proposalId,
-                eviction_status: { notIn: [...RESOLVED_EVICTION_STATUSES] },
-              },
-            })
-          ).catch(() => 0)
-        ) || 0
-      : 0;
+        const activeEncroachmentCount = db.encroachment?.count
+          ? Number(
+              await Promise.resolve(
+                db.encroachment.count({
+                  where: {
+                    proposal_id: proposalId,
+                    eviction_status: { notIn: [...RESOLVED_EVICTION_STATUSES] },
+                  },
+                })
+              ).catch(() => 0)
+            ) || 0
+          : 0;
 
-    // Satellite freeze baseline check (master.satellite_freeze)
-    const freezeCount = (db as any).satellite_freeze?.count
-      ? Number(
-          await Promise.resolve(
-            db.satellite_freeze.count({
-              where: { proposal_id: proposalId },
-            })
-          ).catch(() => 0)
-        ) || 0
-      : 0;
-    const freezeBaselineCaptured = freezeCount > 0;
+        // Satellite freeze baseline check (master.satellite_freeze)
+        const freezeCount = db.satellite_freeze?.count
+          ? Number(
+              await Promise.resolve(
+                db.satellite_freeze.count({
+                  where: { proposal_id: proposalId },
+                })
+              ).catch(() => 0)
+            ) || 0
+          : 0;
+        const freezeBaselineCaptured = freezeCount > 0;
 
-    // Form-II Land Use Certificate verification (public.document_instance)
-    const formIiDoc = (db as any).document_instance?.findFirst
-      ? await Promise.resolve(
-          db.document_instance.findFirst({
-            where: {
-              OR: [
-                { application_id: proposalId },
-                { context_id: proposalId },
-              ],
-              template_code: { in: ['FORM_II', 'CLAIM_FORM_II'] },
-              status: { in: ['APPROVED', 'SIGNED', 'SIGNED_AND_LOCKED', 'COMPLETED'] },
-            },
-            select: { document_instance_id: true },
-          })
-        ).catch(() => null)
-      : null;
+        // Form-II Land Use Certificate verification (public.document_instance)
+        const formIiDoc = db.document_instance?.findFirst
+          ? await Promise.resolve(
+              db.document_instance.findFirst({
+                where: {
+                  OR: [
+                    { application_id: proposalId },
+                    { context_id: proposalId },
+                  ],
+                  template_code: { in: ['FORM_II', 'CLAIM_FORM_II'] },
+                  status: {
+                    in: [
+                      WORKFLOW_STAGE.APPROVED,
+                      WORKFLOW_STAGE.SIGNED,
+                      WORKFLOW_STAGE.SIGNED_AND_LOCKED,
+                      WORKFLOW_STAGE.COMPLETED,
+                    ],
+                  },
+                },
+                select: { document_instance_id: true },
+              })
+            ).catch(() => null)
+          : null;
     const formIiVerified = Boolean(formIiDoc);
 
     // M8 compensation payment / escrow check (disbursement.order + disbursement.form_d_ledger)
@@ -530,25 +538,25 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     };
   }
 
-  async findById(possessionId: string): Promise<PossessionRecordEntity | null> {
-    const r = await db.record.findUnique({
-      where: { possession_id: possessionId },
-    });
+  async findById(possessionId: string, tx?: TxClient): Promise<PossessionRecordEntity | null> {
+      const r = await this.getDb(tx).record.findUnique({
+        where: { possession_id: possessionId },
+      });
 
-    if (!r) return null;
-    return this.mapRecord(r);
-  }
+      if (!r) return null;
+      return this.mapRecord(r);
+    }
 
-  async findByProposalId(proposalId: string): Promise<PossessionRecordEntity[]> {
-    const records = await db.record.findMany({
-      where: { proposal_id: proposalId, superseded_by: null },
-      orderBy: { entry_ts: 'desc' },
-    });
+    async findByProposalId(proposalId: string, tx?: TxClient): Promise<PossessionRecordEntity[]> {
+      const records = await this.getDb(tx).record.findMany({
+        where: { proposal_id: proposalId, superseded_by: null },
+        orderBy: { entry_ts: 'desc' },
+      });
 
-    return records.map((r) => this.mapRecord(r));
-  }
+      return records.map((r) => this.mapRecord(r));
+    }
 
-  private getDb(tx?: TxClient): any {
+    private getDb(tx?: TxClient): any {
     if (tx) return tx as any;
     return db as any;
   }
@@ -691,62 +699,64 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     );
   }
 
-  async findPlotSchedulesByIds(scheduleIds: bigint[]): Promise<any[]> {
-    return db.plot_schedule.findMany({
-      where: {
-        schedule_id: { in: scheduleIds },
-      },
-    });
-  }
-
-  async findProjectBoundaryByProposalId(proposalId: string): Promise<string | null> {
-    const rows = await db.$queryRaw<any[]>`
-      SELECT p.boundary::text as boundary
-      FROM master.project p
-      JOIN acquisition.acq_proposal ap ON ap.proj_cd = p.proj_cd
-      WHERE ap.proposal_id = ${proposalId}::uuid
-      LIMIT 1;
-    `.catch(() => [] as any[]);
-
-    return rows[0]?.boundary || null;
-  }
-
-  async validateGeofence(gpsTrace: GpsPoint[], projectBoundaryGeoJson: string): Promise<boolean> {
-    if (!gpsTrace || gpsTrace.length === 0 || !projectBoundaryGeoJson) {
-      return false;
+  async findPlotSchedulesByIds(scheduleIds: bigint[], tx?: TxClient): Promise<any[]> {
+      return this.getDb(tx).plot_schedule.findMany({
+        where: {
+          schedule_id: { in: scheduleIds },
+        },
+      });
     }
 
-    try {
-      const rows = await db.$queryRaw<any[]>`
-        SELECT possession.validate_geofence(
-          ${JSON.stringify(gpsTrace)}::jsonb,
-          ${projectBoundaryGeoJson}
-        ) as is_valid;
-      `;
-      if (rows && rows.length > 0 && rows[0].is_valid !== null && rows[0].is_valid !== undefined) {
-        return Boolean(rows[0].is_valid);
+    async findProjectBoundaryByProposalId(proposalId: string, tx?: TxClient): Promise<string | null> {
+      const client = this.getDb(tx);
+      const rows = await client.$queryRaw<any[]>`
+        SELECT p.boundary::text as boundary
+        FROM master.project p
+        JOIN acquisition.acq_proposal ap ON ap.proj_cd = p.proj_cd
+        WHERE ap.proposal_id = ${proposalId}::uuid
+        LIMIT 1;
+      `.catch(() => [] as any[]);
+
+      return rows[0]?.boundary || null;
+    }
+
+    async validateGeofence(gpsTrace: GpsPoint[], projectBoundaryGeoJson: string, tx?: TxClient): Promise<boolean> {
+      if (!gpsTrace || gpsTrace.length === 0 || !projectBoundaryGeoJson) {
+        return false;
       }
-    } catch {
-      // Fall through to ray-casting fallback if PostGIS query fails or function unavailable
+
+      const client = this.getDb(tx);
+      try {
+        const rows = await client.$queryRaw<any[]>`
+          SELECT possession.validate_geofence(
+            ${JSON.stringify(gpsTrace)}::jsonb,
+            ${projectBoundaryGeoJson}
+          ) as is_valid;
+        `;
+        if (rows && rows.length > 0 && rows[0].is_valid !== null && rows[0].is_valid !== undefined) {
+          return Boolean(rows[0].is_valid);
+        }
+      } catch {
+        // Fall through to ray-casting fallback if PostGIS query fails or function unavailable
+      }
+
+      // Ray-casting point-in-polygon algorithm fallback
+      try {
+        return gpsTrace.every((pt) => isPointInGeoJson(pt, projectBoundaryGeoJson));
+      } catch {
+        return false;
+      }
     }
 
-    // Ray-casting point-in-polygon algorithm fallback
-    try {
-      return gpsTrace.every((pt) => isPointInGeoJson(pt, projectBoundaryGeoJson));
-    } catch {
-      return false;
+    async findMobileDevice(deviceId: string, tx?: TxClient): Promise<{ device_id: string; public_key: string | null; status: string } | null> {
+      return this.getDb(tx).mobile_device.findUnique({
+        where: { device_id: deviceId },
+        select: { device_id: true, public_key: true, status: true },
+      });
     }
-  }
 
-  async findMobileDevice(deviceId: string): Promise<{ device_id: string; public_key: string | null; status: string } | null> {
-    return db.mobile_device.findUnique({
-      where: { device_id: deviceId },
-      select: { device_id: true, public_key: true, status: true },
-    });
-  }
-
-  async findRegisteredMobileDevices(): Promise<RegisteredMobileDevice[]> {
-    return db.mobile_device.findMany({
+    async findRegisteredMobileDevices(tx?: TxClient): Promise<RegisteredMobileDevice[]> {
+      return this.getDb(tx).mobile_device.findMany({
       where: { status: 'ACTIVE' },
       orderBy: { registered_ts: 'desc' },
       select: {
@@ -798,115 +808,117 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     });
   }
 
-  async checkFreezeDiff(proposalId: string, structures: any[]): Promise<{ total: number; matched: number; flagged: number; details: any }> {
-    try {
-      const rows = await db.$queryRaw<any[]>`
-        SELECT * FROM possession.check_freeze_diff(
-          ${proposalId}::uuid,
-          ${JSON.stringify(structures)}::jsonb
-        );
-      `;
-      if (rows && rows.length > 0 && rows[0].total_structures !== undefined) {
-        const r = rows[0];
+  async checkFreezeDiff(proposalId: string, structures: any[], tx?: TxClient): Promise<{ total: number; matched: number; flagged: number; details: any }> {
+      const client = this.getDb(tx);
+      try {
+        const rows = await client.$queryRaw<any[]>`
+          SELECT * FROM possession.check_freeze_diff(
+            ${proposalId}::uuid,
+            ${JSON.stringify(structures)}::jsonb
+          );
+        `;
+        if (rows && rows.length > 0 && rows[0].total_structures !== undefined) {
+          const r = rows[0];
+          return {
+            total: Number(r.total_structures || 0),
+            matched: Number(r.matched || 0),
+            flagged: Number(r.flagged || 0),
+            details: r.details,
+          };
+        }
+      } catch {
+        // In-memory fallback if SQL function or DB is unavailable
+      }
+
+      const freeze = await client.satellite_freeze.findFirst({
+        where: { proposal_id: proposalId },
+        orderBy: { captured_ts: 'desc' },
+      }).catch(() => null);
+
+      if (!freeze) {
         return {
-          total: Number(r.total_structures || 0),
-          matched: Number(r.matched || 0),
-          flagged: Number(r.flagged || 0),
-          details: r.details,
+          total: 0,
+          matched: 0,
+          flagged: 0,
+          details: { status: 'NO_FREEZE', note: 'Satellite freeze not found — all structures EXEMPT' },
         };
       }
-    } catch {
-      // In-memory fallback if SQL function or DB is unavailable
+
+      return evaluateFreezeDiff(freeze.captured_ts, structures, freeze.freeze_id);
     }
 
-    const freeze = await db.satellite_freeze.findFirst({
-      where: { proposal_id: proposalId },
-      orderBy: { captured_ts: 'desc' },
-    }).catch(() => null);
+    async findM3FormIiInstance(proposalId: string, tx?: TxClient): Promise<{ id: string; status: string; form_data?: any } | null> {
+      const doc = await this.getDb(tx).document_instance.findFirst({
+        where: {
+          OR: [
+            { application_id: proposalId },
+            { context_id: proposalId },
+          ],
+          template_code: { in: ['FORM_II', 'CLAIM_FORM_II'] },
+        },
+        orderBy: { entry_ts: 'desc' },
+        select: { document_instance_id: true, status: true, form_data: true },
+      });
 
-    if (!freeze) {
+      if (!doc) return null;
       return {
-        total: 0,
-        matched: 0,
-        flagged: 0,
-        details: { status: 'NO_FREEZE', note: 'Satellite freeze not found — all structures EXEMPT' },
+        id: doc.document_instance_id,
+        status: doc.status,
+        form_data: doc.form_data,
       };
+  }
+
+  async findM3FormIiiPublication(proposalId: string, tx?: TxClient): Promise<{ id: string; is_window_clear: boolean; publication_date?: Date | null; expiry_date?: Date | null } | null> {
+      const client = this.getDb(tx);
+      try {
+        const rows = await client.$queryRaw<any[]>`
+          SELECT id, is_window_clear, published_at, expiry_date
+          FROM claims.notification_publication
+          WHERE proposal_id = ${proposalId}::uuid
+            AND publication_type = 'FORM_III'
+          ORDER BY created_at DESC
+          LIMIT 1;
+        `;
+        if (!rows || rows.length === 0) return null;
+        return {
+          id: String(rows[0].id),
+          is_window_clear: Boolean(rows[0].is_window_clear),
+          publication_date: rows[0].published_at ? new Date(rows[0].published_at) : null,
+          expiry_date: rows[0].expiry_date ? new Date(rows[0].expiry_date) : null,
+        };
+      } catch {
+        return null;
+      }
     }
 
-    return evaluateFreezeDiff(freeze.captured_ts, structures, freeze.freeze_id);
-  }
+    async findProposalAcqMode(proposalId: string, tx?: TxClient): Promise<number | null> {
+      const proposal = await this.getDb(tx).acq_proposal.findUnique({
+        where: { proposal_id: proposalId },
+        select: { acq_mode_id: true },
+      });
+      return proposal?.acq_mode_id != null ? Number(proposal.acq_mode_id) : null;
+    }
 
-  async findM3FormIiInstance(proposalId: string): Promise<{ id: string; status: string; form_data?: any } | null> {
-    const doc = await db.document_instance.findFirst({
-      where: {
-        OR: [
-          { application_id: proposalId },
-          { context_id: proposalId },
-        ],
-        template_code: { in: ['FORM_II', 'CLAIM_FORM_II'] },
-      },
-      orderBy: { entry_ts: 'desc' },
-      select: { document_instance_id: true, status: true, form_data: true },
-    });
-
-    if (!doc) return null;
-    return {
-      id: doc.document_instance_id,
-      status: doc.status,
-      form_data: doc.form_data,
-    };
-  }
-
-  async findM3FormIiiPublication(proposalId: string): Promise<{ id: string; is_window_clear: boolean; publication_date?: Date | null; expiry_date?: Date | null } | null> {
-    try {
-      const rows = await db.$queryRaw<any[]>`
-        SELECT id, is_window_clear, published_at, expiry_date
-        FROM claims.notification_publication
-        WHERE proposal_id = ${proposalId}::uuid
-          AND publication_type = 'FORM_III'
-        ORDER BY created_at DESC
-        LIMIT 1;
-      `;
-      if (!rows || rows.length === 0) return null;
+    async findProposalById(proposalId: string, tx?: TxClient): Promise<ProposalSummaryForPossession | null> {
+      const proposal = await this.getDb(tx).acq_proposal.findUnique({
+        where: { proposal_id: proposalId },
+        select: {
+          proposal_id: true,
+          proposal_no: true,
+          proj_cd: true,
+          mine_cd: true,
+          area_cd: true,
+          acq_mode_id: true,
+          deed_reg_no: true,
+          deed_reg_dt: true,
+          gazette_s9_ref: true,
+          gazette_s11_ref: true,
+        },
+      });
+      if (!proposal) return null;
       return {
-        id: String(rows[0].id),
-        is_window_clear: Boolean(rows[0].is_window_clear),
-        publication_date: rows[0].published_at ? new Date(rows[0].published_at) : null,
-        expiry_date: rows[0].expiry_date ? new Date(rows[0].expiry_date) : null,
-      };
-    } catch {
-      return null;
-    }
-  }
-
-  async findProposalAcqMode(proposalId: string): Promise<number | null> {
-    const proposal = await db.acq_proposal.findUnique({
-      where: { proposal_id: proposalId },
-      select: { acq_mode_id: true },
-    });
-    return proposal?.acq_mode_id != null ? Number(proposal.acq_mode_id) : null;
-  }
-
-  async findProposalById(proposalId: string): Promise<ProposalSummaryForPossession | null> {
-    const proposal = await db.acq_proposal.findUnique({
-      where: { proposal_id: proposalId },
-      select: {
-        proposal_id: true,
-        proposal_no: true,
-        proj_cd: true,
-        mine_cd: true,
-        area_cd: true,
-        acq_mode_id: true,
-        deed_reg_no: true,
-        deed_reg_dt: true,
-        gazette_s9_ref: true,
-        gazette_s11_ref: true,
-      },
-    });
-    if (!proposal) return null;
-    return {
-      proposal_id: proposal.proposal_id,
-      proposal_no: proposal.proposal_no,
+        proposal_id: proposal.proposal_id,
+        proposal_no: proposal.proposal_no,
       proj_cd: proposal.proj_cd,
       mine_cd: proposal.mine_cd,
       area_cd: proposal.area_cd,
@@ -918,39 +930,40 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     };
   }
 
-  async hasPattaClaims(proposalId: string): Promise<boolean> {
-    try {
-      // 1. Check if any share register entry linked to this proposal's plot schedule is PATTA_HOLDER
-      const shareRows = await db.$queryRaw<any[]>`
-        SELECT 1 FROM claims.share_register sr
-        JOIN acquisition.plot_schedule ps ON ps.schedule_id = sr.schedule_id
-        WHERE ps.proposal_id = ${proposalId}::uuid
-          AND UPPER(COALESCE(sr.owner_type, '')) = 'PATTA_HOLDER'
-        LIMIT 1;
-      `.catch(() => [] as any[]);
-      if (shareRows && shareRows.length > 0) return true;
+  async hasPattaClaims(proposalId: string, tx?: TxClient): Promise<boolean> {
+      const client = this.getDb(tx);
+      try {
+        // 1. Check if any share register entry linked to this proposal's plot schedule is PATTA_HOLDER
+        const shareRows = await client.$queryRaw<any[]>`
+          SELECT 1 FROM claims.share_register sr
+          JOIN acquisition.plot_schedule ps ON ps.schedule_id = sr.schedule_id
+          WHERE ps.proposal_id = ${proposalId}::uuid
+            AND UPPER(COALESCE(sr.owner_type, '')) = 'PATTA_HOLDER'
+          LIMIT 1;
+        `.catch(() => [] as any[]);
+        if (shareRows && shareRows.length > 0) return true;
 
-      // 2. Check if any plot schedule in this proposal has PATTA land type
-      const plotRows = await db.$queryRaw<any[]>`
-        SELECT 1 FROM acquisition.plot_schedule ps
-        JOIN acquisition.plot_schedule_land_type pslt ON pslt.schedule_id = ps.schedule_id
-        JOIN master.land_type lt ON lt.landt_id = pslt.landt_id
-        WHERE ps.proposal_id = ${proposalId}::uuid
-          AND (UPPER(COALESCE(lt.type_name, '')) LIKE '%PATTA%' OR UPPER(COALESCE(lt.category, '')) = 'PATTA')
-        LIMIT 1;
-      `.catch(() => [] as any[]);
-      if (plotRows && plotRows.length > 0) return true;
+        // 2. Check if any plot schedule in this proposal has PATTA land type
+        const plotRows = await client.$queryRaw<any[]>`
+          SELECT 1 FROM acquisition.plot_schedule ps
+          JOIN acquisition.plot_schedule_land_type pslt ON pslt.schedule_id = ps.schedule_id
+          JOIN master.land_type lt ON lt.landt_id = pslt.landt_id
+          WHERE ps.proposal_id = ${proposalId}::uuid
+            AND (UPPER(COALESCE(lt.type_name, '')) LIKE '%PATTA%' OR UPPER(COALESCE(lt.category, '')) = 'PATTA')
+          LIMIT 1;
+        `.catch(() => [] as any[]);
+        if (plotRows && plotRows.length > 0) return true;
 
-      // 3. Check public.form_i_claim strictly constrained to this proposal's plot schedule
-      const publicClaimRows = await db.$queryRaw<any[]>`
-        SELECT 1 FROM public.form_i_claim fic
-        WHERE fic.plot_id IN (
-          SELECT schedule_id::text FROM acquisition.plot_schedule WHERE proposal_id = ${proposalId}::uuid
-        )
-        AND (
-          UPPER(COALESCE(fic.claim_type, '')) LIKE '%PATTA%'
-          OR UPPER(COALESCE(fic.owner_type, '')) = 'PATTA_HOLDER'
-          OR UPPER(COALESCE(fic.ownership_source, '')) LIKE '%PATTA%'
+        // 3. Check public.form_i_claim strictly constrained to this proposal's plot schedule
+        const publicClaimRows = await client.$queryRaw<any[]>`
+          SELECT 1 FROM public.form_i_claim fic
+          WHERE fic.plot_id IN (
+            SELECT schedule_id::text FROM acquisition.plot_schedule WHERE proposal_id = ${proposalId}::uuid
+          )
+          AND (
+            UPPER(COALESCE(fic.claim_type, '')) LIKE '%PATTA%'
+            OR UPPER(COALESCE(fic.owner_type, '')) = 'PATTA_HOLDER'
+            OR UPPER(COALESCE(fic.ownership_source, '')) LIKE '%PATTA%',
         )
         LIMIT 1;
       `.catch(() => [] as any[]);

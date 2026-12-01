@@ -4,6 +4,8 @@ import { IRnrPayrollRepository, RnrPayrollData } from '../../../modules/rnr-payr
 import { PublishRnrAwardSchema, PublishRnrAwardInput } from '@/shared/schemas/rnr-payroll.schema';
 import { rnrConfig } from '@/core/config/rnr.config';
 import { Audit } from '@/core/audit/services/AuditService';
+import { EventBus } from '@/core/notifications/EventBus';
+import { MODULE_CODES } from '@/core/config/module-codes.config';
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config';
 
 export type PublishRnrAwardDto = PublishRnrAwardInput;
@@ -72,6 +74,36 @@ export class PublishRnrAwardUseCase implements IUseCase<PublishRnrAwardDto, RnrP
       activity: `RNR_AWARD_PUBLISHED: payroll ${payroll.payroll_code} published as ${awardNo}`,
       userId: input.published_by,
     });
+
+    // Emit domain events to outbox (canonical + alias)
+    await EventBus.publish({
+      event_name: 'RNR_PAYROLL_APPROVED',
+      module: MODULE_CODES.RNR_PAYROLL,
+      entity_id: payroll.id,
+      user_id: input.published_by,
+      data: {
+        payroll_id: payroll.id,
+        payroll_code: payroll.payroll_code,
+        proposal_id: payroll.proposal_id,
+        proj_cd: payroll.proj_cd,
+        award_no: awardNo,
+        total_award: payroll.total_award?.toString() || '0',
+      },
+    })
+    await EventBus.publish({
+      event_name: 'RNR_AWARD_PUBLISHED',
+      module: MODULE_CODES.RNR_PAYROLL,
+      entity_id: payroll.id,
+      user_id: input.published_by,
+      data: {
+        payroll_id: payroll.id,
+        payroll_code: payroll.payroll_code,
+        proposal_id: payroll.proposal_id,
+        proj_cd: payroll.proj_cd,
+        award_no: awardNo,
+        total_award: payroll.total_award?.toString() || '0',
+      },
+    })
 
     return Ok(updated);
   }

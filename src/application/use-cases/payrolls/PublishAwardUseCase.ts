@@ -92,7 +92,22 @@ export class PublishAwardUseCase implements IUseCase<PublishAwardInput, PayrollH
           project_id: payroll.proj_cd || payroll.project_id,
           claim_window_expires_at: claimWindowDueDate.toISOString(),
         },
-      });
+      })
+      // Canonical alias for cross-module consumers expecting AWARD_PUBLISHED
+      await EventBus.publish({
+        event_name: 'AWARD_PUBLISHED',
+        module: MODULE_CODES.COMPENSATION_PAYROLL,
+        entity_id: payroll.id,
+        user_id: input.published_by,
+        data: {
+          payroll_id: payroll.id,
+          payroll_code: payroll.payroll_code,
+          award_no: awardNo,
+          proj_cd: payroll.proj_cd || payroll.project_id,
+          project_id: payroll.proj_cd || payroll.project_id,
+          claim_window_expires_at: claimWindowDueDate.toISOString(),
+        },
+      })
 
       return Ok(updated);
     } catch (e) {

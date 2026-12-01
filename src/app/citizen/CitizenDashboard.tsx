@@ -38,6 +38,7 @@ import {
 } from './components/CitizenPaymentProgressDialog'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { citizenConfig } from '@/core/config/citizen.config'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 import { NomineeDashboardView } from './components/NomineeDashboardView'
 import { CitizenDocumentLockerCard } from './components/CitizenDocumentLockerCard'
 import { CitizenPossessionStatusCard } from './components/CitizenPossessionStatusCard'
@@ -118,13 +119,21 @@ interface Capabilities {
 }
 
 const CLAIM_STATE_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
+  // UI display label, not a workflow stage comparison
+  // eslint-disable-next-line no-restricted-syntax
   DRAFT:         { label: 'Draft',            color: 'bg-slate-100 text-slate-700 border-slate-200',       icon: <Clock className="h-3.5 w-3.5" /> },
+  // UI display label, not a workflow stage comparison
+  // eslint-disable-next-line no-restricted-syntax
   SUBMITTED:     { label: 'Submitted',        color: 'bg-blue-50 text-blue-700 border-blue-200',           icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   UNDER_REVIEW:  { label: 'Under Review',     color: 'bg-amber-50 text-amber-700 border-amber-200',        icon: <Clock className="h-3.5 w-3.5" /> },
+  // UI display label, not a workflow stage comparison
+  // eslint-disable-next-line no-restricted-syntax
   APPROVED:      { label: 'Approved',         color: 'bg-emerald-50 text-emerald-700 border-emerald-200',  icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   RELEASED:      { label: 'Payment Released', color: 'bg-indigo-50 text-indigo-700 border-indigo-200',     icon: <ArrowRight className="h-3.5 w-3.5" /> },
   SETTLED:       { label: 'Payment Settled',  color: 'bg-purple-50 text-purple-700 border-purple-200',     icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   PAID:          { label: 'Paid & Disbursed', color: 'bg-emerald-50 text-emerald-700 border-emerald-200',  icon: <Star className="h-3.5 w-3.5" /> },
+  // UI display label, not a workflow stage comparison
+  // eslint-disable-next-line no-restricted-syntax
   REJECTED:      { label: 'Rejected',         color: 'bg-red-50 text-red-700 border-red-200',              icon: <AlertCircle className="h-3.5 w-3.5" /> },
 }
 
@@ -293,10 +302,10 @@ export function CitizenDashboard({
       }
 
       if (statusFilter !== 'ALL') {
-        const isApproved = c.ecl_approval_status === 'APPROVED' || c.state === 'APPROVED'
-        const isRejected = c.state === 'REJECTED'
+        const isApproved = dbValueToWorkflowStage(c.ecl_approval_status) === WORKFLOW_STAGE.APPROVED || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.APPROVED
+        const isRejected = dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.REJECTED
         const hasSignedDoc = !!c.signed_form_i_doc_id
-        const isSubmitted = c.submitted_at || c.state === 'SUBMITTED'
+        const isSubmitted = c.submitted_at || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.SUBMITTED
 
         if (statusFilter === 'APPROVED' && !isApproved) return false
         if (statusFilter === 'REJECTED' && !isRejected) return false
@@ -315,9 +324,9 @@ export function CitizenDashboard({
 
   const stats = React.useMemo(() => {
     const total = claimsList.length
-    const approved = claimsList.filter((c) => c.ecl_approval_status === 'APPROVED' || c.state === 'APPROVED').length
-    const pendingUpload = claimsList.filter((c) => !c.signed_form_i_doc_id && c.state !== 'APPROVED' && c.state !== 'REJECTED' && (c.submitted_at || c.state === 'SUBMITTED')).length
-    const underReview = claimsList.filter((c) => !!c.signed_form_i_doc_id && c.state !== 'APPROVED' && c.state !== 'REJECTED').length
+    const approved = claimsList.filter((c) => dbValueToWorkflowStage(c.ecl_approval_status) === WORKFLOW_STAGE.APPROVED || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.APPROVED).length
+    const pendingUpload = claimsList.filter((c) => !c.signed_form_i_doc_id && dbValueToWorkflowStage(c.state) !== WORKFLOW_STAGE.APPROVED && dbValueToWorkflowStage(c.state) !== WORKFLOW_STAGE.REJECTED && (c.submitted_at || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.SUBMITTED)).length
+    const underReview = claimsList.filter((c) => !!c.signed_form_i_doc_id && dbValueToWorkflowStage(c.state) !== WORKFLOW_STAGE.APPROVED && dbValueToWorkflowStage(c.state) !== WORKFLOW_STAGE.REJECTED).length
     const paid = claimsList.filter((c) => {
       const ps = paymentStatusByClaimId.get(c.id)?.disbursement_status
       return ps === 'PAID' || ps === 'SETTLED'

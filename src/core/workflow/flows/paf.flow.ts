@@ -6,6 +6,7 @@
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import type { FlowDefinition } from '../spine/types'
 
 /**
@@ -23,10 +24,10 @@ import type { FlowDefinition } from '../spine/types'
 export const PAF_FAMILY_FLOW_CODE = 'PAF_FAMILY_CENSUS'
 
 export const PAF_FAMILY_STATES = {
-  INTAKE: 'PAF_INTAKE',
-  FIELDSURVEY: 'PAF_FIELDSURVEY',
-  VERIFICATION: 'PAF_VERIFICATION',
-  LOCKED: 'PAF_LOCKED',
+  INTAKE: WORKFLOW_STAGE.PAF_INTAKE,
+  FIELDSURVEY: WORKFLOW_STAGE.PAF_FIELDSURVEY,
+  VERIFICATION: WORKFLOW_STAGE.PAF_VERIFICATION,
+  LOCKED: WORKFLOW_STAGE.PAF_LOCKED,
 } as const
 
 export type PafFamilyWorkflowState =

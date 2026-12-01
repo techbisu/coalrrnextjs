@@ -1165,3 +1165,34 @@
   - Tests: `tests/unit/api/citizen/kyc-lookup.test.ts`, `tests/unit/auth/test-otp-exposure.test.ts`, `tests/unit/employment/form-a-xor-and-citizen-ssot.test.ts`
 - **Enforcement Layer**: API Route Handlers + Zod Validation + Authorize Middleware + Auth Config Guards
 - **Last Verified**: 2026-11-24
+
+---
+
+### BR-63: UNVERIFIED Citizen Claims Require Officer Adjudication Before Any Payment
+- **Category**: Land Acquisition Claims / Cadastre Integrity / Financial Control
+- **Rule Statement**:
+  1. **UNVERIFIED track discriminator**: A Form-I filed by a citizen absent from the ROR-derived share register is stored with `match_status = 'UNVERIFIED'` and `share_reg_id = NULL`. No `claims.share_register` or `master.khatian_share` row may be fabricated from a citizen declaration.
+  2. **Statutory gates still hold**: active plot in `plot_schedule` (not Annexure B / `DROPPED`), proposal statutorily notified, share register locked, and the per-citizen-per-plot active-claim dedupe. A register MISMATCH without an explicit track choice is refused with `claims.no_register_match_choose_track`.
+  3. **Declaration and quota**: intake requires `false_claim_declaration_accepted` (Q16) and title-proof documents, and is capped at `CLAIM_UNVERIFIED_OPEN_QUOTA` (3) open UNVERIFIED claims per PAN per proposal. Rejections do not count.
+  4. **Adjudication is the only path to `MATCH`**: an authorised officer must select an existing `UNCLAIMED` slice on the same plot whose owner matches the claimant PAN, and may not award more acres than the slice carries. The slice link (`claim_id`, `claim_source = 'CITIZEN'`, `share_status = 'CLAIMED'`), `match_status = 'MATCH'`, `match_score = 1`, `match_detail.adjudication`, owner/bank sync and the `TitleCleared` transition commit in one transaction. No slice ⇒ `claims.share_register_amendment_required`; CBA/RFCTLARR Case B materialisation is refused for the same reason.
+  5. **Rejection and re-file**: rejection requires a reason from `CLAIM_REJECTION_REASONS` plus remarks, is blocked once `PaymentEligible` or a payroll line exists, and sets `state = 'Rejected'` / `match_status = 'REJECTED'` while releasing the linked slice. `Rejected`, `Withdrawn` and `CANCELLED` claims are exempt from the active-claim dedupe index and may be superseded by a fresh Form-I: `supersedes_claim_id` is loaded by id and must match the same `citizen_id_hash`, the same plot, and be inactive (`claims.invalid_supersedes_claim`).
+  6. **No payment without adjudication**: `ApproveClaimUseCase` / `MaterializeClaimUseCase` refuse UNVERIFIED claims (`claims.adjudication_required`), `AddPayrollLineUseCase` refuses them before its `PaymentEligible` check, and `ConvergenceService` fails Pillar 2 (`CLAIM_NOT_PAYMENT_ELIGIBLE`) for any claim whose `match_status = 'UNVERIFIED'`.
+- **Verification Status**: **HOLDS** (Verified 2026-12-01)
+- **Code & Catalog Evidence**:
+  - `src/core/config/claims.config.ts` (`CLAIM_MATCH_STATUS`, `CLAIM_INACTIVE_STATES`, `CLAIM_UNVERIFIED_OPEN_QUOTA`, `CLAIM_REJECTION_REASONS`, `CLAIM_ADJUDICATION_AREA_TOLERANCE`)
+  - `src/application/use-cases/land-acquisition/claims/SubmitClaimUseCase.ts` (UNVERIFIED intake, quota, supersedes-by-id)
+  - `src/application/use-cases/land-acquisition/claims/AdjudicateUnverifiedClaimUseCase.ts` + `ApproveClaimUseCase.ts` (single-transaction link + title clearance)
+  - `src/application/use-cases/land-acquisition/claims/RejectClaimUseCase.ts` (audited rejection + slice release)
+  - `src/application/use-cases/payrolls/AddPayrollLineUseCase.ts` (`claims.adjudication_required`)
+  - `src/modules/disbursement/services/ConvergenceService.ts` (Pillar 2 UNVERIFIED lockout)
+  - Tests: `tests/unit/claims/adjudicate-and-reject-claim.test.ts`, `tests/unit/claims/submit-claim-statutory-gates.test.ts`
+- **Enforcement Layer**: Application Use Cases + Single Transaction Boundary + Compensation Payroll Gate + 4-Way Convergence Gate
+- **Last Verified**: 2026-12-01
+
+### BR-64: Fenced Document Generation Lease Ownership
+- Every worker-owned `document_instance` mutation, completion event, and lease release must be conditional on the instance ID, the current generation token, and an unexpired lease. Only an atomic claim of `QUEUED` or expired `GENERATING` work may replace that token. A stale worker must never change instance state or publish completion events.
+- **Verification Status**: Enforced by `PrismaDocumentInstanceRepository` and focused document-generation lease tests; database columns await manual M106 execution.
+
+### BR-64 Verification Update — M106 Applied
+- **Supersedes** the pending-database note above; the BR-64 invariant itself is unchanged.
+- M106 was manually executed and Prisma was synchronized with `db pull` and `generate` on 2026-12-01. The schema map was regenerated from the live catalog; its freshness suite passed (9 tests, 1 skipped), and `npx tsc --noEmit --pretty false` passed.

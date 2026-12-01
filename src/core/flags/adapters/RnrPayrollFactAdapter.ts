@@ -1,6 +1,7 @@
 import { IFactSourceAdapter } from '../interfaces/IFactSourceAdapter'
 import { CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { db } from '@/lib/db'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 
 /**
  * RnrPayrollFactAdapter
@@ -55,7 +56,7 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
           : 0
       const isRfctlarr = Boolean(r.is_rfctlarr_mode || acqModeId === ACQ_MODE_ID.RFCTLARR)
       const hasAwardNo = Boolean(r.rr_award_no)
-      const isApproved = r.state === 'RnRAwardApproved' || r.state === 'Approved'
+      const isApproved = dbValueToWorkflowStage(r.state) === WORKFLOW_STAGE.RNR_AWARD_APPROVED || dbValueToWorkflowStage(r.state) === WORKFLOW_STAGE.APPROVED
       const hasUnverifiedPan = unverifiedPanCount > 0
 
       let metaObj: Record<string, any> = {}
@@ -133,7 +134,7 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
             : 0
         const isRfctlarr = Boolean(payroll.is_rfctlarr_mode || acqModeId === ACQ_MODE_ID.RFCTLARR)
         const hasAwardNo = Boolean(payroll.rr_award_no)
-        const isApproved = payroll.state === 'RnRAwardApproved' || payroll.state === 'Approved'
+        const isApproved = dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.RNR_AWARD_APPROVED || dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.APPROVED
 
         const hasUnverifiedPan = lines.some(
           (l) => l.payee_pan_hash === null

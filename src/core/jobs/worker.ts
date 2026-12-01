@@ -4,6 +4,8 @@ import { env } from '@/core/config/env'
 import { jobHandlers } from './services/JobDispatcherService'
 import { runWithRequestContext } from '@/core/context/RequestContext'
 import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
+import { GenerationLeaseBusyError, GenerationLeaseLostError } from '@/modules/document-engine/domain/GenerationLease'
+import { deferGenerationLeaseRetry } from './services/deferGenerationLeaseRetry'
 
 const redisUrl = env.REDIS_URL || 'redis://localhost:6379'
 
@@ -54,6 +56,10 @@ export const worker = new Worker(
       console.log(`[BullMQ Worker] Completed job ID=${job.id} Name=${job.name} (${Date.now() - startTime}ms)`)
       return result
     } catch (error) {
+      if (error instanceof GenerationLeaseBusyError || error instanceof GenerationLeaseLostError) {
+        await deferGenerationLeaseRetry(job)
+      }
+
       console.error(`[BullMQ Worker] Failed job ID=${job.id} Name=${job.name}:`, error)
       throw error
     }
@@ -61,6 +67,9 @@ export const worker = new Worker(
   {
     connection: { url: redisUrl },
     concurrency: jobConfig.workerConcurrency,
+    lockDuration: jobConfig.workerLockDurationMs,
+    lockRenewTime: jobConfig.workerLockRenewTimeMs,
+    stalledInterval: jobConfig.workerStalledIntervalMs,
   }
 )
 

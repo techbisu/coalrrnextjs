@@ -6,7 +6,6 @@ import { Layers, Target, MapPin, IndianRupee, Users } from 'lucide-react'
 import { StatTile } from '@/shared/components/coalrr'
 import { formatNumber, formatINR } from '@/lib/utils/formatters'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
-// eslint-disable-next-line boundaries/element-types -- intra-module import (same pattern as sibling sections; rule false-positives on ../ types paths)
 import { ScheduleDetail } from '../../types'
 import { computeAnnexureSummary } from './ProposalPlotsTab'
 

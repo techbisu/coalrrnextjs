@@ -1,7 +1,7 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { DownloadFileUseCase } from './DownloadFileUseCase'
-import { IDocumentInstanceRepository } from '@/modules/document-engine/domain/IDocumentInstanceRepository'
+import type { IDocumentFileMetadataLookup } from '../services/IDocumentFileMetadataLookup'
 import { uploadConfig } from '@/core/config/upload.config'
 import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards'
 import { PdfService } from '@/lib/engines'
@@ -35,7 +35,7 @@ export class PrepareFileDownloadUseCase
 {
   constructor(
     private readonly downloadFileUseCase: DownloadFileUseCase,
-    private readonly documentInstanceRepository: IDocumentInstanceRepository
+    private readonly documentFileMetadataLookup: IDocumentFileMetadataLookup
   ) {}
 
   async execute(request: PrepareFileDownloadRequest): Promise<Result<PreparedFileDownloadResponse>> {
@@ -80,13 +80,13 @@ export class PrepareFileDownloadUseCase
       }
 
       // 3. Document instance lookup for pre-baked artifacts & state
-      const docInstance = await this.documentInstanceRepository.findByFileId(fileId)
+      const docInstance = await this.documentFileMetadataLookup.findByFileId(fileId)
       let docStatusHeader = 'UP_TO_DATE'
 
       // 4. Serve pre-baked PDF or convert standalone DOCX to PDF on preview/forcePdf
       if (isPreview || forcePdf) {
         const pdfTarget =
-          (docInstance as any)?.pdf_file_id ||
+          docInstance?.pdf_file_id ||
           docInstance?.generated_pdf_id ||
           docInstance?.generated_pdf_path
         if (pdfTarget) {
@@ -117,7 +117,7 @@ export class PrepareFileDownloadUseCase
         docInstance &&
         (docInstance.generated_pdf_id === fileId ||
           docInstance.generated_pdf_path === fileId ||
-          (docInstance as any).pdf_file_id === fileId)
+          docInstance.pdf_file_id === fileId)
 
       if (mimeType === 'application/pdf' && !isPreview && !isPreBakedInstancePdf) {
         try {

@@ -3,6 +3,8 @@
 import React from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
+import { Progress } from '@/shared/components/ui/progress'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import {
   FileText,
   CheckCircle2,
@@ -12,8 +14,6 @@ import {
   Clock,
   Lock,
   PenTool,
-  Edit3,
-  ShieldCheck,
   Check,
 } from 'lucide-react'
 
@@ -55,6 +55,7 @@ interface GeneratedDocumentFieldProps {
         otherPendingSignatures?: any[];
       };
     };
+    isSignedByCurrentUser?: boolean;
   };
   /** Authoritative satisfaction flag from checklist DTO — use this, not docStatus */
   isSatisfied?: boolean;
@@ -88,6 +89,7 @@ export function GeneratedDocumentField({
   readonly = false,
   isSatisfied: isSatisfiedProp,
 }: GeneratedDocumentFieldProps) {
+  const t = useAppTranslation('common');
   const templateCode = generatedDocInfo?.templateCode || inputSchema?.template_code || inputSchema?.templateCode || 'UNKNOWN';
   const docStatus = generatedDocInfo?.status || 'PENDING';
   
@@ -110,6 +112,18 @@ export function GeneratedDocumentField({
   const nextAction = generatedDocInfo?.nextAction;
   const stepDetails = generatedDocInfo?.stepDetails || [];
   const sigReq = generatedDocInfo?.signatureRequirement;
+  const signatureProgress = sigReq && sigReq.total > 0
+    ? Math.min(100, Math.max(0, Math.round((sigReq.completed / sigReq.total) * 100)))
+    : 0;
+  const workspaceActionLabel = !hasGeneratedDoc && !isFailed && !isGenerating
+    ? t('checklist_ui.start', 'Start')
+    : hasGeneratedDoc &&
+      !isFailed &&
+      !isGenerating &&
+      nextAction?.canCurrentUserAct === true &&
+      nextAction.type !== 'GENERATE'
+    ? t('checklist_ui.continue_action', { action: nextAction.label })
+    : t('checklist_ui.open_workspace', 'Open Workspace');
 
   return (
     <div className={`p-4 rounded-xl border transition-all duration-200 ${
@@ -127,14 +141,14 @@ export function GeneratedDocumentField({
             <span className="font-semibold text-sm text-foreground">{title}</span>
             <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground dark:border-info text-xs py-0 h-4">
               <Sparkles className="w-2.5 h-2.5 mr-1" />
-              Docx Engine Form
+              {t('checklist_ui.docx_engine_form', 'Docx Engine Form')}
             </Badge>
             <Badge variant="secondary" className="font-mono text-xs bg-muted/60">
               {templateCode}
             </Badge>
             {isMandatory && (
               <Badge variant="destructive" className="text-xs py-0 h-4 uppercase tracking-wider">
-                Required
+                {t('checklist_ui.required', 'Required')}
               </Badge>
             )}
           </div>
@@ -154,7 +168,7 @@ export function GeneratedDocumentField({
                       : 'bg-muted text-muted-foreground border-border'
                   }`}
                 >
-                  {st.status === 'COMPLETED' ? <Check className="h-2.5 w-2.5" aria-hidden /> : st.status === 'LOCKED' ? <Lock className="h-2.5 w-2.5" aria-hidden /> : <Clock className="h-2.5 w-2.5" aria-hidden />} {st.type}
+                  {st.status === 'COMPLETED' ? <Check className="h-2.5 w-2.5" aria-hidden /> : st.status === 'LOCKED' ? <Lock className="h-2.5 w-2.5" aria-hidden /> : <Clock className="h-2.5 w-2.5" aria-hidden />} {t(`checklist_ui.step_${st.type.toLowerCase()}`, st.type)}
                 </Badge>
               ))}
             </div>
@@ -166,7 +180,7 @@ export function GeneratedDocumentField({
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <PenTool className="w-2.5 h-2.5" />
-                  Current-stage signatures
+                  {t('checklist_ui.current_stage_signatures', 'Current-stage signatures')}
                 </span>
                 <span className={`font-semibold ${
                   sigReq.allCurrentStageSatisfied
@@ -176,34 +190,49 @@ export function GeneratedDocumentField({
                   {sigReq.completed} / {sigReq.total}
                 </span>
               </div>
-              <div className="h-1 rounded-full bg-muted overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${
-                    sigReq.allCurrentStageSatisfied ? 'bg-success/10' : 'bg-warning'
-                  }`}
-                  style={{ width: `${Math.min(100, Math.round((sigReq.completed / sigReq.total) * 100))}%` }}
+              <Progress
+                value={signatureProgress}
+                aria-label={t('checklist_ui.current_stage_signatures', 'Current-stage signatures')}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={signatureProgress}
+                aria-valuetext={t('checklist_ui.signature_progress', {
+                  completed: sigReq.completed,
+                  total: sigReq.total,
+                })}
+                className="h-1 bg-muted"
+                indicatorClassName={`transition-all duration-500 ${
+                  sigReq.allCurrentStageSatisfied ? 'bg-success' : 'bg-warning'
+                }`}
                 />
-              </div>
               {!sigReq.allCurrentStageSatisfied && sigReq.nextPendingPermission && (
                 <p className="text-xs text-warning-soft-foreground dark:text-warning-soft-foreground italic">
-                  Awaiting: {sigReq.nextPendingPermission}
+                  {t('checklist_ui.awaiting_permission', {
+                    permission: sigReq.nextPendingPermission,
+                  })}
                 </p>
               )}
               {/* Role-wise segmented signature badges */}
               <div className="flex items-center gap-1.5 pt-1 flex-wrap">
                 {sigReq.segmentedRules?.myPendingSignatures && sigReq.segmentedRules.myPendingSignatures.length > 0 && (
                   <Badge variant="outline" className="text-xs px-1.5 py-0 font-medium h-4 bg-primary/10 text-primary border-primary">
-                    Actionable by You ({sigReq.segmentedRules.myPendingSignatures.length})
+                    {t('checklist_ui.actionable_by_you', {
+                      count: sigReq.segmentedRules.myPendingSignatures.length,
+                    })}
                   </Badge>
                 )}
                 {sigReq.segmentedRules?.otherPendingSignatures && sigReq.segmentedRules.otherPendingSignatures.length > 0 && (
                   <Badge variant="outline" className="text-xs px-1.5 py-0 font-normal h-4 bg-warning-soft text-warning-soft-foreground border-warning">
-                    Pending Other Roles ({sigReq.segmentedRules.otherPendingSignatures.length})
+                    {t('checklist_ui.pending_other_roles', {
+                      count: sigReq.segmentedRules.otherPendingSignatures.length,
+                    })}
                   </Badge>
                 )}
                 {typeof sigReq.downstreamCount === 'number' && sigReq.downstreamCount > 0 && (
                   <Badge variant="outline" className="text-xs px-1.5 py-0 font-normal h-4 bg-muted text-muted-foreground border-border">
-                    Downstream Slots ({sigReq.downstreamCount})
+                    {t('checklist_ui.downstream_slots', {
+                      count: sigReq.downstreamCount,
+                    })}
                   </Badge>
                 )}
               </div>
@@ -216,29 +245,29 @@ export function GeneratedDocumentField({
         <div>
           {isSatisfied ? (
             <Badge className="bg-success-solid text-success-foreground gap-1 shrink-0 text-xs">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Finalized & Complete
+              <CheckCircle2 className="w-3.5 h-3.5" /> {t('checklist_ui.finalized_complete', 'Finalized & Complete')}
             </Badge>
           ) : isGenerating ? (
             <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground border-warning gap-1 text-xs animate-pulse">
-              <Clock className="w-3.5 h-3.5 animate-spin text-warning" /> Generating...
+              <Clock className="w-3.5 h-3.5 animate-spin text-warning" /> {t('checklist_ui.generating', 'Generating...')}
             </Badge>
           ) : isFailed ? (
             <Badge variant="destructive" className="gap-1 text-xs">
-              Generation Failed
+              {t('checklist_ui.generation_failed', 'Generation Failed')}
             </Badge>
           ) : isDraft ? (
-            (generatedDocInfo as any)?.isSignedByCurrentUser ? (
+            generatedDocInfo?.isSignedByCurrentUser ? (
               <Badge className="bg-brand text-white gap-1 text-xs">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Signed by You (In Progress)
+                <CheckCircle2 className="w-3.5 h-3.5" /> {t('checklist_ui.signed_by_you_in_progress', 'Signed by You (In Progress)')}
               </Badge>
             ) : (
               <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground gap-1 text-xs">
-                <Clock className="w-3.5 h-3.5" /> In Progress
+                <Clock className="w-3.5 h-3.5" /> {t('checklist_ui.in_progress', 'In Progress')}
               </Badge>
             )
           ) : (
             <Badge variant="outline" className="text-muted-foreground text-xs">
-              Not Started
+              {t('checklist_ui.not_started', 'Not Started')}
             </Badge>
           )}
         </div>
@@ -249,21 +278,24 @@ export function GeneratedDocumentField({
           <FileText className="w-4 h-4 text-info-soft-foreground dark:text-info-soft-foreground" />
           <span>
             {isSatisfied
-              ? 'Document compiled, reviewed & signed'
+              ? t('checklist_ui.document_compiled_reviewed_signed', 'Document compiled, reviewed & signed')
               : nextAction && nextAction.canCurrentUserAct === true
-              ? `Next Action Required: ${nextAction.label}`
+              ? t('checklist_ui.next_action_required', { action: nextAction.label })
               : nextAction
-              ? `Awaiting: ${nextAction.label} (${nextAction.permission?.split('.').pop()?.replace(/[-_]/g, ' ') || 'Next Signatory'})`
-              : 'Auto-populates domain fields into official .docx template'}
+              ? t('checklist_ui.awaiting_action', {
+                  action: nextAction.label,
+                  permission: nextAction.permission?.split('.').pop()?.replace(/[-_]/g, ' ') || t('checklist_ui.next_signatory', 'Next Signatory'),
+                })
+              : t('checklist_ui.auto_populates_template', 'Auto-populates domain fields into official .docx template')}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
           {(generatedDocInfo?.generatedDocId || submission?.documentId) && (
-            <Button variant="outline" size="sm" asChild className="h-8 text-xs bg-background">
+            <Button variant="outline" size="sm" asChild className="h-8 w-full sm:w-auto text-xs bg-background">
               <a href={`/api/files/${generatedDocInfo?.generatedDocId || submission?.documentId}/download`} target="_blank" rel="noreferrer">
                 <Download className="mr-1.5 h-3.5 w-3.5" />
-                View File
+                {t('checklist_ui.view_file', 'View File')}
               </a>
             </Button>
           )}
@@ -271,55 +303,22 @@ export function GeneratedDocumentField({
           {readonly ? (
             <div className="flex items-center text-xs text-muted-foreground bg-muted px-2.5 py-1.5 rounded-md font-medium border border-border">
               <Lock className="w-3 h-3 mr-1.5" />
-              Locked
+              {t('checklist_ui.locked', 'Locked')}
             </div>
           ) : (
             <>
-              {/* Option 1: Direct Generate & Sign when not yet generated */}
-              {!hasGeneratedDoc && !isSatisfied && (
-                <Button
-                  size="sm"
-                  onClick={() => onOpenWorkspace(templateCode)}
-                  className="h-8 text-xs bg-info-solid hover:bg-info-solid/90 text-white font-medium shadow-xs"
-                >
-                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                  {`Generate & Sign ${templateCode.replace(/_/g, '-')}`}
-                </Button>
-              )}
-
-              {/* Option 2: Direct Sign button when document is drafted or signatures are pending */}
-              {hasGeneratedDoc && !isSatisfied && (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => onOpenWorkspace(templateCode)}
-                    className="h-8 text-xs bg-brand hover:bg-brand/90 text-white font-medium shadow-xs"
-                  >
-                    <PenTool className="mr-1.5 h-3.5 w-3.5" />
-                    {`Sign ${templateCode.replace(/_/g, '-')}`}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onOpenWorkspace(templateCode)}
-                    className="h-8 text-xs bg-background hover:bg-muted/60"
-                  >
-                    <Sparkles className="mr-1.5 h-3.5 w-3.5 text-info-soft-foreground" />
-                    {`Re-generate`}
-                  </Button>
-                </>
-              )}
-
-              {/* Workspace Trigger Button */}
+              {!isSatisfied && (
               <Button
-                variant="outline"
                 size="sm"
                 onClick={() => onOpenWorkspace(templateCode)}
-                className="h-8 text-xs bg-background"
+                className="h-8 w-full sm:w-auto text-xs"
               >
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                Open Workspace
+                {!hasGeneratedDoc && !isGenerating && !isFailed
+                  ? <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                  : <ExternalLink className="mr-1.5 h-3.5 w-3.5" />}
+                {workspaceActionLabel}
               </Button>
+              )}
             </>
           )}
         </div>

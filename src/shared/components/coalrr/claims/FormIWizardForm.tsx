@@ -29,12 +29,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatFixedNumber } from "@/lib/utils/formatters";
 
-export function isValidEpic(val?: string | null): boolean {
-  if (!val) return false;
-  const clean = val.trim();
-  if (clean.length < 10 || clean.length > 20) return false;
-  return /^[A-Z0-9\/-]+$/i.test(clean);
-}
+import {
+  CLAIM_STATES } from '@/core/config/claims.config'
 import {
   ShieldCheck,
   MapPin,
@@ -59,6 +55,13 @@ import { LandLoserKycStep } from "./LandLoserKycStep";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { submitClaimSchema, type SubmitClaimInput } from "@/shared/schemas/claim.schema";
+
+export function isValidEpic(val?: string | null): boolean {
+  if (!val) return false;
+  const clean = val.trim();
+  if (clean.length < 10 || clean.length > 20) return false;
+  return /^[A-Z0-9\/-]+$/i.test(clean);
+}
 
 export function Wizard({
   plots,
@@ -1139,7 +1142,7 @@ export function Wizard({
         pan_number: form.panNumber || identifier,
         gender: form.gender,
         date_of_birth: form.date_of_birth,
-        state: data.state || "Drafting",
+        state: data.state || CLAIM_STATES.DRAFTING,
         plot_id: String(primaryPlot.plot_id || ""),
         plot_number: String(primaryPlot.plot_no || ""),
         mouza: String(primaryPlot.mouza_name || ""),

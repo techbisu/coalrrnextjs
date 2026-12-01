@@ -16,6 +16,7 @@ import { EventBus } from '@/core/notifications/EventBus';
 import { Audit } from '@/core/audit/services/AuditService';
 import { nowEpoch } from '@/shared/utils/epoch';
 import { GenerateFormIvCertificateUseCase } from './GenerateFormIvCertificateUseCase';
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager';
 
 const MIN_REFUSAL_JUSTIFICATION_LEN = 20;
 
@@ -24,7 +25,8 @@ export class LockPossessionUseCase
 {
   constructor(
     private repo: IPossessionRepository,
-    private generateFormIvUseCase?: GenerateFormIvCertificateUseCase
+    private generateFormIvUseCase?: GenerateFormIvCertificateUseCase,
+    private txManager?: ITransactionManager
   ) {}
 
   private resolveFormIvUseCase(): GenerateFormIvCertificateUseCase {
@@ -33,80 +35,89 @@ export class LockPossessionUseCase
     );
   }
 
+  private async getTxManager(): Promise<ITransactionManager> {
+    if (this.txManager) return this.txManager;
+    const { PrismaTransactionManager } = await import('@/infrastructure/persistence/PrismaTransactionManager');
+    return new PrismaTransactionManager();
+  }
+
   async execute(
     request: LockPossessionInput
   ): Promise<Result<PossessionRecordEntity>> {
-    try {
-      const parsed = LockPossessionSchema.safeParse(request);
-      if (!parsed.success) {
-        return Fail(
-          `Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`
-        );
-      }
+    const txManager = await this.getTxManager();
 
-      const input = parsed.data;
-      const actorId =
-        (input.actor_id && input.actor_id.trim()) ||
-        input.manager_signature_text.trim() ||
-        'system';
-
-      // 1. Fetch possession record
-      const record = await this.repo.findById(input.possession_id);
-      if (!record) {
-        return Fail(`Possession record ${input.possession_id} not found`);
-      }
-
-      if (record.status === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED) {
-        return Fail('Possession record is already signed and locked (immutable)');
-      }
-
-      // 2. Standing structure check (BR-17 / BR-33)
-      const standingStructures = (record.structure_check || []).filter(
-        (s) => s.status === 'STANDING'
-      );
-      if (standingStructures.length > 0) {
-        return Fail(
-          `Cannot lock physical possession: ${standingStructures.length} structure(s) remain STANDING. Land must be unencumbered.`
-        );
-      }
-
-      // 3. Resolve proposal & acq_mode_id (fail closed if missing)
-      let proposal: ProposalSummaryForPossession | null = null;
-      if (typeof this.repo.findProposalById === 'function') {
-        proposal = await this.repo.findProposalById(record.proposal_id);
-        if (!proposal) {
+    return txManager.runInTransaction(async (tx: TxClient) => {
+      try {
+        const parsed = LockPossessionSchema.safeParse(request);
+        if (!parsed.success) {
           return Fail(
-            `Acquisition proposal ${record.proposal_id} not found for possession ${record.possession_id}`
+            `Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`
           );
         }
-      }
 
-      const rawAcqMode =
-        proposal?.acq_mode_id ??
-        (typeof this.repo.findProposalAcqMode === 'function'
-          ? await this.repo.findProposalAcqMode(record.proposal_id)
-          : null);
+        const input = parsed.data;
+        const actorId =
+          (input.actor_id && input.actor_id.trim()) ||
+          input.manager_signature_text.trim() ||
+          'system';
 
-      if (rawAcqMode == null) {
-        return Fail(
-          `Cannot lock possession: acquisition mode (acq_mode_id) missing for proposal ${record.proposal_id}`
+        // 1. Fetch possession record
+        const record = await this.repo.findById(input.possession_id, tx);
+        if (!record) {
+          return Fail(`Possession record ${input.possession_id} not found`);
+        }
+
+        if (record.status === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED) {
+          return Fail('Possession record is already signed and locked (immutable)');
+        }
+
+        // 2. Standing structure check (BR-17 / BR-33)
+        const standingStructures = (record.structure_check || []).filter(
+          (s) => s.status === 'STANDING'
         );
-      }
+        if (standingStructures.length > 0) {
+          return Fail(
+            `Cannot lock physical possession: ${standingStructures.length} structure(s) remain STANDING. Land must be unencumbered.`
+          );
+        }
 
-      const acqModeId = Number(rawAcqMode);
-      const isCbaOrRfctlarr =
-        acqModeId === ACQ_MODE_ID.CBA || acqModeId === ACQ_MODE_ID.RFCTLARR;
-      const isDirectPurchase = acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE;
+        // 3. Resolve proposal & acq_mode_id (fail closed if missing)
+        let proposal: ProposalSummaryForPossession | null = null;
+        if (typeof this.repo.findProposalById === 'function') {
+          proposal = await this.repo.findProposalById(record.proposal_id, tx);
+          if (!proposal) {
+            return Fail(
+              `Acquisition proposal ${record.proposal_id} not found for possession ${record.possession_id}`
+            );
+          }
+        }
 
-      let handoverType: PossessionHandoverType = 'PHYSICAL';
-      let formIvInstanceId: string | null = null;
-      let deedReference: string | null =
-        (input.deed_reference ?? record.deed_reference ?? proposal?.deed_reg_no ?? '')
-          .trim() || null;
+        const rawAcqMode =
+          proposal?.acq_mode_id ??
+          (typeof this.repo.findProposalAcqMode === 'function'
+            ? await this.repo.findProposalAcqMode(record.proposal_id, tx)
+            : null);
 
-      const collectorSigned = Boolean(input.collector_signed || record.collector_signed);
-      const collectorSignedName =
-        (input.collector_signed_name ?? record.collector_signed_name ?? '').trim() || null;
+        if (rawAcqMode == null) {
+          return Fail(
+            `Cannot lock possession: acquisition mode (acq_mode_id) missing for proposal ${record.proposal_id}`
+          );
+        }
+
+        const acqModeId = Number(rawAcqMode);
+        const isCbaOrRfctlarr =
+          acqModeId === ACQ_MODE_ID.CBA || acqModeId === ACQ_MODE_ID.RFCTLARR;
+        const isDirectPurchase = acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE;
+
+        let handoverType: PossessionHandoverType = 'PHYSICAL';
+        let formIvInstanceId: string | null = null;
+        let deedReference: string | null =
+          (input.deed_reference ?? record.deed_reference ?? proposal?.deed_reg_no ?? '')
+            .trim() || null;
+
+        const collectorSigned = Boolean(input.collector_signed || record.collector_signed);
+        const collectorSignedName =
+          (input.collector_signed_name ?? record.collector_signed_name ?? '').trim() || null;
       const collectorSignedDesignation =
         (
           input.collector_signed_designation ??
@@ -327,7 +338,7 @@ export class LockPossessionUseCase
           collector_memo_no: locked.collector_memo_no ?? collectorMemoNo,
           seller_refusal_documented: isSellerRefusalDocumented,
         },
-      });
+      }, tx);
 
       // 7. Audit log the critical possession lock action
       await Audit.logCustomAction({
@@ -355,5 +366,6 @@ export class LockPossessionUseCase
     } catch (e) {
       return Fail(e instanceof Error ? e.message : String(e));
     }
+    });
   }
 }

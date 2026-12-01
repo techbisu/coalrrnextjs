@@ -97,6 +97,15 @@ export interface CompRateConfigMap {
   escalation: StatutoryRateConfig;
 }
 
+export interface ClaimCompensationState {
+  id: string;
+  state: string;
+  claim_code: string;
+  match_status?: string | null;
+  share_reg_id?: string | null;
+  opted_monetary_in_lieu_of_employment?: boolean | null;
+}
+
 export interface IPayrollsRepository {
   /** Optional Prisma `where` (e.g. org-scope fragment from ScopeEnforcement). */
   findAllPayrollsWithDetails(where?: Record<string, unknown>): Promise<PayrollHeader[]>;
@@ -124,11 +133,8 @@ export interface IPayrollsRepository {
     total_ror_area?: number;
     available_area?: number;
   } | null>;
-  findClaimStateForCompensation?(params: { claimId?: string | null; shareRegId?: string | null }): Promise<{
-    id: string;
-    state: string;
-    claim_code: string;
-    share_reg_id?: string | null;
-    opted_monetary_in_lieu_of_employment?: boolean | null;
-  } | null>;
+  findClaimStateForCompensation?(params: {
+    claimId?: string | null;
+    shareRegId?: string | null;
+  }): Promise<ClaimCompensationState | null>;
 }

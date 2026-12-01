@@ -280,8 +280,8 @@ describe('SubmitClaimUseCase Statutory Verification Gates', () => {
       const result = await useCase.execute(validPayload)
 
       expect(result.isFailure).toBe(true)
-      expect(result.error).toContain('claims.no_unclaimed_share_for_pan')
-      expect(result.error).toContain('/citizen/grievance')
+      expect(result.error).toContain('claims.no_register_match_choose_track')
+      expect(result.error).toContain('UNREGISTERED_CLAIMANT')
       expect(mockClaimRepo.create).not.toHaveBeenCalled()
     })
 
@@ -307,8 +307,8 @@ describe('SubmitClaimUseCase Statutory Verification Gates', () => {
       const result = await useCase.execute(validPayload)
 
       expect(result.isFailure).toBe(true)
-      expect(result.error).toContain('claims.no_unclaimed_share_for_pan')
-      expect(result.error).toContain('/citizen/grievance')
+      expect(result.error).toContain('claims.no_register_match_choose_track')
+      expect(result.error).toContain('UNREGISTERED_CLAIMANT')
       expect(mockClaimRepo.create).not.toHaveBeenCalled()
     })
 
@@ -319,8 +319,8 @@ describe('SubmitClaimUseCase Statutory Verification Gates', () => {
       const result = await useCase.execute(validPayload)
 
       expect(result.isFailure).toBe(true)
-      expect(result.error).toContain('claims.no_unclaimed_share_for_pan')
-      expect(result.error).toContain('/citizen/grievance')
+      expect(result.error).toContain('claims.no_register_match_choose_track')
+      expect(result.error).toContain('UNREGISTERED_CLAIMANT')
       expect(mockClaimRepo.create).not.toHaveBeenCalled()
     })
   })

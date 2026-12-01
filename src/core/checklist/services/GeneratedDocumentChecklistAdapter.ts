@@ -8,6 +8,7 @@ import { DocumentFingerprintService } from '@/modules/document-engine/domain/ser
 import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
 import { Audit } from '@/core/audit/services/AuditService'
 import { ChecklistIntegrityService } from './ChecklistIntegrityService'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 export interface IDossierSealService {
   assertMutationAllowed(params: {
@@ -157,7 +158,7 @@ export class GeneratedDocumentChecklistAdapter {
     const hasFormData = Boolean(instance && instance.form_data && Object.keys(instance.form_data as object).length > 0)
 
     const reviews = Array.isArray((instance as any)?.review_data_json) ? ((instance as any).review_data_json as any[]) : []
-    const isApproved = reviews.some(r => r.decision === 'APPROVED')
+    const isApproved = reviews.some(r => r.decision === WORKFLOW_STAGE.APPROVED)
 
     // 2. Use the generic DocumentSignatureRequirementResolver for state-scoped signature evaluation
     let sigReq: DocumentSignatureRequirement | null = null
@@ -348,17 +349,17 @@ export class GeneratedDocumentChecklistAdapter {
     }
 
     let checklistStatus: ChecklistItemStatus = 'pending'
-    if (docStatus === 'DRAFT') checklistStatus = 'in_progress'
-    if (docStatus === 'COMPLETED') checklistStatus = 'complete'
-    if (docStatus === 'PENDING') checklistStatus = 'pending'
+    if (docStatus === WORKFLOW_STAGE.DRAFT) checklistStatus = 'in_progress'
+    if (docStatus === WORKFLOW_STAGE.COMPLETED) checklistStatus = 'complete'
+    if (docStatus === WORKFLOW_STAGE.PENDING) checklistStatus = 'pending'
 
     let newlySubmitted = false
 
     // Auto-complete checklist submission if COMPLETED
     if (
-      docStatus === 'COMPLETED' &&
+      docStatus === WORKFLOW_STAGE.COMPLETED &&
       rule.input_schema?.auto_complete_on_final !== false &&
-      (!existingSubmission || existingSubmission.status !== 'SUBMITTED')
+      (!existingSubmission || existingSubmission.status !== WORKFLOW_STAGE.SUBMITTED)
     ) {
       // Dossier Seal Coordination Gate (K18, DEC-9/CR4)
       const sealCheck = await this.sealService.assertMutationAllowed({
@@ -431,7 +432,7 @@ export class GeneratedDocumentChecklistAdapter {
           console.warn('[GeneratedDocumentChecklistAdapter] Audit logging warning:', auditErr?.message)
         }
       }
-    } else if (existingSubmission?.status === 'SUBMITTED' && docStatus !== 'COMPLETED') {
+    } else if (existingSubmission?.status === WORKFLOW_STAGE.SUBMITTED && docStatus !== WORKFLOW_STAGE.COMPLETED) {
       // If previously auto-completed but current state requires more signatures,
       // revert to in_progress so checklist reflects the new state's requirements
       if (sigReq && sigReq.hasSignatureRules && !sigReq.allCurrentStageSatisfied) {

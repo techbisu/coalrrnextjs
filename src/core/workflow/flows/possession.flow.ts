@@ -8,14 +8,14 @@
  * Dead 9-state PascalCase machine is retired per DEC-35/Plan-14.03.
  */
 
-import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import type { FlowDefinition } from '../spine/types'
 
-const P = WORKFLOW_STATES.POSSESSION
+const P = WORKFLOW_STAGE
 
-/**
- * Canonical POSSESSION_STATES — 7 uppercase SNAKE_CASE codes matching DB workflow_states.
+/** 
+ * Canonical POSSESSION_STATES — UPPER_CASE codes matching WORKFLOW_STAGE SSoT.
  * Sequential: AWAITING_DISPATCH → DISPATCHED → CAPTURED → GEOTAG_VERIFIED → SIGNED_LOCKED
  * Exception:  INCOMPLETE (structure standing / landowner not vacated)
  * Exception:  REJECTED   (geodesic/closure failure → re-capture)

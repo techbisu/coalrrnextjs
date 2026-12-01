@@ -3,6 +3,7 @@ import { Result, Ok, Fail } from '@/core/result/Result'
 import { IPayrollsRepository } from '@/modules/payrolls/interfaces/IPayrollsRepository'
 import { Audit } from '@/core/audit/services/AuditService'
 import { UpdatePayrollFactorSchema } from '@/shared/schemas/compensation-payroll.schema'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 
 export interface UpdatePayrollFactorDTO {
   id: string
@@ -16,7 +17,7 @@ export class UpdatePayrollFactorUseCase implements IUseCase<UpdatePayrollFactorD
     try {
       const payroll = await this.repo.findPayrollById(request.id)
       if (!payroll) return Fail('Payroll not found')
-      if (payroll.state !== 'Drafting') return Fail(`Cannot modify payroll in state ${payroll.state}`)
+      if (dbValueToWorkflowStage(payroll.state) !== WORKFLOW_STAGE.DRAFTING) return Fail(`Cannot modify payroll in state ${payroll.state}`)
 
       if (!request.multiplication_factor) return Fail('multiplication_factor required')
 

@@ -627,6 +627,8 @@ export function NominationClaimFormAView() {
                       }}
                       className={cn(
                         'px-2.5 py-1 font-medium rounded-md transition-colors',
+                        // UI filter tab value, not a workflow stage comparison
+                        // eslint-disable-next-line no-restricted-syntax
                         statusFilter === 'SUBMITTED'
                           ? 'bg-blue-600 text-white font-semibold shadow-2xs'
                           : 'text-muted-foreground hover:text-foreground'

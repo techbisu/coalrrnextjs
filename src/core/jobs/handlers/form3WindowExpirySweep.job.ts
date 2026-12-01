@@ -5,6 +5,8 @@ import { Audit } from '@/core/audit/services/AuditService'
 import { onClaimPaymentEligibleReaction } from './onClaimPaymentEligible.reaction'
 import { ITransactionManager } from '@/core/database/ITransactionManager'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
+import { isClaimUnverified } from '@/shared/utils/claim.utils'
+import { CLAIM_STATES, CLAIM_INACTIVE_STATES } from '@/core/config/claims.config'
 
 export interface Form3WindowExpirySweepPayload {
   currentDate?: string | Date
@@ -16,6 +18,8 @@ export interface Form3WindowExpirySweepResult {
   swept_count: number
   cleared_count: number
   blocked_by_grievance_count: number
+  blocked_by_adjudication_count: number
+  skipped_finalised_count: number
   cleared_claim_ids: string[]
   blocked_claim_ids: string[]
 }
@@ -37,6 +41,8 @@ export interface NoticePublicationRecord {
  *
  * Runs periodically to sweep Form-III public notice publications whose statutory
  * 21-day objection period has expired:
+ * 0. Refuses clearance when the linked claim is UNVERIFIED (adjudication pending, BR-63) —
+ *    such a claim must never be promoted to PaymentEligible by the sweep.
  * 1. Queries claims.notification_publication for expired notices (window_expires_ts <= NOW() and is_window_clear = false).
  * 2. Checks claims.grievance for active objections:
  *    - If any open/in-review grievances exist: fails closed, keeps dual freezes active, logs audit trail.
@@ -129,6 +135,8 @@ export async function form3WindowExpirySweepJob(
 
   let clearedCount = 0
   let blockedCount = 0
+  let blockedByAdjudicationCount = 0
+  let skippedFinalisedCount = 0
   const clearedClaimIds: string[] = []
   const blockedClaimIds: string[] = []
 
@@ -140,6 +148,52 @@ export async function form3WindowExpirySweepJob(
     }
 
     const claimId = String(notice.claim_id)
+
+    // 0. Finalised-state gate (BR-63): a claim absent from the ROR-derived share register is
+    // stored as match_status = 'UNVERIFIED' and is adjudication-pending; a claim in any
+    // CLAIM_INACTIVE_STATES is not eligible for Form-III window clearance. Clearing the window
+    // would promote it to PAYMENT_ELIGIBLE before an officer has linked a register slice or
+    // after the claim is already finalised (rejected/withdrawn/cancelled), so the clearance is
+    // refused in both cases. Fails closed when the claim record cannot be read.
+    let claimMatchStatus: string | null = null
+    let claimState: string | null = null
+    let claimResolved = false
+    try {
+      const claim = await (db as any).form_i_claim?.findFirst?.({
+        where: { id: claimId },
+        select: { id: true, match_status: true, state: true },
+      })
+      claimResolved = Boolean(claim)
+      claimMatchStatus = claim?.match_status ?? null
+      claimState = claim?.state ?? null
+    } catch (claimErr: any) {
+      console.warn(
+        `[form3WindowExpirySweep] claim lookup failed for claim ${claimId}:`,
+        claimErr?.message
+      )
+    }
+
+    if (!claimResolved || isClaimUnverified(claimMatchStatus)) {
+      await Audit.logCustomAction({
+        activity: claimResolved
+          ? `Form-III window expired for claim ${claimId} but the claim is UNVERIFIED (adjudication pending). Clearance BLOCKED.`
+          : `Form-III window expired for claim ${claimId} but the claim record could not be read. Clearance BLOCKED.`,
+        userId: 'SYSTEM',
+      })
+      blockedClaimIds.push(claimId)
+      blockedByAdjudicationCount++
+      continue
+    }
+
+    if (claimState && CLAIM_INACTIVE_STATES.includes(claimState as (typeof CLAIM_INACTIVE_STATES)[number])) {
+      await Audit.logCustomAction({
+        activity: `Form-III window expired for claim ${claimId} but the claim is already finalised (state='${claimState}'). Clearance BLOCKED; no action taken.`,
+        userId: 'SYSTEM',
+      })
+      blockedClaimIds.push(claimId)
+      skippedFinalisedCount++
+      continue
+    }
 
     // 1. Check for active grievances (fail-closed security boundary)
     let activeGrievanceCount = 0
@@ -186,7 +240,7 @@ export async function form3WindowExpirySweepJob(
     }
 
     if (activeGrievanceCount > 0) {
-      await Audit.logCustomAction({
+              await Audit.logCustomAction({
         activity: `Form-III window expired for claim ${claimId} but ${activeGrievanceCount} active grievance(s) exist. Clearance BLOCKED.`,
         userId: 'SYSTEM',
       })
@@ -251,7 +305,7 @@ export async function form3WindowExpirySweepJob(
           updatedClaim = await (tx as any).form_i_claim.update({
             where: { id: claimId },
             data: {
-              state: 'PaymentEligible',
+              state: CLAIM_STATES.PAYMENT_ELIGIBLE,
               updt_ts: referenceDate,
               updt_by: 'SYSTEM:form3WindowExpirySweep',
             },
@@ -287,7 +341,23 @@ export async function form3WindowExpirySweepJob(
           proposal_id: notice.proposal_id || updatedClaim?.proposal_id,
           owner_id: updatedClaim?.owner_id,
           citizen_id: updatedClaim?.citizen_id,
-          state: 'PaymentEligible',
+          state: CLAIM_STATES.PAYMENT_ELIGIBLE,
+        },
+      })
+
+      // Also publish CLAIM_WINDOW_CLEARED for downstream M4/M5 consumers
+      await EventBus.publish({
+        event_name: 'CLAIM_WINDOW_CLEARED',
+        module: MODULE_CODES.FORM_I_CLAIM,
+        entity_id: claimId,
+        user_id: 'SYSTEM',
+        data: {
+          claim_id: claimId,
+          proposal_id: notice.proposal_id || updatedClaim?.proposal_id,
+          publication_id: notice.publication_id,
+          state: CLAIM_STATES.PAYMENT_ELIGIBLE,
+          cleared_at: referenceDate.toISOString(),
+          gazette_ref: notice.notice_type,
         },
       })
 
@@ -325,6 +395,8 @@ export async function form3WindowExpirySweepJob(
     swept_count: expiredNotices.length,
     cleared_count: clearedCount,
     blocked_by_grievance_count: blockedCount,
+    blocked_by_adjudication_count: blockedByAdjudicationCount,
+    skipped_finalised_count: skippedFinalisedCount,
     cleared_claim_ids: clearedClaimIds,
     blocked_claim_ids: blockedClaimIds,
   }

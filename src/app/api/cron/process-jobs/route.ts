@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { JobQueue } from '@/core/jobs/JobQueue';
-import { generateDocumentUseCase } from '@/infrastructure/di/Container';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
+import { generateDocumentJob } from '@/core/jobs/handlers/generateDocument.job';
 import { compensationWindowSweepJob } from '@/core/jobs/handlers/compensationWindowSweep.job';
 import { employmentPublicationSweepJob } from '@/core/jobs/handlers/employmentPublicationSweep.job';
 import { form3WindowExpirySweepJob } from '@/core/jobs/handlers/form3WindowExpirySweep.job';
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     const processedCount = await JobQueue.processNext(10, async (jobType, payload) => {
       switch (jobType) {
         case 'GENERATE_DOCUMENT':
-          await generateDocumentUseCase.execute({ instanceId: payload.instanceId });
+          await generateDocumentJob({ instanceId: payload.instanceId });
           break;
         case 'COMPENSATION_WINDOW_SWEEP':
           await compensationWindowSweepJob(payload);

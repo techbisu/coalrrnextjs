@@ -11,6 +11,7 @@ import {
   type StatutoryStageConfig,
 } from '@/core/config/step-groups.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { db } from '@/lib/db'
 
 export { getStatutoryStagesForModule, type StatutoryStageConfig }
@@ -778,7 +779,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
               return sChkId === genuineChkId && ((rCtx as any)?.contextId === contextId || (rCtx as any)?.context_id === contextId);
             })
             : (submissionsByReqId.get(genuineChkId) || submission);
-          let vIsSatisfied = vSubmission?.status === 'SUBMITTED' || vSubmission?.status === 'AUTO_SATISFIED' || vSubmission?.status === 'APPROVED';
+          let vIsSatisfied = vSubmission?.status === WORKFLOW_STAGE.SUBMITTED || vSubmission?.status === WORKFLOW_STAGE.AUTO_SATISFIED || vSubmission?.status === WORKFLOW_STAGE.APPROVED;
           let generatedDocInfo: any = undefined;
 
           // Machine-verified checklist rules (e.g. POSSESSION_CBA_CHK_02, 05, 06) strictly follow live DB context facts
@@ -835,11 +836,11 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           const satisfactionReason: string | undefined = (() => {
             if (!vIsSatisfied) return undefined;
             if (isMachineVerifiedRule) return 'AUTO_SATISFIED';
-            if (generatedDocInfo?.status === 'COMPLETED') return 'DOC_COMPLETED';
+            if (generatedDocInfo?.status === WORKFLOW_STAGE.COMPLETED) return 'DOC_COMPLETED';
             const s = vSubmission?.status;
-            if (s === 'AUTO_SATISFIED') return 'AUTO_SATISFIED';
-            if (s === 'SUBMITTED') return 'SUBMITTED';
-            if (s === 'APPROVED') return 'APPROVED';
+            if (s === WORKFLOW_STAGE.AUTO_SATISFIED) return 'AUTO_SATISFIED';
+            if (s === WORKFLOW_STAGE.SUBMITTED) return 'SUBMITTED';
+            if (s === WORKFLOW_STAGE.APPROVED) return 'APPROVED';
             return 'SATISFIED';
           })();
 

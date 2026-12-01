@@ -5,6 +5,9 @@ import { onClaimPaymentEligibleReaction } from './onClaimPaymentEligible.reactio
 import { Result } from '@/core/result/Result'
 import { Audit } from '@/core/audit/services/AuditService'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
+import { CLAIM_STATES } from '@/core/config/claims.config'
+import { randomUUID } from 'crypto'
+import { generateDocumentInstanceUseCase } from '@/infrastructure/di/modules/document-engine.di'
 
 export interface DomainEventHandlerResult {
   handled: boolean
@@ -577,6 +580,57 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
         module: 'possession',
       } as any).catch(() => {})
     } catch {}
+    // Gap 5: Wire FORM_XI (Preliminary Award Statement) generation per payee on AwardPublished
+    try {
+      const payrollId = payload.entity_id || payload.data?.payroll_id
+      const awardNo = payload.data?.award_no
+      const userId = payload.user_id ? String(payload.user_id) : 'system'
+      if (payrollId) {
+        const { db } = await import('@/lib/db')
+        const lines = await db.compensation_payroll_line.findMany({
+          where: { payroll_id: payrollId },
+          select: {
+            id: true,
+            landowner_name: true,
+            plot_reference: true,
+            total_award: true,
+          },
+        })
+        for (const line of lines) {
+          const instanceId = randomUUID()
+          await db.document_instance.create({
+            data: {
+              document_instance_id: instanceId,
+              template_code: 'FORM_XI',
+              application_id: line.id,
+              context_id: payrollId,
+              context_type: 'proposal',
+              status: 'DRAFT',
+              form_data: {
+                landowner_name: line.landowner_name,
+                plot_reference: line.plot_reference,
+                total_award: line.total_award?.toString(),
+                award_no: awardNo,
+                payee_id: line.id,
+                payee_pan_hash: null,
+              },
+              entry_by: userId,
+            },
+          })
+          await generateDocumentInstanceUseCase.execute({
+            instanceId,
+            userId,
+          }).catch((err: any) =>
+            console.warn(
+              `[COMPENSATION_AWARD_PUBLISHED] FORM_XI generation queued failed for line ${line.id}:`,
+              err.message
+            )
+          )
+        }
+      }
+    } catch (err: any) {
+      console.warn('[COMPENSATION_AWARD_PUBLISHED] FORM_XI generation setup failed:', err.message)
+    }
     return { handled: true, action: 'AWARD_REACTIONS_COMPLETED' }
   },
 
@@ -602,6 +656,11 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   CLAIM_SUBMITTED: createAuditHandler('CLAIM_SUBMITTED'),
   CLAIM_TITLE_CLEARED: createAuditHandler('CLAIM_TITLE_CLEARED'),
 
+  PLOT_PRIOR_PURCHASE_TAGGED: async (payload: any) => {
+    await invalidateContextualDocumentsHandler(payload, true).catch(() => {});
+    return { handled: true, action: 'DOCUMENTS_VOIDED_AND_CHECKLIST_SYNCED' };
+  },
+
   CLAIM_PAYMENT_ELIGIBLE: async (payload: any) => {
     await onClaimPaymentEligibleReaction(payload).catch(() => {})
     return { handled: true, action: 'CLAIM_PAYMENT_ELIGIBLE' }
@@ -609,9 +668,9 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
 
   CLAIM_STATE_CHANGED: async (payload: any) => {
     if (
-      payload?.data?.state === 'PaymentEligible' ||
-      payload?.data?.new_state === 'PaymentEligible' ||
-      payload?.state === 'PaymentEligible'
+      payload?.data?.state === CLAIM_STATES.PAYMENT_ELIGIBLE ||
+      payload?.data?.new_state === CLAIM_STATES.PAYMENT_ELIGIBLE ||
+      payload?.state === CLAIM_STATES.PAYMENT_ELIGIBLE
     ) {
       await onClaimPaymentEligibleReaction(payload).catch(() => {})
     }

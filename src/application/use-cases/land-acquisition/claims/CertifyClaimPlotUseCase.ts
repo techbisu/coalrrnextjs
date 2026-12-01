@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import { SyncVerifiedLandOwnerUseCase } from '@/application/use-cases/land-acquisition/claims/SyncVerifiedLandOwnerUseCase'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 
 export interface CertifyClaimPlotDTO {
   claimId: string
@@ -44,7 +45,7 @@ export class CertifyClaimPlotUseCase implements IUseCase<CertifyClaimPlotDTO, Ce
       )
 
       let landOwnerSynced = false
-      if (dto.titleApprovalStatus === 'APPROVED' && res.allPlotsApproved) {
+      if (dbValueToWorkflowStage(dto.titleApprovalStatus) === WORKFLOW_STAGE.APPROVED && res.allPlotsApproved) {
         const syncRes = await this.syncVerifiedLandOwnerUseCase.execute({
           claimId: dto.claimId,
           actor: dto.actor || 'system',

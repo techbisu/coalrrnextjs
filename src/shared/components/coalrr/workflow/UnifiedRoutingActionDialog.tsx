@@ -46,6 +46,7 @@ import { isPrivileged } from '@/core/authorization/privilege'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { toast } from 'sonner'
 import { CHECKABLE_ENTITY_TYPES, resolveModuleCodeForEntityType } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { DocumentUploader, type UploadedDoc } from '@/shared/components/coalrr/DocumentUploader'
 import {
   WorkflowActionSchema,
@@ -325,7 +326,7 @@ export function UnifiedRoutingActionDialog({
       }))
     }
     // Fallback if at later stages
-    if (currentProcessState !== 'Drafting') {
+    if (currentProcessState !== WORKFLOW_STAGE.DRAFTING) {
       return [
         {
           code: 'Drafting',

@@ -4,9 +4,11 @@ import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRe
 import { dec, iso } from '@/app/api/_lib'
 import { getDisplayPlotNo, getPlotTypeLabel } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { isClaimUnverified, parseClaimMatchDetail } from '@/shared/utils/claim.utils'
 
 import fs from 'fs'
 import path from 'path'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 
 export class GetClaimsUseCase implements IUseCase<void, any[]> {
   constructor(private claimRepository: IClaimRepository) {}
@@ -56,6 +58,9 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
         const metaDecl = decls.find((d: any) => d.q_no === 0 || d.date_of_birth || d.village_lgd)
         const owner: any = landOwnerMap.get(c.citizen_id_hash)
         const getDecl = (qNo: number) => decls.find((d: any) => d.q_no === qNo)
+        const matchDetail = parseClaimMatchDetail(c.match_detail)
+        const rejection = matchDetail?.rejection || null
+        const adjudication = matchDetail?.adjudication || null
 
         const rawPlots: any[] = Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0
           ? c.form_i_claim_plot
@@ -268,7 +273,17 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
             mappedPlots.some((mp: any) => mp.opted_monetary_in_lieu_of_employment === true),
           monetary_opt_reason: getDecl(15)?.details || undefined,
           form_v_eligible: c.form_v_eligible ?? false,
-          state: c.ecl_approval_status === "APPROVED" ? "APPROVED" : c.state || "Drafting",
+          state: c.ecl_approval_status === WORKFLOW_STAGE.APPROVED ? WORKFLOW_STAGE.APPROVED : dbValueToWorkflowStage(c.state) || WORKFLOW_STAGE.DRAFTING,
+          match_status: c.match_status || null,
+          match_score: Number(c.match_score ?? 0),
+          match_detail: matchDetail,
+          is_unverified: isClaimUnverified(c.match_status),
+          rejection,
+          rejection_reason: rejection?.reason_code || null,
+          rejection_remarks: rejection?.remarks || null,
+          adjudication,
+          supersedes_claim_id: matchDetail?.supersedes_claim_id || null,
+          superseded_by: matchDetail?.superseded_by || null,
           ecl_approval_status: c.ecl_approval_status || "PENDING",
           submitted_at: iso(c.submitted_at),
           transparency_window_ends_at: iso(c.transparency_window_ends_at) || (twEnds ? new Date(twEnds).toISOString() : null),

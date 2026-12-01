@@ -6,17 +6,18 @@
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import type { FlowDefinition } from '../spine/types'
 
 export const CLAIMS_STATES = {
-  DRAFT: 'Draft',
-  CITIZEN_SUBMITTED: 'CitizenSubmitted',
-  TALLY_MATCHED: 'TallyMatched',
-  TITLE_SCRUTINY_PENDING: 'TitleScrutinyPending',
-  INQUIRY_NOTICE_SERVED: 'InquiryNoticeServed',
-  INQUIRY_COMPLETED: 'InquiryCompleted',
-  APPROVED_FOR_COMPENSATION: 'ApprovedForCompensation',
-  DISPUTED: 'Disputed',
+  DRAFT: WORKFLOW_STAGE.DRAFTING,
+  CITIZEN_SUBMITTED: WORKFLOW_STAGE.DRAFTING,
+  TALLY_MATCHED: WORKFLOW_STAGE.SUBMITTED,
+  TITLE_SCRUTINY_PENDING: WORKFLOW_STAGE.SUBMITTED,
+  INQUIRY_NOTICE_SERVED: WORKFLOW_STAGE.SUBMITTED,
+  INQUIRY_COMPLETED: WORKFLOW_STAGE.SUBMITTED,
+  APPROVED_FOR_COMPENSATION: WORKFLOW_STAGE.SUBMITTED,
+  DISPUTED: WORKFLOW_STAGE.REJECTED,
 } as const
 
 export type ClaimsState = (typeof CLAIMS_STATES)[keyof typeof CLAIMS_STATES]

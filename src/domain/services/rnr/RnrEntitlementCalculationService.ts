@@ -138,13 +138,7 @@ export class RnrEntitlementCalculationService {
     if (
       cat === 'SC' ||
       cat === 'ST' ||
-      cat === 'BPL' ||
-      cat === 'VULNERABLE' ||
-      cat.startsWith('SC_') ||
-      cat.endsWith('_SC') ||
-      cat.startsWith('ST_') ||
-      cat.endsWith('_ST') ||
-      cat.includes('VULNERABLE')
+      cat === 'BPL'
     ) {
       return true;
     }

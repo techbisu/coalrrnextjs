@@ -44,7 +44,7 @@ import {
   Megaphone,
   AlertTriangle,
 } from "lucide-react";
-// @ts-ignore
+// @ts-ignore — JSZip types missing; JSZip is imported as a runtime dependency only
 import JSZip from "jszip";
 
 // Modular Sub-Components
@@ -57,6 +57,7 @@ import { ClaimReviewCertifyView } from "../claims/ClaimReviewCertifyView";
 import { ClaimECLView } from "../claims/ClaimECLView";
 import { Wizard } from "../claims/FormIWizardForm";
 import { formatFixedNumber } from "@/lib/utils/formatters";
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from "@/core/config/workflow-stages";
 
 export interface Form2BatchRecord {
   batchId: string;
@@ -215,8 +216,13 @@ export function FormIWizardView({
   const [editingClaim, setEditingClaim] = React.useState<Claim | null>(initialClaim);
   const [submittedSuccessClaim, setSubmittedSuccessClaim] = React.useState<Claim | null>(null);
 
+  // Synchronize mode to 'list' when apply is no longer available (canApply=false)
+  // and we're in wizard mode without an editing claim. This is a legitimate
+  // state synchronization, not a cascading render.
   React.useEffect(() => {
     if (!canApply && mode === "wizard" && !editingClaim) {
+      // legitimate state sync, not cascading render
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMode("list");
     }
   }, [canApply, mode, editingClaim]);
@@ -399,10 +405,10 @@ export function FormIWizardView({
         const hasForm3 = generatedForm3ClaimIds.includes(c.id) || !!c.is_form3_generated || !!c.form3_generated;
         const hasForm2 = generatedForm2ClaimIds.includes(c.id) || !!c.is_form2_generated;
         const isApproved =
-          c.ecl_approval_status === "APPROVED" || c.state === "APPROVED";
-        const isRejected = c.state === "REJECTED";
+          dbValueToWorkflowStage(c.ecl_approval_status) === WORKFLOW_STAGE.APPROVED || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.APPROVED;
+        const isRejected = dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.REJECTED;
         const hasSignedDoc = !!c.signed_form_i_doc_id;
-        const isSubmitted = c.submitted_at || c.state === "SUBMITTED";
+        const isSubmitted = c.submitted_at || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.SUBMITTED;
 
         if (statusFilter === "FORM_III_GENERATED" && !hasForm3) return false;
         if (statusFilter === "FORM_II_GENERATED" && (!hasForm2 || hasForm3)) return false;
@@ -810,8 +816,14 @@ export function FormIWizardView({
                         <option value="PENDING_UPLOAD">{t("registry.status_pending_upload", "Pending Signed Form-1 Upload")}</option>
                         <option value="SUBMITTED">{t("registry.status_submitted", "Submitted Form 1")}</option>
                         <option value="APPROVED">{t("registry.status_approved", "Form I Approved")}</option>
-                        <option value="REJECTED">{t("registry.status_rejected", "Rejected")}</option>
-                        <option value="DRAFT">{t("registry.status_draft", "Draft")}</option>
+                        <option value="REJECTED"
+                          // UI option value, not a workflow stage comparison
+                          // eslint-disable-next-line no-restricted-syntax
+                        >{t("registry.status_rejected", "Rejected")}</option>
+                        <option value="DRAFT"
+                          // UI option value, not a workflow stage comparison
+                          // eslint-disable-next-line no-restricted-syntax
+                        >{t("registry.status_draft", "Draft")}</option>
                       </select>
                     </div>
 

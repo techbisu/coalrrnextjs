@@ -14,6 +14,7 @@ import {
   normalizeModuleCode,
 } from '@/core/config/module-codes.config'
 import type { WorkflowActionDTO, WorkflowTaskCompleted } from '@/core/workflow/spine/types'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 const GENERIC_MODULE_CODES: ReadonlySet<string> = new Set([
   MODULE_CODES.LAND_SCHEDULE,
@@ -384,7 +385,7 @@ export class GetWorkflowHistoryUseCase
                     sub.checklist_requirement_rule?.title ||
                     `Verified Checklist: ${sub.checklist_requirement_rule?.chk_code || sub.chk_id}`,
                   code: sub.checklist_requirement_rule?.chk_code,
-                  status: sub.status === 'VERIFIED' ? 'VERIFIED' : 'COMPLETED',
+                  status: sub.status === WORKFLOW_STAGE.VERIFIED ? WORKFLOW_STAGE.VERIFIED : WORKFLOW_STAGE.COMPLETED,
                   completedAt: sub.updt_ts || sub.entry_ts,
                   completedBy: subActor,
                   documentId: sub.document_id || undefined,

@@ -2,6 +2,7 @@ import { IChecklistContextResolver } from '@/core/checklist/interfaces/IChecklis
 import { db } from '@/lib/db'
 import { CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextBuilder'
+import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
 
 /**
  * RnrPayrollChecklistResolver
@@ -67,7 +68,7 @@ export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
         // Legacy show_if compatibility key backed by rnr.payroll.state
         current_stage_cd: p.state,
         status: p.state,
-        is_approved: p.state === 'RnRAwardApproved' || p.state === 'Approved',
+        is_approved: dbValueToWorkflowStage(p.state) === WORKFLOW_STAGE.RNR_AWARD_APPROVED || dbValueToWorkflowStage(p.state) === WORKFLOW_STAGE.APPROVED,
         has_award_no: Boolean(p.rr_award_no),
         award_no: p.rr_award_no,
         rr_award_no: p.rr_award_no,
@@ -114,7 +115,7 @@ export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
       // Legacy show_if compatibility key backed by rnr.payroll.state
       current_stage_cd: prismaPayroll.state,
       status: prismaPayroll.state,
-      is_approved: prismaPayroll.state === 'RnRAwardApproved' || prismaPayroll.state === 'Approved',
+      is_approved: dbValueToWorkflowStage(prismaPayroll.state) === WORKFLOW_STAGE.RNR_AWARD_APPROVED || dbValueToWorkflowStage(prismaPayroll.state) === WORKFLOW_STAGE.APPROVED,
       has_award_no: Boolean(prismaPayroll.rr_award_no),
       award_no: prismaPayroll.rr_award_no,
       rr_award_no: prismaPayroll.rr_award_no,

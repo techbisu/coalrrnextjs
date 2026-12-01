@@ -135,7 +135,9 @@ Every module establishes a verified publication or finalization state upon reach
   1. Plot is active (`acq_status != 'DROPPED'`) and not fully purchased (`annexure_state != 'B'` and $P < T$).
   2. Partial plot capacity is respected: compensated `own_share_acres <= available_area`.
   3. Single-award per share: `payroll.check_double_award(share_reg_id)` must return `is_duplicated = FALSE`.
+  4. The claim is adjudicated: `claims.form_i_claim.match_status != 'UNVERIFIED'`. An UNVERIFIED claim (claimant absent from the ROR-derived share register) is adjudication-pending and is refused even if its workflow state says `PaymentEligible`.
 - **Enforcement Depth**:
+  - `AddPayrollLineUseCase.ts`: refuses `match_status = 'UNVERIFIED'` claims with `claims.adjudication_required` before the `PaymentEligible` check; only `AdjudicateUnverifiedClaimUseCase` can flip `match_status` to `MATCH`.
   - `AddPayrollLineUseCase.ts:40-43`: Anti-double-award check `PAY-ALREADY-AWARDED`.
   - `AddPayrollLineUseCase.ts:52-60`: `PAY-ALREADY-PURCHASED` gate.
   - `AddPayrollLineUseCase.ts:63-71`: `PAY-EXCEEDS-AVAILABLE-AREA` gate.
@@ -156,7 +158,7 @@ Every module establishes a verified publication or finalization state upon reach
 - **The Contract**: Payment execution on `disbursement.order` requires:
   1. Four-Eyes finance approval: `order.status = 'FINANCE_APPROVED'`.
   2. Procedural convergence: `disbursement.check_convergence(order_id)` must return `can_proceed = TRUE`.
-  3. Land line convergence: `AwardPublished` $\wedge$ Claim `PaymentEligible` $\wedge$ Possession `SIGNED_LOCKED` (or DP `deed_reg_no IS NOT NULL`).
+  3. Land line convergence: `AwardPublished` $\wedge$ Claim `PaymentEligible` with `match_status != 'UNVERIFIED'` $\wedge$ Possession `SIGNED_LOCKED` (or DP `deed_reg_no IS NOT NULL`). `ConvergenceService` fails Pillar 2 for any UNVERIFIED claim regardless of state.
   4. R&R line convergence: `RnRAwardApproved` $\wedge$ Census `LOCKED` with `pan_verified = TRUE`.
   5. Per-payee isolation (BR-5): Landowners are evaluated independently by filtering schedule IDs; disputed claims route to Court Tribunals without halting unencumbered lines.
 - **Enforcement Depth**:
@@ -199,13 +201,15 @@ Every module establishes a verified publication or finalization state upon reach
   - Database stored generated columns on `acquisition.plot_schedule` (`available_area` and `annexure_state`).
 ### C15: Form-I Claim to PAF Family Claimant Promotion (M3 → M6)
 - **The Contract**: When a citizen's Form-I land compensation claim reaches statutory maturity and title verification:
-  1. `claims.form_i_claim.state` transitions to `'PaymentEligible'`.
+  1. `claims.form_i_claim.state` transitions to `'PaymentEligible'` **and** the claim is not adjudication-pending (`match_status != 'UNVERIFIED'`; UNVERIFIED claims only reach this point after officer adjudication flips them to `MATCH`).
   2. Domain event `CLAIM_PAYMENT_ELIGIBLE` triggers background reaction `onClaimPaymentEligible.reaction.ts`.
   3. `OnClaimPaymentEligibleHandler` invokes `PromoteVerifiedClaimantUseCase` with `idempotent = true`.
   4. Claimant's verified PAN, name, and address materialize or update a record in `paf.paf_family` with `source = 'FORM_I_VERIFIED'`.
   5. The family remains in `census_state = 'DRAFT'` until R&R surveyor field verification and `LockPafCensusUseCase` executes prior to R&R award compilation ($M7$).
 - **Enforcement Depth**:
   - `src/core/jobs/handlers/onClaimPaymentEligible.reaction.ts:23-75`: Extracts claim, owner, and proposal context from domain event payload.
+  - `src/application/use-cases/land-acquisition/claims/ApproveClaimUseCase.ts`: refuses UNVERIFIED claims without an `adjudication` payload (`claims.adjudication_required`), so promotion can only follow adjudication.
+  - `src/application/use-cases/payrolls/AddPayrollLineUseCase.ts` & `src/modules/disbursement/services/ConvergenceService.ts`: the payroll and convergence lockouts that keep an UNVERIFIED claim unpayable.
   - `src/modules/paf/handlers/OnClaimPaymentEligibleHandler.ts:14-36`: Idempotently handles duplicate PANs in proposal.
   - `src/application/use-cases/paf/PromoteVerifiedClaimantUseCase.ts`: Materializes PAF family entity.
 - **Why this status**: Guarantees that every verified land loser who files a Form-I claim is automatically registered in the PAF census, eliminating manual re-entry errors and ensuring that displaced landowners are never omitted from statutory R&R entitlements.

@@ -20,12 +20,8 @@ import type { IPayrollsRepository } from '@/modules/payrolls/interfaces/IPayroll
 import { roundToBankers } from '@/lib/utils/formatters'
 import Decimal from 'decimal.js'
 
-export const MANDATORY_ANTI_DUP_ROLES = [
-  'SURVEYOR',
-  'LAND_OFFICER',
-  'MINE_MANAGER',
-  'PROJECT_OFFICER',
-] as const
+/** Minimum justification length per BR-29. */
+const MIN_JUSTIFICATION_LENGTH = 20
 
 export interface AdvanceCompensationPayrollRequest {
   payrollId: string
@@ -127,56 +123,6 @@ export class AdvanceCompensationPayrollUseCase
           }
         })
         roundedMeta.lines = roundedLines
-      }
-
-      // 4. Gate UnitSubmitted: 4-signature anti-duplication certificate check (BR-3)
-      // Skipped for Direct Purchase (Mode 6 expedited lifecycle)
-      if (toState === PAYROLL_STATES.UNIT_SUBMITTED && !isDirectPurchase) {
-        let isAntiDupValid = false
-
-        if (meta?.antiDuplicationSigned === true || meta?.anti_duplication_signed === true) {
-          isAntiDupValid = true
-        }
-
-        if (Array.isArray(meta?.anti_duplication_signatures)) {
-          const sigRoles = meta.anti_duplication_signatures.map((s: any) =>
-            typeof s === 'string' ? s.toUpperCase() : (s.role ?? '').toUpperCase()
-          )
-          const allRolesPresent = MANDATORY_ANTI_DUP_ROLES.every((r) =>
-            sigRoles.includes(r)
-          )
-          if (allRolesPresent) {
-            isAntiDupValid = true
-          }
-        }
-
-        if (this.payrollRepo && !isAntiDupValid) {
-          const payroll = cachedPayroll || (await this.payrollRepo.findPayrollById(payrollId))
-          if (payroll) {
-            let metaObj: any = {}
-            try {
-              metaObj = payroll.meta ? JSON.parse(payroll.meta) : {}
-            } catch {
-              metaObj = {}
-            }
-            if (metaObj.anti_duplication_completed === true) {
-              isAntiDupValid = true
-            } else if (Array.isArray(metaObj.anti_duplication_signatures)) {
-              const sigRoles = metaObj.anti_duplication_signatures.map((s: any) =>
-                typeof s === 'string' ? s.toUpperCase() : (s.role ?? '').toUpperCase()
-              )
-              if (MANDATORY_ANTI_DUP_ROLES.every((r) => sigRoles.includes(r))) {
-                isAntiDupValid = true
-              }
-            }
-          }
-        }
-
-        if (!isAntiDupValid && meta?.bypassAntiDup !== true && meta?.antiDuplicationSigned !== true) {
-          return Fail(
-            'ANTI_DUPLICATION_REQUIRED: 4-signature anti-duplication certificate must be signed by Surveyor, Land Officer, Mine Manager, and Project Officer before unit submission (BR-3)'
-          )
-        }
       }
 
       // 5. Locate or create Process in WorkflowSpineEngine

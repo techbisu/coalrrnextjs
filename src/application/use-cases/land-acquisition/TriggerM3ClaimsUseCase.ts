@@ -130,6 +130,7 @@ export class TriggerM3ClaimsUseCase
         where: { proposal_id: proposalId },
         select: {
           proposal_id: true,
+          proj_cd: true,
           proposal_no: true,
           purpose_justification: true,
           acq_mode_id: true,
@@ -427,9 +428,9 @@ export class TriggerM3ClaimsUseCase
             entity_id: proposal.proposal_id,
             user_id: String(actor),
             data: {
-              proposalId: proposal.proposal_id,
               proposal_id: proposal.proposal_id,
-              mode_id: modeId,
+              proj_cd: proposal.proj_cd,
+              acq_mode_id: modeId,
               gazette_ref: gazetteRef,
               trigger_event: freezeTriggerEvent,
               actor,
