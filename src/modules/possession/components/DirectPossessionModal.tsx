@@ -303,7 +303,7 @@ export function DirectPossessionModal({
               <div>
                 <DialogTitle className="text-base font-bold flex items-center gap-2">
                   Direct Physical Possession
-                  <Badge variant="outline" className="text-[10px] font-mono uppercase bg-primary/5 text-primary border-primary/20">
+                  <Badge variant="outline" className="text-xs font-mono uppercase bg-primary/5 text-primary border-primary/20">
                     {isDirectPurchase ? 'Direct Purchase (Mode 6)' : isRfctlarr ? 'RFCTLARR (Mode 2)' : 'Statutory Handover'}
                   </Badge>
                 </DialogTitle>
@@ -318,7 +318,7 @@ export function DirectPossessionModal({
           </div>
 
           {/* Stepper Progress Bar */}
-          <div className="mt-3 grid grid-cols-5 gap-2 text-center text-[10px] font-medium">
+          <div className="mt-3 grid grid-cols-5 gap-2 text-center text-xs font-medium">
             <div className={`p-1.5 rounded border transition-colors ${step === 1 ? 'border-primary bg-primary/10 text-primary font-bold' : step > 1 ? 'border-success bg-success-soft text-success' : 'border-border text-muted-foreground'}`}>
               1. Plot Selection
             </div>
@@ -407,17 +407,17 @@ export function DirectPossessionModal({
                             {Number(p.area_acres || 0).toFixed(2)} ac
                           </td>
                           <td className="p-2.5">
-                            <span className="text-[11px] font-medium text-foreground line-clamp-1">
+                            <span className="text-xs font-medium text-foreground line-clamp-1">
                               {p.settlement_details || 'Settlement verified'}
                             </span>
                           </td>
                           <td className="p-2.5 text-center">
                             {isTaken ? (
-                              <Badge variant="outline" className="border-success text-success bg-success-soft text-[10px]">
+                              <Badge variant="outline" className="border-success text-success bg-success-soft text-xs">
                                 TAKEN
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="border-warning text-warning bg-warning-soft text-[10px]">
+                              <Badge variant="outline" className="border-warning text-warning bg-warning-soft text-xs">
                                 PENDING
                               </Badge>
                             )}
@@ -461,7 +461,7 @@ export function DirectPossessionModal({
               {isDirectPurchase ? (
                 <>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-semibold">Registered Sale Deed Number *</Label>
+                    <Label className="text-xs font-semibold">Registered Sale Deed Number *</Label>
                     <Input
                       value={deedRef}
                       onChange={(e) => setDeedRef(e.target.value)}
@@ -470,7 +470,7 @@ export function DirectPossessionModal({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-semibold">Registration Date *</Label>
+                    <Label className="text-xs font-semibold">Registration Date *</Label>
                     <Input
                       type="date"
                       value={deedDate}
@@ -479,7 +479,7 @@ export function DirectPossessionModal({
                     />
                   </div>
                   <div className="space-y-1 md:col-span-2">
-                    <Label className="text-[11px] font-semibold">M8 Payment Disbursement Reference</Label>
+                    <Label className="text-xs font-semibold">M8 Payment Disbursement Reference</Label>
                     <Input
                       value={disbursementRef}
                       onChange={(e) => setDisbursementRef(e.target.value)}
@@ -491,7 +491,7 @@ export function DirectPossessionModal({
               ) : (
                 <>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-semibold">Section 16 / 23 Award Declaration Ref *</Label>
+                    <Label className="text-xs font-semibold">Section 16 / 23 Award Declaration Ref *</Label>
                     <Input
                       value={awardRef}
                       onChange={(e) => setAwardRef(e.target.value)}
@@ -500,7 +500,7 @@ export function DirectPossessionModal({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-semibold">Award Publication Date *</Label>
+                    <Label className="text-xs font-semibold">Award Publication Date *</Label>
                     <Input
                       type="date"
                       value={awardDate}
@@ -512,7 +512,7 @@ export function DirectPossessionModal({
               )}
 
               <div className="space-y-1 md:col-span-2">
-                <Label className="text-[11px] font-semibold">Administrative Settlement Remarks</Label>
+                <Label className="text-xs font-semibold">Administrative Settlement Remarks</Label>
                 <Textarea
                   value={overrideRemarks}
                   onChange={(e) => setOverrideRemarks(e.target.value)}
@@ -524,15 +524,15 @@ export function DirectPossessionModal({
 
             <div className="grid grid-cols-3 gap-3 pt-1">
               <div className="p-2.5 rounded border bg-card text-center">
-                <span className="text-[10px] text-muted-foreground block uppercase font-semibold">Selected Plots</span>
+                <span className="text-xs text-muted-foreground block uppercase font-semibold">Selected Plots</span>
                 <span className="text-lg font-bold font-mono text-foreground">{selectedPlots.length}</span>
               </div>
               <div className="p-2.5 rounded border bg-card text-center">
-                <span className="text-[10px] text-muted-foreground block uppercase font-semibold">Total Area</span>
+                <span className="text-xs text-muted-foreground block uppercase font-semibold">Total Area</span>
                 <span className="text-lg font-bold font-mono text-primary">{selectedTotalArea.toFixed(2)} ac</span>
               </div>
               <div className="p-2.5 rounded border bg-card text-center">
-                <span className="text-[10px] text-muted-foreground block uppercase font-semibold">Dispute Status</span>
+                <span className="text-xs text-muted-foreground block uppercase font-semibold">Dispute Status</span>
                 <span className="text-lg font-bold font-mono text-success">0 Grievances</span>
               </div>
             </div>
@@ -554,12 +554,12 @@ export function DirectPossessionModal({
 
             {/* Boundary Description Card */}
             <div className="rounded-lg border p-3 space-y-2.5">
-              <Label className="text-[11px] font-bold uppercase tracking-wider text-foreground block">
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground block">
                 Parcel Perimeter Boundaries (Four Bounds / Chauhaddi)
               </Label>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <div>
-                  <Label className="text-[10px] text-muted-foreground">North Boundary</Label>
+                  <Label className="text-xs text-muted-foreground">North Boundary</Label>
                   <Input
                     value={northBoundary}
                     onChange={(e) => setNorthBoundary(e.target.value)}
@@ -568,7 +568,7 @@ export function DirectPossessionModal({
                   />
                 </div>
                 <div>
-                  <Label className="text-[10px] text-muted-foreground">South Boundary</Label>
+                  <Label className="text-xs text-muted-foreground">South Boundary</Label>
                   <Input
                     value={southBoundary}
                     onChange={(e) => setSouthBoundary(e.target.value)}
@@ -577,7 +577,7 @@ export function DirectPossessionModal({
                   />
                 </div>
                 <div>
-                  <Label className="text-[10px] text-muted-foreground">East Boundary</Label>
+                  <Label className="text-xs text-muted-foreground">East Boundary</Label>
                   <Input
                     value={eastBoundary}
                     onChange={(e) => setEastBoundary(e.target.value)}
@@ -586,7 +586,7 @@ export function DirectPossessionModal({
                   />
                 </div>
                 <div>
-                  <Label className="text-[10px] text-muted-foreground">West Boundary</Label>
+                  <Label className="text-xs text-muted-foreground">West Boundary</Label>
                   <Input
                     value={westBoundary}
                     onChange={(e) => setWestBoundary(e.target.value)}
@@ -601,10 +601,10 @@ export function DirectPossessionModal({
             <div className="rounded-lg border p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <Label className="text-[11px] font-bold uppercase tracking-wider text-foreground block">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-foreground block">
                     Active Encroachment Status
                   </Label>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     Confirm if the parcel is completely peaceful and unencroached.
                   </span>
                 </div>
@@ -626,9 +626,9 @@ export function DirectPossessionModal({
                     <AlertTriangle className="h-4 w-4" />
                     Encroachment Detected — Edge Case Handling Required
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-[10px]">Encroacher Name / Party</Label>
+                      <Label className="text-xs">Encroacher Name / Party</Label>
                       <Input
                         value={encroacherName}
                         onChange={(e) => setEncroacherName(e.target.value)}
@@ -637,7 +637,7 @@ export function DirectPossessionModal({
                       />
                     </div>
                     <div>
-                      <Label className="text-[10px]">Encroached Area (Acres)</Label>
+                      <Label className="text-xs">Encroached Area (Acres)</Label>
                       <Input
                         type="number"
                         step="0.01"
@@ -648,7 +648,7 @@ export function DirectPossessionModal({
                       />
                     </div>
                     <div className="col-span-2">
-                      <Label className="text-[10px]">Action Taken / Mitigation Remarks *</Label>
+                      <Label className="text-xs">Action Taken / Mitigation Remarks *</Label>
                       <Input
                         value={encroachmentAction}
                         onChange={(e) => setEncroachmentAction(e.target.value)}
@@ -663,7 +663,7 @@ export function DirectPossessionModal({
 
             {/* PAF Structures Verification */}
             <div className="rounded-lg border p-3 space-y-2">
-              <Label className="text-[11px] font-bold uppercase tracking-wider text-foreground block">
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground block">
                 PAF Census Dwelling Vacation Verification
               </Label>
               {structures.length === 0 ? (
@@ -677,7 +677,7 @@ export function DirectPossessionModal({
                     <div key={s.id || idx} className="flex items-center justify-between p-2 rounded border bg-muted/30 text-xs">
                       <div>
                         <span className="font-semibold block">{s.paf_family_name}</span>
-                        <span className="text-[10px] text-muted-foreground">{s.structure_type}</span>
+                        <span className="text-xs text-muted-foreground">{s.structure_type}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <select
@@ -695,7 +695,7 @@ export function DirectPossessionModal({
                           <option value="STANDING">STANDING (BLOCKED)</option>
                         </select>
                         {s.status === 'STANDING' && (
-                          <Badge variant="destructive" className="text-[9px]">
+                          <Badge variant="destructive" className="text-xs">
                             BLOCKED
                           </Badge>
                         )}
@@ -740,9 +740,9 @@ export function DirectPossessionModal({
                       Seller confirms physical on-ground handover of purchased parcel to ECL.
                     </Label>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-[10px] text-muted-foreground">Seller / Raiyat Name *</Label>
+                      <Label className="text-xs text-muted-foreground">Seller / Raiyat Name *</Label>
                       <Input
                         value={sellerName}
                         onChange={(e) => setSellerName(e.target.value)}
@@ -751,7 +751,7 @@ export function DirectPossessionModal({
                       />
                     </div>
                     <div>
-                      <Label className="text-[10px] text-muted-foreground">Handover Date *</Label>
+                      <Label className="text-xs text-muted-foreground">Handover Date *</Label>
                       <Input
                         type="date"
                         value={sellerDate}
@@ -771,9 +771,9 @@ export function DirectPossessionModal({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 space-y-2.5 text-xs">
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-[10px] text-muted-foreground">Signatory Officer Name *</Label>
+                      <Label className="text-xs text-muted-foreground">Signatory Officer Name *</Label>
                       <Input
                         value={collectorName}
                         onChange={(e) => setCollectorName(e.target.value)}
@@ -782,7 +782,7 @@ export function DirectPossessionModal({
                       />
                     </div>
                     <div>
-                      <Label className="text-[10px] text-muted-foreground">Official Designation</Label>
+                      <Label className="text-xs text-muted-foreground">Official Designation</Label>
                       <Input
                         value={collectorDesignation}
                         onChange={(e) => setCollectorDesignation(e.target.value)}
@@ -804,7 +804,7 @@ export function DirectPossessionModal({
               </CardHeader>
               <CardContent className="p-3 pt-0 space-y-2.5 text-xs">
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground">Mine Manager Signatory Name / Digital ID *</Label>
+                  <Label className="text-xs text-muted-foreground">Mine Manager Signatory Name / Digital ID *</Label>
                   <Input
                     value={managerSignature}
                     onChange={(e) => setManagerSignature(e.target.value)}
@@ -813,7 +813,7 @@ export function DirectPossessionModal({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground">Certificate Endorsement Remarks</Label>
+                  <Label className="text-xs text-muted-foreground">Certificate Endorsement Remarks</Label>
                   <Input
                     value={generalRemarks}
                     onChange={(e) => setGeneralRemarks(e.target.value)}
@@ -839,9 +839,9 @@ export function DirectPossessionModal({
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-lg border bg-card space-y-1">
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                <span className="text-xs uppercase font-semibold text-muted-foreground block">
                   Proposal & Mode
                 </span>
                 <span className="font-mono font-bold text-foreground block">{proposalCode}</span>
@@ -849,7 +849,7 @@ export function DirectPossessionModal({
               </div>
 
               <div className="p-3 rounded-lg border bg-card space-y-1">
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                <span className="text-xs uppercase font-semibold text-muted-foreground block">
                   Plots & Acreage
                 </span>
                 <span className="font-mono font-bold text-foreground block">{selectedPlots.length} Plots</span>
@@ -857,7 +857,7 @@ export function DirectPossessionModal({
               </div>
 
               <div className="p-3 rounded-lg border bg-card space-y-1">
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                <span className="text-xs uppercase font-semibold text-muted-foreground block">
                   Title & Settlement
                 </span>
                 <span className="font-mono text-foreground block">
@@ -867,7 +867,7 @@ export function DirectPossessionModal({
               </div>
 
               <div className="p-3 rounded-lg border bg-card space-y-1">
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                <span className="text-xs uppercase font-semibold text-muted-foreground block">
                   Signatories
                 </span>
                 <span className="font-semibold text-foreground block">

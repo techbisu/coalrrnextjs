@@ -112,7 +112,7 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
                         {formatMouzaWithJl(row.mouza_name, row.jl_no)}
                       </span>
                       {row.mouza_lgd && (
-                        <span className="text-[11px] text-muted-foreground font-mono">
+                        <span className="text-xs text-muted-foreground font-mono">
                           LGD: {row.mouza_lgd}
                         </span>
                       )}

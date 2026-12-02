@@ -43,9 +43,9 @@ export function ClaimStatusBadge({
     return (
       <Badge
         variant="outline"
-        className="bg-teal-100 dark:bg-teal-950/60 text-teal-950 dark:text-teal-200 border-teal-300 dark:border-teal-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        className="bg-brand-100 dark:bg-brand-950/60 text-brand-950 dark:text-brand-200 border-brand-300 dark:border-brand-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
       >
-        <CheckCircle2 className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+        <CheckCircle2 className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
         {t("registry.status_form2", "FORM II GENERATED")}
       </Badge>
     );
@@ -79,9 +79,9 @@ export function ClaimStatusBadge({
       return (
         <Badge
           variant="outline"
-          className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+          className="bg-info-50 dark:bg-info-950/40 text-info-900 dark:text-info-300 border-info-300 dark:border-info-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
         >
-          <CheckCircle2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+          <CheckCircle2 className="h-3.5 w-3.5 text-info-600 dark:text-info-400" />
           {t("registry.status_released", "PAYMENT RELEASED")}
         </Badge>
       );
@@ -90,9 +90,9 @@ export function ClaimStatusBadge({
       return (
         <Badge
           variant="outline"
-          className="bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-300 border-blue-300 dark:border-blue-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+          className="bg-info-50 dark:bg-info-950/40 text-info-900 dark:text-info-300 border-info-300 dark:border-info-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
         >
-          <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+          <CheckCircle2 className="h-3.5 w-3.5 text-info-600 dark:text-info-400" />
           {t("registry.status_payment_approved", "PAYMENT APPROVED")}
         </Badge>
       );
@@ -101,9 +101,9 @@ export function ClaimStatusBadge({
     return (
       <Badge
         variant="outline"
-        className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        className="bg-success-100 dark:bg-success-950/60 text-success-950 dark:text-success-200 border-success-300 dark:border-success-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
       >
-        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+        <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
         {t("registry.status_approved", "FORM I APPROVED")}
       </Badge>
     );
@@ -113,9 +113,9 @@ export function ClaimStatusBadge({
     return (
       <Badge
         variant="outline"
-        className="bg-rose-100 dark:bg-rose-950/60 text-rose-950 dark:text-rose-200 border-rose-300 dark:border-rose-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        className="bg-destructive-100 dark:bg-destructive-950/60 text-destructive-950 dark:text-destructive-200 border-destructive-300 dark:border-destructive-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
       >
-        <AlertCircle className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+        <AlertCircle className="h-3.5 w-3.5 text-destructive-600 dark:text-destructive-400" />
         {t("registry.status_rejected", "REJECTED")}
       </Badge>
     );
@@ -126,9 +126,9 @@ export function ClaimStatusBadge({
     return (
       <Badge
         variant="outline"
-        className="bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 border-blue-300 dark:border-blue-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        className="bg-info-50 dark:bg-info-950/50 text-info-900 dark:text-info-200 border-info-300 dark:border-info-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
       >
-        <FileCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+        <FileCheck className="h-3.5 w-3.5 text-info-600 dark:text-info-400" />
         {t("registry.status_submitted", "SUBMITTED FORM 1")}
       </Badge>
     );
@@ -139,9 +139,9 @@ export function ClaimStatusBadge({
     return (
       <Badge
         variant="outline"
-        className="bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        className="bg-warning-50 dark:bg-warning-950/40 text-warning-900 dark:text-warning-300 border-warning-300 dark:border-warning-700 font-semibold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
       >
-        <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 animate-pulse" />
+        <Clock className="h-3.5 w-3.5 text-warning-600 dark:text-warning-400 animate-pulse" />
         {t("registry.status_pending_upload", "PENDING SIGNED FORM-I UPLOAD")}
       </Badge>
     );
@@ -150,7 +150,7 @@ export function ClaimStatusBadge({
   return (
     <Badge
       variant="outline"
-      className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 font-medium px-2 py-0.5 text-xs uppercase"
+      className="bg-muted-100 dark:bg-muted-800 text-muted-800 dark:text-muted-200 border-muted-300 font-medium px-2 py-0.5 text-xs uppercase"
     >
       {t("registry.status_draft", "DRAFT")}
     </Badge>

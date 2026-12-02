@@ -161,13 +161,13 @@ export function AppSidebar({ user }: { user?: any }) {
                 <div className="flex items-center gap-1.5">
                   <span className="truncate">{item.title}</span>
                   {item.module && (
-                    <Badge variant="outline" className="text-[9px] px-1 py-0 font-mono">
+                    <Badge variant="outline" className="text-xs px-1 py-0 font-mono">
                       {item.module}
                     </Badge>
                   )}
                 </div>
                 {item.description && (
-                  <p className="line-clamp-1 text-[10px] text-muted-foreground mt-0.5 font-normal">
+                  <p className="line-clamp-1 text-xs text-muted-foreground mt-0.5 font-normal">
                     {item.description}
                   </p>
                 )}

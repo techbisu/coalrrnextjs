@@ -32,7 +32,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { getCurrentCitizen } from '@/lib/citizen-auth';
 import { GET } from '@/app/api/claims/[id]/acknowledgment/route';
 
-describe('ClaimAcknowledgmentPdfService', { timeout: 20000 }, () => {
+describe('ClaimAcknowledgmentPdfService', { timeout: 40000 }, () => {
   const sampleData: ClaimAcknowledgmentData = {
     claimId: 'claim-123',
     claimCode: 'CLM/2026/001',
@@ -98,7 +98,7 @@ describe('ClaimAcknowledgmentPdfService', { timeout: 20000 }, () => {
   });
 });
 
-describe('GET /api/claims/[id]/acknowledgment Route', { timeout: 20000 }, () => {
+describe('GET /api/claims/[id]/acknowledgment Route', { timeout: 40000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

@@ -14,6 +14,10 @@ import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
 import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
+import { RoleHierarchyResolver } from '@/core/authorization/services/RoleHierarchyResolver'
+import { isPrivileged } from '@/core/authorization/privilege'
+import { nowEpoch } from '@/shared/utils/epoch'
+import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 
 export interface AdvanceEmploymentWorkflowRequest {
   applicationId: string
@@ -27,7 +31,9 @@ export interface AdvanceEmploymentWorkflowRequest {
     isPanDuplicate?: boolean
     jobConsumed?: boolean
     projCd?: string
-    sequenceNo?: number
+    post_title?: string
+    unit_cd?: string
+    joining_date?: string
     job_serial_code?: string
     [key: string]: any
   }
@@ -38,10 +44,12 @@ export class AdvanceEmploymentWorkflowUseCase
   implements IUseCase<AdvanceEmploymentWorkflowRequest, WorkflowActionDTO>
 {
   private engine: WorkflowSpineEngine
+  private employmentRepository?: IEmploymentRepository
 
   constructor(options?: {
     engine?: WorkflowSpineEngine
     prisma?: any
+    employmentRepository?: IEmploymentRepository
   }) {
     this.engine =
       options?.engine ??
@@ -51,6 +59,7 @@ export class AdvanceEmploymentWorkflowUseCase
         guards: GUARDS,
         plugins: [...MODULE_PLUGINS],
       })
+    this.employmentRepository = options?.employmentRepository
   }
 
   async execute(
@@ -68,7 +77,19 @@ export class AdvanceEmploymentWorkflowUseCase
         )
       }
 
-      // 2. Gate BR-1 "One Job per PAN" Lifetime Limit
+      // 2. Enforce ACTOR_REQUIRED: valid numeric user ID mandatory
+      if (
+        !user ||
+        user.id === null ||
+        user.id === undefined ||
+        String(user.id).trim() === '' ||
+        isNaN(Number(user.id))
+      ) {
+        return Fail('ACTOR_REQUIRED: Valid numeric user ID is mandatory to advance workflow')
+      }
+      const actorId = Number(user.id)
+
+      // 3. Gate BR-1 "One Job per PAN" Lifetime Limit
       if (toState === EMPLOYMENT_STATES.UNIT_VERIFICATION || (toState as string) === 'OneJobPerPanCleared') {
         if (meta?.isPanDuplicate === true || meta?.jobConsumed === true) {
           return Fail(
@@ -77,17 +98,134 @@ export class AdvanceEmploymentWorkflowUseCase
         }
       }
 
-      // 3. Gate BR-7: Atomic Job Serial Allocation
-      let allocatedSerialCode = meta?.job_serial_code
-      if (toState === EMPLOYMENT_STATES.APPOINTED || (toState as string) === 'JobSerialLocked') {
-        if (!allocatedSerialCode) {
-          const projCd = meta?.projCd || 'PRJ'
-          const seq = meta?.sequenceNo ?? 1
-          allocatedSerialCode = `JOB/${projCd}/${String(seq).padStart(4, '0')}`
+      // 3b. M9 Fix 8: BR-02 XOR — reject THRESHOLD_MET if share already took monetary-in-lieu-of-employment
+      if (toState === EMPLOYMENT_STATES.THRESHOLD_MET || (toState as string) === 'THRESHOLD_MET') {
+        try {
+          const { db } = await import('@/lib/db')
+          const app =
+            typeof db?.application?.findUnique === 'function'
+              ? await db.application.findUnique({
+                  where: { application_id: applicationId },
+                  select: { nominee_pan_hash: true, proj_cd: true },
+                })
+              : null
+          if (app?.nominee_pan_hash) {
+            const exhaustedClaim = await db.form_i_claim.findFirst({
+              where: {
+                citizen_id_hash: app.nominee_pan_hash,
+                opted_monetary_in_lieu_of_employment: true,
+              },
+              select: { id: true, claimant_name: true },
+            })
+            if (exhaustedClaim) {
+              return Fail(
+                `AREA_EXHAUSTED_MONETARY: Nominee ${exhaustedClaim.claimant_name} has already opted for cash-in-lieu-of-employment (BR-02 XOR). THRESHOLD_MET blocked.`
+              )
+            }
+          }
+          // DP mode discrimination: no statutory employment entitlement for Direct Purchase
+          if (app?.proj_cd && meta?.acq_mode_id != null) {
+            const acqMode = Number(meta.acq_mode_id)
+            const ACQ_MODE_ID = (await import('@/core/config/module-codes.config')).ACQ_MODE_ID
+            if (acqMode === ACQ_MODE_ID.DIRECT_PURCHASE) {
+              return Fail(
+                'ERR_DP_NO_STATUTORY_EMPLOYMENT: Direct Purchase (Mode 6) has no statutory employment entitlement under R&R policy — M9 employment track not applicable.'
+              )
+            }
+          }
+        } catch (_err) {
+          // Non-blocking: allow transition if lookup unavailable
         }
       }
 
-      // 4. Locate or create Process in WorkflowSpineEngine
+      // 4. Gate BR-7: Atomic Job Serial Allocation (no fabricated seq=1 fallback)
+      let allocatedSerialCode: string | undefined
+      if (toState === EMPLOYMENT_STATES.APPOINTED || (toState as string) === 'JobSerialLocked') {
+        const { db } = await import('@/lib/db')
+        const enginePrisma = (this.engine as any).prismaClient
+        const appClient =
+          typeof enginePrisma?.application?.findUnique === 'function' ? enginePrisma : db
+        const ledgerClient =
+          typeof enginePrisma?.entitlement_ledger?.findFirst === 'function' ? enginePrisma : db
+
+        const existingApp =
+          typeof appClient?.application?.findUnique === 'function'
+            ? await appClient.application.findUnique({
+                where: { application_id: applicationId },
+                select: {
+                  application_id: true,
+                  job_serial_no: true,
+                  job_serial_code: true,
+                  state: true,
+                },
+              })
+            : null
+
+        const existingLedger =
+          typeof ledgerClient?.entitlement_ledger?.findFirst === 'function'
+            ? await ledgerClient.entitlement_ledger.findFirst({
+                where: {
+                  employment_app_id: applicationId,
+                  delta_type: 'JOB_CONSUMED',
+                },
+                select: {
+                  entry_id: true,
+                  job_serial_no: true,
+                  job_serial_code: true,
+                },
+              })
+            : null
+
+        const hasExistingAtomicAllocation = Boolean(
+          existingApp?.job_serial_no &&
+            Number(existingApp.job_serial_no) > 0 &&
+            existingApp?.job_serial_code &&
+            existingLedger
+        )
+
+        if (hasExistingAtomicAllocation) {
+          allocatedSerialCode = String(existingApp.job_serial_code)
+        } else if (meta?.post_title && meta?.unit_cd && meta?.joining_date) {
+          const actorRoles = user.roles ?? []
+          const actorPerms = user.permissions ?? []
+          const canAppointRole =
+            isPrivileged({ permissions: actorPerms, roles: actorRoles }) ||
+            RoleHierarchyResolver.satisfiesAnyRole(actorRoles, ['GM_LRE', 'Admin'], actorPerms)
+
+          if (!canAppointRole) {
+            return Fail(
+              `UNAUTHORIZED_ROLE: Actor with roles [${actorRoles.join(', ')}] lacks required role in [GM_LRE, Admin]`
+            )
+          }
+
+          const repo =
+            this.employmentRepository ??
+            new (
+              await import('@/infrastructure/persistence/repositories/PrismaEmploymentRepository')
+            ).PrismaEmploymentRepository()
+
+          const appointResult = await repo.appointNominee({
+            applicationId,
+            actor: String(actorId),
+            postTitle: String(meta.post_title),
+            unitCd: String(meta.unit_cd),
+            joiningDate: String(meta.joining_date),
+          })
+
+          if (!appointResult.success || !appointResult.out_serial_code) {
+            return Fail(
+              `BR07_APPOINTMENT_PROC_FAILED: ${appointResult.error_message || appointResult.error_code || 'Atomic appointment stored procedure failed'}`
+            )
+          }
+          allocatedSerialCode = appointResult.out_serial_code
+        } else {
+          return Fail(
+            'BR07_APPOINTMENT_PROC_REQUIRED: Transition to APPOINTED requires atomic employment.appoint_nominee execution (valid job_serial_no and JOB_CONSUMED ledger proof); fabricated serial numbers are forbidden'
+          )
+        }
+      }
+
+      // 5. Locate or create Process in WorkflowSpineEngine
       let processId = request.processId
       if (!processId) {
         const procResult = await this.engine.getProcessByEntity(
@@ -112,20 +250,17 @@ export class AdvanceEmploymentWorkflowUseCase
         }
       }
 
-      // 5. Execute transition route via single-writer spine
-      const actorId =
-        user.id !== null && user.id !== undefined ? Number(user.id) : 1
-
+      // 6. Execute transition route via single-writer spine
       const enrichedMeta = {
         ...meta,
-        job_serial_code: allocatedSerialCode,
+        ...(allocatedSerialCode ? { job_serial_code: allocatedSerialCode } : {}),
       }
 
       const routeResult = await this.engine.route({
         processId,
         action,
         toState,
-        actorId: isNaN(actorId) ? 1 : actorId,
+        actorId,
         actorRoles: user.roles ?? [],
         actorPermissions: user.permissions ?? [],
         justification: trimmedJustification,
@@ -134,7 +269,8 @@ export class AdvanceEmploymentWorkflowUseCase
       })
 
       if (routeResult.isSuccess) {
-        try {
+        const hasPlugin = Boolean((this.engine as any).plugins?.has?.('EMPLOYMENT_APP'))
+        if (!hasPlugin) {
           const { db } = await import('@/lib/db')
           const client = (this.engine as any).prismaClient ?? db
           if (client.application?.update) {
@@ -143,13 +279,11 @@ export class AdvanceEmploymentWorkflowUseCase
               data: {
                 state: toState,
                 ...(allocatedSerialCode ? { job_serial_code: allocatedSerialCode } : {}),
-                updt_ts: BigInt(Math.floor(Date.now() / 1000)),
-                updt_by: String(user.id || 'system'),
+                updt_ts: nowEpoch(),
+                updt_by: String(actorId),
               },
             })
           }
-        } catch (syncErr) {
-          console.error('[AdvanceEmploymentWorkflowUseCase] failed to sync application.state:', syncErr)
         }
 
         // Emit NOMINEE_APPOINTED event when transitioning to APPOINTED terminal state
@@ -158,7 +292,7 @@ export class AdvanceEmploymentWorkflowUseCase
             const eventPayload = {
               event_name: 'NOMINEE_APPOINTED',
               module: 'employment',
-              user_id: String(user.id || 'system'),
+              user_id: String(actorId),
               entity_id: applicationId,
               data: {
                 application_id: applicationId,

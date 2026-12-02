@@ -376,9 +376,9 @@ export function EmploymentWizardView() {
     ? JSON.parse(poolDetail.exception_flags)?.femaleNomineeCounseling === true
     : false
 
-  const isSubmitted = application?.state === 'Submitted' ||
+  const isSubmitted = application?.state === 'SUBMITTED' ||
     application?.state === 'FORM_V_SUBMITTED' ||
-    ['MathVerification', 'CL4Checklist', 'HQApproval', 'TransparencyWindow', 'AppointmentLetter', 'UNIT_VERIFICATION', 'AREA_VERIFICATION', 'HQ_SCREENING', 'WEBSITE_PUBLICATION', 'APPOINTED'].includes(application?.state ?? '')
+    ['UNIT_VERIFICATION', 'AREA_VERIFICATION', 'HQ_SCREENING', 'WEBSITE_PUBLICATION', 'APPOINTED'].includes(application?.state ?? '')
   const allRequiredDocsUploaded = DOCUMENT_CHECKLIST.every(
     (d) => !(d as any).required || (uploadedDocs[d.key]?.length ?? 0) > 0,
   )
@@ -433,7 +433,7 @@ export function EmploymentWizardView() {
   // ─── Countdown widget ──
   // Derived active-flag (render-time, no effect needed for the "off" case).
   const isCountdownActive = Boolean(
-    application?.transparency_window_ends_at && application.state === 'TransparencyWindow'
+    application?.transparency_window_ends_at && application.state === 'WEBSITE_PUBLICATION'
   )
   const [countdown, setCountdown] = React.useState<{ d: number; h: number; m: number; s: number } | null>(null)
 
@@ -1380,7 +1380,7 @@ function StatusTrackerStep({
           </div>
 
           {/* Countdown widget for Transparency Window */}
-          {countdown && (application.state === 'TransparencyWindow' || application.state === 'WEBSITE_PUBLICATION') && (
+          {countdown && application.state === 'WEBSITE_PUBLICATION' && (
             <div className="rounded-lg border border-warning bg-warning-soft p-4 dark:bg-warning-soft/30">
               <div className="flex items-center gap-2 mb-3">
                 <Clock className="h-4 w-4 text-warning" />

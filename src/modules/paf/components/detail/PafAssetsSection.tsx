@@ -106,8 +106,8 @@ export function PafAssetsSection({
       <div className="space-y-4">
         {/* Unresolved Flagged Warning Banner */}
         {unresolvedFlagged && (
-          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex items-start gap-3 text-xs text-amber-800 dark:text-amber-300">
-            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="rounded-lg border border-warning-500/40 bg-warning-500/10 p-3 flex items-start gap-3 text-xs text-warning-800 dark:text-warning-300">
+            <AlertTriangle className="w-4 h-4 text-warning-600 dark:text-warning-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <span className="font-semibold">
                 {t('freeze.flagged_action_required_title', {
@@ -170,12 +170,12 @@ export function PafAssetsSection({
                         <td className="py-2 px-3 text-muted-foreground font-mono">{idx + 1}</td>
                         <td className="py-2 px-3">
                           <div className="font-medium text-foreground">{a.asset_type || a.asset_class}</div>
-                          <span className="text-[11px] text-muted-foreground">{a.asset_class}</span>
+                          <span className="text-xs text-muted-foreground">{a.asset_class}</span>
                         </td>
                         <td className="py-2 px-3 font-mono text-muted-foreground">
                           {a.plot_no ? `Plot ${a.plot_no}` : '—'}
                           {geo.lat && geo.lng && (
-                            <div className="flex items-center gap-1 text-[11px] text-primary/80 pt-0.5">
+                            <div className="flex items-center gap-1 text-xs text-primary/80 pt-0.5">
                               <MapPin className="w-3 h-3 shrink-0" />
                               <span>{Number(geo.lat).toFixed(4)}, {Number(geo.lng).toFixed(4)}</span>
                             </div>
@@ -184,7 +184,7 @@ export function PafAssetsSection({
                         <td className="py-2 px-3">
                           <span className="font-semibold text-foreground">{a.quantity}</span> {a.unit}
                           {dims.plinth_area_sqft && (
-                            <div className="flex items-center gap-1 text-[11px] text-muted-foreground pt-0.5">
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground pt-0.5">
                               <Ruler className="w-3 h-3 shrink-0" />
                               <span>{dims.plinth_area_sqft} sq.ft</span>
                               {dims.length_ft && dims.width_ft && (
@@ -196,22 +196,22 @@ export function PafAssetsSection({
                         <td className="py-2 px-3">
                           <div className="space-y-1">
                             {a.freeze_status === 'MATCH' && (
-                              <Badge className="bg-success-soft text-success-soft-foreground border-success text-[11px]">
+                              <Badge className="bg-success-soft text-success-soft-foreground border-success text-xs">
                                 {t('freeze.match', { defaultMessage: 'Pre-Freeze Verified' })}
                               </Badge>
                             )}
                             {a.freeze_status === 'FLAGGED' && (
-                              <Badge className="bg-destructive-soft text-destructive-soft-foreground border-destructive text-[11px]">
+                              <Badge className="bg-destructive-soft text-destructive-soft-foreground border-destructive text-xs">
                                 {t('freeze.flagged', { defaultMessage: 'Post-Freeze Flagged' })}
                               </Badge>
                             )}
                             {a.freeze_status === 'EXEMPT' && (
-                              <Badge variant="outline" className="text-[11px] text-muted-foreground">
+                              <Badge variant="outline" className="text-xs text-muted-foreground">
                                 {t('freeze.exempt', { defaultMessage: 'Exempt Asset' })}
                               </Badge>
                             )}
                             {(!a.freeze_status || a.freeze_status === 'PENDING') && (
-                              <Badge variant="outline" className="text-[11px] text-muted-foreground">
+                              <Badge variant="outline" className="text-xs text-muted-foreground">
                                 {t('freeze.pending', { defaultMessage: 'Pending Verification' })}
                               </Badge>
                             )}
@@ -219,7 +219,7 @@ export function PafAssetsSection({
                             {isFlagged && (
                               <div className="pt-1">
                                 {hasJustification ? (
-                                  <div className="text-[11px] text-success flex items-center gap-1">
+                                  <div className="text-xs text-success flex items-center gap-1">
                                     <span>&check; {t('freeze.justified', { defaultMessage: 'Justified' })}</span>
                                     <button
                                       type="button"
@@ -234,7 +234,7 @@ export function PafAssetsSection({
                                     type="button"
                                     size="sm"
                                     variant="outline"
-                                    className="h-6 text-[10px] px-2 text-warning border-warning/40 hover:bg-warning-soft/30 gap-1"
+                                    className="h-6 text-xs px-2 text-warning border-warning/40 hover:bg-warning-soft/30 gap-1"
                                     onClick={() => openJustificationModal(a)}
                                   >
                                     <AlertTriangle className="w-2.5 h-2.5" />

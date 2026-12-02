@@ -12,7 +12,7 @@ export function useAppTranslation(module_name?: string) {
   return function t(key: string, variablesOrFallback?: any, fallbackStr?: string) {
     let fullKey = key;
     // Known module namespaces in the application
-    const KNOWN_MODULES = ['common', 'project_master', 'admin', 'iam', 'auth', 'land_acquisition', 'paf', 'paf_census', 'possession', 'disbursement'];
+    const KNOWN_MODULES = ['common', 'project_master', 'admin', 'iam', 'auth', 'land_acquisition', 'paf', 'paf_census', 'possession', 'disbursement', 'rnr'];
     
     // Auto-prepend module name if the key doesn't already start with a known module prefix
     // This handles both `t('title')` -> `project_master.title` 

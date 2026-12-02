@@ -8,7 +8,7 @@
  */
 
 import { IUseCase, Result, Ok, Fail } from '@/core'
-import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { POSSESSION_STATES } from '@/core/workflow/flows/possession.flow'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
@@ -147,23 +147,64 @@ export class AdvancePossessionWorkflowUseCase
 
       // 3. Gate SIGNED_LOCKED: Dual statutory signatures and zero active encroachments (BR-47)
       if (toState === POSSESSION_STATES.SIGNED_LOCKED) {
+        // Resolve acquisition mode for mode-aware statutory gates
+        const acqModeId = meta?.acq_mode_id != null ? Number(meta.acq_mode_id) : undefined;
+
         // A. Dual Statutory Signatures (Form-IV joint certificate: Mine Manager + Competent Authority / Collector)
         const collectorSigned =
-          meta?.collector_signed ?? record?.collector_signed ?? false
+          meta?.collector_signed ?? record?.collector_signed ?? false;
         const managerSigned =
-          meta?.manager_signed ?? record?.manager_signed ?? false
+          meta?.manager_signed ?? record?.manager_signed ?? false;
 
         if (!collectorSigned || !managerSigned) {
           return Fail(
             'DUAL_SIGNATURES_REQUIRED: Both Mine Manager and Competent Authority / District Collector signatures are required for Form-IV joint certificate'
-          )
+          );
         }
 
-        // B. Zero Active Encroachments Check (BR-47)
+        // B. Mode-aware statutory gates before SIGNED_LOCKED
+        if (acqModeId === ACQ_MODE_ID.CBA) {
+          const s11Notified =
+            meta?.s11_notified === true || meta?.gazette_s11_ref != null;
+          if (!s11Notified) {
+            return Fail(
+              'ERR_CBA_SECTION_11_NOT_NOTIFIED: CBA Section 11 gazette notification is mandatory before physical possession lock (M5 §11 gate)'
+            );
+          }
+        }
+
+        if (acqModeId === ACQ_MODE_ID.RFCTLARR) {
+          const paymentRecorded =
+            meta?.payment_recorded === true || meta?.paymentRecorded === true;
+          if (!paymentRecorded) {
+            return Fail(
+              'ERR_RFCTLARR_PAYMENT_PREREQUISITE: RFCTLARR §38(1) requires compensation & R&R disbursement to be paid or deposited before physical possession (M8 Pillar 3 inversion)'
+            );
+          }
+        }
+
+        if (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE) {
+          const deedRegNo =
+            meta?.deed_reg_no || record?.deed_reference || meta?.deedReference;
+          if (!deedRegNo) {
+            return Fail(
+              'ERR_DP_DEED_REGISTRATION_REQUIRED: Direct Purchase requires registered sale deed reference (deed_reg_no) before possession lock'
+            );
+          }
+          const sellerSigned =
+            meta?.seller_signed === true || record?.seller_acknowledged === true;
+          if (!sellerSigned) {
+            return Fail(
+              'ERR_DP_SELLER_SIGNED_REQUIRED: Direct Purchase requires seller acknowledgment/signature before possession lock'
+            );
+          }
+        }
+
+        // C. Zero Active Encroachments Check (BR-47)
         if (meta?.hasActiveEncroachments === true) {
           return Fail(
             'ENCROACHMENT_ACTIVE_BLOCKER: Active encroachments detected on land parcel. Eviction must be resolved before physical possession lock (BR-47)'
-          )
+          );
         }
 
         if (this.encroachmentRepo && (record?.proposal_id || meta?.proposalId)) {

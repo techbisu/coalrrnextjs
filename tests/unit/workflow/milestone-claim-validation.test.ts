@@ -362,7 +362,7 @@ describe('Milestone Workflow Claim Validation (BR-30 Desk Exclusivity)', () => {
       vi.mocked((db as any).process.findFirst).mockResolvedValue({
         id: 'proc-d10',
         flow_code: 'LAND_SCHEDULE_CBA',
-        state: 'Drafting',
+        state: 'DRAFTING',
         is_terminal: false,
         claimed_by: 42,
       })

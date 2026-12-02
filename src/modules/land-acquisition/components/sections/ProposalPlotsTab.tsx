@@ -49,19 +49,15 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { PlotScheduleManager } from '@/modules/proposal/components/PlotScheduleManager'
 import { MouzaAbstractSection } from '@/modules/proposal/components/MouzaAbstractSection'
 import { isDraftingState } from '@/core/config/module-codes.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage, PRIOR_PURCHASE_CUTOFF_STAGES } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE, PRIOR_PURCHASE_CUTOFF_STAGES, type WorkflowStage } from '@/core/config/workflow-stages'
 import { ProposalCostSheetSection } from '@/modules/proposal/components/ProposalCostSheetSection'
 
-// Normalize raw db state (e.g. DRAFTING -> Drafting, SUBMITTED -> UnitSubmitted)
-function getNormalizedState(stateStr: string) {
-  // UI display labels (PascalCase), not workflow stage comparisons
-  // eslint-disable-next-line no-restricted-syntax
-  if (!stateStr) return 'Drafting'
-  // eslint-disable-next-line no-restricted-syntax
-  if (isDraftingState(stateStr)) return 'Drafting'
-  // eslint-disable-next-line no-restricted-syntax
-  if (dbValueToWorkflowStage(stateStr) === WORKFLOW_STAGE.SUBMITTED) return 'UnitSubmitted'
-  return stateStr
+// Normalize raw db state (e.g. DRAFT -> DRAFTING, SUBMITTED -> UNIT_SUBMITTED)
+function getNormalizedState(stateStr: string): WorkflowStage {
+  if (!stateStr) return WORKFLOW_STAGE.DRAFTING
+  if (isDraftingState(stateStr)) return WORKFLOW_STAGE.DRAFTING
+  if (stateStr === WORKFLOW_STAGE.SUBMITTED) return WORKFLOW_STAGE.UNIT_SUBMITTED
+  return stateStr as WorkflowStage
 }
 
 export interface AnnexureSummaryData {
@@ -164,9 +160,8 @@ export function ProposalPlotsTab({
   // Amendment A6: Prior purchase tagging allowed during CrossCollieryVerification or Drafting
   // Exact-stage cutoff (not substring) — no role/administrative bypass of the stage cutoff.
   // Uses SSOT PRIOR_PURCHASE_CUTOFF_STAGES from workflow-stages.ts (no local duplication).
-  const stage = dbValueToWorkflowStage(normalizedState)
   const canTagPriorPurchase =
-    stage !== null && PRIOR_PURCHASE_CUTOFF_STAGES.has(stage) &&
+    PRIOR_PURCHASE_CUTOFF_STAGES.has(normalizedState) &&
     hasPermission(user, 'proposal.edit')
 
   const [editPlotId, setEditPlotId] = React.useState<string | null>(null)
@@ -249,7 +244,7 @@ export function ProposalPlotsTab({
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="font-mono text-xs font-bold text-foreground">{displayPlot}</span>
               {r.opt_plot_number && (
-                <Badge variant="outline" className="font-mono text-[10px] w-fit text-muted-foreground px-1 py-0">
+                <Badge variant="outline" className="font-mono text-xs w-fit text-muted-foreground px-1 py-0">
                   {t('plots.prev_plot', { no: r.opt_plot_number })}
                 </Badge>
               )}
@@ -279,7 +274,7 @@ export function ProposalPlotsTab({
                     <span className="font-mono text-xs font-bold text-foreground">{formatNumber(bt.primary_area, 4)} Ac</span>
                   </div>
                   {bt.use_purpose && (
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                    <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
                       {t('plots.purpose')}: {bt.use_purpose}
                     </span>
                   )}
@@ -302,7 +297,7 @@ export function ProposalPlotsTab({
         return (
           <div className="flex flex-col items-end py-1 font-mono text-xs">
             <span className="font-bold text-foreground">{formatNumber(T, 4)} Ac</span>
-            <span className="text-[10px] text-muted-foreground">{t('plots.sub_total_ror')}</span>
+            <span className="text-xs text-muted-foreground">{t('plots.sub_total_ror')}</span>
           </div>
         )
       },
@@ -321,7 +316,7 @@ export function ProposalPlotsTab({
               {formatNumber(P, 4)} Ac
             </span>
             {P > 0 && (
-              <span className="text-[10px] text-destructive/80 font-sans uppercase tracking-wider font-semibold">
+              <span className="text-xs text-destructive/80 font-sans uppercase tracking-wider font-semibold">
                 {t('plots.sub_excluded')}
               </span>
             )}
@@ -344,7 +339,7 @@ export function ProposalPlotsTab({
             <span className={cn('font-bold', avail > 0 ? 'text-success-soft-foreground dark:text-success' : 'text-muted-foreground')}>
               {formatNumber(avail, 4)} Ac
             </span>
-            <span className="text-[10px] text-muted-foreground">{t('plots.sub_annexure_c')}</span>
+            <span className="text-xs text-muted-foreground">{t('plots.sub_annexure_c')}</span>
           </div>
         )
       },
@@ -372,7 +367,7 @@ export function ProposalPlotsTab({
               {stateConfig.label}
             </Badge>
             {state === 'C' && (
-              <span className="text-[10px] text-muted-foreground font-mono">
+              <span className="text-xs text-muted-foreground font-mono">
                 {t('plots.state_c_note', { excluded: formatNumber(P, 2), acq: formatNumber(T - P, 2) })}
               </span>
             )}
@@ -540,7 +535,7 @@ export function ProposalPlotsTab({
               <span className="text-xs font-semibold text-foreground">Total Proposed Area</span>
             </div>
             {activeTab === 'A' && (
-              <Badge variant="outline" className="text-[10px] h-4 px-1.5 border-success text-success bg-success-soft/30 font-semibold">
+              <Badge variant="outline" className="text-xs h-4 px-1.5 border-success text-success bg-success-soft/30 font-semibold">
                 Filtered
               </Badge>
             )}
@@ -553,7 +548,7 @@ export function ProposalPlotsTab({
               {summary.a.plot_count} {summary.a.plot_count === 1 ? 'Plot' : 'Plots'} Surveyed
             </div>
           </div>
-          <div className="text-[11px] text-muted-foreground pt-2 border-t border-border/50">
+          <div className="text-xs text-muted-foreground pt-2 border-t border-border/50">
             Gross cadastral schedule prior to deduplication
           </div>
         </div>
@@ -581,7 +576,7 @@ export function ProposalPlotsTab({
               <span className="text-xs font-semibold text-foreground">Already Acquired / Excluded</span>
             </div>
             {activeTab === 'B' && (
-              <Badge variant="outline" className="text-[10px] h-4 px-1.5 border-destructive text-destructive bg-destructive-soft/30 font-semibold">
+              <Badge variant="outline" className="text-xs h-4 px-1.5 border-destructive text-destructive bg-destructive-soft/30 font-semibold">
                 Filtered
               </Badge>
             )}
@@ -594,7 +589,7 @@ export function ProposalPlotsTab({
               {summary.b.plot_count} {summary.b.plot_count === 1 ? 'Plot' : 'Plots'} Excluded
             </div>
           </div>
-          <div className="text-[11px] text-muted-foreground pt-2 border-t border-border/50">
+          <div className="text-xs text-muted-foreground pt-2 border-t border-border/50">
             Historical purchases & excluded mining land (P &gt; 0)
           </div>
         </div>
@@ -622,7 +617,7 @@ export function ProposalPlotsTab({
               <span className="text-xs font-semibold text-foreground">Net Direct Acquisition</span>
             </div>
             {activeTab === 'C' && (
-              <Badge variant="outline" className="text-[10px] h-4 px-1.5 border-info text-info bg-info-soft/30 font-semibold">
+              <Badge variant="outline" className="text-xs h-4 px-1.5 border-info text-info bg-info-soft/30 font-semibold">
                 Filtered
               </Badge>
             )}
@@ -635,7 +630,7 @@ export function ProposalPlotsTab({
               {summary.c.plot_count} {summary.c.plot_count === 1 ? 'Plot' : 'Plots'} Net Operative
             </div>
           </div>
-          <div className="text-[11px] text-muted-foreground pt-2 border-t border-border/50">
+          <div className="text-xs text-muted-foreground pt-2 border-t border-border/50">
             Statutory gazette & payout scope (Available Area)
           </div>
         </div>
@@ -676,7 +671,7 @@ export function ProposalPlotsTab({
                     )}
                   >
                     <span>All</span>
-                    <span className="font-mono text-[11px] opacity-80">({schedule.items.length})</span>
+                    <span className="font-mono text-xs opacity-80">({schedule.items.length})</span>
                   </button>
 
                   {activeTab !== 'ALL' && (
@@ -884,7 +879,7 @@ function PriorPurchaseTagDialog({
 
           <div className="space-y-4 py-4 text-xs">
             {/* Plot Specs Reference Card */}
-            <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/40 p-3 font-mono">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border bg-muted/40 p-3 font-mono">
               <div>
                 <span className="text-muted-foreground block text-xs">{t('plots.plot_number')}</span>
                 <span className="font-bold text-foreground text-sm">{plot.plot_number}</span>

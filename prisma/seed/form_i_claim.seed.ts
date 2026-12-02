@@ -13,10 +13,10 @@ export async function seedFormIClaim(db: PrismaClient) {
 
   const hashAadhaar = (n: string) => createHash('sha256').update(n).digest('hex').slice(0, 16)
   const claimsData = [
-    { plot_id: plots[0].id, aadhaar: '1234-5678-9012', name: 'Ramesh Kumar Sahoo', share: '12.5000', optEmp: true, bank: 'SBIN0001234', ifsc: 'SBIN0001234', state: 'Published', submittedDaysAgo: 25 },
-    { plot_id: plots[1].id, aadhaar: '2345-6789-0123', name: 'Sita Devi Mohanty', share: '8.2500', optEmp: false, bank: 'ICIC0005678', ifsc: 'ICIC0005678', state: 'TransparencyWindow', submittedDaysAgo: 8 },
-    { plot_id: plots[2].id, aadhaar: '3456-7890-1234', name: 'Bhagirathi Behera', share: '15.7500', optEmp: true, bank: 'PUNB0009012', ifsc: 'PUNB0009012', state: 'TitleScrutiny', submittedDaysAgo: 3 },
-    { plot_id: plots[3].id, aadhaar: '4567-8901-2345', name: 'Anjali Pradhan', share: '6.0000', optEmp: true, bank: 'UBIN0003456', ifsc: 'UBIN0003456', state: 'Drafting', submittedDaysAgo: 0 },
+    { plot_id: plots[0].id, aadhaar: '1234-5678-9012', name: 'Ramesh Kumar Sahoo', share: '12.5000', optEmp: true, bank: 'SBIN0001234', ifsc: 'SBIN0001234', state: 'PAYMENT_ELIGIBLE', submittedDaysAgo: 25 },
+    { plot_id: plots[1].id, aadhaar: '2345-6789-0123', name: 'Sita Devi Mohanty', share: '8.2500', optEmp: false, bank: 'ICIC0005678', ifsc: 'ICIC0005678', state: 'PUBLISHED', submittedDaysAgo: 8 },
+    { plot_id: plots[2].id, aadhaar: '3456-7890-1234', name: 'Bhagirathi Behera', share: '15.7500', optEmp: true, bank: 'PUNB0009012', ifsc: 'PUNB0009012', state: 'TITLE_SCRUTINY', submittedDaysAgo: 3 },
+    { plot_id: plots[3].id, aadhaar: '4567-8901-2345', name: 'Anjali Pradhan', share: '6.0000', optEmp: true, bank: 'UBIN0003456', ifsc: 'UBIN0003456', state: 'DRAFTING', submittedDaysAgo: 0 },
   ]
 
   for (const c of claimsData) {

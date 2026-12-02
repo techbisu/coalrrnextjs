@@ -146,7 +146,7 @@ export function CitizenManualView({
   const CurrentIcon = ICON_MAP[currentManual.iconName] || FileText
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-foreground">
+    <div className="min-h-screen bg-muted-50 dark:bg-muted-950 text-foreground">
       {/* Print-Only Header */}
       <div className="hidden print:block p-6 border-b border-black text-black">
         <div className="flex items-center justify-between pb-3 border-b border-gray-300">
@@ -164,7 +164,7 @@ export function CitizenManualView({
           </div>
         </div>
         <div className="pt-4">
-          <p className="text-xs font-semibold uppercase text-emerald-800">{currentManual.badge}</p>
+          <p className="text-xs font-semibold uppercase text-success-800">{currentManual.badge}</p>
           <h2 className="text-2xl font-black text-black mt-0.5">{currentManual.title}</h2>
           <p className="text-xs text-gray-700 mt-1 italic">{currentManual.statutoryRef}</p>
         </div>
@@ -180,7 +180,7 @@ export function CitizenManualView({
                 href="/citizen"
                 className="hover:text-foreground transition-colors font-medium shrink-0 flex items-center gap-1"
               >
-                <Landmark className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Landmark className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                 <span>Citizen Portal</span>
               </Link>
               <ChevronRight className="h-3 w-3 shrink-0 opacity-50" />
@@ -202,10 +202,10 @@ export function CitizenManualView({
                 variant="outline"
                 size="sm"
                 onClick={handlePrint}
-                className="h-8 gap-1.5 text-xs font-medium border-border/80 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="h-9 gap-1.5 text-xs font-medium border-border/80 hover:bg-muted-100 dark:hover:bg-muted-800"
                 title="Print clean A4 reference guide"
               >
-                <Printer className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                <Printer className="h-3.5 w-3.5 text-muted-600 dark:text-muted-300" />
                 <span className="hidden sm:inline">Print Guide (A4)</span>
               </Button>
 
@@ -213,17 +213,17 @@ export function CitizenManualView({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyLink}
-                className="h-8 gap-1.5 text-xs font-medium border-border/80 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="h-9 gap-1.5 text-xs font-medium border-border/80 hover:bg-muted-100 dark:hover:bg-muted-800"
                 title="Copy link to this guide"
               >
                 {copiedLink ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <Check className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                     <span className="hidden sm:inline">Link Copied</span>
                   </>
                 ) : (
                   <>
-                    <Share2 className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                    <Share2 className="h-3.5 w-3.5 text-muted-600 dark:text-muted-300" />
                     <span className="hidden sm:inline">Share</span>
                   </>
                 )}
@@ -279,10 +279,10 @@ export function CitizenManualView({
             {/* Application Switcher (All 5 Applications) */}
             <div className="rounded-xl border border-border/80 bg-card p-3 shadow-2xs space-y-1.5">
               <div className="px-2 py-1.5 flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Citizen Applications
                 </span>
-                <Badge variant="outline" className="text-[10px] font-medium py-0 px-1.5 h-4">
+                <Badge variant="outline" className="text-xs font-medium py-0 px-1.5 h-4">
                   5 Guides
                 </Badge>
               </div>
@@ -299,7 +299,7 @@ export function CitizenManualView({
                       className={cn(
                         'w-full text-left rounded-lg p-2.5 transition-all flex items-start gap-3 group',
                         isSelected
-                          ? 'bg-emerald-500/10 text-emerald-950 dark:text-emerald-100 border border-emerald-500/30 shadow-2xs font-semibold'
+                          ? 'bg-success-500/10 text-success-950 dark:text-success-100 border border-success-500/30 shadow-2xs font-semibold'
                           : 'hover:bg-muted/60 text-muted-foreground hover:text-foreground'
                       )}
                     >
@@ -307,7 +307,7 @@ export function CitizenManualView({
                         className={cn(
                           'p-1.5 rounded-md shrink-0 transition-colors',
                           isSelected
-                            ? 'bg-emerald-600 text-white dark:bg-emerald-500'
+                            ? 'bg-success-600 text-white dark:bg-success-500'
                             : 'bg-muted text-muted-foreground group-hover:text-foreground'
                         )}
                       >
@@ -319,7 +319,7 @@ export function CitizenManualView({
                             {manual.shortTitle}
                           </p>
                           {isSelected && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 shrink-0" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-success-600 shrink-0" />
                           )}
                         </div>
                         <p className="text-[10.5px] text-muted-foreground truncate mt-0.5">
@@ -335,11 +335,11 @@ export function CitizenManualView({
             {/* Table of Contents for Active Guide (Sticky Desktop) */}
             <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs sticky top-20 space-y-3">
               <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <BookOpen className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <BookOpen className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                   Table of Contents
                 </span>
-                <span className="text-[10px] text-muted-foreground font-mono">
+                <span className="text-xs text-muted-foreground font-mono">
                   {currentManual.sections.length} Sections
                 </span>
               </div>
@@ -354,7 +354,7 @@ export function CitizenManualView({
                       className={cn(
                         'block rounded-md px-2.5 py-1.5 text-xs transition-colors leading-snug',
                         isActive
-                          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
+                          ? 'bg-success-500/10 text-success-700 dark:text-success-300 font-semibold'
                           : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                       )}
                     >
@@ -366,9 +366,9 @@ export function CitizenManualView({
 
               {/* Statutory Assistance Box */}
               <div className="pt-3 border-t border-border/60">
-                <div className="rounded-lg bg-emerald-950/10 dark:bg-emerald-950/40 border border-emerald-500/20 p-3 space-y-2">
-                  <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <div className="rounded-lg bg-success-950/10 dark:bg-success-950/40 border border-success-500/20 p-3 space-y-2">
+                  <p className="text-xs font-bold text-success-900 dark:text-success-200 flex items-center gap-1.5">
+                    <Phone className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                     Need Assistance?
                   </p>
                   <p className="text-[10.5px] text-muted-foreground leading-relaxed">
@@ -376,7 +376,7 @@ export function CitizenManualView({
                   </p>
                   <a
                     href={`tel:${citizenConfig.contact.tollFreeHelpline.replace(/[^0-9]/g, '')}`}
-                    className="block text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+                    className="block text-xs font-mono font-bold text-success-700 dark:text-success-300 hover:underline"
                   >
                     {citizenConfig.contact.tollFreeHelpline}
                   </a>
@@ -395,7 +395,7 @@ export function CitizenManualView({
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge
                     variant="outline"
-                    className="border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-xs font-semibold py-0.5 px-2"
+                    className="border-success-500/40 bg-success-50 text-success-700 dark:border-success-800 dark:bg-success-950/60 dark:text-success-300 text-xs font-semibold py-0.5 px-2"
                   >
                     <Scale className="h-3 w-3 mr-1 inline" />
                     {currentManual.badge}
@@ -413,7 +413,7 @@ export function CitizenManualView({
 
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
-                    <CurrentIcon className="h-7 w-7 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <CurrentIcon className="h-7 w-7 text-success-600 dark:text-success-400 shrink-0" />
                     <span>{currentManual.title}</span>
                   </h1>
                   <p className="mt-1 text-xs text-muted-foreground font-mono">
@@ -451,7 +451,7 @@ export function CitizenManualView({
                   'rounded-xl border p-4 shadow-2xs space-y-2',
                   currentManual.statutoryWarning.type === 'alert'
                     ? 'border-red-500/30 bg-red-500/10 text-red-950 dark:text-red-200'
-                    : 'border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-200'
+                    : 'border-warning-500/30 bg-warning-500/10 text-warning-950 dark:text-warning-200'
                 )}
               >
                 <div className="flex items-center gap-2 font-bold text-xs sm:text-sm">
@@ -460,7 +460,7 @@ export function CitizenManualView({
                       'h-4 w-4 shrink-0',
                       currentManual.statutoryWarning.type === 'alert'
                         ? 'text-red-600 dark:text-red-400'
-                        : 'text-amber-600 dark:text-amber-400'
+                        : 'text-warning-600 dark:text-warning-400'
                     )}
                   />
                   <span>{currentManual.statutoryWarning.title}</span>
@@ -468,7 +468,7 @@ export function CitizenManualView({
                 <p className="text-xs leading-relaxed opacity-90 pl-6">
                   {currentManual.statutoryWarning.content}
                 </p>
-                <p className="text-[10px] font-mono opacity-70 pl-6">
+                <p className="text-xs font-mono opacity-70 pl-6">
                   Governing Statute: {currentManual.statutoryWarning.lawAct}
                 </p>
               </div>
@@ -483,7 +483,7 @@ export function CitizenManualView({
                 </span>
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline"
+                  className="text-success-600 dark:text-success-400 font-semibold hover:underline"
                 >
                   Clear Filter
                 </button>
@@ -506,7 +506,7 @@ export function CitizenManualView({
                     {section.badge && (
                       <Badge
                         variant="secondary"
-                        className="text-[10px] font-semibold py-0.5 px-2"
+                        className="text-xs font-semibold py-0.5 px-2"
                       >
                         {section.badge}
                       </Badge>
@@ -515,7 +515,7 @@ export function CitizenManualView({
 
                   {/* Lead Text */}
                   {section.lead && (
-                    <p className="text-sm font-medium text-foreground/90 leading-relaxed italic bg-muted/30 p-3 rounded-lg border-l-4 border-emerald-500">
+                    <p className="text-sm font-medium text-foreground/90 leading-relaxed italic bg-muted/30 p-3 rounded-lg border-l-4 border-success-500">
                       {section.lead}
                     </p>
                   )}
@@ -535,12 +535,12 @@ export function CitizenManualView({
                       className={cn(
                         'rounded-xl border p-4 space-y-1.5',
                         section.callout.type === 'success'
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200'
+                          ? 'border-success-500/30 bg-success-500/10 text-success-950 dark:text-success-200'
                           : section.callout.type === 'warning'
-                          ? 'border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-200'
+                          ? 'border-warning-500/30 bg-warning-500/10 text-warning-950 dark:text-warning-200'
                           : section.callout.type === 'alert'
                           ? 'border-red-500/30 bg-red-500/10 text-red-950 dark:text-red-200'
-                          : 'border-blue-500/30 bg-blue-500/10 text-blue-950 dark:text-blue-200'
+                          : 'border-info-500/30 bg-info-500/10 text-info-950 dark:text-info-200'
                       )}
                     >
                       <div className="flex items-center gap-2 font-bold text-xs sm:text-sm">
@@ -551,7 +551,7 @@ export function CitizenManualView({
                         {section.callout.message}
                       </p>
                       {section.callout.statutoryRef && (
-                        <p className="text-[10px] font-mono opacity-70 pl-6">
+                        <p className="text-xs font-mono opacity-70 pl-6">
                           Reference: {section.callout.statutoryRef}
                         </p>
                       )}
@@ -564,10 +564,10 @@ export function CitizenManualView({
                       {section.steps.map((step, sIdx) => (
                         <div
                           key={sIdx}
-                          className="rounded-xl border border-border/70 bg-muted/20 p-4 transition-all hover:border-emerald-500/30 space-y-2"
+                          className="rounded-xl border border-border/70 bg-muted/20 p-4 transition-all hover:border-success-500/30 space-y-2"
                         >
                           <div className="flex items-start gap-3">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-xs font-bold text-white shadow-xs">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-success-600 text-xs font-bold text-white shadow-xs">
                               {step.stepNumber}
                             </span>
                             <div className="min-w-0 flex-1">
@@ -593,8 +593,8 @@ export function CitizenManualView({
 
                           {/* Pro Tips */}
                           {step.tips && (
-                            <div className="ml-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 text-[11px] text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <div className="ml-10 rounded-lg bg-success-500/10 border border-success-500/20 px-3 py-1.5 text-xs text-success-900 dark:text-success-200 flex items-center gap-2">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400 shrink-0" />
                               <span>
                                 <strong>Tip:</strong> {step.tips}
                               </span>
@@ -619,7 +619,7 @@ export function CitizenManualView({
                             </div>
                           )}
                           <table className="w-full text-left text-xs">
-                            <thead className="bg-muted text-muted-foreground uppercase tracking-wider text-[10px] font-bold border-b border-border/60">
+                            <thead className="bg-muted text-muted-foreground uppercase tracking-wider text-xs font-bold border-b border-border/60">
                               <tr>
                                 {tbl.headers.map((h, hIdx) => (
                                   <th key={hIdx} className="px-4 py-2.5">
@@ -660,7 +660,7 @@ export function CitizenManualView({
                           className="rounded-xl border border-border/70 bg-muted/10 p-4 space-y-1.5"
                         >
                           <p className="text-xs sm:text-sm font-bold text-foreground flex items-start gap-2">
-                            <HelpCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                            <HelpCircle className="h-4 w-4 text-success-600 dark:text-success-400 shrink-0 mt-0.5" />
                             <span>{item.question}</span>
                           </p>
                           <p className="text-xs text-muted-foreground leading-relaxed pl-6">
@@ -680,7 +680,7 @@ export function CitizenManualView({
                 href="/citizen"
                 className="text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1.5"
               >
-                <Landmark className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Landmark className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                 <span>Return to Citizen Portal Dashboard</span>
               </Link>
 
@@ -689,7 +689,7 @@ export function CitizenManualView({
                   variant="outline"
                   size="sm"
                   onClick={handlePrint}
-                  className="h-8 gap-1.5 text-xs font-medium"
+                  className="h-9 gap-1.5 text-xs font-medium"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   <span>Print This Guide</span>
@@ -704,7 +704,7 @@ export function CitizenManualView({
                     const nextIndex = (currentIndex + 1) % allManuals.length
                     handleManualSelect(allManuals[nextIndex].slug)
                   }}
-                  className="h-8 gap-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="h-9 gap-1.5 text-xs font-medium bg-success-600 hover:bg-success-700 text-white"
                 >
                   <span>Next Guide</span>
                   <ChevronRight className="h-3.5 w-3.5" />

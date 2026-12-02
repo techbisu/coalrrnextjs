@@ -290,6 +290,7 @@ model Project {
   paf_family                paf_family[]
   compensation_payroll      compensation_payroll[]
   rnr_colonies              colony[]                  @relation("colony_project")
+  resettlement_candidate    resettlement_candidate[]
 
   @@index([isActive], map: "idx_project_is_active")
   @@index([tenantId], map: "idx_project_tenant_id")
@@ -468,7 +469,7 @@ model compensation_payroll {
   proj_cd                   String
   payroll_code              String
   multiplication_factor     Decimal                     @default(1.0000) @db.Decimal(6, 4)
-  state                     String                      @default("Drafting")
+  state                     String                      @default("DRAFTING")
   landowner_count           Int                         @default(0)
   total_award               Decimal                     @default(0.00) @db.Decimal(15, 2)
   meta                      String?
@@ -771,7 +772,7 @@ model form_i_claim {
   signed_form_i_doc_id                 String?
   dispute_doc_id                       String?
   dispute_doc_type                     String?                     @db.VarChar(100)
-  state                                String?                     @default("Drafting") @db.VarChar(50)
+  state                                String?                     @default("DRAFTING") @db.VarChar(50)
   citizen_id_hash                      String?
   claimant_name                        String?
   plot_id                              String?
@@ -1237,63 +1238,63 @@ model entity_flag {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model acq_proposal {
-  proposal_id                String                 @id(map: "acq_proposal_pk") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  proposal_no                String                 @unique(map: "acq_proposal_no_uq") @db.VarChar(30)
-  proposal_dt                DateTime               @db.Date
-  mine_cd                    String                 @db.VarChar(30)
-  area_cd                    String                 @db.VarChar(30)
-  proj_cd                    String                 @db.VarChar(30)
+  proposal_id                String                   @id(map: "acq_proposal_pk") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposal_no                String                   @unique(map: "acq_proposal_no_uq") @db.VarChar(30)
+  proposal_dt                DateTime                 @db.Date
+  mine_cd                    String                   @db.VarChar(30)
+  area_cd                    String                   @db.VarChar(30)
+  proj_cd                    String                   @db.VarChar(30)
   acq_mode_id                BigInt
   purpose_justification      String
-  pr_scheme_ref_no           String?                @db.VarChar(100)
-  is_within_pr_limit         Boolean                @default(true)
-  cmd_admin_approval_ref     String?                @db.VarChar(100)
-  total_land_cost_est        Decimal?               @db.Decimal(18, 2)
-  total_rehab_cost_est       Decimal?               @db.Decimal(18, 2)
-  total_employment_cost_est  Decimal?               @db.Decimal(18, 2)
+  pr_scheme_ref_no           String?                  @db.VarChar(100)
+  is_within_pr_limit         Boolean                  @default(true)
+  cmd_admin_approval_ref     String?                  @db.VarChar(100)
+  total_land_cost_est        Decimal?                 @db.Decimal(18, 2)
+  total_rehab_cost_est       Decimal?                 @db.Decimal(18, 2)
+  total_employment_cost_est  Decimal?                 @db.Decimal(18, 2)
   revenue_plan_doc_id        BigInt?
-  overall_status             String                 @default("DRAFT") @db.VarChar(50)
-  tot_acq_area               Decimal?               @db.Decimal(12, 4)
-  tot_aprv_area              Decimal?               @db.Decimal(12, 4)
-  entry_by                   String                 @db.VarChar(20)
-  updt_by                    String?                @db.VarChar(20)
-  entry_ts                   BigInt?                @default(dbgenerated("date_part('epoch'::text, now())"))
-  updt_ts                    BigInt?                @default(dbgenerated("date_part('epoch'::text, now())"))
+  overall_status             String                   @default("DRAFT") @db.VarChar(50)
+  tot_acq_area               Decimal?                 @db.Decimal(12, 4)
+  tot_aprv_area              Decimal?                 @db.Decimal(12, 4)
+  entry_by                   String                   @db.VarChar(20)
+  updt_by                    String?                  @db.VarChar(20)
+  entry_ts                   BigInt?                  @default(dbgenerated("date_part('epoch'::text, now())"))
+  updt_ts                    BigInt?                  @default(dbgenerated("date_part('epoch'::text, now())"))
   del_ts                     BigInt?
-  notification_dt            DateTime?              @db.Date
-  proposal_type              String?                @default("STANDARD_LAP") @db.VarChar(50)
-  rate_tenancy_land_with_emp Decimal?               @default(0) @db.Decimal(18, 2)
-  rate_tenancy_land_no_emp   Decimal?               @default(0) @db.Decimal(18, 2)
-  rate_govt_land             Decimal?               @default(0) @db.Decimal(18, 2)
-  rate_forest_land           Decimal?               @default(0) @db.Decimal(18, 2)
-  employment_proposed_count  Int?                   @default(0)
-  employment_system          String?                @default("PACKAGE_DEAL") @db.VarChar(30)
-  registration_cost_est      Decimal?               @default(0.00) @db.Decimal(18, 2)
-  mutation_cost_est          Decimal?               @default(0.00) @db.Decimal(18, 2)
-  other_costs_est            Decimal?               @default(0.00) @db.Decimal(18, 2)
-  grand_total_cost_est       Decimal?               @default(0.00) @db.Decimal(18, 2)
-  cross_colliery_cds         Json?                  @default("[]")
-  workflow_code              String?                @db.VarChar(40)
-  gazette_s4_ref             String?                @db.VarChar(120)
-  gazette_s4_dt              DateTime?              @db.Date
-  gazette_s7_ref             String?                @db.VarChar(120)
-  gazette_s7_dt              DateTime?              @db.Date
-  gazette_s9_ref             String?                @db.VarChar(120)
-  gazette_s9_dt              DateTime?              @db.Date
-  gazette_s11_ref            String?                @db.VarChar(120)
-  gazette_s11_dt             DateTime?              @db.Date
-  deed_reg_no                String?                @db.VarChar(100)
-  deed_reg_dt                DateTime?              @db.Date
-  state_la_ref               String?                @db.VarChar(120)
-  s19_notified_dt            DateTime?              @db.Date
-  mutation_order_no          String?                @db.VarChar(100)
-  mutation_dt                DateTime?              @db.Date
-  freeze_dt                  DateTime?              @db.Date
-  hq_vetting_mode            String?                @default("OFFLINE") @db.VarChar(10)
-  area                       area                   @relation(fields: [area_cd], references: [area_cd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_area")
-  mine                       mine                   @relation(fields: [mine_cd], references: [mine_cd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_mine")
-  acqu_mode                  acqu_mode              @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_mode")
-  project                    Project                @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_proj")
+  notification_dt            DateTime?                @db.Date
+  proposal_type              String?                  @default("STANDARD_LAP") @db.VarChar(50)
+  rate_tenancy_land_with_emp Decimal?                 @default(0) @db.Decimal(18, 2)
+  rate_tenancy_land_no_emp   Decimal?                 @default(0) @db.Decimal(18, 2)
+  rate_govt_land             Decimal?                 @default(0) @db.Decimal(18, 2)
+  rate_forest_land           Decimal?                 @default(0) @db.Decimal(18, 2)
+  employment_proposed_count  Int?                     @default(0)
+  employment_system          String?                  @default("PACKAGE_DEAL") @db.VarChar(30)
+  registration_cost_est      Decimal?                 @default(0.00) @db.Decimal(18, 2)
+  mutation_cost_est          Decimal?                 @default(0.00) @db.Decimal(18, 2)
+  other_costs_est            Decimal?                 @default(0.00) @db.Decimal(18, 2)
+  grand_total_cost_est       Decimal?                 @default(0.00) @db.Decimal(18, 2)
+  cross_colliery_cds         Json?                    @default("[]")
+  workflow_code              String?                  @db.VarChar(40)
+  gazette_s4_ref             String?                  @db.VarChar(120)
+  gazette_s4_dt              DateTime?                @db.Date
+  gazette_s7_ref             String?                  @db.VarChar(120)
+  gazette_s7_dt              DateTime?                @db.Date
+  gazette_s9_ref             String?                  @db.VarChar(120)
+  gazette_s9_dt              DateTime?                @db.Date
+  gazette_s11_ref            String?                  @db.VarChar(120)
+  gazette_s11_dt             DateTime?                @db.Date
+  deed_reg_no                String?                  @db.VarChar(100)
+  deed_reg_dt                DateTime?                @db.Date
+  state_la_ref               String?                  @db.VarChar(120)
+  s19_notified_dt            DateTime?                @db.Date
+  mutation_order_no          String?                  @db.VarChar(100)
+  mutation_dt                DateTime?                @db.Date
+  freeze_dt                  DateTime?                @db.Date
+  hq_vetting_mode            String?                  @default("OFFLINE") @db.VarChar(10)
+  area                       area                     @relation(fields: [area_cd], references: [area_cd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_area")
+  mine                       mine                     @relation(fields: [mine_cd], references: [mine_cd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_mine")
+  acqu_mode                  acqu_mode                @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_mode")
+  project                    Project                  @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_proj")
   plot_schedule              plot_schedule[]
   order                      order[]
   mutation                   mutation[]
@@ -1304,6 +1305,7 @@ model acq_proposal {
   possession_proposal        possession_proposal[]
   record                     record[]
   payroll                    payroll[]
+  resettlement_candidate     resettlement_candidate[]
 
   @@index([area_cd, mine_cd], map: "idx_acq_proposal_area_mine")
   @@index([proj_cd], map: "idx_acq_proposal_proj", where: raw("(del_ts IS NULL)"))
@@ -1657,50 +1659,52 @@ model paf_asset {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model paf_family {
-  paf_id                  String              @id
-  proposal_id             String              @db.Uuid
-  proj_cd                 String              @db.VarChar(30)
+  paf_id                  String                  @id
+  proposal_id             String                  @db.Uuid
+  proj_cd                 String                  @db.VarChar(30)
   family_head_name        String
-  pan_hash                String              @db.Char(64)
-  pan_last4               String              @db.VarChar(4)
-  pan_verified            Boolean             @default(false)
-  pan_verified_by         String?             @db.VarChar(64)
+  pan_hash                String                  @db.Char(64)
+  pan_last4               String                  @db.VarChar(4)
+  pan_verified            Boolean                 @default(false)
+  pan_verified_by         String?                 @db.VarChar(64)
   pan_verified_ts         BigInt?
-  aadhaar_hash            String?             @db.Char(64)
-  aadhaar_last4           String?             @db.VarChar(4)
+  aadhaar_hash            String?                 @db.Char(64)
+  aadhaar_last4           String?                 @db.VarChar(4)
   category                String
   category_description    String?
   dependency_years        Int?
   sc_st_obc               String?
-  is_bpl                  Boolean?            @default(false)
-  is_female_headed        Boolean?            @default(false)
-  has_disabled_member     Boolean?            @default(false)
+  is_bpl                  Boolean?                @default(false)
+  is_female_headed        Boolean?                @default(false)
+  has_disabled_member     Boolean?                @default(false)
   income_source           String?
   occupation              String?
-  socioeconomic           Json?               @default("{}")
-  census_state            String              @default("INTAKE")
-  source                  String              @default("FIELD_APP")
+  socioeconomic           Json?                   @default("{}")
+  census_state            String                  @default("INTAKE")
+  source                  String                  @default("FIELD_APP")
   client_ts               BigInt?
-  sync_id                 String?             @db.Uuid
+  sync_id                 String?                 @db.Uuid
   superseded_by           String?
-  entry_by                String              @db.VarChar(64)
+  entry_by                String                  @db.VarChar(64)
   entry_ts                BigInt
-  updt_by                 String?             @db.VarChar(64)
+  updt_by                 String?                 @db.VarChar(64)
   updt_ts                 BigInt?
-  owner_id                String?             @db.Uuid
-  supersedes_id           String?             @db.VarChar(64)
+  owner_id                String?                 @db.Uuid
+  supersedes_id           String?                 @db.VarChar(64)
+  resettlement_option     String?                 @db.VarChar(20)
   paf_asset               paf_asset[]
   paf_card                paf_card?
-  land_owner              land_owner?         @relation(fields: [owner_id], references: [owner_id], onUpdate: NoAction, map: "fk_paf_family_owner")
-  project                 Project             @relation(fields: [proj_cd], references: [projCd], onUpdate: NoAction, map: "fk_paf_family_project")
-  acq_proposal            acq_proposal        @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction, map: "fk_paf_family_proposal")
-  paf_family              paf_family?         @relation("paf_familyTopaf_family", fields: [superseded_by], references: [paf_id], onDelete: NoAction, onUpdate: NoAction)
-  other_paf_family        paf_family[]        @relation("paf_familyTopaf_family")
-  supersedes_paf_family   paf_family?         @relation("paf_familySupersedes", fields: [supersedes_id], references: [paf_id], onUpdate: NoAction, map: "paf_family_supersedes_id_fkey")
-  superseded_paf_families paf_family[]        @relation("paf_familySupersedes")
+  land_owner              land_owner?             @relation(fields: [owner_id], references: [owner_id], onUpdate: NoAction, map: "fk_paf_family_owner")
+  project                 Project                 @relation(fields: [proj_cd], references: [projCd], onUpdate: NoAction, map: "fk_paf_family_project")
+  acq_proposal            acq_proposal            @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction, map: "fk_paf_family_proposal")
+  paf_family              paf_family?             @relation("paf_familyTopaf_family", fields: [superseded_by], references: [paf_id], onDelete: NoAction, onUpdate: NoAction)
+  other_paf_family        paf_family[]            @relation("paf_familyTopaf_family")
+  supersedes_paf_family   paf_family?             @relation("paf_familySupersedes", fields: [supersedes_id], references: [paf_id], onUpdate: NoAction, map: "paf_family_supersedes_id_fkey")
+  superseded_paf_families paf_family[]            @relation("paf_familySupersedes")
   paf_family_member       paf_family_member[]
-  colony_plots            colony_plot?        @relation("colony_plot_paf")
-  plot_allotments         plot_allotment?     @relation("plot_allotment_paf")
+  colony_plots            colony_plot?            @relation("colony_plot_paf")
+  plot_allotments         plot_allotment?         @relation("plot_allotment_paf")
+  resettlement_candidate  resettlement_candidate?
 
   @@unique([proposal_id, pan_hash], map: "uq_paf_pan_per_proposal", where: raw("(superseded_by IS NULL)"))
   @@unique([proj_cd, pan_hash], map: "uq_paf_family_proj_pan_active", where: raw("(superseded_by IS NULL)"))
@@ -2052,18 +2056,23 @@ model sor_rate {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model colony {
-  colony_id   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  colony_code String    @unique @db.VarChar(50)
-  colony_name String    @db.VarChar(200)
-  proj_cd     String?   @db.VarChar(30)
-  mouza_lgd   BigInt?
-  total_plots Int       @default(0)
-  is_urban    Boolean   @default(false)
-  status      String    @default("ACTIVE") @db.VarChar(20)
-  entry_by    String?   @default("system") @db.VarChar(64)
-  entry_ts    DateTime? @default(now()) @db.Timestamp(6)
-  mouza       mouza?    @relation("colony_mouza", fields: [mouza_lgd], references: [mouza_lgd], onDelete: NoAction, onUpdate: NoAction, map: "colony_mouza_lgd_fkey")
-  project     Project?  @relation("colony_project", fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "colony_proj_cd_fkey")
+  colony_id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  colony_code                  String    @unique @db.VarChar(50)
+  colony_name                  String    @db.VarChar(200)
+  proj_cd                      String?   @db.VarChar(30)
+  mouza_lgd                    BigInt?
+  total_plots                  Int       @default(0)
+  is_urban                     Boolean   @default(false)
+  status                       String    @default("PENDING_APPROVAL") @db.VarChar(40)
+  entry_by                     String?   @default("system") @db.VarChar(64)
+  entry_ts                     DateTime? @default(now()) @db.Timestamp(6)
+  updt_by                      String?   @db.VarChar(64)
+  updt_ts                      DateTime? @db.Timestamptz(6)
+  civic_amenities_certified    Boolean   @default(false)
+  civic_amenities_certified_at DateTime? @db.Timestamptz(6)
+  civic_amenities_certified_by String?   @db.VarChar(64)
+  mouza                        mouza?    @relation("colony_mouza", fields: [mouza_lgd], references: [mouza_lgd], onDelete: NoAction, onUpdate: NoAction, map: "colony_mouza_lgd_fkey")
+  project                      Project?  @relation("colony_project", fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "colony_proj_cd_fkey")
 
   @@schema("rnr")
 }
@@ -2074,7 +2083,7 @@ model colony_plot {
   plot_no           String      @db.VarChar(30)
   area_sqm          Decimal     @default(100.00) @db.Decimal(10, 2)
   status            String      @default("VACANT") @db.VarChar(20)
-  allotted_paf_id   String?     @unique(map: "uq_colony_plot_allotment") @db.VarChar(64)
+  allotted_paf_id   String?     @unique(map: "uq_colony_plot_allotment", where: raw("((allotted_paf_id IS NOT NULL) AND ((status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'Cancelled'::character varying, 'VACANT'::character varying])::text[])))")) @db.VarChar(64)
   allotment_ref     String?     @db.VarChar(100)
   allotted_at       DateTime?   @db.Timestamp(6)
   allotted_by       String?     @db.VarChar(64)
@@ -2092,17 +2101,22 @@ model colony_plot {
 model plot_allotment {
   allotment_id      String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   allotment_ref     String     @unique @db.VarChar(100)
-  paf_id            String     @unique(map: "uq_rnr_plot_allotment_paf") @db.VarChar(64)
+  paf_id            String     @unique(map: "uq_rnr_plot_allotment_paf", where: raw("((paf_id IS NOT NULL) AND ((status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'Cancelled'::character varying])::text[])))")) @db.VarChar(64)
   colony_code       String     @db.VarChar(50)
   plot_no           String     @db.VarChar(30)
   plot_area_sqm     Decimal    @default(100.00) @db.Decimal(10, 2)
   allotted_at       DateTime   @default(now()) @db.Timestamp(6)
   allotted_by       String?    @default("system") @db.VarChar(64)
-  status            String     @default("ALLOTTED") @db.VarChar(30)
-  possession_status String?    @default("POSSESSION_GIVEN") @db.VarChar(30)
+  status            String     @default("DRAFT") @db.VarChar(30)
+  possession_status String?    @default("PENDING") @db.VarChar(30)
   order_no          String?    @db.VarChar(100)
   entry_by          String?    @default("system") @db.VarChar(64)
   entry_ts          DateTime?  @default(now()) @db.Timestamp(6)
+  deed_reg_no       String?    @db.VarChar(100)
+  deed_reg_date     DateTime?  @db.Timestamptz(6)
+  updt_by           String?    @db.VarChar(64)
+  updt_ts           DateTime?  @db.Timestamptz(6)
+  remarks           String?
   paf_family        paf_family @relation("plot_allotment_paf", fields: [paf_id], references: [paf_id], onDelete: NoAction, onUpdate: NoAction, map: "plot_allotment_paf_id_fkey")
 
   @@schema("rnr")
@@ -2111,7 +2125,7 @@ model plot_allotment {
 model payroll {
   id               String        @id
   payroll_code     String
-  state            String        @default("Drafting") @db.VarChar(30)
+  state            String        @default("DRAFTING") @db.VarChar(30)
   family_count     Int           @default(0)
   total_award      Decimal       @default(0.00) @db.Decimal(18, 2)
   is_rfctlarr_mode Boolean       @default(false)
@@ -2965,10 +2979,11 @@ model workflow_action {
 }
 
 model payroll_family_materialization {
-  payroll_id      String
-  paf_id          String
-  materialized_at DateTime @default(now()) @db.Timestamptz(6)
-  materialized_by String?
+  payroll_id             String
+  paf_id                 String
+  materialized_at        DateTime                @default(now()) @db.Timestamptz(6)
+  materialized_by        String?
+  resettlement_candidate resettlement_candidate?
 
   @@id([payroll_id, paf_id], map: "pk_payroll_family_materialization")
   @@index([payroll_id], map: "idx_payroll_fam_mat_payroll")
@@ -3031,6 +3046,31 @@ model possession_proposal {
 
   @@index([proposal_id], map: "idx_poss_proposal_proposal_id")
   @@schema("possession")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model resettlement_candidate {
+  candidate_id                   String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paf_id                         String                         @unique(map: "uq_resettlement_candidate_active_paf", where: raw("((status)::text <> 'CANCELLED'::text)"))
+  payroll_id                     String
+  proposal_id                    String                         @db.Uuid
+  proj_cd                        String?                        @db.VarChar(30)
+  award_no                       String?                        @db.VarChar(100)
+  status                         String                         @default("ELIGIBLE") @db.VarChar(30)
+  created_at                     DateTime                       @default(now()) @db.Timestamptz(6)
+  updated_at                     DateTime                       @default(now()) @db.Timestamptz(6)
+  created_by                     String?                        @db.VarChar(64)
+  payroll_family_materialization payroll_family_materialization @relation(fields: [payroll_id, paf_id], references: [payroll_id, paf_id], onUpdate: NoAction, map: "fk_resettlement_candidate_mat")
+  paf_family                     paf_family                     @relation(fields: [paf_id], references: [paf_id], onUpdate: NoAction)
+  project                        Project?                       @relation(fields: [proj_cd], references: [projCd], onDelete: Restrict, onUpdate: NoAction)
+  acq_proposal                   acq_proposal                   @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction)
+
+  @@unique([payroll_id, paf_id], map: "uq_resettlement_candidate_payroll_paf")
+  @@index([payroll_id], map: "idx_resettlement_candidate_payroll")
+  @@index([proj_cd, status], map: "idx_resettlement_candidate_proj_status")
+  @@index([proposal_id], map: "idx_resettlement_candidate_proposal")
+  @@schema("rnr")
 }
 
 enum ScopeLevel {

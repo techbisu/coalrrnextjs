@@ -67,7 +67,7 @@ vi.mock('@/lib/db', () => {
       },
       process: {
         findFirst: vi.fn(async ({ where }: any) => {
-          return { id: 'proc-1', flow_code: 'LAND_SCHEDULE_CBA', state: 'Drafting' }
+          return { id: 'proc-1', flow_code: 'LAND_SCHEDULE_CBA', state: 'DRAFTING' }
         }),
       },
       mine: {
@@ -181,10 +181,10 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
     })
 
     it('flags multi-target states appropriately', () => {
-      expect(isMultiTargetState('CrossCollieryVerification')).toBe(true)
+      expect(isMultiTargetState('CROSS_COLLIERY_VERIFICATION')).toBe(true)
       expect(isMultiTargetState('UnitSubmitted')).toBe(false)
-      expect(isMultiTargetState('AreaVetting')).toBe(false)
-      expect(isMultiTargetState('HqVetting')).toBe(false)
+      expect(isMultiTargetState('AREA_VETTING')).toBe(false)
+      expect(isMultiTargetState('HQ_VETTING')).toBe(false)
     })
   })
 
@@ -209,12 +209,12 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
       const route = await router.resolveRoute({
         entityType: 'acq_land_schedule',
         entityId: 'prop-main',
-        targetStateOrPhase: 'AreaVetting',
+        targetStateOrPhase: 'AREA_VETTING',
         actorUserId: 101, // Unit surveyor forwarding up
         intent: 'forward',
       })
 
-      expect(route.targetState).toBe('AreaVetting')
+      expect(route.targetState).toBe('AREA_VETTING')
       expect(route.scopeMode).toBe('SAME_TIER') // default scopeMode on route, desk has LEVEL_UP
       expect(route.desks).toHaveLength(1)
       expect(route.desks[0].scopeMode).toBe('LEVEL_UP')
@@ -230,7 +230,7 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
       const route = await router.resolveRoute({
         entityType: 'acq_land_schedule',
         entityId: 'prop-main',
-        targetStateOrPhase: 'AreaVetting',
+        targetStateOrPhase: 'AREA_VETTING',
         actorUserId: 201, // Area Land Officer forwarding to Area GM
         intent: 'peer_forward',
         action: 'PEER_FORWARD',
@@ -248,12 +248,12 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
       const route = await router.resolveRoute({
         entityType: 'acq_land_schedule',
         entityId: 'prop-main',
-        targetStateOrPhase: 'HqVetting',
+        targetStateOrPhase: 'HQ_VETTING',
         actorUserId: 202, // Area GM forwarding to HQ
         intent: 'forward',
       })
 
-      expect(route.targetState).toBe('HqVetting')
+      expect(route.targetState).toBe('HQ_VETTING')
       expect(route.desks).toHaveLength(1)
       expect(route.desks[0].scopeMode).toBe('LEVEL_UP')
       expect(route.desks[0].scope).toEqual({ level: 'HQ', areaCd: null, mineCd: null })
@@ -267,12 +267,12 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
       const route = await router.resolveRoute({
         entityType: 'acq_land_schedule',
         entityId: 'prop-main',
-        targetStateOrPhase: 'CrossCollieryVerification',
+        targetStateOrPhase: 'CROSS_COLLIERY_VERIFICATION',
         actorUserId: 201, // Area Land Officer
         intent: 'forward',
       })
 
-      expect(route.targetState).toBe('CrossCollieryVerification')
+      expect(route.targetState).toBe('CROSS_COLLIERY_VERIFICATION')
       expect(route.scopeMode).toBe('MULTI_TARGET')
       expect(route.desks).toHaveLength(1)
       expect(route.desks[0].role).toBe('Surveyor') // Canonical role, NOT AdjacentCollierySurveyor
@@ -304,7 +304,7 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
       const route = await router.resolveRoute({
         entityType: 'acq_land_schedule',
         entityId: 'prop-vacant',
-        targetStateOrPhase: 'CrossCollieryVerification',
+        targetStateOrPhase: 'CROSS_COLLIERY_VERIFICATION',
         actorUserId: 201,
       })
 
@@ -317,7 +317,7 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
       await expect(
         router.resolveMultiTargetRoute({
           entityId: 'prop-no-adj',
-          targetStateOrPhase: 'CrossCollieryVerification',
+          targetStateOrPhase: 'CROSS_COLLIERY_VERIFICATION',
           actorUserId: 201,
         })
       ).rejects.toThrow(/has no cross_colliery_cds but the transition is MULTI_TARGET/)

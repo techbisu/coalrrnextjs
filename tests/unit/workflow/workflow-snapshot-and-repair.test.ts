@@ -43,6 +43,12 @@ vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => ({
   },
 }));
 
+vi.mock('@/core/workflow/guards/ChecklistFullySatisfiedGuard', () => ({
+  checklistFullySatisfiedGuard: {
+    checkPhaseChecklistRequirement: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: true }),
+  },
+}));
+
 describe('Review Items 8.4 & 8.5: Workflow Snapshot & Self-Healing Architecture', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -219,7 +225,7 @@ describe('Review Items 8.4 & 8.5: Workflow Snapshot & Self-Healing Architecture'
       vi.mocked(db.process.findFirst).mockResolvedValue({
         id: 'proc-active',
         flow_code: 'LAND_SCHEDULE_CBA',
-        state: 'CrossCollieryVerification',
+        state: 'CROSS_COLLIERY_VERIFICATION',
       } as any);
       vi.mocked(db.workflow_action.findMany).mockResolvedValue([] as any);
 
@@ -230,7 +236,7 @@ describe('Review Items 8.4 & 8.5: Workflow Snapshot & Self-Healing Architecture'
         { userId: 42, userName: 'Officer Test', role: 'UnitOffice' }
       );
 
-      expect(snapshot.currentState.stateCode).toBe('CrossCollieryVerification');
+      expect(snapshot.currentState.stateCode).toBe('CROSS_COLLIERY_VERIFICATION');
       // Sourced dynamically from landAcquisitionCbaFlow metadata, not hardcoded map!
       expect(snapshot.currentState.label).toBe('Cross-Colliery Verification');
       expect(snapshot.currentState.color).toBe('blue');
@@ -275,6 +281,48 @@ describe('Review Items 8.4 & 8.5: Workflow Snapshot & Self-Healing Architecture'
       expect(snapshot.currentState.stateCode).toBe('SIGNED_LOCKED');
       expect(snapshot.currentState.label).toBe('Possession Sealed & Locked');
       expect(snapshot.currentState.isTerminal).toBe(true);
+    });
+
+    it('defaults EMPLOYMENT_APP fallback state to POOLING and populates availableTransitions via buildTransitionOptions', async () => {
+      vi.mocked(db.process.findFirst).mockResolvedValue(null as any);
+      vi.mocked((db as any).application.findFirst).mockResolvedValue(null as any);
+      vi.mocked(db.workflow_action.findMany).mockResolvedValue([] as any);
+
+      const snapshot = await workflowFallbackSnapshotService.buildEntityFallbackSnapshot(
+        MODULE_CODES.EMPLOYMENT_APP,
+        CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        'emp-app-new',
+        { userId: 60, userName: 'Surveyor Test', role: 'Surveyor' }
+      );
+
+      expect(snapshot.currentState.stateCode).toBe('POOLING');
+      expect(snapshot.currentState.label).toBe('Nominee Pooling');
+      expect(snapshot.currentState.isTerminal).toBe(false);
+      expect(snapshot.availableTransitions.length).toBeGreaterThan(0);
+      expect(snapshot.availableTransitions.some((t) => t.toState === 'THRESHOLD_MET')).toBe(true);
+      expect(snapshot.availableTransitions.some((t) => t.toState === 'REJECTED')).toBe(true);
+    });
+
+    it('resolves EMPLOYMENT_APP process state and populates availableTransitions via buildTransitionOptions', async () => {
+      vi.mocked(db.process.findFirst).mockResolvedValue({
+        id: 'proc-emp-1',
+        flow_code: 'EMPLOYMENT_APP',
+        state: 'UNIT_VERIFICATION',
+      } as any);
+      vi.mocked(db.workflow_action.findMany).mockResolvedValue([] as any);
+
+      const snapshot = await workflowFallbackSnapshotService.buildEntityFallbackSnapshot(
+        MODULE_CODES.EMPLOYMENT_APP,
+        CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        'emp-app-active',
+        { userId: 61, userName: 'Colliery Manager', role: 'CollieryManager' }
+      );
+
+      expect(snapshot.currentState.stateCode).toBe('UNIT_VERIFICATION');
+      expect(snapshot.currentState.label).toBe('Colliery/Unit Verification & Scrutiny');
+      expect(snapshot.currentState.isTerminal).toBe(false);
+      expect(snapshot.availableTransitions.some((t) => t.toState === 'AREA_VERIFICATION')).toBe(true);
+      expect(snapshot.availableTransitions.some((t) => t.toState === 'FORM_V_SUBMITTED')).toBe(true);
     });
   });
 });

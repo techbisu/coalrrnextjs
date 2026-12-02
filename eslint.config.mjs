@@ -29,9 +29,45 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "@next/next/no-img-element": "off",
     "@next/next/no-html-link-for-pages": "off",
     
-    // General JavaScript rules
+    // Design System: Raw palette class ban (Phase 7)
+    // Only brand, success, warning, destructive, info, muted, border tokens allowed.
+    // Design System: Text size floor (Phase 7)
+    // Design System: Touch target height floor (Phase 7)
     "no-restricted-syntax": [
       "error",
+      {
+        "selector": "Literal[value=/^bg-(amber|emerald|rose|slate|orange|sky|teal|blue|indigo)-/]",
+        "message": "Raw palette background class detected. Use semantic tokens: brand/success/warning/destructive/info/muted/border (with -soft/-foreground variants). See docs/ui-design-system.md.",
+      },
+      {
+        "selector": "Literal[value=/^text-(amber|emerald|rose|slate|orange|sky|teal|blue|indigo)-/]",
+        "message": "Raw palette text color class detected. Use semantic tokens: brand/success/warning/destructive/info/muted/border foreground variants. See docs/ui-design-system.md.",
+      },
+      {
+        "selector": "Literal[value=/^border-(amber|emerald|rose|slate|orange|sky|teal|blue|indigo)-/]",
+        "message": "Raw palette border color class detected. Use semantic tokens: brand/success/warning/destructive/info/muted/border. See docs/ui-design-system.md.",
+      },
+      {
+        "selector": "Literal[value=/^text-\\[9px\\]$/]",
+        "message": "text-[9px] below 12px typography floor. Use text-xs (12px minimum).",
+      },
+      {
+        "selector": "Literal[value=/^text-\\[10px\\]$/]",
+        "message": "text-[10px] below 12px typography floor. Use text-xs (12px minimum).",
+      },
+      {
+        "selector": "Literal[value=/^text-\\[11px\\]$/]",
+        "message": "text-[11px] below 12px typography floor. Use text-xs (12px minimum).",
+      },
+      {
+        // Design System: Touch target height floor — h-7/h-8 below 44px (h-9 minimum)
+        "selector": "Literal[value=/^h-7$/]",
+        "message": "h-7 below 44px touch target floor. Use h-9 minimum for interactive elements.",
+      },
+      {
+        "selector": "Literal[value=/^h-8$/]",
+        "message": "h-8 below 44px touch target floor. Use h-9 minimum for interactive elements.",
+      },
       {
         // Block every `(db as any)` cast — bypasses the typed Prisma client and
         // historically hid phantom delegates that crashed at runtime (TypeError/P2021).
@@ -47,9 +83,25 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
         "selector": "CallExpression[callee.name='BigInt'] CallExpression[callee.object.name='Date'][callee.property.name='now']",
         "message": "BigInt(Date.now()) writes epoch MILLISECONDS into *_ts columns that store epoch SECONDS (1000x corruption). Use nowEpoch() from '@/shared/utils/epoch'. See .agents/rules/database.md (CR2 / DEC-7).",
       },
-      // DEC-41: Prevent inline mixed-case workflow stage string literals.
+      // DEC-41 / DEC-60 (M107): Prevent inline mixed-case workflow stage string literals.
       // Always import from WORKFLOW_STAGE in src/core/config/workflow-stages.ts
-      // and compare with dbValueToWorkflowStage() for DB-read values.
+      // and compare DB-read UPPER_SNAKE_CASE values directly (runtime translation helpers are forbidden).
+      {
+        "selector": "Identifier[name='dbValueToWorkflowStage']",
+        "message": "dbValueToWorkflowStage was removed in M107. DB stores canonical UPPER_SNAKE_CASE directly; use direct equality against WORKFLOW_STAGE.* / WORKFLOW_STATES.*. See .agents/rules/workflow-state-naming.md.",
+      },
+      {
+        "selector": "Identifier[name='workflowStageToDbValue']",
+        "message": "workflowStageToDbValue was removed in M107. DB stores canonical UPPER_SNAKE_CASE directly; use WORKFLOW_STAGE.* / WORKFLOW_STATES.*. See .agents/rules/workflow-state-naming.md.",
+      },
+      {
+        "selector": "Identifier[name='DB_VALUE_TO_STAGE']",
+        "message": "DB_VALUE_TO_STAGE was removed in M107. Compare DB UPPER_SNAKE_CASE values directly. See .agents/rules/workflow-state-naming.md.",
+      },
+      {
+        "selector": "Identifier[name='STAGE_TO_DB_VALUE']",
+        "message": "STAGE_TO_DB_VALUE was removed in M107. Use canonical UPPER_SNAKE_CASE WORKFLOW_STAGE.* constants directly. See .agents/rules/workflow-state-naming.md.",
+      },
       {
         "selector": "Literal[value='Drafting']",
         "message": "Inline workflow stage 'Drafting' detected. Use WORKFLOW_STAGE.DRAFTING from '@/core/config/workflow-stages' instead.",

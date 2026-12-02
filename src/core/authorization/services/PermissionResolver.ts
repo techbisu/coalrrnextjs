@@ -39,6 +39,10 @@ export class PermissionResolver {
         return ['employment.view', 'claim.view', 'project.view'];
       case MODULE_CODES.FORM_I_CLAIM:
         return ['claim.view', 'project.view'];
+      case MODULE_CODES.RNR_PAYROLL:
+      case MODULE_CODES.RNR_ALLOTMENT:
+      case MODULE_CODES.RNR_COLONY:
+        return ['rnr.view', 'project.view'];
       default: {
         const lower = (canonicalModule || moduleCode).toLowerCase().replace(/_/g, '.');
         return [`${lower}.view`, 'project.view'];
@@ -79,6 +83,26 @@ export class PermissionResolver {
         if (act === 'edit' || act === 'create') return ['employment.edit', 'claim.edit'];
         if (act === 'review' || act === 'approve') return ['employment.approve', 'claim.approve'];
         return [`employment.${act}`];
+
+      case MODULE_CODES.RNR_PAYROLL:
+      case MODULE_CODES.RNR_ALLOTMENT:
+      case MODULE_CODES.RNR_COLONY:
+        if (act === 'create' || act === 'edit') return ['rnr.create', 'rnr.assemble', 'rnr.edit'];
+        if (act === 'review' || act === 'approve') {
+          return ['rnr.area_vet', 'rnr.hq_vet', 'rnr.award.publish', 'workflow.approve'];
+        }
+        if (act === 'transition') {
+          return [
+            'rnr.create',
+            'rnr.assemble',
+            'rnr.area_vet',
+            'rnr.hq_vet',
+            'rnr.award.publish',
+            'workflow.approve',
+            'workflow.transition',
+          ];
+        }
+        return [`rnr.${act}`, 'workflow.approve'];
 
       default: {
         const lower = (canonicalModule || moduleCode).toLowerCase().replace(/_/g, '.');

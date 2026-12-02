@@ -18,7 +18,8 @@ import {
   CLAIM_UNVERIFIED_OPEN_QUOTA,
   CLAIM_UNVERIFIED_PROOF_DOCS,
   CLAIM_FALSE_CLAIM_DECLARATION_Q_NO,
-  CLAIM_STATES, } from '@/core/config/claims.config'
+  CLAIM_STATES,
+} from '@/core/config/claims.config'
 import type { ClaimOwnershipSource } from '@/core/config/claims.config'
 import { isClaimInactive } from '@/shared/utils/claim.utils'
 
@@ -31,11 +32,6 @@ const STATUTORY_NOTIFIED_STATES_BY_MODE: Record<number, string[]> = {
     WORKFLOW_STATES.LAND_SCHEDULE_CBA.PUBLISHED,
     'APPROVED',
     'NOTIFIED',
-    'GazetteS9Published',
-    'GazetteS11Pending',
-    'GazetteS11Published',
-    'MutationPending',
-    'Published',
   ],
   [ACQ_MODE_ID.RFCTLARR]: [
     WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.SEC19_PUBLISHED,
@@ -43,7 +39,6 @@ const STATUTORY_NOTIFIED_STATES_BY_MODE: Record<number, string[]> = {
     WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.PUBLISHED,
     'APPROVED',
     'NOTIFIED',
-    'Sec19Published',
   ],
   [ACQ_MODE_ID.DIRECT_PURCHASE]: [
     WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED,
@@ -52,8 +47,6 @@ const STATUTORY_NOTIFIED_STATES_BY_MODE: Record<number, string[]> = {
     WORKFLOW_STATES.LAND_SCHEDULE_DP.PUBLISHED,
     'APPROVED',
     'NOTIFIED',
-    'DeedExecuted',
-    'CompensationPending',
   ],
   [ACQ_MODE_ID.GOVT_TRANSFER]: [
     WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED,
@@ -372,11 +365,20 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 
       // Prevent duplicate claim by same land loser on same plot
       if (primaryPlotId) {
-        const existing = typeof this.claimRepository.findBlockingClaimForCitizenAndPlot === 'function'
-          ? await this.claimRepository.findBlockingClaimForCitizenAndPlot(citizen_id_hash, primaryPlotId, CLAIM_INACTIVE_STATES)
-          : await this.claimRepository.findByCitizenAndPlot(citizen_id_hash, primaryPlotId)
+        const existing =
+          typeof this.claimRepository.findBlockingClaimForCitizenAndPlot === 'function'
+            ? await this.claimRepository.findBlockingClaimForCitizenAndPlot(
+                citizen_id_hash,
+                primaryPlotId,
+                CLAIM_INACTIVE_STATES
+              )
+            : await this.claimRepository.findByCitizenAndPlot(citizen_id_hash, primaryPlotId)
         const existingState = String(existing?.state || '')
-        if (existing && !(CLAIM_INACTIVE_STATES as readonly string[]).includes(existingState)) {
+        if (
+          existing &&
+          !(CLAIM_INACTIVE_STATES as readonly string[]).includes(existingState) &&
+          !isClaimInactive(existingState.toUpperCase())
+        ) {
           return Fail(
             `claims.active_claim_exists_for_plot: An active Form-I claim (${existing.claim_code || existing.id}) already exists for this citizen on this plot. A fresh claim may only be filed after the earlier claim is Rejected, Withdrawn or CANCELLED.`
           )
@@ -479,40 +481,15 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         } catch {}
       }
 
-      const ownershipSource = req.ownership_source || 'RECORDED_OWNER'
+      const ownershipSource = req.ownership_source || CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER
       const primaryEntry = plotEntries[0] || {}
       const targetShareRegId = req.share_reg_id || primaryEntry.share_reg_id || null
       const plotSchedule = resolvedSchedules[0] || null
 
-      // ── UNVERIFIED track (citizen absent from the ROR-derived share register) ──
-      const isUnregisteredClaim =
+      // Explicit UNREGISTERED_CLAIMANT choice skips register candidate lookup
+      // so the claim routes straight to the UNVERIFIED adjudication track.
+      const isExplicitUnregistered =
         ownershipSource === CLAIM_OWNERSHIP_SOURCES.UNREGISTERED_CLAIMANT
-
-      if (isUnregisteredClaim) {
-        // False-claim liability declaration is appended to the statutory sheet.
-        statutoryDeclarations.push({
-          q_no: CLAIM_FALSE_CLAIM_DECLARATION_Q_NO,
-          question:
-            "I declare that the title proof furnished with this Form-I is true and that I am lawfully entitled to the share claimed. I understand that filing a false claim is an offence and that this claim will be treated as UNVERIFIED until an authorised officer adjudicates it against the share register.",
-          answer_boolean: req.false_claim_declaration_accepted === true,
-          details: null,
-        })
-
-        // Anti-spam quota: open UNVERIFIED claims per PAN per proposal.
-        const openUnverified =
-          typeof this.claimRepository.countOpenUnverifiedClaimsByPanAndProposal === 'function'
-            ? await this.claimRepository.countOpenUnverifiedClaimsByPanAndProposal({
-                pan_hash: citizen_id_hash,
-                proposal_id: plotSchedule?.proposal_id || null,
-                exclude_states: CLAIM_INACTIVE_STATES,
-              })
-            : 0
-        if (openUnverified >= CLAIM_UNVERIFIED_OPEN_QUOTA) {
-          return Fail(
-            `claims.unverified_claim_quota_exceeded: A maximum of ${CLAIM_UNVERIFIED_OPEN_QUOTA} open unverified claims is allowed per PAN per proposal. Rejected claims do not count towards this limit.`
-          )
-        }
-      }
 
       // Re-file provenance: the superseded claim must belong to this citizen + plot and
       // must actually be inactive (Rejected / Withdrawn / CANCELLED).
@@ -540,7 +517,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 
       let candidateShareRows: any[] = []
 
-      if (targetShareRegId && !isUnregisteredClaim) {
+      if (targetShareRegId && !isExplicitUnregistered) {
         let explicitShare: any = null
         if (typeof this.claimRepository?.findShareRegisterWithKhatian === 'function') {
           explicitShare = await this.claimRepository.findShareRegisterWithKhatian(targetShareRegId)
@@ -565,7 +542,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       const claimantName = parseResult.data.claimant_name || req.claimant_name || req.user_name || ''
       const cleanClaimant = claimantName.trim()
 
-      if (!isUnregisteredClaim && (!candidateShareRows || candidateShareRows.length === 0) && plotSchedule) {
+      if (!isExplicitUnregistered && (!candidateShareRows || candidateShareRows.length === 0) && plotSchedule) {
         if (typeof this.claimRepository?.findCandidateSharesForSchedule === 'function') {
           const res = await this.claimRepository.findCandidateSharesForSchedule({
             scheduleId: plotSchedule.schedule_id,
@@ -576,7 +553,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         }
       }
 
-      if (!isUnregisteredClaim && (!candidateShareRows || candidateShareRows.length === 0) && plotSchedule && typeof (db as any)?.share_register?.findMany === 'function') {
+      if (!isExplicitUnregistered && (!candidateShareRows || candidateShareRows.length === 0) && plotSchedule && typeof (db as any)?.share_register?.findMany === 'function') {
         const res = await (db as any).share_register.findMany({
           where: { schedule_id: BigInt(plotSchedule.schedule_id) },
           include: {
@@ -591,7 +568,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         if (Array.isArray(res)) candidateShareRows = res
       }
 
-      if (!isUnregisteredClaim && (!candidateShareRows || candidateShareRows.length === 0) && plotSchedule && typeof (db as any)?.share_register?.findFirst === 'function') {
+      if (!isExplicitUnregistered && (!candidateShareRows || candidateShareRows.length === 0) && plotSchedule && typeof (db as any)?.share_register?.findFirst === 'function') {
         const single = await (db as any).share_register.findFirst({
           where: {
             schedule_id: BigInt(plotSchedule.schedule_id),
@@ -614,6 +591,39 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 
       candidateShareRows = candidateShareRows || []
 
+      // Unverified-track eligibility (for claimants absent from / mismatched against register)
+      const UNVERIFIED_SOURCES: readonly ClaimOwnershipSource[] = [
+        CLAIM_OWNERSHIP_SOURCES.UNREGISTERED_CLAIMANT,
+        CLAIM_OWNERSHIP_SOURCES.INHERITED,
+        CLAIM_OWNERSHIP_SOURCES.POST_NOTIFICATION_TRANSFEREE,
+      ]
+      const isUnregisteredTrackSource = UNVERIFIED_SOURCES.includes(ownershipSource as ClaimOwnershipSource)
+      const hasUnverifiedProofDocs = CLAIM_UNVERIFIED_PROOF_DOCS.every((key) =>
+        Boolean((parseResult.data as Record<string, unknown>)[key] || (req as Record<string, unknown>)[key])
+      )
+      const unverifiedOpenCount =
+        isUnregisteredTrackSource &&
+        typeof this.claimRepository.countOpenUnverifiedClaimsByPanAndProposal === 'function'
+          ? await this.claimRepository.countOpenUnverifiedClaimsByPanAndProposal({
+              pan_hash: citizen_id_hash,
+              proposal_id: plotSchedule?.proposal_id || null,
+              exclude_states: CLAIM_INACTIVE_STATES,
+            })
+          : 0
+      const unverifiedQuotaOk = unverifiedOpenCount < CLAIM_UNVERIFIED_OPEN_QUOTA
+      const canRouteUnverified =
+        isUnregisteredTrackSource && hasUnverifiedProofDocs && unverifiedQuotaOk
+
+      const getUnverifiedBlockError = (): string => {
+        if (isUnregisteredTrackSource && !hasUnverifiedProofDocs) {
+          return 'claims.title_proof_required_for_unregistered_claim: Mandatory title proof documents (title deed, magistrate affidavit, passbook, photo) are required to submit an unverified claim.'
+        }
+        if (isUnregisteredTrackSource && !unverifiedQuotaOk) {
+          return `claims.unverified_claim_quota_exceeded: A maximum of ${CLAIM_UNVERIFIED_OPEN_QUOTA} open unverified claims is allowed per PAN per proposal. Rejected claims do not count towards this limit.`
+        }
+        return 'claims.no_register_match_choose_track: No share-register slice matches this claimant on this plot. Correct the plot/khatian details, or file the claim as an unverified claimant (ownership_source=UNREGISTERED_CLAIMANT) with title proof for officer adjudication.'
+      }
+
       // ═══════════════════════════════════════════════════════════════════════════
       // Gate 4: Citizen Entitlement Verification
       // Verify that candidate shares contain an unclaimed share record matching claimant PAN / identity
@@ -635,10 +645,8 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         return true
       })
 
-      if (eligibleUnclaimedShares.length === 0 && !isUnregisteredClaim) {
-        return Fail(
-          'claims.no_register_match_choose_track: No share-register slice matches this claimant on this plot. Correct the plot/khatian details, or file the claim as an unverified claimant (ownership_source=UNREGISTERED_CLAIMANT) with title proof for officer adjudication.'
-        )
+      if (eligibleUnclaimedShares.length === 0 && !canRouteUnverified) {
+        return Fail(getUnverifiedBlockError())
       }
 
       const declaredKhatian = String(primaryEntry.khatian_no || '').trim()
@@ -672,50 +680,80 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         }
       })
 
-      const tally = ShareMatchService.match(
-        {
-          plot_schedule_id: plotSchedule?.schedule_id?.toString() || primaryEntry.plot_schedule_id,
-          khatian_no: declaredKhatian,
-          claimed_area: ownAcres,
-          claimant_name: claimantName,
-          ownership_source: ownershipSource,
+      const buildUnverifiedMatchDetail = (reason: string) => ({
+        track: 'UNREGISTERED',
+        tier: 3,
+        declared_acres: ownAcres,
+        declared_khatian: declaredKhatian || null,
+        proof_docs: CLAIM_UNVERIFIED_PROOF_DOCS.filter((key) =>
+          Boolean((parseResult.data as Record<string, unknown>)[key] || (req as Record<string, unknown>)[key])
+        ),
+        quota_basis: {
+          scope: 'PAN_PER_PROPOSAL',
+          limit: CLAIM_UNVERIFIED_OPEN_QUOTA,
+          open_count: unverifiedOpenCount,
         },
-        candidates
-      )
+        ...(supersedesClaimId ? { supersedes_claim_id: supersedesClaimId } : {}),
+        discrepancy_reasons: [reason],
+        notes: 'Adjudication required before any title clearance or compensation.',
+      })
 
-      if (tally.tally_status === 'MISMATCH' && !isUnregisteredClaim) {
-        return Fail(
-          'claims.no_register_match_choose_track: No share-register slice matches this claimant on this plot. Correct the plot/khatian details, or file the claim as an unverified claimant (ownership_source=UNREGISTERED_CLAIMANT) with title proof for officer adjudication.'
+      const registeredMatch = eligibleUnclaimedShares.length > 0
+      let tally: ReturnType<typeof ShareMatchService.match> | null = null
+      let matchStatus: string
+      let matchScore: number
+      let matchDetail: Record<string, any>
+      let matchedShareId: string | null = null
+      let matchedShareReg: any = null
+
+      if (registeredMatch) {
+        tally = ShareMatchService.match(
+          {
+            plot_schedule_id: plotSchedule?.schedule_id?.toString() || primaryEntry.plot_schedule_id,
+            khatian_no: declaredKhatian,
+            claimed_area: ownAcres,
+            claimant_name: claimantName,
+            ownership_source: ownershipSource,
+          },
+          candidates
+        )
+
+        if (tally.tally_status === 'MISMATCH') {
+          if (!canRouteUnverified) {
+            return Fail(getUnverifiedBlockError())
+          }
+          matchStatus = CLAIM_MATCH_STATUS.UNVERIFIED
+          matchScore = 0
+          matchDetail = buildUnverifiedMatchDetail(
+            'Share-register khatian/slice mismatch; routed to UNVERIFIED track for officer adjudication.'
+          )
+        } else {
+          matchStatus = tally.tally_status
+          matchScore = tally.tally_score
+          matchDetail = tally.match_detail
+          matchedShareId =
+            tally.matched_share_id || (matchStatus === 'MATCH' ? candidates[0]?.share_reg_id || null : null)
+          matchedShareReg =
+            eligibleUnclaimedShares.find((sr) => sr.share_reg_id === matchedShareId) ||
+            (matchStatus === 'MATCH' ? eligibleUnclaimedShares[0] : null)
+        }
+      } else {
+        matchStatus = CLAIM_MATCH_STATUS.UNVERIFIED
+        matchScore = 0
+        matchDetail = buildUnverifiedMatchDetail(
+          'Claimant PAN not present in the ROR-derived share register; filed as UNVERIFIED for officer adjudication.'
         )
       }
 
-      const matchStatus = isUnregisteredClaim ? CLAIM_MATCH_STATUS.UNVERIFIED : tally.tally_status
-      const matchScore = isUnregisteredClaim ? 0 : tally.tally_score
-      const matchDetail = isUnregisteredClaim
-        ? {
-            track: 'UNREGISTERED',
-            tier: 3,
-            declared_acres: Number(primaryEntry.own_share_acres) || 0,
-            declared_khatian: primaryEntry.khatian_no || null,
-            proof_docs: CLAIM_UNVERIFIED_PROOF_DOCS.filter((key) => Boolean((req as any)[key])),
-            quota_basis: {
-              scope: 'PAN_PER_PROPOSAL',
-              limit: CLAIM_UNVERIFIED_OPEN_QUOTA,
-            },
-            ...(supersedesClaimId ? { supersedes_claim_id: supersedesClaimId } : {}),
-            discrepancy_reasons: [
-              'Claimant not present in the ROR-derived share register; filed as UNVERIFIED for officer adjudication.',
-            ],
-            notes: 'Adjudication required before any title clearance or compensation.',
-          }
-        : tally.match_detail
-      const matchedShareId = isUnregisteredClaim
-        ? null
-        : (tally.matched_share_id || (matchStatus === 'MATCH' ? (candidates[0]?.share_reg_id || null) : null))
-      const matchedShareReg = isUnregisteredClaim
-        ? null
-        : (eligibleUnclaimedShares.find((sr) => sr.share_reg_id === matchedShareId) ||
-          (matchStatus === 'MATCH' ? eligibleUnclaimedShares[0] : null))
+      if (matchStatus === CLAIM_MATCH_STATUS.UNVERIFIED) {
+        statutoryDeclarations.push({
+          q_no: CLAIM_FALSE_CLAIM_DECLARATION_Q_NO,
+          question:
+            'I declare that the title proof furnished with this Form-I is true and that I am lawfully entitled to the share claimed. I understand that filing a false claim is an offence and that this claim will be treated as UNVERIFIED until an authorised officer adjudicates it against the share register.',
+          answer_boolean: req.false_claim_declaration_accepted === true,
+          details: null,
+        })
+      }
 
       // Deterministic Claim Code Allocation (atomic sequence / DB counter, no Math.random())
       const currentYear = new Date().getFullYear()
@@ -792,27 +830,29 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       // Link to claims.share_register entry ONLY when tally is an exact MATCH!
       // Decoupled: NEVER eagerly fabricate or create unverified share_register entries!
       if (matchStatus === 'MATCH' && matchedShareId) {
-        if (typeof this.claimRepository.linkShareToClaim === 'function') {
-          await this.claimRepository.linkShareToClaim(matchedShareId, {
-            claimId: claim.id,
-            ownerId: resolvedOwnerId || matchedShareReg?.owner_id,
-            updtBy: req.entry_by || 'citizen',
-          })
-        }
-        if (typeof (db as any)?.share_register?.update === 'function') {
+        await this.claimRepository.linkShareToClaim(matchedShareId, {
+          claimId: claim.id,
+          ownerId: resolvedOwnerId || matchedShareReg?.owner_id,
+          updtBy: req.entry_by || 'citizen',
+        })
+        // Gap 1 (M4 Payroll-Before-Claims Back-fill): If a compensation payroll line was already materialized
+        // for this share_reg_id prior to Form-I submission (claim_id IS NULL), link claim_id on the line.
+        if (typeof (db as any)?.compensation_payroll_line?.updateMany === 'function') {
           try {
-            await (db as any).share_register.update({
-              where: { share_reg_id: matchedShareId },
+            await (db as any).compensation_payroll_line.updateMany({
+              where: {
+                share_reg_id: matchedShareId,
+                claim_id: null,
+              },
               data: {
-                share_status: 'CLAIMED',
                 claim_id: claim.id,
-                claim_source: 'CITIZEN',
-                owner_id: resolvedOwnerId || matchedShareReg?.owner_id,
-                updt_by: req.entry_by || 'citizen',
               },
             })
           } catch (err: any) {
-            console.warn('[SubmitClaimUseCase] Warning on direct db share_register update:', err?.message)
+            console.warn(
+              '[SubmitClaimUseCase] Warning on compensation_payroll_line claim_id backfill:',
+              err?.message
+            )
           }
         }
       }

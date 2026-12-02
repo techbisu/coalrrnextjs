@@ -376,14 +376,14 @@ export function CitizenNominationView({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-success-500/10 px-3 py-1 text-xs font-semibold text-success-600 dark:text-success-400">
                 <ShieldCheck className="h-4 w-4" />
                 Coal India R&amp;R Policy 2012
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-300">
                 M10 Employment Module
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-warning-500/10 px-2.5 py-0.5 text-xs font-medium text-warning-700 dark:text-warning-300">
                 2.00 Acres Requirement
               </span>
             </div>
@@ -434,7 +434,7 @@ export function CitizenNominationView({
                   size="sm"
                   variant="outline"
                   onClick={() => setActiveMainTab('list')}
-                  className="mt-2.5 h-7 text-xs border-purple-400 text-purple-700 hover:bg-purple-100 dark:hover:bg-purple-900/50"
+                  className="mt-2.5 h-9 text-xs border-purple-400 text-purple-700 hover:bg-purple-100 dark:hover:bg-purple-900/50"
                 >
                   <Eye className="h-3.5 w-3.5 mr-1" /> View My Candidate Nominations
                 </Button>
@@ -451,14 +451,14 @@ export function CitizenNominationView({
             value="wizard"
             className="h-10 px-4 text-xs sm:text-sm font-semibold rounded-lg data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
           >
-            <Plus className="h-4 w-4 mr-2 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <Plus className="h-4 w-4 mr-2 text-success-600 dark:text-success-400 shrink-0" />
             <span>Create Nomination Act</span>
           </TabsTrigger>
           <TabsTrigger
             value="list"
             className="h-10 px-4 text-xs sm:text-sm font-semibold rounded-lg data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
           >
-            <FileText className="h-4 w-4 mr-2 text-blue-600 dark:text-blue-400 shrink-0" />
+            <FileText className="h-4 w-4 mr-2 text-info-600 dark:text-info-400 shrink-0" />
             <span>Nomination Records ({submittedNominations.length})</span>
           </TabsTrigger>
         </TabsList>
@@ -486,7 +486,7 @@ export function CitizenNominationView({
                       'flex items-center gap-3 rounded-xl border p-3.5 transition-all',
                       s.step < wizardStep && 'cursor-pointer hover:border-foreground/40',
                       isCurrent
-                        ? 'border-emerald-600 bg-emerald-500/10 shadow-xs ring-1 ring-emerald-500'
+                        ? 'border-success-600 bg-success-500/10 shadow-xs ring-1 ring-success'
                         : isDone
                         ? 'border-border bg-muted/30'
                         : 'border-border/60 bg-card opacity-60'
@@ -494,11 +494,11 @@ export function CitizenNominationView({
                   >
                     <div
                       className={cn(
-                        'flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold shrink-0',
+                        'flex h-9 w-8 items-center justify-center rounded-lg text-xs font-bold shrink-0',
                         isCurrent
-                          ? 'bg-emerald-600 text-white'
+                          ? 'bg-success-600 text-white'
                           : isDone
-                          ? 'bg-emerald-500/20 text-emerald-600'
+                          ? 'bg-success-500/20 text-success-600'
                           : 'bg-muted text-muted-foreground'
                       )}
                     >
@@ -506,7 +506,7 @@ export function CitizenNominationView({
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-bold truncate text-foreground">{s.title}</p>
-                      <p className="text-[11px] text-muted-foreground truncate">{s.desc}</p>
+                      <p className="text-xs text-muted-foreground truncate">{s.desc}</p>
                     </div>
                   </div>
                 )
@@ -520,7 +520,7 @@ export function CitizenNominationView({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
                 <div>
                   <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                    <Landmark className="h-5 w-5 text-emerald-600" />
+                    <Landmark className="h-5 w-5 text-success-600" />
                     Step 1: Select Eligible Plots &amp; Pool Acreage
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -529,7 +529,7 @@ export function CitizenNominationView({
                 </div>
 
                 {/* Acreage Meter */}
-                <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/60 p-3 dark:border-emerald-800/80 dark:bg-emerald-950/40 text-xs shrink-0 min-w-[240px]">
+                <div className="rounded-xl border border-success-300/80 bg-success-50/60 p-3 dark:border-success-800/80 dark:bg-success-950/40 text-xs shrink-0 min-w-[240px]">
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-muted-foreground font-medium">Selected Acreage:</span>
                     <span className="font-mono font-bold text-foreground">
@@ -540,10 +540,10 @@ export function CitizenNominationView({
                     value={Math.min(100, (selectedTotalAcres / 2.0) * 100)}
                     className="h-2"
                   />
-                  <div className="flex justify-between text-[10px] mt-1 text-muted-foreground">
+                  <div className="flex justify-between text-xs mt-1 text-muted-foreground">
                     <span>
                       {selectedTotalAcres >= 2.0 ? (
-                        <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                        <span className="text-success-600 font-semibold flex items-center gap-1">
                           <CheckCircle2 className="h-3 w-3" /> 2.00-Acre Gate Met
                         </span>
                       ) : (
@@ -557,12 +557,12 @@ export function CitizenNominationView({
 
               {isLoading ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-2">
-                  <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+                  <Loader2 className="h-9 w-8 animate-spin text-success-600" />
                   <p className="text-xs text-muted-foreground">Loading your eligible land acquisition plots...</p>
                 </div>
               ) : plots.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-border p-8 text-center space-y-2">
-                  <AlertCircle className="mx-auto h-8 w-8 text-amber-500" />
+                  <AlertCircle className="mx-auto h-9 w-8 text-warning-500" />
                   <p className="text-sm font-semibold text-foreground">No Eligible Plots Available for Nomination</p>
                   <p className="text-xs text-muted-foreground max-w-md mx-auto">
                     To be eligible for Form-A nomination, plots must have approved Form-I claims, completed possession,
@@ -585,8 +585,8 @@ export function CitizenNominationView({
                             isAlreadyNominated
                               ? 'border-border bg-muted/30 opacity-70 cursor-not-allowed'
                               : isSelected
-                              ? 'border-emerald-600 bg-emerald-500/10 shadow-xs cursor-pointer'
-                              : 'border-border bg-card hover:border-emerald-400 cursor-pointer'
+                              ? 'border-success-600 bg-success-500/10 shadow-xs cursor-pointer'
+                              : 'border-border bg-card hover:border-success-400 cursor-pointer'
                           )}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -594,7 +594,7 @@ export function CitizenNominationView({
                               <span className="font-mono font-bold text-sm text-foreground">
                                 {formatPlotHumanReadable({ plotNumber: plot.plot_number })}
                               </span>
-                              <p className="text-muted-foreground text-[11px] mt-0.5">
+                              <p className="text-muted-foreground text-xs mt-0.5">
                                 {formatMouzaWithJl(plot.mouza, (plot as any).jl_no)} · {formatKhatianHumanReadable({ khatianNo: plot.khatian_no })}
                               </p>
                             </div>
@@ -603,7 +603,7 @@ export function CitizenNominationView({
                               checked={isSelected}
                               disabled={isAlreadyNominated}
                               onChange={() => !isAlreadyNominated && handleTogglePlot(plot)}
-                              className="h-4 w-4 rounded border-border text-emerald-600 focus:ring-emerald-500"
+                              className="h-4 w-4 rounded border-border text-success-600 focus:ring-success"
                             />
                           </div>
 
@@ -615,12 +615,12 @@ export function CitizenNominationView({
                           </div>
 
                           {isAlreadyNominated ? (
-                            <Badge variant="outline" className="w-full justify-center text-[10px] bg-amber-500/10 text-amber-700 border-amber-300">
+                            <Badge variant="outline" className="w-full justify-center text-xs bg-warning-500/10 text-warning-700 border-warning-300">
                               Already Nominated: {plot.nominee_info?.nominee_name}
                             </Badge>
                           ) : isSelected ? (
                             <div className="space-y-1" onClick={(e) => e.stopPropagation()}>
-                              <Label className="text-[10px] text-muted-foreground">Nominated Area Share (Acres):</Label>
+                              <Label className="text-xs text-muted-foreground">Nominated Area Share (Acres):</Label>
                               <Input
                                 type="number"
                                 step="0.0001"
@@ -633,7 +633,7 @@ export function CitizenNominationView({
                                     [plot.plot_id]: e.target.value,
                                   })
                                 }}
-                                className="h-7 text-xs font-mono"
+                                className="h-9 text-xs font-mono"
                               />
                             </div>
                           ) : null}
@@ -655,7 +655,7 @@ export function CitizenNominationView({
                   size="sm"
                   disabled={selectedPlotIds.size === 0}
                   onClick={() => setWizardStep(2)}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                  className="bg-success-600 hover:bg-success-700 text-white gap-1.5"
                 >
                   Continue to Nominee Details <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -669,7 +669,7 @@ export function CitizenNominationView({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
                 <div>
                   <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                    <Users className="h-5 w-5 text-emerald-600" />
+                    <Users className="h-5 w-5 text-success-600" />
                     Step 2: Candidate &amp; Nominee Particulars
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -698,7 +698,7 @@ export function CitizenNominationView({
                         variant="outline"
                         size="sm"
                         onClick={() => handleSelectFamilyMember(m.member_id || m.id)}
-                        className="h-8 text-xs bg-background/80 hover:bg-purple-100 border-purple-300 dark:border-purple-700"
+                        className="h-9 text-xs bg-background/80 hover:bg-purple-100 border-purple-300 dark:border-purple-700"
                       >
                         {m.member_name || m.name} ({m.relation || m.relationship || 'Dependent'})
                       </Button>
@@ -835,7 +835,7 @@ export function CitizenNominationView({
                     id="declaration"
                     checked={declarationAccepted}
                     onChange={(e) => setDeclarationAccepted(e.target.checked)}
-                    className="h-4 w-4 mt-0.5 rounded border-border text-emerald-600 focus:ring-emerald-500"
+                    className="h-4 w-4 mt-0.5 rounded border-border text-success-600 focus:ring-success-500"
                   />
                   <label htmlFor="declaration" className="text-muted-foreground leading-relaxed cursor-pointer">
                     I, <strong>{citizen.full_name}</strong>, hereby solemnly declare that the land particulars
@@ -861,7 +861,7 @@ export function CitizenNominationView({
                     !declarationAccepted
                   }
                   onClick={() => submitNominationMutation.mutate()}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                  className="bg-success-600 hover:bg-success-700 text-white gap-1.5"
                 >
                   {submitNominationMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -880,14 +880,14 @@ export function CitizenNominationView({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
                 <div>
                   <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                    <FileDown className="h-5 w-5 text-emerald-600" />
+                    <FileDown className="h-5 w-5 text-success-600" />
                     Step 3: Download Pre-filled Statutory Form-A
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Your nomination pool is registered. Download the official pre-filled document for physical signatures.
                   </p>
                 </div>
-                <Badge variant="outline" className="border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+                <Badge variant="outline" className="border-success-300 text-success-700 dark:border-success-700 dark:text-success-300">
                   Pool ID: {activePoolId?.slice(0, 8)}…
                 </Badge>
               </div>
@@ -896,7 +896,7 @@ export function CitizenNominationView({
                 {/* Document Information Card */}
                 <div className="rounded-xl border border-border/80 bg-muted/10 p-5 space-y-4 text-xs">
                   <h4 className="font-bold text-foreground flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-emerald-600" />
+                    <FileText className="h-4 w-4 text-success-600" />
                     Pre-filled Document Particulars
                   </h4>
 
@@ -919,13 +919,13 @@ export function CitizenNominationView({
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Total Pooled Acreage:</span>
-                      <span className="font-mono font-bold text-emerald-600">
+                      <span className="font-mono font-bold text-success-600">
                         {formatNumber(selectedTotalAcres, 4)} Acres
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Threshold Status:</span>
-                      <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-300">
+                      <Badge variant="outline" className="text-xs bg-success-500/10 text-success-600 border-success-300">
                         {selectedTotalAcres >= 2.0 ? '2.00 Acres Met' : 'Pooling Under Threshold'}
                       </Badge>
                     </div>
@@ -936,7 +936,7 @@ export function CitizenNominationView({
                       asChild
                       variant="default"
                       size="sm"
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 text-xs"
+                      className="bg-success-600 hover:bg-success-700 text-white gap-2 text-xs"
                     >
                       <a
                         href={`/api/claims/nomination-form-a/download?pool_id=${activePoolId}${activeContributionId ? `&contribution_id=${activeContributionId}` : ''}&format=pdf`}
@@ -950,12 +950,12 @@ export function CitizenNominationView({
                 </div>
 
                 {/* Statutory Instructions */}
-                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 dark:border-amber-800 dark:bg-amber-950/20 space-y-3 text-xs">
-                  <h4 className="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2">
-                    <Info className="h-4 w-4 text-amber-600" />
+                <div className="rounded-xl border border-warning-200 bg-warning-50/60 p-5 dark:border-warning-800 dark:bg-warning-950/20 space-y-3 text-xs">
+                  <h4 className="font-bold text-warning-900 dark:text-warning-200 flex items-center gap-2">
+                    <Info className="h-4 w-4 text-warning-600" />
                     Statutory Physical Execution Instructions
                   </h4>
-                  <ol className="list-decimal list-inside space-y-2 text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                  <ol className="list-decimal list-inside space-y-2 text-warning-800/90 dark:text-warning-300/90 leading-relaxed">
                     <li>Print the pre-filled Form-A on legal/A4 paper.</li>
                     <li>Affix a recent passport-sized photograph of the nominee in the designated box.</li>
                     <li>Obtain physical signature / left thumb impression (LTI) of the Landowner(s).</li>
@@ -974,7 +974,7 @@ export function CitizenNominationView({
                 <Button
                   size="sm"
                   onClick={() => setWizardStep(4)}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                  className="bg-success-600 hover:bg-success-700 text-white gap-1.5"
                 >
                   Proceed to Upload Signed Copy <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -988,14 +988,14 @@ export function CitizenNominationView({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
                 <div>
                   <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                    <UploadCloud className="h-5 w-5 text-emerald-600" />
+                    <UploadCloud className="h-5 w-5 text-success-600" />
                     Step 4: Upload Physically Signed Form-A
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Attach the scanned deed signed by Landowner, Nominee, and 2 Witnesses using the official uploader.
                   </p>
                 </div>
-                <Badge variant="outline" className="border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+                <Badge variant="outline" className="border-success-300 text-success-700 dark:border-success-700 dark:text-success-300">
                   Pool ID: {activePoolId?.slice(0, 8)}…
                 </Badge>
               </div>
@@ -1041,7 +1041,7 @@ export function CitizenNominationView({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
               <div>
                 <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-emerald-600" />
+                  <FileText className="h-5 w-5 text-success-600" />
                   Registered Form-A Nomination Acts ({submittedNominations.length})
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -1054,7 +1054,7 @@ export function CitizenNominationView({
                   setActiveMainTab('wizard')
                   setWizardStep(1)
                 }}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs"
+                className="bg-success-600 hover:bg-success-700 text-white gap-1.5 text-xs"
               >
                 <Plus className="h-3.5 w-3.5" /> New Nomination Act
               </Button>
@@ -1073,7 +1073,7 @@ export function CitizenNominationView({
                     setActiveMainTab('wizard')
                     setWizardStep(1)
                   }}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs mt-2"
+                  className="bg-success-600 hover:bg-success-700 text-white text-xs mt-2"
                 >
                   Start Form-A Nomination
                 </Button>
@@ -1098,20 +1098,20 @@ export function CitizenNominationView({
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-sm text-foreground">{nom.nominee_name}</span>
-                            <Badge variant="outline" className="text-[10px]">
+                            <Badge variant="outline" className="text-xs">
                               {nom.relationship_with_landloser}
                             </Badge>
                             {isNomineeRole ? (
-                              <Badge className="text-[10px] bg-purple-600 text-white">
+                              <Badge className="text-xs bg-purple-600 text-white">
                                 You are Nominee
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-700 border-emerald-300 dark:text-emerald-400">
+                              <Badge variant="outline" className="text-xs bg-success-500/10 text-success-700 border-success-300 dark:text-success-400">
                                 Your Share: {formatNumber(myShareAcres > 0 ? myShareAcres : nom.pooled_acreage, 4)} Ac
                               </Badge>
                             )}
                           </div>
-                          <p className="text-muted-foreground text-[11px] mt-0.5">
+                          <p className="text-muted-foreground text-xs mt-0.5">
                             Landowner: {nom.claimant_name} · Claim: {nom.claim_code}
                           </p>
                         </div>
@@ -1119,10 +1119,10 @@ export function CitizenNominationView({
                         <Badge
                           variant="outline"
                           className={cn(
-                            'text-[10px] font-semibold',
+                            'text-xs font-semibold',
                             nom.apply_button_unlocked
-                              ? 'bg-emerald-500/10 text-emerald-600 border-emerald-300'
-                              : 'bg-amber-500/10 text-amber-700 border-amber-300'
+                              ? 'bg-success-500/10 text-success-600 border-success-300'
+                              : 'bg-warning-500/10 text-warning-700 border-warning-300'
                           )}
                         >
                           {formatNumber(nom.pooled_acreage, 4)} Ac
@@ -1134,7 +1134,7 @@ export function CitizenNominationView({
                         /* Candidate View: full breakdown of all contributing landowners with their names, acreages, and deeds */
                         nom.contributions && nom.contributions.length > 1 ? (
                           <div className="space-y-2 border-t border-b border-border/50 py-2.5">
-                            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                            <div className="flex items-center justify-between text-xs text-muted-foreground">
                               <span className="font-semibold text-foreground">Contributing Landowners ({nom.contributions.length}):</span>
                               <span>Total: {formatNumber(nom.pooled_acreage, 4)} Ac</span>
                             </div>
@@ -1142,21 +1142,21 @@ export function CitizenNominationView({
                               {nom.contributions.map((c) => (
                                 <div
                                   key={c.id}
-                                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 border border-border/50 text-[11px]"
+                                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 border border-border/50 text-xs"
                                 >
                                   <div className="flex items-center gap-1.5">
                                     <span className="font-semibold text-foreground">{c.owner_name}</span>
-                                    <Badge variant="outline" className="text-[10px] py-0 px-1.5">
+                                    <Badge variant="outline" className="text-xs py-0 px-1.5">
                                       {formatNumber(c.share_acres, 4)} Ac
                                     </Badge>
                                   </div>
                                   <div className="flex items-center gap-2">
                                     {c.signed_form_a_doc_id ? (
-                                      <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center gap-1">
+                                      <Badge variant="outline" className="text-xs text-success-600 border-success-300 bg-success-50/50 dark:bg-success-950/20 flex items-center gap-1">
                                         <CheckCircle2 className="h-3 w-3" /> Signed
                                       </Badge>
                                     ) : (
-                                      <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300 bg-amber-50/50 dark:bg-amber-950/20 flex items-center gap-1">
+                                      <Badge variant="outline" className="text-xs text-warning-600 border-warning-300 bg-warning-50/50 dark:bg-warning-950/20 flex items-center gap-1">
                                         <Clock className="h-3 w-3" /> Pending
                                       </Badge>
                                     )}
@@ -1164,7 +1164,7 @@ export function CitizenNominationView({
                                       asChild
                                       variant="ghost"
                                       size="sm"
-                                      className="h-6 px-1.5 text-[10px] gap-1 hover:text-emerald-600"
+                                      className="h-6 px-1.5 text-xs gap-1 hover:text-success-600"
                                     >
                                       <a
                                         href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}&contribution_id=${c.id}&format=pdf`}
@@ -1178,7 +1178,7 @@ export function CitizenNominationView({
                                     <Button
                                       variant="outline"
                                       size="sm"
-                                      className="h-6 px-1.5 text-[10px] gap-1 border-emerald-500/50 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                      className="h-6 px-1.5 text-xs gap-1 border-success-500/50 text-success-600 hover:bg-success-50 dark:hover:bg-success-950/40"
                                       onClick={() => {
                                         setModalTargetPool(nom)
                                         setModalTargetContributionId(c.id)
@@ -1193,19 +1193,19 @@ export function CitizenNominationView({
                             </div>
                           </div>
                         ) : (
-                          <div className="grid grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
                             <div>
-                              <p className="text-[11px] text-muted-foreground">Plots Included:</p>
+                              <p className="text-xs text-muted-foreground">Plots Included:</p>
                               <p className="font-semibold text-foreground truncate">{nom.plot_numbers || 'N/A'}</p>
                             </div>
                             <div>
-                              <p className="text-[11px] text-muted-foreground">Signed Form-A Status:</p>
+                              <p className="text-xs text-muted-foreground">Signed Form-A Status:</p>
                               {nom.signed_form_a_doc_id ? (
-                                <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                                <span className="text-success-600 font-semibold flex items-center gap-1">
                                   <CheckCircle2 className="h-3.5 w-3.5" /> Attached
                                 </span>
                               ) : (
-                                <span className="text-amber-600 font-semibold flex items-center gap-1">
+                                <span className="text-warning-600 font-semibold flex items-center gap-1">
                                   <Clock className="h-3.5 w-3.5" /> Pending Upload
                                 </span>
                               )}
@@ -1217,26 +1217,26 @@ export function CitizenNominationView({
                         hasOtherSharers ? (
                           <div className="space-y-2 border-t border-b border-border/50 py-2.5">
                             {/* Prominently show Landowner's own share */}
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/80 text-[11px]">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-success-50/60 dark:bg-success-950/30 border border-success-200/80 dark:border-success-800/80 text-xs">
                               <div className="space-y-0.5">
                                 <div className="flex items-center gap-1.5">
                                   <span className="font-semibold text-foreground">Your Contributed Share:</span>
-                                  <Badge className="text-[10px] font-mono bg-emerald-600 text-white font-bold py-0 px-1.5">
+                                  <Badge className="text-xs font-mono bg-success-600 text-white font-bold py-0 px-1.5">
                                     {formatNumber(myShareAcres > 0 ? myShareAcres : nom.pooled_acreage, 4)} Ac
                                   </Badge>
                                 </div>
-                                <p className="text-[10px] text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                   Owner: {myContrib?.owner_name || citizen.full_name} · Claim: {myContrib?.claim_code || nom.claim_code.split(' ')[0]}
                                 </p>
                               </div>
 
                               <div className="flex items-center gap-2">
                                 {nom.my_signed_form_a_doc_id || myContrib?.signed_form_a_doc_id ? (
-                                  <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center gap-1">
+                                  <Badge variant="outline" className="text-xs text-success-600 border-success-300 bg-success-50/50 dark:bg-success-950/20 flex items-center gap-1">
                                     <CheckCircle2 className="h-3 w-3" /> Signed
                                   </Badge>
                                 ) : (
-                                  <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300 bg-amber-50/50 dark:bg-amber-950/20 flex items-center gap-1">
+                                  <Badge variant="outline" className="text-xs text-warning-600 border-warning-300 bg-warning-50/50 dark:bg-warning-950/20 flex items-center gap-1">
                                     <Clock className="h-3 w-3" /> Pending
                                   </Badge>
                                 )}
@@ -1244,7 +1244,7 @@ export function CitizenNominationView({
                                   asChild
                                   variant="ghost"
                                   size="sm"
-                                  className="h-6 px-1.5 text-[10px] gap-1 hover:text-emerald-600"
+                                  className="h-6 px-1.5 text-xs gap-1 hover:text-success-600"
                                 >
                                   <a
                                     href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}${nom.my_contribution_id ? `&contribution_id=${nom.my_contribution_id}` : ''}&format=pdf`}
@@ -1258,7 +1258,7 @@ export function CitizenNominationView({
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="h-6 px-1.5 text-[10px] gap-1 border-emerald-500/50 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                  className="h-6 px-1.5 text-xs gap-1 border-success-500/50 text-success-600 hover:bg-success-50 dark:hover:bg-success-950/40"
                                   onClick={() => {
                                     setModalTargetPool(nom)
                                     setModalTargetContributionId(nom.my_contribution_id || myContrib?.id || null)
@@ -1271,7 +1271,7 @@ export function CitizenNominationView({
                             </div>
 
                             {/* Aggregated Other Co-Sharers Summary without leaking private names or deeds */}
-                            <div className="flex items-center justify-between p-2 rounded-lg bg-muted/40 border border-border/50 text-[11px]">
+                            <div className="flex items-center justify-between p-2 rounded-lg bg-muted/40 border border-border/50 text-xs">
                               <span className="text-muted-foreground">
                                 Other Co-Sharer Contributions:
                               </span>
@@ -1279,26 +1279,26 @@ export function CitizenNominationView({
                                 <span className="font-mono font-semibold text-foreground">
                                   {formatNumber(otherSharesTotal, 4)} Ac
                                 </span>
-                                <span className="text-muted-foreground text-[10px]">
+                                <span className="text-muted-foreground text-xs">
                                   ({otherContribs.length} co-sharer{otherContribs.length > 1 ? 's' : ''})
                                 </span>
                               </div>
                             </div>
                           </div>
                         ) : (
-                          <div className="grid grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
                             <div>
-                              <p className="text-[11px] text-muted-foreground">Plots Included:</p>
+                              <p className="text-xs text-muted-foreground">Plots Included:</p>
                               <p className="font-semibold text-foreground truncate">{nom.plot_numbers || 'N/A'}</p>
                             </div>
                             <div>
-                              <p className="text-[11px] text-muted-foreground">Signed Form-A Status:</p>
+                              <p className="text-xs text-muted-foreground">Signed Form-A Status:</p>
                               {nom.my_signed_form_a_doc_id || nom.signed_form_a_doc_id ? (
-                                <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                                <span className="text-success-600 font-semibold flex items-center gap-1">
                                   <CheckCircle2 className="h-3.5 w-3.5" /> Attached
                                 </span>
                               ) : (
-                                <span className="text-amber-600 font-semibold flex items-center gap-1">
+                                <span className="text-warning-600 font-semibold flex items-center gap-1">
                                   <Clock className="h-3.5 w-3.5" /> Pending Upload
                                 </span>
                               )}
@@ -1312,7 +1312,7 @@ export function CitizenNominationView({
                           asChild
                           variant="outline"
                           size="sm"
-                          className="h-8 text-xs gap-1.5"
+                          className="h-9 text-xs gap-1.5"
                         >
                           <a
                             href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}${nom.my_contribution_id ? `&contribution_id=${nom.my_contribution_id}` : ''}&format=pdf`}
@@ -1332,7 +1332,7 @@ export function CitizenNominationView({
                             )
                             setUploadModalOpen(true)
                           }}
-                          className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                          className="h-9 text-xs bg-success-600 hover:bg-success-700 text-white gap-1.5"
                         >
                           <UploadCloud className="h-3.5 w-3.5" />
                           {(nom.my_signed_form_a_doc_id || nom.signed_form_a_doc_id) ? 'Replace Signed Copy' : 'Upload Signed Copy'}
@@ -1352,7 +1352,7 @@ export function CitizenNominationView({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <UploadCloud className="h-5 w-5 text-emerald-600" />
+              <UploadCloud className="h-5 w-5 text-success-600" />
               Upload Physically Signed Form-A
             </DialogTitle>
             <DialogDescription className="text-xs">

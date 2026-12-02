@@ -44,20 +44,17 @@ export async function PATCH(
         return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
       }
 
-      // Amendment A6: Allowed ONLY when workflow_state = 'CrossCollieryVerification' (or Drafting for audited correction)
+      // Amendment A6: Allowed ONLY when workflow_state = 'CROSS_COLLIERY_VERIFICATION' (or DRAFTING for audited correction)
       const PRIOR_PURCHASE_CUTOFF_STAGES = new Set([
-        'Drafting',
         'DRAFT',
         'DRAFTING',
-        'Preparation',
         'PREPARATION',
         'RFCTLARR_PREPARATION',
         'CBA_PREPARATION',
         'DP_PREPARATION',
         'INITIATION',
-        'UnitSubmitted',
+        'UNIT_SUBMITTED',
         'SUBMITTED',
-        'CrossCollieryVerification',
         'CROSS_COLLIERY_VERIFICATION',
       ]);
       let currentStage = proposal.overall_status || '';
@@ -66,8 +63,7 @@ export async function PATCH(
       } catch {
         // Fall back to proposal.overall_status
       }
-      const normalizedStage = currentStage.toUpperCase();
-      const isAllowedStage = PRIOR_PURCHASE_CUTOFF_STAGES.has(currentStage) || PRIOR_PURCHASE_CUTOFF_STAGES.has(normalizedStage);
+      const isAllowedStage = PRIOR_PURCHASE_CUTOFF_STAGES.has(currentStage);
 
       if (!isAllowedStage) {
         return NextResponse.json(

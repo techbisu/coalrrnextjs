@@ -64,7 +64,7 @@ export class GetProposalsUseCase implements IUseCase<GetProposalsRequest, any[]>
           ecl_proj_cd: p.project?.eclProjCd || null,
           acq_mode_id: Number(p.acq_mode_id),
           // Live workflow status from single spine (BR-30)
-          state: p.overall_status || 'Drafting',
+          state: p.overall_status || 'DRAFTING',
           proposal_title: resolveProposalTitle(p.purpose_justification, p.project?.projNm, p.proposal_no),
           description: resolveProposalDescription(p.purpose_justification, p.proposal_no),
           proposed_by: p.entry_by,

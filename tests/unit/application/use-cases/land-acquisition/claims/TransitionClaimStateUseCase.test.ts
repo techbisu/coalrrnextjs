@@ -3,6 +3,7 @@ import { TransitionClaimStateUseCase } from '@/application/use-cases/land-acquis
 import { Ok, Fail } from '@/core/result/Result'
 import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import { EventBus } from '@/core/notifications/EventBus'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 vi.mock('@/core/notifications/EventBus', () => ({
   EventBus: {
@@ -21,7 +22,7 @@ describe('TransitionClaimStateUseCase', () => {
 
     const result = await useCase.execute({
       claim_id: '',
-      new_state: 'PaymentEligible',
+      new_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
       actor_user_id: 'user-1',
     })
 
@@ -51,7 +52,7 @@ describe('TransitionClaimStateUseCase', () => {
 
     const result = await useCase.execute({
       claim_id: 'nonexistent-claim',
-      new_state: 'PaymentEligible',
+      new_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
       actor_user_id: 'user-1',
     })
 
@@ -59,7 +60,7 @@ describe('TransitionClaimStateUseCase', () => {
     expect(result.error).toBe('claim.not_found')
   })
 
-  it('transitions claim to PaymentEligible, triggers PromoteVerifiedClaimantUseCase, and fires EventBus', async () => {
+  it('transitions claim to PAYMENT_ELIGIBLE, triggers PromoteVerifiedClaimantUseCase, and fires EventBus', async () => {
     const claim = {
       id: 'claim-100',
       proposal_id: '123e4567-e89b-42d3-a456-426614174000',
@@ -69,12 +70,12 @@ describe('TransitionClaimStateUseCase', () => {
       pan_hash: 'hash-abc',
       pan_last4: '1234',
       owner_id: 'owner-uuid-1',
-      state: 'TitleScrutiny',
+      state: CLAIM_STATES.TITLE_SCRUTINY,
     }
 
     const mockClaimRepo = {
       findById: vi.fn().mockResolvedValue(claim),
-      update: vi.fn().mockResolvedValue({ ...claim, state: 'PaymentEligible' }),
+      update: vi.fn().mockResolvedValue({ ...claim, state: CLAIM_STATES.PAYMENT_ELIGIBLE }),
     } as unknown as IClaimRepository
 
     const mockPromoteUseCase = {
@@ -85,18 +86,18 @@ describe('TransitionClaimStateUseCase', () => {
 
     const result = await useCase.execute({
       claim_id: 'claim-100',
-      new_state: 'PaymentEligible',
+      new_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
       actor_user_id: 'officer-77',
       remarks: 'All documents verified and approved',
     })
 
     expect(result.isSuccess).toBe(true)
-    expect(result.value?.previous_state).toBe('TitleScrutiny')
-    expect(result.value?.new_state).toBe('PaymentEligible')
+    expect(result.value?.previous_state).toBe(CLAIM_STATES.TITLE_SCRUTINY)
+    expect(result.value?.new_state).toBe(CLAIM_STATES.PAYMENT_ELIGIBLE)
     expect(result.value?.promoted_paf_id).toBe('PAF/TEST/0010')
 
     expect(mockClaimRepo.update).toHaveBeenCalledWith('claim-100', expect.objectContaining({
-      state: 'PaymentEligible',
+      state: CLAIM_STATES.PAYMENT_ELIGIBLE,
       updt_by: 'officer-77',
     }))
 

@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { priorPurchaseResolutionService, PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { Proposal, ProposalId, ScheduleCode, ProposalState, Checklist } from '@/domain/entities/proposal';
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES, resolveWorkflowCode, DRAFTING_PHASES, isDraftingState } from '@/core/config/module-codes.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { proposalConfig } from '@/core/config/proposal.config'
 import { Area } from '@/domain/value-objects/Area';
 import { UserScopeService } from '@/core/authorization/services/UserScopeService';
@@ -32,10 +32,10 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     const terminalStates = await ConfigCacheService.getTerminalStates();
 
     // Reject / Cancel are always domain terminal.
-    if (dbValueToWorkflowStage(phaseCd) === WORKFLOW_STAGE.REJECTED || dbValueToWorkflowStage(phaseCd) === WORKFLOW_STAGE.CANCELLED) return 'Rejected';
+    if (phaseCd === WORKFLOW_STAGE.REJECTED || phaseCd === WORKFLOW_STAGE.CANCELLED) return 'Rejected';
 
     // Published is always a run-completion terminal → domain Approved.
-    if (dbValueToWorkflowStage(phaseCd) === WORKFLOW_STAGE.PUBLISHED) return 'Approved';
+    if (phaseCd === WORKFLOW_STAGE.PUBLISHED) return 'Approved';
 
     // AdministrativeApproval (M58) is a GATE terminal on the LAND_SCHEDULE machines:
     // the DB flags it terminal so getTerminalStates() returns it, but arrival there
@@ -224,7 +224,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         purpose_justification: data.proposalTitle,
         cross_colliery_cds: data.adjacentCollieries,
         is_within_pr_limit: true,
-        overall_status: data.state.slice(0, 20) || 'Drafting',
+        overall_status: data.state || 'DRAFTING',
         tot_acq_area: Number(data.totalAreaAcres),
         entry_by: data.proposedBy,
         proposal_type: data.proposalType,
@@ -418,7 +418,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
           rate_forest_land: data.proposal.rate_forest_land ?? 0,
           employment_proposed_count: data.proposal.employment_proposed_count ?? 0,
           employment_system: data.proposal.employment_system ?? 'PACKAGE_DEAL',
-          overall_status: data.proposal.overall_status ?? 'Drafting',
+          overall_status: data.proposal.overall_status ?? 'DRAFTING',
           entry_by: data.proposal.entry_by,
           cross_colliery_cds: (data.proposal as any).cross_colliery_cds ?? (data.proposal as any).adjacent_collieries ?? [],
         }
@@ -1455,9 +1455,25 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
   async lockPlotSchedule(proposalId: string): Promise<void> {
     const now = nowEpoch();
+    // Transition proposal from Drafting to UNIT_SUBMITTED to canonically lock plots.
+    // Per DEC-4/M73: advancing past Drafting locks the plot schedule; plots remain
+    // editable while in Drafting state.
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
+      select: { proposal_id: true, overall_status: true },
+    });
+    if (!proposal) {
+      throw new Error(`Proposal ${proposalId} not found`);
+    }
+    if (proposal.overall_status !== 'DRAFTING') {
+      throw new Error(
+        `Cannot lock plot schedule: proposal ${proposalId} is not in Drafting state (current: ${proposal.overall_status})`
+      );
+    }
     await db.acq_proposal.update({
       where: { proposal_id: proposalId },
       data: {
+        overall_status: 'UNIT_SUBMITTED',
         updt_ts: now,
       },
     });

@@ -2,7 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { nowEpoch } from '@/shared/utils/epoch'
 import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { PrismaEmploymentRepository } from '@/infrastructure/persistence/repositories/PrismaEmploymentRepository'
@@ -74,12 +74,12 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
 
       // ── Gate 3: Application State Valid ──
       // In appointment procedure: requires WEBSITE_PUBLICATION (or already APPOINTED)
-      const isStateValid = dbValueToWorkflowStage(app.state) === WORKFLOW_STAGE.WEBSITE_PUBLICATION || dbValueToWorkflowStage(app.state) === WORKFLOW_STAGE.APPOINTED
+      const isStateValid = app.state === WORKFLOW_STAGE.WEBSITE_PUBLICATION || app.state === WORKFLOW_STAGE.APPOINTED
       gates.push({
         gate_no: employmentConfig.gates.APPLICATION_STATE,
         code: 'GATE_3_APPLICATION_STATE',
         title: 'Application State (WEBSITE_PUBLICATION)',
-        status: isStateValid ? 'PASSED' : (dbValueToWorkflowStage(app.state) === WORKFLOW_STAGE.REJECTED ? 'FAILED' : 'PENDING'),
+        status: isStateValid ? 'PASSED' : (app.state === WORKFLOW_STAGE.REJECTED ? 'FAILED' : 'PENDING'),
         message: isStateValid
           ? `Application state '${app.state}' is eligible for appointment`
           : `Current stage '${app.state}'; expected stage 'WEBSITE_PUBLICATION'`,
@@ -198,6 +198,56 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
         message: gate8Passed
           ? 'Physical land possession is taken for contributing plots'
           : gate8Msg,
+      })
+
+      // ── Gate 9: BR-02 XOR — Share Not Exhausted by Monetary Compensation ──
+      let gate9Passed = true
+      let gate9Msg =
+        'All pledged land shares retain employment eligibility (not exhausted by monetary compensation)'
+      let exhaustedShares: Array<{
+        share_reg_id: string
+        plot_no: string
+        owner_name?: string
+        reason?: string
+      }> = []
+
+      try {
+        const poolId = app.pool_id || (app as any).nominee_pool_id
+        if (!poolId) {
+          gate9Passed = false
+          gate9Msg = 'BR-02 XOR verification failed: Nominee pool ID missing'
+        } else if (typeof this.employmentRepository.getMonetaryExhaustedSharesForPool !== 'function') {
+          gate9Passed = false
+          gate9Msg = 'BR-02 XOR verification failed: Repository share-exhaustion check unavailable'
+        } else {
+          exhaustedShares = await this.employmentRepository.getMonetaryExhaustedSharesForPool(poolId)
+          if (exhaustedShares.length > 0) {
+            gate9Passed = false
+            const shareSummary = exhaustedShares
+              .map(
+                (s) =>
+                  `${s.share_reg_id}${s.plot_no ? ` (Plot ${s.plot_no})` : ''}${s.reason ? ` [${s.reason}]` : ''}`
+              )
+              .join(', ')
+            gate9Msg = `BR-02 XOR violation: ${exhaustedShares.length} pledged share(s) exhausted by monetary compensation in lieu of employment: ${shareSummary}`
+          }
+        }
+      } catch (err: any) {
+        // Fail closed per BR-02 / BR-21
+        gate9Passed = false
+        gate9Msg = `BR-02 XOR verification failed: ${err instanceof Error ? err.message : String(err)}`
+      }
+
+      gates.push({
+        gate_no: employmentConfig.gates.MONETARY_NOT_EXHAUSTED,
+        code: 'GATE_9_MONETARY_NOT_EXHAUSTED',
+        title: 'BR-02 XOR — Share Not Exhausted by Monetary Compensation',
+        status: gate9Passed ? 'PASSED' : 'FAILED',
+        message: gate9Msg,
+        details: {
+          exhaustedSharesCount: exhaustedShares.length,
+          exhaustedShares,
+        },
       })
 
       const allGatesPassed = gates.every(

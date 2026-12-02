@@ -295,9 +295,9 @@ export function Captcha({
               onClick={handleAutoFill}
               disabled={state === 'loading' || state === 'validating' || !challenge}
               title={t('captcha.auto_fill_title', 'Auto calculate and fill CAPTCHA')}
-              className="h-6 px-2 text-[11px] font-medium gap-1 text-primary hover:text-primary hover:bg-primary/10 border-primary/30 shadow-none transition-colors"
+              className="h-6 px-2 text-xs font-medium gap-1 text-primary hover:text-primary hover:bg-primary/10 border-primary/30 shadow-none transition-colors"
             >
-              <Sparkles className="w-3 h-3 text-amber-500 animate-pulse" />
+              <Sparkles className="w-3 h-3 text-warning-500 animate-pulse" />
               <span>{t('captcha.auto_fill', 'Auto Fill')}</span>
             </Button>
           )}

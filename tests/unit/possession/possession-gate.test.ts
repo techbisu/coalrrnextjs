@@ -168,6 +168,7 @@ describe('DispatchPossessionUseCase — Form-II & Form-III Prerequisite Verifica
       findByProposalId: vi.fn().mockResolvedValue([]),
       createRecord: vi.fn(),
       updateRecord: vi.fn(),
+      countCbaChecklistRules: vi.fn().mockResolvedValue(8),
     };
     mockChecklistService = {
       verifyMandatoryItems: vi.fn().mockResolvedValue({
@@ -200,6 +201,31 @@ describe('DispatchPossessionUseCase — Form-II & Form-III Prerequisite Verifica
 
     expect(result.isFailure).toBe(true);
     expect(result.error).toContain('Cannot dispatch possession field team. Blockers: M4_AWARD_PENDING');
+  });
+
+  it('fails closed with POSSESSION_CHECKLIST_NOT_CONFIGURED when the 8 CBA checklist rules are not deployed', async () => {
+    (mockRepo.checkUnlockGate as any).mockResolvedValue({
+      can_dispatch: true,
+      acq_mode_id: 1,
+      blockers: [],
+    });
+    (mockRepo.countCbaChecklistRules as any).mockResolvedValue(3);
+    (mockRepo.findM3FormIiInstance as any).mockResolvedValue({
+      id: 'DOC-FORM-II-M3-SIGNED',
+      status: 'SIGNED',
+    });
+    (mockRepo.findPlotSchedulesByIds as any).mockResolvedValue([
+      { schedule_id: 1, plot_no: '101', mouza: 'Salanpur' },
+    ]);
+
+    const result = await useCase.execute({
+      proposal_id: validProposalId,
+      schedule_ids: [1],
+      dispatched_to: 'R. Sharma',
+    });
+
+    expect(result.isFailure).toBe(true);
+    expect(result.error).toContain('POSSESSION_CHECKLIST_NOT_CONFIGURED');
   });
 
   it('blocks dispatch when Form-II has NOT been issued and signed by M3 Title Scrutiny', async () => {

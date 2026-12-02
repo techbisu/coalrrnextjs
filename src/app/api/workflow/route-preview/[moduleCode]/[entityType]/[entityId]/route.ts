@@ -36,6 +36,8 @@ export async function GET(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
       CHECKABLE_ENTITY_TYPES.RNR_PAYROLL,
+      CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT,
+      CHECKABLE_ENTITY_TYPES.RNR_COLONY,
       CHECKABLE_ENTITY_TYPES.PAF_FAMILY,
       CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
     ]
@@ -93,6 +95,68 @@ export async function GET(
         if (prop) {
           areaCd = prop.area_cd
           mineCd = prop.mine_cd
+        }
+      }
+    } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT) {
+      const allotment = await db.plot_allotment?.findFirst({
+        where: { allotment_id: entityId },
+        include: {
+          paf_family: { select: { proposal_id: true, proj_cd: true } },
+        },
+      })
+      if (!allotment) {
+        return NextResponse.json({ error: `R&R allotment ${entityId} not found` }, { status: 404 })
+      }
+      if (allotment.paf_family?.proposal_id) {
+        const prop = await db.acq_proposal?.findUnique({
+          where: { proposal_id: allotment.paf_family.proposal_id },
+          select: { area_cd: true, mine_cd: true },
+        })
+        if (prop) {
+          areaCd = prop.area_cd
+          mineCd = prop.mine_cd
+        }
+      }
+      if (!areaCd) {
+        let projCd: string | null = allotment.paf_family?.proj_cd ?? null
+        if (!projCd && allotment.colony_code) {
+          const colony = await db.colony?.findUnique({
+            where: { colony_code: allotment.colony_code },
+            select: { proj_cd: true },
+          })
+          projCd = colony?.proj_cd ?? null
+        }
+        if (projCd) {
+          const pm = await db.project_mine?.findFirst({
+            where: { proj_cd: projCd },
+            include: { mine: { select: { area_cd: true, mine_cd: true } } },
+          })
+          if (pm?.mine) {
+            areaCd = pm.mine.area_cd
+            mineCd = pm.mine.mine_cd
+          }
+        }
+      }
+    } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.RNR_COLONY) {
+      const trimmed = entityId.trim()
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)
+      const colony = await db.colony?.findFirst({
+        where: isUuid
+          ? { OR: [{ colony_id: trimmed }, { colony_code: trimmed.toUpperCase() }] }
+          : { colony_code: { equals: trimmed, mode: 'insensitive' } },
+        select: { colony_id: true, colony_code: true, proj_cd: true },
+      })
+      if (!colony) {
+        return NextResponse.json({ error: `R&R colony ${entityId} not found` }, { status: 404 })
+      }
+      if (colony.proj_cd) {
+        const pm = await db.project_mine?.findFirst({
+          where: { proj_cd: colony.proj_cd },
+          include: { mine: { select: { area_cd: true, mine_cd: true } } },
+        })
+        if (pm?.mine) {
+          areaCd = pm.mine.area_cd
+          mineCd = pm.mine.mine_cd
         }
       }
     } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
@@ -198,7 +262,13 @@ export async function GET(
         )
         target =
           returnTrans?.to ||
-          (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY ? 'PAF_INTAKE' : 'Drafting')
+          (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY
+            ? 'PAF_INTAKE'
+            : canonicalEntity === CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT
+            ? 'DRAFT'
+            : canonicalEntity === CHECKABLE_ENTITY_TYPES.RNR_COLONY
+            ? 'PENDING_APPROVAL'
+            : 'DRAFTING')
       }
 
       const route = await router.resolveReturnRoute({
@@ -303,10 +373,53 @@ async function resolveCurrentProcessState(
   canonicalEntity: string
 ): Promise<{ currentState: string | null; flowCode: string | null }> {
   const proc = await db.process.findFirst({
-    where: { entity_type: entityType, entity_id: entityId },
+    where: {
+      entity_type:
+        canonicalEntity !== entityType ? { in: [entityType, canonicalEntity] } : entityType,
+      entity_id: entityId,
+    },
   })
   if (proc) {
     return { currentState: proc.state, flowCode: proc.flow_code }
+  }
+  if (canonicalEntity === CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT) {
+    const allotment = await db.plot_allotment?.findFirst({
+      where: { allotment_id: entityId },
+      select: { status: true },
+    })
+    if (allotment?.status) {
+      return {
+        currentState: allotment.status.toUpperCase(),
+        flowCode: MODULE_CODES.RNR_ALLOTMENT,
+      }
+    }
+  }
+  if (canonicalEntity === CHECKABLE_ENTITY_TYPES.RNR_COLONY) {
+    const trimmed = entityId.trim()
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)
+    const colony = await db.colony?.findFirst({
+      where: isUuid
+        ? { OR: [{ colony_id: trimmed }, { colony_code: trimmed.toUpperCase() }] }
+        : { colony_code: { equals: trimmed, mode: 'insensitive' } },
+      select: { colony_id: true, colony_code: true, status: true },
+    })
+    if (colony) {
+      const colProc = await db.process.findFirst({
+        where: {
+          entity_type: { in: [CHECKABLE_ENTITY_TYPES.RNR_COLONY, 'RNR_COLONY'] },
+          entity_id: { in: [colony.colony_id, colony.colony_code] },
+        },
+      })
+      if (colProc) {
+        return { currentState: colProc.state, flowCode: colProc.flow_code }
+      }
+      if (colony.status) {
+        return {
+          currentState: colony.status.toUpperCase(),
+          flowCode: MODULE_CODES.RNR_COLONY,
+        }
+      }
+    }
   }
   if (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
     const paf = await db.paf_family.findUnique({

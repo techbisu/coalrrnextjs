@@ -1315,6 +1315,255 @@ export async function seedTranslations(db: PrismaClient) {
         superseded_success: { en: 'Record superseded with new amendment', hi: 'नया संशोधन रिकॉर्ड सफलतापूर्वक बनाया गया' },
       },
     },
+    ui: {
+      list: {
+        title: { en: 'Physical Possession Module', hi: 'भौतिक कब्ज़ा मॉड्यूल' },
+        description: { en: 'Streamlined land possession: Direct step-by-step handover for DP & RFCTLARR, and statutory checklist verification for CBA Act parcels.', hi: 'सुव्यवस्थित भूमि कब्ज़ा: डीपी एवं आरएफसीटीएलएआरआर के लिए प्रत्यक्ष चरण-दर-चरण हस्तांतरण, और सीबीए अधिनियम भूखंडों के लिए वैधानिक चेकलिस्ट सत्यापन।' },
+        action_direct: { en: 'Direct Possession (DP / RFCTLARR)', hi: 'प्रत्यक्ष कब्ज़ा (डीपी / आरएफसीटीएलएआरआर)' },
+        action_create_cba: { en: 'Create CBA Possession Proposal', hi: 'सीबीए कब्ज़ा प्रस्ताव बनाएं' },
+        kpi_total: { en: 'Total Acquisition & Possession Proposals', hi: 'कुल अधिग्रहण एवं कब्ज़ा प्रस्ताव' },
+        kpi_total_desc: { en: 'Covering {area} acres across all project mines', hi: 'सभी परियोजना खानों में {area} एकड़ क्षेत्र शामिल' },
+        kpi_possessed: { en: 'Plots Fully Possessed (TAKEN)', hi: 'पूर्णतः कब्ज़े वाले भूखंड (टेकन)' },
+        kpi_completion: { en: '{percent}% overall completion', hi: '{percent}% समग्र प्रगति' },
+        kpi_zero: { en: '0%', hi: '0%' },
+        kpi_pending: { en: 'Pending Plot Handover', hi: 'लंबित भूखंड हस्तांतरण' },
+        kpi_pending_desc: { en: 'Awaiting physical boundary handover', hi: 'भौतिक सीमा हस्तांतरण प्रतीक्षित' },
+        filter_search_placeholder: { en: 'Search by proposal code or mine title...', hi: 'प्रस्ताव कोड या खान शीर्षक से खोजें...' },
+        filter_mode_aria: { en: 'Filter by statutory mode', hi: 'वैधानिक मोड के अनुसार फ़िल्टर करें' },
+        filter_all_modes: { en: 'All Statutory Modes', hi: 'सभी वैधानिक मोड' },
+        filter_mode_cba: { en: 'CBA Act 1957 (Mode 1)', hi: 'सीबीए अधिनियम 1957 (मोड 1)' },
+        filter_mode_dp: { en: 'Direct Purchase (Mode 6)', hi: 'प्रत्यक्ष क्रय (मोड 6)' },
+        filter_mode_rfctlarr: { en: 'RFCTLARR 2013 (Mode 2)', hi: 'आरएफसीटीएलएआरआर 2013 (मोड 2)' },
+        filter_mode_other: { en: 'Other Modes (Govt/Forest)', hi: 'अन्य मोड (सरकारी/वन)' },
+        filter_status_aria: { en: 'Filter by lifecycle status', hi: 'जीवनचक्र स्थिति के अनुसार फ़िल्टर करें' },
+        filter_all_statuses: { en: 'All Lifecycle States', hi: 'सभी जीवनचक्र स्थितियां' },
+        empty: { en: 'No physical possession proposals found matching the filters.', hi: 'फ़िल्टर से मेल खाता कोई भौतिक कब्ज़ा प्रस्ताव नहीं मिला।' },
+        error_load_list: { en: 'Failed to load possession list', hi: 'कब्ज़ा सूची लोड करने में विफल' },
+        col_proposal: { en: 'Proposal', hi: 'प्रस्ताव' },
+        col_mode: { en: 'Mode', hi: 'मोड' },
+        col_plots: { en: 'Plots', hi: 'भूखंड' },
+        col_possession_progress: { en: 'Possession Progress', hi: 'कब्ज़ा प्रगति' },
+        col_area: { en: 'Area (Acres)', hi: 'क्षेत्र (एकड़)' },
+        col_status: { en: 'Status', hi: 'स्थिति' },
+        col_last_updated: { en: 'Last Updated', hi: 'अंतिम अद्यतन' },
+        col_actions: { en: 'Actions', hi: 'कार्रवाई' },
+        badge_cba_possession: { en: 'CBA Possession', hi: 'सीबीए कब्ज़ा' },
+        mode_cba: { en: 'CBA (Mode 1)', hi: 'सीबीए (मोड 1)' },
+        mode_dp: { en: 'Direct Purchase (Mode 6)', hi: 'प्रत्यक्ष क्रय (मोड 6)' },
+        mode_rfctlarr: { en: 'RFCTLARR (Mode 2)', hi: 'आरएफसीटीएलएआरआर (मोड 2)' },
+        mode_other: { en: 'Mode {mode}', hi: 'मोड {mode}' },
+        pending_handover: { en: 'Pending handover', hi: 'हस्तांतरण लंबित' },
+        action_direct_possess: { en: 'Direct Possess', hi: 'प्रत्यक्ष कब्ज़ा' },
+        tooltip_direct_possess: { en: 'Direct physical possession without extra proposal', hi: 'अतिरिक्त प्रस्ताव के बिना प्रत्यक्ष भौतिक कब्ज़ा' },
+        action_dispatch: { en: 'Dispatch', hi: 'रवाना करें' },
+        tooltip_dispatch: { en: 'Dispatch field team for this CBA proposal', hi: 'इस सीबीए प्रस्ताव के लिए फील्ड टीम रवाना करें' },
+        action_open: { en: 'Open', hi: 'खोलें' },
+      },
+      dispatch: {
+        error_load_gate: { en: 'Failed to load unlock gate status', hi: 'अनलॉक गेट स्थिति लोड करने में विफल' },
+        error_load_plots: { en: 'Failed to load plots', hi: 'भूखंड लोड करने में विफल' },
+        validation_select_plot: { en: 'Select at least one plot to dispatch a field team', hi: 'फील्ड टीम रवाना करने के लिए कम से कम एक भूखंड चुनें' },
+        validation_assign_officer: { en: 'Assign an officer / surveyor before dispatching', hi: 'रवाना करने से पहले अधिकारी / सर्वेक्षक नामित करें' },
+        error_default: { en: 'Failed to dispatch field team', hi: 'फील्ड टीम रवाना करने में विफल' },
+        success_title: { en: 'Field Team Dispatched Successfully', hi: 'फील्ड टीम सफलतापूर्वक रवाना की गई' },
+        success_desc: { en: 'Possession record set to DISPATCHED. Field survey task assigned to mobile officer.', hi: 'कब्ज़ा रिकॉर्ड DISPATCHED पर सेट। मोबाइल अधिकारी को फील्ड सर्वेक्षण कार्य सौंपा गया।' },
+        error_title: { en: 'Dispatch Blocked', hi: 'रवानगी अवरुद्ध' },
+        title: { en: 'Dispatch Physical Possession Team', hi: 'भौतिक कब्ज़ा टीम रवाना करें' },
+        description: { en: 'Follow the 3-step statutory dispatch wizard per SOP §5.1 to deploy surveyor teams.', hi: 'सर्वेक्षक टीमों को तैनात करने के लिए एसओपी §5.1 के अनुसार 3-चरणीय वैधानिक रवानगी विज़ार्ड का पालन करें।' },
+        step_gate: { en: 'Gate Check', hi: 'गेट जांच' },
+        step_plots: { en: 'Select Plots & Form-II', hi: 'भूखंड चुनें एवं फॉर्म-II' },
+        step_confirm: { en: 'Confirm', hi: 'पुष्टि करें' },
+        gate_section_title: { en: 'Statutory Field Unlock Gate Status', hi: 'वैधानिक फील्ड अनलॉक गेट स्थिति' },
+        gate_award_label: { en: 'M4 Compensation Award', hi: 'एम4 मुआवजा पंचाट' },
+        gate_award_desc: { en: 'Award published by CMD', hi: 'सीएमडी द्वारा प्रकाशित पंचाट' },
+        badge_published: { en: 'Published', hi: 'प्रकाशित' },
+        badge_pending: { en: 'Pending', hi: 'लंबित' },
+        gate_window_label: { en: '21-Day Public Window', hi: '21-दिवसीय सार्वजनिक अवधि' },
+        gate_window_desc: { en: 'Form-III notice board & website hoisting', hi: 'फॉर्म-III सूचना पट्ट और वेबसाइट प्रदर्शन' },
+        gate_window_cleared: { en: 'Cleared (0 Objections)', hi: 'स्वीकृत (0 आपत्तियां)' },
+        gate_window_active: { en: 'Window Active', hi: 'अवधि सक्रिय' },
+        gate_grievance_label: { en: 'Active Grievances & Objections', hi: 'सक्रिय शिकायतें एवं आपत्तियां' },
+        gate_grievance_desc: { en: 'claims.grievance dispute check', hi: 'दावा शिकायत विवाद जांच' },
+        gate_grievance_none: { en: '0 Open Disputes', hi: '0 खुले विवाद' },
+        gate_grievance_open: { en: '{count} Open Disputes', hi: '{count} खुले विवाद' },
+        gate_unlocked_title: { en: 'Possession Unlocked:', hi: 'कब्ज़ा अनलॉक:' },
+        gate_unlocked_desc: { en: 'Statutory readiness criteria verified. Ready to select plots and dispatch field officers.', hi: 'वैधानिक तैयारी मानदंड सत्यापित। भूखंड चुनने और फील्ड अधिकारी रवाना करने के लिए तैयार।' },
+        gate_locked_title: { en: 'Possession Locked — {count} Blockers Active', hi: 'कब्ज़ा लॉक — {count} अवरोधक सक्रिय' },
+        plots_label: { en: 'Plots Ready for Physical Possession:', hi: 'भौतिक कब्ज़े के लिए तैयार भूखंड:' },
+        plots_selected: { en: 'Selected: {count} plots ({area} acres)', hi: 'चयनित: {count} भूखंड ({area} एकड़)' },
+        plots_empty: { en: 'No plot schedules found for this proposal. Defaulting to all scheduled plots.', hi: 'इस प्रस्ताव के लिए कोई भूखंड अनुसूची नहीं मिली। सभी निर्धारित भूखंडों को डिफ़ॉल्ट बनाया जा रहा है।' },
+        col_plot_no: { en: 'Plot No', hi: 'भूखंड संख्या' },
+        col_mouza: { en: 'Mouza', hi: 'मौज़ा' },
+        col_area: { en: 'Area (ac)', hi: 'क्षेत्र (एकड़)' },
+        col_status: { en: 'Status', hi: 'स्थिति' },
+        prerequisites_title: { en: 'Statutory Prerequisites Verified from M3 (Citizen Claims):', hi: 'एम3 (नागरिक दावों) से सत्यापित वैधानिक पूर्वापेक्षाएं:' },
+        form_ii_title: { en: 'FORM-II: 13-Point Land Use Certificate (M3)', hi: 'फॉर्म-II: 13-बिंदु भूमि उपयोग प्रमाणपत्र (एम3)' },
+        form_ii_desc: { en: 'Issued upstream by M3 Title Scrutiny upon legal title clearance. M5 verifies completion before dispatch.', hi: 'कानूनी स्वीकृति पर एम3 शीर्षलेख जांच के दौरान उत्पन्न एवं प्रमाणित। एम5 द्वारा वैधानिक रवानगी पूर्वापेक्षा के रूप में सत्यापित।' },
+        form_ii_verified: { en: 'Verified & Signed', hi: 'सत्यापित एवं हस्ताक्षरित' },
+        form_ii_signatories: { en: 'Signatories: Land Clerk · Surveyor · Mine Manager · Project Officer', hi: 'हस्ताक्षरकर्ता: भूमि क्लर्क · सर्वेक्षक · खान प्रबंधक · परियोजना अधिकारी' },
+        form_iii_title: { en: 'FORM-III: 21-Day Public Notice & Objection Window (M3)', hi: 'फॉर्म-III: 21-दिवसीय सार्वजनिक सूचना एवं आपत्ति अवधि (एम3)' },
+        form_iii_desc: { en: 'Hoisted on ECL website & notice boards. 21-day window elapsed with zero active grievances.', hi: 'ईसीएल वेबसाइट और सूचना पट्टों पर प्रदर्शित। 21-दिवसीय अवधि बिना किसी सक्रिय शिकायत के पूरी हुई।' },
+        form_iii_cleared: { en: 'Window Cleared (0 Disputes)', hi: 'अवधि स्वीकृत (0 विवाद)' },
+        officer_label: { en: 'Assign to Field Surveyor / Officer:', hi: 'फील्ड सर्वेक्षक / अधिकारी नामित करें:' },
+        officer_placeholder: { en: 'Select Field Surveyor / Officer...', hi: 'फील्ड सर्वेक्षक / अधिकारी चुनें...' },
+        officer_mobile_hint: { en: 'The dispatched surveyor captures evidence from their own registered device (possession.mobile_device) when it reconnects.', hi: 'रवाया गया सर्वेक्षक पुनः कनेक्ट होने पर अपने पंजीकृत उपकरण (possession.mobile_device) से साक्ष्य एकत्र करता है।' },
+        summary_title: { en: 'Dispatch Summary:', hi: 'रवानगी सारांश:' },
+        summary_plots: { en: 'Target Plots:', hi: 'लक्षित भूखंड:' },
+        summary_target_plots: { en: '{count} plots ({area} acres)', hi: '{count} भूखंड ({area} एकड़)' },
+        summary_form_ii: { en: 'FORM-II Land Use Certificate:', hi: 'फॉर्म-II भूमि उपयोग प्रमाणपत्र:' },
+        summary_form_ii_value: { en: 'Verified (Issued by M3 Title Scrutiny)', hi: 'सत्यापित (एम3 शीर्षलेख जांच द्वारा जारी)' },
+        summary_form_iii: { en: 'FORM-III Public Notice:', hi: 'फॉर्म-III सार्वजनिक सूचना:' },
+        summary_form_iii_value: { en: 'Cleared (21d Window · 0 Grievances)', hi: 'स्वीकृत (21 दिवसीय अवधि · 0 शिकायतें)' },
+        summary_officer: { en: 'Assigned Field Officer:', hi: 'नामित फील्ड अधिकारी:' },
+        summary_not_selected: { en: 'Not selected', hi: 'चयनित नहीं' },
+        summary_mode: { en: 'Statutory Mode:', hi: 'वैधानिक मोड:' },
+        summary_mode_default: { en: 'Coal Bearing Areas (CBA) Act, 1957', hi: 'कोल बेयरिंग एरियाज़ (सीबीए) अधिनियम, 1957' },
+        summary_post_capture: { en: 'Post-Capture Requirement:', hi: 'कब्ज़े के बाद की आवश्यकता:' },
+        summary_post_capture_value: { en: 'Form-IV Collector Signature (Paper/₹10 Stamp)', hi: 'फॉर्म-IV कलेक्टर हस्ताक्षर (कागज़/₹10 स्टांप)' },
+        offline_warning: { en: 'Field officer will receive an offline sync package containing boundary polygons and PAF census structure profiles.', hi: 'फील्ड अधिकारी को सीमा बहुभुज और पीएएफ जनगणना संरचना प्रोफ़ाइल वाला ऑफ़लाइन सिंक पैकेज मिलेगा।' },
+        btn_back: { en: 'Back', hi: 'वापस' },
+        btn_cancel: { en: 'Cancel', hi: 'रद्द करें' },
+        btn_next: { en: 'Next', hi: 'आगे' },
+        btn_dispatch: { en: 'Dispatch Team →', hi: 'टीम रवाना करें →' },
+        all_plots: { en: 'All', hi: 'सभी' },
+      },
+      collector_sign: {
+        file_attached: { en: 'Attached signed Form-IV copy: {name}', hi: 'हस्ताक्षरित फॉर्म-IV प्रति संलग्न: {name}' },
+        error_proof_required: { en: 'Please attach the scanned copy of the signed Form-IV', hi: 'कृपया हस्ताक्षरित फॉर्म-IV की स्कैन की गई प्रति संलग्न करें' },
+        error_name_required: { en: 'Collector name is required', hi: 'कलेक्टर का नाम आवश्यक है' },
+        error_default: { en: 'Failed to record Collector signature', hi: 'कलेक्टर हस्ताक्षर दर्ज करने में विफल' },
+        error_toast: { en: 'Error recording Collector signature', hi: 'कलेक्टर हस्ताक्षर दर्ज करने में त्रुटि' },
+        success: { en: 'Collector sign-off recorded successfully', hi: 'कलेक्टर हस्ताक्षर सफलतापूर्वक दर्ज किए गए' },
+        title: { en: 'Record District Collector Sign-Off (EXTERNAL_OFFLINE)', hi: 'जिला कलेक्टर हस्ताक्षर दर्ज करें (बाहरी ऑफ़लाइन)' },
+        description: { en: 'Enter endorsement details from the physical Form-IV executed on ₹10 stamp paper and attach the scanned return copy.', hi: '₹10 स्टांप पेपर पर निष्पादित भौतिक फॉर्म-IV के पृष्ठांकन विवरण दर्ज करें और स्कैन की गई वापसी प्रति संलग्न करें।' },
+        label_memo_no: { en: 'Collector Endorsement Memo No.', hi: 'कलेक्टर पृष्ठांकन ज्ञापन संख्या' },
+        placeholder_memo_no: { en: 'e.g. DM/LA/2026/894', hi: 'उदा. DM/LA/2026/894' },
+        label_date: { en: 'Endorsement Date', hi: 'पृष्ठांकन तिथि' },
+        label_name: { en: 'Signatory Officer Name', hi: 'हस्ताक्षरकर्ता अधिकारी का नाम' },
+        placeholder_name: { en: 'Full name of District Collector / ADM (LA)', hi: 'जिला कलेक्टर / एडीएम (एलए) का पूरा नाम' },
+        label_designation: { en: 'Official Designation', hi: 'आधिकारिक पदनाम' },
+        placeholder_designation: { en: 'Designation & District Jurisdiction', hi: 'पदनाम एवं जिला क्षेत्राधिकार' },
+        label_proof: { en: 'Scanned Form-IV Stamp Copy (PDF / Scan Image)', hi: 'स्कैन की गई फॉर्म-IV स्टांप प्रति (पीडीएफ / स्कैन छवि)' },
+        btn_replace_file: { en: 'Replace File', hi: 'फ़ाइल बदलें' },
+        btn_upload: { en: 'Upload Scanned Copy', hi: 'स्कैन की गई प्रति अपलोड करें' },
+        label_remarks: { en: 'Additional Remarks / Endorsement Notes', hi: 'अतिरिक्त टिप्पणियां / पृष्ठांकन नोट्स' },
+        placeholder_remarks: { en: 'Any conditions or remarks recorded on the physical deed...', hi: 'भौतिक विलेख पर दर्ज कोई शर्त या टिप्पणी...' },
+        btn_cancel: { en: 'Cancel', hi: 'रद्द करें' },
+        btn_submitting: { en: 'Recording Sign-off...', hi: 'हस्ताक्षर दर्ज हो रहे हैं...' },
+        btn_submit: { en: 'Record Collector Sign-off', hi: 'कलेक्टर हस्ताक्षर दर्ज करें' },
+      },
+      documents: {
+        form_ii_title: { en: 'FORM-II: 13-Point Land Use Certificate (M3 — Citizen Claims)', hi: 'फॉर्म-II: 13-बिंदु भूमि उपयोग प्रमाणपत्र (एम3 — नागरिक दावे)' },
+        form_ii_description: { en: 'Generated and certified during M3 Title Scrutiny upon legal clearance. Verified by M5 as a statutory dispatch prerequisite.', hi: 'कानूनी स्वीकृति पर एम3 शीर्षलेख जांच के दौरान उत्पन्न एवं प्रमाणित। एम5 द्वारा वैधानिक रवानगी पूर्वापेक्षा के रूप में सत्यापित।' },
+        badge_verified_m3: { en: 'Verified in M3 (Signed)', hi: 'एम3 में सत्यापित (हस्ताक्षरित)' },
+        badge_pending_m3: { en: 'Pending in M3', hi: 'एम3 में लंबित' },
+        form_ii_instance_label: { en: 'M3 Upstream Instance ID', hi: 'एम3 अपस्ट्रीम इंस्टेंस आईडी' },
+        form_ii_instance_fallback: { en: 'Referenced from M3 Title Scrutiny dossier', hi: 'एम3 शीर्षलेख जांच डोजियर से संदर्भित' },
+        btn_preview_form_ii: { en: 'Preview Form-II', hi: 'फॉर्म-II पूर्वावलोकन' },
+        form_ii_boundary_label: { en: 'Statutory Boundary:', hi: 'वैधानिक सीमा:' },
+        form_ii_boundary_desc: { en: 'M5 does not generate Form-II. It verifies certified completion by Land Clerk, Surveyor, Mine Manager, and Project Officer prior to field dispatch.', hi: 'एम5 फॉर्म-II उत्पन्न नहीं करता। यह फील्ड रवानगी से पहले भूमि क्लर्क, सर्वेक्षक, खान प्रबंधक और परियोजना अधिकारी द्वारा प्रमाणित पूर्णता सत्यापित करता है।' },
+        form_iii_title: { en: 'FORM-III: 21-Day Public Notice & Transparency Clearance (M3 — Citizen Claims)', hi: 'फॉर्म-III: 21-दिवसीय सार्वजनिक सूचना एवं पारदर्शिता स्वीकृति (एम3 — नागरिक दावे)' },
+        form_iii_description: { en: 'Published on ECL website and local colliery notice boards post-AGM approval. Mandates 21-day objection window with zero active disputes.', hi: 'एजीएम अनुमोदन के बाद ईसीएल वेबसाइट और स्थानीय कोलियरी सूचना पट्टों पर प्रकाशित। 21-दिवसीय आपत्ति अवधि अनिवार्य, बिना किसी सक्रिय विवाद के।' },
+        badge_window_cleared: { en: '21d Window Cleared', hi: '21 दिवसीय अवधि स्वीकृत' },
+        badge_window_active: { en: '21d Window Active', hi: '21 दिवसीय अवधि सक्रिय' },
+        badge_grievances_none: { en: '0 Active Grievances', hi: '0 सक्रिय शिकायतें' },
+        badge_grievances_count: { en: '{count} Active Grievances', hi: '{count} सक्रिय शिकायतें' },
+        form_iii_ref_label: { en: 'Publication Traceability Reference', hi: 'प्रकाशन अनुरेखण संदर्भ' },
+        badge_objection_expired: { en: 'Public Objection Period Expired', hi: 'सार्वजनिक आपत्ति अवधि समाप्त' },
+        form_iv_title: { en: 'FORM-IV: Handing cum Taking Physical Possession Certificate (M5 Deliverable)', hi: 'फॉर्म-IV: भौतिक कब्ज़ा सौंपने एवं लेने का प्रमाणपत्र (एम5 डिलीवरेबल)' },
+        form_iv_description: { en: 'M5\'s primary statutory deliverable. Executed on ₹10 non-judicial stamp paper with Mine Manager digital signature and District Collector physical return.', hi: 'एम5 का प्राथमिक वैधानिक डिलीवरेबल। ₹10 गैर-न्यायिक स्टांप पेपर पर खान प्रबंधक के डिजिटल हस्ताक्षर और जिला कलेक्टर की भौतिक वापसी के साथ निष्पादित।' },
+        badge_signed_locked: { en: 'Signed & Locked (Immutable)', hi: 'हस्ताक्षरित एवं लॉक (अपरिवर्तनीय)' },
+        badge_m5_generated: { en: 'M5 Generated Document', hi: 'एम5 द्वारा उत्पन्न दस्तावेज़' },
+        manager_sig_label: { en: 'Mine Manager Digital Signature', hi: 'खान प्रबंधक डिजिटल हस्ताक्षर' },
+        badge_signed: { en: 'Signed', hi: 'हस्ताक्षरित' },
+        badge_pending: { en: 'Pending', hi: 'लंबित' },
+        manager_signatory: { en: 'Signatory: {name}', hi: 'हस्ताक्षरकर्ता: {name}' },
+        manager_signatory_fallback: { en: 'Awaiting Mine Manager sign-off', hi: 'खान प्रबंधक हस्ताक्षर प्रतीक्षित' },
+        collector_sig_label: { en: 'District Collector Physical Signature', hi: 'जिला कलेक्टर भौतिक हस्ताक्षर' },
+        badge_recorded_paper: { en: 'Recorded from Paper', hi: 'कागज़ से दर्ज' },
+        badge_external_offline: { en: 'External Offline', hi: 'बाहरी ऑफ़लाइन' },
+        collector_name: { en: 'Collector Name: {name}', hi: 'कलेक्टर का नाम: {name}' },
+        collector_name_fallback: { en: 'Recorded upon physical return', hi: 'भौतिक वापसी पर दर्ज' },
+        collector_proof_attached: { en: 'Scanned Paper Execution Proof Attached', hi: 'स्कैन किया गया कागज़ी निष्पादन प्रमाण संलग्न' },
+        form_iv_instance_label: { en: 'Form-IV Document Instance', hi: 'फॉर्म-IV दस्तावेज़ इंस्टेंस' },
+        btn_view_form_iv: { en: 'View Form-IV', hi: 'फॉर्म-IV देखें' },
+      },
+      overview: {
+        kpi_total: { en: 'Total Scheduled Plots', hi: 'कुल निर्धारित भूखंड' },
+        kpi_total_desc: { en: 'Plots in acquisition proposal', hi: 'अधिग्रहण प्रस्ताव में भूखंड' },
+        kpi_possessed: { en: 'Plots Possessed', hi: 'कब्ज़े वाले भूखंड' },
+        kpi_completion: { en: '{percent}% complete', hi: '{percent}% पूर्ण' },
+        kpi_pending: { en: 'Plots Pending', hi: 'लंबित भूखंड' },
+        kpi_pending_desc: { en: 'Awaiting physical survey / vacation', hi: 'भौतिक सर्वेक्षण / अधिग्रहण प्रतीक्षित' },
+        kpi_gate: { en: 'Field Unlock Gate', hi: 'फील्ड अनलॉक गेट' },
+        gate_unlocked: { en: 'Unlocked', hi: 'अनलॉक' },
+        gate_blocked: { en: 'Blocked', hi: 'अवरुद्ध' },
+        gate_mode_fallback: { en: 'Evaluating acquisition mode', hi: 'अधिग्रहण मोड का मूल्यांकन' },
+        gate_card_title: { en: 'Statutory Field Dispatch Gate Evaluation (SOP §5.1)', hi: 'वैधानिक फील्ड रवानगी गेट मूल्यांकन (एसओपी §5.1)' },
+        gate_card_desc: { en: 'Physical possession field teams cannot be deployed until statutory publication, public transparency, and dispute clearances pass.', hi: 'जब तक वैधानिक प्रकाशन, सार्वजनिक पारदर्शिता और विवाद स्वीकृतियां पूरी न हों, भौतिक कब्ज़ा फील्ड टीमें तैनात नहीं की जा सकतीं।' },
+        gate_award_label: { en: 'Compensation Award', hi: 'मुआवजा पंचाट' },
+        gate_award_desc: { en: 'M4 Award published by CMD', hi: 'सीएमडी द्वारा प्रकाशित एम4 पंचाट' },
+        badge_published: { en: 'Published', hi: 'प्रकाशित' },
+        badge_pending: { en: 'Pending', hi: 'लंबित' },
+        gate_window_label: { en: '21-Day Window', hi: '21-दिवसीय अवधि' },
+        gate_window_desc: { en: 'Form-III website & notice board', hi: 'फॉर्म-III वेबसाइट एवं सूचना पट्ट' },
+        badge_window_cleared: { en: 'Cleared', hi: 'स्वीकृत' },
+        badge_window_active: { en: 'Active Window', hi: 'सक्रिय अवधि' },
+        gate_grievance_label: { en: 'Active Grievances', hi: 'सक्रिय शिकायतें' },
+        gate_grievance_desc: { en: 'Claims dispute & objection count', hi: 'दावा विवाद एवं आपत्ति गणना' },
+        badge_grievances_none: { en: '0 Disputes', hi: '0 विवाद' },
+        badge_grievances_open: { en: '{count} Open', hi: '{count} खुले' },
+        blockers_title: { en: 'Dispatch Blockers Detected:', hi: 'रवानगी अवरोधक पाए गए:' },
+        plots_title: { en: 'Scheduled Plot Possession Status', hi: 'निर्धारित भूखंड कब्ज़ा स्थिति' },
+        plots_desc: { en: 'Individual plot handover progress, statutory possession statuses, and un-vacated family blockers.', hi: 'व्यक्तिगत भूखंड हस्तांतरण प्रगति, वैधानिक कब्ज़ा स्थितियां और खाली न किए गए परिवार अवरोधक।' },
+        col_plot_no: { en: 'Plot No', hi: 'भूखंड संख्या' },
+        col_mouza: { en: 'Mouza & J.L. No', hi: 'मौज़ा एवं जे.एल. संख्या' },
+        col_area: { en: 'Area (Acres)', hi: 'क्षेत्र (एकड़)' },
+        col_status: { en: 'Possession Status', hi: 'कब्ज़ा स्थिति' },
+        empty_loading: { en: 'Loading plot records…', hi: 'भूखंड रिकॉर्ड लोड हो रहे हैं…' },
+        empty_none: { en: 'No plot records on this proposal\'s land schedule yet. Add plots in M2 to schedule possession.', hi: 'इस प्रस्ताव की भूमि अनुसूची पर अभी कोई भूखंड रिकॉर्ड नहीं है। कब्ज़ा निर्धारित करने के लिए एम2 में भूखंड जोड़ें।' },
+      },
+      workspace: {
+        toast_geotag_verified: { en: 'Boundary geotag verified successfully. Advanced to GEOTAG_VERIFIED.', hi: 'सीमा जियोटैग सफलतापूर्वक सत्यापित। GEOTAG_VERIFIED पर अग्रसर।' },
+        error_no_record: { en: 'No active possession record to verify', hi: 'सत्यापित करने के लिए कोई सक्रिय कब्ज़ा रिकॉर्ड नहीं' },
+        error_geotag_default: { en: 'Failed to verify boundary geotag', hi: 'सीमा जियोटैग सत्यापित करने में विफल' },
+        plots_possessed: { en: '{possessed} / {total} plots possessed', hi: '{possessed} / {total} भूखंड कब्ज़े में' },
+        ref: { en: 'Ref: {id}', hi: 'संदर्भ: {id}' },
+        btn_direct_possession: { en: 'Direct Physical Possession', hi: 'प्रत्यक्ष भौतिक कब्ज़ा' },
+        terminal_title: { en: 'Physical Possession Finalised & Immutable (SIGNED_LOCKED)', hi: 'भौतिक कब्ज़ा अंतिम एवं अपरिवर्तनीय (SIGNED_LOCKED)' },
+        terminal_badge: { en: 'Record Locked', hi: 'रिकॉर्ड लॉक' },
+        terminal_desc_before: { en: 'Statutory possession certificate Form-IV executed on ₹10 stamp paper by Mine Manager and District Collector. Plot schedules are locked with status', hi: 'खान प्रबंधक और जिला कलेक्टर द्वारा ₹10 स्टांप पेपर पर निष्पादित वैधानिक कब्ज़ा प्रमाणपत्र फॉर्म-IV। भूखंड अनुसूचियां स्थिति के साथ लॉक हैं' },
+        locked_status: { en: 'TAKEN', hi: 'टेकन' },
+        terminal_desc_after: { en: '. Any future boundary corrections require a new legal record referencing this record via', hi: '। भविष्य में कोई भी सीमा सुधार इस रिकॉर्ड को संदर्भित करते हुए नया कानूनी रिकॉर्ड आवश्यक करेगा:' },
+        field_superseded_by: { en: 'superseded_by', hi: 'superseded_by' },
+        terminal_m8: { en: 'M8 Payment Convergence Unlocked', hi: 'एम8 भुगतान अभिसरण अनलॉक' },
+        terminal_m2: { en: 'M2 CBA S-11 Vesting Gate Cleared', hi: 'एम2 सीबीए एस-11 निहित गेट स्वीकृत' },
+        terminal_m9: { en: 'M9/M10 Employment Track Ready', hi: 'एम9/एम10 रोज़गार ट्रैक तैयार' },
+        tab_overview: { en: 'Overview & Gates', hi: 'अवलोकन एवं गेट' },
+        tab_cba_checklist: { en: 'CBA Checklist', hi: 'सीबीए चेकलिस्ट' },
+        tab_evidence: { en: 'GPS & Evidence', hi: 'जीपीएस एवं साक्ष्य' },
+        tab_structures: { en: 'Structures (PAF)', hi: 'संरचनाएं (पीएएफ)' },
+        tab_documents: { en: 'Documents (II & IV)', hi: 'दस्तावेज़ (II एवं IV)' },
+        gate_card_title: { en: 'Unlock Gate Card', hi: 'अनलॉक गेट कार्ड' },
+        badge_unlocked: { en: 'Unlocked', hi: 'अनलॉक' },
+        badge_blocked: { en: 'Blocked', hi: 'अवरुद्ध' },
+        gate_award: { en: 'M4 Award:', hi: 'एम4 पंचाट:' },
+        gate_window: { en: '21-Day Window:', hi: '21-दिवसीय अवधि:' },
+        gate_window_expired: { en: 'Expired (0 Obj)', hi: 'समाप्त (0 आपत्ति)' },
+        gate_window_active: { en: 'Active Window', hi: 'सक्रिय अवधि' },
+        gate_grievances: { en: 'Grievances:', hi: 'शिकायतें:' },
+        grievances_none: { en: '0 Open', hi: '0 खुले' },
+        grievances_open: { en: '{count} Open', hi: '{count} खुले' },
+        btn_open_dispatch_wizard: { en: 'Open Dispatch Wizard', hi: 'रवानगी विज़ार्ड खोलें' },
+        desk_actions_title: { en: 'Possession Desk Actions', hi: 'कब्ज़ा डेस्क कार्रवाइयां' },
+        btn_direct_step: { en: 'Direct Physical Possession (Step-by-Step)', hi: 'प्रत्यक्ष भौतिक कब्ज़ा (चरण-दर-चरण)' },
+        btn_record_inspection: { en: 'Record Field Inspection', hi: 'फील्ड निरीक्षण दर्ज करें' },
+        btn_verify_geotag: { en: 'Verify Boundary Geotag', hi: 'सीमा जियोटैग सत्यापित करें' },
+        btn_collector_sign: { en: 'Record Collector Sign-off', hi: 'कलेक्टर हस्ताक्षर दर्ज करें' },
+        btn_sign_lock: { en: 'Sign & Lock (Execute Form-IV)', hi: 'हस्ताक्षर एवं लॉक (फॉर्म-IV निष्पादित करें)' },
+        mode_fallback: { en: 'Land Acquisition', hi: 'भूमि अधिग्रहण' },
+      },
+    },
     pages: {
       metadata: {
         paf_census: { en: 'PAF Census Register | COALRR', hi: 'पीएएफ जनगणना रजिस्टर | COALRR' },
@@ -5086,6 +5335,452 @@ export async function seedTranslations(db: PrismaClient) {
     "error.no_plot_schedule": {
       "en": "No land schedule plots found for this proposal. Please ensure schedule plots are configured before recording field inspection.",
       "hi": "इस प्रस्ताव के लिए कोई भूमि अनुसूची भूखंड नहीं मिला। कृपया फ़ील्ड निरीक्षण रिकॉर्ड करने से पहले सुनिश्चित करें कि अनुसूची भूखंड कॉन्फ़िगर किए गए हैं।"
+    }
+  },
+  "rnr": {
+    "colony.page_title": {
+      "en": "Resettlement Colony Management",
+      "hi": "पुनर्वास कॉलोनी प्रबंधन"
+    },
+    "colony.module_badge": {
+      "en": "Module 10",
+      "hi": "मॉड्यूल 10"
+    },
+    "colony.page_subtitle": {
+      "en": "Statutory residential township planning, approval workflow, civic amenities certification, and displaced PAF allotment dockets",
+      "hi": "वैधानिक आवासीय टाउनशिप योजना, अनुमोदन कार्यप्रवाह, नागरिक सुविधा प्रमाणन और विस्थापित पीएएफ आवंटन डॉकेट"
+    },
+    "colony.new_colony_btn": {
+      "en": "New Resettlement Colony",
+      "hi": "नई पुनर्वास कॉलोनी"
+    },
+    "colony.no_mapped_mouza": {
+      "en": "This project has no mouzas mapped or baseline-approved. Map mouzas in Project Master before registering a colony.",
+      "hi": "इस परियोजना में कोई मौज़ा मैप या बेसलाइन-अनुमोदित नहीं है। कॉलोनी पंजीकृत करने से पहले प्रोजेक्ट मास्टर में मौज़ा मैप करें।"
+    },
+    "colony.metric_total_colonies": {
+      "en": "Total Colonies",
+      "hi": "कुल कॉलोनियाँ"
+    },
+    "colony.metric_total_colonies_sub": {
+      "en": "Master township sites",
+      "hi": "मास्टर टाउनशिप स्थल"
+    },
+    "colony.metric_demarcated_plots": {
+      "en": "Demarcated Plots",
+      "hi": "सीमांकित भूखंड"
+    },
+    "colony.metric_demarcated_plots_sub": {
+      "en": "Total planned parcels",
+      "hi": "कुल नियोजित भूखंड"
+    },
+    "colony.metric_allotted": {
+      "en": "Allotted / Handed Over",
+      "hi": "आवंटित / सौंपे गए"
+    },
+    "colony.metric_vacant": {
+      "en": "Available Vacant",
+      "hi": "उपलब्ध रिक्त"
+    },
+    "colony.metric_vacant_sub": {
+      "en": "Ready for pairing (BR-46)",
+      "hi": "आवंटन हेतु तैयार (BR-46)"
+    },
+    "colony.select_colony_label": {
+      "en": "Select Colony:",
+      "hi": "कॉलोनी चुनें:"
+    },
+    "colony.no_colonies_yet": {
+      "en": "No colonies registered yet. Create one above.",
+      "hi": "अभी तक कोई कॉलोनी पंजीकृत नहीं है। ऊपर से एक बनाएँ।"
+    },
+    "colony.standard_plot_size": {
+      "en": "Standard Plot Size:",
+      "hi": "मानक भूखंड आकार:"
+    },
+    "colony.layout_capacity": {
+      "en": "Layout Capacity:",
+      "hi": "लेआउट क्षमता:"
+    },
+    "colony.statutory_invariant": {
+      "en": "Statutory Invariant:",
+      "hi": "वैधानिक नियम:"
+    },
+    "colony.approval_status_label": {
+      "en": "Colony Approval Status:",
+      "hi": "कॉलोनी अनुमोदन स्थिति:"
+    },
+    "colony.amenities_certified_badge": {
+      "en": "Civic Amenities Certified",
+      "hi": "नागरिक सुविधाएँ प्रमाणित"
+    },
+    "colony.amenities_pending_badge": {
+      "en": "Civic Amenities Certification Pending",
+      "hi": "नागरिक सुविधा प्रमाणन लंबित"
+    },
+    "colony.certify_amenities_btn": {
+      "en": "Certify Civic Amenities",
+      "hi": "नागरिक सुविधाएँ प्रमाणित करें"
+    },
+    "colony.amenities_certified_success": {
+      "en": "Civic Amenities Certified",
+      "hi": "नागरिक सुविधाएँ प्रमाणित हुईं"
+    },
+    "colony.amenities_certified_desc": {
+      "en": "Plot possession handover is now unlocked for this colony.",
+      "hi": "इस कॉलोनी के लिए भूखंड कब्ज़ा हस्तांतरण अब अनलॉक है।"
+    },
+    "colony.amenities_certify_failed": {
+      "en": "Certification Failed",
+      "hi": "प्रमाणन विफल"
+    },
+    "colony.claim_to_desk": {
+      "en": "Claim to My Desk",
+      "hi": "मेरे डेस्क पर क्लेम करें"
+    },
+    "colony.claimed_to_desk": {
+      "en": "Colony workflow claimed to your desk",
+      "hi": "कॉलोनी कार्यप्रवाह आपके डेस्क पर क्लेम किया गया"
+    },
+    "colony.claim_failed": {
+      "en": "Failed to claim workflow",
+      "hi": "कार्यप्रवाह क्लेम करने में विफल"
+    },
+    "colony.workflow_advanced": {
+      "en": "Colony workflow updated",
+      "hi": "कॉलोनी कार्यप्रवाह अपडेट किया गया"
+    },
+    "colony.workflow_advance_failed": {
+      "en": "Workflow transition blocked",
+      "hi": "कार्यप्रवाह संक्रमण अवरुद्ध"
+    },
+    "colony.allotment_locked_notice_title": {
+      "en": "Plot Allotment Disabled Until Colony is ACTIVE",
+      "hi": "कॉलोनी ACTIVE होने तक भूखंड आवंटन अक्षम है"
+    },
+    "colony.allotment_locked_notice_desc": {
+      "en": "Complete Unit, Area, and HQ L&RE approval (with offline CMD Sanction milestone) to activate this colony before initiating PAF plot allotment dockets.",
+      "hi": "पीएएफ भूखंड आवंटन डॉकेट शुरू करने से पहले इस कॉलोनी को सक्रिय करने हेतु यूनिट, क्षेत्र और मुख्यालय एलएंडआरई अनुमोदन (ऑफ़लाइन सीएमडी स्वीकृति माइलस्टोन सहित) पूर्ण करें।"
+    },
+    "colony.hq_milestones_title": {
+      "en": "Offline Apex Sanctions (CMD Sanction / Corporate Board)",
+      "hi": "ऑफ़लाइन शीर्ष स्वीकृतियाँ (सीएमडी स्वीकृति / कॉर्पोरेट बोर्ड)"
+    },
+    "colony.hq_milestones_desc": {
+      "en": "Record RNR_CMD_SANCTION (and RNR_BOARD_APPROVAL if policy relaxation applies) to activate this colony.",
+      "hi": "इस कॉलोनी को सक्रिय करने के लिए RNR_CMD_SANCTION (और यदि नीति छूट लागू हो तो RNR_BOARD_APPROVAL) दर्ज करें।"
+    },
+    "colony.plot_matrix_title": {
+      "en": "Interactive Cadastral Plot Matrix",
+      "hi": "इंटरैक्टिव कैडस्ट्रल भूखंड मैट्रिक्स"
+    },
+    "colony.plot_matrix_desc_active": {
+      "en": "Color-coded demarcation grid. Click any vacant green parcel to initiate a DRAFT allotment docket for an eligible displaced PAF.",
+      "hi": "रंग-कोडित सीमांकन ग्रिड। पात्र विस्थापित पीएएफ के लिए DRAFT आवंटन डॉकेट शुरू करने हेतु किसी भी रिक्त हरे भूखंड पर क्लिक करें।"
+    },
+    "colony.plot_matrix_desc_locked": {
+      "en": "Preview mode — plot pairing is locked until this resettlement colony reaches ACTIVE status.",
+      "hi": "पूर्वावलोकन मोड — इस पुनर्वास कॉलोनी के ACTIVE स्थिति तक पहुँचने तक भूखंड आवंटन लॉक है।"
+    },
+    "colony.filter_all": {
+      "en": "All",
+      "hi": "सभी"
+    },
+    "colony.status_vacant": {
+      "en": "Vacant",
+      "hi": "रिक्त"
+    },
+    "colony.status_reserved": {
+      "en": "Reserved",
+      "hi": "आरक्षित"
+    },
+    "colony.status_allotted": {
+      "en": "Allotted",
+      "hi": "आवंटित"
+    },
+    "colony.status_handed_over": {
+      "en": "Handed Over",
+      "hi": "सौंपा गया"
+    },
+    "colony.search_plots_ph": {
+      "en": "Search plot or PAF ID...",
+      "hi": "भूखंड या पीएएफ आईडी खोजें..."
+    },
+    "colony.loading_plots": {
+      "en": "Demarcating colony plot grid...",
+      "hi": "कॉलोनी भूखंड ग्रिड लोड हो रहा है..."
+    },
+    "colony.no_plots_found": {
+      "en": "No plots found matching filter",
+      "hi": "फ़िल्टर से मेल खाने वाला कोई भूखंड नहीं मिला"
+    },
+    "colony.no_plots_hint": {
+      "en": "Try resetting the status filter or search query",
+      "hi": "स्थिति फ़िल्टर या खोज क्वेरी रीसेट करके देखें"
+    },
+    "colony.vacant_plot_desc": {
+      "en": "Demarcated & available for displaced family allotment.",
+      "hi": "सीमांकित एवं विस्थापित परिवार आवंटन के लिए उपलब्ध।"
+    },
+    "colony.pair_paf_cta": {
+      "en": "Initiate Allotment Docket",
+      "hi": "आवंटन डॉकेट शुरू करें"
+    },
+    "colony.locked_until_active": {
+      "en": "Awaiting Colony Activation",
+      "hi": "कॉलोनी सक्रियण की प्रतीक्षा"
+    },
+    "colony.earmarked_for": {
+      "en": "Reserved For:",
+      "hi": "के लिए आरक्षित:"
+    },
+    "colony.handed_over_to": {
+      "en": "Handed Over:",
+      "hi": "सौंपा गया:"
+    },
+    "colony.occupant_label": {
+      "en": "Occupant:",
+      "hi": "कब्ज़ाधारी:"
+    },
+    "colony.reserved_civic_desc": {
+      "en": "Earmarked for Civic Amenities / Community Infrastructure.",
+      "hi": "नागरिक सुविधाओं / सामुदायिक अवसंरचना के लिए आरक्षित।"
+    },
+    "colony.dockets_section_title": {
+      "en": "Allotment Dockets",
+      "hi": "आवंटन डॉकेट"
+    },
+    "colony.dockets_section_desc": {
+      "en": "Track 10-stage plot allotment workflows from DRAFT through SANCTIONED, POSSESSION_GIVEN, and deed CLOSED.",
+      "hi": "DRAFT से SANCTIONED, POSSESSION_GIVEN और विलेख CLOSED तक 10-चरणीय भूखंड आवंटन कार्यप्रवाह ट्रैक करें।"
+    },
+    "colony.no_dockets_yet": {
+      "en": "No allotment dockets initiated for this colony yet. Activate the colony and click a VACANT plot to initiate a DRAFT docket.",
+      "hi": "इस कॉलोनी के लिए अभी तक कोई आवंटन डॉकेट शुरू नहीं किया गया है। कॉलोनी को सक्रिय करें और DRAFT डॉकेट शुरू करने के लिए किसी VACANT भूखंड पर क्लिक करें।"
+    },
+    "colony.open_docket_btn": {
+      "en": "Open Docket",
+      "hi": "डॉकेट खोलें"
+    },
+    "colony.draft_docket_created": {
+      "en": "Draft Allotment Docket Created",
+      "hi": "ड्राफ्ट आवंटन डॉकेट बनाया गया"
+    },
+    "colony.draft_docket_banner_title": {
+      "en": "Draft Allotment Docket Initiated",
+      "hi": "ड्राफ्ट आवंटन डॉकेट प्रारंभ किया गया"
+    },
+    "colony.draft_docket_banner_desc": {
+      "en": "PAF {paf_id} / Plot {plot_no} is in DRAFT. Open the docket to advance verification, earmark the plot, sanction, and hand over possession.",
+      "hi": "पीएएफ {paf_id} / भूखंड {plot_no} DRAFT स्थिति में है। सत्यापन, भूखंड चयन, स्वीकृति और कब्ज़ा हस्तांतरण आगे बढ़ाने के लिए डॉकेट खोलें।"
+    },
+    "colony.allotment_blocked": {
+      "en": "Allotment Blocked by Statutory Invariant",
+      "hi": "वैधानिक नियम द्वारा आवंटन अवरुद्ध"
+    },
+    "colony.select_paf_required": {
+      "en": "Please select an eligible displaced PAF to initiate a docket",
+      "hi": "डॉकेट शुरू करने के लिए कृपया एक पात्र विस्थापित पीएएफ चुनें"
+    },
+    "colony.pairing_modal_title": {
+      "en": "Initiate Allotment Docket for Plot {plot_no}",
+      "hi": "भूखंड {plot_no} के लिए आवंटन डॉकेट शुरू करें"
+    },
+    "colony.pairing_modal_desc": {
+      "en": "Create a DRAFT resettlement allotment docket in {colony_name} ({area_sqm} m²) from the verified R&R candidate pipeline.",
+      "hi": "सत्यापित आरएंडआर उम्मीदवार पाइपलाइन से {colony_name} ({area_sqm} m²) में DRAFT पुनर्वास आवंटन डॉकेट बनाएँ।"
+    },
+    "colony.pairing_invariant_title": {
+      "en": "Statutory Invariant Verification (BR-46 / DEC-36)",
+      "hi": "वैधानिक नियम सत्यापन (BR-46 / DEC-36)"
+    },
+    "colony.pairing_invariant_desc": {
+      "en": "Only verified displaced PAFs opting for PLOT with a published R&R award (and no cash-in-lieu or existing plot) appear below. Plot reservation occurs when the docket advances to PLOT_SELECTED.",
+      "hi": "नीचे केवल प्रकाशित आरएंडआर अधिनिर्णय वाले विस्थापित पीएएफ दिखते हैं जिन्होंने PLOT विकल्प चुना है। भूखंड आरक्षण डॉकेट के PLOT_SELECTED चरण पर पहुँचने पर होता है।"
+    },
+    "colony.search_pafs_ph": {
+      "en": "Search eligible displaced families by name or PAF ID...",
+      "hi": "नाम या पीएएफ आईडी से पात्र विस्थापित परिवार खोजें..."
+    },
+    "colony.loading_pafs": {
+      "en": "Resolving eligible displaced families (BR-46)...",
+      "hi": "पात्र विस्थापित परिवारों का समाधान हो रहा है (BR-46)..."
+    },
+    "colony.no_eligible_pafs": {
+      "en": "No unallotted displaced families found",
+      "hi": "कोई अनावंटित विस्थापित परिवार नहीं मिला"
+    },
+    "colony.no_eligible_pafs_desc": {
+      "en": "All verified displaced PLOT candidates in this project have dockets or no R&R award has published eligible candidates yet.",
+      "hi": "इस परियोजना के सभी सत्यापित विस्थापित PLOT उम्मीदवारों के पास डॉकेट हैं या अभी तक किसी आरएंडआर अधिनिर्णय ने पात्र उम्मीदवार प्रकाशित नहीं किए हैं।"
+    },
+    "colony.create_draft_docket_btn": {
+      "en": "Initiate DRAFT Docket",
+      "hi": "DRAFT डॉकेट शुरू करें"
+    },
+    "colony.justification_label": {
+      "en": "Statutory Justification (min 20 characters) *",
+      "hi": "वैधानिक औचित्य (न्यूनतम 20 अक्षर) *"
+    },
+    "colony.justification_placeholder": {
+      "en": "Record site inspection, vetting observations, or approval basis (at least 20 characters)...",
+      "hi": "स्थल निरीक्षण, जांच टिप्पणी या अनुमोदन आधार दर्ज करें (कम से कम 20 अक्षर)..."
+    },
+    "colony.confirm_transition_btn": {
+      "en": "Submit Transition",
+      "hi": "संक्रमण सबमिट करें"
+    },
+    "docket.col_ref": {
+      "en": "Docket Ref",
+      "hi": "डॉकेट संदर्भ"
+    },
+    "docket.col_paf": {
+      "en": "PAF ID / Family Head",
+      "hi": "पीएएफ आईडी / परिवार मुखिया"
+    },
+    "docket.col_plot": {
+      "en": "Plot No",
+      "hi": "भूखंड सं."
+    },
+    "docket.col_stage": {
+      "en": "Docket Stage",
+      "hi": "डॉकेट चरण"
+    },
+    "docket.col_possession": {
+      "en": "Possession",
+      "hi": "कब्ज़ा"
+    },
+    "docket.col_deed": {
+      "en": "Deed Reg No",
+      "hi": "विलेख पंजीकरण सं."
+    },
+    "docket.col_action": {
+      "en": "Action",
+      "hi": "कार्रवाई"
+    },
+    "docket.loading": {
+      "en": "Loading allotment docket...",
+      "hi": "आवंटन डॉकेट लोड हो रहा है..."
+    },
+    "docket.back_to_colonies": {
+      "en": "Back to Resettlement Colonies",
+      "hi": "पुनर्वास कॉलोनियों पर वापस जाएँ"
+    },
+    "docket.not_found": {
+      "en": "Allotment docket not found",
+      "hi": "आवंटन डॉकेट नहीं मिला"
+    },
+    "docket.subtitle": {
+      "en": "Statutory 10-stage resettlement colony plot allotment docket under BR-46 / DEC-36",
+      "hi": "BR-46 / DEC-36 के अंतर्गत वैधानिक 10-चरणीय पुनर्वास कॉलोनी भूखंड आवंटन डॉकेट"
+    },
+    "docket.stepper_title": {
+      "en": "Allotment Lifecycle Progression (10-State Machine)",
+      "hi": "आवंटन जीवनचक्र प्रगति (10-चरण मशीन)"
+    },
+    "docket.paf_card_title": {
+      "en": "Displaced PAF Details",
+      "hi": "विस्थापित पीएएफ विवरण"
+    },
+    "docket.paf_id": {
+      "en": "PAF ID",
+      "hi": "पीएएफ आईडी"
+    },
+    "docket.family_head": {
+      "en": "Family Head",
+      "hi": "परिवार मुखिया"
+    },
+    "docket.category": {
+      "en": "Category",
+      "hi": "श्रेणी"
+    },
+    "docket.resettlement_option": {
+      "en": "Resettlement Option",
+      "hi": "पुनर्वास विकल्प"
+    },
+    "docket.colony_plot_card_title": {
+      "en": "Colony & Plot Allocation",
+      "hi": "कॉलोनी एवं भूखंड आवंटन"
+    },
+    "docket.colony": {
+      "en": "Colony",
+      "hi": "कॉलोनी"
+    },
+    "docket.plot_no": {
+      "en": "Plot No",
+      "hi": "भूखंड सं."
+    },
+    "docket.possession_status": {
+      "en": "Possession Status",
+      "hi": "कब्ज़ा स्थिति"
+    },
+    "docket.deed_reg_no": {
+      "en": "Deed Reg No",
+      "hi": "विलेख पंजीकरण सं."
+    },
+    "docket.action_panel_title": {
+      "en": "Workflow Action Panel",
+      "hi": "कार्यप्रवाह कार्रवाई पैनल"
+    },
+    "docket.action_panel_desc": {
+      "en": "Advance, return, or cancel this docket with mandatory statutory justification (minimum 20 characters).",
+      "hi": "अनिवार्य वैधानिक औचित्य (न्यूनतम 20 अक्षर) के साथ इस डॉकेट को आगे बढ़ाएँ, लौटाएँ या रद्द करें।"
+    },
+    "docket.terminal_notice": {
+      "en": "This docket is in a terminal state ({status}). No further transitions are available.",
+      "hi": "यह डॉकेट अंतिम स्थिति ({status}) में है। आगे कोई संक्रमण उपलब्ध नहीं है।"
+    },
+    "docket.select_plot_label": {
+      "en": "Colony Plot Number (Earmark on PLOT_SELECTED)",
+      "hi": "कॉलोनी भूखंड संख्या (PLOT_SELECTED पर चिह्नित करें)"
+    },
+    "docket.deed_reg_no_label": {
+      "en": "Registered Title Deed No *",
+      "hi": "पंजीकृत स्वत्व विलेख सं. *"
+    },
+    "docket.deed_reg_date_label": {
+      "en": "Deed Registration Date (Optional)",
+      "hi": "विलेख पंजीकरण तिथि (वैकल्पिक)"
+    },
+    "docket.justification_label": {
+      "en": "Statutory Justification (min 20 characters) *",
+      "hi": "वैधानिक औचित्य (न्यूनतम 20 अक्षर) *"
+    },
+    "docket.justification_placeholder": {
+      "en": "Enter verification findings, statutory checks, or reason for return/cancellation (minimum 20 characters)...",
+      "hi": "सत्यापन निष्कर्ष, वैधानिक जाँच, या वापसी/रद्दीकरण का कारण दर्ज करें (न्यूनतम 20 अक्षर)..."
+    },
+    "docket.transition_success": {
+      "en": "Allotment docket updated",
+      "hi": "आवंटन डॉकेट अपडेट किया गया"
+    },
+    "docket.transition_failed": {
+      "en": "Docket transition blocked",
+      "hi": "डॉकेट संक्रमण अवरुद्ध"
+    },
+    "docket.history_title": {
+      "en": "Docket Workflow Audit History",
+      "hi": "डॉकेट कार्यप्रवाह ऑडिट इतिहास"
+    },
+    "docket.history_empty": {
+      "en": "No workflow transitions recorded yet.",
+      "hi": "अभी तक कोई कार्यप्रवाह संक्रमण दर्ज नहीं किया गया है।"
+    },
+    "validation.required": {
+      "en": "This field is required",
+      "hi": "यह फ़ील्ड आवश्यक है"
+    },
+    "validation.min_20_chars": {
+      "en": "Justification must be at least 20 characters",
+      "hi": "औचित्य कम से कम 20 अक्षरों का होना चाहिए"
+    },
+    "validation.justification_min_20_chars": {
+      "en": "Justification must be at least 20 characters",
+      "hi": "औचित्य कम से कम 20 अक्षरों का होना चाहिए"
+    },
+    "validation.deed_reg_no_required": {
+      "en": "Registered deed number is required to close allotment",
+      "hi": "आवंटन बंद करने के लिए पंजीकृत विलेख संख्या आवश्यक है"
     }
   }
 }

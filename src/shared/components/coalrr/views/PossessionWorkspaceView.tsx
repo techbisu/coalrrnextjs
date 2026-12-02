@@ -18,6 +18,7 @@ import { useRole, usePermission } from '@/core/authorization/hooks'
 import { Can } from '@/core/authorization/components/Can'
 import { RoleGuard } from '@/core/authorization/components/RoleGuard'
 import { toast } from 'sonner'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import {
   MapPin,
   ShieldCheck,
@@ -73,6 +74,7 @@ export function PossessionWorkspaceView({
   proposalId,
   proposalCode,
 }: PossessionWorkspaceViewProps) {
+  const t = useAppTranslation('possession')
   const [activeTab, setActiveTab] = useState<string>('overview')
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false)
   const [fieldInspectionModalOpen, setFieldInspectionModalOpen] = useState(false)
@@ -90,7 +92,7 @@ export function PossessionWorkspaceView({
     queryKey: ['possession_unlock_gate', proposalId],
     queryFn: async () => {
       const res = await fetch(`/api/possession?proposal_id=${proposalId}&action=unlock_gate`)
-      if (!res.ok) throw new Error('Failed to fetch unlock gate status')
+      if (!res.ok) throw new Error(t('ui.workspace.error_no_record'))
       return res.json()
     },
   })
@@ -100,7 +102,7 @@ export function PossessionWorkspaceView({
     queryKey: ['possession_status', proposalId],
     queryFn: async () => {
       const res = await fetch(`/api/possession?proposal_id=${proposalId}&action=status`)
-      if (!res.ok) throw new Error('Failed to fetch possession status')
+      if (!res.ok) throw new Error(t('ui.workspace.error_no_record'))
       return res.json()
     },
   })
@@ -110,7 +112,7 @@ export function PossessionWorkspaceView({
     queryKey: ['possession_records', proposalId],
     queryFn: async () => {
       const res = await fetch(`/api/possession?proposal_id=${proposalId}`)
-      if (!res.ok) throw new Error('Failed to fetch possession records')
+      if (!res.ok) throw new Error(t('ui.workspace.error_no_record'))
       return res.json()
     },
   })
@@ -120,13 +122,24 @@ export function PossessionWorkspaceView({
   const latestRecord = recordsData?.data?.[0] || null
   const currentStatus = latestRecord?.status || 'AWAITING_DISPATCH'
   const isTerminal = currentStatus === 'SIGNED_LOCKED'
+
+  // Mode bifurcation at workspace entry (SOP §10.1): DP/RFCTLARR take the simplified
+  // step-by-step flow; CBA takes the formal proposal + 7-point gate + checklist flow.
+  const isSimplifiedFlow =
+    gateStatus?.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE ||
+    gateStatus?.acq_mode_id === ACQ_MODE_ID.RFCTLARR
+  // Only CBA / RFCTLARR require a District Collector physical sign-off.
+  const requiresCollectorSignOff =
+    gateStatus?.acq_mode_id === ACQ_MODE_ID.CBA ||
+    gateStatus?.acq_mode_id === ACQ_MODE_ID.RFCTLARR
+  const hasPossessionRecord = Boolean(latestRecord?.possession_id)
   const effectiveProposalCode = proposalCode || latestRecord?.proposal_id?.slice(0, 8) || proposalId.slice(0, 8)
 
   // Geotag verification mutation
   const verifyGeotagMutation = useMutation({
     mutationFn: async () => {
       if (!latestRecord?.possession_id) {
-        throw new Error('No active possession record to verify')
+        throw new Error(t('ui.workspace.error_no_record'))
       }
       const res = await fetch('/api/possession', {
         method: 'POST',
@@ -137,7 +150,7 @@ export function PossessionWorkspaceView({
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to verify boundary geotag')
+      if (!res.ok) throw new Error(data.error || t('ui.workspace.error_geotag_default'))
       return data
     },
     onSuccess: () => {
@@ -146,7 +159,7 @@ export function PossessionWorkspaceView({
       qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Geotag verification failed')
+      toast.error(err.message || t('ui.workspace.error_geotag_default'))
     },
   })
 
@@ -161,7 +174,7 @@ export function PossessionWorkspaceView({
         <div className="flex items-center gap-2">
           <span className="font-mono text-base font-bold">{effectiveProposalCode}</span>
           <Badge variant="outline" className="font-mono text-xs border-primary text-primary">
-            {gateStatus?.mode_name || 'Land Acquisition'}
+            {gateStatus?.mode_name || t('ui.workspace.mode_fallback')}
           </Badge>
           <StateBadge state={currentStatus} size="sm" />
           {latestRecord?.possession_id && (
@@ -180,7 +193,7 @@ export function PossessionWorkspaceView({
               <Button
                 size="sm"
                 onClick={() => setDirectPossessionModalOpen(true)}
-                className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                className="gap-1.5 text-xs bg-success-600 hover:bg-success-700 text-white font-semibold"
               >
                 <Stamp className="h-3.5 w-3.5" />
                 Direct Physical Possession
@@ -230,14 +243,14 @@ export function PossessionWorkspaceView({
               </TabsTrigger>
               {gateStatus?.acq_mode_id === ACQ_MODE_ID.CBA && (
                 <TabsTrigger value="cba_checklist" className="text-xs font-semibold">
-                  CBA Checklist
+                  {t('ui.workspace.tab_cba')}
                 </TabsTrigger>
               )}
               <TabsTrigger value="evidence" className="text-xs font-semibold">
                 GPS &amp; Evidence
               </TabsTrigger>
               <TabsTrigger value="structures" className="text-xs font-semibold">
-                Structures (PAF)
+                {t('ui.workspace.tab_structures')}
               </TabsTrigger>
               <TabsTrigger value="documents" className="text-xs font-semibold">
                 Documents (II &amp; IV)
@@ -272,6 +285,7 @@ export function PossessionWorkspaceView({
             <TabsContent value="documents" className="mt-4 animate-in fade-in-50 duration-200">
               <PossessionDocumentsTab
                 possession={latestRecord}
+                gateStatus={gateStatus}
                 onLockRecord={() => setSignLockModalOpen(true)}
               />
             </TabsContent>
@@ -285,7 +299,7 @@ export function PossessionWorkspaceView({
             <CardHeader className="pb-2">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-primary" /> Unlock Gate Card
+                  <ShieldCheck className="h-4 w-4 text-primary" /> {t('ui.workspace.gate_card_title')}
                 </span>
                 {gateStatus?.can_dispatch ? (
                   <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
@@ -303,14 +317,14 @@ export function PossessionWorkspaceView({
                 <span className="text-muted-foreground">M4 Award:</span>
                 <span className="font-medium flex items-center justify-end gap-1">
                   {gateStatus?.award_published ? <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden /> : <XCircle className="h-3.5 w-3.5 text-destructive" aria-hidden />}
-                  {gateStatus?.award_published ? 'Published' : 'Pending'}
+                  {gateStatus?.award_published ? t('ui.overview.badge_published') : t('ui.overview.badge_pending')}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">21-Day Window:</span>
                 <span className="font-medium flex items-center justify-end gap-1">
                   {gateStatus?.window_cleared ? <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden /> : <XCircle className="h-3.5 w-3.5 text-destructive" aria-hidden />}
-                  {gateStatus?.window_cleared ? 'Expired (0 Obj)' : 'Active Window'}
+                  {gateStatus?.window_cleared ? t('ui.workspace.gate_window_expired') : t('ui.workspace.gate_window_active')}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -323,7 +337,7 @@ export function PossessionWorkspaceView({
                 </span>
               </div>
 
-              {!isTerminal && (
+              {!isTerminal && !isSimplifiedFlow && (
                 <div className="pt-2 border-t space-y-2">
                   <Can permission="possession.dispatch">
                     <Button
@@ -334,7 +348,7 @@ export function PossessionWorkspaceView({
                       className="w-full text-xs gap-1.5"
                     >
                       <Send className="h-3.5 w-3.5" />
-                      Open Dispatch Wizard
+                      {t('ui.workspace.btn_dispatch_wizard')}
                     </Button>
                   </Can>
                 </div>
@@ -347,7 +361,7 @@ export function PossessionWorkspaceView({
             <Card className="border-border bg-card shadow-sm">
               <CardHeader className="pb-2">
                 <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Possession Desk Actions
+                  {t('ui.workspace.desk_actions')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -357,25 +371,28 @@ export function PossessionWorkspaceView({
                       size="sm"
                       variant="default"
                       onClick={() => setDirectPossessionModalOpen(true)}
-                      className="w-full text-xs justify-start gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                      className="w-full text-xs justify-start gap-2 bg-success-600 hover:bg-success-700 text-white font-semibold"
                     >
                       <Stamp className="h-3.5 w-3.5" />
-                      Direct Physical Possession (Step-by-Step)
+                      {t('ui.workspace.btn_direct_step')}
                     </Button>
                   </Can>
                 )}
 
-                <Can permission="possession.dispatch">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setFieldInspectionModalOpen(true)}
-                    className="w-full text-xs justify-start gap-2"
-                  >
-                    <Camera className="h-3.5 w-3.5 text-primary" />
-                    Record Field Inspection
-                  </Button>
-                </Can>
+                {/* Gated to an existing possession record — a capture needs a parent. */}
+                {hasPossessionRecord && (
+                  <Can permission="possession.dispatch">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setFieldInspectionModalOpen(true)}
+                      className="w-full text-xs justify-start gap-2"
+                    >
+                      <Camera className="h-3.5 w-3.5 text-primary" />
+                      {t('ui.workspace.btn_field_inspection')}
+                    </Button>
+                  </Can>
+                )}
 
                 {currentStatus === 'CAPTURED' && (
                   <Can permission="possession.dispatch">
@@ -391,12 +408,13 @@ export function PossessionWorkspaceView({
                       ) : (
                         <CheckCircle2 className="h-3.5 w-3.5" />
                       )}
-                      Verify Boundary Geotag
+                      {t('ui.workspace.btn_verify_geotag')}
                     </Button>
                   </Can>
                 )}
 
-                {(currentStatus === 'CAPTURED' || currentStatus === 'GEOTAG_VERIFIED') && (
+                {requiresCollectorSignOff &&
+                  (currentStatus === 'CAPTURED' || currentStatus === 'GEOTAG_VERIFIED') && (
                   <Can permission="possession.dispatch">
                     <Button
                       size="sm"
@@ -405,12 +423,12 @@ export function PossessionWorkspaceView({
                       className="w-full text-xs justify-start gap-2"
                     >
                       <FileCheck className="h-3.5 w-3.5 text-primary" />
-                      Record Collector Sign-off
+                      {t('ui.workspace.btn_collector_sign')}
                     </Button>
                   </Can>
                 )}
 
-                {currentStatus === 'GEOTAG_VERIFIED' && (
+                {currentStatus === 'GEOTAG_VERIFIED' && gateStatus?.acq_mode_id != null && (
                   <Can permission="possession.sign_manager">
                     <Button
                       size="sm"
@@ -500,13 +518,14 @@ export function PossessionWorkspaceView({
       )}
 
       {/* Sign & Lock Possession Modal */}
-      {signLockModalOpen && latestRecord && (
+      {/* Never silently default the mode to CBA — the wrong statutory signature card would show. */}
+      {signLockModalOpen && latestRecord && gateStatus?.acq_mode_id != null && (
         <SignLockPossessionModal
           open={signLockModalOpen}
           onOpenChange={setSignLockModalOpen}
           possessionId={latestRecord.possession_id}
           proposalId={proposalId}
-          acqModeId={gateStatus?.acq_mode_id ?? 1}
+          acqModeId={gateStatus.acq_mode_id}
           onLocked={() => {
             qc.invalidateQueries({ queryKey: ['possession_records', proposalId] })
             qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })

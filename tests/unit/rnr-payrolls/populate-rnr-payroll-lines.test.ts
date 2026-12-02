@@ -7,6 +7,8 @@ import {
 } from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository'
 import { PafFamilyCensusInput } from '@/domain/services/rnr/RnrEntitlementCalculationService'
 import Decimal from 'decimal.js'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { Ok } from '@/core/result/Result'
 
 const materializedMarkers = new Set()
 
@@ -45,7 +47,7 @@ class MockRnrPayrollRepositoryForPopulate implements IRnrPayrollRepository {
       proj_cd: 'PROJ_01',
       payroll_code: data.payroll_code || 'RNR-P-01',
       proposal_id: data.proposal_id,
-      state: 'Drafting',
+      state: 'DRAFTING',
       family_count: 0,
       total_award: '0.00',
       total_value: '0.00',
@@ -54,7 +56,7 @@ class MockRnrPayrollRepositoryForPopulate implements IRnrPayrollRepository {
       lines: [],
     };
     this.payrolls.set(p.id, p);
-    return p;
+    return Ok(p);
   });
   addLine = vi.fn().mockImplementation(async (data) => {
     const id = `line-${++this.lineSeq}`;
@@ -134,7 +136,7 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
   const mockFamilies: PafFamilyCensusInput[] = [
     {
       paf_id: 'PAF_DISPLACED_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      acq_mode_id: 'CBA',
       family_head_name: 'Doman Mahto',
       pan_hash: 'd6b1d1234567890abcdef1234567890abcdef1234567890abcdef1234567890ab',
       pan_last4: '1234',
@@ -158,7 +160,7 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
     },
     {
       paf_id: 'PAF_AFFECTED_02',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      acq_mode_id: 'CBA',
       family_head_name: 'Budhan Manjhi',
       pan_no: 'ABCDE1234F',
       pan_last4: '1234',
@@ -184,8 +186,9 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
       id: 'PAYROLL_DRAFT_01',
       proj_cd: 'PROJ_01',
       payroll_code: 'RNR-2026-DRAFT',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-      state: 'Drafting',
+      // The payroll read joins its proposal's mode (BR-65).
+      proposal_acq_mode_id: ACQ_MODE_ID.CBA,
+      state: 'DRAFTING',
       family_count: 0,
       total_award: '0.00',
       total_value: '0.00',
@@ -197,7 +200,6 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
       id: 'PAYROLL_SUBMITTED_02',
       proj_cd: 'PROJ_01',
       payroll_code: 'RNR-2026-SUBMITTED',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       state: 'UnitSubmitted',
       family_count: 0,
       total_award: '0.00',
@@ -207,10 +209,69 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
     });
   });
 
+  it('fails closed when no acquisition mode can be resolved (BR-65)', async () => {
+    const draft = repo.payrolls.get('PAYROLL_DRAFT_01')!;
+    repo.payrolls.set('PAYROLL_DRAFT_01', { ...draft, proposal_acq_mode_id: null });
+
+    const result = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      families: mockFamilies,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    if (result.isSuccess) return;
+    expect(result.error).toContain('ACQ_MODE_UNRESOLVED');
+    expect(repo.lines.size).toBe(0);
+  });
+
+  it('rejects a payroll whose mode contradicts its proposal (BR-65)', async () => {
+    const draft = repo.payrolls.get('PAYROLL_DRAFT_01')!;
+    repo.payrolls.set('PAYROLL_DRAFT_01', {
+      ...draft,
+      acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+    });
+
+    const result = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      families: mockFamilies,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    if (result.isSuccess) return;
+    expect(result.error).toContain('ACQ_MODE_CONFLICT');
+    expect(repo.lines.size).toBe(0);
+  });
+
+  it('rejects an is_rfctlarr_mode flag on a non-RFCTLARR proposal (BR-65)', async () => {
+    const draft = repo.payrolls.get('PAYROLL_DRAFT_01')!;
+    repo.payrolls.set('PAYROLL_DRAFT_01', { ...draft, is_rfctlarr_mode: true });
+
+    const result = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      families: mockFamilies,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    if (result.isSuccess) return;
+    expect(result.error).toContain('ACQ_MODE_CONFLICT');
+    expect(repo.lines.size).toBe(0);
+  });
+
+  it('rejects caller-supplied families carrying a different framework (BR-65)', async () => {
+    const result = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      families: mockFamilies.map((f) => ({ ...f, acq_mode_id: 'DP' as const })),
+    });
+
+    expect(result.isSuccess).toBe(false);
+    if (result.isSuccess) return;
+    expect(result.error).toContain('ACQ_MODE_CONFLICT');
+    expect(repo.lines.size).toBe(0);
+  });
+
   it('materializes all statutory entitlement lines for eligible PAF census families', async () => {
     const result = await useCase.execute({
       payroll_id: 'PAYROLL_DRAFT_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       families: mockFamilies,
     });
 
@@ -280,7 +341,6 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
   it('stamps paf_snapshot on newly materialized lines', async () => {
     const result = await useCase.execute({
       payroll_id: 'PAYROLL_DRAFT_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       families: [mockFamilies[0]],
     });
 
@@ -319,8 +379,8 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
     // 2. Successor family with supersedes_id pointing to PAF_PREDECESSOR_01
     const successorFamily: PafFamilyCensusInput = {
       paf_id: 'PAF_SUCCESSOR_02',
+      acq_mode_id: 'CBA',
       supersedes_id: 'PAF_PREDECESSOR_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       family_head_name: 'Successor Legal Head',
       pan_last4: '8888',
       sc_st_obc: 'SC',
@@ -339,7 +399,6 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
 
     const result = await useCase.execute({
       payroll_id: 'PAYROLL_DRAFT_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       families: [successorFamily],
     });
 
@@ -378,7 +437,7 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
   it('regression: no flat VULNERABLE line — displaced vulnerable family gets exactly four statutory lines, not five', async () => {
     const family: PafFamilyCensusInput = {
       paf_id: 'PAF_REGRESS_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      acq_mode_id: 'CBA',
       family_head_name: 'Regress Head',
       is_urban: false,
       is_female_headed: true, // Vulnerable
@@ -401,7 +460,6 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
 
     const result = await useCase.execute({
       payroll_id: 'PAYROLL_DRAFT_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       families: [family],
     });
 
@@ -424,7 +482,7 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
   it('regression: repeated CENSUS_LOCKED population creates no duplicate lines (idempotent)', async () => {
     const family: PafFamilyCensusInput = {
       paf_id: 'PAF_IDEM_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      acq_mode_id: 'CBA',
       family_head_name: 'Idempotent Head',
       is_urban: false,
       housing_option: 'CASH_IN_LIEU',
@@ -440,7 +498,6 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
 
     const run1 = await useCase.execute({
       payroll_id: 'PAYROLL_DRAFT_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       families: [family],
     });
     expect(run1.isSuccess).toBe(true);
@@ -454,7 +511,6 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
     // Second run for the same payroll + family — marker table should skip.
     const run2 = await useCase.execute({
       payroll_id: 'PAYROLL_DRAFT_01',
-      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       families: [family],
     });
     expect(run2.isSuccess).toBe(true);

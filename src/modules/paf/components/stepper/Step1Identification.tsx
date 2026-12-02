@@ -410,8 +410,8 @@ export function Step1Identification({
                   {!pafId && panCheckResult && (
                     <div className="mt-1 space-y-1">
                       {panCheckResult.is_preverified && (
-                        <span className="text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded px-2 py-0.5 flex items-center gap-1 font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="text-xs text-success-700 dark:text-success-400 bg-success-50 dark:bg-success-950/40 border border-success-200 dark:border-success-800 rounded px-2 py-0.5 flex items-center gap-1 font-medium">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-success-600 dark:text-success-400 shrink-0" />
                           ✓ Verified Identity in COALRR Registry ({panCheckResult.matched_source}) — PAN Auto-Attested
                         </span>
                       )}
@@ -471,7 +471,7 @@ export function Step1Identification({
                       form.setValue('pan_card_file_id', '', { shouldValidate: true, shouldDirty: true })
                     }}
                   />
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {t('step1.pan_document_hint', { defaultMessage: 'Required for verification officer authentication.' })}
                   </span>
                   <FormMessage className="min-h-[1.25rem]" />
@@ -594,7 +594,7 @@ export function Step1Identification({
                         }}
                       />
                     </FormControl>
-                    <span className="text-[11px] text-muted-foreground block">
+                    <span className="text-xs text-muted-foreground block">
                       {t('step1.caste_document_hint', { defaultMessage: 'Required for statutory reservation and special R&R entitlement verification.' })}
                     </span>
                     <FormMessage className="min-h-[1.25rem]" />
@@ -872,7 +872,7 @@ export function Step1Identification({
                         />
                       </div>
                     </FormControl>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {t('step1.passbook_document_hint', { defaultMessage: 'Copy of passbook front page or cancelled cheque for DBT account validation.' })}
                     </span>
                     <FormMessage className="min-h-[1.25rem]" />

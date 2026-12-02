@@ -7,6 +7,7 @@ import {
   RnrEntitlementCalculationService,
   RnrEntitlementPackage,
 } from '@/domain/services/rnr/RnrEntitlementCalculationService';
+import { resolveAcqModeAlias } from '@/lib/utils/acq-mode';
 
 export class RnrPayrollQueryService {
   constructor(private readonly rnrPayrollRepo: IRnrPayrollRepository) {}
@@ -70,6 +71,14 @@ export class RnrPayrollQueryService {
         return Fail(`PAF family '${pafId}' not found`);
       }
 
+      // Statutory framework comes from the proposal — never a hardcoded default.
+      const acqModeId = family.acq_proposal?.acq_mode_id;
+      if (acqModeId === null || acqModeId === undefined) {
+        return Fail(
+          `ACQ_MODE_UNRESOLVED: PAF family '${pafId}' has no acquisition mode on its proposal`
+        );
+      }
+
       const entitlementPkg = RnrEntitlementCalculationService.calculateEntitlements({
         paf_id: family.paf_id,
         proposal_id: family.proposal_id,
@@ -85,6 +94,7 @@ export class RnrPayrollQueryService {
         is_female_headed: family.is_female_headed,
         has_disabled_member: family.has_disabled_member,
         socioeconomic: family.socioeconomic,
+        acq_mode_id: resolveAcqModeAlias(acqModeId),
         paf_assets: family.paf_asset.map((a) => ({
           asset_id: a.asset_id,
           asset_class: a.asset_class,

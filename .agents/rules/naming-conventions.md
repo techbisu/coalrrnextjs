@@ -10,7 +10,7 @@ To maintain consistency between the database, backend APIs, configuration payloa
 
 ### 2. JSON Payloads & Configurations
 - Any JSON configuration stored in the database (e.g. `input_schema`, `show_if`, dynamic form definitions, UI widget metadata) MUST use `snake_case` keys.
-- Example: `{"acq_mode": [1, 2], "current_state": "AreaVetting"}` is CORRECT. `{"acqMode": [1, 2]}` is FORBIDDEN.
+- Example: `{"acq_mode": [1, 2], "current_state": "AREA_VETTING"}` is CORRECT (property keys use `snake_case`; workflow state values follow [workflow-state-naming.md](./workflow-state-naming.md) `UPPER_SNAKE_CASE`). `{"acqMode": [1, 2]}` and `{"current_state": "AreaVetting"}` are FORBIDDEN.
 
 ### 3. API Boundaries (Requests & Responses)
 - All JSON payloads sent to or from API routes (`/api/...` or Server Actions) MUST use `snake_case` keys. 

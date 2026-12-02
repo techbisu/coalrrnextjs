@@ -26,17 +26,19 @@ const MF_STATUTORY_RANGE_MESSAGE =
 
 // ─── Enumerations ─────────────────────────────────────────────────────────────
 
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config';
+
 export const CompensationPayrollStateEnum = z.enum([
-  'Drafting',
-  'UnitSubmitted',
-  'AreaVetting',
-  'HqVetting',
-  'DirectorConsent',
-  'CmdSanction',
-  'AwardPublished',
+  WORKFLOW_STATES.COMPENSATION_PAYROLL.DRAFTING,
+  WORKFLOW_STATES.COMPENSATION_PAYROLL.UNIT_SUBMITTED,
+  WORKFLOW_STATES.COMPENSATION_PAYROLL.AREA_VETTING,
+  WORKFLOW_STATES.COMPENSATION_PAYROLL.HQ_VETTING,
+  WORKFLOW_STATES.COMPENSATION_PAYROLL.DIRECTOR_CONSENT,
+  WORKFLOW_STATES.COMPENSATION_PAYROLL.CMD_SANCTION,
+  WORKFLOW_STATES.COMPENSATION_PAYROLL.AWARD_PUBLISHED,
   'AWARD_GENERATED',
   'PUBLISHED',
-  'Rejected',
+  WORKFLOW_STATES.COMPENSATION_PAYROLL.REJECTED,
 ]);
 
 export type CompensationPayrollState = z.infer<typeof CompensationPayrollStateEnum>;
@@ -94,6 +96,10 @@ export const AddPayrollLineSchema = z.object({
     .nullable(),
   payee_type: PayeeTypeEnum.default('INDIVIDUAL'),
   monetary_in_lieu: z.boolean().default(false),
+  /** Absentee landlord flag — when true, compensation is routed to escrow (tribunal payee) instead of direct payout */
+  absentee_landlord: z.boolean().default(false),
+  /** Escrow account / tribunal reference for absentee landlord compensation */
+  escrow_account: z.string().optional().nullable(),
   plot_no: z.string().min(1, 'validation.required'),
   khatian_no: z.string().optional().nullable(),
   mouza_lgd: z.number().optional().nullable(),

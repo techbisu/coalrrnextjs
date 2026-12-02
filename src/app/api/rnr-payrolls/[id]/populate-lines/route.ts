@@ -3,30 +3,17 @@ import { ok, badRequest, notFound, serverError } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { Container, populateRnrPayrollLinesUseCase } from '@/infrastructure/di/Container'
-import { z } from 'zod'
 
-const PopulateRnrLinesSchema = z.object({
-  proposal_id: z.string().optional(),
-})
-
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(['rnr.create', 'rnr.assemble', 'payroll.create'])
     if (!auth.success) return auth.response
 
     const { id } = await params
 
-    // Body-safeParse: optional proposal_id
-    const body = await req.json()
-    const parsed = PopulateRnrLinesSchema.safeParse(body)
-    if (!parsed.success) {
-      return badRequest('Invalid request body')
-    }
-
-    const result = await populateRnrPayrollLinesUseCase.execute({
-      payroll_id: id,
-      proposal_id: parsed.data?.proposal_id,
-    })
+    // The payroll's own proposal is authoritative; the request body cannot
+    // point the population at a different proposal (BR-65).
+    const result = await populateRnrPayrollLinesUseCase.execute({ payroll_id: id })
 
     if (result.isSuccess) {
       await Container.auditService.logCustomAction({

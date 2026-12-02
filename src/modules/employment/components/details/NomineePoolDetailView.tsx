@@ -49,12 +49,12 @@ const POOL_STATUS_STYLES: Record<string, { label: string; className: string }> =
   FORMING: {
     label: 'Forming (Accumulating)',
     className:
-      'bg-amber-500/10 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
+      'bg-warning-500/10 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300 dark:border-warning-800',
   },
   THRESHOLD_MET: {
     label: 'Threshold Met (>= 2.0 ac)',
     className:
-      'bg-blue-500/10 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800',
+      'bg-info-500/10 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300 dark:border-info-800',
   },
   APPLICATION_SUBMITTED: {
     label: 'Application Submitted',
@@ -64,7 +64,7 @@ const POOL_STATUS_STYLES: Record<string, { label: string; className: string }> =
   CONSUMED: {
     label: 'Consumed (Appointed)',
     className:
-      'bg-emerald-500/10 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
+      'bg-success-500/10 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800',
   },
 }
 
@@ -74,9 +74,9 @@ function getPossessionBadge(status: string) {
     return (
       <Badge
         variant="outline"
-        className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 text-xs gap-1"
+        className="bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800 text-xs gap-1"
       >
-        <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+        <CheckCircle2 className="h-3 w-3 text-success-600" />
         {norm}
       </Badge>
     )
@@ -85,9 +85,9 @@ function getPossessionBadge(status: string) {
     return (
       <Badge
         variant="outline"
-        className="bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 text-xs gap-1"
+        className="bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300 dark:border-warning-800 text-xs gap-1"
       >
-        <Clock className="h-3 w-3 text-amber-600" />
+        <Clock className="h-3 w-3 text-warning-600" />
         {norm}
       </Badge>
     )
@@ -239,7 +239,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
 
             <div className="flex items-center gap-2 pt-1 text-xs">
               <span className="text-muted-foreground font-semibold">PAN Hash:</span>
-              <span className="font-mono text-[11px] text-muted-foreground bg-muted/40 px-2 py-0.5 rounded border border-border/60 max-w-xs sm:max-w-md truncate">
+              <span className="font-mono text-xs text-muted-foreground bg-muted/40 px-2 py-0.5 rounded border border-border/60 max-w-xs sm:max-w-md truncate">
                 {data.nominee_pan_hash}
               </span>
               <Button
@@ -250,7 +250,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                 title="Copy SHA-256 PAN Hash"
               >
                 {copiedHash ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <Check className="h-3.5 w-3.5 text-success-600" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -272,12 +272,12 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
 
             <Progress value={thresholdPct} className="h-2.5" />
 
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>{thresholdPct.toFixed(1)}% statutory gate</span>
               <span
                 className={cn(
                   'font-semibold',
-                  data.threshold_met ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                  data.threshold_met ? 'text-success-600 dark:text-success-400' : 'text-warning-600 dark:text-warning-400'
                 )}
               >
                 {data.threshold_met
@@ -295,7 +295,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
               <p className="text-xs font-bold text-foreground uppercase tracking-wider">
                 Statutory Invariant Verification (BR-1 / BR-2)
               </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Automated continuous verification across colliery employment and monetary compensation ledgers.
               </p>
             </div>
@@ -305,9 +305,9 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
               {data.eligibility?.br1_clear ? (
                 <Badge
                   variant="outline"
-                  className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 gap-1.5 text-xs font-medium"
+                  className="bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800 gap-1.5 text-xs font-medium"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                   BR-1 Verified (0 Jobs Consumed)
                 </Badge>
               ) : (
@@ -321,9 +321,9 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
               {data.eligibility?.br2_clear ? (
                 <Badge
                   variant="outline"
-                  className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 gap-1.5 text-xs font-medium"
+                  className="bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800 gap-1.5 text-xs font-medium"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                   BR-2 Verified (No Monetary Burn)
                 </Badge>
               ) : (
@@ -337,17 +337,17 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
               {data.threshold_met ? (
                 <Badge
                   variant="outline"
-                  className="bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800 gap-1.5 text-xs font-medium"
+                  className="bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300 dark:border-info-800 gap-1.5 text-xs font-medium"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-info-600 dark:text-info-400" />
                   Statutory Threshold Met (&gt;= 2.0000 ac)
                 </Badge>
               ) : (
                 <Badge
                   variant="outline"
-                  className="bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 gap-1.5 text-xs font-medium"
+                  className="bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300 dark:border-warning-800 gap-1.5 text-xs font-medium"
                 >
-                  <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  <Clock className="h-3.5 w-3.5 text-warning-600 dark:text-warning-400" />
                   Under Threshold (&lt; 2.0000 ac)
                 </Badge>
               )}
@@ -356,16 +356,16 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
 
           {/* Statutory Explanatory Messages */}
           {(data.eligibility?.br1_message || data.eligibility?.br2_message) && (
-            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-muted-foreground">
+            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-muted-foreground">
               {data.eligibility?.br1_message && (
                 <div className="rounded-lg bg-muted/40 p-2.5 border border-border/50 flex items-start gap-2">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <ShieldCheck className="h-4 w-4 text-success-600 shrink-0 mt-0.5" />
                   <span>{data.eligibility.br1_message}</span>
                 </div>
               )}
               {data.eligibility?.br2_message && (
                 <div className="rounded-lg bg-muted/40 p-2.5 border border-border/50 flex items-start gap-2">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <ShieldCheck className="h-4 w-4 text-success-600 shrink-0 mt-0.5" />
                   <span>{data.eligibility.br2_message}</span>
                 </div>
               )}
@@ -430,9 +430,9 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                       ) : (
                         <Badge
                           variant="outline"
-                          className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 gap-1 text-xs"
+                          className="bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800 gap-1 text-xs"
                         >
-                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                          <CheckCircle2 className="h-3 w-3 text-success-600" />
                           CLEAR
                         </Badge>
                       )}
@@ -484,7 +484,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                   <span className="font-mono text-xs font-bold bg-muted px-2 py-0.5 rounded border border-border/70">
                     PAF: {paf.paf_id}
                   </span>
-                  <Badge variant="outline" className="text-[11px] font-medium text-brand border-brand/30">
+                  <Badge variant="outline" className="text-xs font-medium text-brand border-brand/30">
                     {paf.relationship || data.relationship_with_landloser || 'Relative'}
                   </Badge>
                 </div>
@@ -531,7 +531,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                   </span>
                   <StateBadge state={data.application.state} />
                   {data.application.job_serial_code && (
-                    <Badge className="bg-emerald-600 text-white gap-1 text-xs">
+                    <Badge className="bg-success-600 text-white gap-1 text-xs">
                       <Award className="h-3.5 w-3.5" />
                       Job Serial: {data.application.job_serial_code}
                     </Badge>

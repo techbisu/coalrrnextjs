@@ -248,7 +248,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5 text-amber-600 dark:text-amber-400 border-amber-500/40 hover:bg-amber-500/10"
+              className="gap-1.5 text-warning-600 dark:text-warning-400 border-warning-500/40 hover:bg-warning-500/10"
               onClick={() => handleWorkflowAction('UNLOCK_FOR_AMENDMENT')}
             >
               <Edit className="w-3.5 h-3.5" /> {t('actions.unlock_amendment', { defaultMessage: 'Unlock for Amendment' })}
@@ -274,7 +274,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                 </Badge>
               )}
               {family.is_displaced ? (
-                <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 gap-1 text-xs">
+                <Badge className="bg-warning-500/10 text-warning-700 dark:text-warning-400 border-warning-500/30 gap-1 text-xs">
                   <MapPin className="w-3 h-3" /> {t('status.displaced_title', { defaultMessage: 'Displaced PAF (M10 Colony Plot & House Grant Eligible)' })}
                 </Badge>
               ) : (
@@ -347,14 +347,14 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
               <TabsTrigger value="members" className="gap-1.5">
                 <Users className="h-3.5 w-3.5" />
                 <span>{t('tabs.members', { defaultMessage: 'Family Members' })}</span>
-                <Badge variant="outline" className="ml-1 text-[10px] font-mono">
+                <Badge variant="outline" className="ml-1 text-xs font-mono">
                   {members.length}
                 </Badge>
               </TabsTrigger>
               <TabsTrigger value="assets" className="gap-1.5">
                 <Layers className="h-3.5 w-3.5" />
                 <span>{t('tabs.assets', { defaultMessage: 'Assets & Property' })}</span>
-                <Badge variant="outline" className="ml-1 text-[10px] font-mono">
+                <Badge variant="outline" className="ml-1 text-xs font-mono">
                   {assets.length}
                 </Badge>
               </TabsTrigger>
@@ -426,11 +426,11 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                 </h3>
               </div>
               {card ? (
-                <Badge className={card.card_type === 'ORIGINAL' ? 'bg-primary text-primary-foreground text-[10px]' : 'bg-secondary text-secondary-foreground text-[10px]'}>
+                <Badge className={card.card_type === 'ORIGINAL' ? 'bg-primary text-primary-foreground text-xs' : 'bg-secondary text-secondary-foreground text-xs'}>
                   {card.card_type} · {card.card_status}
                 </Badge>
               ) : (
-                <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                <Badge variant="outline" className="text-xs text-muted-foreground">
                   {t('states.intake_stage', { defaultMessage: 'INTAKE STAGE' })}
                 </Badge>
               )}
@@ -477,21 +477,21 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
               {qrDataUrl ? (
                 <div className="flex flex-col items-center space-y-1 bg-white dark:bg-card p-1.5 rounded-lg border shadow-xs shrink-0">
                   <img src={qrDataUrl} alt="PAF QR Code" className="w-20 h-20" />
-                  <span className="text-[10px] font-mono text-muted-foreground">QR Verification</span>
+                  <span className="text-xs font-mono text-muted-foreground">QR Verification</span>
                 </div>
               ) : (
                 <div className="w-20 h-20 border border-dashed rounded-lg flex flex-col items-center justify-center text-muted-foreground shrink-0">
                   <QrCodeIcon className="w-5 h-5 opacity-40" />
-                  <span className="text-[10px] mt-0.5">{t('common.pending', { defaultMessage: 'Pending' })}</span>
+                  <span className="text-xs mt-0.5">{t('common.pending', { defaultMessage: 'Pending' })}</span>
                 </div>
               )}
 
               <div className="space-y-1.5 text-xs">
-                <div className="flex items-center gap-1.5 text-foreground font-medium text-[11px]">
+                <div className="flex items-center gap-1.5 text-foreground font-medium text-xs">
                   <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" />
                   <span>{t('card.cil_statutory_register', { defaultMessage: 'CIL Statutory Register' })}</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
+                <p className="text-xs text-muted-foreground leading-snug">
                   {t('card.statutory_act_notice', { defaultMessage: 'Sec 3(c) CBA Act 1957 & RFCTLARR 2013 R&R.' })}
                 </p>
                 {family.census_state === 'LOCKED' && (

@@ -441,7 +441,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
               variant="ghost"
               size="sm"
               onClick={onBackToLogin}
-              className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2 -ml-2"
+              className="h-9 text-xs text-muted-foreground hover:text-foreground gap-1 px-2 -ml-2"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to Login
@@ -449,7 +449,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
           </div>
         )}
 
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success-500/15 text-success-600 dark:text-success-400">
           <ShieldCheck className="h-7 w-7" />
         </div>
 
@@ -461,15 +461,15 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
             Eastern Coalfields Limited Enterprise Official Registration Portal
           </p>
           <div className="pt-0.5">
-            <Badge variant="outline" className="text-[10px] text-amber-600 dark:text-amber-400 border-amber-500/30 bg-amber-500/10">
+            <Badge variant="outline" className="text-xs text-warning-600 dark:text-warning-400 border-warning-500/30 bg-warning-500/10">
               <Clock className="w-3 h-3 mr-1 animate-pulse" />
               Pending Administrative Review
             </Badge>
           </div>
         </div>
 
-        <Alert className="bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200 text-left">
-          <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+        <Alert className="bg-warning-500/10 border-warning-500/30 text-warning-900 dark:text-warning-200 text-left">
+          <Info className="h-4 w-4 text-warning-600 dark:text-warning-400 shrink-0" />
           <AlertDescription className="text-xs leading-relaxed">
             Your registration is placed in the Administrative Verification Queue. Account activation requires physical credential verification by an authorized System Administrator.
           </AlertDescription>
@@ -536,7 +536,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
     }
 
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+      <div className="min-h-screen bg-muted-50 dark:bg-muted-950 py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
         <div className="max-w-md w-full rounded-2xl border border-border/60 bg-card p-6 sm:p-8 shadow-2xl">
           {successContent}
         </div>
@@ -561,7 +561,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
             variant="ghost"
             size="sm"
             onClick={onBackToLogin}
-            className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1.5"
+            className="h-9 text-xs text-muted-foreground hover:text-foreground gap-1.5"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Login
@@ -601,7 +601,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
             >
               <span
                 className={cn(
-                  'flex h-4 w-4 items-center justify-center rounded-full text-[10px]',
+                  'flex h-4 w-4 items-center justify-center rounded-full text-xs',
                   currentStep === step.num
                     ? 'bg-black/10 dark:bg-white/20'
                     : currentStep > step.num
@@ -611,7 +611,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
               >
                 {currentStep > step.num ? <Check className="h-2.5 w-2.5" /> : step.num}
               </span>
-              <span className="text-[11px] font-semibold">{step.label}</span>
+              <span className="text-xs font-semibold">{step.label}</span>
             </div>
           </React.Fragment>
         ))}
@@ -632,7 +632,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
             {currentStep === 3 && 'Account Credentials & Security'}
             {currentStep === 4 && 'Review Registration Application'}
           </h4>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             {currentStep === 1 && 'Enter official employment details and select designation to automatically infer organizational jurisdiction.'}
             {currentStep === 2 && 'In accordance with CIL cyber-security policy, verify both your official email address and mobile number.'}
             {currentStep === 3 && 'Create a unique username and strong enterprise password, and solve the security challenge.'}
@@ -719,8 +719,8 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
 
           {/* Cascading Location Selectors with Reusable Master Dropdowns */}
           {inferredScope === 'HQ' && (
-            <Alert className="border-indigo-500/30 bg-indigo-500/5 text-indigo-900 dark:text-indigo-200">
-              <Landmark className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <Alert className="border-info-500/30 bg-info-500/5 text-info-900 dark:text-info-200">
+              <Landmark className="h-4 w-4 text-info-600 dark:text-info-400 shrink-0" />
               <AlertDescription className="text-xs">
                 <strong>Corporate Headquarters (L&RE Department, Sanctoria).</strong> Area & Colliery are not applicable for Corporate HQ level officers.
               </AlertDescription>
@@ -812,7 +812,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
             <ArrowRight className="w-4 h-4 ml-2" />
           </Button>
 
-          <p className="text-center text-[11px] text-muted-foreground pt-1">
+          <p className="text-center text-xs text-muted-foreground pt-1">
             Already registered?{' '}
             <button
               type="button"
@@ -838,7 +838,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                 Official Email Address <span className="text-destructive">*</span>
               </Label>
               {emailVerified ? (
-                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1 font-semibold py-0">
+                <Badge className="bg-success-500/15 text-success-700 dark:text-success-400 border-success-500/30 text-xs gap-1 font-semibold py-0">
                   <CheckCircle2 className="w-3 h-3" />
                   Verified
                 </Badge>
@@ -846,7 +846,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                 <button
                   type="button"
                   onClick={handleResetEmailVerification}
-                  className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs text-primary hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
                   Edit Email
@@ -878,22 +878,22 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
             </div>
 
             {emailDevOtp && !emailVerified && (
-              <div className="p-2 rounded-md bg-amber-500/10 border border-amber-500/30 text-[10px] font-mono text-amber-700 dark:text-amber-400 flex items-center justify-between">
+              <div className="p-2 rounded-md bg-warning-500/10 border border-warning-500/30 text-xs font-mono text-warning-700 dark:text-warning-400 flex items-center justify-between">
                 <span>[DEV OTP]</span>
-                <strong className="tracking-widest text-xs bg-amber-500/20 px-2 py-0.5 rounded">{emailDevOtp}</strong>
+                <strong className="tracking-widest text-xs bg-warning-500/20 px-2 py-0.5 rounded">{emailDevOtp}</strong>
               </div>
             )}
 
             {emailOtpSent && !emailVerified && (
               <div className="p-3 rounded-lg bg-background border border-primary/30 space-y-2.5 animate-in fade-in duration-150">
                 <div className="flex items-center justify-between">
-                  <Label className="text-[11px] font-medium text-muted-foreground">
+                  <Label className="text-xs font-medium text-muted-foreground">
                     Enter 6-digit Email Verification Code
                   </Label>
                   <button
                     type="button"
                     onClick={handleResetEmailVerification}
-                    className="text-[10px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
+                    className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Pencil className="w-2.5 h-2.5" />
                     Wrong email? Edit
@@ -925,7 +925,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                     size="sm"
                     onClick={handleSendEmailOtp}
                     disabled={emailSending || emailCooldown > 0}
-                    className="h-8 text-xs text-muted-foreground hover:text-primary gap-1 px-2"
+                    className="h-9 text-xs text-muted-foreground hover:text-primary gap-1 px-2"
                   >
                     <RefreshCw className="w-3 h-3" />
                     {emailCooldown > 0 ? `Resend (${emailCooldown}s)` : 'Resend Code'}
@@ -934,7 +934,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                     type="button"
                     onClick={handleVerifyEmailOtp}
                     disabled={emailVerifying || emailOtp.length !== 6}
-                    className="h-8 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                    className="h-9 px-4 text-xs font-semibold bg-success-600 hover:bg-success-700 text-white shadow-xs"
                   >
                     {emailVerifying ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Check className="w-3 h-3 mr-1" />}
                     Verify Code
@@ -952,7 +952,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                 Official Mobile Number <span className="text-destructive">*</span>
               </Label>
               {mobileVerified ? (
-                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1 font-semibold py-0">
+                <Badge className="bg-success-500/15 text-success-700 dark:text-success-400 border-success-500/30 text-xs gap-1 font-semibold py-0">
                   <CheckCircle2 className="w-3 h-3" />
                   Verified
                 </Badge>
@@ -960,7 +960,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                 <button
                   type="button"
                   onClick={handleResetMobileVerification}
-                  className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs text-primary hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
                   Edit Mobile
@@ -998,22 +998,22 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
             </div>
 
             {mobileDevOtp && !mobileVerified && (
-              <div className="p-2 rounded-md bg-amber-500/10 border border-amber-500/30 text-[10px] font-mono text-amber-700 dark:text-amber-400 flex items-center justify-between">
+              <div className="p-2 rounded-md bg-warning-500/10 border border-warning-500/30 text-xs font-mono text-warning-700 dark:text-warning-400 flex items-center justify-between">
                 <span>[DEV OTP]</span>
-                <strong className="tracking-widest text-xs bg-amber-500/20 px-2 py-0.5 rounded">{mobileDevOtp}</strong>
+                <strong className="tracking-widest text-xs bg-warning-500/20 px-2 py-0.5 rounded">{mobileDevOtp}</strong>
               </div>
             )}
 
             {mobileOtpSent && !mobileVerified && (
               <div className="p-3 rounded-lg bg-background border border-primary/30 space-y-2.5 animate-in fade-in duration-150">
                 <div className="flex items-center justify-between">
-                  <Label className="text-[11px] font-medium text-muted-foreground">
+                  <Label className="text-xs font-medium text-muted-foreground">
                     Enter 6-digit Mobile Verification Code
                   </Label>
                   <button
                     type="button"
                     onClick={handleResetMobileVerification}
-                    className="text-[10px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
+                    className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Pencil className="w-2.5 h-2.5" />
                     Wrong number? Edit
@@ -1045,7 +1045,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                     size="sm"
                     onClick={handleSendMobileOtp}
                     disabled={mobileSending || mobileCooldown > 0}
-                    className="h-8 text-xs text-muted-foreground hover:text-primary gap-1 px-2"
+                    className="h-9 text-xs text-muted-foreground hover:text-primary gap-1 px-2"
                   >
                     <RefreshCw className="w-3 h-3" />
                     {mobileCooldown > 0 ? `Resend (${mobileCooldown}s)` : 'Resend Code'}
@@ -1054,7 +1054,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                     type="button"
                     onClick={handleVerifyMobileOtp}
                     disabled={mobileVerifying || mobileOtp.length !== 6}
-                    className="h-8 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                    className="h-9 px-4 text-xs font-semibold bg-success-600 hover:bg-success-700 text-white shadow-xs"
                   >
                     {mobileVerifying ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Check className="w-3 h-3 mr-1" />}
                     Verify Code
@@ -1106,7 +1106,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                 maxLength={64}
               />
             </div>
-            <span className="text-[10px] text-muted-foreground">3-64 characters, letters, numbers, underscores, dots</span>
+            <span className="text-xs text-muted-foreground">3-64 characters, letters, numbers, underscores, dots</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1162,39 +1162,39 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
             <div className="flex items-center justify-between text-xs font-semibold">
               <span>Password Security:</span>
               {passwordChecks.allValid && passwordChecks.isMatched ? (
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1 text-[11px]">
+                <span className="text-success-600 dark:text-success-400 font-bold flex items-center gap-1 text-xs">
                   <Check className="w-3 h-3" /> Meets Policy
                 </span>
               ) : (
-                <span className="text-muted-foreground text-[10px]">
+                <span className="text-muted-foreground text-xs">
                   {passwordChecks.score}/5 requirements satisfied
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-1 text-[10px]">
-              <div className={cn('flex items-center gap-1', passwordChecks.hasMinLength ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                {passwordChecks.hasMinLength ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs">
+              <div className={cn('flex items-center gap-1', passwordChecks.hasMinLength ? 'text-success-600 dark:text-success-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasMinLength ? <Check className="w-3 h-3 text-success-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
                 <span>Min. 8 chars</span>
               </div>
-              <div className={cn('flex items-center gap-1', passwordChecks.hasLower ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                {passwordChecks.hasLower ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+              <div className={cn('flex items-center gap-1', passwordChecks.hasLower ? 'text-success-600 dark:text-success-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasLower ? <Check className="w-3 h-3 text-success-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
                 <span>1 lowercase</span>
               </div>
-              <div className={cn('flex items-center gap-1', passwordChecks.hasUpper ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                {passwordChecks.hasUpper ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+              <div className={cn('flex items-center gap-1', passwordChecks.hasUpper ? 'text-success-600 dark:text-success-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasUpper ? <Check className="w-3 h-3 text-success-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
                 <span>1 uppercase</span>
               </div>
-              <div className={cn('flex items-center gap-1', passwordChecks.hasNumber ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                {passwordChecks.hasNumber ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+              <div className={cn('flex items-center gap-1', passwordChecks.hasNumber ? 'text-success-600 dark:text-success-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasNumber ? <Check className="w-3 h-3 text-success-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
                 <span>1 number</span>
               </div>
-              <div className={cn('flex items-center gap-1', passwordChecks.hasSpecial ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                {passwordChecks.hasSpecial ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+              <div className={cn('flex items-center gap-1', passwordChecks.hasSpecial ? 'text-success-600 dark:text-success-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.hasSpecial ? <Check className="w-3 h-3 text-success-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
                 <span>1 special char</span>
               </div>
-              <div className={cn('flex items-center gap-1', passwordChecks.isMatched ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground')}>
-                {passwordChecks.isMatched ? <Check className="w-3 h-3 text-emerald-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
+              <div className={cn('flex items-center gap-1', passwordChecks.isMatched ? 'text-success-600 dark:text-success-400 font-medium' : 'text-muted-foreground')}>
+                {passwordChecks.isMatched ? <Check className="w-3 h-3 text-success-500" /> : <X className="w-3 h-3 text-muted-foreground/60" />}
                 <span>Passwords match</span>
               </div>
             </div>
@@ -1289,7 +1289,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
               onChange={(e) => setDeclared(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary accent-primary"
             />
-            <span className="text-[11px] leading-relaxed">
+            <span className="text-xs leading-relaxed">
               I solemnly affirm that the details entered above belong to my official service records at Eastern Coalfields Limited.
             </span>
           </label>
@@ -1334,7 +1334,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+    <div className="min-h-screen bg-muted-50 dark:bg-muted-950 py-8 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
       <div className="max-w-xl w-full rounded-2xl border border-border/60 bg-card p-6 sm:p-8 shadow-2xl">
         {wizardContent}
       </div>

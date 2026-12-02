@@ -5,7 +5,7 @@
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import type {
   WorkflowModulePlugin,
   WorkflowActionDTO,
@@ -79,10 +79,10 @@ export async function handleLandAcquisitionTransition(
     }
   }
 
-  // 2. Terminal statutory transition checks ('Published' or 'APPROVED')
+  // 2. Terminal statutory transition checks ('PUBLISHED' or 'APPROVED')
   const isTerminal =
-    dbValueToWorkflowStage(toState) === WORKFLOW_STAGE.PUBLISHED ||
-    dbValueToWorkflowStage(toState) === WORKFLOW_STAGE.APPROVED
+    toState === WORKFLOW_STAGE.PUBLISHED ||
+    toState === WORKFLOW_STAGE.APPROVED
 
   if (!isTerminal) {
     return
@@ -130,21 +130,17 @@ export async function handleLandAcquisitionTransition(
 
   // 3. Populate and lock claims.share_register only when eligible plots exist
   if (eligiblePlots.length > 0) {
-    const { populateShareRegisterUseCase, lockShareRegisterUseCase } = await import(
-      '@/infrastructure/di/modules/land.di'
+    const { ReleasePlotsToM3UseCase } = await import(
+      '@/application/use-cases/land-acquisition/ReleasePlotsToM3UseCase'
     )
-
-    await populateShareRegisterUseCase.execute({
-      proposal_id: proposalId,
-      actor,
-      tx: client,
+    const releaseUseCase = new ReleasePlotsToM3UseCase({
+      prisma: client,
     })
 
-    // 4. Lock claims.share_register
-    await lockShareRegisterUseCase.execute({
-      proposal_id: proposalId,
-      actor,
-      tx: client,
+    await releaseUseCase.execute({
+      proposalId,
+      actorUserId: Number(actionDTO.actorId) || undefined,
+      skipTransaction: true, // already inside the workflow transaction
     })
   }
 

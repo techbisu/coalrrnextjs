@@ -34,7 +34,7 @@ export const AuditDetailModal: React.FC<AuditDetailModalProps> = ({ isOpen, onCl
 
         <div className="p-6 space-y-6">
           {/* Bento Grid Metadata */}
-          <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             
             {/* Event Type */}
             <div className="bg-white dark:bg-muted p-4 rounded-xl border border-border/60 dark:border-border shadow-sm">

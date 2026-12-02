@@ -78,7 +78,17 @@ export async function POST(
   { params }: { params: Promise<{ entityType: string; entityId: string }> }
 ) {
   return withRequestContext(request, async () => {
-    const auth = await authorizeApi(['proposal.edit', 'payroll.edit', 'workflow.edit', 'rnr.edit', 'employment.edit']);
+    const auth = await authorizeApi([
+      'proposal.edit',
+      'payroll.edit',
+      'workflow.edit',
+      'rnr.edit',
+      'rnr.create',
+      'rnr.assemble',
+      'rnr.area_vet',
+      'rnr.hq_vet',
+      'employment.edit',
+    ]);
     if (!auth.success) return auth.response;
 
     const { entityType, entityId } = await params;

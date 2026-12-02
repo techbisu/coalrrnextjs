@@ -225,7 +225,7 @@ describe('Apex Sanction Dossier Sealing Gate & M3 Plot Release', () => {
         id: 'proc-apex-01',
         entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entity_id: proposalId,
-        state: 'AdministrativeApproval',
+        state: 'ADMINISTRATIVE_APPROVAL',
       })
 
       memDb.proposals.set(proposalId, {
@@ -239,7 +239,7 @@ describe('Apex Sanction Dossier Sealing Gate & M3 Plot Release', () => {
       const sealResult = await sealUseCase.seal({
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: proposalId,
-        triggerState: 'AdministrativeApproval',
+        triggerState: 'ADMINISTRATIVE_APPROVAL',
         actorUserId: 101,
         actorRole: 'CMD',
         processInstanceId: 'proc-apex-01',
@@ -254,7 +254,7 @@ describe('Apex Sanction Dossier Sealing Gate & M3 Plot Release', () => {
       expect(sealRecord.zipSha256).toBeDefined()
       expect(sealRecord.zipSha256!.length).toBe(64)
       expect(sealRecord.manifest.artifact_count).toBe(2)
-      expect(sealRecord.triggerState).toBe('AdministrativeApproval')
+      expect(sealRecord.triggerState).toBe('ADMINISTRATIVE_APPROVAL')
 
       // Verify DOSSIER_SEALED action logged in workflow_action
       expect(memDb.workflowActions.length).toBeGreaterThan(0)
@@ -270,7 +270,7 @@ describe('Apex Sanction Dossier Sealing Gate & M3 Plot Release', () => {
         id: 'proc-empty-01',
         entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entity_id: 'prop-empty-dossier',
-        state: 'CmdSanctionPending',
+        state: 'CMD_SANCTION_PENDING',
       })
 
       // Mock zero artifacts
@@ -279,7 +279,7 @@ describe('Apex Sanction Dossier Sealing Gate & M3 Plot Release', () => {
       const emptyResult = await sealUseCase.seal({
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop-empty-dossier',
-        triggerState: 'CmdSanctionPending',
+        triggerState: 'CMD_SANCTION_PENDING',
         actorUserId: 101,
         processInstanceId: 'proc-empty-01',
         allowEmpty: false,
@@ -312,7 +312,7 @@ describe('Apex Sanction Dossier Sealing Gate & M3 Plot Release', () => {
         created_at: new Date(Date.now() - 10000),
         metadata_json: {
           manifest_sha256: 'manifest-hash-1234567890abcdef',
-          trigger_state: 'AdministrativeApproval',
+          trigger_state: 'ADMINISTRATIVE_APPROVAL',
           manifest: { artifacts: [] },
         },
       })

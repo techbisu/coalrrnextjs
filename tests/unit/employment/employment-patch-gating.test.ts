@@ -445,6 +445,7 @@ describe('CheckApplicationGatesUseCase Fail-Closed Verification (Gate 8)', () =>
       getExistingJobConsumption: vi.fn(),
       countConsumedJobsForProject: vi.fn(),
       getUnpossessedPlots: vi.fn(),
+      getMonetaryExhaustedSharesForPool: vi.fn().mockResolvedValue([]),
     }
     useCase = new CheckApplicationGatesUseCase(mockRepo as IEmploymentRepository)
   })

@@ -195,23 +195,23 @@ const LINEAR_STEP_SEQUENCE = [
 
 const STATE_CONFIG: Record<string, { color: string; label: string; stepOrder: number }> = {
   POOLING: { color: 'bg-muted text-foreground border-border', label: 'Pooling', stepOrder: 1 },
-  THRESHOLD_MET: { color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300', label: 'Threshold Met', stepOrder: 2 },
-  FORM_V_SUBMITTED: { color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300', label: 'Form-V Submitted', stepOrder: 3 },
-  UNIT_VERIFICATION: { color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300', label: 'Unit Verification', stepOrder: 4 },
-  AREA_VERIFICATION: { color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300', label: 'Area Verification', stepOrder: 5 },
-  HQ_SCREENING: { color: 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300', label: 'HQ Screening', stepOrder: 6 },
-  WEBSITE_PUBLICATION: { color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300', label: 'Website Publication', stepOrder: 7 },
-  APPOINTED: { color: 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300', label: 'Appointed', stepOrder: 8 },
-  REJECTED: { color: 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300', label: 'Rejected', stepOrder: 9 },
+  THRESHOLD_MET: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Threshold Met', stepOrder: 2 },
+  FORM_V_SUBMITTED: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Form-V Submitted', stepOrder: 3 },
+  UNIT_VERIFICATION: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Unit Verification', stepOrder: 4 },
+  AREA_VERIFICATION: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Area Verification', stepOrder: 5 },
+  HQ_SCREENING: { color: 'bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300', label: 'HQ Screening', stepOrder: 6 },
+  WEBSITE_PUBLICATION: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Website Publication', stepOrder: 7 },
+  APPOINTED: { color: 'bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300', label: 'Appointed', stepOrder: 8 },
+  REJECTED: { color: 'bg-destructive-50 text-destructive-700 border-destructive-300 dark:bg-destructive-950/40 dark:text-destructive-300', label: 'Rejected', stepOrder: 9 },
 
-  // Shims
-  Drafting: { color: 'bg-muted text-foreground border-border', label: 'Drafting', stepOrder: 1 },
-  Submitted: { color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300', label: 'Submitted', stepOrder: 3 },
-  MathVerification: { color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300', label: 'Math Verification', stepOrder: 4 },
-  CL4Checklist: { color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300', label: 'CL-4 Checklist', stepOrder: 5 },
-  AwaitingHQ: { color: 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300', label: 'Awaiting HQ', stepOrder: 6 },
-  TransparencyWindow: { color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300', label: 'Transparency Window', stepOrder: 7 },
-  Completed: { color: 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300', label: 'Completed', stepOrder: 8 },
+  // Legacy canonical display metadata
+  DRAFTING: { color: 'bg-muted text-foreground border-border', label: 'Drafting', stepOrder: 1 },
+  SUBMITTED: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Submitted', stepOrder: 3 },
+  MATH_VERIFICATION: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Math Verification', stepOrder: 4 },
+  CL4_CHECKLIST: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'CL-4 Checklist', stepOrder: 5 },
+  AWAITING_HQ: { color: 'bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300', label: 'Awaiting HQ', stepOrder: 6 },
+  TRANSPARENCY_WINDOW: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Transparency Window', stepOrder: 7 },
+  COMPLETED: { color: 'bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300', label: 'Completed', stepOrder: 8 },
 }
 
 async function fetchEmploymentApps(): Promise<EmploymentApp[]> {
@@ -411,7 +411,7 @@ export function EmploymentView() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 pb-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Briefcase className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+            <Briefcase className="h-6 w-6 text-warning-600 dark:text-warning-400" />
             {t('title', 'M10 Employment Verification & Statutory Appointment Workspace')}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -435,7 +435,7 @@ export function EmploymentView() {
 
       {!selected ? (
         <div className="rounded-xl border border-dashed border-border/80 bg-muted/10 p-12 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-warning-500/10 text-warning-600 dark:text-warning-400">
             <Briefcase className="h-7 w-7" />
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
@@ -502,7 +502,7 @@ export function EmploymentView() {
 
                 {/* Statutory Document Quick Downloads */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/50 text-xs">
-                  <span className="text-[11px] font-semibold text-muted-foreground mr-1 flex items-center gap-1">
+                  <span className="text-xs font-semibold text-muted-foreground mr-1 flex items-center gap-1">
                     <FileText className="h-3.5 w-3.5" /> Statutory Documents:
                   </span>
                   <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium">
@@ -536,13 +536,13 @@ export function EmploymentView() {
                     </a>
                   </Button>
                   {isAppointed && (
-                    <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium border-emerald-500/50 bg-emerald-50/50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300 hover:bg-emerald-100">
+                    <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium border-success-500/50 bg-success-50/50 text-success-800 dark:bg-success-950/30 dark:text-success-300 hover:bg-success-100">
                       <a
                         href={`/api/employment/documents/download-appointment-letter?application_id=${selected.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        <Download className="h-3.5 w-3.5 text-emerald-600" />
+                        <Download className="h-3.5 w-3.5 text-success-600" />
                         Download Appointment Order (PDF)
                       </a>
                     </Button>
@@ -589,24 +589,24 @@ export function EmploymentView() {
                         <User className="h-4 w-4 text-purple-600" />
                         Candidate Bio-Data &amp; Particulars (Form-V Intake)
                       </h4>
-                      <Badge variant="outline" className="text-[10px] font-mono border-purple-300 text-purple-700">
+                      <Badge variant="outline" className="text-xs font-mono border-purple-300 text-purple-700">
                         {selected.application_code}
                       </Badge>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                       <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">Nominee Name</p>
+                        <p className="text-xs text-muted-foreground uppercase font-semibold">Nominee Name</p>
                         <p className="font-bold text-foreground mt-0.5 truncate">{selected.nominee_name}</p>
                       </div>
                       <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">Father / Husband</p>
+                        <p className="text-xs text-muted-foreground uppercase font-semibold">Father / Husband</p>
                         <p className="font-bold text-foreground mt-0.5 truncate">
                           {selected.form_v_data?.nominee_father_name || '—'}
                         </p>
                       </div>
                       <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">DOB &amp; Age</p>
+                        <p className="text-xs text-muted-foreground uppercase font-semibold">DOB &amp; Age</p>
                         <p className="font-bold text-foreground mt-0.5">
                           {selected.nominee_dob
                             ? `${selected.nominee_dob.split('T')[0]} (${calculateAge(selected.nominee_dob) ?? '—'} yrs)`
@@ -616,7 +616,7 @@ export function EmploymentView() {
                         </p>
                       </div>
                       <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">Gender / Category</p>
+                        <p className="text-xs text-muted-foreground uppercase font-semibold">Gender / Category</p>
                         <p className="font-bold text-foreground mt-0.5">
                           {selected.nominee_gender === 'F' ? 'Female' : selected.nominee_gender === 'T' ? 'Transgender' : 'Male'} · {selected.nominee_category || 'General'}
                         </p>
@@ -625,7 +625,7 @@ export function EmploymentView() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs pt-1">
                       <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
+                        <p className="text-xs text-muted-foreground uppercase font-semibold flex items-center gap-1">
                           <GraduationCap className="h-3 w-3" /> Education &amp; Skills
                         </p>
                         <p className="font-medium text-foreground mt-0.5">
@@ -638,7 +638,7 @@ export function EmploymentView() {
                         </p>
                       </div>
                       <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
+                        <p className="text-xs text-muted-foreground uppercase font-semibold flex items-center gap-1">
                           <Phone className="h-3 w-3" /> Phone &amp; Address
                         </p>
                         <p className="font-medium text-foreground mt-0.5 truncate">
@@ -646,8 +646,8 @@ export function EmploymentView() {
                         </p>
                       </div>
                       <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">Identification Marks</p>
-                        <p className="font-medium text-foreground mt-0.5 truncate text-[11px]">
+                        <p className="text-xs text-muted-foreground uppercase font-semibold">Identification Marks</p>
+                        <p className="font-medium text-foreground mt-0.5 truncate text-xs">
                           1. {selected.form_v_data?.identification_mark_1 || 'None declared'}
                           {selected.form_v_data?.identification_mark_2 && ` | 2. ${selected.form_v_data.identification_mark_2}`}
                         </p>
@@ -657,11 +657,11 @@ export function EmploymentView() {
                     {/* Relative & Witnesses Sub-Panel */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
                       <div className="rounded-lg border border-border/60 bg-muted/10 p-2.5 space-y-1">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
+                        <p className="text-xs text-muted-foreground uppercase font-semibold flex items-center gap-1">
                           <Building2 className="h-3 w-3 text-brand" /> ECL Employee Relative Declaration
                         </p>
                         {selected.form_v_data?.relative_ecl_employee ? (
-                          <div className="text-[11px] text-foreground space-y-0.5">
+                          <div className="text-xs text-foreground space-y-0.5">
                             <p className="font-semibold text-brand">
                               {selected.form_v_data.relative_ecl_employee.name} ({selected.form_v_data.relative_ecl_employee.relationship})
                             </p>
@@ -670,16 +670,16 @@ export function EmploymentView() {
                             </p>
                           </div>
                         ) : (
-                          <p className="text-[11px] text-muted-foreground">No close relative declared employed in ECL</p>
+                          <p className="text-xs text-muted-foreground">No close relative declared employed in ECL</p>
                         )}
                       </div>
 
                       <div className="rounded-lg border border-border/60 bg-muted/10 p-2.5 space-y-1">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
-                          <UserCheck className="h-3 w-3 text-emerald-600" /> Form-VI Permanent ECL Witnesses
+                        <p className="text-xs text-muted-foreground uppercase font-semibold flex items-center gap-1">
+                          <UserCheck className="h-3 w-3 text-success-600" /> Form-VI Permanent ECL Witnesses
                         </p>
                         {selected.form_vi_data?.witness_1 || selected.form_vi_data?.witness_2 ? (
-                          <div className="text-[11px] text-foreground space-y-1">
+                          <div className="text-xs text-foreground space-y-1">
                             {selected.form_vi_data.witness_1 && (
                               <p className="truncate">
                                 <strong>1. {selected.form_vi_data.witness_1.name}</strong> ({selected.form_vi_data.witness_1.designation}, UM: {selected.form_vi_data.witness_1.um_no})
@@ -692,7 +692,7 @@ export function EmploymentView() {
                             )}
                           </div>
                         ) : (
-                          <p className="text-[11px] text-muted-foreground">Witness particulars captured on physical signed Form-VI</p>
+                          <p className="text-xs text-muted-foreground">Witness particulars captured on physical signed Form-VI</p>
                         )}
                       </div>
                     </div>
@@ -703,14 +703,14 @@ export function EmploymentView() {
                     <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
                       <div>
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <Scale className="h-4 w-4 text-emerald-600" />
+                          <Scale className="h-4 w-4 text-success-600" />
                           Contributing Land Plots &amp; Nominee Pool Schedule
                         </h4>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           Itemized co-sharer land shares pooled under Coal India R&amp;R Policy 2012 §164.04
                         </p>
                       </div>
-                      <Badge variant="outline" className="text-xs font-mono border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      <Badge variant="outline" className="text-xs font-mono border-success-300 bg-success-50 text-success-800 dark:bg-success-950/40 dark:text-success-300">
                         Total: {formatNumber(selected.livePooledAcreage, 4)} / 2.0000 ac
                       </Badge>
                     </div>
@@ -720,12 +720,12 @@ export function EmploymentView() {
                         <Table>
                           <TableHeader className="bg-muted/40">
                             <TableRow>
-                              <TableHead className="text-[11px] font-semibold h-8">Plot No</TableHead>
-                              <TableHead className="text-[11px] font-semibold h-8">Khatian No</TableHead>
-                              <TableHead className="text-[11px] font-semibold h-8">Mouza</TableHead>
-                              <TableHead className="text-[11px] font-semibold h-8">Landowner / Claimant</TableHead>
-                              <TableHead className="text-[11px] font-semibold h-8 text-right">Contributed (Acres)</TableHead>
-                              <TableHead className="text-[11px] font-semibold h-8 text-center">Status</TableHead>
+                              <TableHead className="text-xs font-semibold h-8">Plot No</TableHead>
+                              <TableHead className="text-xs font-semibold h-8">Khatian No</TableHead>
+                              <TableHead className="text-xs font-semibold h-8">Mouza</TableHead>
+                              <TableHead className="text-xs font-semibold h-8">Landowner / Claimant</TableHead>
+                              <TableHead className="text-xs font-semibold h-8 text-right">Contributed (Acres)</TableHead>
+                              <TableHead className="text-xs font-semibold h-8 text-center">Status</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -745,7 +745,7 @@ export function EmploymentView() {
                                   {formatNumber(Number(c.share_acres || 0), 4)} ac
                                 </TableCell>
                                 <TableCell className="text-center py-2">
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40">
+                                  <Badge variant="outline" className="text-xs px-1.5 py-0 border-success-300 text-success-700 bg-success-50 dark:bg-success-950/40">
                                     {c.status || 'ACTIVE'}
                                   </Badge>
                                 </TableCell>
@@ -764,7 +764,7 @@ export function EmploymentView() {
                   {/* Temporal Form-IX & Form-X Bars */}
                   <div className="rounded-xl border border-border/60 bg-muted/10 p-4 space-y-3">
                     <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                      <Scale className="h-4 w-4 text-emerald-600" />
+                      <Scale className="h-4 w-4 text-success-600" />
                       Temporal Ledger Quota Tracking (M73 Ledger Invariant)
                     </h4>
 
@@ -772,7 +772,7 @@ export function EmploymentView() {
                     <div className="space-y-1 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="font-medium flex items-center gap-1.5">
-                          <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
+                          <BarChart3 className="h-3.5 w-3.5 text-success-600" />
                           Form-IX: Project Land Deducted for Employment
                         </span>
                         <span className="font-mono font-semibold tabular-nums">
@@ -780,7 +780,7 @@ export function EmploymentView() {
                         </span>
                       </div>
                       <Progress value={formIXPct} className="h-2" />
-                      <div className="flex justify-between text-[11px] text-muted-foreground">
+                      <div className="flex justify-between text-xs text-muted-foreground">
                         <span>{formIXPct.toFixed(1)}% land consumed</span>
                         <span>{formatNumber(totalAreaAcres - consumedAreaAcres, 4)} ac remaining</span>
                       </div>
@@ -790,7 +790,7 @@ export function EmploymentView() {
                     <div className="space-y-1 text-xs pt-1">
                       <div className="flex items-center justify-between">
                         <span className="font-medium flex items-center gap-1.5">
-                          <Briefcase className="h-3.5 w-3.5 text-amber-600" />
+                          <Briefcase className="h-3.5 w-3.5 text-warning-600" />
                           Form-X: Project Employment Quota Consumption
                         </span>
                         <span className="font-mono font-semibold tabular-nums">
@@ -798,7 +798,7 @@ export function EmploymentView() {
                         </span>
                       </div>
                       <Progress value={formXPct} className="h-2" />
-                      <div className="flex justify-between text-[11px] text-muted-foreground">
+                      <div className="flex justify-between text-xs text-muted-foreground">
                         <span>{formXPct.toFixed(1)}% quota exhausted</span>
                         <span className="font-semibold text-foreground">{remainingJobs} jobs remaining</span>
                       </div>
@@ -808,7 +808,7 @@ export function EmploymentView() {
                   {/* Statutory Certificates & Generated Forms for Internal Scrutiny */}
                   <div className="space-y-3">
                     <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                      <FileCheck2 className="h-4 w-4 text-emerald-600" />
+                      <FileCheck2 className="h-4 w-4 text-success-600" />
                       Statutory Clearance Certificates &amp; Committee Instruments
                     </h4>
 
@@ -847,11 +847,11 @@ export function EmploymentView() {
                           <div className="flex items-start justify-between gap-1">
                             <div>
                               <span className="font-bold text-foreground">{form.title}</span>
-                              <p className="text-[11px] text-muted-foreground leading-relaxed mt-0.5">
+                              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
                                 {form.desc}
                               </p>
                             </div>
-                            <Badge variant="outline" className="text-[10px] shrink-0 font-mono">
+                            <Badge variant="outline" className="text-xs shrink-0 font-mono">
                               {form.code}
                             </Badge>
                           </div>
@@ -895,7 +895,7 @@ export function EmploymentView() {
                     <div className="flex items-center justify-between border-b border-border/60 pb-3">
                       <div>
                         <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                          <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                          <ShieldCheck className="h-5 w-5 text-success-600" />
                           Live 8-Gate Statutory Verification (`check_application_gates`)
                         </h4>
                         <p className="text-xs text-muted-foreground mt-0.5">
@@ -914,7 +914,7 @@ export function EmploymentView() {
 
                     {gatesLoading ? (
                       <div className="py-8 flex flex-col items-center justify-center gap-2">
-                        <Loader2 className="h-6 w-6 animate-spin text-amber-600" />
+                        <Loader2 className="h-6 w-6 animate-spin text-warning-600" />
                         <p className="text-xs text-muted-foreground">Evaluating 8 statutory gates in real-time...</p>
                       </div>
                     ) : (
@@ -924,18 +924,18 @@ export function EmploymentView() {
                           const isNA = g.status === 'NOT_APPLICABLE'
                           const isFailed = g.status === 'FAILED'
 
-                          let icon = <Clock className="h-4 w-4 text-amber-600 shrink-0" />
-                          let badgeClass = 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300'
+                          let icon = <Clock className="h-4 w-4 text-warning-600 shrink-0" />
+                          let badgeClass = 'bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300'
 
                           if (isPassed) {
-                            icon = <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
-                            badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            icon = <CheckCircle className="h-4 w-4 text-success-600 shrink-0" />
+                            badgeClass = 'bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300'
                           } else if (isNA) {
                             icon = <CheckCircle2 className="h-4 w-4 text-muted-foreground shrink-0" />
                             badgeClass = 'bg-muted text-muted-foreground border-border'
                           } else if (isFailed) {
-                            icon = <XCircle className="h-4 w-4 text-rose-600 shrink-0" />
-                            badgeClass = 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300'
+                            icon = <XCircle className="h-4 w-4 text-destructive-600 shrink-0" />
+                            badgeClass = 'bg-destructive-50 text-destructive-700 border-destructive-300 dark:bg-destructive-950/40 dark:text-destructive-300'
                           }
 
                           return (
@@ -970,7 +970,7 @@ export function EmploymentView() {
                   <Card className="border-border shadow-xs">
                     <CardHeader className="pb-3">
                       <CardTitle className="text-sm font-bold flex items-center gap-2">
-                        <Award className="h-4 w-4 text-emerald-600" />
+                        <Award className="h-4 w-4 text-success-600" />
                         Statutory Milestones &amp; Apex Sanctions
                       </CardTitle>
                       <CardDescription className="text-xs text-muted-foreground">
@@ -1032,18 +1032,18 @@ export function EmploymentView() {
             >
               <div className="space-y-3">
                 {permanentSerial ? (
-                  <div className="rounded-lg border border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20 p-4 text-center space-y-1">
-                    <p className="text-xs uppercase tracking-wider font-semibold text-emerald-800 dark:text-emerald-300">
+                  <div className="rounded-lg border border-success-300 bg-success-50/60 dark:bg-success-950/20 p-4 text-center space-y-1">
+                    <p className="text-xs uppercase tracking-wider font-semibold text-success-800 dark:text-success-300">
                       {t('serial_allocated', 'Allocated Job Serial Code')}
                     </p>
                     <div className="flex items-center justify-center gap-2">
-                      <p className="font-mono text-xl font-bold tracking-wide text-emerald-900 dark:text-emerald-200">
+                      <p className="font-mono text-xl font-bold tracking-wide text-success-900 dark:text-success-200">
                         {permanentSerial}
                       </p>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 text-emerald-700"
+                        className="h-7 w-7 text-success-700"
                         onClick={() => {
                           navigator.clipboard.writeText(permanentSerial)
                           toast.success('Serial code copied to clipboard')
@@ -1052,7 +1052,7 @@ export function EmploymentView() {
                         <Copy className="h-3.5 w-3.5" />
                       </Button>
                     </div>
-                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                    <p className="text-xs text-success-700 dark:text-success-400">
                       {t('serial_permanent_notice', 'Immutable record in disbursement.entitlement_ledger')}
                     </p>
                   </div>
@@ -1065,7 +1065,7 @@ export function EmploymentView() {
                     <p className="text-xs text-muted-foreground font-mono">
                       JOB/{selected.project_id}/[NNNN]
                     </p>
-                    <p className="text-[11px] text-muted-foreground/80">
+                    <p className="text-xs text-muted-foreground/80">
                       Allocated atomically when all 8 gates pass and Appoint is clicked.
                     </p>
                   </div>
@@ -1091,13 +1091,13 @@ export function EmploymentView() {
               <div className="space-y-4">
                 {isAppointed ? (
                   <div className="space-y-3">
-                    <Alert className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                      <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300">
+                    <Alert className="border-success-300 bg-success-50 dark:border-success-800 dark:bg-success-950/40">
+                      <CheckCircle2 className="h-4 w-4 text-success-600" />
+                      <AlertDescription className="text-xs text-success-800 dark:text-success-300">
                         <strong>Nominee Appointed.</strong> This application has reached the terminal APPOINTED stage. Quota and land acreage have been consumed.
                       </AlertDescription>
                     </Alert>
-                    <Button asChild className="w-full bg-emerald-600 hover:bg-emerald-700 text-white gap-2 font-semibold">
+                    <Button asChild className="w-full bg-success-600 hover:bg-success-700 text-white gap-2 font-semibold">
                       <a
                         href={`/api/employment/documents/download-appointment-letter?application_id=${selected.id}`}
                         target="_blank"
@@ -1111,16 +1111,16 @@ export function EmploymentView() {
                   <>
                     {/* Live Gate Status Banner */}
                     {gateData?.all_gates_passed ? (
-                      <Alert className="border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/30">
-                        <CheckCircle className="h-4 w-4 text-emerald-600" />
-                        <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300">
+                      <Alert className="border-success-300 bg-success-50/60 dark:border-success-800 dark:bg-success-950/30">
+                        <CheckCircle className="h-4 w-4 text-success-600" />
+                        <AlertDescription className="text-xs text-success-800 dark:text-success-300">
                           <strong>All 8 Gates Cleared.</strong> The candidate is fully verified and ready for atomic appointment.
                         </AlertDescription>
                       </Alert>
                     ) : (
-                      <Alert className="border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/20">
-                        <Lock className="h-4 w-4 text-amber-600" />
-                        <AlertDescription className="text-xs text-amber-800 dark:text-amber-300">
+                      <Alert className="border-warning-300 bg-warning-50/60 dark:border-warning-800 dark:bg-warning-950/20">
+                        <Lock className="h-4 w-4 text-warning-600" />
+                        <AlertDescription className="text-xs text-warning-800 dark:text-warning-300">
                           <strong>Appointment Blocked.</strong> One or more statutory gates have not passed. Review 8-Gate tab.
                         </AlertDescription>
                       </Alert>
@@ -1130,7 +1130,7 @@ export function EmploymentView() {
                     <Dialog open={appointDialogOpen} onOpenChange={setAppointDialogOpen}>
                       <DialogTrigger asChild>
                         <Button
-                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white gap-2 font-semibold shadow-xs"
+                          className="w-full bg-success-600 hover:bg-success-700 text-white gap-2 font-semibold shadow-xs"
                           disabled={!gateData?.can_appoint || appointMutation.isPending}
                         >
                           {appointMutation.isPending ? (
@@ -1144,7 +1144,7 @@ export function EmploymentView() {
                       <DialogContent className="sm:max-w-[440px]">
                         <DialogHeader>
                           <DialogTitle className="flex items-center gap-2">
-                            <Award className="h-5 w-5 text-emerald-600" />
+                            <Award className="h-5 w-5 text-success-600" />
                             {t('confirm_appointment_title', 'Confirm Statutory Appointment')}
                           </DialogTitle>
                           <DialogDescription className="text-xs">
@@ -1187,7 +1187,7 @@ export function EmploymentView() {
                           </Button>
                           <Button
                             size="sm"
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                            className="bg-success-600 hover:bg-success-700 text-white font-semibold"
                             onClick={() => appointMutation.mutate()}
                             disabled={appointMutation.isPending}
                           >

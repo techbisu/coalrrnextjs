@@ -12,6 +12,7 @@
 import type { GuardFn, GuardContext, GuardResult } from '@/core/workflow/spine/types'
 import { RESOLVED_EVICTION_STATUSES } from '@/shared/schemas/encroachment.schema'
 import type { PillarCoordinate } from '@/shared/schemas/possession.schema'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -206,5 +207,54 @@ export const possessionGuards: Record<string, GuardFn> = {
     }
 
     return { passed: true }
+  },
+
+  /** 11. cbaChecklistComplete — CBA §11 + checklist gate (Fix 9 part 2)
+   * Verifies that for CBA acquisition mode, Section 11 gazette notification is published
+   * and CBA checklist items (prior-purchase attestation, Form-VII concurrence) are verified
+   * before dispatching the field team. Passes through for non-CBA modes.
+   */
+  cbaChecklistComplete: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      const acqModeId = ctx.meta?.acq_mode_id != null ? Number(ctx.meta.acq_mode_id) : undefined
+
+      // Non-CBA modes pass through
+      if (acqModeId !== ACQ_MODE_ID.CBA) {
+        return { passed: true }
+      }
+
+      // CBA: require §11 gazette notification
+      const s11Notified =
+        ctx.meta?.s11_notified === true ||
+        ctx.meta?.gazette_s11_ref != null ||
+        ctx.meta?.section_11_notified === true
+
+      if (!s11Notified) {
+        return {
+          passed: false,
+          reason: 'CBA_SECTION_11_NOT_NOTIFIED: CBA Section 11 gazette notification must be published before field team dispatch (M5 §11 checklist gate)',
+        }
+      }
+
+      // CBA: require checklist items verified (prior-purchase attestation, Form-VII concurrence, etc.)
+      const checklistVerified =
+        ctx.meta?.cba_checklist_complete === true ||
+        ctx.meta?.checklistComplete === true ||
+        ctx.meta?.cbaChecklistComplete === true
+
+      if (!checklistVerified) {
+        return {
+          passed: false,
+          reason: 'CBA_CHECKLIST_INCOMPLETE: CBA statutory checklist items (prior-purchase attestation, Form-VII concurrence) not yet verified (M5 checklist gate)',
+        }
+      }
+
+      return { passed: true }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `CBA checklist guard evaluation failed: ${err.message}`,
+      }
+    }
   },
 }

@@ -93,7 +93,7 @@ workflowTargetResolverRegistry.registerResolver({
       select: { state: true },
     })
     return {
-      currentStateCode: activeProcess?.state || schedule.overall_status || 'Drafting',
+      currentStateCode: activeProcess?.state || schedule.overall_status || 'DRAFTING',
       workflowCode: resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined),
       title: schedule.proposal_no || `Proposal:${entityId}`,
     }
@@ -110,7 +110,7 @@ workflowTargetResolverRegistry.registerResolver({
     })
     if (!payroll) return null
     return {
-      currentStateCode: payroll.state || 'Drafting',
+      currentStateCode: payroll.state || 'DRAFTING',
       workflowCode: MODULE_CODES.COMPENSATION_PAYROLL,
       title: payroll.payroll_code || `Payroll:${entityId}`,
     }

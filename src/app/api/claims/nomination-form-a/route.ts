@@ -11,7 +11,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { employmentConfig } from '@/core/config/employment.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { getCurrentCitizen, type CitizenAuthUser } from '@/lib/citizen-auth'
@@ -189,7 +189,7 @@ export async function GET() {
     // 3. Monetary Cash in Lieu NOT opted for plot
     const eligibleClaims = allClaims
       .filter((c: any) => {
-        const isApproved = dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.APPROVED || c.ecl_approval_status === 'APPROVED' || c.is_approved === true
+        const isApproved = c.state === WORKFLOW_STAGE.APPROVED || c.ecl_approval_status === WORKFLOW_STAGE.APPROVED || c.is_approved === true
         const hasForm3 = form3ClaimIdsSet.has(c.id) || form3ClaimIdsSet.has(c.claim_code)
 
         const rawPlots = Array.isArray(c.plots) && c.plots.length > 0 ? c.plots : (Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : [])

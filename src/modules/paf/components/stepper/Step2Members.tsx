@@ -223,7 +223,7 @@ export function Step2Members({ pafId, proposalId, onNext }: { pafId: string; pro
                                 />
                               </FormControl>
                               {typeof field.value === 'number' && !isNaN(field.value) && (
-                                <span className={`text-[10px] font-medium block leading-tight mt-0.5 ${Number(field.value) >= 18 ? 'text-primary font-semibold' : 'text-muted-foreground'}`}>
+                                <span className={`text-xs font-medium block leading-tight mt-0.5 ${Number(field.value) >= 18 ? 'text-primary font-semibold' : 'text-muted-foreground'}`}>
                                   {Number(field.value) >= 18 ? t('step2.major_unit', { defaultMessage: 'Major (Age ≥ 18)' }) : t('step2.minor_dependent', { defaultMessage: 'Minor (< 18)' })}
                                 </span>
                               )}

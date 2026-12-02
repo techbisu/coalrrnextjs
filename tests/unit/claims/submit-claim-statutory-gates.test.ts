@@ -209,7 +209,7 @@ describe('SubmitClaimUseCase Statutory Verification Gates', () => {
 
       expect(result.isFailure).toBe(true)
       expect(result.error).toContain('claims.proposal_not_statutorily_notified')
-      expect(result.error).toContain('Drafting')
+      expect(result.error).toContain(WORKFLOW_STATES.LAND_SCHEDULE_CBA.DRAFTING)
       expect(mockClaimRepo.create).not.toHaveBeenCalled()
     })
 

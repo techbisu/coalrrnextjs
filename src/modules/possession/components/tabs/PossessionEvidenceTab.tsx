@@ -1,6 +1,8 @@
 'use client'
 
 import * as React from 'react'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/shared/components/ui/card'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -15,6 +17,7 @@ interface PossessionEvidenceTabProps {
 }
 
 export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps) {
+  const t = useAppTranslation('possession')
   const gpsPoints = possession?.gps_trace || []
   const photoIds = possession?.photo_file_ids || []
 
@@ -30,18 +33,14 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm font-bold flex items-center gap-2">
               <MapPin className="h-4 w-4 text-primary" />
-              Server-Side Geofence Verification (PostGIS ST_Contains)
+              {t('ui.workspace.tab_evidence')}
             </CardTitle>
             {possession?.geofence_valid ? (
               <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
-                Valid Project Boundary
-              </Badge>
+                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" /> {t('ui.workspace.badge_unlocked')}</Badge>
             ) : (
               <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs">
-                <XCircle className="mr-1 h-3.5 w-3.5 text-destructive" />
-                Unverified / Outside Boundary
-              </Badge>
+                <XCircle className="mr-1 h-3.5 w-3.5 text-destructive" /> {t('ui.workspace.badge_blocked')}</Badge>
             )}
           </div>
           <CardDescription className="text-xs">
@@ -51,19 +50,19 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
         <CardContent className="space-y-4">
           {gpsPoints.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-              No offline GPS trace synced yet. Field officer must capture perimeter coordinates on the plot.
+              {t('ui.workspace.no_coords_title')}
             </div>
           ) : (
             <>
-              {/* Visual GIS Boundary Map Overlay */}
+              {/* {t('ui.workspace.tab_evidence')} */}
               <div className="rounded-lg border overflow-hidden bg-card">
                 <div className="px-3 py-2 border-b bg-muted/30 flex items-center justify-between text-xs">
                   <span className="font-semibold flex items-center gap-1.5">
                     <Compass className="h-3.5 w-3.5 text-primary" />
-                    Boundary Perimeter Map Visualizer (GIS Vector)
+                    {t('ui.workspace.tab_evidence')}
                   </span>
                   <Badge variant="outline" className="text-xs font-mono">
-                    {gpsPoints.length} Waypoints Plotted
+                    {t('ui.list.kpi_possessed', { count: gpsPoints.length })}
                   </Badge>
                 </div>
                 <GISMapViewer
@@ -136,11 +135,11 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
         <CardContent>
           <div className="flex items-center justify-between rounded-lg border border-border/70 p-4 bg-muted/20">
             <div className="space-y-1">
-              <span className="text-xs font-semibold text-foreground">Attached Photo Records</span>
+              <span className="text-xs font-semibold text-foreground">{t('ui.workspace.tab_evidence')}</span>
               <p className="text-xs text-muted-foreground">
                 {photoIds.length > 0
-                  ? `${photoIds.length} photo evidence files attached to this possession record.`
-                  : 'No photo evidence files attached yet.'}
+                  ? `${t('ui.workspace.kpi_possessed', { count: photoIds.length })}`
+                  : t('ui.workspace.no_photos_title')}
               </p>
             </div>
             <Badge variant="secondary" className="font-mono text-xs">

@@ -531,7 +531,7 @@ export function AuthView() {
                           ? 'text-primary'
                           : 'text-muted-foreground'
                       )}>
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">1</span>
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-xs">1</span>
                         <span>{t('step_mobile', 'Mobile')}</span>
                       </div>
 
@@ -545,7 +545,7 @@ export function AuthView() {
                           ? 'text-primary'
                           : 'text-muted-foreground'
                       )}>
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">2</span>
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-xs">2</span>
                         <span>{t('step_pan_dob', 'PAN & DOB')}</span>
                       </div>
 
@@ -557,7 +557,7 @@ export function AuthView() {
                           ? 'bg-primary text-primary-foreground shadow-xs'
                           : 'text-muted-foreground'
                       )}>
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">3</span>
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-xs">3</span>
                         <span>{t('step_confirm', 'Confirm')}</span>
                       </div>
                     </div>
@@ -571,7 +571,7 @@ export function AuthView() {
                           </div>
                           <div>
                             <h4 className="text-xs font-bold text-foreground">{t('mobile_verification', 'Mobile Verification')}</h4>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                               {t('mobile_desc', 'Enter your active 10-digit mobile number to receive an instant authentication OTP.')}
                             </p>
                           </div>
@@ -592,7 +592,7 @@ export function AuthView() {
                               maxLength={10}
                             />
                           </div>
-                          <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-1">
+                          <div className="flex justify-between items-center text-xs text-muted-foreground mt-1">
                             <span>{t('digits_required', '10 digits required')}</span>
                             <span>{citMobile.length}/10</span>
                           </div>
@@ -602,7 +602,7 @@ export function AuthView() {
                           <div className="space-y-1.5 rounded-xl border border-primary/30 bg-primary/5 p-3 animate-in fade-in duration-200">
                             <div className="flex justify-between items-center">
                               <Label className="text-xs font-semibold text-foreground">{t('enter_received_otp', 'Enter Received OTP')}</Label>
-                              <span className="text-[10px] font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">{t('sent_to_mobile', { mobile: citMobile }, `Sent to +91 ${citMobile}`)}</span>
+                              <span className="text-xs font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">{t('sent_to_mobile', { mobile: citMobile }, `Sent to +91 ${citMobile}`)}</span>
                             </div>
                             <Input
                               value={citOtp}
@@ -657,20 +657,20 @@ export function AuthView() {
                               setCitOtp('')
                               setCitizenStep(1)
                             }}
-                            className="text-[11px] text-primary hover:underline font-semibold"
+                            className="text-xs text-primary hover:underline font-semibold"
                           >
                             {t('edit', 'Edit')}
                           </button>
                         </div>
 
                         {/* Simulated PAN Card Container */}
-                        <div className="rounded-xl border border-sky-300/80 bg-gradient-to-br from-sky-50/80 via-background to-sky-100/30 dark:border-sky-900/60 dark:from-sky-950/30 dark:to-background p-3.5 shadow-sm space-y-3">
-                          <div className="flex items-center justify-between border-b border-sky-200 dark:border-sky-900/40 pb-2">
+                        <div className="rounded-xl border border-info-300/80 bg-gradient-to-br from-sky-50/80 via-background to-sky-100/30 dark:border-info-900/60 dark:from-sky-950/30 dark:to-background p-3.5 shadow-sm space-y-3">
+                          <div className="flex items-center justify-between border-b border-info-200 dark:border-info-900/40 pb-2">
                             <div className="flex items-center gap-2">
-                              <CreditCard className="h-4 w-4 text-sky-600" />
-                              <span className="text-[11px] font-bold tracking-wider uppercase text-sky-900 dark:text-sky-300">{t('itd_pan', 'Income Tax Department PAN')}</span>
+                              <CreditCard className="h-4 w-4 text-info-600" />
+                              <span className="text-xs font-bold tracking-wider uppercase text-info-900 dark:text-info-300">{t('itd_pan', 'Income Tax Department PAN')}</span>
                             </div>
-                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-200/70 dark:bg-sky-900/60 text-sky-900 dark:text-sky-200 font-bold">{t('govt_of_india', 'GOVT OF INDIA')}</span>
+                            <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-info-200/70 dark:bg-info-900/60 text-info-900 dark:text-info-200 font-bold">{t('govt_of_india', 'GOVT OF INDIA')}</span>
                           </div>
 
                           <div>
@@ -682,7 +682,7 @@ export function AuthView() {
                               className="font-mono uppercase tracking-widest text-base font-bold mt-1 bg-background"
                               maxLength={10}
                             />
-                            <p className="text-[10px] text-muted-foreground mt-0.5">{t('pan_format_hint', 'Format: 5 letters, 4 numbers, 1 letter (e.g. ABCDE1234F)')}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">{t('pan_format_hint', 'Format: 5 letters, 4 numbers, 1 letter (e.g. ABCDE1234F)')}</p>
                           </div>
 
                           <div>
@@ -727,7 +727,7 @@ export function AuthView() {
                           <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                           <div>
                             <h4 className="text-xs font-bold text-foreground">{t('kyc_verified_title', 'KYC Verified Successfully')}</h4>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                               {citKycSource ? `Verified via ${citKycSource}` : t('kyc_verified_desc', 'Official Land Records & ITD database match found.')}
                             </p>
                           </div>
@@ -737,7 +737,7 @@ export function AuthView() {
                           <div className="flex justify-between items-center">
                             <Label className="text-xs font-semibold">{t('legal_full_name', 'Legal Full Name')}</Label>
                             {citReadOnlyFields.includes('name') && (
-                              <span className="text-[10px] text-primary bg-primary/10 font-bold px-1.5 py-0.5 rounded border border-primary/20">
+                              <span className="text-xs text-primary bg-primary/10 font-bold px-1.5 py-0.5 rounded border border-primary/20">
                                 {t('verified_via_pan', 'Verified via PAN')}
                               </span>
                             )}
@@ -761,7 +761,7 @@ export function AuthView() {
                           <div className="flex justify-between items-center">
                             <Label className="text-xs font-semibold">{t('father_husband_name', 'Father / Husband Name')}</Label>
                             {citReadOnlyFields.includes('father_husband_name') && (
-                              <span className="text-[10px] text-primary bg-primary/10 font-bold px-1.5 py-0.5 rounded border border-primary/20">
+                              <span className="text-xs text-primary bg-primary/10 font-bold px-1.5 py-0.5 rounded border border-primary/20">
                                 {t('verified_via_pan', 'Verified via PAN')}
                               </span>
                             )}
@@ -784,7 +784,7 @@ export function AuthView() {
                           <div className="flex justify-between items-center">
                             <Label className="text-xs font-semibold">{t('gender', 'Gender')}</Label>
                             {citReadOnlyFields.includes('gender') && (
-                              <span className="text-[10px] text-primary bg-primary/10 font-bold px-1.5 py-0.5 rounded border border-primary/20">
+                              <span className="text-xs text-primary bg-primary/10 font-bold px-1.5 py-0.5 rounded border border-primary/20">
                                 {t('verified_via_pan', 'Verified via PAN')}
                               </span>
                             )}
@@ -841,7 +841,7 @@ export function AuthView() {
                             onChange={(e) => setCitConfirmed(e.target.checked)}
                             className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary accent-primary"
                           />
-                          <span className="text-[11px] leading-relaxed">
+                          <span className="text-xs leading-relaxed">
                             {t('dpdp_declaration', 'I declare under DPDP Act that the PAN, Date of Birth, and mobile number provided are true, correct, and belong to me.')}
                           </span>
                         </label>
@@ -871,7 +871,7 @@ export function AuthView() {
                       </div>
                     )}
 
-                    <p className="text-center text-[11px] text-muted-foreground pt-1">
+                    <p className="text-center text-xs text-muted-foreground pt-1">
                       {t('already_have_account', 'Already have an account?')}{' '}
                       <button
                         type="button"
@@ -892,7 +892,7 @@ export function AuthView() {
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-foreground">{t('public_citizen_login', 'Public Citizen Login')}</h4>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {t('citizen_login_desc', 'Enter your registered 10-digit mobile number to log in via one-time password (OTP).')}
                         </p>
                       </div>
@@ -915,7 +915,7 @@ export function AuthView() {
                           onKeyDown={(e) => e.key === 'Enter' && pubForm.mobile.length === 10 && pubCaptchaVerified && submitCredentials()}
                         />
                       </div>
-                      <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-1">
+                      <div className="flex justify-between items-center text-xs text-muted-foreground mt-1">
                         <span>{t('direct_otp_auth', 'Direct OTP authentication')}</span>
                         <span>{pubForm.mobile.length}/10</span>
                       </div>
@@ -933,7 +933,7 @@ export function AuthView() {
                     </Button>
 
                     <div className="rounded-xl border border-border/60 bg-muted/20 p-2.5 text-center">
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {t('new_citizen_prompt', 'New land owner / citizen?')}{' '}
                         <button
                           type="button"
@@ -1012,11 +1012,11 @@ export function AuthView() {
                     <p className="text-xs text-muted-foreground mt-1">{t('otp_verification_desc', 'Please enter the 6-digit OTP sent to your contact.')}</p>
                   </div>
                   {expiresIn > 0 ? (
-                    <span className="inline-flex items-center text-[11px] text-primary bg-primary/10 px-2.5 py-0.5 rounded-full font-mono font-medium">
+                    <span className="inline-flex items-center text-xs text-primary bg-primary/10 px-2.5 py-0.5 rounded-full font-mono font-medium">
                       {t('code_expires_in', { time: `${Math.floor(expiresIn / 60)}:${(expiresIn % 60).toString().padStart(2, '0')}` }, `Code expires in ${Math.floor(expiresIn / 60)}:${(expiresIn % 60).toString().padStart(2, '0')}`)}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center text-[11px] text-destructive bg-destructive/10 px-2.5 py-0.5 rounded-full font-mono font-medium">
+                    <span className="inline-flex items-center text-xs text-destructive bg-destructive/10 px-2.5 py-0.5 rounded-full font-mono font-medium">
                       {t('code_expired', 'Code expired. Please request a new one.')}
                     </span>
                   )}
@@ -1065,7 +1065,7 @@ export function AuthView() {
             )}
           </AnimatePresence>
         </div>
-        <p className="mt-4 text-center text-[11px] text-muted-foreground">{t('portal_spec_footnote', 'Two portals per spec §1: ECL Internal (Unit/Area/HQ officers) & Public Citizen (landowners/nominees).')}</p>
+        <p className="mt-4 text-center text-xs text-muted-foreground">{t('portal_spec_footnote', 'Two portals per spec §1: ECL Internal (Unit/Area/HQ officers) & Public Citizen (landowners/nominees).')}</p>
       </div>
     </div>
   )

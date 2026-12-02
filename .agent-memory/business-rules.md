@@ -1196,3 +1196,22 @@
 ### BR-64 Verification Update — M106 Applied
 - **Supersedes** the pending-database note above; the BR-64 invariant itself is unchanged.
 - M106 was manually executed and Prisma was synchronized with `db pull` and `generate` on 2026-12-01. The schema map was regenerated from the live catalog; its freshness suite passed (9 tests, 1 skipped), and `npx tsc --noEmit --pretty false` passed.
+
+---
+
+## BR-21 — Unverified CBA dispatch fails closed with a named blocker
+
+**Date:** 2026-12-02 · **Status:** Active
+
+CBA field dispatch requires all 8 active `POSSESSION_CBA_CHK_*` verification rules
+(`POSSESSION_CBA_CHECKLIST_RULE_COUNT`). If fewer rules are configured, dispatch returns
+`POSSESSION_CHECKLIST_NOT_CONFIGURED` — a deployment defect — and never falls through to
+"no checklist required". Completed-rule shortfalls remain `CHECKLIST_STAGE_SATISFIED_REQUIRED`.
+
+### BR-65: Acquisition Mode Is Resolved, Never Defaulted
+- Statutory R&R entitlements are computed only from the proposal's `acquisition.acq_proposal.acq_mode_id`, resolved by `resolveAcqModeAlias()` (`src/lib/utils/acq-mode.ts`) which reuses the canonical LAND_SCHEDULE workflow-machine mapping (`ACQ_MODE_ID`).
+- Classification-only callers (`RnrEntitlementCalculationService.isDisplaced` / `isVulnerable` / `hasCattleShedOrArtisanAsset`) take `PafFamilyInput` (no mode). Fabricating a mode for them is forbidden.
+- A missing or unsupported mode fails closed (`ACQ_MODE_UNRESOLVED` / `WORKFLOW_CODE_UNRESOLVED`) instead of silently assuming CBA.
+- A mode conflict is an expected outcome, not an exception: `PrismaRnrPayrollRepository.create()` returns a `Fail` result (`ACQ_MODE_CONFLICT`) and writes no row, and `CreateRnrPayrollUseCase` propagates that `Fail` unchanged. No caller reads a payroll out of a rejected `create()`.
+- Existing rows are auditable without mutating them: `db/queries/rnr_payroll_proposal_mode_divergence.sql` (read-only, manual execution) lists payrolls whose `acq_mode_id` or `is_rfctlarr_mode` flag disagrees with their proposal's mode.
+- Supersession (DEC style): the conflict rule now lives in exactly one predicate, `assertPayrollAcqModeConsistent()` (`src/lib/utils/acq-mode.ts`), replacing the duplicated guards in `PrismaRnrPayrollRepository.create()` and `PopulateRnrPayrollLinesUseCase`. `RnrPayrollData.proposal_acq_mode_id` is a read-only join on the payroll's own `proposal_id` (not a caller-supplied id, and not `findProposalAcqModeId`, which is removed); `PopulateRnrPayrollLinesSchema` no longer takes `proposal_id`.

@@ -1,4 +1,4 @@
-// POST /api/rnr-payrolls/colony-allotment — Allot resettlement colony plot to displaced PAF
+// POST /api/rnr-payrolls/colony-allotment — Initialize DRAFT resettlement colony allotment docket & workflow process
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
@@ -22,12 +22,12 @@ export async function POST(req: NextRequest) {
 
     const result = await allotColonyPlotUseCase.execute({
       ...parsed.data,
-      allotted_by: auth.user.id,
+      allotted_by: String(auth.user.id),
     })
 
     if (result.isSuccess) {
       await Container.auditService.logCustomAction({
-        activity: `Allotted resettlement colony plot ${result.value.plot_no} (${result.value.colony_code}) to PAF ${result.value.paf_id} with ref ${result.value.allotment_ref}`,
+        activity: `Created DRAFT resettlement colony plot allotment docket ${result.value.allotment_ref} for PAF ${result.value.paf_id} (${result.value.colony_code}/${result.value.plot_no})`,
         userId: auth.user.id,
       })
       return ok(result.value, { status: 201 })
@@ -36,6 +36,6 @@ export async function POST(req: NextRequest) {
     return badRequest(result.error as string)
   } catch (e) {
     console.error('[POST /api/rnr-payrolls/colony-allotment] Unexpected error:', e)
-    return serverError('Failed to allot colony plot')
+    return serverError('Failed to create colony plot allotment docket')
   }
 }

@@ -9,11 +9,11 @@ import { MODULE_CODES } from '@/core/config/module-codes.config'
 import type { FlowDefinition } from '../spine/types'
 
 export const PROJECT_MASTER_STATES = {
-  DRAFT: 'Draft',
-  REVIEW_PENDING: 'ReviewPending',
-  APPROVED: 'Approved',
-  ACTIVE: 'Active',
-  CLOSED: 'Closed',
+  DRAFT: 'DRAFT',
+  REVIEW_PENDING: 'REVIEW_PENDING',
+  APPROVED: 'APPROVED',
+  ACTIVE: 'ACTIVE',
+  CLOSED: 'CLOSED',
 } as const
 
 export type ProjectMasterState = (typeof PROJECT_MASTER_STATES)[keyof typeof PROJECT_MASTER_STATES]

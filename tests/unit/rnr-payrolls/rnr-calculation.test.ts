@@ -13,6 +13,7 @@ import {
   RnrEntitlementCalculationService,
   PafFamilyCensusInput,
 } from '@/domain/services/rnr/RnrEntitlementCalculationService';
+import { Ok } from '@/core/result/Result';
 
 vi.mock('@/core/audit/services/AuditService', () => ({
   Audit: {
@@ -60,7 +61,7 @@ class MockRnrRepositoryForCalc implements IRnrPayrollRepository {
       id,
       payroll_code: data.payroll_code || 'RNR-2026-CALC',
       proposal_id: data.proposal_id,
-      state: 'Drafting',
+      state: 'DRAFTING',
       total_award: '0.00',
       total_value: '0.00',
       family_count: 0,
@@ -70,7 +71,7 @@ class MockRnrRepositoryForCalc implements IRnrPayrollRepository {
       lines: [],
     };
     this.payrolls.set(id, p);
-    return p;
+    return Ok(p);
   });
   addLine = vi.fn().mockImplementation(async (data) => {
     // Invariant check: one asset, one payment, ever
@@ -432,12 +433,12 @@ describe('R&R Calculation Engine & Invariants', () => {
       // Simulate M4 Land Compensation being in 'Drafting' or completely uninitialized.
       // Transition M7 through the spine: Drafting -> UnitSubmitted -> AreaVetting -> HqVetting -> DirectorConsent -> CmdSanction -> RnRAwardApproved
       const stages = [
-        'UnitSubmitted',
-        'AreaVetting',
-        'HqVetting',
-        'DirectorConsent',
-        'CmdSanction',
-        'RnRAwardApproved',
+        'UNIT_SUBMITTED',
+        'AREA_VETTING',
+        'HQ_VETTING',
+        'DIRECTOR_CONSENT',
+        'CMD_SANCTION',
+        'RNR_AWARD_APPROVED',
       ];
 
       for (const stage of stages) {
@@ -451,7 +452,7 @@ describe('R&R Calculation Engine & Invariants', () => {
       }
 
       const finalPayroll = await repo.findById(payrollId);
-      expect(finalPayroll?.state).toBe('RnRAwardApproved');
+      expect(finalPayroll?.state).toBe('RNR_AWARD_APPROVED');
     });
   });
 
@@ -459,6 +460,7 @@ describe('R&R Calculation Engine & Invariants', () => {
     it('confirms family with verified residential structure loss as Displaced', () => {
       const familyWithDwelling: PafFamilyCensusInput = {
         paf_id: 'PAF_DISPLACED_RES',
+        acq_mode_id: 'CBA',
         family_head_name: 'Birsa Oraon',
         category: 'HOMESTEAD_LOSER',
         paf_assets: [
@@ -485,6 +487,7 @@ describe('R&R Calculation Engine & Invariants', () => {
     it('strictly classifies farmland/tree/crop-only families as Affected (not Displaced) regardless of metadata', () => {
       const farmlandOnlyFamily: PafFamilyCensusInput = {
         paf_id: 'PAF_AFFECTED_LAND',
+        acq_mode_id: 'CBA',
         family_head_name: 'Somra Soren',
         category: 'DISPLACED', // Metadata claims displaced
         is_displaced: true, // Metadata flag claims displaced

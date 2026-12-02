@@ -38,9 +38,9 @@ vi.mock('@/lib/db', () => {
       },
       process: {
         findFirst: vi.fn(async ({ where }: any) => {
-          if (where.entity_id === 'p1') return { id: 'proc-1', flow_code: 'LAND_SCHEDULE_CBA', state: 'Drafting' }
-          if (where.entity_id === 'pempty') return { id: 'proc-2', flow_code: 'LAND_SCHEDULE_CBA', state: 'Drafting' }
-          if (where.entity_id === 'pnull') return { id: 'proc-3', flow_code: 'LAND_SCHEDULE_CBA', state: 'Drafting' }
+          if (where.entity_id === 'p1') return { id: 'proc-1', flow_code: 'LAND_SCHEDULE_CBA', state: 'DRAFTING' }
+          if (where.entity_id === 'pempty') return { id: 'proc-2', flow_code: 'LAND_SCHEDULE_CBA', state: 'DRAFTING' }
+          if (where.entity_id === 'pnull') return { id: 'proc-3', flow_code: 'LAND_SCHEDULE_CBA', state: 'DRAFTING' }
           return null
         }),
       },
@@ -50,8 +50,8 @@ vi.mock('@/lib/db', () => {
       process_step_group: {
         findFirst: vi.fn(async () => null),
         findMany: vi.fn(async ({ where }: any) => {
-          if (where.workflow_state_code === 'UnitSubmitted') return [{ group_code: 'CBA_UNIT_VERIFICATION' }]
-          if (where.workflow_state_code === 'AreaVetting') return [{ group_code: 'CBA_AREA_VERIFICATION' }]
+          if (where.workflow_state_code === 'UNIT_SUBMITTED') return [{ group_code: 'CBA_UNIT_VERIFICATION' }]
+          if (where.workflow_state_code === 'AREA_VETTING') return [{ group_code: 'CBA_AREA_VERIFICATION' }]
           return []
         }),
       },
@@ -131,11 +131,11 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
     const route = await router.resolveRoute({
       entityType: 'acq_land_schedule',
       entityId: 'p1',
-      targetStateOrPhase: 'UnitSubmitted',
+      targetStateOrPhase: 'UNIT_SUBMITTED',
       actorUserId: 1,
     })
     expect(route.machineCode).toBe('LAND_SCHEDULE_CBA')
-    expect(route.targetGroups).toEqual(['UnitSubmitted'])
+    expect(route.targetGroups).toEqual(['UNIT_SUBMITTED'])
     expect(route.desks.map(d => d.role).sort()).toEqual(['UnitOffice'])
     for (const desk of route.desks) {
       expect(desk.scope).toEqual({ level: 'UNIT', areaCd: '4101', mineCd: '4103' })
@@ -154,7 +154,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
     const route = await router.resolveRoute({
       entityType: 'acq_land_schedule',
       entityId: 'p1',
-      targetStateOrPhase: 'AreaVetting',
+      targetStateOrPhase: 'AREA_VETTING',
       actorUserId: 2,
     })
     expect(route.desks).toHaveLength(1)
@@ -168,7 +168,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
   it('MULTI_TARGET: unit desks re-scope to each adjacent mine in cross_colliery_cds', async () => {
     const routes = await router.resolveMultiTargetRoute({
       entityId: 'p1',
-      targetStateOrPhase: 'UnitSubmitted',
+      targetStateOrPhase: 'UNIT_SUBMITTED',
       actorUserId: 1,
     })
     expect(routes).toHaveLength(1)
@@ -183,7 +183,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
   it('vacant desk on an adjacent mine: zero assignees + warning, never strands', async () => {
     const routes = await router.resolveMultiTargetRoute({
       entityId: 'p2', // cross_colliery_cds = ['MEMPTY'] — mock has no holder there
-      targetStateOrPhase: 'UnitSubmitted',
+      targetStateOrPhase: 'UNIT_SUBMITTED',
       actorUserId: 1,
     })
     expect(routes[0].desks.every(d => d.vacant)).toBe(true)
@@ -194,11 +194,11 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
   it('RETURN: last forward-INTO actor is pinned as the top suggestion', async () => {
     const { db } = await import('@/lib/db')
       ; (db.timeline_event.findMany as any).mockResolvedValueOnce([
-        { to_phase: 'AreaVetting', actor_user_id: 2, actor_role: 'AreaLandOfficer' },
+        { to_phase: 'AREA_VETTING', actor_user_id: 2, actor_role: 'AreaLandOfficer' },
       ])
     const route = await router.resolveReturnRoute({
       entityId: 'p1',
-      targetStateOrPhase: 'AreaVetting',
+      targetStateOrPhase: 'AREA_VETTING',
       actorUserId: 3,
     })
     expect(route.scopeMode).toBe('RETURN')
@@ -212,10 +212,10 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
     const route = await router.resolveRoute({
       entityType: 'acq_land_schedule',
       entityId: 'p1',
-      targetStateOrPhase: 'CrossCollieryVerification',
+      targetStateOrPhase: 'CROSS_COLLIERY_VERIFICATION',
       actorUserId: 2, // Area Land Officer
     })
-    expect(route.targetState).toBe('CrossCollieryVerification')
+    expect(route.targetState).toBe('CROSS_COLLIERY_VERIFICATION')
     expect(route.scopeMode).toBe('MULTI_TARGET')
     expect(['Surveyor', 'AdjacentCollierySurveyor']).toContain(route.desks[0].role)
     expect(route.desks[0].scope).toEqual({ level: 'UNIT', areaCd: '4999', mineCd: 'M999' })
@@ -226,10 +226,10 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
   it('return from CrossCollieryVerification to AreaVetting routes to AreaLandOfficer on originating proposal area_cd', async () => {
     const route = await router.resolveReturnRoute({
       entityId: 'p1',
-      targetStateOrPhase: 'AreaVetting',
+      targetStateOrPhase: 'AREA_VETTING',
       actorUserId: 4, // Adjacent Colliery Surveyor
     })
-    expect(route.targetState).toBe('AreaVetting')
+    expect(route.targetState).toBe('AREA_VETTING')
     expect(route.scopeMode).toBe('RETURN')
     expect(route.desks).toHaveLength(1)
     expect(route.desks[0].role).toBe('AreaLandOfficer')
@@ -242,7 +242,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
       router.resolveRoute({
         entityType: 'acq_land_schedule',
         entityId: 'pnull',
-        targetStateOrPhase: 'UnitSubmitted',
+        targetStateOrPhase: 'UNIT_SUBMITTED',
         actorUserId: 1,
       }),
     ).rejects.toThrow(/lacks area_cd\/mine_cd/)
@@ -267,7 +267,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
       router.resolveRoute({
         entityType: 'acq_land_schedule',
         entityId: 'missing',
-        targetStateOrPhase: 'UnitSubmitted',
+        targetStateOrPhase: 'UNIT_SUBMITTED',
         actorUserId: 1,
       }),
     ).rejects.toThrow(/Workflow code unresolved|not found/)

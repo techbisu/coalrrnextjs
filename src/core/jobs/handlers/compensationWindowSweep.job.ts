@@ -37,7 +37,7 @@ export async function compensationWindowSweepJob(
       AND dt.deadline_type = 'CLAIM_WINDOW_60_DAYS'
       AND dt.due_date <= CURRENT_DATE
       AND dt.closed_at IS NULL
-      AND cp.state = 'AwardPublished'
+      AND cp.state = 'AWARD_PUBLISHED'
   `;
 
   let sweptCount = 0;

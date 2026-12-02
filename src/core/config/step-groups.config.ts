@@ -106,7 +106,7 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
     FORM_VII_SIGNATURES: {
       groupCode: 'FORM_VII_SIGNATURES',
       groupLabel: 'Form-VII Reconciliation Certificate (12 Signatures)',
-      requiredForTransition: 'AreaVetting',
+      requiredForTransition: 'AREA_VETTING',
       description: 'Reconciliation signatures from Purchasing Colliery and Adjacent Colliery management teams.',
       steps: [
         { stepKey: 'pur_land_clerk', stepLabel: 'Purchasing Land Clerk', stepOrder: 1, requiredRole: 'land_clerk', isMandatory: true },
@@ -126,7 +126,7 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
     FORM_XXII_SIGNATURES: {
       groupCode: 'FORM_XXII_SIGNATURES',
       groupLabel: 'Form-XXII Area Land Cell Scrutiny (3 Signatures)',
-      requiredForTransition: 'HqParallelVetting',
+      requiredForTransition: 'HQ_PARALLEL_VETTING',
       description: 'Scrutiny and vetting signatures from Area Land Cell for forwarding to Headquarter.',
       steps: [
         { stepKey: 'area_cell_member', stepLabel: 'Area Land Cell Member', stepOrder: 1, requiredRole: 'area_land_cell_member', isMandatory: true },
@@ -139,7 +139,7 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
     DOCUMENT_VERIFICATION: {
       groupCode: 'DOCUMENT_VERIFICATION',
       groupLabel: 'Applicant Document Verification',
-      requiredForTransition: 'UnitScrutiny',
+      requiredForTransition: 'UNIT_SCRUTINY',
       description: 'Verification of Aadhaar, Educational Certificates, and Relationship Proofs.',
       steps: [
         { stepKey: 'identity_verified', stepLabel: 'Aadhaar & Identity Verified', stepOrder: 1, requiredRole: 'land_clerk', isMandatory: true },
@@ -150,7 +150,7 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
     COMMITTEE_APPROVAL: {
       groupCode: 'COMMITTEE_APPROVAL',
       groupLabel: 'Employment Screening Committee Approval',
-      requiredForTransition: 'ScreeningPassed',
+      requiredForTransition: 'SCREENING_PASSED',
       description: 'Signatures from 3-member Area Screening Committee.',
       steps: [
         { stepKey: 'member_1_sign', stepLabel: 'Screening Officer Signature', stepOrder: 1, requiredRole: 'area_land_officer', isMandatory: true },
@@ -163,7 +163,7 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
     PAYROLL_VERIFICATION: {
       groupCode: 'PAYROLL_VERIFICATION',
       groupLabel: 'Compensation Payroll Pre-Audit Verification',
-      requiredForTransition: 'ApprovalPending',
+      requiredForTransition: 'APPROVAL_PENDING',
       description: 'Pre-audit calculations, land rate verification, and finance budget check.',
       steps: [
         { stepKey: 'calc_verified', stepLabel: 'Valuation & Calculation Audit', stepOrder: 1, requiredRole: 'area_land_officer', isMandatory: true },
@@ -212,6 +212,7 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
   [MODULE_CODES.POSSESSION]: {},
   [MODULE_CODES.RNR_PAYROLL]: {},
   [MODULE_CODES.RNR_ALLOTMENT]: {},
+  [MODULE_CODES.RNR_COLONY]: {},
   [MODULE_CODES.DISBURSEMENT]: {},
   [MODULE_CODES.DOCUMENT_ENGINE]: {},
   [MODULE_CODES.FILE_MANAGEMENT]: {},

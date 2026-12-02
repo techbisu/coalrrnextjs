@@ -123,6 +123,22 @@ vi.mock('@/infrastructure/di/modules/finance.di', () => ({
   generateVulnerabilityLinesUseCase: {
     execute: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: { count: 1 } }),
   },
+  populateResettlementCandidatesUseCase: {
+    execute: vi.fn().mockResolvedValue({
+      isSuccess: true,
+      isFailure: false,
+      value: {
+        payroll_id: 'payroll-1',
+        proposal_id: 'prop-1',
+        proj_cd: 'PRJ-1',
+        award_no: 'RNR/PRJ-1/0001',
+        inserted_count: 1,
+        updated_count: 0,
+        skipped_count: 0,
+        candidate_paf_ids: ['PAF-1'],
+      },
+    }),
+  },
 }))
 
 // Prevents importing the whole job-handler registry (18 handler modules) and
@@ -165,6 +181,9 @@ vi.mock('@/lib/db', () => ({
         is_active: true,
         milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [],
       }),
+    },
+    process: {
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     acq_proposal: {
       findUnique: vi.fn().mockResolvedValue(null),

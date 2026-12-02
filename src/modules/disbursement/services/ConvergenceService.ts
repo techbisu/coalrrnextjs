@@ -28,8 +28,7 @@ import { IConvergenceRepository } from '../interfaces/IConvergenceRepository'
 import { IEncroachmentRepository } from '@/modules/possession/interfaces/IEncroachmentRepository'
 import { isActiveEncroachmentStatus } from '@/shared/schemas/encroachment.schema'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
-import { isClaimUnverified } from '@/shared/utils/claim.utils'
-import { CLAIM_STATES } from '@/core/config/claims.config'
+import { isClaimUnverified, isPaymentEligibleClaimState } from '@/shared/utils/claim.utils'
 
 const RFCTLARR_PILLAR3_REASON =
   'RFCTLARR 2013 §38: compensation/R&R disbursement precedes physical possession'
@@ -45,17 +44,10 @@ export const CONVERGENCE_PILLARS = {
 } as const
 
 const PUBLISHED_AWARD_STATES = new Set([
-  'AwardPublished',
+  'AWARD_PUBLISHED',
   'AWARD_GENERATED',
-  'published',
   'PUBLISHED',
-  'approved',
-])
-
-const PAYMENT_ELIGIBLE_CLAIM_STATES = new Set([
-  CLAIM_STATES.PAYMENT_ELIGIBLE,
-  CLAIM_STATES.PAID,
-  CLAIM_STATES.TRIBUNAL_DEPOSITED,
+  'APPROVED',
 ])
 
 export class ConvergenceService implements IConvergenceService {
@@ -123,8 +115,10 @@ export class ConvergenceService implements IConvergenceService {
     const claimUnverified = isClaimUnverified(candidate.match_status)
     // paymentEligible: only PAYMENT_ELIGIBLE/PAID/TRIBUNAL_DEPOSITED claim states count; UNVERIFIED claims
     // always fail regardless of their stored state (BR-63).
+    // Accepts both the canonical UPPER_SNAKE claim codes and the legacy PascalCase
+    // values still present on pre-normalization claims rows (isPaymentEligibleClaimState).
     const paymentEligible: boolean =
-      Boolean(claimState && PAYMENT_ELIGIBLE_CLAIM_STATES.has(claimState as any)) && !claimUnverified
+      isPaymentEligibleClaimState(claimState) && !claimUnverified
 
     // Active Encroachment Resolution
     let hasActiveEncroachments = false

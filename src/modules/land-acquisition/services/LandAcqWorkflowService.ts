@@ -9,12 +9,13 @@
 import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { workflowSpineEngine, getAvailableRoutesUseCase } from '@/infrastructure/di/modules/workflow.di'
 import { EventBus } from '@/core/notifications/EventBus'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
-export const RUN_COMPLETION_TERMINAL_STATES = new Set(['Published', 'Rejected', 'Cancelled'])
-export const LAND_SCHEDULE_GATE_TERMINAL_STATES = new Set(['AdministrativeApproval'])
+export const RUN_COMPLETION_TERMINAL_STATES = new Set(['PUBLISHED', 'REJECTED', 'CANCELLED'])
+export const LAND_SCHEDULE_GATE_TERMINAL_STATES = new Set(['ADMINISTRATIVE_APPROVAL'])
 
 function parseActorUserId(actorUserId: number | string): number | null {
   const parsed = typeof actorUserId === 'number' ? actorUserId : parseInt(String(actorUserId), 10)
@@ -51,7 +52,7 @@ export class LandAcqWorkflowService {
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: proposalId,
         flowCode: canonicalMachine,
-        initialState: 'Drafting',
+        initialState: WORKFLOW_STAGE.DRAFTING,
         claimedBy: createdByUserId,
       })
 

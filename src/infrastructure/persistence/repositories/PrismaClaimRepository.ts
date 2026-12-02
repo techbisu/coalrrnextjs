@@ -1268,11 +1268,13 @@ async recordPublicationNotice(params: {
     }
 
     if (rows.length === 0) {
-      // Direct Purchase / unpopulated register fallback: query title holders via plot_schedule -> land_plot -> khatian_plot -> khatian_share
+      // Direct Purchase / unpopulated register: query title holders via plot_schedule -> land_plot -> khatian_plot -> khatian_share
+      // These are VIRTUAL candidates — no real share_reg_id exists yet. Mark as is_virtual=true and share_reg_id=null.
+      // Do NOT fabricate acreage from schedule-level data; use only the khatian_share's own share_acres.
       try {
         const sched = await db.plot_schedule.findUnique({
           where: { schedule_id: BigInt(params.scheduleId) },
-          select: { plot_id: true, proposal_id: true, to_be_acquired_area: true, available_area: true },
+          select: { plot_id: true, proposal_id: true },
         })
         if (sched?.plot_id && typeof db.khatian_plot?.findMany === 'function') {
           const kps = await db.khatian_plot.findMany({
@@ -1287,12 +1289,14 @@ async recordPublicationNotice(params: {
           })
           for (const kp of kps) {
             for (const ks of kp.khatian_share) {
+              if (!ks.share_acres) continue // incomplete candidate — skip
               rows.push({
-                share_reg_id: `VIRTUAL-${ks.share_id}`,
+                share_reg_id: null,
+                is_virtual: true,
                 schedule_id: BigInt(params.scheduleId),
                 khatian_id: kp.khatian_id,
                 khatian_no: kp.khatian?.khatian_no || '',
-                share_acres: ks.share_acres ?? sched.available_area ?? sched.to_be_acquired_area,
+                share_acres: ks.share_acres,
                 owner_name: ks.land_owner?.full_name || '',
                 share_status: 'UNCLAIMED',
                 khatian_share: ks,
@@ -1301,14 +1305,19 @@ async recordPublicationNotice(params: {
           }
         }
       } catch {
-        // Safe fallback
+        // No synthetic fallback — return empty rows
       }
     }
-
     return rows
   }
 
-  async linkShareToClaim(shareRegId: string, data: { claimId: string; ownerId?: string | null; updtBy?: string }): Promise<void> {
+  async linkShareToClaim(shareRegId: string | null, data: { claimId: string; ownerId?: string | null; updtBy?: string }): Promise<void> {
+    if (!shareRegId) {
+      throw new Error(
+        'claims.linkShareToClaim_virtual: Cannot link a virtual or unresolved share register entry to claim ' +
+          data.claimId + '. No real share_reg_id exists in the database.'
+      )
+    }
     await db.share_register.update({
       where: { share_reg_id: shareRegId },
       data: {

@@ -38,13 +38,16 @@ export class CreateRnrPayrollUseCase implements IUseCase<CreateRnrPayrollDto, Rn
     const payroll_code =
       input.payroll_code || `RNR-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
 
-    const payroll = await this.rnrPayrollRepo.create({
+    const created = await this.rnrPayrollRepo.create({
       proposal_id: input.proposal_id,
       payroll_code,
       is_rfctlarr_mode: input.is_rfctlarr_mode ?? false,
       acq_mode_id: input.acq_mode_id ?? null,
       meta: input.meta ?? null,
     });
+    // BR-65: a mode mismatch is reported as a Fail result, never an exception.
+    if (created.isFailure) return Fail(created.error);
+    const payroll = created.value;
 
     try {
       await this.engine.createProcess({

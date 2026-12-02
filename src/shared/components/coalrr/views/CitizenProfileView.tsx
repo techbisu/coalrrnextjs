@@ -158,7 +158,7 @@ export function CitizenProfileView() {
           </p>
         </div>
         <Badge
-          className="text-xs px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="text-xs px-2.5 py-1 bg-success-600 hover:bg-success-700 text-white"
         >
           <ShieldCheck className="mr-1 h-3.5 w-3.5" /> {p.kyc_status || 'VERIFIED'}
         </Badge>
@@ -174,22 +174,22 @@ export function CitizenProfileView() {
           </CardHeader>
           <CardContent className="pt-4 space-y-3.5 text-xs">
             <div>
-              <span className="text-muted-foreground block text-[11px]">Full Name (as per PAN/ROR)</span>
+              <span className="text-muted-foreground block text-xs">Full Name (as per PAN/ROR)</span>
               <span className="font-semibold text-sm text-foreground">{p.full_name || 'N/A'}</span>
             </div>
             {p.father_husband_name && (
               <div>
-                <span className="text-muted-foreground block text-[11px]">Father / Husband Name</span>
+                <span className="text-muted-foreground block text-xs">Father / Husband Name</span>
                 <span className="font-medium text-foreground">{p.father_husband_name}</span>
               </div>
             )}
             <div>
-              <span className="text-muted-foreground block text-[11px]">Masked PAN / Identity Reference</span>
+              <span className="text-muted-foreground block text-xs">Masked PAN / Identity Reference</span>
               <span className="font-mono font-medium text-foreground">{p.masked_pan || 'XXXX-XXXX-XXXX-••••'}</span>
             </div>
             <div>
-              <span className="text-muted-foreground block text-[11px]">KYC Verification Status</span>
-              <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
+              <span className="text-muted-foreground block text-xs">KYC Verification Status</span>
+              <span className="inline-flex items-center gap-1 text-success-600 font-medium">
                 <CheckCircle2 className="h-3.5 w-3.5" /> Verified via Pan-Seeding
               </span>
             </div>
@@ -215,12 +215,12 @@ export function CitizenProfileView() {
           </CardHeader>
           <CardContent className="pt-4 space-y-3.5 text-xs">
             <div>
-              <span className="text-muted-foreground block text-[11px]">Registered Mobile Number</span>
+              <span className="text-muted-foreground block text-xs">Registered Mobile Number</span>
               <span className="font-mono text-sm font-semibold text-foreground">
                 +91 {p.masked_mobile || '••••••••••'}
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Official notifications, OTP verifications, and disbursement RTGS updates are dispatched to this number.
             </p>
 
@@ -229,7 +229,7 @@ export function CitizenProfileView() {
               <div className="rounded-lg border border-border p-3 space-y-3 bg-muted/30 animate-in fade-in-50">
                 <h4 className="font-medium text-xs">Request Mobile Number Update</h4>
                 <div className="space-y-1.5">
-                  <Label htmlFor="new_mobile" className="text-[11px]">New 10-Digit Mobile Number</Label>
+                  <Label htmlFor="new_mobile" className="text-xs">New 10-Digit Mobile Number</Label>
                   <div className="flex gap-2">
                     <Input
                       id="new_mobile"
@@ -255,7 +255,7 @@ export function CitizenProfileView() {
 
                 {otpSent && (
                   <div className="space-y-1.5 pt-1">
-                    <Label htmlFor="otp" className="text-[11px]">Enter 6-Digit OTP</Label>
+                    <Label htmlFor="otp" className="text-xs">Enter 6-Digit OTP</Label>
                     <div className="flex gap-2">
                       <Input
                         id="otp"
@@ -269,7 +269,7 @@ export function CitizenProfileView() {
                         size="sm"
                         onClick={handleVerifyOtp}
                         disabled={isVerifyingOtp}
-                        className="h-8 text-xs shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
+                        className="h-8 text-xs shrink-0 bg-success-600 hover:bg-success-700 text-white"
                       >
                         {isVerifyingOtp ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Confirm'}
                       </Button>
@@ -291,23 +291,23 @@ export function CitizenProfileView() {
           <CardContent className="pt-4 space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <span className="text-muted-foreground block text-[11px]">Bank Name</span>
+                <span className="text-muted-foreground block text-xs">Bank Name</span>
                 <span className="font-medium text-foreground">{p.bank?.bank_name || 'Recorded on Form-I'}</span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[11px]">Branch</span>
+                <span className="text-muted-foreground block text-xs">Branch</span>
                 <span className="font-medium text-foreground">{p.bank?.bank_branch || 'Colliery Area Branch'}</span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[11px]">Account Number (Masked)</span>
+                <span className="text-muted-foreground block text-xs">Account Number (Masked)</span>
                 <span className="font-mono font-medium text-foreground">{p.bank?.masked_account || 'XXXX...••••'}</span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[11px]">IFSC Code</span>
+                <span className="text-muted-foreground block text-xs">IFSC Code</span>
                 <span className="font-mono font-medium text-foreground">{p.bank?.ifsc || 'SBIN000XXXX'}</span>
               </div>
             </div>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Bank accounts are cryptographically locked after Form-II scrutiny to ensure error-free RTGS settlement.
             </p>
           </CardContent>
@@ -323,20 +323,20 @@ export function CitizenProfileView() {
           <CardContent className="pt-4 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-muted-foreground block text-[11px]">Consent Status</span>
-                <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
+                <span className="text-muted-foreground block text-xs">Consent Status</span>
+                <span className="inline-flex items-center gap-1 text-success-600 font-medium">
                   {p.dpdp_consent?.active ? (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" /> Granted Under DPDP Act 2023
                     </>
                   ) : (
-                    <span className="text-amber-600">No Active Consent</span>
+                    <span className="text-warning-600">No Active Consent</span>
                   )}
                 </span>
               </div>
               {p.dpdp_consent?.latest_consent_date && (
                 <div className="text-right">
-                  <span className="text-muted-foreground block text-[11px]">Granted On</span>
+                  <span className="text-muted-foreground block text-xs">Granted On</span>
                   <span className="font-mono text-muted-foreground">
                     {new Date(p.dpdp_consent.latest_consent_date).toLocaleDateString('en-IN')}
                   </span>
@@ -344,7 +344,7 @@ export function CitizenProfileView() {
               )}
             </div>
 
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Your land, identity, and banking data are processed exclusively for statutory acquisition awards under Section 9/11 of CBA Act. You may withdraw consent at any time.
             </p>
 

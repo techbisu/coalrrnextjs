@@ -8,7 +8,7 @@ import { CollapsibleSectionCard } from '@/shared/components/coalrr/CollapsibleSe
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import {
   ShieldCheck,
@@ -151,7 +151,7 @@ export function PayrollAntiDupTab({ payroll }: PayrollAntiDupTabProps) {
       <div className="space-y-3">
         {SIGNATURE_ROLES.map((item, idx) => {
           const signed = signatures.find((s) => s.role === item.role)
-          const isDrafting = dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.DRAFTING
+          const isDrafting = payroll.state === WORKFLOW_STAGE.DRAFTING
           // sequential rule: can sign if all previous signed AND in Drafting state
           const isPrevSigned = idx === 0 || !!signatures.find((s) => s.role === SIGNATURE_ROLES[idx - 1].role)
           const canSign = isDrafting && isPrevSigned && !signed

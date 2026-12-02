@@ -252,17 +252,17 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
 
               <div>
                 {effectiveScope === 'UNIT' && (
-                  <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 font-medium">
+                  <Badge className="bg-success-500/15 text-success-700 dark:text-success-400 border-success-500/30 font-medium">
                     UNIT LEVEL
                   </Badge>
                 )}
                 {effectiveScope === 'AREA' && (
-                  <Badge className="bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30 font-medium">
+                  <Badge className="bg-info-500/15 text-info-700 dark:text-info-400 border-info-500/30 font-medium">
                     AREA LEVEL
                   </Badge>
                 )}
                 {effectiveScope === 'HQ' && (
-                  <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/30 font-medium">
+                  <Badge className="bg-info-500/15 text-info-700 dark:text-info-400 border-info-500/30 font-medium">
                     CORPORATE HQ (L&RE)
                   </Badge>
                 )}
@@ -363,11 +363,11 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
                           >
                             {opt.label}
                           </Label>
-                          <span className="text-[10px] px-1.5 py-0.2 rounded-full border bg-background text-muted-foreground font-mono">
+                          <span className="text-xs px-1.5 py-0.2 rounded-full border bg-background text-muted-foreground font-mono">
                             {opt.tier}
                           </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground leading-snug">{opt.description}</p>
+                        <p className="text-xs text-muted-foreground leading-snug">{opt.description}</p>
                       </div>
                     </div>
                   )
@@ -423,7 +423,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
                 <Button
                   type="button"
                   size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                  className="bg-success-600 hover:bg-success-700 text-white gap-1.5"
                   onClick={handleApprove}
                   disabled={isApproving}
                 >

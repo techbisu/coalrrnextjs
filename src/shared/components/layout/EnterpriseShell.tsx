@@ -278,7 +278,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
             {showModuleBadge && (
               <Badge
                 variant="outline"
-                className="h-4 px-1.5 text-[10px] font-mono font-semibold tracking-wider bg-muted/40 border-border/70 text-foreground"
+                className="h-4 px-1.5 text-xs font-mono font-semibold tracking-wider bg-muted/40 border-border/70 text-foreground"
               >
                 {item.module}
               </Badge>
@@ -312,7 +312,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
         <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-brand-foreground-strong' : 'text-muted-foreground')} />
         <span className="flex-1 text-sm font-medium">{t(`nav.${item.key}.label`, item.label)}</span>
         {item.section === 'modules' && item.module && (
-          <Badge variant="outline" className="h-4 px-1.5 text-[10px] font-mono font-semibold tracking-wider">
+          <Badge variant="outline" className="h-4 px-1.5 text-xs font-mono font-semibold tracking-wider">
             {item.module}
           </Badge>
         )}
@@ -409,7 +409,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
               <UserScopeBadge scope={user.scope_details} user={user} />
             </div>
             <div className="flex sm:hidden items-center ml-1 max-w-[140px]">
-              <UserScopeBadge scope={user.scope_details} user={user} className="truncate px-1.5 py-0.5 text-[11px]" />
+              <UserScopeBadge scope={user.scope_details} user={user} className="truncate px-1.5 py-0.5 text-xs" />
             </div>
           </>
         )}
@@ -454,7 +454,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
                 </p>
                 {user.tenant_id === 'ecl' && (
                   <div className="mt-2.5 pt-2 border-t border-border/50">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                       Operational Scope
                     </p>
                     <UserScopeBadge scope={user.scope_details} user={user} compact />
@@ -588,7 +588,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
                       <Badge
                         variant="outline"
                         className={cn(
-                          'h-4 px-1.5 text-[10px] font-mono font-semibold tracking-wider',
+                          'h-4 px-1.5 text-xs font-mono font-semibold tracking-wider',
                           entryActive ? 'border-brand/50 text-brand-soft-foreground' : 'border-border/70 text-muted-foreground'
                         )}
                       >
@@ -616,7 +616,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   ECL Modules
                 </p>
-                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
+                <Badge variant="secondary" className="text-xs px-1.5 py-0 h-4">
                   Internal
                 </Badge>
               </div>
@@ -628,7 +628,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
                 {overviewItems.length > 0 && (
                   <div className="flex flex-col gap-1">
                     <div className="px-2 pt-1 pb-1">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
+                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground/80">
                         {t('nav.overview', 'Overview')}
                       </p>
                     </div>
@@ -640,10 +640,10 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
                 {moduleItems.length > 0 && (
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between px-2 pt-2 pb-1">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
+                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground/80">
                         {t('nav.lifecycle', 'Lifecycle Modules')}
                       </p>
-                      <span className="text-[10px] font-mono text-muted-foreground/60">M01–M10</span>
+                      <span className="text-xs font-mono text-muted-foreground/60">M01–M10</span>
                     </div>
                     {moduleItems.map(renderNavItem)}
                   </div>
@@ -654,7 +654,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
                   <Can permission="*">
                     <div className="flex flex-col gap-1">
                       <div className="px-2 pt-2 pb-1">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
+                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground/80">
                           {t('nav.administration', 'Administration')}
                         </p>
                       </div>

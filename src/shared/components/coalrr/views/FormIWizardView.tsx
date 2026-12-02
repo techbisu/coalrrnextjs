@@ -57,7 +57,7 @@ import { ClaimReviewCertifyView } from "../claims/ClaimReviewCertifyView";
 import { ClaimECLView } from "../claims/ClaimECLView";
 import { Wizard } from "../claims/FormIWizardForm";
 import { formatFixedNumber } from "@/lib/utils/formatters";
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from "@/core/config/workflow-stages";
+import { WORKFLOW_STAGE } from "@/core/config/workflow-stages";
 
 export interface Form2BatchRecord {
   batchId: string;
@@ -166,7 +166,7 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
 
   if (!photoDocId || hasError) {
     return (
-      <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+      <div className="w-10 h-10 rounded-full bg-success-50 dark:bg-success-950/60 border border-success-300 dark:border-success-800 flex items-center justify-center text-xs font-bold text-success-800 dark:text-success-200 shrink-0">
         {initial}
       </div>
     )
@@ -176,7 +176,7 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
     <img
       src={`/api/files/${photoDocId}/download`}
       alt={name || 'Applicant'}
-      className="w-10 h-10 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
+      className="w-10 h-10 rounded-full object-cover border-2 border-success-500/40 shadow-xs shrink-0 bg-muted-100 dark:bg-muted-800"
       onError={() => setHasError(true)}
     />
   )
@@ -405,10 +405,10 @@ export function FormIWizardView({
         const hasForm3 = generatedForm3ClaimIds.includes(c.id) || !!c.is_form3_generated || !!c.form3_generated;
         const hasForm2 = generatedForm2ClaimIds.includes(c.id) || !!c.is_form2_generated;
         const isApproved =
-          dbValueToWorkflowStage(c.ecl_approval_status) === WORKFLOW_STAGE.APPROVED || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.APPROVED;
-        const isRejected = dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.REJECTED;
+          c.ecl_approval_status === WORKFLOW_STAGE.APPROVED || c.state === WORKFLOW_STAGE.APPROVED;
+        const isRejected = c.state === WORKFLOW_STAGE.REJECTED;
         const hasSignedDoc = !!c.signed_form_i_doc_id;
-        const isSubmitted = c.submitted_at || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.SUBMITTED;
+        const isSubmitted = c.submitted_at || c.state === WORKFLOW_STAGE.SUBMITTED;
 
         if (statusFilter === "FORM_III_GENERATED" && !hasForm3) return false;
         if (statusFilter === "FORM_II_GENERATED" && (!hasForm2 || hasForm3)) return false;
@@ -648,9 +648,9 @@ export function FormIWizardView({
                 <div>
                   <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                     <span>Proposal Share Register (M3 Statutory Bridge)</span>
-                    <Badge variant="outline" className="text-[10px] px-1 py-0 font-normal">Internal</Badge>
+                    <Badge variant="outline" className="text-xs px-1 py-0 font-normal">Internal</Badge>
                   </h4>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Pre-populated land parcel shares, RoR ingestion &amp; statutory locking
                   </p>
                 </div>
@@ -671,47 +671,47 @@ export function FormIWizardView({
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-3">
             {!isCitizen && (
-              <TabsList className="w-full grid grid-cols-4 h-10 bg-slate-100 dark:bg-slate-900 p-1 border rounded-lg">
+              <TabsList className="w-full grid grid-cols-4 h-10 bg-muted-100 dark:bg-muted-900 p-1 border rounded-lg">
                 <TabsTrigger
                   value="form_i"
-                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400 shadow-2xs rounded-md"
+                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-muted-950 data-[state=active]:text-success-700 dark:data-[state=active]:text-success-400 shadow-2xs rounded-md"
                 >
-                  <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                  <FileText className="h-3.5 w-3.5 text-success-600" />
                   {t("registry.tab_form_i", "Form 1 Claims")}
-                  <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
+                  <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0 h-4 bg-success-100 text-success-800 font-bold border border-success-200">
                     {claims?.length || 0}
                   </Badge>
                 </TabsTrigger>
 
                 <TabsTrigger
                   value="form_ii"
-                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-teal-700 dark:data-[state=active]:text-teal-400 shadow-2xs rounded-md"
+                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-muted-950 data-[state=active]:text-brand-700 dark:data-[state=active]:text-brand-400 shadow-2xs rounded-md"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-brand-600" />
                   {t("registry.tab_form_ii", "Form 2 Inquiry Registry")}
-                  <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-teal-100 text-teal-800 font-bold border border-teal-200">
+                  <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0 h-4 bg-brand-100 text-brand-800 font-bold border border-brand-200">
                     {form2BatchesList.length}
                   </Badge>
                 </TabsTrigger>
 
                 <TabsTrigger
                   value="form_iii"
-                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400 shadow-2xs rounded-md"
+                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-muted-950 data-[state=active]:text-info-700 dark:data-[state=active]:text-info-400 shadow-2xs rounded-md"
                 >
-                  <FileCheck className="h-3.5 w-3.5 text-indigo-600" />
+                  <FileCheck className="h-3.5 w-3.5 text-info-600" />
                   {t("registry.tab_form_iii", "Form 3 Allotment")}
-                  <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-indigo-100 text-indigo-800 font-bold border border-indigo-200">
+                  <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0 h-4 bg-info-100 text-info-800 font-bold border border-info-200">
                     {form3BatchesList.length}
                   </Badge>
                 </TabsTrigger>
 
                 <TabsTrigger
                   value="public_notices"
-                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-amber-700 dark:data-[state=active]:text-amber-400 shadow-2xs rounded-md"
+                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-muted-950 data-[state=active]:text-warning-700 dark:data-[state=active]:text-warning-400 shadow-2xs rounded-md"
                 >
-                  <Megaphone className="h-3.5 w-3.5 text-amber-600" />
+                  <Megaphone className="h-3.5 w-3.5 text-warning-600" />
                   {t("registry.tab_public_notices", "Public Notices (21-Day)")}
-                  <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-amber-100 text-amber-800 font-bold border border-amber-200">
+                  <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0 h-4 bg-warning-100 text-warning-800 font-bold border border-warning-200">
                     {noticesList.length}
                   </Badge>
                 </TabsTrigger>
@@ -728,12 +728,12 @@ export function FormIWizardView({
             >
               <div className="space-y-2">
                 {/* Compact Control & Filter Bar */}
-                <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-muted-200 dark:border-muted-800">
                   <div className="flex flex-wrap items-end gap-2 flex-1 min-w-[300px]">
                     {/* Top Select All Checkbox Badge (Officers/Admin only) */}
                     {!isCitizen && (
                       <div className="self-end">
-                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 px-2.5 h-8 rounded-md hover:bg-slate-200 transition-colors">
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-muted-800 dark:text-muted-200 cursor-pointer bg-muted-100 dark:bg-muted-900 border border-muted-300 dark:border-muted-800 px-2.5 h-8 rounded-md hover:bg-muted-200 transition-colors">
                           <input
                             type="checkbox"
                             checked={
@@ -749,7 +749,7 @@ export function FormIWizardView({
                                 setSelectedClaimIds([]);
                               }
                             }}
-                            className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
+                            className="h-3.5 w-3.5 rounded border-muted-300 text-brand-600 accent-teal-600 cursor-pointer"
                           />
                           <span>{t("registry.select_all", "Select All")} ({filteredClaims.length})</span>
                         </label>
@@ -758,7 +758,7 @@ export function FormIWizardView({
 
                     {/* Search Input (Claim Code / Land Loser Name / EPIC) */}
                     <div className="flex-1 min-w-[180px]">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
+                      <Label className="text-xs font-bold text-muted-700 dark:text-muted-300 mb-1 block">
                         {t("registry.search_label", "Search Claim Code / Land Loser")}
                       </Label>
                       <div className="relative">
@@ -767,7 +767,7 @@ export function FormIWizardView({
                           placeholder={t("registry.search_placeholder", "Search Claim Code, Name, EPIC...")}
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          className="pl-7 text-xs h-8 bg-white dark:bg-slate-950 border-slate-300"
+                          className="pl-7 text-xs h-8 bg-white dark:bg-muted-950 border-muted-300"
                         />
                         {searchQuery && (
                           <button
@@ -782,13 +782,13 @@ export function FormIWizardView({
 
                     {/* Project Filter Select */}
                     <div className="w-[170px]">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
+                      <Label className="text-xs font-bold text-muted-700 dark:text-muted-300 mb-1 block">
                         {t("registry.filter_project", "Filter by Project")}
                       </Label>
                       <select
                         value={projectFilter}
                         onChange={(e) => setProjectFilter(e.target.value)}
-                        className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-slate-300 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 cursor-pointer"
+                        className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-muted-300 bg-white dark:bg-muted-950 text-muted-900 dark:text-muted-100 cursor-pointer"
                       >
                         <option value="ALL">{t("registry.all_projects", "All Active Projects")}</option>
                         {Array.isArray(projects) &&
@@ -802,13 +802,13 @@ export function FormIWizardView({
 
                     {/* Status Filter Select */}
                     <div className="w-[170px]">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
+                      <Label className="text-xs font-bold text-muted-700 dark:text-muted-300 mb-1 block">
                         {t("registry.filter_status", "Filter by Status")}
                       </Label>
                       <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-slate-300 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 cursor-pointer"
+                        className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-muted-300 bg-white dark:bg-muted-950 text-muted-900 dark:text-muted-100 cursor-pointer"
                       >
                         <option value="ALL">{t("registry.all_statuses", "All Statuses")}</option>
                         <option value="FORM_III_GENERATED">{t("registry.status_form3", "Form III Generated")}</option>
@@ -836,7 +836,7 @@ export function FormIWizardView({
                           setStatusFilter("ALL");
                           setProjectFilter("ALL");
                         }}
-                        className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 self-end"
+                        className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive-600 self-end"
                         title="Reset Filters"
                       >
                         {t("registry.reset", "Reset")}
@@ -853,7 +853,7 @@ export function FormIWizardView({
                           setEditingClaim(null);
                           setMode("wizard");
                         }}
-                        className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1 shadow-2xs cursor-pointer px-3"
+                        className="h-8 bg-success-600 hover:bg-success-700 text-white font-bold text-xs gap-1 shadow-2xs cursor-pointer px-3"
                       >
                         <Plus className="h-3.5 w-3.5" /> {t("registry.new_claim", "New Form-I Claim")}
                       </Button>
@@ -863,9 +863,9 @@ export function FormIWizardView({
 
                 {/* Compact Batch Action Bar (Officer/Admin only) */}
                 {!isCitizen && selectedClaimIds.length > 0 && (
-                  <div className="flex items-center justify-between p-2 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 rounded-md animate-in fade-in duration-200">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 dark:text-teal-200">
-                      <CheckSquare className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                  <div className="flex items-center justify-between p-2 bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 rounded-md animate-in fade-in duration-200">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-brand-900 dark:text-brand-200">
+                      <CheckSquare className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
                       <span>{selectedClaimIds.length} {t("registry.claims_selected", "Claim(s) Selected")}</span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -873,7 +873,7 @@ export function FormIWizardView({
                         size="sm"
                         disabled={isBatchGenerating}
                         onClick={handleBatchDownloadForm1}
-                        className="h-7 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1 cursor-pointer"
+                        className="h-7 bg-info-600 hover:bg-info-700 text-white font-bold text-xs gap-1 cursor-pointer"
                         title="Download statutory Form-1 PDF for selected claims"
                       >
                         {isBatchGenerating ? (
@@ -887,7 +887,7 @@ export function FormIWizardView({
                       <Button
                         size="sm"
                         onClick={handleGenerateForm2Batch}
-                        className="h-7 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs gap-1 cursor-pointer"
+                        className="h-7 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs gap-1 cursor-pointer"
                         title="Generate 1 Single Combined Form 2 Inquiry sheet for all selected claims together"
                       >
                         <Sparkles className="h-3.5 w-3.5" /> {t("registry.generate_form2", "Generate Form 2")}
@@ -897,7 +897,7 @@ export function FormIWizardView({
                         variant="ghost"
                         size="sm"
                         onClick={() => setSelectedClaimIds([])}
-                        className="h-7 text-xs text-teal-700 hover:bg-teal-100"
+                        className="h-7 text-xs text-brand-700 hover:bg-brand-100"
                       >
                         {t("registry.deselect", "Deselect")}
                       </Button>
@@ -930,7 +930,7 @@ export function FormIWizardView({
                                       setSelectedClaimIds([]);
                                     }
                                   }}
-                                  className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
+                                  className="h-3.5 w-3.5 rounded border-muted-300 text-brand-600 accent-teal-600 cursor-pointer"
                                 />
                               ),
                               align: "center" as const,
@@ -947,7 +947,7 @@ export function FormIWizardView({
                                       );
                                     }
                                   }}
-                                  className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
+                                  className="h-3.5 w-3.5 rounded border-muted-300 text-brand-600 accent-teal-600 cursor-pointer"
                                 />
                               ),
                             },
@@ -958,7 +958,7 @@ export function FormIWizardView({
                         header: t("registry.col_code", "Code"),
                         sortable: true,
                         render: (r) => (
-                          <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+                          <span className="font-mono text-xs font-bold text-muted-900 dark:text-muted-100">
                             {r.claim_code}
                           </span>
                         ),
@@ -974,37 +974,37 @@ export function FormIWizardView({
                               name={r.claimant_name}
                             />
                             <div className="space-y-0.5">
-                              <div className="font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
+                              <div className="font-bold text-xs text-muted-900 dark:text-muted-100 flex items-center gap-1.5 flex-wrap">
                                 <span>{r.claimant_name}</span>
                                 {r.gender && (
-                                  <span className="text-[10px] text-muted-foreground font-normal">
+                                  <span className="text-xs text-muted-foreground font-normal">
                                     ({r.gender === "M" ? "Male" : r.gender === "F" ? "Female" : r.gender})
                                   </span>
                                 )}
                               </div>
                               {r.father_husband_name && (
-                                <div className="text-[10px] text-slate-600 dark:text-slate-400">
+                                <div className="text-xs text-muted-600 dark:text-muted-400">
                                   <span className="text-muted-foreground font-medium">S/o, D/o, W/o:</span> {r.father_husband_name}
                                 </div>
                               )}
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {r.pan_number ? (
-                                  <span className="text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-1 py-0.2 rounded border border-emerald-200 dark:border-emerald-900">
+                                  <span className="text-xs font-mono font-semibold text-success-700 dark:text-success-300 bg-success-50 dark:bg-success-950/40 px-1 py-0.2 rounded border border-success-200 dark:border-success-900">
                                     PAN: {r.pan_number}
                                   </span>
                                 ) : r.pan_number_masked ? (
-                                  <span className="text-[10px] font-mono text-muted-foreground">
+                                  <span className="text-xs font-mono text-muted-foreground">
                                     PAN: {r.pan_number_masked}
                                   </span>
                                 ) : null}
                                 {r.date_of_birth && (
-                                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                                  <span className="text-xs text-muted-500 dark:text-muted-400">
                                     DOB: {r.date_of_birth}
                                   </span>
                                 )}
                               </div>
                               {r.epic_no ? (
-                                <div className="text-[10px] text-muted-foreground font-mono">
+                                <div className="text-xs text-muted-foreground font-mono">
                                   EPIC: {r.epic_no}
                                 </div>
                               ) : null}
@@ -1028,7 +1028,7 @@ export function FormIWizardView({
                           return (
                             <Badge
                               variant="outline"
-                              className="font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 py-0 h-5"
+                              className="font-mono font-bold text-xs bg-muted-100 dark:bg-muted-800 text-muted-800 dark:text-muted-200 border-muted-300 py-0 h-5"
                             >
                               {count} plot(s)
                             </Badge>
@@ -1068,7 +1068,7 @@ export function FormIWizardView({
                             : (r.submitted_at ? new Date(r.submitted_at).getTime() + 21 * 86400000 : (r.entry_ts ? new Date(r.entry_ts).getTime() + 21 * 86400000 : null));
                           if (!twEnds)
                             return (
-                              <span className="text-[10px] text-muted-foreground">—</span>
+                              <span className="text-xs text-muted-foreground">—</span>
                             );
                           const days = r.daysRemaining !== null && r.daysRemaining !== undefined
                             ? r.daysRemaining
@@ -1078,10 +1078,10 @@ export function FormIWizardView({
                               variant="outline"
                               className={
                                 days < 0
-                                  ? "border-rose-300 bg-rose-100 text-rose-700 text-[10px] py-0 h-5"
+                                  ? "border-destructive-300 bg-destructive-100 text-destructive-700 text-xs py-0 h-5"
                                   : days < 5
-                                    ? "border-amber-300 bg-amber-100 text-amber-700 text-[10px] py-0 h-5"
-                                    : "border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] py-0 h-5"
+                                    ? "border-warning-300 bg-warning-100 text-warning-700 text-xs py-0 h-5"
+                                    : "border-success-300 bg-success-50 text-success-700 text-xs py-0 h-5"
                               }
                             >
                               <Clock className="mr-1 h-2.5 w-2.5" />
@@ -1106,7 +1106,7 @@ export function FormIWizardView({
                                     setEditingClaim(r);
                                     setMode("wizard");
                                   }}
-                                  className="h-7 px-2 gap-1 text-[11px] border-amber-600 text-amber-700 hover:bg-amber-50 shadow-2xs font-semibold"
+                                  className="h-7 px-2 gap-1 text-xs border-warning-600 text-warning-700 hover:bg-warning-50 shadow-2xs font-semibold"
                                 >
                                   <Pencil className="h-3 w-3" /> Edit
                                 </Button>
@@ -1117,7 +1117,7 @@ export function FormIWizardView({
                                   variant="outline"
                                   size="sm"
                                   onClick={() => setUploadingClaim(r)}
-                                  className="h-7 px-2 gap-1 text-[11px] border-emerald-600 text-emerald-700 hover:bg-emerald-50 shadow-2xs font-semibold"
+                                  className="h-7 px-2 gap-1 text-xs border-success-600 text-success-700 hover:bg-success-50 shadow-2xs font-semibold"
                                 >
                                   <UploadCloud className="h-3 w-3" /> Upload
                                 </Button>
@@ -1130,7 +1130,7 @@ export function FormIWizardView({
                                   setViewingClaim(r);
                                   setMode("view");
                                 }}
-                                className="h-7 px-2 gap-1 text-[11px] border-indigo-600 text-indigo-700 hover:bg-indigo-50 shadow-2xs font-medium"
+                                className="h-7 px-2 gap-1 text-xs border-info-600 text-info-700 hover:bg-info-50 shadow-2xs font-medium"
                                 title="Normal View (Review & Certify Summary)"
                               >
                                 <Eye className="h-3 w-3" /> View
@@ -1143,7 +1143,7 @@ export function FormIWizardView({
                                   setViewingClaim(r);
                                   setMode("ecl_view");
                                 }}
-                                className="h-7 px-2 gap-1 text-[11px] border-purple-600 text-purple-700 hover:bg-purple-50 shadow-2xs font-medium"
+                                className="h-7 px-2 gap-1 text-xs border-purple-600 text-purple-700 hover:bg-purple-50 shadow-2xs font-medium"
                                 title="ECL View (Detailed 5-Section Profile)"
                               >
                                 <FileText className="h-3 w-3" /> ECL View
@@ -1157,7 +1157,7 @@ export function FormIWizardView({
                                   setWorkspaceClaimId(r.id);
                                   setIsWorkspaceOpen(true);
                                 }}
-                                className="h-7 px-2 gap-1 text-[11px] border-blue-600 text-blue-700 hover:bg-blue-50 shadow-2xs font-medium"
+                                className="h-7 px-2 gap-1 text-xs border-info-600 text-info-700 hover:bg-info-50 shadow-2xs font-medium"
                                 title="Form 1 Document Engine Workspace"
                               >
                                 <PenTool className="h-3 w-3" /> Form 1
@@ -1197,11 +1197,11 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <div className="space-y-1">
-                            <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                            <span className="font-mono text-xs font-bold text-muted-900 dark:text-muted-100 block">
                               {r.claimCodes.slice(0, 2).join(", ")}
                               {r.claimCodes.length > 2 && ` (+${r.claimCodes.length - 2} more)`}
                             </span>
-                            <div className="text-[10px] text-muted-foreground">
+                            <div className="text-xs text-muted-foreground">
                               Generated: {r.createdAt}
                             </div>
                           </div>
@@ -1213,8 +1213,8 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <Users className="h-3.5 w-3.5 text-teal-600" />
-                            <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                            <Users className="h-3.5 w-3.5 text-brand-600" />
+                            <span className="font-semibold text-xs text-muted-900 dark:text-muted-100">
                               {r.claimantNames.slice(0, 3).join(", ")}
                               {r.claimantNames.length > 3 && ` (+${r.claimantNames.length - 3} more)`}
                             </span>
@@ -1226,7 +1226,7 @@ export function FormIWizardView({
                         header: "Mouza / Area",
                         sortable: true,
                         render: (r) => (
-                          <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                          <span className="text-xs font-medium text-muted-800 dark:text-muted-200">
                             {r.mouza || "N/A"}
                           </span>
                         ),
@@ -1238,7 +1238,7 @@ export function FormIWizardView({
                         render: (r) => (
                           <Badge
                             variant="outline"
-                            className="font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 border-slate-300 py-0 h-5"
+                            className="font-mono font-bold text-xs bg-muted-100 dark:bg-muted-800 border-muted-300 py-0 h-5"
                           >
                             {r.totalPlots} plot(s)
                           </Badge>
@@ -1250,7 +1250,7 @@ export function FormIWizardView({
                         align: "right",
                         sortable: true,
                         render: (r) => (
-                          <span className="tabular-nums font-bold text-xs text-slate-900 dark:text-slate-100">
+                          <span className="tabular-nums font-bold text-xs text-muted-900 dark:text-muted-100">
                             {formatFixedNumber(r.totalShareAcres, 4)}
                           </span>
                         ),
@@ -1265,7 +1265,7 @@ export function FormIWizardView({
 
                           if (hasForm3) {
                             return (
-                              <Badge className="bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 border-purple-300 dark:border-purple-700 text-[10px] font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
+                              <Badge className="bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 border-purple-300 dark:border-purple-700 text-xs font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
                                 <CheckCircle2 className="h-3 w-3 text-purple-600 dark:text-purple-400" />
                                 Form-III Created
                               </Badge>
@@ -1274,8 +1274,8 @@ export function FormIWizardView({
 
                           if (r.signatureInfo?.isFullySigned) {
                             return (
-                              <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700 text-[10px] font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
-                                <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                              <Badge className="bg-success-100 dark:bg-success-950/60 text-success-900 dark:text-success-200 border-success-300 dark:border-success-700 text-xs font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
+                                <CheckCircle2 className="h-3 w-3 text-success-600 dark:text-success-400" />
                                 Fully Signed (4/4)
                               </Badge>
                             );
@@ -1285,8 +1285,8 @@ export function FormIWizardView({
                           const signedCount = r.signatureInfo?.signedCount || 0;
 
                           return (
-                            <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 text-[10px] font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
-                              <Clock className="h-3 w-3 text-amber-600" />
+                            <Badge className="bg-warning-100 dark:bg-warning-950/60 text-warning-900 dark:text-warning-200 border-warning-300 dark:border-warning-700 text-xs font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
+                              <Clock className="h-3 w-3 text-warning-600" />
                               Pending: {pendingRole} ({signedCount}/4)
                             </Badge>
                           );
@@ -1305,7 +1305,7 @@ export function FormIWizardView({
                                 setWorkspaceClaimId(r.batchId);
                                 setIsWorkspaceOpen(true);
                               }}
-                              className="h-7 px-2 gap-1 text-[11px] bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-2xs cursor-pointer"
+                              className="h-7 px-2 gap-1 text-xs bg-brand-600 hover:bg-brand-700 text-white font-bold shadow-2xs cursor-pointer"
                             >
                               <PenTool className="h-3 w-3" /> Form 2 Workspace
                             </Button>
@@ -1317,7 +1317,7 @@ export function FormIWizardView({
                                 setWorkspaceClaimId(r.batchId);
                                 setIsWorkspaceOpen(true);
                               }}
-                              className="h-7 px-2 gap-1 text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-2xs cursor-pointer"
+                              className="h-7 px-2 gap-1 text-xs bg-info-600 hover:bg-info-700 text-white font-bold shadow-2xs cursor-pointer"
                             >
                               <FileCheck className="h-3 w-3" /> Generate Form 3
                             </Button>
@@ -1355,10 +1355,10 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <div className="space-y-1">
-                            <span className="font-mono text-xs font-bold text-indigo-900 dark:text-indigo-200 block">
+                            <span className="font-mono text-xs font-bold text-info-900 dark:text-info-200 block">
                               {r.proposalRef || `PROP/FORM-III/${r.batchId}`}
                             </span>
-                            <div className="text-[10px] text-muted-foreground font-mono font-semibold">
+                            <div className="text-xs text-muted-foreground font-mono font-semibold">
                               Claims: {r.claimCodes.slice(0, 2).join(", ")}
                               {r.claimCodes.length > 2 && ` (+${r.claimCodes.length - 2} more)`}
                             </div>
@@ -1371,8 +1371,8 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <Users className="h-3.5 w-3.5 text-indigo-600" />
-                            <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                            <Users className="h-3.5 w-3.5 text-info-600" />
+                            <span className="font-semibold text-xs text-muted-900 dark:text-muted-100">
                               {r.claimantNames.slice(0, 3).join(", ")}
                               {r.claimantNames.length > 3 && ` (+${r.claimantNames.length - 3} more)`}
                             </span>
@@ -1384,7 +1384,7 @@ export function FormIWizardView({
                         header: "Mouza / Area",
                         sortable: true,
                         render: (r) => (
-                          <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                          <span className="text-xs font-medium text-muted-800 dark:text-muted-200">
                             {r.mouza || "N/A"}
                           </span>
                         ),
@@ -1396,7 +1396,7 @@ export function FormIWizardView({
                         render: (r) => (
                           <Badge
                             variant="outline"
-                            className="font-mono font-bold text-[10px] bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 py-0 h-5"
+                            className="font-mono font-bold text-xs bg-info-50 dark:bg-info-950/60 text-info-700 dark:text-info-300 border-info-200 py-0 h-5"
                           >
                             {r.totalPlots} plot(s)
                           </Badge>
@@ -1408,7 +1408,7 @@ export function FormIWizardView({
                         align: "right",
                         sortable: true,
                         render: (r) => (
-                          <span className="tabular-nums font-bold text-xs text-slate-900 dark:text-slate-100">
+                          <span className="tabular-nums font-bold text-xs text-muted-900 dark:text-muted-100">
                             {formatFixedNumber(r.totalShareAcres, 4)}
                           </span>
                         ),
@@ -1418,11 +1418,11 @@ export function FormIWizardView({
                         header: "Status",
                         render: (r) => (
                           <div className="space-y-1">
-                            <Badge className="bg-emerald-600 text-white border-none text-[10px] font-bold px-2 py-0.5 gap-1">
+                            <Badge className="bg-success-600 text-white border-none text-xs font-bold px-2 py-0.5 gap-1">
                               <CheckCircle2 className="h-3 w-3 text-white" />
                               GENERATED
                             </Badge>
-                            <div className="text-[10px] text-muted-foreground font-medium">
+                            <div className="text-xs text-muted-foreground font-medium">
                               Created: {r.createdAt}
                             </div>
                           </div>
@@ -1445,7 +1445,7 @@ export function FormIWizardView({
                                   setWorkspaceClaimId(r.batchId);
                                   setIsWorkspaceOpen(true);
                                 }}
-                                className="h-7 px-2.5 gap-1 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-2xs cursor-pointer"
+                                className="h-7 px-2.5 gap-1 text-xs bg-info-600 hover:bg-info-700 text-white font-bold shadow-2xs cursor-pointer"
                               >
                                 <PenTool className="h-3.5 w-3.5" /> Form 3 Workspace
                               </Button>
@@ -1455,9 +1455,9 @@ export function FormIWizardView({
                                   size="sm"
                                   variant="outline"
                                   onClick={() => setActiveTab("public_notices")}
-                                  className="h-7 px-2.5 gap-1 text-xs border-amber-400 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold shadow-2xs cursor-pointer"
+                                  className="h-7 px-2.5 gap-1 text-xs border-warning-400 text-warning-800 bg-warning-50 hover:bg-warning-100 font-bold shadow-2xs cursor-pointer"
                                 >
-                                  <Megaphone className="h-3.5 w-3.5 text-amber-600" /> View Notice
+                                  <Megaphone className="h-3.5 w-3.5 text-warning-600" /> View Notice
                                 </Button>
                               ) : canPublishNotice ? (
                                 <Button
@@ -1497,16 +1497,16 @@ export function FormIWizardView({
             >
               <div className="space-y-4">
                 {/* Statutory Notice Banner (BR-08) */}
-                <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-4 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-3 shadow-xs">
-                  <Megaphone className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="rounded-xl border border-warning-300 bg-warning-50/80 p-4 text-xs text-warning-950 dark:border-warning-900/60 dark:bg-warning-950/40 dark:text-warning-200 flex items-start gap-3 shadow-xs">
+                  <Megaphone className="h-5 w-5 text-warning-600 dark:text-warning-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <div className="font-bold text-sm text-amber-900 dark:text-amber-100 flex items-center gap-2">
+                    <div className="font-bold text-sm text-warning-900 dark:text-warning-100 flex items-center gap-2">
                       <span>Statutory 21-Day Notice Invariant (BR-08)</span>
-                      <Badge variant="outline" className="text-[10px] bg-amber-200 text-amber-900 font-mono font-semibold">
+                      <Badge variant="outline" className="text-xs bg-warning-200 text-warning-900 font-mono font-semibold">
                         Dual Freeze Guard
                       </Badge>
                     </div>
-                    <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
+                    <p className="text-warning-800 dark:text-warning-300 leading-relaxed">
                       All land acquisition compensation awards and employment allotment proposals must remain published in the public domain for a statutory notice period of 21 days before award execution. During this window, dual workflow freezes (<code>PAYOUT_FROZEN</code> and <code>POSSESSION_FROZEN</code>) block premature payout or possession. Once the 21-day countdown concludes with zero objections, the window is cleared and claims unlock for Module 04 (Compensation Payroll).
                     </p>
                   </div>
@@ -1514,8 +1514,8 @@ export function FormIWizardView({
 
                 {/* Quick Publish Action if batches available */}
                 {canPublishNotice && form2BatchesList.length > 0 && (
-                  <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 flex-wrap gap-2">
-                    <div className="text-xs text-slate-700 dark:text-slate-300">
+                  <div className="flex items-center justify-between p-3 bg-muted-50 dark:bg-muted-900 rounded-lg border border-muted-200 dark:border-muted-800 flex-wrap gap-2">
+                    <div className="text-xs text-muted-700 dark:text-muted-300">
                       <span className="font-semibold">Ready to Publish Form-III Notice?</span> Select an inquiry-verified batch to initiate the 21-day public countdown.
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -1551,10 +1551,10 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <div className="space-y-1">
-                            <span className="font-mono text-xs font-bold text-amber-900 dark:text-amber-200 block">
+                            <span className="font-mono text-xs font-bold text-warning-900 dark:text-warning-200 block">
                               {r.claim_code}
                             </span>
-                            <div className="text-[10px] text-muted-foreground font-mono">
+                            <div className="text-xs text-muted-foreground font-mono">
                               ID: {r.claim_id.slice(0, 12)}...
                             </div>
                           </div>
@@ -1566,8 +1566,8 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <div className="flex items-center gap-1.5">
-                            <Users className="h-3.5 w-3.5 text-slate-500" />
-                            <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                            <Users className="h-3.5 w-3.5 text-muted-500" />
+                            <span className="font-semibold text-xs text-muted-900 dark:text-muted-100">
                               {r.claimant_name}
                             </span>
                           </div>
@@ -1578,7 +1578,7 @@ export function FormIWizardView({
                         header: "Mouza",
                         sortable: true,
                         render: (r) => (
-                          <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                          <span className="text-xs font-medium text-muted-800 dark:text-muted-200">
                             {r.mouza || "N/A"}
                           </span>
                         ),
@@ -1588,7 +1588,7 @@ export function FormIWizardView({
                         header: "Publication Date",
                         sortable: true,
                         render: (r) => (
-                          <span className="text-xs font-mono text-slate-700 dark:text-slate-300">
+                          <span className="text-xs font-mono text-muted-700 dark:text-muted-300">
                             {r.published_at ? new Date(r.published_at).toLocaleDateString("en-IN") : "N/A"}
                           </span>
                         ),
@@ -1600,15 +1600,15 @@ export function FormIWizardView({
                         render: (r) => {
                           if (r.is_window_active) {
                             return (
-                              <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 text-xs font-bold px-2 py-0.5 gap-1 shadow-2xs whitespace-nowrap animate-pulse">
-                                <Clock className="h-3.5 w-3.5 text-amber-600" />
+                              <Badge className="bg-warning-100 dark:bg-warning-950/60 text-warning-900 dark:text-warning-200 border-warning-300 dark:border-warning-700 text-xs font-bold px-2 py-0.5 gap-1 shadow-2xs whitespace-nowrap animate-pulse">
+                                <Clock className="h-3.5 w-3.5 text-warning-600" />
                                 {r.days_remaining} Days Remaining
                               </Badge>
                             );
                           }
                           return (
-                            <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700 text-xs font-bold px-2 py-0.5 gap-1 shadow-2xs whitespace-nowrap">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            <Badge className="bg-success-100 dark:bg-success-950/60 text-success-900 dark:text-success-200 border-success-300 dark:border-success-700 text-xs font-bold px-2 py-0.5 gap-1 shadow-2xs whitespace-nowrap">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-success-600" />
                               Window Cleared (Unlocked for M4)
                             </Badge>
                           );
@@ -1621,7 +1621,7 @@ export function FormIWizardView({
                           const hasFreezes = Array.isArray(r.freezes) && r.freezes.length > 0;
                           if (!hasFreezes) {
                             return (
-                              <span className="text-[11px] text-muted-foreground italic">None (Unfrozen)</span>
+                              <span className="text-xs text-muted-foreground italic">None (Unfrozen)</span>
                             );
                           }
                           return (
@@ -1630,7 +1630,7 @@ export function FormIWizardView({
                                 <Badge
                                   key={f.freeze_id || f.freeze_type}
                                   variant="outline"
-                                  className="text-[10px] font-mono font-semibold bg-rose-50 text-rose-800 border-rose-300 py-0 h-4"
+                                  className="text-xs font-mono font-semibold bg-destructive-50 text-destructive-800 border-destructive-300 py-0 h-4"
                                 >
                                   {f.freeze_type}
                                 </Badge>
@@ -1653,7 +1653,7 @@ export function FormIWizardView({
                                 setWorkspaceClaimId(r.claim_id);
                                 setIsWorkspaceOpen(true);
                               }}
-                              className="h-7 px-2 text-xs gap-1 border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-semibold cursor-pointer"
+                              className="h-7 px-2 text-xs gap-1 border-info-300 text-info-700 hover:bg-info-50 font-semibold cursor-pointer"
                             >
                               <FileText className="h-3 w-3" /> Form 3
                             </Button>

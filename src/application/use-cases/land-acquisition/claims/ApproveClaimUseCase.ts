@@ -165,13 +165,25 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
         }
       }
 
-      // Ensure valid 64-character panHash for database constraints
-      if (!panHash) {
-        panHash = IdentityCryptoService.hashPAN(claim.id)!
-      } else if (panHash.length !== 64) {
-        panHash = IdentityCryptoService.hashPAN(panHash)!
-
-
+      // Ensure valid 64-character panHash for database constraints — never fabricate.
+      // If no valid 64-char PAN hash could be resolved from the citizen account, claim
+      // meta, or citizen_id_hash, FAIL rather than fabricating a hash from claim.id.
+      if (!panHash || panHash.length !== 64) {
+        // Attempt to canonicalize a legacy (non-64-char) hash if present
+        if (panHash && panHash.length !== 64) {
+          const canonical = IdentityCryptoService.hashPAN(panHash)
+          if (canonical && canonical.length === 64) {
+            panHash = canonical
+          }
+        }
+        // Fail if still no valid 64-character PAN hash — never fabricate
+        if (!panHash || panHash.length !== 64) {
+          return Fail(
+            'claims.pan_hash_unresolved: No valid PAN hash could be resolved for claim ' +
+              claim.id +
+              '. Ensure the claimant has a verified citizen account with a valid PAN before title clearance.'
+          )
+        }
       }
 
       const panLast4 = plainPan && plainPan.length >= 4

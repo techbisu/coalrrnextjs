@@ -260,7 +260,7 @@ export function NomineeDocumentCenterModal({
                   Statutory instruments pre-filled dynamically from official templates via DocxEngine under Coal India R&amp;R Norms
                 </p>
               </div>
-              <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-[10px] self-start sm:self-auto font-semibold">
+              <Badge variant="outline" className="border-success-300 text-success-700 bg-success-50 dark:bg-success-950/40 text-xs self-start sm:self-auto font-semibold">
                 Official DocxEngine Forms
               </Badge>
             </div>
@@ -288,12 +288,12 @@ export function NomineeDocumentCenterModal({
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground">Form-A (Nomination Instrument)</span>
-                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-[9px] flex items-center gap-1 font-mono font-semibold">
+                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-xs flex items-center gap-1 font-mono font-semibold">
                       <Sparkles className="h-2.5 w-2.5 text-purple-600" />
                       DocxEngine
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Pre-filled nomination deed linking candidate, landowner &amp; pooled plots (≥ 2.0000 ac)
                   </p>
                 </div>
@@ -308,7 +308,7 @@ export function NomineeDocumentCenterModal({
                       Download Form-A (PDF)
                     </a>
                   </Button>
-                  <Button asChild size="sm" variant="ghost" className="text-purple-700 hover:text-purple-800 dark:text-purple-300 text-[11px] h-6 w-full cursor-pointer">
+                  <Button asChild size="sm" variant="ghost" className="text-purple-700 hover:text-purple-800 dark:text-purple-300 text-xs h-6 w-full cursor-pointer">
                     <a
                       href={`/api/claims/nomination-form-a/download?pool_id=${encodeURIComponent(poolId || effectiveEntityId)}&format=docx`}
                       target="_blank"
@@ -325,12 +325,12 @@ export function NomineeDocumentCenterModal({
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground">Form-V (Candidate Bio-Data)</span>
-                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-[9px] flex items-center gap-1 font-mono font-semibold">
+                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-xs flex items-center gap-1 font-mono font-semibold">
                       <Sparkles className="h-2.5 w-2.5 text-purple-600" />
                       DocxEngine
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Pre-populated personal bio-data, educational credentials, and identification marks
                   </p>
                 </div>
@@ -353,12 +353,12 @@ export function NomineeDocumentCenterModal({
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground">Form-VI (Self-Declaration &amp; Plots)</span>
-                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-[9px] flex items-center gap-1 font-mono font-semibold">
+                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-xs flex items-center gap-1 font-mono font-semibold">
                       <Sparkles className="h-2.5 w-2.5 text-purple-600" />
                       DocxEngine
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Pre-populated plot schedule (≥ 2.0000 ac), affirmations &amp; 2 employee witness sections
                   </p>
                 </div>
@@ -397,13 +397,13 @@ export function NomineeDocumentCenterModal({
 
             {/* Dossier Completion & Scrutiny Readiness Banner */}
             {isDossierComplete && (
-              <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-3.5 dark:border-emerald-800 dark:bg-emerald-950/30 flex items-center gap-3">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+              <div className="rounded-xl border border-success-300 bg-success-50/80 p-3.5 dark:border-success-800 dark:bg-success-950/30 flex items-center gap-3">
+                <CheckCircle2 className="h-5 w-5 text-success-600 shrink-0" />
                 <div>
-                  <h4 className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                  <h4 className="text-xs font-bold text-success-900 dark:text-success-200">
                     All Statutory Instruments &amp; Proofs Attached
                   </h4>
-                  <p className="text-[11px] text-emerald-800/90 dark:text-emerald-300">
+                  <p className="text-xs text-success-800/90 dark:text-success-300">
                     Your application dossier is complete and ready for physical verification by the ECL Land Cell &amp; Scrutiny Committee.
                   </p>
                 </div>
@@ -421,7 +421,7 @@ export function NomineeDocumentCenterModal({
                     className={cn(
                       'rounded-xl border p-4 shadow-2xs space-y-3 flex flex-col justify-between transition-all',
                       hasUploaded
-                        ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20'
+                        ? 'border-success-300 bg-success-50/40 dark:border-success-900/60 dark:bg-success-950/20'
                         : 'border-border/80 bg-card hover:border-purple-300 dark:hover:border-purple-800'
                     )}
                   >
@@ -432,7 +432,7 @@ export function NomineeDocumentCenterModal({
                             className={cn(
                               'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold',
                               hasUploaded
-                                ? 'bg-emerald-600 text-white'
+                                ? 'bg-success-600 text-white'
                                 : 'bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300'
                             )}
                           >
@@ -440,7 +440,7 @@ export function NomineeDocumentCenterModal({
                           </span>
                           <div>
                             <h4 className="text-xs font-bold text-foreground">{slot.title}</h4>
-                            <p className="text-[10px] text-purple-700 dark:text-purple-400 font-medium">
+                            <p className="text-xs text-purple-700 dark:text-purple-400 font-medium">
                               {slot.subtitle}
                             </p>
                           </div>
@@ -448,17 +448,17 @@ export function NomineeDocumentCenterModal({
                         <Badge
                           variant="outline"
                           className={cn(
-                            'text-[10px] shrink-0 font-semibold',
+                            'text-xs shrink-0 font-semibold',
                             hasUploaded
-                              ? 'border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
-                              : 'border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/40'
+                              ? 'border-success-300 text-success-700 bg-success-50 dark:bg-success-950/40'
+                              : 'border-warning-300 text-warning-700 bg-warning-50 dark:bg-warning-950/40'
                           )}
                         >
                           {hasUploaded ? (slot.category === 'FORM_A' ? 'Signed Copy Attached' : 'Uploaded') : 'Pending'}
                         </Badge>
                       </div>
 
-                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      <p className="text-xs text-muted-foreground leading-relaxed">
                         {slot.sopRequirement}
                       </p>
                     </div>
@@ -503,7 +503,7 @@ export function NomineeDocumentCenterModal({
                           <button
                             type="button"
                             onClick={onOpenFormAUpload}
-                            className="text-[11px] text-purple-600 hover:text-purple-700 hover:underline dark:text-purple-400 font-medium cursor-pointer"
+                            className="text-xs text-purple-600 hover:text-purple-700 hover:underline dark:text-purple-400 font-medium cursor-pointer"
                           >
                             Or upload with witness details &rarr;
                           </button>
@@ -526,7 +526,7 @@ export function NomineeDocumentCenterModal({
             </div>
             <Progress value={completionPercentage} className="h-2 bg-purple-100 dark:bg-purple-950" />
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border/40 text-[11px] text-muted-foreground">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border/40 text-xs text-muted-foreground">
               <div className="space-y-0.5">
                 <p className="font-bold text-foreground">Stage 1: Unit Scrutiny</p>
                 <p>Physical certificates verified against Land Acq dockets.</p>

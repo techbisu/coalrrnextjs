@@ -44,7 +44,7 @@ export class ProjectLimitService {
           acq_proposal: {
             proj_cd: project.id,
             proposal_id: { not: proposal.id },
-            overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
+            overall_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
           },
           acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
         },
@@ -227,7 +227,7 @@ export class ProjectLimitService {
           acq_proposal: {
             proj_cd: prop.proj_cd,
             proposal_id: { not: prop.proposal_id },
-            overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
+            overall_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
           },
           acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
         },
@@ -388,7 +388,7 @@ export class ProjectLimitService {
         where: {
           acq_proposal: {
             proj_cd: projectId,
-            overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
+            overall_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
           },
           acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
         },

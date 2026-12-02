@@ -19,6 +19,7 @@ import { Can } from '@/core/authorization/components/Can'
 import { UnlockGateStatus } from '@/modules/possession/interfaces/IPossessionRepository'
 import { UserSelect } from '@/shared/components/coalrr/selects'
 import { toast } from 'sonner'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import {
   CheckCircle2,
   XCircle,
@@ -32,6 +33,7 @@ import {
   ArrowLeft,
   Smartphone,
   UserCheck,
+  Info,
 } from 'lucide-react'
 
 interface PlotItem {
@@ -62,6 +64,7 @@ export function DispatchWizardModal({
   const [assignedOfficerId, setAssignedOfficerId] = useState('')
   const [assignedOfficer, setAssignedOfficer] = useState('')
   const qc = useQueryClient()
+  const t = useAppTranslation('possession')
 
   // 1. Fetch Unlock Gate Status
   const { data: gateRes, isLoading: gateLoading } = useQuery<{ data: UnlockGateStatus }>({
@@ -103,15 +106,21 @@ export function DispatchWizardModal({
   const dispatchMutation = useMutation({
     mutationFn: async () => {
       const numericIds = selectedPlotIds.map((id) => Number(id)).filter(Boolean)
+      if (numericIds.length === 0) {
+        throw new Error('Select at least one plot to dispatch a field team')
+      }
+      const officer = assignedOfficer || assignedOfficerId
+      if (!officer) {
+        throw new Error('Assign an officer / surveyor before dispatching')
+      }
       const res = await fetch('/api/possession', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'dispatch',
           proposal_id: proposalId,
-          schedule_ids: numericIds.length > 0 ? numericIds : [1],
-          dispatched_to: assignedOfficer || assignedOfficerId || 'Field Surveyor',
-          purpose_of_possession: 'Coal Mining & Associated Surface Operations',
+          schedule_ids: numericIds,
+          dispatched_to: officer,
         }),
       })
       const data = await res.json()
@@ -155,14 +164,14 @@ export function DispatchWizardModal({
           <div className="flex items-center justify-between">
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Send className="h-4 w-4 text-primary" />
-              Dispatch Physical Possession Team
+              {t('ui.dispatch.title')}
             </DialogTitle>
             <Badge variant="outline" className="font-mono text-xs">
               {proposalCode}
             </Badge>
           </div>
           <DialogDescription className="text-xs">
-            Follow the 3-step statutory dispatch wizard per SOP §5.1 to deploy surveyor teams.
+            {t('ui.dispatch.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -172,21 +181,21 @@ export function DispatchWizardModal({
             <span className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${step === 1 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted'}`}>
               1
             </span>
-            <span>Gate Check</span>
+            <span>{t('ui.dispatch.step_gate')}</span>
           </div>
           <div className="h-[1px] w-8 bg-border" />
           <div className={`flex items-center gap-2 ${step === 2 ? 'font-bold text-primary' : 'text-muted-foreground'}`}>
             <span className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${step === 2 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted'}`}>
               2
             </span>
-            <span>Select Plots & Form-II</span>
+            <span>{t('ui.dispatch.stepper_plots')}</span>
           </div>
           <div className="h-[1px] w-8 bg-border" />
           <div className={`flex items-center gap-2 ${step === 3 ? 'font-bold text-primary' : 'text-muted-foreground'}`}>
             <span className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${step === 3 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted'}`}>
               3
             </span>
-            <span>Confirm</span>
+            <span>{t('ui.dispatch.stepper_confirm')}</span>
           </div>
         </div>
 
@@ -199,54 +208,54 @@ export function DispatchWizardModal({
               </div>
             ) : (
               <CollapsibleSectionCard
-                title="Statutory Field Unlock Gate Status"
+                title={t('ui.dispatch.gate_section_title')}
                 defaultOpen={true}
               >
                 <div className="space-y-3 pt-2">
                   <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/20 text-xs">
                     <div>
-                      <span className="font-semibold block">M4 Compensation Award</span>
-                      <span className="text-muted-foreground text-xs ">Award published by CMD</span>
+                      <span className="font-semibold block">{t('ui.dispatch.gate_award_label')}</span>
+                      <span className="text-muted-foreground text-xs ">{t('ui.dispatch.gate_award_desc')}</span>
                     </div>
                     {gate?.award_published ? (
                       <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground">
-                        <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> Published
+                        <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> {t('ui.dispatch.badge_published')}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground">
-                        <XCircle className="h-3 w-3 mr-1 text-destructive" /> Pending
+                        <XCircle className="h-3 w-3 mr-1 text-destructive" /> {t('ui.dispatch.badge_pending')}
                       </Badge>
                     )}
                   </div>
 
                   <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/20 text-xs">
                     <div>
-                      <span className="font-semibold block">21-Day Public Window</span>
-                      <span className="text-muted-foreground text-xs ">Form-III notice board & website hoisting</span>
+                      <span className="font-semibold block">{t('ui.dispatch.gate_window_label')}</span>
+                      <span className="text-muted-foreground text-xs ">{t('ui.dispatch.gate_window_desc')}</span>
                     </div>
                     {gate?.window_cleared ? (
                       <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground">
-                        <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> Cleared (0 Objections)
+                        <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> {t('ui.dispatch.gate_window_cleared')}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="border-warning text-brand-foreground-strong bg-warning-soft">
-                        <Clock className="h-3 w-3 mr-1 text-warning" /> Window Active
+                        <Clock className="h-3 w-3 mr-1 text-warning" /> {t('ui.dispatch.gate_window_active')}
                       </Badge>
                     )}
                   </div>
 
                   <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/20 text-xs">
                     <div>
-                      <span className="font-semibold block">Active Grievances & Objections</span>
-                      <span className="text-muted-foreground text-xs ">claims.grievance dispute check</span>
+                      <span className="font-semibold block">{t('ui.dispatch.gate_grievance_label')}</span>
+                      <span className="text-muted-foreground text-xs ">{t('ui.dispatch.gate_grievance_desc')}</span>
                     </div>
                     {(gate?.active_grievance_count ?? 0) === 0 ? (
                       <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground">
-                        <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> 0 Open Disputes
+                        <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> {t('ui.dispatch.badge_grievance_none')}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground">
-                        <AlertCircle className="h-3 w-3 mr-1 text-destructive" /> {gate?.active_grievance_count} Open Disputes
+                        <AlertCircle className="h-3 w-3 mr-1 text-destructive" /> {t('ui.dispatch.gate_grievance_open', { count: gate?.active_grievance_count })}
                       </Badge>
                     )}
                   </div>
@@ -255,14 +264,14 @@ export function DispatchWizardModal({
                     <div className="rounded-lg border border-success bg-success-soft p-3 text-xs text-success-soft-foreground flex items-center gap-2">
                       <ShieldCheck className="h-4 w-4 text-success shrink-0" />
                       <div>
-                        <strong>Possession Unlocked:</strong> Statutory readiness criteria verified. Ready to select plots and dispatch field officers.
+                        <strong>{t('ui.dispatch.gate_unlocked_title')}:</strong> {t('ui.dispatch.gate_unlocked_desc')}
                       </div>
                     </div>
                   ) : (
                     <div className="rounded-lg border border-destructive bg-destructive-soft p-3 text-xs text-destructive-soft-foreground space-y-1">
                       <div className="flex items-center gap-2 font-semibold">
                         <XCircle className="h-4 w-4 text-destructive shrink-0" />
-                        <span>Possession Locked — {gate?.blockers.length || 1} Blockers Active</span>
+                        <span>{t('ui.dispatch.gate_locked_title', { count: gate?.blockers.length || 1 })}</span>
                       </div>
                       <ul className="list-disc list-inside text-xs text-destructive-soft-foreground pl-1">
                         {gate?.blockers.map((b, i) => (
@@ -282,7 +291,7 @@ export function DispatchWizardModal({
           <div className="space-y-4 py-2 text-xs">
             <div>
               <div className="flex items-center justify-between pb-2">
-                <span className="font-semibold">Plots Ready for Physical Possession:</span>
+                <span className="font-semibold">{t('ui.list.col_proposal')}</span>
                 <span className="text-muted-foreground font-mono text-xs ">
                   Selected: {selectedPlots.length} plots ({selectedArea.toFixed(2)} acres)
                 </span>
@@ -292,7 +301,7 @@ export function DispatchWizardModal({
                 <div className="flex justify-center p-6"><Loader2 className="h-5 w-5 animate-spin" /></div>
               ) : plots.length === 0 ? (
                 <div className="p-4 border border-dashed rounded-lg text-center text-muted-foreground">
-                  No plot schedules found for this proposal. Defaulting to all scheduled plots.
+                  {t('ui.list.empty')}
                 </div>
               ) : (
                 <div className="border rounded-lg overflow-hidden max-h-48 overflow-y-auto overflow-x-auto">
@@ -305,10 +314,10 @@ export function DispatchWizardModal({
                             onCheckedChange={toggleAll}
                           />
                         </th>
-                        <th className="p-2">Plot No</th>
-                        <th className="p-2">Mouza</th>
-                        <th className="p-2">Area (ac)</th>
-                        <th className="p-2">Status</th>
+                        <th className="p-2">{t('ui.dispatch.col_plot_no')}</th>
+                        <th className="p-2">{t('ui.dispatch.col_mouza')}</th>
+                        <th className="p-2">{t('ui.dispatch.col_area')}</th>
+                        <th className="p-2">{t('ui.dispatch.col_status')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y font-mono text-xs ">
@@ -342,49 +351,61 @@ export function DispatchWizardModal({
                 Statutory Prerequisites Verified from M3 (Citizen Claims):
               </div>
 
-              {/* Form-II: M3 Title Clearance Verification */}
+              {/* Form-II: M3 Title Clearance Verification — driven by actual gate data */}
               <div className="rounded-lg border p-3 bg-muted/20 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <span className="font-semibold flex items-center gap-1.5">
                       <FileText className="h-3.5 w-3.5 text-primary" />
-                      FORM-II: 13-Point Land Use Certificate (M3)
+                      {t('ui.collector_sign.form_ii_title')}
                     </span>
                     <span className="text-muted-foreground text-xs ">
-                      Issued upstream by M3 Title Scrutiny upon legal title clearance. M5 verifies completion before dispatch.
+                      {t('ui.collector_sign.form_ii_desc')}
                     </span>
                   </div>
-                  <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground shrink-0">
-                    <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> Verified & Signed
-                  </Badge>
+                  {gate?.form_ii_verified ? (
+                    <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground shrink-0">
+                      <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> Verified & Signed
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="border-warning bg-warning-soft text-brand-foreground-strong shrink-0">
+                      <Info className="h-3 w-3 mr-1 text-warning" /> Pending M3
+                    </Badge>
+                  )}
                 </div>
                 <div className="text-xs font-mono text-muted-foreground">
                   Signatories: Land Clerk · Surveyor · Mine Manager · Project Officer
                 </div>
               </div>
 
-              {/* Form-III: M3 21-Day Public Notice Verification */}
+              {/* Form-III: M3 21-Day Public Notice Verification — driven by actual gate data */}
               <div className="rounded-lg border p-3 bg-muted/20 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <span className="font-semibold flex items-center gap-1.5">
                       <FileText className="h-3.5 w-3.5 text-primary" />
-                      FORM-III: 21-Day Public Notice & Objection Window (M3)
+                      {t('ui.collector_sign.form_iii_title')}
                     </span>
                     <span className="text-muted-foreground text-xs ">
-                      Hoisted on ECL website & notice boards. 21-day window elapsed with zero active grievances.
+                      {t('ui.collector_sign.form_iii_desc')}
                     </span>
                   </div>
-                  <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground shrink-0">
-                    <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> Window Cleared (0 Disputes)
-                  </Badge>
+                  {gate?.window_cleared ? (
+                    <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground shrink-0">
+                      <CheckCircle2 className="h-3 w-3 mr-1 text-success" /> Window Cleared (0 Disputes)
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="border-warning bg-warning-soft text-brand-foreground-strong shrink-0">
+                      <Clock className="h-3 w-3 mr-1 text-warning" /> Window Active
+                    </Badge>
+                  )}
                 </div>
               </div>
             </div>
 
             {/* Field Officer Assignment */}
             <div className="space-y-2">
-              <label className="font-semibold block">Assign to Field Surveyor / Officer:</label>
+              <label className="font-semibold block">{t('ui.list.plots_label')}</label>
               <UserSelect
                 roleFilter="surveyor"
                 value={assignedOfficerId}
@@ -394,12 +415,14 @@ export function DispatchWizardModal({
                   setAssignedOfficerId(selectedVal ? String(selectedVal) : '')
                   setAssignedOfficer(selectedOpt?.label || (selectedVal ? String(selectedVal) : ''))
                 }}
-                placeholder="Select Field Surveyor / Officer..."
+                placeholder={t('ui.list officer_placeholder')}
                 className="w-full text-xs"
               />
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Smartphone className="h-3.5 w-3.5 text-primary" />
-                <span>Authorized Mobile Device: MOBILE-A1923 (Android 14, last sync 3m ago)</span>
+                <span>
+                  {t('ui.dispatch.officer_mobile_hint')}
+                </span>
               </div>
             </div>
           </div>
@@ -409,39 +432,39 @@ export function DispatchWizardModal({
         {step === 3 && (
           <div className="space-y-4 py-2 text-xs">
             <div className="rounded-lg border p-4 space-y-3 bg-muted/20">
-              <div className="font-bold text-sm text-foreground">Dispatch Summary:</div>
+              <div className="font-bold text-sm text-foreground">{t('ui.dispatch.summary_title')}</div>
               <ul className="space-y-2 text-muted-foreground">
                 <li className="flex justify-between">
-                  <span>Target Plots:</span>
-                  <span className="font-semibold text-foreground">{selectedPlots.length || 'All'} plots ({selectedArea.toFixed(2)} acres)</span>
+                  <span>{t('ui.dispatch.summary_plots')}</span>
+                  <span className="font-semibold text-foreground">{t('ui.dispatch.summary_target_plots', { defaultValue: '{count} plots ({area} acres)', count: selectedPlots.length, area: selectedArea.toFixed(2) })}</span>
                 </li>
                 <li className="flex justify-between">
-                  <span>FORM-II Land Use Certificate:</span>
-                  <span className="font-semibold text-success">Verified (Issued by M3 Title Scrutiny)</span>
+                  <span>{t('ui.dispatch.summary_form_ii')}</span>
+                  <span className="font-semibold text-success">{t('ui.dispatch.summary_form_ii_value')}</span>
                 </li>
                 <li className="flex justify-between">
-                  <span>FORM-III Public Notice:</span>
-                  <span className="font-semibold text-success">Cleared (21d Window · 0 Grievances)</span>
+                  <span>{t('ui.dispatch.summary_form_iii')}</span>
+                  <span className="font-semibold text-success">{t('ui.dispatch.summary_form_iii_value')}</span>
                 </li>
                 <li className="flex justify-between">
-                  <span>Assigned Field Officer:</span>
-                  <span className="font-semibold text-foreground">{assignedOfficer || 'Not selected'}</span>
+                  <span>{t('ui.dispatch.summary_officer')}</span>
+                  <span className="font-semibold text-foreground">{assignedOfficer || t('ui.dispatch.summary_not_selected')}</span>
                 </li>
                 <li className="flex justify-between">
                   <span>Statutory Mode:</span>
                   <span className="font-semibold text-foreground">
-                    {gate?.mode_name || 'Coal Bearing Areas (CBA) Act, 1957'}
+                    {gate?.mode_name || t('ui.dispatch.summary_mode_unknown')}
                   </span>
                 </li>
                 <li className="flex justify-between">
                   <span>Post-Capture Requirement:</span>
-                  <span className="font-semibold text-foreground">Form-IV Collector Signature (Paper/₹10 Stamp)</span>
+                  <span className="font-semibold text-foreground">{t('ui.dispatch.summary_post_capture_value')}</span>
                 </li>
               </ul>
             </div>
 
             <div className="rounded-lg border border-warning bg-warning-soft p-3 text-xs text-warning">
-              Field officer will receive an offline sync package containing boundary polygons and PAF census structure profiles.
+              {t('ui.dispatch.offline_warning')}
             </div>
           </div>
         )}
@@ -454,7 +477,7 @@ export function DispatchWizardModal({
               onClick={() => setStep((s) => (s - 1) as any)}
               className="gap-1 text-xs"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back
+              <ArrowLeft className="h-3.5 w-3.5" /> {t('ui.list.btn_back')}
             </Button>
           ) : (
             <div />
@@ -462,7 +485,7 @@ export function DispatchWizardModal({
 
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} className="text-xs">
-              Cancel
+              {t('ui.list.btn_cancel')}
             </Button>
 
             {step < 3 ? (
@@ -472,7 +495,7 @@ export function DispatchWizardModal({
                 disabled={step === 1 && !gate?.can_dispatch}
                 className="gap-1 text-xs"
               >
-                Next <ArrowRight className="h-3.5 w-3.5" />
+                {t('ui.list.btn_next')} <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             ) : (
               <Can permission="possession.dispatch">
@@ -487,7 +510,7 @@ export function DispatchWizardModal({
                   ) : (
                     <Send className="h-3.5 w-3.5" />
                   )}
-                  Dispatch Team →
+                  {t('ui.dispatch.btn_dispatch')}
                 </Button>
               </Can>
             )}

@@ -6,6 +6,9 @@ import {
 } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import Decimal from 'decimal.js';
 import { randomUUID } from 'crypto';
+import { assertPayrollAcqModeConsistent } from '@/lib/utils/acq-mode';
+import { RnrEntitlementCalculationService } from '@/domain/services/rnr/RnrEntitlementCalculationService';
+import { Result, Ok, Fail } from '@/core/result/Result';
 
 // Financial precision compliance
 Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
@@ -28,6 +31,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       payroll_code: String(p.payroll_code),
       proposal_id: p.proposal_id ? String(p.proposal_id) : null,
       acq_mode_id: p.acq_mode_id != null ? Number(p.acq_mode_id) : null,
+      proposal_acq_mode_id:
+        p.proposal_acq_mode_id != null ? Number(p.proposal_acq_mode_id) : null,
       rr_award_no: p.rr_award_no ? String(p.rr_award_no) : null,
       state: String(p.state),
       family_count: p.family_count != null ? Number(p.family_count) : 0,
@@ -95,12 +100,13 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
           p.*,
           ap.proj_cd,
           pr.proj_nm AS "projectName",
+          ap.acq_mode_id AS proposal_acq_mode_id,
           COUNT(l.id)::int AS "lineCount"
         FROM rnr.payroll p
         LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
         LEFT JOIN master.project pr ON pr.proj_cd = ap.proj_cd
         LEFT JOIN rnr.payroll_line l ON l.payroll_id = p.id
-        GROUP BY p.id, ap.proj_cd, pr.proj_nm
+        GROUP BY p.id, ap.proj_cd, pr.proj_nm, ap.acq_mode_id
         ORDER BY p.entry_ts DESC
       `;
       if (rows && rows.length >= 0) {
@@ -116,6 +122,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         acq_proposal: {
           select: {
             proj_cd: true,
+            acq_mode_id: true,
             project: { select: { projNm: true } },
           },
         },
@@ -129,6 +136,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       payroll_code: p.payroll_code,
       proposal_id: p.proposal_id ? p.proposal_id.toString() : null,
       acq_mode_id: p.acq_mode_id != null ? Number(p.acq_mode_id) : null,
+      proposal_acq_mode_id:
+        p.acq_proposal?.acq_mode_id != null ? Number(p.acq_proposal.acq_mode_id) : null,
       rr_award_no: p.rr_award_no ?? null,
       state: p.state,
       total_award: p.total_award.toString(),
@@ -146,7 +155,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         SELECT 
           p.*,
           ap.proj_cd,
-          pr.proj_nm AS "projectName"
+          pr.proj_nm AS "projectName",
+          ap.acq_mode_id AS proposal_acq_mode_id
         FROM rnr.payroll p
         LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
         LEFT JOIN master.project pr ON pr.proj_cd = ap.proj_cd
@@ -180,6 +190,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         acq_proposal: {
           select: {
             proj_cd: true,
+            acq_mode_id: true,
             project: { select: { projNm: true } },
           },
         },
@@ -199,6 +210,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       payroll_code: p.payroll_code,
       proposal_id: p.proposal_id ? p.proposal_id.toString() : null,
       acq_mode_id: p.acq_mode_id != null ? Number(p.acq_mode_id) : null,
+      proposal_acq_mode_id:
+        p.acq_proposal?.acq_mode_id != null ? Number(p.acq_proposal.acq_mode_id) : null,
       rr_award_no: p.rr_award_no ?? null,
       state: p.state,
       total_award: p.total_award.toString(),
@@ -233,7 +246,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         SELECT 
           p.*,
           ap.proj_cd,
-          pr.proj_nm AS "projectName"
+          pr.proj_nm AS "projectName",
+          ap.acq_mode_id AS proposal_acq_mode_id
         FROM rnr.payroll p
         LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
         LEFT JOIN master.project pr ON pr.proj_cd = ap.proj_cd
@@ -257,6 +271,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         acq_proposal: {
           select: {
             proj_cd: true,
+            acq_mode_id: true,
             project: { select: { projNm: true } },
           },
         },
@@ -271,6 +286,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       payroll_code: p.payroll_code,
       proposal_id: p.proposal_id ? p.proposal_id.toString() : null,
       acq_mode_id: p.acq_mode_id != null ? Number(p.acq_mode_id) : null,
+      proposal_acq_mode_id:
+        p.acq_proposal?.acq_mode_id != null ? Number(p.acq_proposal.acq_mode_id) : null,
       rr_award_no: p.rr_award_no ?? null,
       state: p.state,
       total_award: p.total_award.toString(),
@@ -361,7 +378,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     is_rfctlarr_mode?: boolean;
     acq_mode_id?: number | null;
     meta?: string | null;
-  }): Promise<RnrPayrollData> {
+  }): Promise<Result<RnrPayrollData>> {
     const id = randomUUID();
     const payrollCode = data.payroll_code || `RNR-${new Date().getFullYear()}-${id.slice(0, 4).toUpperCase()}`;
     const now = new Date();
@@ -369,6 +386,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     let projCd: string | undefined;
     let projNm: string | undefined;
     let acqModeId = data.acq_mode_id ?? null;
+
+    let proposalModeId: number | null = null;
 
     if (data.proposal_id) {
       try {
@@ -379,12 +398,33 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         if (proposal) {
           projCd = projCd || proposal.proj_cd;
           projNm = proposal.project?.projNm;
-          if (acqModeId == null && proposal.acq_mode_id != null) {
-            acqModeId = Number(proposal.acq_mode_id);
+          proposalModeId =
+            proposal.acq_mode_id != null ? Number(proposal.acq_mode_id) : null;
+          if (acqModeId == null) {
+            acqModeId = proposalModeId;
           }
         }
       } catch {
-        // Fallback or ignore
+        // Proposal lookup is best-effort (mock/offline); the conflict guard below
+        // only applies when the proposal row was actually read.
+      }
+    }
+
+    // BR-65: a payroll may never be created under a framework that contradicts
+    // its proposal — the proposal is the statutory source of truth for M7. The same
+    // rule `PopulateRnrPayrollLinesUseCase` applies before materializing lines.
+    // A contradiction is an expected outcome, not an exception: callers get a Fail
+    // result and no payroll row is written.
+    if (proposalModeId != null) {
+      try {
+        assertPayrollAcqModeConsistent({
+          proposal_mode_id: proposalModeId,
+          payroll_mode_id: acqModeId,
+          is_rfctlarr_mode: data.is_rfctlarr_mode,
+          subject: `R&R payroll for proposal '${data.proposal_id}'`,
+        });
+      } catch (conflict: unknown) {
+        return Fail(conflict instanceof Error ? conflict.message : String(conflict));
       }
     }
 
@@ -398,7 +438,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
           ${payrollCode},
           ${data.proposal_id}::uuid,
           ${acqModeId ? BigInt(acqModeId) : null},
-          'Drafting',
+          'DRAFTING',
           0,
           0.00,
           ${Boolean(data.is_rfctlarr_mode)},
@@ -408,14 +448,15 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         )
       `;
 
-      return {
+      return Ok({
         id,
         proj_cd: projCd,
         projectName: projNm,
         payroll_code: payrollCode,
         proposal_id: data.proposal_id,
         acq_mode_id: acqModeId,
-        state: 'Drafting',
+        proposal_acq_mode_id: proposalModeId,
+        state: 'DRAFTING',
         family_count: 0,
         total_award: '0.00',
         total_value: '0.00',
@@ -425,7 +466,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         entry_ts: now.toISOString(),
         updt_ts: now.toISOString(),
         lines: [],
-      };
+      });
     } catch {
       // Fallback to Prisma payroll
     }
@@ -436,13 +477,13 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         proposal_id: data.proposal_id,
         payroll_code: payrollCode,
         acq_mode_id: acqModeId ? BigInt(acqModeId) : null,
-        state: 'Drafting',
+        state: 'DRAFTING',
         total_award: new Decimal('0.00'),
         updt_ts: now,
       },
     });
 
-    return {
+    return Ok({
       id: payroll.id,
       proj_cd: projCd,
       projectName: projNm,
@@ -459,7 +500,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       entry_ts: payroll.entry_ts?.toISOString() ?? now.toISOString(),
       updt_ts: payroll.updt_ts?.toISOString() ?? now.toISOString(),
       lines: [],
-    };
+    });
   }
 
   async findLineByAssetId(assetId: string): Promise<RnrPayrollLineData | null> {
@@ -1013,9 +1054,14 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
   async findPafFamilyById(pafId: string, options?: { includeActiveAssets?: boolean }): Promise<any | null> {
     return db.paf_family.findUnique({
       where: { paf_id: pafId },
-      include: options?.includeActiveAssets
-        ? { paf_asset: { where: { asset_state: 'ACTIVE' } } }
-        : undefined,
+      include: {
+        ...(options?.includeActiveAssets
+          ? { paf_asset: { where: { asset_state: 'ACTIVE' } as const } }
+          : {}),
+        // The entitlement engine needs the statutory framework of the proposal —
+        // never default it in application code.
+        acq_proposal: { select: { acq_mode_id: true } },
+      },
     });
   }
 
@@ -1031,7 +1077,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     // Contract C10: a family is payable only when the census is LOCKED, the head
     // PAN is verified, and the record is not superseded. Filtering here (not just
     // at lock time) keeps stale/imported rows out of payroll compilation.
-    return db.paf_family.findMany({
+    const families = await db.paf_family.findMany({
       where: {
         proposal_id: proposalId,
         census_state: 'LOCKED',
@@ -1041,6 +1087,39 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       include: {
         paf_asset: { where: { asset_state: 'ACTIVE' } },
       },
+    });
+
+    if (families.length === 0) {
+      return families;
+    }
+
+    // Safely enrich resettlement_option via to_jsonb(pf) so both pre-M108 and post-M108 DBs work
+    let optionByPaf = new Map<string, string | null>();
+    try {
+      const optRows = await db.$queryRaw<Array<{ paf_id: string; resettlement_option: string | null }>>`
+        SELECT paf_id, to_jsonb(pf)->>'resettlement_option' AS resettlement_option
+        FROM paf.paf_family pf
+        WHERE pf.proposal_id = ${proposalId}::uuid
+          AND pf.superseded_by IS NULL
+      `;
+      if (Array.isArray(optRows)) {
+        optionByPaf = new Map(optRows.map((r) => [r.paf_id, r.resettlement_option ?? null]));
+      }
+    } catch {
+      // Safe fallback in isolated unit test mocks without $queryRaw
+    }
+
+    return families.map((f: any) => {
+      const rawOption = optionByPaf.get(f.paf_id) ?? f.resettlement_option ?? null;
+      return {
+        ...f,
+        resettlement_option: rawOption,
+        housing_option: RnrEntitlementCalculationService.resolveHousingOption(
+          rawOption,
+          f.housing_option,
+          f.socioeconomic
+        ),
+      };
     });
   }
 }

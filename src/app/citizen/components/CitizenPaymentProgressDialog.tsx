@@ -52,21 +52,21 @@ export const DISBURSEMENT_STATE_META: Record<
 > = {
   PENDING: {
     label: 'Payment In Process',
-    badgeColor: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
+    badgeColor: 'bg-warning-50 text-warning-800 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300 dark:border-warning-800',
     icon: <Clock className="h-3.5 w-3.5" />,
     description: 'Payment order under review or awaiting authorization from Finance Department',
     step: 1,
   },
   APPROVED: {
     label: 'Payment Approved',
-    badgeColor: 'bg-blue-50 text-blue-800 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800',
+    badgeColor: 'bg-info-50 text-info-800 border-info-300 dark:bg-info-950/40 dark:text-info-300 dark:border-info-800',
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
     description: 'Disbursement sanctioned by Area & Corporate Finance',
     step: 2,
   },
   RELEASED: {
     label: 'Payment Released',
-    badgeColor: 'bg-indigo-50 text-indigo-800 border-indigo-300 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800',
+    badgeColor: 'bg-info-50 text-info-800 border-info-300 dark:bg-info-950/40 dark:text-info-300 dark:border-info-800',
     icon: <ArrowRight className="h-3.5 w-3.5" />,
     description: 'Payment order transmitted to bank gateway for RTGS/NEFT clearance',
     step: 3,
@@ -80,8 +80,8 @@ export const DISBURSEMENT_STATE_META: Record<
   },
   PAID: {
     label: 'Compensation Disbursed',
-    badgeColor: 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
-    icon: <Star className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />,
+    badgeColor: 'bg-success-50 text-success-800 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800',
+    icon: <Star className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />,
     description: 'Compensation successfully credited to land loser bank account',
     step: 4,
   },
@@ -218,7 +218,7 @@ export function CitizenPaymentProgressDialog({
         <DialogHeader className="space-y-1">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400">
+              <div className="p-2 rounded-lg bg-info-500/10 text-info-600 dark:bg-info-950/40 dark:text-info-400">
                 <Landmark className="h-5 w-5" />
               </div>
               <div>
@@ -247,7 +247,7 @@ export function CitizenPaymentProgressDialog({
         {/* Claim Selector if citizen holds multiple claims */}
         {claims.length > 1 && (
           <div className="space-y-1.5 pt-2">
-            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               {t('payment.select_claim', 'Select Claim')}
             </label>
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -262,12 +262,12 @@ export function CitizenPaymentProgressDialog({
                     className={cn(
                       'px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5',
                       isSelected
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-700 shadow-2xs font-semibold'
+                        ? 'border-success-600 bg-success-50 text-success-900 dark:bg-success-950/60 dark:text-success-200 dark:border-success-700 shadow-2xs font-semibold'
                         : 'border-border bg-card text-muted-foreground hover:border-border/80 hover:text-foreground'
                     )}
                   >
                     <span>{claim.claim_code || 'Claim'}</span>
-                    <Badge variant="outline" className="text-[10px] py-0 px-1 font-mono">
+                    <Badge variant="outline" className="text-xs py-0 px-1 font-mono">
                       {st}
                     </Badge>
                   </button>
@@ -295,7 +295,7 @@ export function CitizenPaymentProgressDialog({
             </div>
 
             <div className="sm:text-right">
-              <p className="text-[11px] text-muted-foreground mb-1 font-medium">
+              <p className="text-xs text-muted-foreground mb-1 font-medium">
                 {t('payment.current_status', 'Disbursement Status')}
               </p>
               <Badge className={cn('text-xs px-3 py-1 font-bold gap-1.5 shadow-2xs uppercase', meta.badgeColor)}>
@@ -315,20 +315,20 @@ export function CitizenPaymentProgressDialog({
           <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
             {t('payment.lifecycle_timeline', 'Disbursement Lifecycle')}
           </p>
-          <div className="grid grid-cols-4 gap-2 text-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 text-center">
             {/* Step 1: Claim Sanction */}
             <div className="space-y-1.5 flex flex-col items-center">
               <div
                 className={cn(
                   'w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all',
                   currentStep >= 1
-                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    ? 'bg-success-600 text-white shadow-2xs'
                     : 'bg-muted text-muted-foreground'
                 )}
               >
                 <CheckCircle2 className="h-4 w-4" />
               </div>
-              <span className="text-[11px] font-semibold leading-tight text-foreground">
+              <span className="text-xs font-semibold leading-tight text-foreground">
                 1. Verified &amp; Sanctioned
               </span>
             </div>
@@ -339,15 +339,15 @@ export function CitizenPaymentProgressDialog({
                 className={cn(
                   'w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all',
                   currentStep >= 2
-                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    ? 'bg-success-600 text-white shadow-2xs'
                     : currentStep === 1
-                    ? 'bg-amber-100 text-amber-800 border-2 border-amber-500 animate-pulse'
+                    ? 'bg-warning-100 text-warning-800 border-2 border-warning-500 animate-pulse'
                     : 'bg-muted text-muted-foreground'
                 )}
               >
                 {currentStep >= 2 ? <CheckCircle2 className="h-4 w-4" /> : '2'}
               </div>
-              <span className="text-[11px] font-semibold leading-tight text-foreground">
+              <span className="text-xs font-semibold leading-tight text-foreground">
                 2. Order Approved
               </span>
             </div>
@@ -358,15 +358,15 @@ export function CitizenPaymentProgressDialog({
                 className={cn(
                   'w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all',
                   currentStep >= 3
-                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    ? 'bg-success-600 text-white shadow-2xs'
                     : currentStep === 2
-                    ? 'bg-blue-100 text-blue-800 border-2 border-blue-500 animate-pulse'
+                    ? 'bg-info-100 text-info-800 border-2 border-info-500 animate-pulse'
                     : 'bg-muted text-muted-foreground'
                 )}
               >
                 {currentStep >= 3 ? <CheckCircle2 className="h-4 w-4" /> : '3'}
               </div>
-              <span className="text-[11px] font-semibold leading-tight text-foreground">
+              <span className="text-xs font-semibold leading-tight text-foreground">
                 3. RTGS Released
               </span>
             </div>
@@ -377,15 +377,15 @@ export function CitizenPaymentProgressDialog({
                 className={cn(
                   'w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all',
                   currentStep >= 4
-                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    ? 'bg-success-600 text-white shadow-2xs'
                     : currentStep === 3
-                    ? 'bg-indigo-100 text-indigo-800 border-2 border-indigo-500 animate-pulse'
+                    ? 'bg-info-100 text-info-800 border-2 border-info-500 animate-pulse'
                     : 'bg-muted text-muted-foreground'
                 )}
               >
                 {currentStep >= 4 ? <CheckCircle2 className="h-4 w-4" /> : '4'}
               </div>
-              <span className="text-[11px] font-semibold leading-tight text-foreground">
+              <span className="text-xs font-semibold leading-tight text-foreground">
                 4. Bank Credited
               </span>
             </div>
@@ -402,7 +402,7 @@ export function CitizenPaymentProgressDialog({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             {/* Payment Order Ref */}
             <div className="p-3 rounded-lg bg-muted/30 border border-border/60">
-              <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
                 <Hash className="h-3 w-3" />
                 {t('payment.order_ref', 'Payment Order Ref / Bill ID')}
               </span>
@@ -413,7 +413,7 @@ export function CitizenPaymentProgressDialog({
 
             {/* RTGS / UTR */}
             <div className="p-3 rounded-lg bg-muted/30 border border-border/60">
-              <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
                 <ShieldCheck className="h-3 w-3" />
                 {t('payment.rtgs_urn', 'RTGS / UTR Reference')}
               </span>
@@ -424,7 +424,7 @@ export function CitizenPaymentProgressDialog({
 
             {/* Release Date */}
             <div className="p-3 rounded-lg bg-muted/30 border border-border/60">
-              <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
                 <Calendar className="h-3 w-3" />
                 {t('payment.release_date', 'Transmission / Release Date')}
               </span>
@@ -435,7 +435,7 @@ export function CitizenPaymentProgressDialog({
 
             {/* Settlement Date */}
             <div className="p-3 rounded-lg bg-muted/30 border border-border/60">
-              <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
                 <Calendar className="h-3 w-3" />
                 {t('payment.settlement_date', 'Bank Settlement Date')}
               </span>
@@ -446,7 +446,7 @@ export function CitizenPaymentProgressDialog({
 
             {/* Bank Name */}
             <div className="p-3 rounded-lg bg-muted/30 border border-border/60">
-              <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
                 <Building className="h-3 w-3" />
                 {t('payment.bank_name', 'Beneficiary Bank')}
               </span>
@@ -457,7 +457,7 @@ export function CitizenPaymentProgressDialog({
 
             {/* Masked Account & IFSC */}
             <div className="p-3 rounded-lg bg-muted/30 border border-border/60">
-              <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
                 <Landmark className="h-3 w-3" />
                 {t('payment.account_and_ifsc', 'Account & IFSC')}
               </span>
@@ -466,7 +466,7 @@ export function CitizenPaymentProgressDialog({
                   {activeStatus?.account_number_mask || (currentClaim?.bank_account_number ? `•••• ${currentClaim.bank_account_number.slice(-4)}` : '•••• —')}
                 </span>
                 {(activeStatus?.ifsc || currentClaim?.bank_ifsc) && (
-                  <Badge variant="outline" className="font-mono text-[10px] py-0 px-1 border-muted-foreground/30">
+                  <Badge variant="outline" className="font-mono text-xs py-0 px-1 border-muted-foreground/30">
                     {activeStatus?.ifsc || currentClaim?.bank_ifsc}
                   </Badge>
                 )}
@@ -476,8 +476,8 @@ export function CitizenPaymentProgressDialog({
         </div>
 
         {/* Statutory Invariant & Security Notice */}
-        <div className="p-3 rounded-lg bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/40 text-[11px] text-blue-800 dark:text-blue-300 flex items-start gap-2">
-          <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+        <div className="p-3 rounded-lg bg-info-50/60 dark:bg-info-950/20 border border-info-200/60 dark:border-info-900/40 text-xs text-info-800 dark:text-info-300 flex items-start gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-info-600 dark:text-info-400" />
           <p className="leading-relaxed">
             {t(
               'payment.statutory_notice',
@@ -505,7 +505,7 @@ export function CitizenPaymentProgressDialog({
           <Button
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="h-8 px-4 text-xs bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 dark:text-slate-900 text-white cursor-pointer"
+            className="h-8 px-4 text-xs bg-muted-900 hover:bg-muted-800 dark:bg-muted-100 dark:hover:bg-muted-200 dark:text-muted-900 text-white cursor-pointer"
           >
             {t('common.close', 'Close')}
           </Button>

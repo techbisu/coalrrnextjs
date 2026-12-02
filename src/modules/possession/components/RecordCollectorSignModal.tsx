@@ -16,6 +16,7 @@ import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { toast } from 'sonner'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { FileCheck, Upload, Loader2, CheckCircle2 } from 'lucide-react'
 
 interface RecordCollectorSignModalProps {
@@ -34,11 +35,14 @@ export function RecordCollectorSignModal({
   onRecorded,
 }: RecordCollectorSignModalProps) {
   const qc = useQueryClient()
+  const t = useAppTranslation('possession')
 
   const [memoNo, setMemoNo] = useState('')
   const [memoDate, setMemoDate] = useState(new Date().toISOString().split('T')[0])
-  const [collectorName, setCollectorName] = useState('Dr. A. Banerjee')
-  const [collectorDesignation, setCollectorDesignation] = useState('District Collector & District Magistrate')
+  // Empty by design: the signatory must be entered from the physical paper record,
+  // never prefilled with a placeholder officer.
+  const [collectorName, setCollectorName] = useState('')
+  const [collectorDesignation, setCollectorDesignation] = useState('')
   const [proofFileId, setProofFileId] = useState('')
   const [proofFileName, setProofFileName] = useState('')
   const [remarks, setRemarks] = useState('')
@@ -58,7 +62,7 @@ export function RecordCollectorSignModal({
         throw new Error('Please attach the scanned copy of the signed Form-IV')
       }
       if (!collectorName.trim()) {
-        throw new Error('Collector name is required')
+        throw new Error(t('ui.collector_sign.label_name'))
       }
 
       const res = await fetch('/api/possession', {
@@ -78,7 +82,7 @@ export function RecordCollectorSignModal({
 
       const data = await res.json()
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to record Collector signature')
+        throw new Error(data.error || t('ui.collector_sign.btn_submit'))
       }
       return data
     },
@@ -90,7 +94,7 @@ export function RecordCollectorSignModal({
       qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Error recording Collector signature')
+      toast.error(err.message || t('ui.collector_sign.success'))
     },
   })
 
@@ -100,17 +104,17 @@ export function RecordCollectorSignModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <FileCheck className="h-5 w-5 text-primary" />
-            Record District Collector Sign-Off (EXTERNAL_OFFLINE)
+            {t('ui.collector_sign.title')}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Enter endorsement details from the physical Form-IV executed on ₹10 stamp paper and attach the scanned return copy.
+            {t('ui.collector_sign.description')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label className="text-[11px]">Collector Endorsement Memo No.</Label>
+              <Label className="text-xs">{t('ui.collector_sign.memo_no_label')}</Label>
               <Input
                 value={memoNo}
                 onChange={(e) => setMemoNo(e.target.value)}
@@ -119,7 +123,7 @@ export function RecordCollectorSignModal({
               />
             </div>
             <div>
-              <Label className="text-[11px]">Endorsement Date</Label>
+              <Label className="text-xs">{t('ui.collector_sign.memo_date_label')}</Label>
               <Input
                 type="date"
                 value={memoDate}
@@ -130,7 +134,7 @@ export function RecordCollectorSignModal({
           </div>
 
           <div>
-            <Label className="text-[11px]">Signatory Officer Name</Label>
+            <Label className="text-xs">{t('ui.collector_sign.signatory_name_label')}</Label>
             <Input
               value={collectorName}
               onChange={(e) => setCollectorName(e.target.value)}
@@ -140,7 +144,7 @@ export function RecordCollectorSignModal({
           </div>
 
           <div>
-            <Label className="text-[11px]">Official Designation</Label>
+            <Label className="text-xs">{t('ui.collector_sign.designation_label')}</Label>
             <Input
               value={collectorDesignation}
               onChange={(e) => setCollectorDesignation(e.target.value)}
@@ -150,14 +154,14 @@ export function RecordCollectorSignModal({
           </div>
 
           <div>
-            <Label className="text-[11px]">Scanned Form-IV Stamp Copy (PDF / Scan Image)</Label>
+            <Label className="text-xs">{t('ui.collector_sign.proof_label')}</Label>
             <div className="mt-1 flex items-center gap-2">
               <Label
                 htmlFor="collector-proof-upload"
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-input bg-background hover:bg-accent text-xs cursor-pointer font-medium"
               >
                 <Upload className="h-3.5 w-3.5 text-primary" />
-                {proofFileName ? 'Replace File' : 'Upload Scanned Copy'}
+                {proofFileName ? t('ui.collector_sign.replace_file') : t('ui.collector_sign.upload_file')}
               </Label>
               <input
                 id="collector-proof-upload"
@@ -167,7 +171,7 @@ export function RecordCollectorSignModal({
                 onChange={handleFileUpload}
               />
               {proofFileName && (
-                <span className="font-mono text-[11px] text-muted-foreground truncate">
+                <span className="font-mono text-xs text-muted-foreground truncate">
                   {proofFileName} (ID: {proofFileId})
                 </span>
               )}
@@ -175,11 +179,11 @@ export function RecordCollectorSignModal({
           </div>
 
           <div>
-            <Label className="text-[11px]">Additional Remarks / Endorsement Notes</Label>
+            <Label className="text-xs">{t('ui.collector_sign.remarks_label')}</Label>
             <Textarea
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
-              placeholder="Any conditions or remarks recorded on the physical deed..."
+              placeholder="{t('ui.collector_sign.remarks_placeholder')}"
               className="text-xs mt-1"
               rows={2}
             />
@@ -194,7 +198,7 @@ export function RecordCollectorSignModal({
             disabled={signMutation.isPending}
             className="text-xs"
           >
-            Cancel
+            {t('ui.list.btn_cancel')}
           </Button>
           <Button
             type="button"
@@ -210,7 +214,7 @@ export function RecordCollectorSignModal({
             ) : (
               <>
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Record Collector Sign-off
+                {t('ui.collector_sign.btn_record')}
               </>
             )}
           </Button>

@@ -237,7 +237,7 @@ function KhatianRowEditor({
   return (
     <div className="p-3 rounded-lg border bg-muted/10 space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
           Khatian Entry #{index + 1}
         </span>
         {canRemove && (
@@ -251,7 +251,7 @@ function KhatianRowEditor({
       {/* Row 1: Khatian Type + Number */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <div className="space-y-1">
-          <Label className="text-[11px] font-semibold">Khatian Type *</Label>
+          <Label className="text-xs font-semibold">Khatian Type *</Label>
           <Select value={row.khatian_type} onValueChange={(v) => onChange({ ...row, khatian_type: v })}>
             <SelectTrigger className="h-8 text-xs bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -263,14 +263,14 @@ function KhatianRowEditor({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-[11px] font-semibold">Khatian Number</Label>
+          <Label className="text-xs font-semibold">Khatian Number</Label>
           <Input type="text" placeholder="e.g. 345/2" value={row.khatian_no}
             onChange={(e) => onChange({ ...row, khatian_no: e.target.value })}
             className="h-8 text-xs font-mono bg-background" />
         </div>
 
         <div className="space-y-1">
-          <Label className="text-[11px] font-semibold">Share Area (Acres) *</Label>
+          <Label className="text-xs font-semibold">Share Area (Acres) *</Label>
           <Input type="number" step="0.0001" min="0" placeholder="0.0000"
             value={row.share_acres}
             onChange={(e) => onChange({ ...row, share_acres: e.target.value })}
@@ -278,7 +278,7 @@ function KhatianRowEditor({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-[11px] font-semibold">Owner Type *</Label>
+          <Label className="text-xs font-semibold">Owner Type *</Label>
           <Select value={row.owner_type} onValueChange={handleOwnerTypeChange}>
             <SelectTrigger className="h-8 text-xs bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -296,7 +296,7 @@ function KhatianRowEditor({
         {isGovt ? (
           <>
             <div className="space-y-1 md:col-span-2">
-              <Label className="text-[11px] font-semibold">Department *</Label>
+              <Label className="text-xs font-semibold">Department *</Label>
               <Select value={row.dept_preset} onValueChange={handlePresetChange}>
                 <SelectTrigger className="h-8 text-xs bg-background"><SelectValue placeholder="Select departmentâ€¦" /></SelectTrigger>
                 <SelectContent>
@@ -313,7 +313,7 @@ function KhatianRowEditor({
               )}
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">Dept Code</Label>
+              <Label className="text-xs font-semibold">Dept Code</Label>
               <Input type="text" value={row.dept_code}
                 onChange={(e) => onChange({ ...row, dept_code: e.target.value.toUpperCase() })}
                 placeholder="e.g. NHAI" className="h-8 text-xs font-mono bg-background uppercase" />
@@ -322,13 +322,13 @@ function KhatianRowEditor({
         ) : (
           <>
             <div className="space-y-1 md:col-span-2">
-              <Label className="text-[11px] font-semibold">Full Name *</Label>
+              <Label className="text-xs font-semibold">Full Name *</Label>
               <Input type="text" placeholder="e.g. Ramesh Mahato" value={row.owner_name}
                 onChange={(e) => onChange({ ...row, owner_name: e.target.value })}
                 className="h-8 text-xs bg-background" />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">PAN Number (Optional)</Label>
+              <Label className="text-xs font-semibold">PAN Number (Optional)</Label>
               <Input type="text" placeholder="ABCDE1234F" maxLength={10}
                 value={row.pan_no}
                 onChange={(e) => onChange({ ...row, pan_no: e.target.value.toUpperCase() })}
@@ -353,8 +353,8 @@ function PlotDetailCard({ plot }: { plot: PlotScheduleItem }) {
     <div className={cn(
       "p-3 rounded-lg border space-y-2 text-xs",
       isFullyAllocated ? "border-red-300/50 bg-red-50/40 dark:bg-red-950/20"
-        : isNearlyFull ? "border-amber-300/50 bg-amber-50/40 dark:bg-amber-950/20"
-        : "border-emerald-300/30 bg-emerald-50/30 dark:bg-emerald-950/10"
+        : isNearlyFull ? "border-warning-300/50 bg-warning-50/40 dark:bg-warning-950/20"
+        : "border-success-300/30 bg-success-50/30 dark:bg-success-950/10"
     )}>
       <div className="flex items-center gap-2 font-semibold text-foreground">
         <Info className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -362,52 +362,52 @@ function PlotDetailCard({ plot }: { plot: PlotScheduleItem }) {
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1.5">
         <div>
-          <div className="text-[10px] text-muted-foreground">Plot Type</div>
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-semibold bg-primary/10 text-primary border-primary/30 mt-0.5">
+          <div className="text-xs text-muted-foreground">Plot Type</div>
+          <Badge variant="outline" className="text-xs px-1.5 py-0 font-semibold bg-primary/10 text-primary border-primary/30 mt-0.5">
             {getPlotTypeLabel(plot.plot_ty)}
           </Badge>
         </div>
         <div>
-          <div className="text-[10px] text-muted-foreground">Plot Number</div>
+          <div className="text-xs text-muted-foreground">Plot Number</div>
           <div className="font-mono font-bold">{getDisplayPlotNo(plot.plot_no, plot.state_lgd, plot.mouza_lgd, plot.plot_ty)}</div>
         </div>
         <div>
-          <div className="text-[10px] text-muted-foreground">Bata / Sub-Plot No</div>
+          <div className="text-xs text-muted-foreground">Bata / Sub-Plot No</div>
           <div className="font-mono">{plot.bata_no || "â€”"}</div>
         </div>
         <div>
-          <div className="text-[10px] text-muted-foreground">Mouza</div>
+          <div className="text-xs text-muted-foreground">Mouza</div>
           <div className="truncate">{plot.mouza_name || "â€”"}</div>
         </div>
         <div>
-          <div className="text-[10px] text-muted-foreground">Total Area</div>
+          <div className="text-xs text-muted-foreground">Total Area</div>
           <div className="font-mono font-semibold">{plot.area.toFixed(4)} Ac</div>
         </div>
         <div>
-          <div className="text-[10px] text-muted-foreground">Already Allocated</div>
-          <div className={cn("font-mono font-semibold", plot.allocated_area > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+          <div className="text-xs text-muted-foreground">Already Allocated</div>
+          <div className={cn("font-mono font-semibold", plot.allocated_area > 0 ? "text-warning-700 dark:text-warning-400" : "text-muted-foreground")}>
             {plot.allocated_area.toFixed(4)} Ac
           </div>
         </div>
         <div>
-          <div className="text-[10px] text-muted-foreground">Remaining Area</div>
+          <div className="text-xs text-muted-foreground">Remaining Area</div>
           <div className={cn("font-mono font-bold",
             isFullyAllocated ? "text-red-600 dark:text-red-400"
-              : isNearlyFull ? "text-amber-600 dark:text-amber-400"
-              : "text-emerald-700 dark:text-emerald-400"
+              : isNearlyFull ? "text-warning-600 dark:text-warning-400"
+              : "text-success-700 dark:text-success-400"
           )}>
             {remaining.toFixed(4)} Ac
-            {isFullyAllocated && <span className="ml-1 text-[10px] font-normal">(Fully Allocated)</span>}
+            {isFullyAllocated && <span className="ml-1 text-xs font-normal">(Fully Allocated)</span>}
           </div>
         </div>
         <div>
-          <div className="text-[10px] text-muted-foreground">Possession Status</div>
+          <div className="text-xs text-muted-foreground">Possession Status</div>
           {plot.poss_status === "TAKEN" ? (
-            <Badge className="text-[10px] px-1.5 py-0 font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 mt-0.5">
+            <Badge className="text-xs px-1.5 py-0 font-semibold bg-success-500/15 text-success-700 dark:text-success-400 border border-success-500/30 mt-0.5">
               TAKEN
             </Badge>
           ) : (
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-medium text-muted-foreground mt-0.5">
+            <Badge variant="outline" className="text-xs px-1.5 py-0 font-medium text-muted-foreground mt-0.5">
               {plot.poss_status || "PENDING"}
             </Badge>
           )}
@@ -716,9 +716,9 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                 </h4>
 
                 {data?.plot_schedules && data.plot_schedules.length === 0 && (
-                  <div className="p-3.5 rounded-lg border border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/20">
-                    <div className="flex items-center gap-2 font-semibold text-xs text-amber-800 dark:text-amber-300">
-                      <AlertCircle className="w-4 h-4 text-amber-600" />
+                  <div className="p-3.5 rounded-lg border border-warning-500/40 bg-warning-50/60 dark:bg-warning-950/20">
+                    <div className="flex items-center gap-2 font-semibold text-xs text-warning-800 dark:text-warning-300">
+                      <AlertCircle className="w-4 h-4 text-warning-600" />
                       <span>No Plot Schedule in this Proposal</span>
                     </div>
                   </div>
@@ -800,7 +800,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                       <span className="text-muted-foreground">|</span>
                       <span>This batch: <strong className={modeAExceeds ? "text-red-600" : "text-primary"}>{modeABatchTotal.toFixed(4)} Ac</strong></span>
                       <span className="text-muted-foreground">|</span>
-                      <span>Remaining after save: <strong className={modeAExceeds ? "text-red-600 font-bold" : "text-emerald-600 dark:text-emerald-400"}>
+                      <span>Remaining after save: <strong className={modeAExceeds ? "text-red-600 font-bold" : "text-success-600 dark:text-success-400"}>
                         {modeAExceeds ? `âš  Exceeds by ${(modeABatchTotal - (selectedPlot.area - selectedPlot.allocated_area)).toFixed(4)} Ac` : `${modeARemaining.toFixed(4)} Ac`}
                       </strong></span>
                     </div>
@@ -933,7 +933,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                     return (
                       <div key={row.id} className="p-3 rounded-lg border bg-muted/10 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-muted-foreground">Plot #{idx + 1}</span>
+                          <span className="text-xs font-bold text-muted-foreground">Plot #{idx + 1}</span>
                           {plotRows.length > 1 && (
                             <Button type="button" variant="ghost" size="icon"
                               onClick={() => setPlotRows((prev) => prev.filter((r) => r.id !== row.id))}
@@ -944,7 +944,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
-                            <Label className="text-[11px] font-semibold">Select Plot *</Label>
+                            <Label className="text-xs font-semibold">Select Plot *</Label>
                             <Select value={row.schedule_id}
                               onValueChange={(val) => setPlotRows((prev) => prev.map((r) => r.id === row.id ? { ...r, schedule_id: val } : r))}>
                               <SelectTrigger className="h-8 text-xs bg-background">
@@ -965,7 +965,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                             </Select>
                           </div>
                           <div className="space-y-1">
-                            <Label className="text-[11px] font-semibold">
+                            <Label className="text-xs font-semibold">
                               Share Area (Acres) *
                               {plotRemaining !== null && (
                                 <span className="ml-1.5 text-muted-foreground font-normal">max {plotRemaining.toFixed(4)}</span>
@@ -1030,12 +1030,12 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
           </div>
           <div className="flex items-center gap-2">
             {kpi.isLocked ? (
-              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 gap-1.5 py-1 px-2.5 text-xs font-semibold">
-                <Lock className="w-3.5 h-3.5 text-emerald-600" /><span>Locked & Claim Window Open</span>
+              <Badge className="bg-success-500/15 text-success-700 dark:text-success-400 border border-success-500/30 gap-1.5 py-1 px-2.5 text-xs font-semibold">
+                <Lock className="w-3.5 h-3.5 text-success-600" /><span>Locked & Claim Window Open</span>
               </Badge>
             ) : (
-              <Badge variant="outline" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 gap-1.5 py-1 px-2.5 text-xs font-semibold">
-                <Unlock className="w-3.5 h-3.5 text-amber-600" /><span>Drafting (Citizen Claim Closed)</span>
+              <Badge variant="outline" className="bg-warning-500/10 text-warning-700 dark:text-warning-400 border-warning-500/30 gap-1.5 py-1 px-2.5 text-xs font-semibold">
+                <Unlock className="w-3.5 h-3.5 text-warning-600" /><span>Drafting (Citizen Claim Closed)</span>
               </Badge>
             )}
           </div>
@@ -1049,7 +1049,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
               <MapPin className="w-3.5 h-3.5 text-primary" />
             </div>
             <div className="text-xl font-bold font-mono tracking-tight">{kpi.totalPlots}</div>
-            <div className="text-[11px] text-muted-foreground">Unique land parcels</div>
+            <div className="text-xs text-muted-foreground">Unique land parcels</div>
           </div>
           <div className="p-3 rounded-lg border bg-card shadow-2xs">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
@@ -1057,31 +1057,31 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
               <Users className="w-3.5 h-3.5 text-primary" />
             </div>
             <div className="text-xl font-bold font-mono tracking-tight">{kpi.totalShares}</div>
-            <div className="text-[11px] text-muted-foreground">{kpi.totalAcres} Acres combined</div>
+            <div className="text-xs text-muted-foreground">{kpi.totalAcres} Acres combined</div>
           </div>
           <div className="p-3 rounded-lg border bg-card shadow-2xs">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
               <span className="text-xs font-medium">Active Claimed</span>
-              <FileText className="w-3.5 h-3.5 text-blue-600" />
+              <FileText className="w-3.5 h-3.5 text-info-600" />
             </div>
-            <div className="text-xl font-bold font-mono text-blue-600 dark:text-blue-400 tracking-tight">{kpi.claimedShares + kpi.autoClaimedShares}</div>
-            <div className="text-[11px] text-muted-foreground">{kpi.claimedShares} Citizen{" · "}{kpi.autoClaimedShares} Govt</div>
+            <div className="text-xl font-bold font-mono text-info-600 dark:text-info-400 tracking-tight">{kpi.claimedShares + kpi.autoClaimedShares}</div>
+            <div className="text-xs text-muted-foreground">{kpi.claimedShares} Citizen{" · "}{kpi.autoClaimedShares} Govt</div>
           </div>
           <div className="p-3 rounded-lg border bg-card shadow-2xs">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
               <span className="text-xs font-medium">Confirmed Title</span>
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <ShieldCheck className="w-3.5 h-3.5 text-success-600" />
             </div>
-            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight">{kpi.confirmedShares}</div>
-            <div className="text-[11px] text-muted-foreground">Title Cleared / Locked</div>
+            <div className="text-xl font-bold font-mono text-success-600 dark:text-success-400 tracking-tight">{kpi.confirmedShares}</div>
+            <div className="text-xs text-muted-foreground">Title Cleared / Locked</div>
           </div>
           <div className="p-3 rounded-lg border bg-card shadow-2xs">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
               <span className="text-xs font-medium">Unclaimed Shares</span>
-              <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+              <AlertCircle className="w-3.5 h-3.5 text-warning-600" />
             </div>
-            <div className="text-xl font-bold font-mono text-amber-600 tracking-tight">{kpi.unclaimedShares}</div>
-            <div className="text-[11px] text-muted-foreground">Awaiting citizen Form-I</div>
+            <div className="text-xl font-bold font-mono text-warning-600 tracking-tight">{kpi.unclaimedShares}</div>
+            <div className="text-xs text-muted-foreground">Awaiting citizen Form-I</div>
           </div>
         </div>
 
@@ -1114,7 +1114,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
               }}
               disabled={populateMutation.isPending || !selectedProposalId}
               className="h-8 text-xs font-semibold gap-1.5 text-primary border-primary/30 hover:bg-primary/5">
-              {populateMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-500" />}
+              {populateMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-warning-500" />}
               <span>Fetch RoR & Populate</span>
             </Button>
             <Button type="button" variant="outline" size="sm"
@@ -1137,7 +1137,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                   }
                 }}
                 disabled={lockMutation.isPending || kpi.totalShares === 0}
-                className="h-8 text-xs font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white">
+                className="h-8 text-xs font-semibold gap-1.5 bg-success-600 hover:bg-success-700 text-white">
                 {lockMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
                 <span>Lock Share Register</span>
               </Button>
@@ -1150,7 +1150,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
-                <tr className="bg-muted/60 border-b text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <tr className="bg-muted/60 border-b text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   <th className="py-2.5 px-3">Share Reg ID</th>
                   <th className="py-2.5 px-3">Plot & Mouza</th>
                   <th className="py-2.5 px-3">Khatian</th>
@@ -1178,7 +1178,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                       <div className="flex flex-col items-center justify-center gap-1.5">
                         <Layers className="w-6 h-6 text-muted-foreground/60" />
                         <span className="font-medium text-xs">No share register entries found</span>
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           Click &quot;Fetch RoR &amp; Populate&quot; or &quot;Add Share Entry&quot; to register landowners.
                         </span>
                       </div>
@@ -1187,7 +1187,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                 ) : (
                   filteredEntries.map((row) => (
                     <tr key={row.share_reg_id} className="hover:bg-muted/40 transition-colors">
-                      <td className="py-2.5 px-3 font-mono font-medium text-[11px] text-muted-foreground">{row.share_reg_id}</td>
+                      <td className="py-2.5 px-3 font-mono font-medium text-xs text-muted-foreground">{row.share_reg_id}</td>
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-foreground font-mono">
                           {formatPlotHumanReadable({
@@ -1195,12 +1195,12 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                           })}
                         </div>
                         {row.mouza_name && (
-                          <div className="text-[10px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             {formatMouzaWithJl(row.mouza_name, (row as any).jl_no)}
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px]">
+                      <td className="py-2.5 px-3 font-mono text-xs">
                         {formatKhatianHumanReadable({
                           khatianNo: row.khatian_no,
                         })}
@@ -1209,12 +1209,12 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                         <div className="font-medium text-foreground">{row.owner_name}</div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           {row.pan_last4 && (
-                            <Badge variant="outline" className="text-[10px] px-1 py-0 font-mono text-muted-foreground">
+                            <Badge variant="outline" className="text-xs px-1 py-0 font-mono text-muted-foreground">
                               PAN â€¢â€¢â€¢â€¢{row.pan_last4}
                             </Badge>
                           )}
                           {row.owner_code && (
-                            <Badge variant="outline" className="text-[10px] px-1 py-0 font-mono text-muted-foreground">
+                            <Badge variant="outline" className="text-xs px-1 py-0 font-mono text-muted-foreground">
                               {row.owner_code}
                             </Badge>
                           )}
@@ -1222,11 +1222,11 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                       </td>
                       <td className="py-2.5 px-3">
                         <Badge variant="secondary" className={cn(
-                          "text-[10px] font-semibold px-1.5 py-0",
-                          row.owner_type === "CITIZEN" && "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+                          "text-xs font-semibold px-1.5 py-0",
+                          row.owner_type === "CITIZEN" && "bg-info-50 text-info-700 dark:bg-info-950 dark:text-info-300",
                           row.owner_type === "GOVT_DEPARTMENT" && "bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
-                          row.owner_type === "FOREST_DEPARTMENT" && "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-                          row.owner_type === "PATTA_HOLDER" && "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                          row.owner_type === "FOREST_DEPARTMENT" && "bg-success-50 text-success-700 dark:bg-success-950 dark:text-success-300",
+                          row.owner_type === "PATTA_HOLDER" && "bg-warning-50 text-warning-700 dark:bg-warning-950 dark:text-warning-300"
                         )}>
                           {row.owner_type}
                         </Badge>
@@ -1234,11 +1234,11 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                       <td className="py-2.5 px-3 text-right font-mono font-semibold">{row.share_acres.toFixed(4)}</td>
                       <td className="py-2.5 px-3 text-center">
                         <Badge className={cn(
-                          "text-[10px] font-semibold px-2 py-0.5",
-                          row.share_status === "UNCLAIMED" && "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300/40",
-                          row.share_status === "CLAIMED" && "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-300/40",
+                          "text-xs font-semibold px-2 py-0.5",
+                          row.share_status === "UNCLAIMED" && "bg-warning-100 text-warning-800 dark:bg-warning-900/40 dark:text-warning-300 border border-warning-300/40",
+                          row.share_status === "CLAIMED" && "bg-success-100 text-success-800 dark:bg-success-900/40 dark:text-success-300 border border-success-300/40",
                           row.share_status === "AUTO_CLAIMED" && "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 border border-purple-300/40",
-                          row.share_status === "CONFIRMED" && "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 border border-blue-300/40"
+                          row.share_status === "CONFIRMED" && "bg-info-100 text-info-800 dark:bg-info-900/40 dark:text-info-300 border border-info-300/40"
                         )}>
                           {row.share_status}
                         </Badge>
@@ -1247,12 +1247,12 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                         {row.claim_code ? (
                           <button type="button"
                             onClick={() => row.claim_id && onViewClaim?.(row.claim_id)}
-                            className="font-mono text-[11px] font-semibold text-primary hover:underline flex items-center gap-1">
+                            className="font-mono text-xs font-semibold text-primary hover:underline flex items-center gap-1">
                             <FileText className="w-3 h-3" />
                             <span>{row.claim_code}</span>
                           </button>
                         ) : (
-                          <span className="text-muted-foreground text-[11px]">Unclaimed</span>
+                          <span className="text-muted-foreground text-xs">Unclaimed</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3 text-right">

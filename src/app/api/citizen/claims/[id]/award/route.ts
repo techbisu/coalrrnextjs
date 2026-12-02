@@ -92,7 +92,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       `TOTAL DETERMINED AWARD AMOUNT: Rs. ${totalAward > 0 ? totalAward.toLocaleString('en-IN') : 'Under Final Area Scrutiny'}`,
       `Bank Account: ${claim.bank_account_number ? '•••• ' + claim.bank_account_number.slice(-4) : 'N/A'} (${claim.bank_name || 'N/A'})`,
       `IFSC Code: ${claim.bank_ifsc || 'N/A'}`,
-      `Award Status: ${claim.state === 'Approved' || totalAward > 0 ? 'SANCTIONED & PREPARED' : claim.state}`,
+      `Award Status: ${claim.state === 'APPROVED' || totalAward > 0 ? 'SANCTIONED & PREPARED' : claim.state}`,
     ]
 
     const pdfBuffer = await generateVectorPdfFallback('COMPENSATION & SOLATIUM AWARD SHEET', lines)

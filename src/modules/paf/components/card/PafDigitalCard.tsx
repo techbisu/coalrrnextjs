@@ -103,10 +103,10 @@ export function PafDigitalCard({
               <div className="font-extrabold text-[7pt] tracking-wide uppercase text-white font-sans">
                 {pafCardConfig.company.nameEn}
               </div>
-              <div className="text-[4.5pt] text-blue-100 font-medium tracking-tight">
+              <div className="text-[4.5pt] text-info-100 font-medium tracking-tight">
                 {pafCardConfig.company.subsidiaryText}
               </div>
-              <div className="text-[4.5pt] text-blue-200 font-normal">
+              <div className="text-[4.5pt] text-info-200 font-normal">
                 {pafCardConfig.company.nameBn} • {pafCardConfig.company.nameHi}
               </div>
             </div>
@@ -144,10 +144,10 @@ export function PafDigitalCard({
             <div className="font-extrabold text-[12.5px] tracking-wide uppercase text-white drop-shadow-sm font-sans">
               {pafCardConfig.company.nameEn}
             </div>
-            <div className="text-[8px] text-blue-100 font-medium tracking-tight">
+            <div className="text-[8px] text-info-100 font-medium tracking-tight">
               {pafCardConfig.company.subsidiaryText}
             </div>
-            <div className="text-[8px] text-blue-200 font-normal">
+            <div className="text-[8px] text-info-200 font-normal">
               {pafCardConfig.company.nameBn} • {pafCardConfig.company.nameHi}
             </div>
           </div>
@@ -180,7 +180,7 @@ export function PafDigitalCard({
     if (forPrint) {
       return (
         <div
-          className="relative flex flex-col justify-between border border-slate-300 overflow-hidden box-border bg-white"
+          className="relative flex flex-col justify-between border border-muted-300 overflow-hidden box-border bg-white"
           style={cardStyle}
         >
           {/* Top Blue Header */}
@@ -191,7 +191,7 @@ export function PafDigitalCard({
             {renderWatermark()}
 
             {/* Passport Photo Frame */}
-            <div className="w-[18.5mm] h-[22.5mm] shrink-0 rounded border border-slate-300 bg-slate-100 p-[0.5mm] flex items-center justify-center overflow-hidden">
+            <div className="w-[18.5mm] h-[22.5mm] shrink-0 rounded border border-muted-300 bg-muted-100 p-[0.5mm] flex items-center justify-center overflow-hidden">
               {cardData.photoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -200,7 +200,7 @@ export function PafDigitalCard({
                   className="w-full h-full object-cover rounded"
                 />
               ) : (
-                <div className="flex flex-col items-center justify-center text-slate-400">
+                <div className="flex flex-col items-center justify-center text-muted-400">
                   <svg className="w-[6.5mm] h-[6.5mm]" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
                   </svg>
@@ -211,58 +211,58 @@ export function PafDigitalCard({
 
             {/* Personal Details */}
             <div className="flex-1 min-w-0 pr-[1mm] space-y-[0.6mm]">
-              <div className="font-black text-[8.5pt] text-slate-900 tracking-wide uppercase truncate leading-tight border-b border-slate-200 pb-[0.3mm]">
+              <div className="font-black text-[8.5pt] text-muted-900 tracking-wide uppercase truncate leading-tight border-b border-muted-200 pb-[0.3mm]">
                 {cardData.holderName}
               </div>
 
-              <div className="font-semibold text-slate-800 text-[6.8pt] truncate">
+              <div className="font-semibold text-muted-800 text-[6.8pt] truncate">
                 {cardData.careOf}
               </div>
 
-              <div className="flex items-center gap-[2mm] text-[6.5pt] font-semibold text-slate-800">
+              <div className="flex items-center gap-[2mm] text-[6.5pt] font-semibold text-muted-800">
                 <span>{cardData.dobFormatted}</span>
                 <span>•</span>
                 <span>{cardData.gender}</span>
               </div>
 
               <div className="flex items-center gap-[1.5mm] text-[6.2pt] leading-none">
-                <span className="text-slate-500 font-medium">Category:</span>
-                <span className="font-bold text-slate-900 bg-blue-50 px-[1mm] py-[0.3mm] rounded border border-blue-200 uppercase">
+                <span className="text-muted-500 font-medium">Category:</span>
+                <span className="font-bold text-muted-900 bg-info-50 px-[1mm] py-[0.3mm] rounded border border-info-200 uppercase">
                   {(cardData.category || 'PAF').replace(/_/g, ' ')}
                 </span>
                 {cardData.villageName && (
                   <>
-                    <span className="text-slate-300">•</span>
-                    <span className="font-semibold text-slate-800">{cardData.villageName}</span>
+                    <span className="text-muted-300">•</span>
+                    <span className="font-semibold text-muted-800">{cardData.villageName}</span>
                   </>
                 )}
               </div>
 
-              <div className="text-[6.2pt] text-slate-700 leading-tight font-medium line-clamp-2">
+              <div className="text-[6.2pt] text-muted-700 leading-tight font-medium line-clamp-2">
                 {cardData.fullAddress}
               </div>
             </div>
 
             {/* Scannable QR Code */}
-            <div className="w-[17mm] h-[17mm] shrink-0 flex flex-col items-center justify-center bg-white p-[0.3mm] rounded border border-slate-200 shadow-2xs">
+            <div className="w-[17mm] h-[17mm] shrink-0 flex flex-col items-center justify-center bg-white p-[0.3mm] rounded border border-muted-200 shadow-2xs">
               {qrDataUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={qrDataUrl} alt="PAF QR Code" className="w-full h-full object-contain" />
               ) : (
-                <div className="w-full h-full bg-slate-100 rounded" />
+                <div className="w-full h-full bg-muted-100 rounded" />
               )}
             </div>
           </div>
 
           {/* Security Identifier Footer */}
-          <div className="relative z-10 w-full py-[1.2mm] px-[2.5mm] bg-white border-t border-slate-200 flex items-center justify-between">
-            <span className="text-[5.5pt] font-mono font-bold text-slate-500 uppercase">ISO CR-80 PVC</span>
-            <div className="flex items-center gap-[2mm] font-mono font-black text-[9.5pt] text-slate-900 tabular-nums select-all">
+          <div className="relative z-10 w-full py-[1.2mm] px-[2.5mm] bg-white border-t border-muted-200 flex items-center justify-between">
+            <span className="text-[5.5pt] font-mono font-bold text-muted-500 uppercase">ISO CR-80 PVC</span>
+            <div className="flex items-center gap-[2mm] font-mono font-black text-[9.5pt] text-muted-900 tabular-nums select-all">
               {secIdChunks.map((chunk, idx) => (
                 <span key={idx} className="tracking-wider">{chunk}</span>
               ))}
             </div>
-            <span className="text-[5.5pt] font-mono text-slate-400">ECL R&amp;R</span>
+            <span className="text-[5.5pt] font-mono text-muted-400">ECL R&amp;R</span>
           </div>
         </div>
       )
@@ -270,7 +270,7 @@ export function PafDigitalCard({
 
     return (
       <div
-        className="relative flex flex-col justify-between border border-slate-300 overflow-hidden shadow-lg hover:shadow-xl transition-shadow bg-white dark:bg-slate-900 rounded-xl"
+        className="relative flex flex-col justify-between border border-muted-300 overflow-hidden shadow-lg hover:shadow-xl transition-shadow bg-white dark:bg-muted-900 rounded-xl"
         style={cardStyle}
       >
         {/* Top Blue Header */}
@@ -281,7 +281,7 @@ export function PafDigitalCard({
           {renderWatermark()}
 
           {/* Passport Photo Frame */}
-          <div className="w-[92px] h-[116px] shrink-0 rounded-lg border-2 border-slate-300 bg-slate-100 p-1 shadow-inner flex items-center justify-center overflow-hidden">
+          <div className="w-[92px] h-[116px] shrink-0 rounded-lg border-2 border-muted-300 bg-muted-100 p-1 shadow-inner flex items-center justify-center overflow-hidden">
             {cardData.photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -290,26 +290,26 @@ export function PafDigitalCard({
                 className="w-full h-full object-cover rounded"
               />
             ) : (
-              <div className="flex flex-col items-center justify-center text-slate-400">
+              <div className="flex flex-col items-center justify-center text-muted-400">
                 <svg className="w-12 h-12" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
                 </svg>
-                <span className="text-[9px] uppercase tracking-wider font-semibold mt-1">Photo</span>
+                <span className="text-xs uppercase tracking-wider font-semibold mt-1">Photo</span>
               </div>
             )}
           </div>
 
           {/* Personal Details */}
           <div className="flex-1 min-w-0 pr-1 space-y-1">
-            <div className="font-black text-[15px] text-slate-900 tracking-wide uppercase truncate leading-tight border-b border-slate-200/80 pb-1">
+            <div className="font-black text-[15px] text-muted-900 tracking-wide uppercase truncate leading-tight border-b border-muted-200/80 pb-1">
               {cardData.holderName}
             </div>
 
-            <div className="font-semibold text-slate-800 text-[12.5px] truncate">
+            <div className="font-semibold text-muted-800 text-[12.5px] truncate">
               {cardData.careOf}
             </div>
 
-            <div className="flex items-center gap-2.5 text-[12px] font-semibold text-slate-800">
+            <div className="flex items-center gap-2.5 text-[12px] font-semibold text-muted-800">
               <span>{cardData.dobFormatted}</span>
               <span>•</span>
               <span>{cardData.gender}</span>
@@ -317,47 +317,47 @@ export function PafDigitalCard({
 
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px]">
               <div className="inline-flex items-center gap-1.5 min-w-0">
-                <span className="text-slate-500 font-medium text-[11px]">Category:</span>
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-bold bg-blue-50 text-blue-900 border border-blue-200 uppercase tracking-wide">
+                <span className="text-muted-500 font-medium text-xs">Category:</span>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-bold bg-info-50 text-info-900 border border-info-200 uppercase tracking-wide">
                   {(cardData.category || 'PAF').replace(/_/g, ' ')}
                 </span>
               </div>
               {cardData.villageName && (
-                <div className="inline-flex items-center gap-1 text-slate-600 font-medium text-[11.5px]">
-                  <span className="text-slate-300">•</span>
-                  <span className="text-slate-800 font-semibold">{cardData.villageName}</span>
+                <div className="inline-flex items-center gap-1 text-muted-600 font-medium text-[11.5px]">
+                  <span className="text-muted-300">•</span>
+                  <span className="text-muted-800 font-semibold">{cardData.villageName}</span>
                 </div>
               )}
             </div>
 
-            <div className="text-[11.5px] text-slate-700 leading-snug font-medium line-clamp-2 pt-0.5">
+            <div className="text-[11.5px] text-muted-700 leading-snug font-medium line-clamp-2 pt-0.5">
               {cardData.fullAddress}
             </div>
           </div>
 
           {/* Scannable QR Code */}
-          <div className="w-[88px] h-[88px] shrink-0 flex flex-col items-center justify-center bg-white p-1 rounded-lg border border-slate-200 shadow-sm">
+          <div className="w-[88px] h-[88px] shrink-0 flex flex-col items-center justify-center bg-white p-1 rounded-lg border border-muted-200 shadow-sm">
             {qrDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={qrDataUrl} alt="PAF QR Code" className="w-full h-full object-contain" />
             ) : (
-              <div className="w-full h-full bg-slate-100 animate-pulse rounded" />
+              <div className="w-full h-full bg-muted-100 animate-pulse rounded" />
             )}
           </div>
         </div>
 
         {/* Security Identifier Footer */}
-        <div className="relative z-10 w-full py-1.5 px-3.5 bg-white border-t border-slate-200 flex items-center justify-between">
+        <div className="relative z-10 w-full py-1.5 px-3.5 bg-white border-t border-muted-200 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[9.5px] font-mono font-bold text-slate-500 uppercase">CR-80 PVC</span>
+            <div className="h-2 w-2 rounded-full bg-success-500 animate-pulse" />
+            <span className="text-[9.5px] font-mono font-bold text-muted-500 uppercase">CR-80 PVC</span>
           </div>
-          <div className="flex items-center gap-2.5 font-mono font-black text-[16px] text-slate-900 tabular-nums select-all">
+          <div className="flex items-center gap-2.5 font-mono font-black text-[16px] text-muted-900 tabular-nums select-all">
             {secIdChunks.map((chunk, idx) => (
               <span key={idx} className="tracking-wider">{chunk}</span>
             ))}
           </div>
-          <span className="text-[9.5px] font-mono text-slate-400">ECL R&amp;R</span>
+          <span className="text-[9.5px] font-mono text-muted-400">ECL R&amp;R</span>
         </div>
       </div>
     )
@@ -370,22 +370,22 @@ export function PafDigitalCard({
     if (forPrint) {
       return (
         <div
-          className="relative flex flex-col justify-between border border-slate-300 overflow-hidden box-border bg-white"
+          className="relative flex flex-col justify-between border border-muted-300 overflow-hidden box-border bg-white"
           style={cardStyle}
         >
           {/* Top Blue Header */}
           {renderHeader(false)}
 
           {/* Main Policy Content Area */}
-          <div className="relative z-10 flex-1 px-[3mm] py-[1.8mm] flex flex-col justify-between text-[6.2pt] text-slate-800 leading-tight">
+          <div className="relative z-10 flex-1 px-[3mm] py-[1.8mm] flex flex-col justify-between text-[6.2pt] text-muted-800 leading-tight">
             {renderWatermark()}
 
             <div className="space-y-[1.2mm]">
               <div>
-                <div className="font-black text-[7.2pt] text-slate-900 leading-tight">
+                <div className="font-black text-[7.2pt] text-muted-900 leading-tight">
                   {cardData.issuingAuthority.startsWith('निर्गम') ? (
                     <>
-                      <span className="block font-semibold text-blue-900 text-[6.5pt]">{pafCardConfig.policy.policyHeader}</span>
+                      <span className="block font-semibold text-info-900 text-[6.5pt]">{pafCardConfig.policy.policyHeader}</span>
                       <span className="font-bold">{cardData.issuingAuthority}</span>
                     </>
                   ) : (
@@ -395,29 +395,29 @@ export function PafDigitalCard({
               </div>
 
               <div className="space-y-[0.5mm] border-l-2 border-primary/40 pl-[1.5mm]">
-                <div className="font-bold text-[6.8pt] text-slate-900">
+                <div className="font-bold text-[6.8pt] text-muted-900">
                   {pafCardConfig.policy.instructionHeader}
                 </div>
-                <p className="text-[6.2pt] text-slate-800 leading-tight">
+                <p className="text-[6.2pt] text-muted-800 leading-tight">
                   {cardData.lossInstructionHi}
                 </p>
-                <p className="text-[5.8pt] text-slate-700 leading-tight">
+                <p className="text-[5.8pt] text-muted-700 leading-tight">
                   {cardData.lossInstructionEn}
                 </p>
               </div>
 
-              <div className="font-bold text-[6.2pt] text-slate-900 bg-amber-500/10 p-[0.8mm] rounded border border-amber-500/20">
+              <div className="font-bold text-[6.2pt] text-muted-900 bg-warning-500/10 p-[0.8mm] rounded border border-warning-500/20">
                 {cardData.usageNotice}
               </div>
             </div>
 
             {/* Footer Consent & Disclaimer Bar */}
-            <div className="pt-[0.8mm] pb-[0.5mm] border-t border-slate-200">
-              <div className="text-[5.2pt] text-slate-600 font-medium text-center truncate">
+            <div className="pt-[0.8mm] pb-[0.5mm] border-t border-muted-200">
+              <div className="text-[5.2pt] text-muted-600 font-medium text-center truncate">
                 {cardData.consentStatement}
               </div>
               {cardData.footerDisclaimer && cardData.footerDisclaimer !== cardData.usageNotice && (
-                <div className="text-[5.2pt] text-slate-800 font-bold text-center truncate">
+                <div className="text-[5.2pt] text-muted-800 font-bold text-center truncate">
                   {cardData.footerDisclaimer}
                 </div>
               )}
@@ -429,23 +429,23 @@ export function PafDigitalCard({
 
     return (
       <div
-        className="relative flex flex-col justify-between border border-slate-300 overflow-hidden shadow-lg hover:shadow-xl transition-shadow bg-white dark:bg-slate-900 rounded-xl"
+        className="relative flex flex-col justify-between border border-muted-300 overflow-hidden shadow-lg hover:shadow-xl transition-shadow bg-white dark:bg-muted-900 rounded-xl"
         style={cardStyle}
       >
         {/* Top Blue Header */}
         {renderHeader(false)}
 
         {/* Main Policy Content Area */}
-        <div className="relative z-10 flex-1 px-4 pt-2.5 pb-2.5 flex flex-col justify-between text-[11px] text-slate-800 leading-tight">
+        <div className="relative z-10 flex-1 px-4 pt-2.5 pb-2.5 flex flex-col justify-between text-xs text-muted-800 leading-tight">
           {renderWatermark()}
 
           <div className="space-y-1.5">
             {/* Card Policy & Issuing Authority */}
             <div>
-              <div className="font-black text-[12.5px] text-slate-900 leading-snug">
+              <div className="font-black text-[12.5px] text-muted-900 leading-snug">
                 {cardData.issuingAuthority.startsWith('निर्गम') ? (
                   <>
-                    <span className="block font-semibold text-blue-900 text-[11px]">{pafCardConfig.policy.policyHeader}</span>
+                    <span className="block font-semibold text-info-900 text-xs">{pafCardConfig.policy.policyHeader}</span>
                     <span className="font-bold">{cardData.issuingAuthority}</span>
                   </>
                 ) : (
@@ -456,30 +456,30 @@ export function PafDigitalCard({
 
             {/* Instructions */}
             <div className="space-y-0.5 border-l-2 border-primary/40 pl-2">
-              <div className="font-bold text-[11.5px] text-slate-900">
+              <div className="font-bold text-[11.5px] text-muted-900">
                 {pafCardConfig.policy.instructionHeader}
               </div>
-              <p className="text-[11px] text-slate-800 leading-snug">
+              <p className="text-xs text-muted-800 leading-snug">
                 {cardData.lossInstructionHi}
               </p>
-              <p className="text-[10.5px] text-slate-700 leading-snug">
+              <p className="text-[10.5px] text-muted-700 leading-snug">
                 {cardData.lossInstructionEn}
               </p>
             </div>
 
             {/* R&R Notice */}
-            <div className="font-semibold text-[10.5px] text-slate-900 bg-amber-500/10 p-1.5 rounded-md border border-amber-500/20 leading-snug">
+            <div className="font-semibold text-[10.5px] text-muted-900 bg-warning-500/10 p-1.5 rounded-md border border-warning-500/20 leading-snug">
               {cardData.usageNotice}
             </div>
           </div>
 
           {/* Footer Consent & Disclaimer Bar */}
-          <div className="pt-1.5 pb-1 border-t border-slate-200 mt-1 space-y-0.5">
-            <div className="text-[9.5px] text-slate-600 font-medium text-center truncate">
+          <div className="pt-1.5 pb-1 border-t border-muted-200 mt-1 space-y-0.5">
+            <div className="text-[9.5px] text-muted-600 font-medium text-center truncate">
               {cardData.consentStatement}
             </div>
             {cardData.footerDisclaimer && cardData.footerDisclaimer !== cardData.usageNotice && (
-              <div className="text-[9.5px] text-slate-800 font-bold text-center truncate">
+              <div className="text-[9.5px] text-muted-800 font-bold text-center truncate">
                 {cardData.footerDisclaimer}
               </div>
             )}

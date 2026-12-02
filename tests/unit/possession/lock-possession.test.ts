@@ -159,7 +159,9 @@ describe('LockPossessionUseCase', () => {
           handover_type: 'PHYSICAL',
           form_iv_instance_id: 'doc-inst-uuid-001',
         }),
-      })
+      }),
+      // EventBus.publish(payload, tx) — the transactional outbox client is the 2nd arg
+      expect.anything()
     );
   });
 
@@ -249,7 +251,9 @@ describe('LockPossessionUseCase', () => {
           collector_memo_no: 'LA/RFCTLARR/2026/88',
           form_iv_instance_id: 'doc-inst-uuid-001',
         }),
-      })
+      }),
+      // EventBus.publish(payload, tx) — the transactional outbox client is the 2nd arg
+      expect.anything()
     );
   });
 
@@ -334,7 +338,8 @@ describe('LockPossessionUseCase', () => {
           form_iv_instance_id: null,
           deed_reference: 'DEED-WB-2026-501',
         }),
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -384,7 +389,8 @@ describe('LockPossessionUseCase', () => {
           deed_reference: 'DEED-REG-909',
           seller_refusal_documented: true,
         }),
-      })
+      }),
+      expect.anything()
     );
   });
 

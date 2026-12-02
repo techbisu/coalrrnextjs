@@ -140,7 +140,7 @@ export function EditClaimModal({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between border-b pb-3 mb-4">
           <div>
-            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            <DialogTitle className="text-lg font-bold text-muted-900 dark:text-muted-100">
               Edit Form-I Claim
             </DialogTitle>
             <p className="text-xs text-muted-foreground font-mono mt-0.5">
@@ -155,7 +155,7 @@ export function EditClaimModal({
         <div className="space-y-4">
           {/* Section: Demographics */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-700 dark:text-muted-300">
               Demographic Details
             </h4>
             <div className="grid grid-cols-2 gap-3 items-start">
@@ -171,7 +171,7 @@ export function EditClaimModal({
                   placeholder="Full Name (Letters only)"
                   className={cn(
                     "h-9 mt-1 text-sm",
-                    !form.claimant_name?.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                    !form.claimant_name?.trim() && "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                   )}
                 />
               </div>
@@ -187,7 +187,7 @@ export function EditClaimModal({
                   placeholder="Father/Husband Name (Letters only)"
                   className={cn(
                     "h-9 mt-1 text-sm",
-                    !form.father_husband_name?.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                    !form.father_husband_name?.trim() && "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                   )}
                 />
               </div>
@@ -218,7 +218,7 @@ export function EditClaimModal({
                   value={form.date_of_birth || ""}
                   max={new Date().toISOString().split("T")[0]}
                   onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })}
-                  className={cn("h-9 mt-1 text-sm", !form.date_of_birth && "border-rose-500/50 focus:border-rose-500")}
+                  className={cn("h-9 mt-1 text-sm", !form.date_of_birth && "border-destructive-500/50 focus:border-destructive-500")}
                 />
               </div>
               <div>
@@ -237,7 +237,7 @@ export function EditClaimModal({
                   className={cn(
                     "h-9 mt-1 text-sm font-mono uppercase",
                     (!form.epic_no?.trim() || form.epic_no.trim().length < 10) &&
-                      "border-rose-500/50 focus:border-rose-500"
+                      "border-destructive-500/50 focus:border-destructive-500"
                   )}
                   maxLength={20}
                 />
@@ -293,7 +293,7 @@ export function EditClaimModal({
                     placeholder="Select Caste Category"
                     className={cn(
                       "w-full text-sm font-medium",
-                      !form.caste_category && "border-rose-500/60 ring-1 ring-rose-500/20"
+                      !form.caste_category && "border-destructive-500/60 ring-1 ring-rose-500/20"
                     )}
                   />
                 </div>
@@ -315,7 +315,7 @@ export function EditClaimModal({
                   className={cn(
                     "h-9 mt-1 text-sm font-mono",
                     (!form.pincode?.trim() || form.pincode.length !== 6) &&
-                      "border-rose-500/50 focus:border-rose-500"
+                      "border-destructive-500/50 focus:border-destructive-500"
                   )}
                 />
               </div>
@@ -324,14 +324,14 @@ export function EditClaimModal({
 
           {/* Section: Address Details (Required) */}
           <div className="p-3.5 rounded-lg border border-border bg-muted/20 space-y-3">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-              <MapPin className="h-4 w-4 text-blue-600" />
+            <div className="flex items-center gap-1.5 text-xs font-bold text-muted-800 dark:text-muted-200">
+              <MapPin className="h-4 w-4 text-info-600" />
               <span>Address Details (Required)</span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
-                <Label className="text-[11px] font-semibold flex items-center gap-0.5">
+                <Label className="text-xs font-semibold flex items-center gap-0.5">
                   <span>State</span> <span className="text-destructive font-bold">*</span>
                 </Label>
                 <div className="mt-1">
@@ -352,7 +352,7 @@ export function EditClaimModal({
                 </div>
               </div>
               <div>
-                <Label className="text-[11px] font-semibold flex items-center gap-0.5">
+                <Label className="text-xs font-semibold flex items-center gap-0.5">
                   <span>District</span> <span className="text-destructive font-bold">*</span>
                 </Label>
                 <div className="mt-1">
@@ -374,7 +374,7 @@ export function EditClaimModal({
                 </div>
               </div>
               <div>
-                <Label className="text-[11px] font-semibold flex items-center gap-0.5">
+                <Label className="text-xs font-semibold flex items-center gap-0.5">
                   <span>Block</span> <span className="text-destructive font-bold">*</span>
                 </Label>
                 <div className="mt-1">
@@ -395,7 +395,7 @@ export function EditClaimModal({
                 </div>
               </div>
               <div>
-                <Label className="text-[11px] font-semibold flex items-center gap-0.5">
+                <Label className="text-xs font-semibold flex items-center gap-0.5">
                   <span>Village</span> <span className="text-destructive font-bold">*</span>
                 </Label>
                 <div className="mt-1">
@@ -426,7 +426,7 @@ export function EditClaimModal({
                     setForm({ ...form, present_address: e.target.value })
                   }
                   placeholder="Enter full present address"
-                  className={cn("h-9 mt-1 text-sm", !form.present_address?.trim() && "border-rose-500/50 focus:border-rose-500")}
+                  className={cn("h-9 mt-1 text-sm", !form.present_address?.trim() && "border-destructive-500/50 focus:border-destructive-500")}
                 />
               </div>
               <div>
@@ -439,14 +439,14 @@ export function EditClaimModal({
                     setForm({ ...form, permanent_address: e.target.value })
                   }
                   placeholder="Enter full permanent address"
-                  className={cn("h-9 mt-1 text-sm", !form.permanent_address?.trim() && "border-rose-500/50 focus:border-rose-500")}
+                  className={cn("h-9 mt-1 text-sm", !form.permanent_address?.trim() && "border-destructive-500/50 focus:border-destructive-500")}
                 />
               </div>
             </div>
           </div>
 
           <div className="border-t pt-3">
-            <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">
+            <h4 className="text-xs font-bold uppercase text-muted-500 mb-2">
               Bank Details
             </h4>
             <div className="grid grid-cols-2 gap-4">
@@ -500,8 +500,8 @@ export function EditClaimModal({
         </div>
 
         {claim.signed_form_i_doc_id && (
-          <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-md text-amber-900 text-xs font-semibold mb-4">
-            <Lock className="h-4 w-4 text-amber-600 shrink-0" />
+          <div className="flex items-center gap-2 p-3 bg-warning-50 border border-warning-200 rounded-md text-warning-900 text-xs font-semibold mb-4">
+            <Lock className="h-4 w-4 text-warning-600 shrink-0" />
             Signed Form-I document has already been uploaded & submitted for this claim. Editing is locked.
           </div>
         )}
@@ -517,8 +517,8 @@ export function EditClaimModal({
             className={cn(
               "font-medium",
               claim.signed_form_i_doc_id
-                ? "bg-slate-200 text-slate-500 cursor-not-allowed hover:bg-slate-200"
-                : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                ? "bg-muted-200 text-muted-500 cursor-not-allowed hover:bg-muted-200"
+                : "bg-success-600 hover:bg-success-700 text-white"
             )}
           >
             {isSaving ? (

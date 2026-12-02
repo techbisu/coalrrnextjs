@@ -5,16 +5,16 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-12-01T12:27:05.371Z`
+- **Snapshot Timestamp**: `2026-12-02T10:01:36.221Z`
 - **Database Name**: `coalrrnextjsv2`
 - **Database Version**: `PostgreSQL 15.15,`
 - **Applied Migrations Count**: `61`
 - **Highest Applied Migration**: `20260925140000_add_ecl_approval_columns_to_form_i_claim`
 - **Unexecuted Migration Files Count**: `0` (none)
 - **Total Schemas**: `13`
-- **Total Base Tables**: `128`
+- **Total Base Tables**: `129`
 - **Total Views**: `10`
-- **Total Foreign Keys**: `113`
+- **Total Foreign Keys**: `120`
 
 ## Schema Overview
 
@@ -32,8 +32,8 @@
 | `payroll` | 2 | 1 | 3 | M4 Land compensation payrolls, payee calculation lines, and statutory awards |
 | `possession` | 5 | 0 | 5 | M5 Physical land possession, Form-IV certificates, surveyor field tracking |
 | `public` | 42 | 4 | 46 | Core enterprise users, roles, permissions, workflow state machines, and document engine |
-| `rnr` | 7 | 0 | 7 | M7 Rehabilitation & Resettlement (R&R) payrolls, benefits, and statutory allowances |
-| **Total (13 Schemas)** | **128** | **10** | **138** | Complete Database Topology |
+| `rnr` | 8 | 0 | 8 | M7 Rehabilitation & Resettlement (R&R) payrolls, benefits, and statutory allowances |
+| **Total (13 Schemas)** | **129** | **10** | **139** | Complete Database Topology |
 
 ## Per-Schema Table Registry
 
@@ -51,8 +51,8 @@
 
 ### Schema: `audit` (3 tables, 0 views)
 
-- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (33772) | -
-- `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (14704) | -
+- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (34005) | -
+- `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (14759) | -
 - `audit.signed_url_log` | PK: id | FKs: none | model: signed_url_log | rows: empty (0) | -
 
 ### Schema: `citizen` (3 tables, 0 views)
@@ -92,7 +92,7 @@
 ### Schema: `master` (39 tables, 2 views)
 
 - `master.acqu_mode` | PK: acq_mode_id | FKs: none | model: acqu_mode | rows: config (9) | -
-- `master.app_modules` | PK: module_code | FKs: none | model: app_modules | rows: config (13) | -
+- `master.app_modules` | PK: module_code | FKs: none | model: app_modules | rows: config (14) | -
 - `master.area` | PK: area_cd | FKs: state_lgd -> master.state.state_lgd | model: area | rows: config (29) | -
 - `master.asset_type` | PK: asset_type_id | FKs: none | model: asset_type | rows: config (32) | -
 - `master.block` | PK: block_lgd | FKs: none | model: block | rows: config (133) | -
@@ -140,7 +140,7 @@
 - `paf.import_quarantine` | PK: quarantine_id | FKs: proposal_id -> acquisition.acq_proposal.proposal_id | model: import_quarantine | rows: empty (0) | unique: [uq_paf_import_quarantine_idempotency]; check: [chk_quarantine_status]
 - `paf.paf_asset` | PK: asset_id | FKs: paf_id -> paf.paf_family.paf_id, superseded_by -> paf.paf_asset.asset_id | model: paf_asset | rows: business (16) | -
 - `paf.paf_card` | PK: card_id | FKs: paf_id -> paf.paf_family.paf_id, superseded_by -> paf.paf_card.card_id | model: paf_card | rows: business (7) | unique: [paf_card_card_no_key]; check: [chk_paf_card_status, chk_paf_card_type]
-- `paf.paf_family` | PK: paf_id | FKs: owner_id -> master.land_owner.owner_id, proj_cd -> master.project.proj_cd, proposal_id -> acquisition.acq_proposal.proposal_id, superseded_by -> paf.paf_family.paf_id, supersedes_id -> paf.paf_family.paf_id | model: paf_family | rows: business (9) | check: [chk_paf_dep, chk_paf_superseded_has_pan]
+- `paf.paf_family` | PK: paf_id | FKs: owner_id -> master.land_owner.owner_id, proj_cd -> master.project.proj_cd, proposal_id -> acquisition.acq_proposal.proposal_id, superseded_by -> paf.paf_family.paf_id, supersedes_id -> paf.paf_family.paf_id | model: paf_family | rows: business (9) | check: [chk_paf_dep, chk_paf_family_resettlement_option, chk_paf_superseded_has_pan]
 - `paf.paf_family_member` | PK: member_id | FKs: owner_id -> master.land_owner.owner_id, paf_id -> paf.paf_family.paf_id | model: paf_family_member | rows: business (19) | unique: [uq_paf_member]
 
 **Views in `paf`**:
@@ -167,27 +167,27 @@
 
 - `public._prisma_migrations` | PK: id | FKs: none | model: NO-MODEL | rows: business (61) | -
 - `public.auth_reset_token` | PK: token_hash | FKs: user_id -> public.user.user_id | model: auth_reset_token | rows: business (3) | -
-- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (590) | -
+- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (591) | -
 - `public.background_job` | PK: id | FKs: none | model: background_job | rows: empty (0) | -
 - `public.bank_account` | PK: account_id | FKs: none | model: bank_account | rows: business (1) | -
-- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (1) | -
+- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (2) | -
 - `public.captcha_config` | PK: id | FKs: none | model: captcha_config | rows: config (1) | -
 - `public.checklist_entity_context` | PK: id | FKs: none | model: checklist_entity_context | rows: business (8) | -
 - `public.checklist_submission` | PK: checklist_submission_id | FKs: chk_id -> master.checklist_requirement_rule.chk_id | model: checklist_submission | rows: business (239) | -
 - `public.deadline_tracker` | PK: id | FKs: none | model: deadline_tracker | rows: empty (0) | -
 - `public.document` | PK: id | FKs: none | model: document | rows: empty (0) | -
-- `public.document_instance` | PK: document_instance_id | FKs: generated_by -> public.user.user_id, pdf_file_id -> public.file_record.file_id, template_code -> public.document_template.template_code | model: document_instance | rows: business (49) | -
+- `public.document_instance` | PK: document_instance_id | FKs: generated_by -> public.user.user_id, pdf_file_id -> public.file_record.file_id, template_code -> public.document_template.template_code | model: document_instance | rows: business (50) | -
 - `public.document_template` | PK: id | FKs: none | model: document_template | rows: config (33) | -
 - `public.document_template_field` | PK: id | FKs: template_code -> public.document_template.template_code | model: document_template_field | rows: config (25) | -
-- `public.document_template_signature` | PK: id | FKs: template_code -> public.document_template.template_code | model: document_template_signature | rows: config (134) | -
+- `public.document_template_signature` | PK: id | FKs: template_code -> public.document_template.template_code | model: document_template_signature | rows: config (234) | -
 - `public.entity_flag` | PK: id | FKs: none | model: entity_flag | rows: business (264) | -
 - `public.event_registry` | PK: id | FKs: none | model: event_registry | rows: business (10) | -
-- `public.file_attachment` | PK: file_attachment_id | FKs: file_id -> public.file_record.file_id | model: file_attachment | rows: business (668) | -
-- `public.file_record` | PK: file_id | FKs: none | model: file_record | rows: business (644) | -
-- `public.file_version` | PK: file_version_id | FKs: file_id -> public.file_record.file_id | model: file_version | rows: business (644) | -
+- `public.file_attachment` | PK: file_attachment_id | FKs: file_id -> public.file_record.file_id | model: file_attachment | rows: business (694) | -
+- `public.file_record` | PK: file_id | FKs: none | model: file_record | rows: business (670) | -
+- `public.file_version` | PK: file_version_id | FKs: file_id -> public.file_record.file_id | model: file_version | rows: business (670) | -
 - `public.language` | PK: language_id | FKs: none | model: language | rows: config (4) | -
 - `public.manual_milestone` | PK: id | FKs: none | model: manual_milestone | rows: business (2) | -
-- `public.milestone_definition` | PK: id | FKs: module_code -> master.app_modules.module_code | model: milestone_definition | rows: config (63) | unique: [milestone_definition_module_code_milestone_code_key]
+- `public.milestone_definition` | PK: id | FKs: module_code -> master.app_modules.module_code | model: milestone_definition | rows: config (65) | unique: [milestone_definition_module_code_milestone_code_key]
 - `public.milestone_dependency` | PK: id | FKs: milestone_id -> public.milestone_definition.id, required_milestone_id -> public.milestone_definition.id | model: milestone_dependency | rows: business (46) | unique: [milestone_dependency_milestone_id_required_milestone_id_key]
 - `public.model_has_permission` | PK: permission_id, model_type, model_id | FKs: permission_id -> public.permission.permission_id | model: model_has_permission | rows: empty (0) | -
 - `public.model_has_role` | PK: role_id, model_type, model_id | FKs: role_id -> public.role.role_id | model: model_has_role | rows: config (36) | -
@@ -196,9 +196,9 @@
 - `public.notification_rule` | PK: id | FKs: event_id -> public.event_registry.id, template_id -> public.notification_template.id | model: notification_rule | rows: config (9) | -
 - `public.notification_template` | PK: id | FKs: none | model: notification_template | rows: config (6) | -
 - `public.otp_session` | PK: id | FKs: user_id -> public.user.user_id | model: otp_session | rows: business (695) | -
-- `public.outbox_events` | PK: id | FKs: none | model: outbox_events | rows: business (4377) | -
+- `public.outbox_events` | PK: id | FKs: none | model: outbox_events | rows: business (4416) | -
 - `public.permission` | PK: permission_id | FKs: none | model: permission | rows: config (304) | -
-- `public.process` | PK: id | FKs: claimed_by -> public.user.user_id | model: process | rows: business (63) | unique: [uq_process_entity_flow]
+- `public.process` | PK: id | FKs: claimed_by -> public.user.user_id | model: process | rows: business (64) | unique: [uq_process_entity_flow]
 - `public.role` | PK: role_id | FKs: none | model: role | rows: config (20) | -
 - `public.role_has_permission` | PK: role_id, permission_id | FKs: permission_id -> public.permission.permission_id, role_id -> public.role.role_id | model: role_has_permission | rows: config (1360) | -
 - `public.sys_config` | PK: id | FKs: none | model: sys_config | rows: config (4) | -
@@ -214,14 +214,15 @@
 - `public.nominee_pool_contribution` [VIEW] | model: NO-MODEL | read-only database view
 - `public.rnr_asset_payroll` [VIEW] | model: NO-MODEL | read-only database view
 
-### Schema: `rnr` (7 tables, 0 views)
+### Schema: `rnr` (8 tables, 0 views)
 
 - `rnr.colony` | PK: colony_id | FKs: mouza_lgd -> master.mouza.mouza_lgd, proj_cd -> master.project.proj_cd | model: colony | rows: business (1) | unique: [colony_colony_code_key]
-- `rnr.colony_plot` | PK: id | FKs: allotted_paf_id -> paf.paf_family.paf_id | model: colony_plot | rows: business (3) | unique: [uq_colony_plot, uq_colony_plot_allotment]
+- `rnr.colony_plot` | PK: id | FKs: allotted_paf_id -> paf.paf_family.paf_id | model: colony_plot | rows: business (3) | unique: [uq_colony_plot]
 - `rnr.payroll` | PK: id | FKs: acq_mode_id -> master.acqu_mode.acq_mode_id, proposal_id -> acquisition.acq_proposal.proposal_id | model: payroll | rows: business (2) | check: [chk_rp_state]
-- `rnr.payroll_family_materialization` | PK: payroll_id, paf_id | FKs: none | model: payroll_family_materialization | rows: business (4) | -
+- `rnr.payroll_family_materialization` | PK: payroll_id, paf_id | FKs: none | model: payroll_family_materialization | rows: business (6) | -
 - `rnr.payroll_line` | PK: id | FKs: asset_type_id -> master.asset_type.asset_type_id | model: payroll_line | rows: business (8) | unique: [uq_rnr_line_asset]; check: [chk_rnl_amount, chk_rnl_asset_link, chk_rnl_kind...]
-- `rnr.plot_allotment` | PK: allotment_id | FKs: paf_id -> paf.paf_family.paf_id | model: plot_allotment | rows: business (3) | unique: [plot_allotment_allotment_ref_key, uq_rnr_plot_allotment_paf]
+- `rnr.plot_allotment` | PK: allotment_id | FKs: paf_id -> paf.paf_family.paf_id | model: plot_allotment | rows: business (3) | unique: [plot_allotment_allotment_ref_key]
+- `rnr.resettlement_candidate` | PK: candidate_id | FKs: payroll_id -> rnr.payroll_family_materialization.paf_id, paf_id -> rnr.payroll_family_materialization.payroll_id, paf_id -> rnr.payroll_family_materialization.paf_id, payroll_id -> rnr.payroll_family_materialization.payroll_id, paf_id -> paf.paf_family.paf_id, proj_cd -> master.project.proj_cd, proposal_id -> acquisition.acq_proposal.proposal_id | model: NO-MODEL | rows: empty (0) | check: [chk_resettlement_candidate_status]
 - `rnr.vulnerability_rate` | PK: rate_id | FKs: none | model: vulnerability_rate | rows: config (4) | unique: [uq_vuln]
 
 ## Appendix A: Compact Foreign Key Map
@@ -343,8 +344,15 @@
 | `rnr.payroll.acq_mode_id` | `master.acqu_mode.acq_mode_id` | `payroll_acq_mode_id_fkey` | COMPLIANT |
 | `rnr.payroll.proposal_id` | `acquisition.acq_proposal.proposal_id` | `payroll_proposal_id_fkey` | COMPLIANT |
 | `rnr.plot_allotment.paf_id` | `paf.paf_family.paf_id` | `plot_allotment_paf_id_fkey` | COMPLIANT |
+| `rnr.resettlement_candidate.paf_id` | `rnr.payroll_family_materialization.payroll_id` | `fk_resettlement_candidate_mat` | VIOLATION: FK column 'paf_id' does not match target PK 'payroll_id' |
+| `rnr.resettlement_candidate.paf_id` | `rnr.payroll_family_materialization.paf_id` | `fk_resettlement_candidate_mat` | COMPLIANT |
+| `rnr.resettlement_candidate.paf_id` | `paf.paf_family.paf_id` | `resettlement_candidate_paf_id_fkey` | COMPLIANT |
+| `rnr.resettlement_candidate.payroll_id` | `rnr.payroll_family_materialization.paf_id` | `fk_resettlement_candidate_mat` | VIOLATION: FK column 'payroll_id' does not match target PK 'paf_id' |
+| `rnr.resettlement_candidate.payroll_id` | `rnr.payroll_family_materialization.payroll_id` | `fk_resettlement_candidate_mat` | COMPLIANT |
+| `rnr.resettlement_candidate.proj_cd` | `master.project.proj_cd` | `resettlement_candidate_proj_cd_fkey` | COMPLIANT |
+| `rnr.resettlement_candidate.proposal_id` | `acquisition.acq_proposal.proposal_id` | `resettlement_candidate_proposal_id_fkey` | COMPLIANT |
 
-- **FK Audit Summary**: 113 total FKs | 90 Compliant | 9 Approved Whitelist Exceptions | 14 Violations
+- **FK Audit Summary**: 120 total FKs | 95 Compliant | 9 Approved Whitelist Exceptions | 16 Violations
 
 ## Appendix B: Anomaly Appendix
 
@@ -353,6 +361,7 @@ None detected. Zero table name collisions exist across all 13 schemas.
 
 ### 2. Tables Without Prisma Models (DB-Only)
 - `public._prisma_migrations` (rows: 61) — unmapped base table (e.g. migration registry, internal sequence, or manual migration)
+- `rnr.resettlement_candidate` (rows: 0) — unmapped base table (e.g. migration registry, internal sequence, or manual migration)
 
 ### 3. Models Without Tables (Prisma-Only Phantoms)
 None detected. Zero phantom Prisma models exist (100% of models map to physical tables).
@@ -383,4 +392,4 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.employment_application.nominee_pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: b8e65599d2dcdebcb3a1adc8d6fbf6d4fd857d71574f7ea0a7f54223c8c7c8a0 -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: 51ee29747943aeebf9366637d9d9596c782d542406d7128eedf9a65c80f69681 -->

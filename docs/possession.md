@@ -650,3 +650,26 @@ Statutory physical possession differs substantially between private negotiation/
    - Extracts `proposal_id` across both nested `payload.data` and EventBus-flattened payloads, returns `handled: false` with warning/audit entry if `proposal_id` is absent or `ManualMilestoneService.recordMilestone` fails (zero silent `catch {}`), and synchronizes the `POSSESSION_TAKEN` milestone on `CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE`.
 
 
+
+---
+
+## Production-readiness status (verified 2026-12-02 @ 6e39f7f)
+
+Read-only verification against the live database and source:
+
+| Area | Status |
+|---|---|
+| DP Form-IV bypass (deed as possession instrument) | DONE — `LockPossessionUseCase` seals DP as `SYMBOLIC` with `form_iv_instance_id = null`, requires `deed_reference`. |
+| Mode-aware lock signature gate | DONE — DP = seller + manager; CBA/RFCTLARR = Collector + name + proof (+ memo for RFCTLARR). |
+| RFCTLARR §38 payment-before-possession | DONE in DB (`SECTION_38_DEPOSIT_PENDING`) and at dispatch (`assertRfctlarrPaymentPrerequisite`). |
+| CBA §11 hard blocker | DONE in DB (`S11_GAZETTE_NOT_PUBLISHED`) and at dispatch. |
+| 8-item CBA verification checklist gate | DONE — rules `POSSESSION_CBA_CHK_01..08` active; dispatch refuses below 8 with `POSSESSION_CHECKLIST_NOT_CONFIGURED`. |
+| `POSSESSION_VERIFIED` event | DONE — published from `LockPossessionUseCase` through the outbox; `processDomainEvent` records `POSSESSION_TAKEN`. |
+| Real Form-IV generation | DONE — `GenerateFormIvCertificateUseCase` renders and stores the docx. |
+| 7-state record machine | DONE — `possession.flow.ts` is 7-state; `StageProgressLine` reads live `record.status`. |
+| Pending-task surfacing (snapshot) | DONE — `WorkflowFallbackSnapshotService` assembles POSSESSION transitions/pending actions. |
+
+### Migration numbering note
+`M80_rfctlarr_s38_convergence_enhancement.sql` duplicates the M80 number and old gate
+definitions. It is superseded by M101 and must not be re-executed. `possession.check_unlock_gate`
+has exactly one authoritative definition: M101 §2.

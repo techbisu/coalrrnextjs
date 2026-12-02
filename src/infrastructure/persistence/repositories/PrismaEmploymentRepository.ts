@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto'
 import { IEmploymentRepository, ApplicationDTO, AppointNomineeResult } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { nowEpoch } from '@/shared/utils/epoch'
 
 export class PrismaEmploymentRepository implements IEmploymentRepository {
@@ -213,6 +213,76 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
       poolId
     )
   }
+
+  /**
+   * BR-02 XOR Gate 9: Share-level monetary exhaustion check for a nominee pool.
+   * Joins strictly on `npc.share_reg_id = sr.share_reg_id` so co-owners on the same plot
+   * whose shares retain employment eligibility are never blocked.
+   */
+  async getMonetaryExhaustedSharesForPool(
+    poolId: string
+  ): Promise<Array<{ share_reg_id: string; plot_no: string; owner_name?: string; reason?: string }>> {
+    const rows = await db.$queryRawUnsafe<
+      Array<{
+        share_reg_id: string
+        plot_no: string | null
+        owner_name: string | null
+        reason: string | null
+      }>
+    >(
+      `SELECT
+         npc.share_reg_id,
+         COALESCE(ps.plot_no, lp.plot_number, npc.plot_id, '') AS plot_no,
+         lo.full_name AS owner_name,
+         CASE
+           WHEN sr.share_status IN ('EXHAUSTED_MONETARY', 'CANCELLED') THEN 'SHARE_STATUS_' || sr.share_status
+           WHEN EXISTS (
+             SELECT 1
+             FROM disbursement.entitlement_ledger el
+             WHERE el.share_reg_id = npc.share_reg_id
+               AND el.delta_type = 'AREA_EXHAUSTED_MONETARY'
+           ) THEN 'LEDGER_AREA_EXHAUSTED_MONETARY'
+           ELSE 'OPTED_MONETARY_IN_LIEU'
+         END AS reason
+       FROM employment.nominee_pool_contribution npc
+       LEFT JOIN claims.share_register sr
+         ON sr.share_reg_id = npc.share_reg_id
+       LEFT JOIN claims.form_i_claim_plot fcp
+         ON fcp.id = npc.form_i_claim_plot_id
+       LEFT JOIN acquisition.plot_schedule ps
+         ON ps.schedule_id = sr.schedule_id
+       LEFT JOIN master.land_plot lp
+         ON lp.plot_id = sr.plot_id
+       LEFT JOIN master.land_owner lo
+         ON lo.owner_id = sr.owner_id
+       WHERE npc.pool_id = $1::uuid
+         AND npc.status <> 'REVOKED'
+         AND (
+           sr.share_status IN ('EXHAUSTED_MONETARY', 'CANCELLED')
+           OR EXISTS (
+             SELECT 1
+             FROM disbursement.entitlement_ledger el
+             WHERE el.share_reg_id = npc.share_reg_id
+               AND el.delta_type = 'AREA_EXHAUSTED_MONETARY'
+           )
+           OR COALESCE(fcp.opted_monetary_in_lieu, false) = true
+           OR EXISTS (
+             SELECT 1
+             FROM claims.form_i_claim_plot fcp2
+             WHERE fcp2.share_reg_id = npc.share_reg_id
+               AND fcp2.opted_monetary_in_lieu = true
+           )
+         )`,
+      poolId
+    )
+
+    return (rows ?? []).map((row) => ({
+      share_reg_id: row.share_reg_id,
+      plot_no: row.plot_no ?? '',
+      owner_name: row.owner_name ?? undefined,
+      reason: row.reason ?? undefined,
+    }))
+  }
   async appointNominee(params: {
     applicationId: string
     actor: string
@@ -325,7 +395,7 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
           nominee_phone: params.nomineePhone !== undefined ? params.nomineePhone : existing.nominee_phone,
           form_v_data: (params.formVData ?? existing.form_v_data) as any,
           form_vi_data: (params.formVIData ?? existing.form_vi_data) as any,
-          state: dbValueToWorkflowStage(params.state) === WORKFLOW_STAGE.DRAFTING ? employmentConfig.appStates.POOLING : (params.state || employmentConfig.appStates.POOLING),
+          state: params.state === WORKFLOW_STAGE.DRAFTING ? employmentConfig.appStates.POOLING : (params.state || employmentConfig.appStates.POOLING),
           updt_by: params.actorId,
           updt_ts: nowEpoch(),
         },

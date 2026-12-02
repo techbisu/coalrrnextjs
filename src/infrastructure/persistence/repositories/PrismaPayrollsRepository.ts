@@ -55,7 +55,7 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
         payroll_code: data.payroll_code!,
         proj_cd: (data.proj_cd || data.project_id)!,
         multiplication_factor: data.multiplication_factor?.toString() ?? '1.0000',
-        state: data.state || 'Drafting',
+        state: data.state || 'DRAFTING',
         landowner_count: data.landowner_count || 0,
         total_award: data.total_award?.toString() || '0.00',
         meta: data.meta,
@@ -574,11 +574,22 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
       ? {
           id: res.id,
           claim_code: res.claim_code,
-          state: res.state || 'Drafting',
+          state: res.state || 'DRAFTING',
           match_status: res.match_status ?? null,
           share_reg_id: res.share_reg_id ?? resolvedShareRegId ?? null,
           opted_monetary_in_lieu_of_employment: res.opted_monetary_in_lieu_of_employment ?? false,
         }
       : null;
+  }
+
+  async isShareRegisterLocked(proposalId: string): Promise<boolean> {
+    const lockedShare = await db.share_register.findFirst({
+      where: {
+        proposal_id: proposalId,
+        register_locked_ts: { not: null },
+      },
+      select: { share_reg_id: true },
+    });
+    return !!lockedShare;
   }
 }

@@ -11,121 +11,121 @@ export interface PhaseEdxRule {
 }
 
 export const PHASE_EDX_REQUIREMENTS: Record<string, PhaseEdxRule> = {
-  GazetteS4Pending: {
+  GAZETTE_S4_PENDING: {
     exchangeType: 'MOC_GAZETTE_S4',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['SEC_4_NOTIFIED', 'SECTION_4_NOTIFICATION', 'MOC_GAZETTE_S4'],
   },
-  GazetteS4Published: {
+  GAZETTE_S4_PUBLISHED: {
     exchangeType: 'MOC_GAZETTE_S4',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['SEC_4_NOTIFIED', 'SECTION_4_NOTIFICATION', 'MOC_GAZETTE_S4'],
   },
-  GazetteS7Pending: {
+  GAZETTE_S7_PENDING: {
     exchangeType: 'MOC_GAZETTE_S7',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['SEC_7_NOTIFIED', 'SECTION_7_NOTIFICATION', 'MOC_GAZETTE_S7'],
   },
-  GazetteS7Published: {
+  GAZETTE_S7_PUBLISHED: {
     exchangeType: 'MOC_GAZETTE_S7',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['SEC_7_NOTIFIED', 'SECTION_7_NOTIFICATION', 'MOC_GAZETTE_S7'],
   },
-  GazetteS9Pending: {
+  GAZETTE_S9_PENDING: {
     exchangeType: 'MOC_GAZETTE_S9',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['SEC_9_NOTIFIED', 'SECTION_9_NOTIFICATION', 'MOC_GAZETTE_S9'],
   },
-  GazetteS9Published: {
+  GAZETTE_S9_PUBLISHED: {
     exchangeType: 'MOC_GAZETTE_S9',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['SEC_9_NOTIFIED', 'SECTION_9_NOTIFICATION', 'MOC_GAZETTE_S9'],
   },
-  GazetteS11Pending: {
+  GAZETTE_S11_PENDING: {
     exchangeType: 'MOC_GAZETTE_S11',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['SEC_11_NOTIFIED', 'SECTION_11_NOTIFICATION', 'MOC_GAZETTE_S11'],
   },
-  GazetteS11Published: {
+  GAZETTE_S11_PUBLISHED: {
     exchangeType: 'MOC_GAZETTE_S11',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['SEC_11_NOTIFIED', 'SECTION_11_NOTIFICATION', 'MOC_GAZETTE_S11'],
   },
-  DirectorConsentPending: {
+  DIRECTOR_CONSENT_PENDING: {
     exchangeType: 'DIRECTOR_CONSENT',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'CONSENTED'],
     milestoneCodes: ['DIRECTOR_CONSENT'],
   },
-  DirectorConsent: {
+  DIRECTOR_CONSENT: {
     exchangeType: 'DIRECTOR_CONSENT',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'CONSENTED'],
     milestoneCodes: ['DIRECTOR_CONSENT'],
   },
-  CmdSanctionPending: {
+  CMD_SANCTION_PENDING: {
     exchangeType: 'CMD_SANCTION',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'SANCTIONED'],
     milestoneCodes: ['ADMIN_APPROVAL', 'CMD_SANCTION', 'BOARD_SANCTION'],
   },
-  CmdSanction: {
+  CMD_SANCTION: {
     exchangeType: 'CMD_SANCTION',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'SANCTIONED'],
     milestoneCodes: ['ADMIN_APPROVAL', 'CMD_SANCTION', 'BOARD_SANCTION'],
   },
-  BoardEscalation: {
+  BOARD_ESCALATION: {
     exchangeType: 'BOARD_DEVIATION',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'REJECTED'],
     milestoneCodes: ['BOARD_DEVIATION', 'BOARD_SANCTION'],
   },
-  StateLaApplicationPending: {
+  STATE_LA_APPLICATION_PENDING: {
     exchangeType: 'STATE_LA_APPLICATION',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'ACCEPTED', 'SUBMITTED', 'RECORDED'],
     milestoneCodes: ['STATE_LA_APPLICATION'],
   },
-  CostDepositPending: {
+  COST_DEPOSIT_PENDING: {
     exchangeType: 'STATE_COST_DEPOSIT',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'DEPOSITED', 'CONFIRMED', 'RECORDED'],
     milestoneCodes: ['STATE_COST_DEPOSIT'],
   },
-  Sec19Pending: {
+  SEC19_PENDING: {
     exchangeType: 'STATE_RFCTLARR_19',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['RFT_S19_NOTIFIED', 'SEC_19_NOTIFIED', 'STATE_RFCTLARR_19', 'SECTION_19_NOTIFICATION'],
   },
-  Sec19Published: {
+  SEC19_PUBLISHED: {
     exchangeType: 'STATE_RFCTLARR_19',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['RFT_S19_NOTIFIED', 'SEC_19_NOTIFIED', 'STATE_RFCTLARR_19', 'SECTION_19_NOTIFICATION'],
   },
-  StateRfctlarr19Pending: {
+  STATE_RFCTLARR_19_PENDING: {
     exchangeType: 'STATE_RFCTLARR_19',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['RFT_S19_NOTIFIED', 'SEC_19_NOTIFIED', 'STATE_RFCTLARR_19', 'SECTION_19_NOTIFICATION'],
   },
-  StateRfctlarr19Published: {
+  STATE_RFCTLARR_19_PUBLISHED: {
     exchangeType: 'STATE_RFCTLARR_19',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
     milestoneCodes: ['RFT_S19_NOTIFIED', 'SEC_19_NOTIFIED', 'STATE_RFCTLARR_19', 'SECTION_19_NOTIFICATION'],
   },
-  DeedExecuted: {
+  DEED_EXECUTED: {
     exchangeType: 'DP_REGISTERED_SALE_DEED',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'COMPLETED', 'RECORDED', 'EXECUTED'],
@@ -138,37 +138,37 @@ export const PHASE_EDX_REQUIREMENTS: Record<string, PhaseEdxRule> = {
  * which are exempt from requiring recorded statutory paper outcomes.
  */
 const RETURN_TARGETS_BY_PHASE: Record<string, string[]> = {
-  GazetteS4Pending: ['AdministrativeApproval', 'return_to_previous'],
-  GazetteS4Published: ['GazetteS4Pending', 'AdministrativeApproval', 'return_to_previous'],
-  GazetteS7Pending: ['Sec7Preparation', 'return_to_previous'],
-  GazetteS7Published: ['GazetteS7Pending', 'Sec7Preparation', 'return_to_previous'],
-  GazetteS9Pending: ['CensusInProgress', 'return_to_previous'],
-  GazetteS9Published: ['GazetteS9Pending', 'CensusInProgress', 'return_to_previous'],
-  GazetteS11Pending: ['GazetteS9Published', 'return_to_previous'],
-  GazetteS11Published: ['GazetteS11Pending', 'GazetteS9Published', 'return_to_previous'],
-  DirectorConsentPending: ['HqVetting', 'return_to_previous'],
-  DirectorConsent: ['HqVetting', 'return_to_previous'],
-  CmdSanctionPending: ['DirectorConsentPending', 'DirectorConsent', 'return_to_previous'],
-  CmdSanction: ['DirectorConsentPending', 'DirectorConsent', 'return_to_previous'],
-  StateLaApplicationPending: ['AdministrativeApproval', 'return_to_previous'],
-  CostDepositPending: ['StateLaApplicationPending', 'return_to_previous'],
-  Sec19Pending: ['CostDepositPending', 'return_to_previous'],
-  Sec19Published: ['Sec19Pending', 'CostDepositPending', 'return_to_previous'],
-  StateRfctlarr19Pending: ['CostDepositPending', 'return_to_previous'],
-  StateRfctlarr19Published: ['StateRfctlarr19Pending', 'CostDepositPending', 'return_to_previous'],
-  DeedExecutionPending: ['RateFinalized', 'NegotiationInProgress', 'return_to_previous'],
-  DeedExecuted: ['DeedExecutionPending', 'RateFinalized', 'return_to_previous'],
-  BoardEscalation: ['AreaVetting', 'return_to_previous'],
+  GAZETTE_S4_PENDING: ['ADMINISTRATIVE_APPROVAL', 'return_to_previous'],
+  GAZETTE_S4_PUBLISHED: ['GAZETTE_S4_PENDING', 'ADMINISTRATIVE_APPROVAL', 'return_to_previous'],
+  GAZETTE_S7_PENDING: ['SEC7_PREPARATION', 'return_to_previous'],
+  GAZETTE_S7_PUBLISHED: ['GAZETTE_S7_PENDING', 'SEC7_PREPARATION', 'return_to_previous'],
+  GAZETTE_S9_PENDING: ['CENSUS_IN_PROGRESS', 'return_to_previous'],
+  GAZETTE_S9_PUBLISHED: ['GAZETTE_S9_PENDING', 'CENSUS_IN_PROGRESS', 'return_to_previous'],
+  GAZETTE_S11_PENDING: ['GAZETTE_S9_PUBLISHED', 'return_to_previous'],
+  GAZETTE_S11_PUBLISHED: ['GAZETTE_S11_PENDING', 'GAZETTE_S9_PUBLISHED', 'return_to_previous'],
+  DIRECTOR_CONSENT_PENDING: ['HQ_VETTING', 'return_to_previous'],
+  DIRECTOR_CONSENT: ['HQ_VETTING', 'return_to_previous'],
+  CMD_SANCTION_PENDING: ['DIRECTOR_CONSENT_PENDING', 'DIRECTOR_CONSENT', 'return_to_previous'],
+  CMD_SANCTION: ['DIRECTOR_CONSENT_PENDING', 'DIRECTOR_CONSENT', 'return_to_previous'],
+  STATE_LA_APPLICATION_PENDING: ['ADMINISTRATIVE_APPROVAL', 'return_to_previous'],
+  COST_DEPOSIT_PENDING: ['STATE_LA_APPLICATION_PENDING', 'return_to_previous'],
+  SEC19_PENDING: ['COST_DEPOSIT_PENDING', 'return_to_previous'],
+  SEC19_PUBLISHED: ['SEC19_PENDING', 'COST_DEPOSIT_PENDING', 'return_to_previous'],
+  STATE_RFCTLARR_19_PENDING: ['COST_DEPOSIT_PENDING', 'return_to_previous'],
+  STATE_RFCTLARR_19_PUBLISHED: ['STATE_RFCTLARR_19_PENDING', 'COST_DEPOSIT_PENDING', 'return_to_previous'],
+  DEED_EXECUTION_PENDING: ['RATE_FINALIZED', 'NEGOTIATION_IN_PROGRESS', 'return_to_previous'],
+  DEED_EXECUTED: ['DEED_EXECUTION_PENDING', 'RATE_FINALIZED', 'return_to_previous'],
+  BOARD_ESCALATION: ['AREA_VETTING', 'return_to_previous'],
 }
 
 const MICRO_TO_MACRO_MAPPING: Record<string, string> = {
-  Section4Hq: 'GazetteS4Pending',
-  Sec4Preparation: 'GazetteS4Pending',
-  Section7Hq: 'GazetteS7Pending',
-  Sec7Preparation: 'GazetteS7Pending',
-  Section9Hq: 'GazetteS9Pending',
-  CensusInProgress: 'GazetteS9Pending',
-  Section11Hq: 'GazetteS11Pending',
+  SECTION_4_HQ: 'GAZETTE_S4_PENDING',
+  SEC4_PREPARATION: 'GAZETTE_S4_PENDING',
+  SECTION_7_HQ: 'GAZETTE_S7_PENDING',
+  SEC7_PREPARATION: 'GAZETTE_S7_PENDING',
+  SECTION_9_HQ: 'GAZETTE_S9_PENDING',
+  CENSUS_IN_PROGRESS: 'GAZETTE_S9_PENDING',
+  SECTION_11_HQ: 'GAZETTE_S11_PENDING',
 }
 
 export class EdxOutcomeGuard {
@@ -194,8 +194,10 @@ export class EdxOutcomeGuard {
     entityType: string,
     entityId: string,
     currentPhase: string,
-    targetPhase?: string
+    targetPhase?: string,
+    tx?: any
   ): Promise<Result<boolean>> {
+    const client = (tx ?? db) as any
     // Non-production dev/test bypass only; fail-closed in production (C20)
     if (process.env.EDX_BYPASS_GUARDS === 'true' || process.env.EDX_MOCK_ALL_SUCCESS === 'true') {
       if (process.env.NODE_ENV !== 'production') {
@@ -228,7 +230,7 @@ export class EdxOutcomeGuard {
     }
 
     // ── 1. Primary Source of Truth: public.manual_milestone ────────────────
-    if (requirement.milestoneCodes && requirement.milestoneCodes.length > 0 && db.manual_milestone?.findFirst) {
+    if (requirement.milestoneCodes && requirement.milestoneCodes.length > 0 && client?.manual_milestone?.findFirst) {
       try {
         let canonicalType = entityType
         try {
@@ -241,7 +243,7 @@ export class EdxOutcomeGuard {
           CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         ]))
 
-        const milestone = await db.manual_milestone.findFirst({
+        const milestone = await client.manual_milestone.findFirst({
           where: {
             entity_id: entityId,
             entity_type: { in: targetEntityTypes },
@@ -269,7 +271,7 @@ export class EdxOutcomeGuard {
     }
 
     // ── 2. Fallback: edx.exchange records via loader ───────────────────────
-    const facts = await this.loader.loadFacts(entityType, entityId)
+    const facts = await this.loader.loadFacts(entityType, entityId, tx)
     const fact = facts[requirement.exchangeType]
 
     const hasRequiredStatus = fact?.status === requirement.requiredStatus

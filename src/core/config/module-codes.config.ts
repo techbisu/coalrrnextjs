@@ -21,6 +21,7 @@ export const MODULE_CODES = {
   POSSESSION: 'POSSESSION',
   RNR_PAYROLL: 'RNR_PAYROLL',
   RNR_ALLOTMENT: 'RNR_ALLOTMENT',
+  RNR_COLONY: 'RNR_COLONY',
   DISBURSEMENT: 'DISBURSEMENT',
   DOCUMENT_ENGINE: 'DOCUMENT_ENGINE',
   FILE_MANAGEMENT: 'FILE_MANAGEMENT',
@@ -44,6 +45,8 @@ export const CHECKABLE_ENTITY_TYPES = {
   PAF_ASSET: 'paf_asset',
   POSSESSION_RECORD: 'possession_record',
   RNR_PAYROLL: 'rnr_payroll',
+  RNR_ALLOTMENT: 'rnr_allotment',
+  RNR_COLONY: 'rnr_colony',
   DISBURSEMENT_ORDER: 'disbursement_order',
   FORM_D_LEDGER: 'form_d_ledger',
   ENTITLEMENT_LEDGER: 'entitlement_ledger',
@@ -52,6 +55,12 @@ export const CHECKABLE_ENTITY_TYPES = {
 export const ACQ_LAND_SCHEDULE = CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
 
 export type CheckableEntityType = typeof CHECKABLE_ENTITY_TYPES[keyof typeof CHECKABLE_ENTITY_TYPES]
+
+/**
+ * Canonical count of CBA possession verification checklist rules
+ * (POSSESSION_CBA_CHK_01..08 — Appendix C / M101 §4.3).
+ */
+export const POSSESSION_CBA_CHECKLIST_RULE_COUNT = 8
 
 export const ACQ_MODE_ID = {
   CBA: 1,
@@ -139,6 +148,24 @@ export function normalizeCheckableEntityType(rawType?: string | null): Checkable
   ) {
     return CHECKABLE_ENTITY_TYPES.RNR_PAYROLL
   }
+  if (
+    upper === 'RNR_ALLOTMENT' ||
+    upper === 'PLOT_ALLOTMENT' ||
+    lower === 'rnr_allotment' ||
+    lower === 'plot_allotment'
+  ) {
+    return CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT
+  }
+  if (
+    upper === 'RNR_COLONY' ||
+    upper === 'COLONY' ||
+    upper === 'RESETTLEMENT_COLONY' ||
+    lower === 'rnr_colony' ||
+    lower === 'colony' ||
+    lower === 'resettlement_colony'
+  ) {
+    return CHECKABLE_ENTITY_TYPES.RNR_COLONY
+  }
   if (upper === 'DISBURSEMENT' || upper === 'DISBURSEMENT_ORDER' || lower === 'disbursement_order') {
     return CHECKABLE_ENTITY_TYPES.DISBURSEMENT_ORDER
   }
@@ -219,6 +246,16 @@ export function normalizeModuleCode(rawCode?: string | null): CanonicalModuleCod
     return 'RNR_PAYROLL'
   }
 
+  // R&R Colony Allotment aliases
+  if (upper === 'RNR_ALLOTMENT' || upper === 'PLOT_ALLOTMENT') {
+    return 'RNR_ALLOTMENT'
+  }
+
+  // R&R Resettlement Colony aliases
+  if (upper === 'RNR_COLONY' || upper === 'COLONY' || upper === 'RESETTLEMENT_COLONY') {
+    return 'RNR_COLONY'
+  }
+
   // Disbursement & Ledger aliases
   if (upper === 'DISBURSEMENT' || upper === 'PAYOUT' || upper === 'DISBURSEMENT_ORDER') {
     return 'DISBURSEMENT'
@@ -253,9 +290,13 @@ const ENTITY_TYPE_TO_MODULE_CODE: Record<string, string> = {
   [CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL]: MODULE_CODES.COMPENSATION_PAYROLL,
   payroll: MODULE_CODES.COMPENSATION_PAYROLL,
 
-  // R&R Payroll / Allotment
+  // R&R Payroll / Allotment / Colony
   [CHECKABLE_ENTITY_TYPES.RNR_PAYROLL]: MODULE_CODES.RNR_PAYROLL,
-  rnr_allotment: MODULE_CODES.RNR_PAYROLL,
+  [CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT]: MODULE_CODES.RNR_ALLOTMENT,
+  [CHECKABLE_ENTITY_TYPES.RNR_COLONY]: MODULE_CODES.RNR_COLONY,
+  colony: MODULE_CODES.RNR_COLONY,
+  resettlement_colony: MODULE_CODES.RNR_COLONY,
+  plot_allotment: MODULE_CODES.RNR_ALLOTMENT,
   rnr: MODULE_CODES.RNR_PAYROLL,
   rnr_asset_payroll: MODULE_CODES.RNR_PAYROLL,
 
@@ -375,6 +416,8 @@ export const WORKFLOW_CODES = {
   PAF_FAMILY: 'PAF_FAMILY',
   POSSESSION: 'POSSESSION',
   RNR_PAYROLL: 'RNR_PAYROLL',
+  RNR_ALLOTMENT: 'RNR_ALLOTMENT',
+  RNR_COLONY: 'RNR_COLONY',
   DISBURSEMENT: 'DISBURSEMENT',
   EMPLOYMENT_APP: 'EMPLOYMENT_APP',
 } as const

@@ -69,9 +69,9 @@ export class ProposalChecklistResolver implements IChecklistContextResolver {
       acqModeId: acqModeId,
       is_board_approval_req: proposal?.requires_board_approval ?? false,
       requires_board_approval: proposal?.requires_board_approval ?? false,
-      stage: proposal?.overall_status || 'Drafting',
-      current_state: proposal?.overall_status || 'Drafting',
-      workflowState: proposal?.overall_status || 'Drafting',
+      stage: proposal?.overall_status || 'DRAFTING',
+      current_state: proposal?.overall_status || 'DRAFTING',
+      workflowState: proposal?.overall_status || 'DRAFTING',
       
       has_tribal_land: proposal?.has_tribal_land ?? false,
       has_debottar_land: proposal?.has_debottar_land ?? false,

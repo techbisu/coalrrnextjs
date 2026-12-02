@@ -7,11 +7,29 @@ import { UpdateRnrPayrollStateUseCase } from '@/application/use-cases/rnr-payrol
 import { RnrPayrollQueryService } from '@/application/services/RnrPayrollQueryService';
 import { IRnrPayrollRepository, RnrPayrollData, RnrPayrollLineData } from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { rnrConfig } from '@/core/config/rnr.config';
+import { Ok, Fail } from '@/core/result/Result';
 
 // Mock Audit service
 vi.mock('@/core/audit/services/AuditService', () => ({
   Audit: {
     logCustomAction: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
+// Mock document engine DI (generateDocumentUseCase called fire-and-forget in PublishRnrAwardUseCase)
+vi.mock('@/infrastructure/di/modules/document-engine.di', () => ({
+  generateDocumentUseCase: {
+    execute: vi.fn().mockResolvedValue({ instanceId: 'doc-1', status: 'QUEUED' }),
+  },
+  documentInstanceRepository: {},
+  documentTemplateRepository: {},
+  resolverRegistry: {},
+}))
+
+// Mock EventBus (publish calls in PublishRnrAwardUseCase)
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: {
+    publish: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -24,6 +42,12 @@ vi.mock('@/lib/db', () => ({
         pan_verified: true,
         head_name: 'Test Head',
       })),
+    },
+    payroll_line: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    document_instance: {
+      create: vi.fn().mockResolvedValue({ id: 'doc-instance-1' }),
     },
   },
 }));
@@ -56,7 +80,7 @@ class MockRnrPayrollRepository implements IRnrPayrollRepository {
       is_rfctlarr_mode: Boolean(data.is_rfctlarr_mode),
       acq_mode_id: data.acq_mode_id ?? null,
       meta: data.meta ?? null,
-      state: 'Drafting',
+      state: 'DRAFTING',
       total_award: '0.00',
       total_value: '0.00',
       family_count: 0,
@@ -66,7 +90,7 @@ class MockRnrPayrollRepository implements IRnrPayrollRepository {
       lines: [],
     };
     this.payrolls.set(id, p);
-    return p;
+    return Ok(p);
   });
   addLine = vi.fn().mockImplementation(async (data) => {
     const id = `line-${Date.now()}-${Math.random()}`;
@@ -148,7 +172,7 @@ describe('R&R Payroll Use Cases', () => {
       expect(res.isSuccess).toBe(true);
       expect(res.value!.proposal_id).toBe('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
       expect(res.value!.is_rfctlarr_mode).toBe(true);
-      expect(res.value!.state).toBe('Drafting');
+      expect(res.value!.state).toBe('DRAFTING');
     });
 
     it('rejects if proposal_id is missing', async () => {
@@ -158,6 +182,22 @@ describe('R&R Payroll Use Cases', () => {
       });
       expect(res.isFailure).toBe(true);
       expect(res.error).toContain('Validation failed');
+    });
+
+    it('propagates a repository mode conflict as a Fail, not an exception (BR-65)', async () => {
+      const conflictRepo = new MockRnrPayrollRepository();
+      conflictRepo.create = vi.fn().mockResolvedValue(
+        Fail('ACQ_MODE_CONFLICT: payroll requested acq_mode_id=1 but proposal is acq_mode_id=2')
+      );
+
+      const createUseCase = new CreateRnrPayrollUseCase(conflictRepo);
+      const res = await createUseCase.execute({
+        proposal_id: 'a0000000-0000-4000-8000-000000000001',
+      });
+
+      expect(res.isFailure).toBe(true);
+      if (res.isFailure) expect(res.error).toContain('ACQ_MODE_CONFLICT');
+      expect(conflictRepo.payrolls.size).toBe(0);
     });
   });
 
@@ -273,10 +313,10 @@ describe('R&R Payroll Use Cases', () => {
       });
 
       expect(res.isFailure).toBe(true);
-      expect(res.error).toContain('CmdSanction');
+      expect(res.error).toContain('CMD_SANCTION');
     });
 
-    it('allocates award number and advances state to RnRAwardApproved', async () => {
+    it('allocates award number and advances state to RNR_AWARD_APPROVED', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
       const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
@@ -304,14 +344,14 @@ describe('R&R Payroll Use Cases', () => {
       });
 
       expect(res.isSuccess).toBe(true);
-      expect(res.value!.state).toBe('RnRAwardApproved');
+      expect(res.value!.state).toBe('RNR_AWARD_APPROVED');
       expect(res.value!.rr_award_no).toBe('RNR/a0000000-0000-4000-8000-000000000001/0001');
       expect(res.value!.meta).toContain('award_publication');
     });
   });
 
   describe('UpdateRnrPayrollStateUseCase', () => {
-    it('allows valid transition Drafting -> UnitSubmitted', async () => {
+    it('allows valid transition DRAFTING -> UNIT_SUBMITTED', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
       const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
@@ -319,14 +359,14 @@ describe('R&R Payroll Use Cases', () => {
       const updateUseCase = new UpdateRnrPayrollStateUseCase(repo);
       const res = await updateUseCase.execute({
         id: payrollId,
-        state: 'UnitSubmitted',
+        state: 'UNIT_SUBMITTED',
       });
 
       expect(res.isSuccess).toBe(true);
-      expect(res.value!.state).toBe('UnitSubmitted');
+      expect(res.value!.state).toBe('UNIT_SUBMITTED');
     });
 
-    it('rejects invalid transition Drafting -> RnRAwardApproved directly', async () => {
+    it('rejects invalid transition DRAFTING -> RNR_AWARD_APPROVED directly', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
       const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
@@ -334,7 +374,7 @@ describe('R&R Payroll Use Cases', () => {
       const updateUseCase = new UpdateRnrPayrollStateUseCase(repo);
       const res = await updateUseCase.execute({
         id: payrollId,
-        state: 'RnRAwardApproved',
+        state: 'RNR_AWARD_APPROVED',
       });
 
       expect(res.isFailure).toBe(true);

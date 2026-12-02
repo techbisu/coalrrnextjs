@@ -51,13 +51,13 @@ describe('ChecklistFullySatisfiedGuard', () => {
     const result = await guard.checkPhaseChecklistRequirement(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       'prop-123',
-      'Drafting',
-      'UnitSubmitted'
+      'DRAFTING',
+      'UNIT_SUBMITTED'
     )
 
     expect(result.isSuccess).toBe(false)
-    expect(result.error).toContain('Cannot transition to "UnitSubmitted"')
-    expect(result.error).toContain('mandatory checklist items in stage "Drafting" are not satisfied')
+    expect(result.error).toContain('Cannot transition to "UNIT_SUBMITTED"')
+    expect(result.error).toContain('mandatory checklist items in stage "DRAFTING" are not satisfied')
     expect(result.error).toContain('Form IV Public Notice')
   })
 
@@ -94,8 +94,8 @@ describe('ChecklistFullySatisfiedGuard', () => {
     const result = await guard.checkPhaseChecklistRequirement(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       'prop-123',
-      'Drafting',
-      'UnitSubmitted'
+      'DRAFTING',
+      'UNIT_SUBMITTED'
     )
 
     expect(result.isSuccess).toBe(true)
@@ -113,7 +113,7 @@ describe('ChecklistFullySatisfiedGuard', () => {
     const returnResult = await guard.checkPhaseChecklistRequirement(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       'prop-123',
-      'AreaVetting',
+      'AREA_VETTING',
       'return_to_previous'
     )
     expect(returnResult.isSuccess).toBe(true)
@@ -122,8 +122,8 @@ describe('ChecklistFullySatisfiedGuard', () => {
     const rejectResult = await guard.checkPhaseChecklistRequirement(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       'prop-123',
-      'AreaVetting',
-      'Rejected'
+      'AREA_VETTING',
+      'REJECTED'
     )
     expect(rejectResult.isSuccess).toBe(true)
 
@@ -131,7 +131,7 @@ describe('ChecklistFullySatisfiedGuard', () => {
     const recallResult = await guard.checkPhaseChecklistRequirement(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       'prop-123',
-      'HqVetting',
+      'HQ_VETTING',
       'recall_to_area'
     )
     expect(recallResult.isSuccess).toBe(true)
@@ -140,7 +140,7 @@ describe('ChecklistFullySatisfiedGuard', () => {
     const rollbackResult = await guard.checkPhaseChecklistRequirement(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       'prop-123',
-      'HqVetting',
+      'HQ_VETTING',
       'rollback_stage'
     )
     expect(rollbackResult.isSuccess).toBe(true)
@@ -161,8 +161,8 @@ describe('ChecklistFullySatisfiedGuard', () => {
     const result = await guard.checkPhaseChecklistRequirement(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       'prop-123',
-      'Drafting',
-      'UnitSubmitted'
+      'DRAFTING',
+      'UNIT_SUBMITTED'
     )
 
     expect(result.isSuccess).toBe(true)
@@ -185,8 +185,8 @@ describe('ChecklistFullySatisfiedGuard', () => {
       const result = await guard.checkPhaseChecklistRequirement(
         CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         'prop-123',
-        'Drafting',
-        'UnitSubmitted'
+        'DRAFTING',
+        'UNIT_SUBMITTED'
       )
 
       expect(result.isSuccess).toBe(false)
@@ -207,8 +207,8 @@ describe('ChecklistFullySatisfiedGuard', () => {
     const result = await guard.checkPhaseChecklistRequirement(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       'prop-123',
-      'Drafting',
-      'UnitSubmitted'
+      'DRAFTING',
+      'UNIT_SUBMITTED'
     )
 
     expect(result.isSuccess).toBe(false)
@@ -227,8 +227,8 @@ describe('ChecklistFullySatisfiedGuard', () => {
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop-123',
         flowCode: 'LAND_SCHEDULE_CBA',
-        fromState: 'Drafting',
-        toState: 'UnitSubmitted',
+        fromState: 'DRAFTING',
+        toState: 'UNIT_SUBMITTED',
         actorId: 1,
         actorRoles: ['Surveyor'],
       })

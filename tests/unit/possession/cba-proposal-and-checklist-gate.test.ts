@@ -722,6 +722,7 @@ describe('Phase 14 Plan 05: CBA Possession Proposals (PP/<projCd>/<seq>), Contex
           status: data.status || WORKFLOW_STATES.POSSESSION.DISPATCHED,
         })),
         createRecord: vi.fn(),
+        countCbaChecklistRules: vi.fn().mockResolvedValue(8),
       };
 
       mockChecklistService = {

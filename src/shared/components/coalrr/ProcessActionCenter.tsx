@@ -64,7 +64,7 @@ export function ProcessActionCenter({
     actionTitle = `${entityTypeLabel} Locked & Finalized`
     actionDescription = 'All statutory requirements satisfied and record permanently locked. Official credentials issued.'
     actionCta = 'View / Print Card'
-    actionIcon = <Lock className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+    actionIcon = <Lock className="h-4 w-4 text-success-600 dark:text-success-400" />
   } else if (pendingSignatureForm) {
     actionTitle = `Signature Required: ${pendingSignatureForm}`
     actionDescription = `Official sign-off as ${userRole.replace(/_/g, ' ')} is pending.`

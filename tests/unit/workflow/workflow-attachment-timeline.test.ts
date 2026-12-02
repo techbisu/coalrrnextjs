@@ -25,7 +25,7 @@ describe('Workflow Action Supporting Document Attachments & Timeline Tests', () 
       const payload = {
         processId: SAMPLE_PROCESS_UUID,
         action: 'FORWARD' as const,
-        toState: 'ReviewPending',
+        toState: 'REVIEW_PENDING',
         comments: 'Forwarding proposal for higher authority approval and administrative sanction.',
         supportingFileId: SAMPLE_UUID_1,
         supportingFileIds: [SAMPLE_UUID_1, SAMPLE_UUID_2],
@@ -50,7 +50,7 @@ describe('Workflow Action Supporting Document Attachments & Timeline Tests', () 
       const payload = {
         processId: SAMPLE_PROCESS_UUID,
         action: 'FORWARD' as const,
-        toState: 'ReviewPending',
+        toState: 'REVIEW_PENDING',
         comments: 'Proceeding to next verification phase without additional files.',
         supportingFileId: '',
       }
@@ -63,7 +63,7 @@ describe('Workflow Action Supporting Document Attachments & Timeline Tests', () 
       const payload = {
         processId: SAMPLE_PROCESS_UUID,
         action: 'FORWARD' as const,
-        toState: 'ReviewPending',
+        toState: 'REVIEW_PENDING',
         comments: 'Too short',
       }
 
@@ -77,7 +77,7 @@ describe('Workflow Action Supporting Document Attachments & Timeline Tests', () 
       const payload = {
         processId: SAMPLE_PROCESS_UUID,
         action: 'FORWARD' as const,
-        toState: 'ReviewPending',
+        toState: 'REVIEW_PENDING',
         comments: 'Valid length justification for testing invalid file uuid handling.',
         supportingFileId: 'invalid-file-id-not-uuid',
       }
@@ -253,7 +253,7 @@ describe('Workflow Action Supporting Document Attachments & Timeline Tests', () 
       const routeRes = await engine.route({
         processId: procId,
         action: 'FORWARD',
-        toState: 'ReviewPending',
+        toState: 'REVIEW_PENDING',
         actorId: 101,
         actorRoles: ['ProjectOfficer'],
         justification: 'Baseline project dossier verified and forwarded with supporting sanction files.',
@@ -294,7 +294,7 @@ describe('Workflow Action Supporting Document Attachments & Timeline Tests', () 
       const routeRes = await engine.route({
         processId: procId,
         action: 'FORWARD',
-        toState: 'ReviewPending',
+        toState: 'REVIEW_PENDING',
         actorId: 101,
         actorRoles: ['ProjectOfficer'],
         justification,
@@ -325,8 +325,8 @@ describe('Workflow Action Supporting Document Attachments & Timeline Tests', () 
       // Verify Forward details
       expect(actionItem.action).toBe('FORWARD')
       expect(actionItem.action_type).toBe('FORWARD')
-      expect(actionItem.fromState).toBe('Draft')
-      expect(actionItem.toState).toBe('ReviewPending')
+      expect(actionItem.fromState).toBe('DRAFT')
+      expect(actionItem.toState).toBe('REVIEW_PENDING')
       expect(actionItem.actorId).toBe(101)
       expect(actionItem.actorName).toBe('Rajesh Kumar')
       expect(actionItem.justification).toBe(justification)

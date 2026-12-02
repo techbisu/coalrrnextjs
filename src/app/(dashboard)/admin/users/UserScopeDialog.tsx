@@ -90,7 +90,7 @@ export function UserScopeDialog({ userId, userName, currentScope, onSuccess, tri
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger || (
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1" title="Assign Organizational Scope">
+          <Button variant="ghost" size="sm" className="h-9 px-2 text-xs gap-1" title="Assign Organizational Scope">
             <MapPin className="h-3.5 w-3.5" />
             Scope
           </Button>

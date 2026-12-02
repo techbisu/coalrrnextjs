@@ -12,7 +12,7 @@ import { isClaimUnverified } from '@/shared/utils/claim.utils';
 import Decimal from 'decimal.js';
 import crypto from 'crypto';
 import { CLAIM_STATES } from '@/core/config/claims.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 // Precision must match CompensationCalculationService (financial compliance)
 Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
@@ -32,7 +32,7 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
       const input = parsed.data;
       const payroll = await this.repo.findPayrollById(input.payroll_id);
       if (!payroll) return Fail('Payroll not found');
-      if (dbValueToWorkflowStage(payroll.state) !== WORKFLOW_STAGE.DRAFTING) {
+      if (payroll.state !== WORKFLOW_STAGE.DRAFTING) {
         return Fail(`Cannot modify payroll in state ${payroll.state}`);
       }
 

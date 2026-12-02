@@ -398,11 +398,11 @@ export function DocumentUploader({
               <span className="font-semibold text-foreground truncate block">
                 {activeSingleDoc.file_name}
               </span>
-              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {activeSingleDoc.file_size_kb > 0 && (
                   <span>{activeSingleDoc.file_size_kb} KB • </span>
                 )}
-                <span className="text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
+                <span className="text-success-700 dark:text-success-400 font-medium inline-flex items-center gap-1">
                   <ShieldCheck className="h-3 w-3" /> Attached
                 </span>
               </div>
@@ -466,7 +466,7 @@ export function DocumentUploader({
           <DialogTrigger asChild>
             <Button variant="outline" className="w-full justify-start text-muted-foreground" disabled={disabled || isUploadingAny}>
               {isUploadingAny ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin text-emerald-600" />
+                <Loader2 className="mr-2 h-4 w-4 animate-spin text-success-600" />
               ) : (
                 <UploadCloud className="mr-2 h-4 w-4" />
               )}
@@ -487,7 +487,7 @@ export function DocumentUploader({
             <div className="flex items-center justify-between">
               <DialogTitle>{canShowExisting ? t('title', 'Select or Upload Document') : 'Upload Document'}</DialogTitle>
               {isUploadingAny && (
-                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-300 flex items-center gap-1">
+                <span className="text-xs font-semibold text-success-700 bg-success-50 px-2 py-0.5 rounded border border-success-300 flex items-center gap-1">
                   <Loader2 className="h-3 w-3 animate-spin" /> Uploading in progress
                 </span>
               )}
@@ -529,18 +529,18 @@ export function DocumentUploader({
 
               {/* Upload Progress for Single Mode */}
               {isUploadingAny && mode === 'single' && pendingFiles[0] && (
-                <div className="mt-4 p-3.5 rounded-lg border border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/40 space-y-2">
+                <div className="mt-4 p-3.5 rounded-lg border border-success-300 bg-success-50/70 dark:bg-success-950/40 space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="flex items-center gap-2 truncate pr-2">
-                      <Loader2 className="h-4 w-4 animate-spin text-emerald-600 shrink-0" />
+                      <Loader2 className="h-4 w-4 animate-spin text-success-600 shrink-0" />
                       <span className="truncate">Uploading {pendingFiles[0].file.name}...</span>
                     </span>
-                    <span className="font-mono text-emerald-700 dark:text-emerald-300 shrink-0">
+                    <span className="font-mono text-success-700 dark:text-success-300 shrink-0">
                       {pendingFiles[0].progress}%
                     </span>
                   </div>
-                  <Progress value={pendingFiles[0].progress} className="h-2 w-full bg-emerald-100" />
-                  <p className="text-[10px] text-muted-foreground italic text-center">
+                  <Progress value={pendingFiles[0].progress} className="h-2 w-full bg-success-100" />
+                  <p className="text-xs text-muted-foreground italic text-center">
                     Upload in progress — please wait for completion before proceeding.
                   </p>
                 </div>

@@ -214,17 +214,17 @@ export function FormIUploadWorkspaceModal({
       {/* Header */}
       <div className="border-b pb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <UploadCloud className="h-5 w-5 text-emerald-600" />
+          <h3 className="text-base font-bold text-muted-900 flex items-center gap-2">
+            <UploadCloud className="h-5 w-5 text-success-600" />
             Form-I Document Generation & Signed File Upload
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
             Claim Code:{" "}
-            <code className="font-mono bg-emerald-100 text-emerald-950 px-1.5 py-0.5 rounded font-bold text-xs">
+            <code className="font-mono bg-success-100 text-success-950 px-1.5 py-0.5 rounded font-bold text-xs">
               {claim.claim_code}
             </code>{" "}
             · Claimant:{" "}
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-muted-800">
               {claim.claimant_name}
             </span>
           </p>
@@ -233,14 +233,14 @@ export function FormIUploadWorkspaceModal({
       </div>
 
       {/* Step 1: Official Statutory Form-I Generation & Download */}
-      <div className="rounded-lg border bg-slate-50/70 p-4 space-y-3">
+      <div className="rounded-lg border bg-muted-50/70 p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-              <FileText className="h-4 w-4 text-emerald-600" />
+            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 flex items-center gap-1.5">
+              <FileText className="h-4 w-4 text-success-600" />
               1. Official Statutory Form-I Generation
             </h4>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Generate and download the official Form-I document for physical
               signature.
             </p>
@@ -249,7 +249,7 @@ export function FormIUploadWorkspaceModal({
           <Button
             onClick={handleRealGenerate}
             disabled={isGenerating}
-            className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 font-bold shadow-2xs"
+            className="h-8 gap-1.5 text-xs bg-success-600 hover:bg-success-700 font-bold shadow-2xs"
           >
             {isGenerating ? (
               <>
@@ -265,15 +265,15 @@ export function FormIUploadWorkspaceModal({
         </div>
 
         {/* Action Status & Download Form-I Button */}
-        <div className="flex items-center justify-between bg-white p-3 rounded border border-slate-200 text-xs">
-          <span className="font-bold text-slate-900 flex items-center gap-1.5 text-[11px]">
+        <div className="flex items-center justify-between bg-white p-3 rounded border border-muted-200 text-xs">
+          <span className="font-bold text-muted-900 flex items-center gap-1.5 text-xs">
             {fileId ? (
-              <span className="text-emerald-700 font-bold flex items-center gap-1">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Form-I Ready
+              <span className="text-success-700 font-bold flex items-center gap-1">
+                <CheckCircle2 className="h-4 w-4 text-success-600" /> Form-I Ready
                 for Download
               </span>
             ) : (
-              <span className="text-slate-500">Document not generated yet</span>
+              <span className="text-muted-500">Document not generated yet</span>
             )}
           </span>
 
@@ -283,12 +283,12 @@ export function FormIUploadWorkspaceModal({
               size="sm"
               onClick={handleDownloadPdf}
               disabled={!fileId || isDownloadingPdf}
-              className="h-8 text-xs gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-bold shadow-2xs"
+              className="h-8 text-xs gap-1.5 border-success-600 text-success-700 hover:bg-success-50 font-bold shadow-2xs"
             >
               {isDownloadingPdf ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Download className="h-3.5 w-3.5 text-emerald-600" />
+                <Download className="h-3.5 w-3.5 text-success-600" />
               )}
               Download Form-I
             </Button>
@@ -299,24 +299,24 @@ export function FormIUploadWorkspaceModal({
       {/* Step 2: Upload Signed & Self-Attested Form-I */}
       <div className="rounded-lg border bg-card p-4 space-y-3">
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-            <Paperclip className="h-4 w-4 text-emerald-600" />
+          <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 flex items-center gap-1.5">
+            <Paperclip className="h-4 w-4 text-success-600" />
             2. Upload Signed & Self-Attested Form-I Copy{" "}
             <span className="text-red-500">*</span>
           </h4>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Upload the physically signed & scanned copy of Form-I (PDF or Image).
           </p>
         </div>
 
         {claim.signed_form_i_doc_id && (
-          <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-md text-xs font-semibold">
-            <Lock className="h-4 w-4 text-amber-600 shrink-0" />
+          <div className="flex items-center gap-2 p-3 bg-warning-50 border border-warning-200 text-warning-900 rounded-md text-xs font-semibold">
+            <Lock className="h-4 w-4 text-warning-600 shrink-0" />
             Signed Form-I document has already been uploaded & submitted. Re-uploading is locked.
           </div>
         )}
 
-        <div className="rounded-lg border-2 border-dashed border-emerald-400 bg-emerald-50/40 p-3">
+        <div className="rounded-lg border-2 border-dashed border-success-400 bg-success-50/40 p-3">
           <DocumentUploader
             checklist_item_key="SIGNED_FORM_I"
             label="Signed Form-I Document (PDF/JPG)"
@@ -353,8 +353,8 @@ export function FormIUploadWorkspaceModal({
           className={cn(
             "font-bold gap-1.5 text-xs shadow-2xs",
             claim.signed_form_i_doc_id
-              ? "bg-slate-200 text-slate-500 cursor-not-allowed hover:bg-slate-200"
-              : "bg-emerald-600 hover:bg-emerald-700 text-white"
+              ? "bg-muted-200 text-muted-500 cursor-not-allowed hover:bg-muted-200"
+              : "bg-success-600 hover:bg-success-700 text-white"
           )}
         >
           {submitting ? (

@@ -176,7 +176,7 @@ function ActionCompletedTasksList({
       case 'CHECKLIST':
         return {
           label: t('task_type_checklist', 'Checklist Rule'),
-          badgeClass: 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/40 dark:text-sky-300',
+          badgeClass: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300',
         }
       case 'MILESTONE':
         return {
@@ -186,17 +186,17 @@ function ActionCompletedTasksList({
       case 'DOCUMENT':
         return {
           label: t('task_type_document', 'Document Attached'),
-          badgeClass: 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300',
+          badgeClass: 'bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300',
         }
       case 'GATE':
         return {
           label: t('task_type_gate', 'Prerequisite Gate'),
-          badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300',
+          badgeClass: 'bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300',
         }
       default:
         return {
           label: t('task_type_custom', 'Action Item'),
-          badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/40 dark:text-indigo-300',
+          badgeClass: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300',
         }
     }
   }
@@ -207,7 +207,7 @@ function ActionCompletedTasksList({
         <div className="flex items-center gap-1.5 font-bold text-foreground">
           <ListChecks className="h-3.5 w-3.5 text-primary" />
           <span>{t('tasks_completed_heading', 'Tasks Completed during this Stage')}</span>
-          <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-mono ml-1">
+          <Badge variant="secondary" className="text-xs py-0 px-1.5 font-mono ml-1">
             {tasks.length}
           </Badge>
         </div>
@@ -215,7 +215,7 @@ function ActionCompletedTasksList({
           <Button
             variant="ghost"
             size="sm"
-            className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground gap-1"
+            className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground gap-1"
             onClick={() => setIsExpanded(!isExpanded)}
           >
             <span>{isExpanded ? t('show_less', 'Show Less') : t('show_all_tasks', `Show All (${tasks.length})`)}</span>
@@ -233,25 +233,25 @@ function ActionCompletedTasksList({
               className="flex items-start justify-between gap-2 p-2 rounded-md bg-muted/40 hover:bg-muted/60 transition-colors border border-border/40"
             >
               <div className="flex items-start gap-2 min-w-0">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400 shrink-0 mt-0.5" />
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-semibold text-foreground leading-tight">
                       {task.title}
                     </span>
-                    <Badge variant="outline" className={cn('text-[10px] py-0 px-1 border font-medium', typeConfig.badgeClass)}>
+                    <Badge variant="outline" className={cn('text-xs py-0 px-1 border font-medium', typeConfig.badgeClass)}>
                       {typeConfig.label}
                     </Badge>
                   </div>
                   {(task.authority || task.referenceNo) && (
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {task.authority && <span>Authority: {task.authority}</span>}
                       {task.authority && task.referenceNo && <span> &bull; </span>}
                       {task.referenceNo && <span>Ref: {task.referenceNo}</span>}
                     </p>
                   )}
                   {task.remarks && (
-                    <p className="text-[11px] text-muted-foreground italic">
+                    <p className="text-xs text-muted-foreground italic">
                       &ldquo;{task.remarks}&rdquo;
                     </p>
                   )}
@@ -263,7 +263,7 @@ function ActionCompletedTasksList({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-6 px-1.5 text-[10px] gap-1 border-border/70"
+                    className="h-6 px-1.5 text-xs gap-1 border-border/70"
                     onClick={() => {
                       if (onDownloadFile) {
                         onDownloadFile(String(task.documentId))
@@ -277,7 +277,7 @@ function ActionCompletedTasksList({
                     <span>Doc</span>
                   </Button>
                 )}
-                <Badge variant="outline" className="text-[10px] py-0 px-1 font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500/30">
+                <Badge variant="outline" className="text-xs py-0 px-1 font-semibold text-success-700 dark:text-success-400 bg-success-50 dark:bg-success-950/40 border-success-500/30">
                   {task.status || 'COMPLETED'}
                 </Badge>
               </div>
@@ -623,24 +623,24 @@ export function UnifiedWorkflowTimeline({
     if (act.includes('INCOMPLETE') && !act.includes('RE_CAPTURE')) {
       return {
         icon: AlertTriangle,
-        iconClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-500/30',
-        badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        iconClass: 'text-warning-600 dark:text-warning-400 bg-warning-50 dark:bg-warning-950/40 border-warning-500/30',
+        badgeClass: 'bg-warning-500/15 text-warning-700 dark:text-warning-300 border-warning-500/30',
         label: t('action_flagged_incomplete', 'Flagged Incomplete'),
       }
     }
     if (act.includes('REJECT') && !act.includes('RE_CAPTURE')) {
       return {
         icon: AlertTriangle,
-        iconClass: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-500/30',
-        badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+        iconClass: 'text-destructive-600 dark:text-destructive-400 bg-destructive-50 dark:bg-destructive-950/40 border-destructive-500/30',
+        badgeClass: 'bg-destructive-500/15 text-destructive-700 dark:text-destructive-300 border-destructive-500/30',
         label: t('action_rejected', 'Stage Rejected'),
       }
     }
     if (act === 'RETURN') {
       return {
         icon: Undo2,
-        iconClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-500/30',
-        badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        iconClass: 'text-warning-600 dark:text-warning-400 bg-warning-50 dark:bg-warning-950/40 border-warning-500/30',
+        badgeClass: 'bg-warning-500/15 text-warning-700 dark:text-warning-300 border-warning-500/30',
         label: t('action_returned', 'Stage Returned'),
       }
     }
@@ -654,8 +654,8 @@ export function UnifiedWorkflowTimeline({
     }
     return {
       icon: CheckCircle2,
-      iconClass: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500/30',
-      badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+      iconClass: 'text-success-600 dark:text-success-400 bg-success-50 dark:bg-success-950/40 border-success-500/30',
+      badgeClass: 'bg-success-500/15 text-success-700 dark:text-success-300 border-success-500/30',
       label: act.replace(/_/g, ' '),
     }
   }
@@ -725,8 +725,8 @@ export function UnifiedWorkflowTimeline({
                     className={cn(
                       'font-mono text-xs font-semibold border',
                       possessionBranchState.code === WORKFLOW_STATES.POSSESSION.REJECTED
-                        ? 'border-rose-500/40 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                        : 'border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                        ? 'border-destructive-500/40 bg-destructive-50 text-destructive-700 dark:bg-destructive-950/40 dark:text-destructive-300'
+                        : 'border-warning-500/40 bg-warning-50 text-warning-700 dark:bg-warning-950/40 dark:text-warning-300'
                     )}
                   >
                     {possessionBranchState.label}
@@ -846,8 +846,8 @@ export function UnifiedWorkflowTimeline({
                         className={cn(
                           'text-xs uppercase font-bold px-2 py-0.5 border',
                           possessionBranchState.code === WORKFLOW_STATES.POSSESSION.REJECTED
-                            ? 'border-rose-500/40 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                            : 'border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                            ? 'border-destructive-500/40 bg-destructive-50 text-destructive-700 dark:bg-destructive-950/40 dark:text-destructive-300'
+                            : 'border-warning-500/40 bg-warning-50 text-warning-700 dark:bg-warning-950/40 dark:text-warning-300'
                         )}
                       >
                         {possessionBranchState.code === WORKFLOW_STATES.POSSESSION.REJECTED
@@ -972,7 +972,7 @@ export function UnifiedWorkflowTimeline({
                                 <FileCheck className="h-3.5 w-3.5 text-primary" />
                                 <span>{t('audit_trail_heading', 'Immutable Action Audit Trail')}</span>
                               </h4>
-                              <Badge variant="outline" className="text-[10px] font-mono shrink-0">
+                              <Badge variant="outline" className="text-xs font-mono shrink-0">
                                 {normalizedItems.length} {normalizedItems.length === 1 ? t('event_singular', 'event') : t('event_plural', 'events')}
                               </Badge>
                             </div>
@@ -1013,7 +1013,7 @@ export function UnifiedWorkflowTimeline({
                                           {/* Event Header: Action badge, transitions, timestamps */}
                                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                             <div className="flex flex-wrap items-center gap-2">
-                                              <Badge variant="outline" className={cn('text-[11px] font-semibold border', config.badgeClass)}>
+                                              <Badge variant="outline" className={cn('text-xs font-semibold border', config.badgeClass)}>
                                                 {config.label}
                                               </Badge>
 
@@ -1026,7 +1026,7 @@ export function UnifiedWorkflowTimeline({
                                               )}
                                             </div>
 
-                                            <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground flex-wrap">
+                                            <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground flex-wrap">
                                               <span title={new Date(item.createdAt).toLocaleString()}>
                                                 {formattedTime || formatDate(item.createdAt)}
                                               </span>
@@ -1039,18 +1039,18 @@ export function UnifiedWorkflowTimeline({
                                           <div className="p-2 rounded-lg bg-muted/30 border border-border/50 text-xs flex items-center justify-between flex-wrap gap-2">
                                             <div className="flex items-center gap-2 flex-wrap">
                                               <Avatar className="h-6 w-6 shrink-0">
-                                                <AvatarFallback className="text-[10px] font-bold bg-info-soft text-info-soft-foreground">
+                                                <AvatarFallback className="text-xs font-bold bg-info-soft text-info-soft-foreground">
                                                   {initials}
                                                 </AvatarFallback>
                                               </Avatar>
                                               <span className="font-semibold text-foreground truncate">{item.actorName}</span>
                                               {item.actorRole && (
-                                                <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal shrink-0">
+                                                <Badge variant="secondary" className="text-xs py-0 px-1.5 font-normal shrink-0">
                                                   {item.actorRole}
                                                 </Badge>
                                               )}
                                               {item.actorEmail && (
-                                                <span className="text-[11px] text-muted-foreground opacity-75 truncate">
+                                                <span className="text-xs text-muted-foreground opacity-75 truncate">
                                                   ({item.actorEmail})
                                                 </span>
                                               )}
@@ -1072,7 +1072,7 @@ export function UnifiedWorkflowTimeline({
                                           {/* Mandatory Justification / Review Remarks (BR-29) */}
                                           {item.justification && (
                                             <div className="p-3 rounded-lg border bg-muted/20 text-xs space-y-1">
-                                              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                                 <MessageSquare className="h-3 w-3 text-primary" />
                                                 <span>{t('justification_heading', 'Statutory Justification / Remarks')}</span>
                                               </div>
@@ -1085,7 +1085,7 @@ export function UnifiedWorkflowTimeline({
                                           {/* Optional Recommendation */}
                                           {item.recommendation && (
                                             <div className="p-2.5 rounded-lg border border-primary/20 bg-primary/5 text-xs text-muted-foreground space-y-0.5">
-                                              <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">
+                                              <span className="text-xs font-bold uppercase tracking-wider text-primary block">
                                                 {t('recommendation_heading', 'Advisory Recommendation')}
                                               </span>
                                               <p className="text-foreground">{item.recommendation}</p>
@@ -1103,13 +1103,13 @@ export function UnifiedWorkflowTimeline({
                                                   </span>
                                                 </div>
                                                 {manifestHash && (
-                                                  <Badge variant="outline" className="font-mono text-[10px] bg-background border-cyan-500/30 text-cyan-800 dark:text-cyan-200 shrink-0">
+                                                  <Badge variant="outline" className="font-mono text-xs bg-background border-cyan-500/30 text-cyan-800 dark:text-cyan-200 shrink-0">
                                                     SHA-256: {String(manifestHash).slice(0, 16)}...
                                                   </Badge>
                                                 )}
                                               </div>
 
-                                              <p className="text-[11px] text-muted-foreground">
+                                              <p className="text-xs text-muted-foreground">
                                                 {t(
                                                   'dossier_seal_info',
                                                   'Case docket, statutory schedules, signed instruments, and inspection logs permanently locked and cryptographically attested.'
@@ -1139,7 +1139,7 @@ export function UnifiedWorkflowTimeline({
                                           {/* Supporting Document Attachments */}
                                           {!isDossierSealed && (Boolean(item.attachments?.length) || Boolean(supportingFileId)) && (
                                             <div className="pt-1 border-t border-border/40 space-y-1.5">
-                                              <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1 uppercase tracking-wider">
+                                              <span className="text-xs text-muted-foreground font-semibold flex items-center gap-1 uppercase tracking-wider">
                                                 <Paperclip className="h-3 w-3 text-primary" />
                                                 <span>{t('supporting_attachments', 'Supporting Documents')}:</span>
                                               </span>
@@ -1155,11 +1155,11 @@ export function UnifiedWorkflowTimeline({
                                                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/50 hover:bg-muted text-xs font-medium text-foreground border border-border/70 transition-all shadow-2xs group"
                                                   >
                                                     <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
-                                                    <span className="truncate max-w-[160px] sm:max-w-[240px] font-mono text-[11px]" title={att.original_name}>
+                                                    <span className="truncate max-w-[160px] sm:max-w-[240px] font-mono text-xs" title={att.original_name}>
                                                       {att.original_name}
                                                     </span>
                                                     {att.fileSizeKb && (
-                                                      <span className="text-[10px] text-muted-foreground shrink-0">
+                                                      <span className="text-xs text-muted-foreground shrink-0">
                                                         ({att.fileSizeKb} KB)
                                                       </span>
                                                     )}

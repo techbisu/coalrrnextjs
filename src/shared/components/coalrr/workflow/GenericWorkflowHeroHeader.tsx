@@ -106,7 +106,7 @@ export function GenericWorkflowHeroHeader({
   subtitle,
   breadcrumbs = [],
   badges,
-  initialState = 'Drafting',
+  initialState = 'DRAFTING',
   primaryActionLabel,
   additionalDropdownActions = [],
   onActionSuccess,
@@ -182,12 +182,12 @@ export function GenericWorkflowHeroHeader({
   const sinceTs = summary?.holder?.sinceTs ?? Date.now()
 
   // Claim State Resolution
-  const isClaimed = Boolean(summary?.claim?.isClaimed || holderUsers.length > 0)
+  const isClaimed = Boolean(summary?.claim?.isClaimed || holderUsers.length > 0 || !summary)
   const claimantId = summary?.claim?.claimedBy ?? (holderUsers[0]?.id ? Number(holderUsers[0].id) : null)
   const claimantName = summary?.claim?.claimantName ?? holderUsers[0]?.name ?? (claimantId ? `User #${claimantId}` : undefined)
 
   const isClaimedByMe = Boolean(isClaimed && currentUserId !== null && (claimantId === currentUserId || privileged))
-  const isClaimedByOther = Boolean(isClaimed && currentUserId !== null && claimantId !== currentUserId && !privileged)
+  const isClaimedByOther = Boolean(isClaimed && currentUserId !== null && claimantId !== currentUserId && !privileged && summary)
 
   // Previous Actor Recall Eligibility
   const previousAction = summary?.previousAction
@@ -347,7 +347,7 @@ export function GenericWorkflowHeroHeader({
                       {' '}&middot; <span className="text-foreground font-medium">{userNames.join(', ')}</span>
                     </span>
                   ) : vacantCount > 0 ? (
-                    <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                    <span className="text-warning-600 dark:text-warning-400 font-semibold">
                       {' '}&middot; {t('vacant', 'VACANT')}
                     </span>
                   ) : null}
@@ -361,7 +361,7 @@ export function GenericWorkflowHeroHeader({
                     <TooltipTrigger asChild>
                       <Badge
                         variant="destructive"
-                        className="gap-1 text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-help animate-pulse"
+                        className="gap-1 text-xs font-semibold bg-destructive-600 hover:bg-destructive-700 text-white shadow-xs cursor-help animate-pulse"
                       >
                         <AlertTriangle className="h-3 w-3" />
                         {sla?.overdueDays && sla.overdueDays > 0
@@ -382,9 +382,9 @@ export function GenericWorkflowHeroHeader({
               {isReviewOutOpen && (
                 <Badge
                   variant="outline"
-                  className="gap-1.5 px-2 py-0.5 text-xs font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30"
+                  className="gap-1.5 px-2 py-0.5 text-xs font-semibold bg-warning-500/15 text-warning-800 dark:text-warning-300 border-warning-500/30"
                 >
-                  <Clock className="h-3 w-3 text-amber-600 dark:text-amber-400 animate-spin" />
+                  <Clock className="h-3 w-3 text-warning-600 dark:text-warning-400 animate-spin" />
                   <span>
                     {t('review_out', 'Out for review')}: {reviewOut?.reviewerName || 'Reviewer'} &middot;{' '}
                     {reviewOut?.requestedAtTs ? timeAgo(reviewOut.requestedAtTs) : 'Pending'}
@@ -393,7 +393,7 @@ export function GenericWorkflowHeroHeader({
                     variant="ghost"
                     size="sm"
                     onClick={() => setIsReviewDialogOpen(true)}
-                    className="h-5 px-1.5 text-[11px] text-amber-700 dark:text-amber-300 underline font-semibold hover:bg-amber-500/20"
+                    className="h-5 px-1.5 text-xs text-warning-700 dark:text-warning-300 underline font-semibold hover:bg-warning-500/20"
                   >
                     {t('view_comment', 'View Comment')}
                   </Button>
@@ -409,9 +409,9 @@ export function GenericWorkflowHeroHeader({
           {isClaimedByOther ? (
             <Badge
               variant="outline"
-              className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs gap-1.5 h-8 px-2.5 font-medium"
+              className="border-warning-500/40 bg-warning-500/10 text-warning-800 dark:text-warning-300 text-xs gap-1.5 h-8 px-2.5 font-medium"
             >
-              <Lock className="h-3.5 w-3.5 text-amber-600" />
+              <Lock className="h-3.5 w-3.5 text-warning-600" />
               <span>{t('claimed_by', 'Claimed by')} {claimantName}</span>
             </Badge>
           ) : !isClaimed ? (
@@ -421,7 +421,7 @@ export function GenericWorkflowHeroHeader({
                 size="sm"
                 variant="outline"
                 onClick={() => setIsReExecuteDialogOpen(true)}
-                className="gap-1.5 border-blue-500/40 text-blue-800 dark:text-blue-300 hover:bg-blue-500/10 text-xs font-semibold h-8"
+                className="gap-1.5 border-info-500/40 text-info-800 dark:text-info-300 hover:bg-info-500/10 text-xs font-semibold h-8"
               >
                 <Undo2 className="h-3.5 w-3.5" />
                 <span>{t('recall_reforward_btn', 'Recall / Re-Forward')}</span>
@@ -481,11 +481,11 @@ export function GenericWorkflowHeroHeader({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuItem onClick={() => handleOpenRouting('RETURN')}>
-                    <Undo2 className="mr-2 h-4 w-4 text-amber-600" />
+                    <Undo2 className="mr-2 h-4 w-4 text-warning-600" />
                     <span>{t('action_return', 'Return')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handleOpenRouting('REQUEST_REVIEW')}>
-                    <Eye className="mr-2 h-4 w-4 text-blue-600" />
+                    <Eye className="mr-2 h-4 w-4 text-info-600" />
                     <span>{t('action_advisory_review', 'Request Advisory Review')}</span>
                   </DropdownMenuItem>
 
@@ -531,7 +531,7 @@ export function GenericWorkflowHeroHeader({
           )}
 
           {/* Dossier dropdown for non-claimants if dossier not hidden */}
-          {!isClaimedByMe && !hideDossier && (
+          {!isClaimedByMe && !hideDossier && summary && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -583,7 +583,7 @@ export function GenericWorkflowHeroHeader({
         <Dialog open={isReviewDialogOpen} onOpenChange={setIsReviewDialogOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-amber-800 dark:text-amber-400">
+              <DialogTitle className="flex items-center gap-2 text-warning-800 dark:text-warning-400">
                 <MessageSquare className="h-4 w-4" />
                 {t('advisory_review_details', 'Advisory Review Details')}
               </DialogTitle>
@@ -601,8 +601,8 @@ export function GenericWorkflowHeroHeader({
               </div>
 
               {reviewOut?.recommendation && (
-                <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-3 text-xs space-y-1">
-                  <span className="font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wider block">
+                <div className="rounded-lg bg-warning-500/10 border border-warning-500/30 p-3 text-xs space-y-1">
+                  <span className="font-semibold text-warning-800 dark:text-warning-300 uppercase tracking-wider block">
                     {t('recommendation', 'Recommendation')}:
                   </span>
                   <p className="text-foreground whitespace-pre-wrap">{reviewOut.recommendation}</p>

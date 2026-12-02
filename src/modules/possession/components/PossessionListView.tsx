@@ -26,8 +26,10 @@ import {
   Clock,
   Sparkles,
   ChevronRight,
+  Send,
 } from 'lucide-react'
 import { timeAgo } from '@/lib/utils/formatters'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 export interface PossessionProposalRow {
   proposal_id: string
@@ -44,6 +46,7 @@ export interface PossessionProposalRow {
 
 export function PossessionListView() {
   const router = useRouter()
+  const t = useAppTranslation('possession')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [modeFilter, setModeFilter] = useState('ALL')
@@ -93,7 +96,7 @@ export function PossessionListView() {
   const columns: Column<PossessionProposalRow>[] = [
     {
       key: 'proposal',
-      header: 'Proposal',
+      header: t('ui.list.col_proposal'),
       render: (row) => {
         const isCbaPossessionProposal = row.proposal_type === 'POSSESSION'
         return (
@@ -101,7 +104,7 @@ export function PossessionListView() {
             <div className="flex items-center gap-1.5">
               <span className="font-mono font-bold text-xs text-primary">{row.proposal_code}</span>
               {isCbaPossessionProposal && (
-                <Badge variant="outline" className="text-[9px] font-mono bg-primary/10 text-primary border-primary/30">
+                <Badge variant="outline" className="text-xs font-mono bg-primary/10 text-primary border-primary/30">
                   CBA Possession
                 </Badge>
               )}
@@ -118,27 +121,27 @@ export function PossessionListView() {
         const mode = row.acq_mode_id
         if (mode === ACQ_MODE_ID.CBA) {
           return (
-            <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-600 border-blue-500/20">
+            <Badge variant="outline" className="text-xs bg-info-500/10 text-info-600 border-info-500/20">
               CBA (Mode 1)
             </Badge>
           )
         }
         if (mode === ACQ_MODE_ID.DIRECT_PURCHASE) {
           return (
-            <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
+            <Badge variant="outline" className="text-xs bg-success-500/10 text-success-600 border-success-500/20">
               Direct Purchase (Mode 6)
             </Badge>
           )
         }
         if (mode === ACQ_MODE_ID.RFCTLARR) {
           return (
-            <Badge variant="outline" className="text-[10px] bg-purple-500/10 text-purple-600 border-purple-500/20">
+            <Badge variant="outline" className="text-xs bg-info-500/10 text-info-600 border-info-500/20">
               RFCTLARR (Mode 2)
             </Badge>
-          )
+          );
         }
         return (
-          <Badge variant="outline" className="text-[10px] text-muted-foreground">
+          <Badge variant="outline" className="text-xs text-muted-foreground">
             Mode {mode}
           </Badge>
         )
@@ -152,7 +155,7 @@ export function PossessionListView() {
     },
     {
       key: 'possessed',
-      header: 'Possession Progress',
+      header: t('ui.list.col_possession_progress'),
       render: (row) => {
         const percent = row.total_plots > 0 ? Math.round((row.plots_possessed / row.total_plots) * 100) : 0
         return (
@@ -180,23 +183,23 @@ export function PossessionListView() {
     },
     {
       key: 'status',
-      header: 'Status',
+      header: t('ui.list.col_status'),
       align: 'center',
       render: (row) => <StateBadge state={row.status || 'AWAITING_DISPATCH'} size="sm" />,
     },
     {
       key: 'last_action',
-      header: 'Last Updated',
+      header: t('ui.list.col_last_updated'),
       align: 'right',
       render: (row) => (
         <span className="text-xs text-muted-foreground">
-          {row.last_action_ts ? timeAgo(row.last_action_ts * 1000) : 'Pending handover'}
+          {row.last_action_ts ? timeAgo(row.last_action_ts * 1000) : t('ui.list.pending_handover')}
         </span>
       ),
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: t('ui.list.col_actions'),
       align: 'right',
       render: (row) => {
         const isDpOrRfctlarr = row.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE || row.acq_mode_id === ACQ_MODE_ID.RFCTLARR
@@ -216,7 +219,25 @@ export function PossessionListView() {
                   }}
                   title="Direct physical possession without extra proposal"
                 >
-                  <Stamp className="h-3 w-3" /> Direct Possess
+                  <Stamp className="h-3 w-3" /> {t('ui.list.btn_direct')}
+                </Button>
+              </Can>
+            )}
+
+            {/* CBA formal dispatch — acts on THIS row only (never rows[0]). */}
+            {row.acq_mode_id === ACQ_MODE_ID.CBA && hasPendingPlots && (
+              <Can permission="possession.dispatch">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs gap-1 border-primary/40 text-primary"
+                  onClick={() => {
+                    setSelectedProposalForDispatch(row.proposal_id)
+                    setDispatchModalOpen(true)
+                  }}
+                  title="Dispatch field team for this CBA proposal"
+                >
+                  <Send className="h-3 w-3" /> Dispatch
                 </Button>
               </Can>
             )}
@@ -251,10 +272,10 @@ export function PossessionListView() {
         <div>
           <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" />
-            Physical Possession Module
+            {t('ui.workspace.title')}
           </h1>
           <p className="text-xs text-muted-foreground">
-            Streamlined land possession: Direct step-by-step handover for DP & RFCTLARR, and statutory checklist verification for CBA Act parcels.
+            {t('ui.workspace.subtitle')}
           </p>
         </div>
 
@@ -271,10 +292,10 @@ export function PossessionListView() {
                 }
                 setDirectPossessionModalOpen(true)
               }}
-              className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              className="gap-1.5 text-xs bg-success-600 hover:bg-success-700 text-white font-semibold"
             >
               <Stamp className="h-3.5 w-3.5" />
-              Direct Possession (DP / RFCTLARR)
+              {t('ui.list.btn_direct_possess')}
             </Button>
           </Can>
 
@@ -290,21 +311,6 @@ export function PossessionListView() {
             </Button>
           </Can>
 
-          {/* Action 3: Legacy Dispatch Field Team */}
-          <Can permission="possession.dispatch">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const firstProposal = rows[0]?.proposal_id
-                setSelectedProposalForDispatch(firstProposal || null)
-                setDispatchModalOpen(true)
-              }}
-              className="gap-1.5 text-xs"
-            >
-              Dispatch Field Team
-            </Button>
-          </Can>
         </div>
       </div>
 
@@ -312,34 +318,34 @@ export function PossessionListView() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-lg border bg-card p-4 shadow-sm">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-            Total Acquisition & Possession Proposals
+            {t('ui.list.kpi_total_proposals')}
           </span>
           <span className="text-2xl font-bold font-mono tracking-tight text-foreground">{rows.length}</span>
           <p className="text-xs text-muted-foreground mt-1">
-            Covering {totalAreaOverall.toFixed(2)} acres across all project mines
+            {t('ui.list.kpi_acres', { defaultValue: '{acres} acres across all project mines', acres: totalAreaOverall.toFixed(2) })}
           </p>
         </div>
 
         <div className="rounded-lg border bg-card p-4 shadow-sm">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-            Plots Fully Possessed (TAKEN)
+            {t('ui.list.kpi_possessed')}
           </span>
           <span className="text-2xl font-bold font-mono tracking-tight text-success">
-            {totalPossessedOverall} / {totalPlotsOverall}
+            {t('ui.list.kpi_progress', { defaultValue: '{possessed} / {total}', possessed: totalPossessedOverall, total: totalPlotsOverall })}
           </span>
           <p className="text-xs text-muted-foreground mt-1">
-            {totalPlotsOverall > 0 ? `${Math.round((totalPossessedOverall / totalPlotsOverall) * 100)}% overall completion` : '0%'}
+            {t('ui.list.kpi_completion', { defaultValue: '{pct}% overall completion', pct: totalPlotsOverall > 0 ? Math.round((totalPossessedOverall / totalPlotsOverall) * 100) : 0 })}
           </p>
         </div>
 
         <div className="rounded-lg border bg-card p-4 shadow-sm">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-            Pending Plot Handover
+            {t('ui.list.kpi_pending')}
           </span>
           <span className="text-2xl font-bold font-mono tracking-tight text-warning">
             {totalPlotsOverall - totalPossessedOverall}
           </span>
-          <p className="text-xs text-muted-foreground mt-1">Awaiting physical boundary handover</p>
+          <p className="text-xs text-muted-foreground mt-1">{t('ui.list.kpi_pending_desc')}</p>
         </div>
       </div>
 
@@ -355,11 +361,11 @@ export function PossessionListView() {
           aria-label="Filter by statutory mode"
           className="h-9 rounded-md border border-border bg-background px-3 text-xs font-medium"
         >
-          <option value="ALL">All Statutory Modes</option>
-          <option value="CBA">CBA Act 1957 (Mode 1)</option>
+          <option value="ALL">{t('ui.list.mode_all')}</option>
+          <option value="CBA">{t('ui.list.mode_cba')}</option>
           <option value="DIRECT_PURCHASE">Direct Purchase (Mode 6)</option>
-          <option value="RFCTLARR">RFCTLARR 2013 (Mode 2)</option>
-          <option value="OTHER">Other Modes (Govt/Forest)</option>
+          <option value="RFCTLARR">{t('ui.list.mode_rfctlarr')}</option>
+          <option value="OTHER">{t('ui.list.mode_other')}</option>
         </select>
 
         <select
@@ -368,14 +374,14 @@ export function PossessionListView() {
           aria-label="Filter by lifecycle status"
           className="h-9 rounded-md border border-border bg-background px-3 text-xs font-medium"
         >
-          <option value="ALL">All Lifecycle States</option>
-          <option value="AWAITING_DISPATCH">Awaiting Dispatch</option>
+          <option value="ALL">{t('ui.list.status_all')}</option>
+          <option value="AWAITING_DISPATCH">{t('ui.list.status_awaiting')}</option>
           <option value="DISPATCHED">Dispatched</option>
-          <option value="CAPTURED">Captured</option>
-          <option value="GEOTAG_VERIFIED">Geotag Verified</option>
-          <option value="SIGNED_LOCKED">Signed & Locked (TAKEN)</option>
-          <option value="INCOMPLETE">Incomplete</option>
-          <option value="REJECTED">Rejected</option>
+          <option value="CAPTURED">{t('ui.list.status_captured')}</option>
+          <option value="GEOTAG_VERIFIED">{t('ui.list.status_geotag')}</option>
+          <option value="SIGNED_LOCKED">{t('ui.list.status_signed')}</option>
+          <option value="INCOMPLETE">{t('ui.list.status_incomplete')}</option>
+          <option value="REJECTED">{t('ui.list.status_rejected')}</option>
         </select>
       </FilterBar>
 
@@ -385,7 +391,7 @@ export function PossessionListView() {
         data={filteredData}
         getRowId={(r) => r.proposal_id}
         loading={isLoading}
-        emptyMessage="No physical possession proposals found matching the filters."
+        emptyMessage="{t('ui.list.empty')}"
         onRowClick={(r) => router.push(`/possession/${r.proposal_id}`)}
         pageSize={10}
       />

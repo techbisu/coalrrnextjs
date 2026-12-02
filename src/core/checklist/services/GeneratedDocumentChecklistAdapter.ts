@@ -77,7 +77,7 @@ export class GeneratedDocumentChecklistAdapter {
     checkableId: string,
     existingSubmission: any,
     userPermissions: string[] = [],
-    currentStageCode: string = 'Drafting'
+    currentStageCode: string = 'DRAFTING'
   ): Promise<{ status: ChecklistItemStatus; generatedDocInfo: GeneratedDocInfo; newlySubmitted: boolean }> {
     return this.resolveStatusWithContext(
       rule,
@@ -96,7 +96,7 @@ export class GeneratedDocumentChecklistAdapter {
     checkableId: string,
     existingSubmission: any,
     userPermissions: string[] = [],
-    currentStageCode: string = 'Drafting',
+    currentStageCode: string = 'DRAFTING',
     contextId?: string,
     modeOverride?: string
   ): Promise<{ status: ChecklistItemStatus; generatedDocInfo: GeneratedDocInfo; newlySubmitted: boolean }> {
@@ -523,7 +523,21 @@ export class GeneratedDocumentChecklistAdapter {
           seenSubmissions.add(subId);
           const chkId = sub.chk_id || sub.requirement_id;
 
+          // G-6: Never collateral-reset APPROVED submissions of other instances.
+          // Only void/delete/reset submissions that are strictly linked to this
+          // document instance (matchesInstance). matchesTemplate alone is insufficient
+          // because another instance of the same template on the same application
+          // may have an independently APPROVED submission.
+          const isStrictlyLinked = matchesInstance;
+          const isApproved = sub.status === 'APPROVED';
+
+          if (!isStrictlyLinked) {
+            // Not linked to this document instance — skip entirely
+            continue;
+          }
+
           if (action === 'REVISION_REQUESTED') {
+            // REVISION_REQUESTED -> REJECTED is fine (G-6 allows this)
             await this.checklistRepository.upsertSubmission({
               chk_id: chkId,
               requirement_id: chkId,
@@ -541,6 +555,10 @@ export class GeneratedDocumentChecklistAdapter {
               entry_by: 'system',
             });
           } else if (action === 'VOIDED' || action === 'DELETED') {
+            // G-6: Never auto-reset APPROVED submissions — require explicit revision workflow
+            if (isApproved) {
+              continue;
+            }
             await this.checklistRepository.upsertSubmission({
               chk_id: chkId,
               requirement_id: chkId,

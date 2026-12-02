@@ -724,7 +724,7 @@ export function DisbursementWorkspaceView() {
       {/* Canonical Workflow Stage Progress Bar (DEC-40) */}
       <StageProgressLine
         workflowCode={MODULE_CODES.DISBURSEMENT}
-        currentStateCode={selectedOrder?.status || 'Draft'}
+        currentStateCode={selectedOrder?.status || 'DRAFT'}
       />
 
       {/* ─── Main 12-Column Grid Layout ────────────────────────────────────── */}
@@ -806,7 +806,7 @@ export function DisbursementWorkspaceView() {
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <div className="font-medium text-xs">{ord.payee_type}</div>
                                 {ord.is_disputed && (
-                                  <Badge variant="destructive" className="text-[10px] px-1 py-0 uppercase">
+                                  <Badge variant="destructive" className="text-xs px-1 py-0 uppercase">
                                     DISPUTED TITLE
                                   </Badge>
                                 )}
@@ -819,7 +819,7 @@ export function DisbursementWorkspaceView() {
                               <div>{formatINR(Number(ord.total_amount || 0))}</div>
                               {/* Statutory Post-Disbursement Handoff Cues */}
                               {['SETTLED', 'EXECUTED', 'RECONCILED'].includes(ord.status) && (
-                                <div className="text-[10px] font-sans font-normal text-success mt-0.5">
+                                <div className="text-xs font-sans font-normal text-success mt-0.5">
                                   {acquisitionModeId === 1 && 'Ready for S-11 Statutory Vesting'}
                                   {acquisitionModeId === 2 && 'Ready for State Land Revenue Mutation'}
                                   {acquisitionModeId === 4 && 'Stage-II Forest Clearance Complete'}
@@ -865,7 +865,7 @@ export function DisbursementWorkspaceView() {
                                     <Button
                                       size="sm"
                                       variant="ghost"
-                                      className="h-7 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                                      className="h-7 text-xs text-warning-600 hover:text-warning-700 hover:bg-warning-50 dark:hover:bg-warning-950/30"
                                       title="Deposit disputed claim with Judicial Tribunal"
                                       onClick={() => {
                                         setOrderToTribunal(ord)
@@ -896,7 +896,7 @@ export function DisbursementWorkspaceView() {
                                     <Button
                                       size="sm"
                                       variant="ghost"
-                                      className="h-7 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                                      className="h-7 text-xs text-warning-600 hover:text-warning-700 hover:bg-warning-50 dark:hover:bg-warning-950/30"
                                       title="Deposit disputed claim with Judicial Tribunal"
                                       onClick={() => {
                                         setOrderToTribunal(ord)
@@ -1019,7 +1019,7 @@ export function DisbursementWorkspaceView() {
                               <Badge variant="outline">{ord.order_type}</Badge>
                               <StateBadge state={ord.status} />
                               {ord.is_disputed && (
-                                <Badge variant="destructive" className="text-[10px] uppercase">
+                                <Badge variant="destructive" className="text-xs uppercase">
                                   DISPUTED
                                 </Badge>
                               )}
@@ -1407,7 +1407,7 @@ export function DisbursementWorkspaceView() {
               </div>
 
               {/* Statutory Convergence Rules by Mode */}
-              <div className="p-2 rounded bg-muted/50 border border-muted text-[11px] space-y-1">
+              <div className="p-2 rounded bg-muted/50 border border-muted text-xs space-y-1">
                 <div className="font-semibold text-foreground flex items-center gap-1">
                   <span>Acquisition Mode Convergence:</span>
                 </div>
@@ -1562,7 +1562,7 @@ export function DisbursementWorkspaceView() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="w-full text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                          className="w-full text-xs text-warning-600 hover:text-warning-700 hover:bg-warning-50 dark:hover:bg-warning-950/30"
                           onClick={() => {
                             setOrderToTribunal(selectedOrder)
                             setTribunalModalOpen(true)
@@ -1776,7 +1776,7 @@ export function DisbursementWorkspaceView() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs font-medium">Bank Return CSV File</Label>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       Columns: Ref / Line ID, UTR Number, Status
                     </span>
                   </div>
@@ -1848,7 +1848,7 @@ export function DisbursementWorkspaceView() {
                                 <td className="py-1 px-2 text-right">
                                   <Badge
                                     variant={r.is_success ? 'outline' : 'destructive'}
-                                    className={`text-[10px] px-1 py-0 ${
+                                    className={`text-xs px-1 py-0 ${
                                       r.is_success ? 'bg-success/10 text-success border-success/30' : ''
                                     }`}
                                   >
@@ -1860,7 +1860,7 @@ export function DisbursementWorkspaceView() {
                           </tbody>
                         </table>
                         {matchedSettlement.matchedRecords.length > 10 && (
-                          <div className="py-1 text-center text-[11px] text-muted-foreground bg-muted/20">
+                          <div className="py-1 text-center text-xs text-muted-foreground bg-muted/20">
                             + {matchedSettlement.matchedRecords.length - 10} more records
                           </div>
                         )}
@@ -2123,7 +2123,7 @@ export function DisbursementWorkspaceView() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Lock className="size-5 text-amber-500" />
+              <Lock className="size-5 text-warning-500" />
               Decrypted Bank Account Credentials
             </DialogTitle>
             <DialogDescription>
@@ -2133,8 +2133,8 @@ export function DisbursementWorkspaceView() {
           </DialogHeader>
 
           {/* Statutory PII Warning */}
-          <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300">
-            <Lock className="size-4 text-amber-500" />
+          <Alert className="border-warning-500/30 bg-warning-500/10 text-warning-800 dark:text-warning-300">
+            <Lock className="size-4 text-warning-500" />
             <AlertTitle className="text-xs font-semibold">Section 8(1)(j) RTI Act & Audit Log Notice</AlertTitle>
             <AlertDescription className="text-xs">
               Access to bank account numbers and IFSC codes is audited and restricted to authorized finance officers.
@@ -2240,7 +2240,7 @@ export function DisbursementWorkspaceView() {
       <Dialog open={tribunalModalOpen} onOpenChange={setTribunalModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+            <DialogTitle className="flex items-center gap-2 text-warning-600 dark:text-warning-400">
               <Scale className="size-5" />
               Transform to Tribunal Judicial Deposit
             </DialogTitle>
@@ -2252,8 +2252,8 @@ export function DisbursementWorkspaceView() {
           </DialogHeader>
 
           {/* Statutory Tribunal Warning */}
-          <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300">
-            <Building2 className="size-4 text-amber-500" />
+          <Alert className="border-warning-500/30 bg-warning-500/10 text-warning-800 dark:text-warning-300">
+            <Building2 className="size-4 text-warning-500" />
             <AlertTitle className="text-xs font-semibold">RFCTLARR §77 / LA Act §31(2) Judicial Deposit</AlertTitle>
             <AlertDescription className="text-xs">
               When title, apportionment, or legal heir disputes arise, compensation cannot be disbursed directly to
@@ -2286,7 +2286,7 @@ export function DisbursementWorkspaceView() {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Selected Court UUID: <span className="font-mono">{tribunalCourtId}</span>
               </p>
             </div>
@@ -2310,7 +2310,7 @@ export function DisbursementWorkspaceView() {
               Cancel
             </Button>
             <Button
-              className="bg-amber-600 hover:bg-amber-700 text-white"
+              className="bg-warning-600 hover:bg-warning-700 text-white"
               onClick={() => {
                 if (orderToTribunal && tribunalCourtId && tribunalReason.length >= 5) {
                   transformTribunalMutation.mutate(
@@ -2470,7 +2470,7 @@ export function DisbursementWorkspaceView() {
                               {c.name || c.citizen_name || 'Claimant'}{' '}
                               {c.pan ? <span className="font-mono text-muted-foreground font-normal">({c.pan})</span> : ''}
                             </div>
-                            <div className="text-[11px] text-muted-foreground">
+                            <div className="text-xs text-muted-foreground">
                               Khatian: {c.khatian_no || '—'} · Plot: {c.plot_no || '—'} · Claim ID: {c.id?.slice(0, 8)}
                             </div>
                           </div>
@@ -2480,7 +2480,7 @@ export function DisbursementWorkspaceView() {
                     })}
                 </div>
                 {newCitizenUuid && (
-                  <p className="text-[11px] text-success">
+                  <p className="text-xs text-success">
                     Selected Payee Citizen ID: <span className="font-mono">{newCitizenUuid}</span>
                   </p>
                 )}
@@ -2546,11 +2546,11 @@ export function DisbursementWorkspaceView() {
 
                 <div className="grid grid-cols-2 gap-3 p-2 rounded bg-muted/40 border">
                   <div>
-                    <Label className="text-[11px] text-muted-foreground">Bank IFSC</Label>
+                    <Label className="text-xs text-muted-foreground">Bank IFSC</Label>
                     <div className="font-mono text-xs font-semibold">{deptBankIfsc}</div>
                   </div>
                   <div>
-                    <Label className="text-[11px] text-muted-foreground">Statutory Account No</Label>
+                    <Label className="text-xs text-muted-foreground">Statutory Account No</Label>
                     <div className="font-mono text-xs font-semibold">{deptAccountNo}</div>
                   </div>
                 </div>
@@ -2686,7 +2686,7 @@ export function DisbursementWorkspaceView() {
                             {c.name || c.citizen_name || 'Heir / PAF Member'}{' '}
                             {c.pan ? <span className="font-mono text-muted-foreground font-normal">({c.pan})</span> : ''}
                           </div>
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             Citizen ID: {cid?.slice(0, 8)}... · Khatian: {c.khatian_no || '—'}
                           </div>
                         </div>
@@ -2696,17 +2696,17 @@ export function DisbursementWorkspaceView() {
                   })}
               </div>
               {successorCitizenId ? (
-                <p className="text-[11px] text-success mt-1">
+                <p className="text-xs text-success mt-1">
                   Selected Successor ID: <span className="font-mono">{successorCitizenId}</span>
                 </p>
               ) : (
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Or manual ID:{' '}
                   <input
                     placeholder="UUID..."
                     value={successorCitizenId}
                     onChange={(e) => setSuccessorCitizenId(e.target.value)}
-                    className="font-mono bg-transparent border-b border-input focus:outline-none text-[11px] px-1"
+                    className="font-mono bg-transparent border-b border-input focus:outline-none text-xs px-1"
                   />
                 </p>
               )}
@@ -2864,7 +2864,7 @@ export function DisbursementWorkspaceView() {
                 })}
               </select>
               {newCitizenId && (
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Selected Citizen ID: <span className="font-mono">{newCitizenId}</span>
                 </p>
               )}

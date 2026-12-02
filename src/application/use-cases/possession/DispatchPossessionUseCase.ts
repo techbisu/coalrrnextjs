@@ -19,6 +19,7 @@ import {
 import {
   ACQ_MODE_ID,
   CHECKABLE_ENTITY_TYPES,
+  POSSESSION_CBA_CHECKLIST_RULE_COUNT,
 } from '@/core/config/module-codes.config';
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
@@ -262,6 +263,14 @@ export class DispatchPossessionUseCase
 
       // 7. CBA Mode 1 mandatory 8-item verification checklist gate (CHECKLIST_STAGE_SATISFIED)
       if (acqMode === ACQ_MODE_ID.CBA) {
+        // Distinguish "rules not configured" (a deployment defect) from "items not completed".
+        const configuredRuleCount = await this.repo.countCbaChecklistRules();
+        if (configuredRuleCount < POSSESSION_CBA_CHECKLIST_RULE_COUNT) {
+          return Fail(
+            `POSSESSION_CHECKLIST_NOT_CONFIGURED: Only ${configuredRuleCount} of ${POSSESSION_CBA_CHECKLIST_RULE_COUNT} mandatory POSSESSION_CBA_CHK_* checklist rules are active. Apply the possession checklist rules (M101 §4.3) before dispatching CBA possession.`
+          );
+        }
+
         const targetRecordOrProposalId =
           existingAwaitRecord?.possession_id ||
           input.possession_id ||

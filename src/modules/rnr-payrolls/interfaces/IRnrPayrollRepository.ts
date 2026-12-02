@@ -1,3 +1,5 @@
+import type { Result } from '../../../core/result/Result';
+
 export interface RnrPayrollData {
   id: string;
   proj_cd?: string;
@@ -5,6 +7,11 @@ export interface RnrPayrollData {
   payroll_code: string;
   proposal_id?: string | null;
   acq_mode_id?: number | null;
+  /**
+   * Read-only join: `acquisition.acq_proposal.acq_mode_id` of this payroll's
+   * proposal — the statutory source of truth for entitlements (BR-65).
+   */
+  proposal_acq_mode_id?: number | null;
   rr_award_no?: string | null;
   state: string;
   family_count?: number;
@@ -66,7 +73,7 @@ export interface IRnrPayrollRepository {
     is_rfctlarr_mode?: boolean;
     acq_mode_id?: number | null;
     meta?: string | null;
-  }): Promise<RnrPayrollData>;
+  }): Promise<Result<RnrPayrollData>>;
   addLine(data: Omit<RnrPayrollLineData, 'id' | 'entry_ts'>): Promise<RnrPayrollLineData>;
   findLineById(lineId: string, payroll_id?: string): Promise<RnrPayrollLineData | null>;
   findLineByAssetId(assetId: string): Promise<RnrPayrollLineData | null>;

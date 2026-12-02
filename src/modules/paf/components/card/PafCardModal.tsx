@@ -58,21 +58,21 @@ export function PafCardModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[96vw] sm:max-w-[95vw] lg:max-w-[1280px] xl:max-w-[1440px] w-full max-h-[96vh] h-[95vh] flex flex-col p-0 overflow-hidden rounded-2xl border-slate-200 dark:border-slate-800 shadow-2xl bg-background">
+      <DialogContent className="max-w-[96vw] sm:max-w-[95vw] lg:max-w-[1280px] xl:max-w-[1440px] w-full max-h-[96vh] h-[95vh] flex flex-col p-0 overflow-hidden rounded-2xl border-muted-200 dark:border-muted-800 shadow-2xl bg-background">
         <DialogHeader className="px-6 py-4 border-b shrink-0 bg-background/95 backdrop-blur z-20">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-xl">
+              <div className="p-2.5 bg-info-100 dark:bg-info-950 text-info-700 dark:text-info-300 rounded-xl">
                 <CreditCard className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                <DialogTitle className="text-base sm:text-lg font-bold text-muted-900 dark:text-white">
                   {t('card.modal_title', {
                     holderName: formattedData.holderName || family.family_head_name || '',
                     defaultMessage: 'PAF Identity Card — {holderName}',
                   })}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
+                <DialogDescription className="text-xs text-muted-500">
                   {t('card.modal_desc', { defaultMessage: 'Statutory CR-80 identification card with security verification token and A4 cutting docket.' })}
                 </DialogDescription>
               </div>
@@ -88,7 +88,7 @@ export function PafCardModal({
                 <Printer className="w-3.5 h-3.5" />
                 {t('card.print_save_pdf', { defaultMessage: 'Print / Save PDF' })}
               </Button>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-100 text-success-800 dark:bg-success-950 dark:text-success-300">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {formattedData.cardStatus} ({formattedData.cardType})
               </span>
@@ -116,35 +116,35 @@ export function PafCardModal({
                 onClick={() => setActiveTab('a4')}
                 className="gap-2 text-xs"
               >
-                <Printer className="w-3.5 h-3.5 text-blue-600" />
+                <Printer className="w-3.5 h-3.5 text-info-600" />
                 {t('card.print_download_a4', { defaultMessage: 'Print / Download A4 Page' })}
               </Button>
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100/70 dark:bg-slate-950/40">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-muted-100/70 dark:bg-muted-950/40">
             {/* TAB 1: Dual Card Interactive Preview */}
             <TabsContent value="preview" className="mt-0 space-y-6 max-w-5xl mx-auto">
-              <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col items-center justify-center">
+              <div className="p-8 rounded-2xl bg-white dark:bg-muted-900 border border-muted-200 dark:border-muted-800 shadow-sm flex flex-col items-center justify-center">
                 <PafDigitalCard cardData={formattedData} side="both" />
               </div>
 
               {/* Card Metadata Details */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
-                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.card_number_label', { defaultMessage: 'Card Number' })}</span>
+                <div className="p-3.5 bg-white dark:bg-muted-900 rounded-xl border border-muted-200 dark:border-muted-800 shadow-2xs">
+                  <span className="text-muted-foreground block text-xs uppercase font-semibold">{t('card.card_number_label', { defaultMessage: 'Card Number' })}</span>
                   <span className="font-mono font-bold text-foreground text-xs truncate block mt-0.5">{formattedData.cardNo}</span>
                 </div>
-                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
-                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.security_token_label', { defaultMessage: 'Security Token' })}</span>
-                  <span className="font-mono font-bold text-blue-700 dark:text-blue-400 text-xs truncate block mt-0.5">{formattedData.securityIdentifier}</span>
+                <div className="p-3.5 bg-white dark:bg-muted-900 rounded-xl border border-muted-200 dark:border-muted-800 shadow-2xs">
+                  <span className="text-muted-foreground block text-xs uppercase font-semibold">{t('card.security_token_label', { defaultMessage: 'Security Token' })}</span>
+                  <span className="font-mono font-bold text-info-700 dark:text-info-400 text-xs truncate block mt-0.5">{formattedData.securityIdentifier}</span>
                 </div>
-                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
-                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.family_reference_label', { defaultMessage: 'Family Reference' })}</span>
+                <div className="p-3.5 bg-white dark:bg-muted-900 rounded-xl border border-muted-200 dark:border-muted-800 shadow-2xs">
+                  <span className="text-muted-foreground block text-xs uppercase font-semibold">{t('card.family_reference_label', { defaultMessage: 'Family Reference' })}</span>
                   <span className="font-mono font-bold text-foreground text-xs truncate block mt-0.5">{formattedData.pafId}</span>
                 </div>
-                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
-                  <span className="text-muted-foreground block text-[10px] uppercase font-semibold">{t('card.issuing_entity_label', { defaultMessage: 'Issuing Entity' })}</span>
+                <div className="p-3.5 bg-white dark:bg-muted-900 rounded-xl border border-muted-200 dark:border-muted-800 shadow-2xs">
+                  <span className="text-muted-foreground block text-xs uppercase font-semibold">{t('card.issuing_entity_label', { defaultMessage: 'Issuing Entity' })}</span>
                   <span className="font-medium text-foreground text-xs truncate block mt-0.5">Eastern Coalfields Limited</span>
                 </div>
               </div>

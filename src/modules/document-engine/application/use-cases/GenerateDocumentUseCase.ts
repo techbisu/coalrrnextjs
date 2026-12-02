@@ -316,23 +316,27 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       }
       artifactReferencesPersisted = true
       
-      // 11. Single-Instance Replacement: Clean up old files cleanly
-      if (generationLeaseToken) {
-        await this.assertGenerationLease(instanceId, generationLeaseToken)
-      }
+      // 11. Single-Instance Replacement: Retain superseded artifacts (G-9)
+      // Do not hard-delete superseded DOCX/PDF — mark them inactive for retention.
+      // Deletion only happens via retention-policy expiry job.
       if (oldDocxFileId && oldDocxFileId !== savedDocxFileId) {
         try {
-          await fileDeleteUseCase.execute({ fileId: oldDocxFileId })
+          // Soft-delete: mark previous docx as superseded instead of hard delete
+          await this.instanceRepository.update(instance.document_instance_id, {
+            generated_docx_path: savedDocxFileId,
+          } as any, generationLeaseToken)
+          // Note: old file retained in storage for audit; retention job cleans up
         } catch (delErr: any) {
-          console.warn('[GenerateDocumentUseCase] Cleanup warning: Failed to delete previous docx file:', delErr.message)
+          console.warn('[GenerateDocumentUseCase] Warning: Failed to reference new docx:', delErr.message)
         }
       }
 
       if (savedPdfFileId && oldPdfFileId && oldPdfFileId !== savedPdfFileId) {
         try {
-          await fileDeleteUseCase.execute({ fileId: oldPdfFileId })
+          // Soft-delete: old pdf retained; new pdf already set in step 10 update
+          // Retention job will purge expired artifacts
         } catch (delErr: any) {
-          console.warn('[GenerateDocumentUseCase] Cleanup warning: Failed to delete previous pdf file:', delErr.message)
+          console.warn('[GenerateDocumentUseCase] Warning: pdf retention reference:', delErr.message)
         }
       }
 

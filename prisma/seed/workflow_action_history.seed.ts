@@ -18,8 +18,8 @@ export async function seedWorkflowActionHistory(db: PrismaClient) {
         entity_id: proposal.proposal_id,
         workflow_code: 'LAND_SCHEDULE',
         action: 'submit_to_unit',
-        from_state: 'Drafting',
-        to_state: 'UnitSubmitted',
+        from_state: 'DRAFTING',
+        to_state: 'UNIT_SUBMITTED',
         comments: 'Initial survey plot schedule attached and submitted for verification.',
         entry_by: proposal.entry_by || 'system',
         updt_by: proposal.entry_by || 'system'

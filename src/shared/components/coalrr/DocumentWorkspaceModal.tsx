@@ -321,7 +321,7 @@ export function DocumentWorkspaceModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-none sm:max-w-none md:max-w-none w-screen h-screen m-0 p-0 rounded-none overflow-hidden flex flex-col bg-slate-50 border-0">
+      <DialogContent className="max-w-none sm:max-w-none md:max-w-none w-screen h-screen m-0 p-0 rounded-none overflow-hidden flex flex-col bg-muted-50 border-0">
         {/* Header */}
         <header className="h-16 bg-white/95 backdrop-blur border-b flex items-center justify-between px-6 shrink-0 z-10 shadow-sm print:hidden">
           <div className="flex items-center gap-4">
@@ -329,14 +329,14 @@ export function DocumentWorkspaceModal({
               <FileText className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <DialogTitle className="font-semibold text-lg tracking-tight text-slate-900 leading-tight">
+              <DialogTitle className="font-semibold text-lg tracking-tight text-muted-900 leading-tight">
                 Document Workspace
               </DialogTitle>
               <div className="flex items-center gap-1 mt-0.5">
                 <span className="text-xs text-muted-foreground">Editing</span>
                 <Badge
                   variant="secondary"
-                  className="font-mono text-[9px] px-1.5 py-0 shadow-none h-4 bg-slate-100 text-slate-600"
+                  className="font-mono text-xs px-1.5 py-0 shadow-none h-4 bg-muted-100 text-muted-600"
                 >
                   {templateCode}
                 </Badge>
@@ -351,9 +351,9 @@ export function DocumentWorkspaceModal({
                   variant="outline"
                   size="sm"
                   onClick={handleDownloadDocx}
-                  className="shadow-sm transition-all duration-200 bg-white text-slate-700 hover:text-slate-900 border-slate-300 font-medium"
+                  className="shadow-sm transition-all duration-200 bg-white text-muted-700 hover:text-muted-900 border-muted-300 font-medium"
                 >
-                  <Download className="w-4 h-4 mr-1.5 text-blue-600" />
+                  <Download className="w-4 h-4 mr-1.5 text-info-600" />
                   Download Word (.docx)
                 </Button>
                 <Button
@@ -361,12 +361,12 @@ export function DocumentWorkspaceModal({
                   size="sm"
                   onClick={handleDownloadPdf}
                   disabled={isDownloadingPdf}
-                  className="shadow-sm transition-all duration-200 bg-white text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 border-emerald-300 font-medium"
+                  className="shadow-sm transition-all duration-200 bg-white text-success-700 hover:text-success-800 hover:bg-success-50 border-success-300 font-medium"
                 >
                   {isDownloadingPdf ? (
                     <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
                   ) : (
-                    <FileText className="w-4 h-4 mr-1.5 text-emerald-600" />
+                    <FileText className="w-4 h-4 mr-1.5 text-success-600" />
                   )}
                   Download PDF
                 </Button>
@@ -393,7 +393,7 @@ export function DocumentWorkspaceModal({
               size="icon"
               onClick={() => setSidebarOpen(!sidebarOpen)}
               title={sidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
-              className="text-slate-500 hover:text-slate-900 bg-slate-50"
+              className="text-muted-500 hover:text-muted-900 bg-muted-50"
             >
               {sidebarOpen ? (
                 <ChevronRight className="w-4 h-4" />
@@ -409,7 +409,7 @@ export function DocumentWorkspaceModal({
               size="icon"
               onClick={() => onOpenChange(false)}
               title="Close"
-              className="text-slate-500 hover:text-destructive hover:bg-destructive/10 transition-colors"
+              className="text-muted-500 hover:text-destructive hover:bg-destructive/10 transition-colors"
             >
               <X className="w-5 h-5" />
             </Button>
@@ -419,7 +419,7 @@ export function DocumentWorkspaceModal({
         {/* Body */}
         <div className="flex-1 flex overflow-hidden relative">
           {/* Left Area: Document Preview */}
-          <div className="flex-1 h-full overflow-hidden bg-slate-100/50 flex flex-col relative">
+          <div className="flex-1 h-full overflow-hidden bg-muted-100/50 flex flex-col relative">
             {loading ? (
               <div className="flex-1 flex items-center justify-center">
                 <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -448,12 +448,12 @@ export function DocumentWorkspaceModal({
               />
             ) : (
               <div className="flex-1 flex items-center justify-center p-8">
-                <Card className="max-w-md w-full shadow-sm text-center border-slate-200/60 bg-white/50 backdrop-blur">
+                <Card className="max-w-md w-full shadow-sm text-center border-muted-200/60 bg-white/50 backdrop-blur">
                   <CardContent className="pt-10 pb-8 flex flex-col items-center">
                     <div className="bg-primary/5 p-4 rounded-full mb-4">
                       <FileText className="w-10 h-10 text-primary/40" />
                     </div>
-                    <h3 className="font-semibold text-xl mb-2 text-slate-800">
+                    <h3 className="font-semibold text-xl mb-2 text-muted-800">
                       No Document Generated Yet
                     </h3>
                     <p className="text-sm text-muted-foreground mb-6">
@@ -482,11 +482,11 @@ export function DocumentWorkspaceModal({
           {/* Right Area: Form & Signatures */}
           <div
             className={cn(
-              "h-full bg-slate-50/30 border-l shadow-[inset_1px_0_0_0_rgba(0,0,0,0.05)] transition-all duration-300 ease-in-out shrink-0 z-10 flex flex-col relative overflow-hidden",
+              "h-full bg-muted-50/30 border-l shadow-[inset_1px_0_0_0_rgba(0,0,0,0.05)] transition-all duration-300 ease-in-out shrink-0 z-10 flex flex-col relative overflow-hidden",
               sidebarOpen ? "w-[450px]" : "w-0 overflow-hidden opacity-0",
             )}
           >
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 max-h-full [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded">
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 max-h-full [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-muted-300 [&::-webkit-scrollbar-thumb]:rounded">
               {/* Dynamic Form Section (Collapsible) */}
               {fields.length > 0 && instanceId && (() => {
                 const isFormLocked =
@@ -498,18 +498,18 @@ export function DocumentWorkspaceModal({
                     ? "Document is digitally signed and immutable. Form fields are locked."
                     : undefined;
                 return (
-                <Card className="shadow-sm overflow-hidden border-slate-200/60 bg-white transition-all duration-200">
+                <Card className="shadow-sm overflow-hidden border-muted-200/60 bg-white transition-all duration-200">
                   <CardHeader
-                    className="p-4 bg-slate-50/80 border-b flex flex-row items-center justify-between cursor-pointer hover:bg-slate-100/80 transition-colors select-none"
+                    className="p-4 bg-muted-50/80 border-b flex flex-row items-center justify-between cursor-pointer hover:bg-muted-100/80 transition-colors select-none"
                     onClick={() => setIsFormCollapsed(!isFormCollapsed)}
                   >
                     <div>
-                      <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                      <CardTitle className="text-base font-semibold text-muted-900 flex items-center gap-2">
                         <span>Additional Information</span>
                         {(isFormCollapsed || isFormLocked) && (
                           <Badge
                             variant="outline"
-                            className="text-[10px] text-emerald-700 bg-emerald-50 border-emerald-200 font-normal"
+                            className="text-xs text-success-700 bg-success-50 border-success-200 font-normal"
                           >
                             {isFormLocked ? "Submitted & Locked" : "Submitted"}
                           </Badge>
@@ -526,7 +526,7 @@ export function DocumentWorkspaceModal({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7 text-slate-500 shrink-0"
+                      className="h-7 w-7 text-muted-500 shrink-0"
                     >
                       {isFormCollapsed ? (
                         <ChevronDown className="w-4 h-4" />
@@ -563,22 +563,22 @@ export function DocumentWorkspaceModal({
 
               {/* Authorized Signatures & Vetting Section (Sequential Role-Based Execution) */}
               {signatureRules.length > 0 && (
-                <Card className="shadow-sm overflow-hidden border-blue-200/80 bg-white">
-                  <CardHeader className="p-4 bg-blue-50/60 border-b border-blue-100">
-                    <CardTitle className="text-base font-semibold text-blue-950 flex items-center justify-between">
+                <Card className="shadow-sm overflow-hidden border-info-200/80 bg-white">
+                  <CardHeader className="p-4 bg-info-50/60 border-b border-info-100">
+                    <CardTitle className="text-base font-semibold text-info-950 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-blue-600" />
+                        <ShieldCheck className="w-4 h-4 text-info-600" />
                         <span>Workflow Signatures</span>
                       </div>
                       <Badge
                         variant="outline"
-                        className="bg-white text-blue-800 border-blue-200 text-xs font-mono"
+                        className="bg-white text-info-800 border-info-200 text-xs font-mono"
                       >
                         {appliedSignatures.length}/{signatureRules.length}{" "}
                         Signed
                       </Badge>
                     </CardTitle>
-                    <CardDescription className="text-xs text-blue-800 mt-1">
+                    <CardDescription className="text-xs text-info-800 mt-1">
                       Sequential approval workflow ({templateCode}). Previous
                       signatures must be completed before next role can sign.
                     </CardDescription>
@@ -667,51 +667,51 @@ export function DocumentWorkspaceModal({
                             className={cn(
                               "rounded-xl border-2 p-3.5 transition-all flex flex-col gap-2.5 overflow-hidden shadow-xs relative",
                               isSigned
-                                ? "border-emerald-300 bg-emerald-50/40 shadow-emerald-100/50"
+                                ? "border-success-300 bg-success-50/40 shadow-emerald-100/50"
                                 : isUnlocked && canCurrentUserSign
-                                  ? "border-blue-400 bg-blue-50/40 shadow-blue-100/50 ring-2 ring-blue-500/20"
+                                  ? "border-info-400 bg-info-50/40 shadow-blue-100/50 ring-2 ring-blue-500/20"
                                   : isUnlocked
-                                    ? "border-slate-300 bg-slate-50/60"
-                                    : "border-slate-200 bg-slate-100/70 opacity-75",
+                                    ? "border-muted-300 bg-muted-50/60"
+                                    : "border-muted-200 bg-muted-100/70 opacity-75",
                             )}
                           >
                             {/* Card Box Header */}
-                            <div className="flex items-center justify-between border-b pb-2 gap-2 border-slate-200/80">
+                            <div className="flex items-center justify-between border-b pb-2 gap-2 border-muted-200/80">
                               <div className="flex items-center gap-2 min-w-0">
                                 <span
                                   className={cn(
-                                    "w-5 h-5 rounded-full font-mono text-[10px] flex items-center justify-center font-bold shrink-0",
+                                    "w-5 h-5 rounded-full font-mono text-xs flex items-center justify-center font-bold shrink-0",
                                     isSigned
-                                      ? "bg-emerald-600 text-white"
-                                      : "bg-slate-700 text-white",
+                                      ? "bg-success-600 text-white"
+                                      : "bg-muted-700 text-white",
                                   )}
                                 >
                                   {index + 1}
                                 </span>
-                                <span className="font-bold text-xs text-slate-900 truncate uppercase tracking-wide">
+                                <span className="font-bold text-xs text-muted-900 truncate uppercase tracking-wide">
                                   {labelText}
                                 </span>
                               </div>
 
                               {isSigned ? (
-                                <Badge className="bg-emerald-600 text-white hover:bg-emerald-600 text-[10px] gap-1 font-semibold shrink-0 shadow-2xs">
+                                <Badge className="bg-success-600 text-white hover:bg-success-600 text-xs gap-1 font-semibold shrink-0 shadow-2xs">
                                   <CheckCircle2 className="w-3 h-3" /> Signed
                                 </Badge>
                               ) : !isUnlocked ? (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] text-slate-500 border-slate-300 bg-slate-200/60 shrink-0 font-normal"
+                                  className="text-xs text-muted-500 border-muted-300 bg-muted-200/60 shrink-0 font-normal"
                                 >
                                   Step {index} Pending
                                 </Badge>
                               ) : canCurrentUserSign ? (
-                                <Badge className="bg-blue-600 text-white text-[10px] font-semibold animate-pulse shrink-0">
+                                <Badge className="bg-info-600 text-white text-xs font-semibold animate-pulse shrink-0">
                                   Action Required
                                 </Badge>
                               ) : (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] text-amber-800 border-amber-300 bg-amber-50 shrink-0 font-normal"
+                                  className="text-xs text-warning-800 border-warning-300 bg-warning-50 shrink-0 font-normal"
                                 >
                                   Awaiting Signee
                                 </Badge>
@@ -720,19 +720,19 @@ export function DocumentWorkspaceModal({
 
                             {/* Card Box Content Body */}
                             {isSigned && signedEntry ? (
-                              <div className="bg-white p-2.5 rounded-lg border border-emerald-200 shadow-2xs space-y-1 overflow-hidden">
+                              <div className="bg-white p-2.5 rounded-lg border border-success-200 shadow-2xs space-y-1 overflow-hidden">
                                 <div className="flex items-center justify-between text-xs gap-2">
-                                  <span className="text-slate-500 text-[11px] font-medium shrink-0">
+                                  <span className="text-muted-500 text-xs font-medium shrink-0">
                                     Signed By:
                                   </span>
-                                  <span className="font-bold text-slate-900 truncate text-right">
+                                  <span className="font-bold text-muted-900 truncate text-right">
                                     {signedEntry.signatureText ||
                                       signedEntry.userName}
                                   </span>
                                 </div>
-                                <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1 border-t border-slate-100 gap-2">
+                                <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-muted-100 gap-2">
                                   <span className="shrink-0">Timestamp:</span>
-                                  <span className="font-mono font-medium text-emerald-800 truncate">
+                                  <span className="font-mono font-medium text-success-800 truncate">
                                     {new Date(
                                       signedEntry.signedAt,
                                     ).toLocaleString("en-IN")}
@@ -740,22 +740,22 @@ export function DocumentWorkspaceModal({
                                 </div>
                               </div>
                             ) : !isUnlocked ? (
-                              <div className="p-2 rounded bg-slate-200/50 text-[11px] text-slate-600 italic flex items-center gap-1">
+                              <div className="p-2 rounded bg-muted-200/50 text-xs text-muted-600 italic flex items-center gap-1">
                                 <span>🔒 Unlocks after Step {index} signature completion.</span>
                               </div>
                             ) : canCurrentUserSign ? (
                               <div className="space-y-2">
-                                <div className="text-[11px] bg-white p-2 rounded border border-blue-200 flex items-center justify-between gap-2">
-                                  <span className="text-slate-500 text-[10px] shrink-0">
+                                <div className="text-xs bg-white p-2 rounded border border-info-200 flex items-center justify-between gap-2">
+                                  <span className="text-muted-500 text-xs shrink-0">
                                     Authenticated Signee:
                                   </span>
-                                  <span className="font-bold text-slate-900 text-xs truncate">
+                                  <span className="font-bold text-muted-900 text-xs truncate">
                                     {userName}
                                   </span>
                                 </div>
                                 <Button
                                   size="sm"
-                                  className="w-full text-xs bg-blue-700 hover:bg-blue-800 text-white h-8 shadow-xs font-bold cursor-pointer gap-1.5"
+                                  className="w-full text-xs bg-info-700 hover:bg-info-800 text-white h-8 shadow-xs font-bold cursor-pointer gap-1.5"
                                   disabled={isSigning}
                                   onClick={() =>
                                     handleSignDocument(
@@ -772,9 +772,9 @@ export function DocumentWorkspaceModal({
                                 </Button>
                               </div>
                             ) : (
-                              <div className="p-2 rounded bg-amber-50/90 border border-amber-200 text-[11px] text-amber-900">
+                              <div className="p-2 rounded bg-warning-50/90 border border-warning-200 text-xs text-warning-900">
                                 Requires permission{" "}
-                                <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[10px] font-bold">
+                                <code className="bg-warning-100 px-1 py-0.5 rounded font-mono text-xs font-bold">
                                   {permName}
                                 </code>{" "}
                                 to sign this step.

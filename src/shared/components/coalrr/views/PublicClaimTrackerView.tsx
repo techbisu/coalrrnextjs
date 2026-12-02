@@ -124,7 +124,7 @@ export function PublicClaimTrackerView() {
                 className="font-mono text-sm tracking-widest"
                 required
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 For privacy protection, matching mobile digits are required to view status.
               </p>
             </div>
@@ -157,8 +157,8 @@ export function PublicClaimTrackerView() {
 
       {/* Claim Result Card */}
       {claim && (
-        <Card className="border border-emerald-300/70 bg-card shadow-xs animate-in fade-in-50">
-          <CardHeader className="pb-3 border-b border-border/60 bg-emerald-500/5">
+        <Card className="border border-success-300/70 bg-card shadow-xs animate-in fade-in-50">
+          <CardHeader className="pb-3 border-b border-border/60 bg-success-500/5">
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="text-base font-semibold text-foreground">
@@ -168,7 +168,7 @@ export function PublicClaimTrackerView() {
                   Claimant: <span className="font-medium text-foreground">{claim.claimant_name}</span>
                 </p>
               </div>
-              <Badge className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
+              <Badge className="text-xs bg-success-600 hover:bg-success-700 text-white">
                 {claim.status}
               </Badge>
             </div>
@@ -176,19 +176,19 @@ export function PublicClaimTrackerView() {
           <CardContent className="pt-4 space-y-4">
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="p-2.5 rounded-md bg-muted/30 border border-border/40">
-                <span className="text-muted-foreground block text-[11px]">Masked PAN</span>
+                <span className="text-muted-foreground block text-xs">Masked PAN</span>
                 <span className="font-mono font-medium">{claim.pan_masked}</span>
               </div>
               <div className="p-2.5 rounded-md bg-muted/30 border border-border/40">
-                <span className="text-muted-foreground block text-[11px]">Registered Mobile</span>
+                <span className="text-muted-foreground block text-xs">Registered Mobile</span>
                 <span className="font-mono font-medium">{claim.mobile_masked}</span>
               </div>
               <div className="p-2.5 rounded-md bg-muted/30 border border-border/40">
-                <span className="text-muted-foreground block text-[11px]">Submitted Date</span>
+                <span className="text-muted-foreground block text-xs">Submitted Date</span>
                 <span className="font-medium">{claim.submitted_at || 'Under Intake'}</span>
               </div>
               <div className="p-2.5 rounded-md bg-muted/30 border border-border/40">
-                <span className="text-muted-foreground block text-[11px]">Land Acreage</span>
+                <span className="text-muted-foreground block text-xs">Land Acreage</span>
                 <span className="font-medium">{claim.total_share_acres} Acres ({claim.plots_count} plots)</span>
               </div>
             </div>
@@ -196,14 +196,14 @@ export function PublicClaimTrackerView() {
             <div className="rounded-md border border-border/60 p-3 space-y-2 bg-muted/10 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">ECL Colliery Scrutiny</span>
-                <Badge variant="outline" className="text-[10px] font-mono">
+                <Badge variant="outline" className="text-xs font-mono">
                   {claim.ecl_approval_status}
                 </Badge>
               </div>
               {claim.statutory_notice_expiry && (
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">21-Day Statutory Notice Ends</span>
-                  <span className="font-medium text-amber-600 dark:text-amber-400">
+                  <span className="font-medium text-warning-600 dark:text-warning-400">
                     {claim.statutory_notice_expiry}
                   </span>
                 </div>
@@ -211,7 +211,7 @@ export function PublicClaimTrackerView() {
             </div>
 
             <div className="text-center pt-2">
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Need to download certified copies or manage employment nominations?{' '}
                 <Link href="/" className="text-primary font-medium hover:underline">
                   Sign in with OTP

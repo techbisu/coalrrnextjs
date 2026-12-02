@@ -244,11 +244,11 @@ export function FileUploader({
         )}
         {effectiveTags.length > 0 && (
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+            <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
               <Tag className="w-3 h-3 text-primary/70" /> Tag:
             </span>
             {effectiveTags.map((t) => (
-              <Badge key={t} variant="secondary" className="font-mono text-[10px] tracking-wide">
+              <Badge key={t} variant="secondary" className="font-mono text-xs tracking-wide">
                 {t}
               </Badge>
             ))}
@@ -272,7 +272,7 @@ export function FileUploader({
           Drag and drop your files here, or click to select
         </p>
         {accept && (
-          <p className="text-[11px] text-muted-foreground/80 mb-2">
+          <p className="text-xs text-muted-foreground/80 mb-2">
             Accepted: {accept} (max {maxSizeMb}MB)
           </p>
         )}
@@ -298,16 +298,16 @@ export function FileUploader({
       </div>
 
       {uploading && (
-        <div className="space-y-1.5 p-3 rounded-md border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40">
-          <div className="flex justify-between text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+        <div className="space-y-1.5 p-3 rounded-md border border-success-300 dark:border-success-800 bg-success-50 dark:bg-success-950/40">
+          <div className="flex justify-between text-xs font-semibold text-success-800 dark:text-success-300">
             <span className="flex items-center gap-1.5">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Uploading {files.length} file(s)...
             </span>
             <span className="font-mono">{progress}%</span>
           </div>
-          <Progress value={progress} className="h-2 w-full bg-emerald-100" />
-          <p className="text-[10px] text-muted-foreground italic text-center">
+          <Progress value={progress} className="h-2 w-full bg-success-100" />
+          <p className="text-xs text-muted-foreground italic text-center">
             Upload in progress — mapping file attachment and recording document tags...
           </p>
         </div>
@@ -325,7 +325,7 @@ export function FileUploader({
           {files.map((f, i) => (
             <div key={i} className="flex items-center justify-between p-2 border rounded-md text-xs sm:text-sm">
               <span className="truncate max-w-[200px] sm:max-w-xs">{f.name}</span>
-              <span className="text-[11px] text-muted-foreground font-mono">
+              <span className="text-xs text-muted-foreground font-mono">
                 {(f.size / (1024 * 1024)).toFixed(2)} MB
               </span>
               <Button 
@@ -363,7 +363,7 @@ export function FileUploader({
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-medium text-foreground truncate max-w-[160px] sm:max-w-xs">{att.file_name}</span>
                   {att.tags && att.tags.length > 0 && (
-                    <Badge variant="outline" className="text-[10px] font-mono shrink-0">
+                    <Badge variant="outline" className="text-xs font-mono shrink-0">
                       {att.tags[0]}
                     </Badge>
                   )}

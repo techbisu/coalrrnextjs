@@ -4,19 +4,12 @@
  * SINGLE SOURCE OF TRUTH for all workflow stage codes across the COALRR platform.
  *
  * RULES:
- *  1. ALL keys and values are UPPER_CASE only. No PascalCase, no camelCase, no mixed case.
- *  2. Never define workflow states inline in any other file. Always import from here.
+ *  1. ALL keys and values are UPPER_SNAKE_CASE only. No PascalCase, no camelCase, no mixed case.
+ *  2. Never define workflow states inline in any other file. Always import from here or WORKFLOW_STATES.
  *  3. Never use .includes() or substring matching on state strings. Always use Set.has() or direct equality.
- *  4. For database queries, use workflowStageToDbValue() to convert UPPER_CASE → DB-stored value.
- *  5. For database reads, use dbValueToWorkflowStage() to convert DB-stored → UPPER_CASE before comparison.
- *
- * The PostgreSQL public.workflow_states table stores mixed-case state_codes
- * (e.g., 'Drafting', 'UnitSubmitted'). This module provides the canonical
- * UPPER_CASE representation used by all application code, plus bidirectional
- * mapping functions for database queries.
+ *  4. Per M107 & `.agents/rules/workflow-state-naming.md`, PostgreSQL stores canonical UPPER_SNAKE_CASE
+ *     values directly — runtime casing-translation helpers are forbidden; compare DB values directly.
  */
-
-import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 
 export type WorkflowStage =
   | 'DRAFTING'
@@ -67,6 +60,7 @@ export type WorkflowStage =
   | 'PAF_FIELDSURVEY'
   | 'PAF_VERIFICATION'
   | 'PAF_LOCKED'
+  | 'PAF_REGISTRATION'
   | 'FORM_V_SUBMITTED'
   | 'UNIT_VERIFICATION'
   | 'AREA_VERIFICATION'
@@ -77,6 +71,7 @@ export type WorkflowStage =
   | 'SEC7_PREPARATION'
   | 'GAZETTE_S7_PENDING'
   | 'GAZETTE_S7_PUBLISHED'
+  | 'CENSUS_IN_PROGRESS'
   | 'GAZETTE_S9_PENDING'
   | 'GAZETTE_S9_PUBLISHED'
   | 'GAZETTE_S11_PENDING'
@@ -86,7 +81,17 @@ export type WorkflowStage =
   | 'SEC19_PENDING'
   | 'SEC19_PUBLISHED'
   | 'RNR_AWARD_APPROVED'
+  | 'PAF_ELIGIBILITY_VERIFIED'
+  | 'DISPLACED_STATUS_CONFIRMED'
+  | 'COLONY_PLOT_DRAFTED'
+  | 'PLOT_SELECTED'
+  | 'ALLOTMENT_ORDER_DRAFTED'
+  | 'SANCTIONED'
+  | 'POSSESSION_GIVEN'
   | 'AWARD_PUBLISHED'
+  | 'APC_VETTING'
+  | 'SANCTION_APPROVED'
+  | 'PAYMENT_READY'
   | 'APPROVED'
   | 'VERIFIED'
   | 'APPROVED_CLAIM'
@@ -98,6 +103,7 @@ export type WorkflowStage =
   | 'WITHDRAWN'
   | 'LAPSED'
   | 'SUSPENDED'
+  | 'PENDING_APPROVAL'
   | 'ACTIVE'
   | 'VERIFICATION_PENDING'
   | 'VERIFICATION_COMPLETE'
@@ -164,6 +170,8 @@ export const WORKFLOW_STAGE: Readonly<Record<WorkflowStage, WorkflowStage>> = {
   // Approval / publication
   ADMINISTRATIVE_APPROVAL: 'ADMINISTRATIVE_APPROVAL',
   BOARD_ESCALATION: 'BOARD_ESCALATION',
+  PENDING_APPROVAL: 'PENDING_APPROVAL',
+  ACTIVE: 'ACTIVE',
   PUBLISHED: 'PUBLISHED',
   REJECTED: 'REJECTED',
   CANCELLED: 'CANCELLED',
@@ -178,6 +186,7 @@ export const WORKFLOW_STAGE: Readonly<Record<WorkflowStage, WorkflowStage>> = {
   DEED_EXECUTED: 'DEED_EXECUTED',
   COMPENSATION_PENDING: 'COMPENSATION_PENDING',
   MUTATION_PENDING: 'MUTATION_PENDING',
+  LIMIT_BREACHED: 'LIMIT_BREACHED',
 
   // Gazette stages
   GAZETTE_S4_PENDING: 'GAZETTE_S4_PENDING',
@@ -185,6 +194,7 @@ export const WORKFLOW_STAGE: Readonly<Record<WorkflowStage, WorkflowStage>> = {
   SEC7_PREPARATION: 'SEC7_PREPARATION',
   GAZETTE_S7_PENDING: 'GAZETTE_S7_PENDING',
   GAZETTE_S7_PUBLISHED: 'GAZETTE_S7_PUBLISHED',
+  CENSUS_IN_PROGRESS: 'CENSUS_IN_PROGRESS',
   GAZETTE_S9_PENDING: 'GAZETTE_S9_PENDING',
   GAZETTE_S9_PUBLISHED: 'GAZETTE_S9_PUBLISHED',
   GAZETTE_S11_PENDING: 'GAZETTE_S11_PENDING',
@@ -198,7 +208,25 @@ export const WORKFLOW_STAGE: Readonly<Record<WorkflowStage, WorkflowStage>> = {
 
   // Payroll / RNR
   RNR_AWARD_APPROVED: 'RNR_AWARD_APPROVED',
+  PAF_ELIGIBILITY_VERIFIED: 'PAF_ELIGIBILITY_VERIFIED',
+  DISPLACED_STATUS_CONFIRMED: 'DISPLACED_STATUS_CONFIRMED',
+  COLONY_PLOT_DRAFTED: 'COLONY_PLOT_DRAFTED',
+  PLOT_SELECTED: 'PLOT_SELECTED',
+  ALLOTMENT_ORDER_DRAFTED: 'ALLOTMENT_ORDER_DRAFTED',
+  SANCTIONED: 'SANCTIONED',
+  POSSESSION_GIVEN: 'POSSESSION_GIVEN',
+  CLOSED: 'CLOSED',
   AWARD_PUBLISHED: 'AWARD_PUBLISHED',
+  APC_VETTING: 'APC_VETTING',
+  SANCTION_APPROVED: 'SANCTION_APPROVED',
+  PAYMENT_READY: 'PAYMENT_READY',
+
+  // PAF
+  PAF_INTAKE: 'PAF_INTAKE',
+  PAF_FIELDSURVEY: 'PAF_FIELDSURVEY',
+  PAF_VERIFICATION: 'PAF_VERIFICATION',
+  PAF_LOCKED: 'PAF_LOCKED',
+  PAF_REGISTRATION: 'PAF_REGISTRATION',
 
   // Possession
   AWAITING_DISPATCH: 'AWAITING_DISPATCH',
@@ -292,6 +320,7 @@ export const TERMINAL_STATES: ReadonlySet<WorkflowStage> = new Set([
   WORKFLOW_STAGE.PUBLISHED,
   WORKFLOW_STAGE.REJECTED,
   WORKFLOW_STAGE.CANCELLED,
+  WORKFLOW_STAGE.CLOSED,
   WORKFLOW_STAGE.APPOINTED,
   WORKFLOW_STAGE.SETTLED,
   WORKFLOW_STAGE.FAILED_EXECUTION,
@@ -309,70 +338,6 @@ export const DRAFTING_STATES: ReadonlySet<WorkflowStage> = new Set([
   WORKFLOW_STAGE.INITIATION,
   WORKFLOW_STAGE.INITIATION_PHASE,
 ]);
-
-/**
- * Mapping from canonical UPPER_CASE stage to the value stored in PostgreSQL.
- * The public.workflow_states table stores mixed-case state_codes (e.g., 'Drafting',
- * 'UnitSubmitted'). Use this function when building Prisma WHERE clauses.
- */
-/**
- * Build the UPPER_CASE stage → DB value mapping from WORKFLOW_STATES.
- * Since multiple machines may map the same stage key to the same DB value
- * (e.g., DRAFTING → 'Drafting' appears in CBA, DP, RFCTLARR, RNR_PAYROLL),
- * we take the first match found.
- */
-const STAGE_TO_DB_VALUE: Record<WorkflowStage, string> = (() => {
-  const map: Record<WorkflowStage, string> = {} as Record<WorkflowStage, string>
-  for (const machineObj of Object.values(WORKFLOW_STATES as Record<string, Record<string, string>>)) {
-    for (const [key, dbValue] of Object.entries(machineObj)) {
-      const stageKey = key as WorkflowStage
-      if (!(stageKey in map)) {
-        map[stageKey] = dbValue
-      }
-    }
-  }
-  return map
-})()
-
-/**
- * Build the DB value → UPPER_CASE stage mapping from WORKFLOW_STATES.
- * Multiple machines may share the same DB value; first match wins.
- */
-const DB_VALUE_TO_STAGE: Record<string, WorkflowStage> = (() => {
-  const map: Record<string, WorkflowStage> = {}
-  for (const machineObj of Object.values(WORKFLOW_STATES as Record<string, Record<string, string>>)) {
-    for (const [key, dbValue] of Object.entries(machineObj)) {
-      if (!(dbValue in map)) {
-        map[dbValue] = key as WorkflowStage
-      }
-    }
-  }
-  return map
-})()
-
-export function workflowStageToDbValue(stage: WorkflowStage): string {
-  // Derive DB value from WORKFLOW_STATES SSoT — first machine match wins
-  // (all machines agree on the DB value for a given stage key)
-  for (const machine of Object.values(WORKFLOW_STATES)) {
-    const dbValue = machine[stage as keyof typeof machine]
-    if (dbValue) return dbValue
-  }
-  return stage
-}
-
-/**
- * Mapping from DB-stored mixed-case value to canonical UPPER_CASE stage.
- * Use this when reading state_code from the database before comparing.
- */
-export function dbValueToWorkflowStage(dbValue: string | null | undefined): WorkflowStage | null {
-  if (!dbValue) return null
-  // Direct UPPER_CASE match (caller already passed UPPER_CASE)
-  if (Object.values(WORKFLOW_STAGE).includes(dbValue as WorkflowStage)) {
-    return dbValue as WorkflowStage
-  }
-  // Reverse lookup from DB value
-  return DB_VALUE_TO_STAGE[dbValue] ?? null
-}
 
 /**
  * Check if a stage string represents a drafting/preparation phase (editable).

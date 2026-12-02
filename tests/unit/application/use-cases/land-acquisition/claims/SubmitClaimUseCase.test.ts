@@ -21,6 +21,9 @@ vi.mock('@/lib/db', () => ({
     form_i_claim: {
       update: vi.fn(),
     },
+    compensation_payroll_line: {
+      updateMany: vi.fn(),
+    },
   },
 }))
 
@@ -187,5 +190,130 @@ describe('SubmitClaimUseCase with ClaimTallyService', () => {
     expect(result.value.match_detail.tier).toBe(2)
     expect(result.value.match_detail.acres).toBe('partial')
     expect(result.value.match_detail.notes).toContain('Inherited claim')
+    expect((db as any).compensation_payroll_line.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('Scenario 2 (Gap 1): back-fills claim_id on pre-existing compensation_payroll_line rows when Form-I claim matches a share', async () => {
+    const mockSlice = {
+      share_reg_id: 'SRG-PBC-201',
+      proposal_id: 'prop-1',
+      khatian_id: 'KH-201',
+      owner_id: 'owner-ror-201',
+      share_status: 'UNCLAIMED',
+      khatian_share: {
+        share_acres: 1.5,
+        khatian: { khatian_no: '201' },
+        land_owner: { full_name: 'Subhash Chandra' },
+      },
+    }
+
+    mockClaimRepo.findShareRegisterWithKhatian.mockResolvedValue(mockSlice)
+    mockClaimRepo.create.mockImplementation(async (data: any) => ({
+      ...data,
+      id: 'claim-pbc-201',
+      form_v_eligible: false,
+      submitted_at: new Date('2026-10-13T10:00:00Z'),
+      transparency_window_ends_at: new Date('2026-11-03T10:00:00Z'),
+    }))
+    ;(db as any).compensation_payroll_line.updateMany.mockResolvedValue({ count: 1 })
+
+    const useCase = new SubmitClaimUseCase(mockClaimRepo, mockPlotRepo)
+
+    const result = await useCase.execute({
+      panNumber: 'ABCDE1234F',
+      claimant_name: 'Subhash Chandra',
+      father_husband_name: 'Late Bimal Chandra',
+      present_address: 'Village A',
+      permanent_address: 'Village A',
+      occupation: 'Farmer',
+      gender: 'MALE',
+      religion: 'HINDU',
+      caste_category: 'GENERAL',
+      pincode: '713301',
+      photo_doc_id: 'doc-photo',
+      magistrate_affidavit_doc_id: 'doc-affidavit',
+      passbook_doc_id: 'doc-passbook',
+      title_deed_doc_id: 'doc-title',
+      ownership_source: 'RECORDED_OWNER',
+      share_reg_id: 'SRG-PBC-201',
+      plot_entries: [
+        {
+          plot_id: 'plot-201',
+          khatian_no: '201',
+          own_share_acres: 1.5,
+          share_reg_id: 'SRG-PBC-201',
+        },
+      ],
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value.match_status).toBe('MATCH')
+    expect((db as any).compensation_payroll_line.updateMany).toHaveBeenCalledTimes(1)
+    expect((db as any).compensation_payroll_line.updateMany).toHaveBeenCalledWith({
+      where: {
+        share_reg_id: 'SRG-PBC-201',
+        claim_id: null,
+      },
+      data: {
+        claim_id: 'claim-pbc-201',
+      },
+    })
+  })
+
+  it('does not fail claim submission if compensation_payroll_line backfill throws', async () => {
+    const mockSlice = {
+      share_reg_id: 'SRG-PBC-202',
+      proposal_id: 'prop-1',
+      khatian_id: 'KH-202',
+      owner_id: 'owner-ror-202',
+      share_status: 'UNCLAIMED',
+      khatian_share: {
+        share_acres: 1.5,
+        khatian: { khatian_no: '202' },
+        land_owner: { full_name: 'Subhash Chandra' },
+      },
+    }
+
+    mockClaimRepo.findShareRegisterWithKhatian.mockResolvedValue(mockSlice)
+    mockClaimRepo.create.mockImplementation(async (data: any) => ({
+      ...data,
+      id: 'claim-pbc-202',
+      form_v_eligible: false,
+      submitted_at: new Date('2026-10-13T10:00:00Z'),
+      transparency_window_ends_at: new Date('2026-11-03T10:00:00Z'),
+    }))
+    ;(db as any).compensation_payroll_line.updateMany.mockRejectedValue(new Error('DB transient error'))
+
+    const useCase = new SubmitClaimUseCase(mockClaimRepo, mockPlotRepo)
+
+    const result = await useCase.execute({
+      panNumber: 'ABCDE1234F',
+      claimant_name: 'Subhash Chandra',
+      father_husband_name: 'Late Bimal Chandra',
+      present_address: 'Village A',
+      permanent_address: 'Village A',
+      occupation: 'Farmer',
+      gender: 'MALE',
+      religion: 'HINDU',
+      caste_category: 'GENERAL',
+      pincode: '713301',
+      photo_doc_id: 'doc-photo',
+      magistrate_affidavit_doc_id: 'doc-affidavit',
+      passbook_doc_id: 'doc-passbook',
+      title_deed_doc_id: 'doc-title',
+      ownership_source: 'RECORDED_OWNER',
+      share_reg_id: 'SRG-PBC-202',
+      plot_entries: [
+        {
+          plot_id: 'plot-202',
+          khatian_no: '202',
+          own_share_acres: 1.5,
+          share_reg_id: 'SRG-PBC-202',
+        },
+      ],
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect((db as any).compensation_payroll_line.updateMany).toHaveBeenCalledTimes(1)
   })
 })

@@ -81,7 +81,7 @@ export function AcquisitionListView({
                   </Badge>
                 </div>
 
-                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/60 pt-3 text-center">
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 border-t border-border/60 pt-3 text-center">
                   <AnnexurePill tag="A" count={s.itemSummary.annexure_a} />
                   <AnnexurePill tag="B" count={s.itemSummary.annexure_b} />
                   <AnnexurePill tag="C" count={s.itemSummary.annexure_c} />

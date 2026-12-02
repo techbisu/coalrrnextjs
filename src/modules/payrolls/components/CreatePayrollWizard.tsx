@@ -416,7 +416,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                         >
                           {s.title}
                         </p>
-                        <p className="text-[10px] text-muted-foreground/80 leading-none">{s.desc}</p>
+                        <p className="text-xs text-muted-foreground/80 leading-none">{s.desc}</p>
                       </div>
                     </div>
                   </React.Fragment>
@@ -451,7 +451,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                       <Label className="text-xs font-semibold">
                         {t('wizard_field_project', 'Select Project Master')} <span className="text-destructive">*</span>
                       </Label>
-                      <Badge variant="outline" className="text-[10px] py-0 h-4 border-primary/30 text-primary">
+                      <Badge variant="outline" className="text-xs py-0 h-4 border-primary/30 text-primary">
                         Baseline-Locked Only (DEC-1)
                       </Badge>
                     </div>
@@ -470,7 +470,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                         {t('wizard_err_project', 'Please select a project')}
                       </p>
                     ) : (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Compensation payrolls require a baseline-locked project to preserve ceiling integrity.
                       </p>
                     )}
@@ -482,11 +482,11 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                         {t('wizard_field_proposal', 'Acquisition Proposal Reference')}
                       </Label>
                       {proposals.length > 0 ? (
-                        <span className="text-[10px] text-muted-foreground font-mono">
+                        <span className="text-xs text-muted-foreground font-mono">
                           {proposals.length} available
                         </span>
                       ) : (
-                        <span className="text-[10px] text-muted-foreground">Optional</span>
+                        <span className="text-xs text-muted-foreground">Optional</span>
                       )}
                     </div>
 
@@ -553,7 +553,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                         {t('wizard_err_proposal', 'Proposal reference must be a valid UUID')}
                       </p>
                     ) : (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Linking a proposal enables automated import of verified landowners from the Share Register (M28).
                       </p>
                     )}
@@ -625,7 +625,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                       <Label className="text-xs font-semibold">
                         {t('wizard_field_mf', 'Multiplication Factor (MF)')} <span className="text-destructive">*</span>
                       </Label>
-                      <span className="text-[10px] font-mono text-muted-foreground">
+                      <span className="text-xs font-mono text-muted-foreground">
                         {MULTIPLICATION_FACTOR_MIN.toFixed(2)} – {MULTIPLICATION_FACTOR_MAX.toFixed(2)}
                       </span>
                     </div>
@@ -647,7 +647,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                         {t('wizard_err_mf', 'Invalid multiplication factor')}
                       </p>
                     ) : (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {t('wizard_mf_hint', 'Per RFCTLARR First Sched: 1.0 (Urban) to 2.0 (Rural distance factor).')}
                       </p>
                     )}
@@ -789,19 +789,19 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                                   <div className="font-semibold text-foreground flex items-center gap-2">
                                     <span>{s.owner_name}</span>
                                     {s.pan_last4 && (
-                                      <Badge variant="outline" className="font-mono text-[10px] py-0 h-4">
+                                      <Badge variant="outline" className="font-mono text-xs py-0 h-4">
                                         PAN: ••••{s.pan_last4}
                                       </Badge>
                                     )}
                                   </div>
-                                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                                  <div className="text-xs text-muted-foreground mt-0.5">
                                     Type: <span className="font-medium text-foreground">{s.payee_type || 'INDIVIDUAL'}</span>
                                     {s.monetary_in_lieu && ' • Monetary in lieu'}
                                   </div>
                                 </td>
                                 <td className="py-3 px-4 font-mono text-muted-foreground">
                                   <div>Plot: <span className="text-foreground font-semibold">{s.plot_no}</span></div>
-                                  <div className="text-[11px]">Khatian: {s.khatian_no || '—'}</div>
+                                  <div className="text-xs">Khatian: {s.khatian_no || '—'}</div>
                                 </td>
                                 <td className="py-3 px-4 text-right font-mono text-foreground font-medium tabular-nums">
                                   {Number(s.share_acres).toFixed(4)} ac
@@ -814,7 +814,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                                   ) : (
                                     <Badge
                                       variant="outline"
-                                      className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500/30"
+                                      className="text-xs text-success-600 dark:text-success-400 bg-success-50 dark:bg-success-950/40 border-success-500/30"
                                     >
                                       {t('wizard_eligible', 'Eligible')}
                                     </Badge>
@@ -859,7 +859,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                   <div className="font-semibold font-mono text-base text-foreground truncate">
                     {projectId}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Baseline-Locked Master</p>
+                  <p className="text-xs text-muted-foreground">Baseline-Locked Master</p>
                 </div>
 
                 <div className="p-4 rounded-xl border bg-card shadow-2xs space-y-1">
@@ -870,7 +870,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                   <div className="font-semibold font-mono text-sm text-foreground truncate">
                     {proposalId ? `${proposalId.slice(0, 12)}...` : 'Standalone Batch'}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {proposalId ? 'Linked Land Acquisition' : 'Project-Level Ceiling'}
                   </p>
                 </div>
@@ -887,7 +887,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                       ? t('mode_cba_short', 'CBA Act 1957')
                       : t('mode_direct_short', 'Direct Purchase')}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {acqModeId === ACQ_MODE_ID.RFCTLARR
                       ? '100% Solatium + 12% Esc.'
                       : acqModeId === ACQ_MODE_ID.CBA
@@ -904,7 +904,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                   <div className="font-semibold font-mono text-base text-foreground">
                     ×{multiplicationFactor}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {selectedShareIds.length} payees selected ({totalSelectedAcres.toFixed(4)} ac)
                   </p>
                 </div>
@@ -1004,7 +1004,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                 size="sm"
                 onClick={handleCreate}
                 disabled={isSubmitting}
-                className="h-9 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm"
+                className="h-9 gap-1.5 bg-success-600 hover:bg-success-700 text-white font-medium shadow-sm"
               >
                 {isSubmitting ? (
                   <>

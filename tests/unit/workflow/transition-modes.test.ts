@@ -63,7 +63,7 @@ function makeDb() {
           entity_type: 'acq_land_schedule',
           entity_id: 'p1',
           flow_code: 'LAND_SCHEDULE_CBA',
-          state: 'Drafting',
+          state: 'DRAFTING',
         }
       }),
     },
@@ -72,7 +72,7 @@ function makeDb() {
         id: 'pi-1',
         entity_type: 'acq_land_schedule',
         entity_id: 'p1',
-        current_phase: 'Drafting',
+        current_phase: 'DRAFTING',
         status: 'ACTIVE',
       })),
     },
@@ -157,7 +157,7 @@ const { mockWorkflowSpineEngine } = vi.hoisted(() => ({
           value: {
             id: 'wa-1',
             processId: params.processId,
-            fromState: 'Drafting',
+            fromState: 'DRAFTING',
             toState: params.toState,
             action: params.action,
             actorId: params.actorId,
@@ -181,7 +181,7 @@ const BASE = {
   moduleCode: 'LAND_SCHEDULE',
   entityType: 'acq_land_schedule',
   entityId: 'p1',
-  transition: 'UnitSubmitted',
+  transition: 'UNIT_SUBMITTED',
   comments: 'Action justification for test of sufficient length',
   mode: 'auto' as const,
 }
@@ -315,7 +315,7 @@ describe('workflow/transition route — comments required on every forward/retur
     expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
       expect.objectContaining({
         processId: 'proc-1',
-        toState: 'UnitSubmitted',
+        toState: 'UNIT_SUBMITTED',
         actorId: 1,
         actorPermissions: ['proposal.submit'],
         justification: 'Forwarded with justification text for testing',
@@ -378,13 +378,13 @@ describe('workflow/transition route — Wave 2 action resolution & strict actor 
       entity_type: 'acq_land_schedule',
       entity_id: 'p1',
       flow_code: 'LAND_SCHEDULE_CBA',
-      state: 'UnitSubmitted',
+      state: 'UNIT_SUBMITTED',
     } as any)
 
     const res = await POST(
       postJson({
         ...BASE,
-        transition: 'Drafting',
+        transition: 'DRAFTING',
         action: 'RETURN',
         comments: 'Returning proposal to drafting for plot correction',
       })
@@ -394,7 +394,7 @@ describe('workflow/transition route — Wave 2 action resolution & strict actor 
       expect.objectContaining({
         processId: 'proc-1',
         action: 'RETURN',
-        toState: 'Drafting',
+        toState: 'DRAFTING',
         justification: 'Returning proposal to drafting for plot correction',
       })
     )
@@ -406,7 +406,7 @@ describe('workflow/transition route — Wave 2 action resolution & strict actor 
       entity_type: 'acq_land_schedule',
       entity_id: 'p1',
       flow_code: 'LAND_SCHEDULE_CBA',
-      state: 'UnitSubmitted',
+      state: 'UNIT_SUBMITTED',
     } as any)
 
     const res = await POST(
@@ -421,7 +421,7 @@ describe('workflow/transition route — Wave 2 action resolution & strict actor 
       expect.objectContaining({
         processId: 'proc-1',
         action: 'RETURN',
-        toState: 'Drafting',
+        toState: 'DRAFTING',
       })
     )
   })
@@ -439,7 +439,7 @@ describe('workflow/transition route — Wave 2 action resolution & strict actor 
       expect.objectContaining({
         processId: 'proc-1',
         action: 'FORWARD',
-        toState: 'UnitSubmitted',
+        toState: 'UNIT_SUBMITTED',
       })
     )
   })

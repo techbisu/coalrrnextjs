@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ACQ_MODE_ID, WORKFLOW_STATES, MODULE_CODES } from '@/core/config/module-codes.config';
+import { CLAIM_STATES } from '@/core/config/claims.config';
 import { EventBus } from '@/core/notifications/EventBus';
 import { Audit } from '@/core/audit/services/AuditService';
 import { TriggerM3ClaimsUseCase } from '@/application/use-cases/land-acquisition/TriggerM3ClaimsUseCase';
@@ -484,7 +485,7 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
       return {
         id: claim.id,
         claim_code: claim.claim_code,
-        state: claim.state || 'Drafting',
+        state: claim.state || CLAIM_STATES.DRAFTING,
         share_reg_id: claim.share_reg_id || null,
         opted_monetary_in_lieu_of_employment: Boolean(claim.opted_monetary_in_lieu_of_employment),
       };
@@ -735,10 +736,10 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
     } as any);
     const approveRes = await approveClaimUseCase.execute({ claim_id: claimId, approved_by: 'LEGAL_OFFICER_1' });
     expect(approveRes.isSuccess).toBe(true);
-    expect(claim.state).toBe('TitleCleared');
+    expect(claim.state).toBe(CLAIM_STATES.TITLE_CLEARED);
 
-    // 7. Unit Manager signs Form-II -> FormIISigned
-    claim.state = 'FormIISigned';
+    // 7. Unit Manager signs Form-II -> FORM_II_SIGNED
+    claim.state = CLAIM_STATES.FORM_II_SIGNED;
 
     // 8. Area officer publishes Form-III notice -> 21-day window + dual workflow freezes
     const publicationId = 'pub-form3-notice-001';
@@ -755,7 +756,7 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
       { entity_id: claimId, freeze_type: 'PAYOUT_FROZEN', is_active: true, status: 'ACTIVE' },
       { entity_id: claimId, freeze_type: 'POSSESSION_FROZEN', is_active: true, status: 'ACTIVE' }
     );
-    claim.state = 'Published';
+    claim.state = CLAIM_STATES.PUBLISHED;
 
     // 9. Gate Verification: Attempting to add non-PaymentEligible claim to M4 payroll MUST FAIL
     const payrollUseCase = new AddPayrollLineUseCase(mockPayrollsRepo);
@@ -787,10 +788,10 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
     expect(prematureAddRes.isSuccess).toBe(false);
     expect(prematureAddRes.error).toContain('PAY-CLAIM-NOT-ELIGIBLE');
 
-    // 10. Nightly sweep executes via form3WindowExpirySweepJob -> zero open grievances -> PaymentEligible + PAF Census
+    // 10. Nightly sweep executes via form3WindowExpirySweepJob -> zero open grievances -> PAYMENT_ELIGIBLE + PAF Census
     const sweepResult = await form3WindowExpirySweepJob({ currentDate: new Date() });
     expect(sweepResult.cleared_count).toBe(1);
-    expect(claim.state).toBe('PaymentEligible');
+    expect(claim.state).toBe(CLAIM_STATES.PAYMENT_ELIGIBLE);
     expect(slice.share_status).toBe('CONFIRMED');
     expect(dbFreezes.every((f) => f.is_active === false)).toBe(true);
     expect(mockPafPromotions).toHaveLength(1);
@@ -948,8 +949,8 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
     expect(dpShare.khatian_id).toBeNull(); // Direct Purchase contract: khatian_id is NULL!
     expect(dpShare.claim_id).toBe(claimId);
 
-    // 6. Form-III notice published & window cleared -> PaymentEligible
-    dbClaims[claimId].state = 'PaymentEligible';
+    // 6. Form-III notice published & window cleared -> PAYMENT_ELIGIBLE
+    dbClaims[claimId].state = CLAIM_STATES.PAYMENT_ELIGIBLE;
     dpShare.share_status = 'CONFIRMED';
 
     // 7. M4 Payroll queries findEligibleShares -> returns materialized DP claim
@@ -1078,7 +1079,7 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
 
     const systemClaim = dbClaims[systemClaimId];
     expect(systemClaim).toBeDefined();
-    expect(systemClaim.state).toBe('PaymentEligible');
+    expect(systemClaim.state).toBe(CLAIM_STATES.PAYMENT_ELIGIBLE);
     expect(systemClaim.entry_by).toBe('system');
     expect(systemClaim.payee_type).toBe('GOVT_DEPARTMENT');
 

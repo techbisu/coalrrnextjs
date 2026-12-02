@@ -192,7 +192,7 @@ export function UserManagementView({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 gap-1 text-xs border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                  className="h-8 gap-1 text-xs border-success-500/40 text-success-600 dark:text-success-400 hover:bg-success-500/10"
                 >
                   <UserCheck className="h-3.5 w-3.5" />
                   Review & Approve
@@ -215,8 +215,8 @@ export function UserManagementView({
                   user={row}
                   onSuccess={handleMutationSuccess}
                   trigger={
-                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer font-medium text-emerald-600 dark:text-emerald-400">
-                      <ShieldCheck className="mr-2 h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer font-medium text-success-600 dark:text-success-400">
+                      <ShieldCheck className="mr-2 h-4 w-4 text-success-600 dark:text-success-400" />
                       Review & Approve
                     </DropdownMenuItem>
                   }

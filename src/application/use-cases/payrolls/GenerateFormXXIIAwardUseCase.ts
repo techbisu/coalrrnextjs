@@ -213,7 +213,7 @@ export class GenerateFormXXIIAwardUseCase implements IUseCase<GenerateFormXXIIAw
         village_pasting_confirmed: Boolean(request.village_pasting_confirmed),
       };
 
-      const updatedPayroll = await this.payrollRepo.updatePayrollState(payroll.id, 'AwardPublished', metaObj, awardNo);
+      const updatedPayroll = await this.payrollRepo.updatePayrollState(payroll.id, 'AWARD_PUBLISHED', metaObj, awardNo);
       if (updatedPayroll) {
         updatedPayroll.award_no = awardNo;
       }
@@ -242,7 +242,7 @@ export class GenerateFormXXIIAwardUseCase implements IUseCase<GenerateFormXXIIAw
         payroll_id: payroll.id,
         proposal_id: proposal.proposal_id,
         award_no: awardNo,
-        state: updatedPayroll.state || 'AwardPublished',
+        state: updatedPayroll.state || 'AWARD_PUBLISHED',
         total_award: payroll.total_award,
         landowner_count: payroll.landowner_count || lines.length,
         file_id: fileRecord.id,

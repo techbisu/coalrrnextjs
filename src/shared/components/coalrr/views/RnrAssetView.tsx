@@ -18,7 +18,7 @@ import { formatINR, formatNumber, maskPan } from '@/lib/utils/formatters'
 import { routes } from '@/lib/url/UrlService'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config'
 import { rnrConfig } from '@/core/config/rnr.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
@@ -175,6 +175,7 @@ export function RnrAssetView() {
   const [activeTab, setActiveTab] = React.useState<string>('payee-schedule')
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false)
   const [selectedProposalId, setSelectedProposalId] = React.useState('')
+  const [selectedAcqMode, setSelectedAcqMode] = React.useState<string>('CBA')
 
   // Modals state
   const [selectedSnapshot, setSelectedSnapshot] = React.useState<any | null>(null)
@@ -222,10 +223,15 @@ export function RnrAssetView() {
   // ── Mutations ──
   const createMutation = useMutation({
     mutationFn: async (proposal_id: string) => {
+      const isRfctlarr = selectedAcqMode === 'RFCTLARR'
       const r = await fetch('/api/rnr-payrolls', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ proposal_id, is_rfctlarr_mode: true }),
+        body: JSON.stringify({
+          proposal_id,
+          is_rfctlarr_mode: isRfctlarr,
+          acq_mode_id: selectedAcqMode === 'DP' ? 3 : selectedAcqMode === 'RFCTLARR' ? 2 : 1,
+        }),
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
@@ -464,7 +470,7 @@ export function RnrAssetView() {
                 variant="outline"
                 className="border-warning text-warning-foreground hover:bg-warning-soft hover:text-warning-soft-foreground"
                 onClick={() => populateMutation.mutate()}
-                disabled={dbValueToWorkflowStage(payroll.state) !== WORKFLOW_STAGE.DRAFTING || populateMutation.isPending}
+                disabled={payroll.state !== WORKFLOW_STAGE.DRAFTING || populateMutation.isPending}
               >
                 {populateMutation.isPending ? (
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
@@ -562,7 +568,7 @@ export function RnrAssetView() {
                   checkableId={payroll.id}
                   title="R&R Statutory Checklist & Clearances"
                   description="Enforces statutory clearance gates, valuation proofs, and verification checklists"
-                  readonly={dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.RNR_AWARD_APPROVED}
+                  readonly={payroll.state === WORKFLOW_STAGE.RNR_AWARD_APPROVED}
                   onChanged={() => {
                     qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
                   }}
@@ -690,6 +696,19 @@ export function RnrAssetView() {
                       </SelectItem>
                     )
                   })}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">Governing Acquisition Policy</Label>
+              <Select value={selectedAcqMode} onValueChange={setSelectedAcqMode}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select policy…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CBA">CBA — CIL R&R Policy 2012</SelectItem>
+                  <SelectItem value="RFCTLARR">RFCTLARR — Schedule II (2013)</SelectItem>
+                  <SelectItem value="DP">DP — Direct Purchase (Consolidated)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -893,7 +912,7 @@ function PayeeScheduleTab({
   payroll: RnrPayroll
   onInvalidate: () => void
 }) {
-  const isDrafting = dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.DRAFTING
+  const isDrafting = payroll.state === WORKFLOW_STAGE.DRAFTING
 
   const columns: Column<RnrLine>[] = [
     {
@@ -999,7 +1018,7 @@ function AssetValuationTab({
   onInvalidate: () => void
 }) {
   const [addDialogOpen, setAddDialogOpen] = React.useState(false)
-  const isDrafting = dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.DRAFTING
+  const isDrafting = payroll.state === WORKFLOW_STAGE.DRAFTING
 
   // Dynamic Add Line Form
   const [form, setForm] = React.useState({
@@ -1389,7 +1408,7 @@ function VulnerabilityBenefitsTab({
   payroll: RnrPayroll
   onOpenGenerateModal: () => void
 }) {
-  const isDrafting = dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.DRAFTING
+  const isDrafting = payroll.state === WORKFLOW_STAGE.DRAFTING
   const SANCTIONED_VULN_FLAGS = ['FEMALE_HEADED', 'DISABLED_MEMBER', 'SC_ST', 'BPL'] as const
   const vulnLines = (payroll.lines || []).filter(
     (l) => l.vulnerability_flag != null && (SANCTIONED_VULN_FLAGS as readonly string[]).includes(l.vulnerability_flag)

@@ -174,6 +174,8 @@ export interface IPossessionRepository {
   executeDirectPossession(input: DirectPossessionInput, tx?: TxClient): Promise<PossessionRecordEntity>;
   createCbaPossessionProposal(input: CreateCbaPossessionProposalInput, tx?: TxClient): Promise<CbaPossessionProposalResult>;
   getCbaChecklist(proposalId: string): Promise<any[]>;
+  /** Count of active CBA possession checklist rules bound to module POSSESSION (distinguishes "not configured" from "not completed"). */
+  countCbaChecklistRules(): Promise<number>;
   updateCbaChecklistItem(input: VerifyCbaChecklistItemInput, tx?: TxClient): Promise<any>;
   supersedeRecord(
     possessionId: string,

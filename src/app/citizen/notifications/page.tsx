@@ -127,11 +127,11 @@ export default function CitizenNotificationsPage() {
                         {notif.title}
                       </h4>
                       {isUnread && (
-                        <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4">
+                        <Badge variant="default" className="text-xs px-1.5 py-0 h-4">
                           NEW
                         </Badge>
                       )}
-                      <span className="text-[11px] text-muted-foreground flex items-center gap-1 ml-auto">
+                      <span className="text-xs text-muted-foreground flex items-center gap-1 ml-auto">
                         <Clock className="h-3 w-3" />
                         {new Date(notif.created_at).toLocaleDateString('en-IN', {
                           day: 'numeric',

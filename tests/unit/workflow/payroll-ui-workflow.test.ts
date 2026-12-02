@@ -104,7 +104,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       )
 
       expect(summary.flowCode).toBe('COMPENSATION_PAYROLL_DP')
-      expect(summary.currentState.stateCode).toBe('ApcVetting')
+      expect(summary.currentState.stateCode).toBe('APC_VETTING')
       expect(summary.currentState.label).toBe('Area Purchase Committee (APC) Vetting')
       expect(summary.currentState.phaseCategory).toBe('vetting')
       expect(summary.currentState.color).toContain('bg-amber-100')
@@ -131,7 +131,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       )
 
       expect(summary.flowCode).toBe('COMPENSATION_PAYROLL_DP')
-      expect(summary.currentState.stateCode).toBe('SanctionApproved')
+      expect(summary.currentState.stateCode).toBe('SANCTION_APPROVED')
       expect(summary.currentState.label).toBe('General Manager Sanction Approved')
       expect(summary.currentState.phaseCategory).toBe('approved')
       expect(summary.currentState.color).toContain('bg-emerald-100')
@@ -155,7 +155,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       )
 
       expect(summary.flowCode).toBe('COMPENSATION_PAYROLL_DP')
-      expect(summary.currentState.stateCode).toBe('PaymentReady')
+      expect(summary.currentState.stateCode).toBe('PAYMENT_READY')
       expect(summary.currentState.label).toBe('Payment Ready (AFM Disbursal Authorization)')
       expect(summary.currentState.phaseCategory).toBe('disbursement')
       expect(summary.currentState.color).toContain('bg-emerald-100')
@@ -179,7 +179,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       )
 
       expect(summary.flowCode).toBe('COMPENSATION_PAYROLL_DP')
-      expect(summary.currentState.stateCode).toBe('Rejected')
+      expect(summary.currentState.stateCode).toBe('REJECTED')
       expect(summary.currentState.label).toBe('Direct Purchase Payroll Rejected')
       expect(summary.currentState.phaseCategory).toBe('rejected')
       expect(summary.currentState.color).toContain('bg-rose-100')
@@ -259,7 +259,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       })
 
       expect(route.machineCode).toBe('COMPENSATION_PAYROLL_DP')
-      expect(route.targetState).toBe('ApcVetting')
+      expect(route.targetState).toBe('APC_VETTING')
       expect(route.desks[0].role).toBe('AreaRevenueOfficer')
       expect(route.desks[0].scope.level).toBe('AREA')
       expect(route.desks[0].assignees.length).toBeGreaterThan(0)
@@ -307,7 +307,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       })
 
       expect(route.machineCode).toBe('COMPENSATION_PAYROLL_DP')
-      expect(route.targetState).toBe('SanctionApproved')
+      expect(route.targetState).toBe('SANCTION_APPROVED')
       expect(route.desks[0].role).toBe('GeneralManager')
       expect(route.desks[0].scope.level).toBe('AREA')
       expect(route.desks[0].assignees[0].name).toBe('GM Coal Field')
@@ -362,7 +362,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       })
 
       expect(route.machineCode).toBe('COMPENSATION_PAYROLL_DP')
-      expect(route.targetState).toBe('ApcVetting')
+      expect(route.targetState).toBe('APC_VETTING')
       expect(route.scopeMode).toBe('RETURN')
     })
 
@@ -422,21 +422,21 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
 
   describe('4. StateBadge Metadata - Clean Presentation for DP States', () => {
     it('contains clean labels, icons and badge styling for DP states', () => {
-      expect(DEFAULT_STATE_META.ApcVetting).toBeDefined()
-      expect(DEFAULT_STATE_META.ApcVetting.label).toBe('APC Vetting')
-      expect(DEFAULT_STATE_META.ApcVetting.color).toContain('bg-amber-100')
+      expect(DEFAULT_STATE_META.APC_VETTING).toBeDefined()
+      expect(DEFAULT_STATE_META.APC_VETTING.label).toBe('APC Vetting')
+      expect(DEFAULT_STATE_META.APC_VETTING.color).toContain('bg-amber-100')
 
-      expect(DEFAULT_STATE_META.SanctionApproved).toBeDefined()
-      expect(DEFAULT_STATE_META.SanctionApproved.label).toBe('Sanction Approved')
-      expect(DEFAULT_STATE_META.SanctionApproved.color).toContain('bg-emerald-100')
+      expect(DEFAULT_STATE_META.SANCTION_APPROVED).toBeDefined()
+      expect(DEFAULT_STATE_META.SANCTION_APPROVED.label).toBe('Sanction Approved')
+      expect(DEFAULT_STATE_META.SANCTION_APPROVED.color).toContain('bg-emerald-100')
 
-      expect(DEFAULT_STATE_META.PaymentReady).toBeDefined()
-      expect(DEFAULT_STATE_META.PaymentReady.label).toBe('Payment Ready')
-      expect(DEFAULT_STATE_META.PaymentReady.color).toContain('bg-emerald-100')
+      expect(DEFAULT_STATE_META.PAYMENT_READY).toBeDefined()
+      expect(DEFAULT_STATE_META.PAYMENT_READY.label).toBe('Payment Ready')
+      expect(DEFAULT_STATE_META.PAYMENT_READY.color).toContain('bg-emerald-100')
 
-      expect(DEFAULT_STATE_META.Rejected).toBeDefined()
-      expect(DEFAULT_STATE_META.Rejected.label).toBe('Rejected')
-      expect(DEFAULT_STATE_META.Rejected.color).toContain('bg-rose-100')
+      expect(DEFAULT_STATE_META.REJECTED).toBeDefined()
+      expect(DEFAULT_STATE_META.REJECTED.label).toBe('Rejected')
+      expect(DEFAULT_STATE_META.REJECTED.color).toContain('bg-rose-100')
     })
   })
 })

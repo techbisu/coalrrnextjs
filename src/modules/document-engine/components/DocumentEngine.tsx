@@ -88,7 +88,7 @@ export function DocumentEngine({
       <div className="flex items-center justify-between border-b pb-4">
         <div>
           <h2 className="text-xl font-semibold flex items-center gap-2">
-            <FileText className="h-5 w-5 text-blue-500" />
+            <FileText className="h-5 w-5 text-info-500" />
             document Engine
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
@@ -113,7 +113,7 @@ export function DocumentEngine({
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-4">
           <TabsTrigger value="generate">Generate / Form</TabsTrigger>
           <TabsTrigger value="preview" disabled={!options.preview}>Preview</TabsTrigger>
           <TabsTrigger value="workflow" disabled={!options.signature}>Workflow</TabsTrigger>

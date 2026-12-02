@@ -317,17 +317,17 @@ export function ProposalCostSheetSection({
                 {hasSubmittedCost ? (
                   <Badge
                     variant="outline"
-                    className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs px-2.5 py-0.5 flex items-center gap-1.5 font-semibold"
+                    className="border-success-500/40 bg-success-500/10 text-success-700 dark:text-success-400 text-xs px-2.5 py-0.5 flex items-center gap-1.5 font-semibold"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                     {t('cost_sheet.status_submitted', 'Cost Calculation Submitted')}
                   </Badge>
                 ) : (
                   <Badge
                     variant="outline"
-                    className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs px-2.5 py-0.5 flex items-center gap-1.5 font-semibold"
+                    className="border-warning-500/40 bg-warning-500/10 text-warning-700 dark:text-warning-400 text-xs px-2.5 py-0.5 flex items-center gap-1.5 font-semibold"
                   >
-                    <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    <Clock className="h-3.5 w-3.5 text-warning-600 dark:text-warning-400" />
                     {t('cost_sheet.status_draft', 'Draft / Calculation Pending')}
                   </Badge>
                 )}
@@ -390,7 +390,7 @@ export function ProposalCostSheetSection({
           <div className="rounded-xl border border-border/80 bg-gradient-to-br from-brand/10 via-background to-muted/30 p-5 shadow-xs">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground font-mono">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
                   {t('cost_sheet.total_commitment_label', 'Total Acquisition Financial Commitment')}
                 </span>
                 <div className="flex items-baseline gap-3 flex-wrap">
@@ -412,25 +412,25 @@ export function ProposalCostSheetSection({
               {/* KPI Chips */}
               <div className="flex items-center gap-3 flex-wrap">
                 <div className="rounded-lg border border-border/60 bg-background/80 px-4 py-2.5 shadow-2xs">
-                  <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                  <div className="text-xs uppercase font-bold text-muted-foreground">
                     {t('cost_sheet.avg_cost_per_acre', 'Average Cost / Acre')}
                   </div>
                   <div className="text-base font-bold font-mono text-foreground">
                     {totalAreaAcres > 0 ? `${formatINR(averageCostPerAcre)}` : '—'}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {t('cost_sheet.across_acreage', `Across ${formatFixedNumber(totalAreaAcres, 4)} Ac`)}
                   </div>
                 </div>
 
                 <div className="rounded-lg border border-border/60 bg-background/80 px-4 py-2.5 shadow-2xs">
-                  <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                  <div className="text-xs uppercase font-bold text-muted-foreground">
                     {t('cost_sheet.schedule_scope', 'Schedule Scope')}
                   </div>
                   <div className="text-base font-bold font-mono text-foreground">
                     {totalMouzas} {totalMouzas === 1 ? 'Mouza' : 'Mouzas'} · {totalPlots} {totalPlots === 1 ? 'Plot' : 'Plots'}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {formatFixedNumber(totalAreaAcres, 4)} Ac Operative Area
                   </div>
                 </div>
@@ -440,7 +440,7 @@ export function ProposalCostSheetSection({
             {/* Visual Cost Distribution Bar */}
             {grandTotal > 0 && (
               <div className="mt-5 pt-4 border-t border-border/50 space-y-2">
-                <div className="flex justify-between items-center text-[11px] text-muted-foreground font-medium">
+                <div className="flex justify-between items-center text-xs text-muted-foreground font-medium">
                   <span>{t('cost_sheet.cost_distribution', 'Financial Allocation Distribution')}</span>
                   <span className="font-mono">100% Total Budget</span>
                 </div>
@@ -448,21 +448,21 @@ export function ProposalCostSheetSection({
                   {costDistribution.land > 0 && (
                     <div
                       style={{ width: `${costDistribution.land}%` }}
-                      className="bg-emerald-600 transition-all"
+                      className="bg-success-600 transition-all"
                       title={`Land Cost: ${costDistribution.land}%`}
                     />
                   )}
                   {costDistribution.solatium > 0 && (
                     <div
                       style={{ width: `${costDistribution.solatium}%` }}
-                      className="bg-blue-600 transition-all"
+                      className="bg-info-600 transition-all"
                       title={`Solatium & Contingency: ${costDistribution.solatium}%`}
                     />
                   )}
                   {costDistribution.statutory > 0 && (
                     <div
                       style={{ width: `${costDistribution.statutory}%` }}
-                      className="bg-amber-500 transition-all"
+                      className="bg-warning-500 transition-all"
                       title={`Registration & Mutation: ${costDistribution.statutory}%`}
                     />
                   )}
@@ -476,24 +476,24 @@ export function ProposalCostSheetSection({
                   {costDistribution.emp > 0 && (
                     <div
                       style={{ width: `${costDistribution.emp}%` }}
-                      className="bg-teal-600 transition-all"
+                      className="bg-brand-600 transition-all"
                       title={`Employment Liability: ${costDistribution.emp}%`}
                     />
                   )}
                 </div>
 
                 {/* Distribution Legend */}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground pt-1">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground pt-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                    <span className="h-2 w-2 rounded-full bg-success-600" />
                     <span>Land Cost ({costDistribution.land}%)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-blue-600" />
+                    <span className="h-2 w-2 rounded-full bg-info-600" />
                     <span>Solatium & Contingency ({costDistribution.solatium}%)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-amber-500" />
+                    <span className="h-2 w-2 rounded-full bg-warning-500" />
                     <span>Reg & Mutation ({costDistribution.statutory}%)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -501,7 +501,7 @@ export function ProposalCostSheetSection({
                     <span>R&R Package ({costDistribution.rehab}%)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-teal-600" />
+                    <span className="h-2 w-2 rounded-full bg-brand-600" />
                     <span>Employment ({costDistribution.emp}%)</span>
                   </div>
                 </div>
@@ -515,17 +515,17 @@ export function ProposalCostSheetSection({
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5 hover:bg-muted/30 transition-colors space-y-1.5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
-                  <Landmark className="h-3.5 w-3.5 text-emerald-600" />
+                  <Landmark className="h-3.5 w-3.5 text-success-600" />
                   01. Land Acquisition Cost
                 </span>
-                <span className="text-[11px] font-mono font-medium">
+                <span className="text-xs font-mono font-medium">
                   {grandTotal > 0 ? `${costDistribution.land}%` : '—'}
                 </span>
               </div>
               <div className="text-lg font-bold font-mono text-foreground">
                 {formatINR(form.total_land_cost_est)}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Base land valuation across Rayati, Govt, and Forest categories.
               </p>
             </div>
@@ -534,17 +534,17 @@ export function ProposalCostSheetSection({
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5 hover:bg-muted/30 transition-colors space-y-1.5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
-                  <Scale className="h-3.5 w-3.5 text-blue-600" />
+                  <Scale className="h-3.5 w-3.5 text-info-600" />
                   02. Solatium & Contingencies
                 </span>
-                <span className="text-[11px] font-mono font-medium">
+                <span className="text-xs font-mono font-medium">
                   {grandTotal > 0 ? `${costDistribution.solatium}%` : '—'}
                 </span>
               </div>
               <div className="text-lg font-bold font-mono text-foreground">
                 {formatINR(form.other_costs_est)}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Statutory solatium (100% / 10% provision) & State administrative charges.
               </p>
             </div>
@@ -553,10 +553,10 @@ export function ProposalCostSheetSection({
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5 hover:bg-muted/30 transition-colors space-y-1.5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
-                  <FileCheck2 className="h-3.5 w-3.5 text-indigo-600" />
+                  <FileCheck2 className="h-3.5 w-3.5 text-info-600" />
                   03. Registration & Stamp Duty
                 </span>
-                <span className="text-[11px] font-mono font-medium">
+                <span className="text-xs font-mono font-medium">
                   {grandTotal > 0
                     ? `${Math.round(((form.registration_cost_est || 0) / grandTotal) * 100)}%`
                     : '—'}
@@ -565,7 +565,7 @@ export function ProposalCostSheetSection({
               <div className="text-lg font-bold font-mono text-foreground">
                 {formatINR(form.registration_cost_est)}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 State stamp duty, deed registration & court fee provision (~6%).
               </p>
             </div>
@@ -574,10 +574,10 @@ export function ProposalCostSheetSection({
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5 hover:bg-muted/30 transition-colors space-y-1.5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
-                  <Building2 className="h-3.5 w-3.5 text-amber-600" />
+                  <Building2 className="h-3.5 w-3.5 text-warning-600" />
                   04. Mutation & Record Processing
                 </span>
-                <span className="text-[11px] font-mono font-medium">
+                <span className="text-xs font-mono font-medium">
                   {grandTotal > 0
                     ? `${Math.round(((form.mutation_cost_est || 0) / grandTotal) * 100)}%`
                     : '—'}
@@ -586,7 +586,7 @@ export function ProposalCostSheetSection({
               <div className="text-lg font-bold font-mono text-foreground">
                 {formatINR(form.mutation_cost_est)}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Revenue record mutation, demarcation & BL&LRO processing fee (~1%).
               </p>
             </div>
@@ -598,14 +598,14 @@ export function ProposalCostSheetSection({
                   <Users className="h-3.5 w-3.5 text-purple-600" />
                   05. R&R / Rehabilitation Package
                 </span>
-                <span className="text-[11px] font-mono font-medium">
+                <span className="text-xs font-mono font-medium">
                   {grandTotal > 0 ? `${costDistribution.rehab}%` : '—'}
                 </span>
               </div>
               <div className="text-lg font-bold font-mono text-foreground">
                 {formatINR(form.total_rehab_cost_est)}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Resettlement grant, shifting allowance & project affected family package.
               </p>
             </div>
@@ -614,17 +614,17 @@ export function ProposalCostSheetSection({
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5 hover:bg-muted/30 transition-colors space-y-1.5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
-                  <Briefcase className="h-3.5 w-3.5 text-teal-600" />
+                  <Briefcase className="h-3.5 w-3.5 text-brand-600" />
                   06. Employment Financial Liability
                 </span>
-                <span className="text-[11px] font-mono font-medium">
+                <span className="text-xs font-mono font-medium">
                   {grandTotal > 0 ? `${costDistribution.emp}%` : '—'}
                 </span>
               </div>
               <div className="text-lg font-bold font-mono text-foreground">
                 {formatINR(form.total_employment_cost_est)}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Financial reserve for direct employment nominees or monetary compensation in lieu.
               </p>
             </div>
@@ -686,17 +686,17 @@ export function ProposalCostSheetSection({
                   {hasSubmittedCost ? (
                     <Badge
                       variant="outline"
-                      className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs px-2 py-0.5 flex items-center gap-1 font-semibold"
+                      className="border-success-500/40 bg-success-500/10 text-success-700 dark:text-success-400 text-xs px-2 py-0.5 flex items-center gap-1 font-semibold"
                     >
-                      <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                      <CheckCircle2 className="h-3 w-3 text-success-600 dark:text-success-400" />
                       Submitted
                     </Badge>
                   ) : (
                     <Badge
                       variant="outline"
-                      className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs px-2 py-0.5 flex items-center gap-1 font-semibold"
+                      className="border-warning-500/40 bg-warning-500/10 text-warning-700 dark:text-warning-400 text-xs px-2 py-0.5 flex items-center gap-1 font-semibold"
                     >
-                      <Clock className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                      <Clock className="h-3 w-3 text-warning-600 dark:text-warning-400" />
                       Draft
                     </Badge>
                   )}
@@ -758,7 +758,7 @@ export function ProposalCostSheetSection({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium flex items-center gap-1">
-                        <Building2 className="h-3.5 w-3.5 text-emerald-600" />
+                        <Building2 className="h-3.5 w-3.5 text-success-600" />
                         Tenancy Rate (With Employment)
                       </Label>
                       <div className="relative">
@@ -774,14 +774,14 @@ export function ProposalCostSheetSection({
                           className="h-8 pl-7 text-xs font-mono"
                         />
                       </div>
-                      <span className="text-[11px] text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {formatINRCompact(form.rate_tenancy_land_with_emp)} / Ac
                       </span>
                     </div>
 
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium flex items-center gap-1">
-                        <Building2 className="h-3.5 w-3.5 text-amber-600" />
+                        <Building2 className="h-3.5 w-3.5 text-warning-600" />
                         Tenancy Rate (Monetary / No Emp)
                       </Label>
                       <div className="relative">
@@ -797,14 +797,14 @@ export function ProposalCostSheetSection({
                           className="h-8 pl-7 text-xs font-mono"
                         />
                       </div>
-                      <span className="text-[11px] text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {formatINRCompact(form.rate_tenancy_land_no_emp)} / Ac
                       </span>
                     </div>
 
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium flex items-center gap-1">
-                        <Landmark className="h-3.5 w-3.5 text-blue-600" />
+                        <Landmark className="h-3.5 w-3.5 text-info-600" />
                         Govt Land Rate (Transfer Fee)
                       </Label>
                       <div className="relative">
@@ -820,14 +820,14 @@ export function ProposalCostSheetSection({
                           className="h-8 pl-7 text-xs font-mono"
                         />
                       </div>
-                      <span className="text-[11px] text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {formatINRCompact(form.rate_govt_land)} / Ac
                       </span>
                     </div>
 
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium flex items-center gap-1">
-                        <TreePine className="h-3.5 w-3.5 text-emerald-700" />
+                        <TreePine className="h-3.5 w-3.5 text-success-700" />
                         Forest Land Rate (NPV & CA)
                       </Label>
                       <div className="relative">
@@ -843,7 +843,7 @@ export function ProposalCostSheetSection({
                           className="h-8 pl-7 text-xs font-mono"
                         />
                       </div>
-                      <span className="text-[11px] text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {formatINRCompact(form.rate_forest_land)} / Ac
                       </span>
                     </div>
@@ -876,7 +876,7 @@ export function ProposalCostSheetSection({
                   </div>
 
                   <div className="pt-0.5">
-                    <span className="text-[11px] font-semibold text-muted-foreground block mb-1">
+                    <span className="text-xs font-semibold text-muted-foreground block mb-1">
                       Category Acreage Breakdown:
                     </span>
                     <div className="space-y-1">
@@ -918,7 +918,7 @@ export function ProposalCostSheetSection({
                         <td className="py-3 px-4 font-mono font-medium">01</td>
                         <td className="py-3 px-4">
                           <div className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Landmark className="h-3.5 w-3.5 text-emerald-600" />
+                            <Landmark className="h-3.5 w-3.5 text-success-600" />
                             Land Acquisition Cost (total_land_cost_est)
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5">
@@ -939,7 +939,7 @@ export function ProposalCostSheetSection({
                             className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                           />
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-success-600 dark:text-success-400">
                           {formatINR(form.total_land_cost_est)}
                         </td>
                       </tr>
@@ -949,7 +949,7 @@ export function ProposalCostSheetSection({
                         <td className="py-3 px-4 font-mono font-medium">02</td>
                         <td className="py-3 px-4">
                           <div className="font-semibold text-foreground flex items-center gap-1.5">
-                            <FileCheck2 className="h-3.5 w-3.5 text-indigo-600" />
+                            <FileCheck2 className="h-3.5 w-3.5 text-info-600" />
                             Registration & Stamp Duty Cost (registration_cost_est)
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5">
@@ -970,7 +970,7 @@ export function ProposalCostSheetSection({
                             className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                           />
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-info-600 dark:text-info-400">
                           {formatINR(form.registration_cost_est)}
                         </td>
                       </tr>
@@ -980,7 +980,7 @@ export function ProposalCostSheetSection({
                         <td className="py-3 px-4 font-mono font-medium">03</td>
                         <td className="py-3 px-4">
                           <div className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Building2 className="h-3.5 w-3.5 text-amber-600" />
+                            <Building2 className="h-3.5 w-3.5 text-warning-600" />
                             Mutation Fee & Record Processing (mutation_cost_est)
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5">
@@ -1001,7 +1001,7 @@ export function ProposalCostSheetSection({
                             className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                           />
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-amber-600 dark:text-amber-400">
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-warning-600 dark:text-warning-400">
                           {formatINR(form.mutation_cost_est)}
                         </td>
                       </tr>
@@ -1042,7 +1042,7 @@ export function ProposalCostSheetSection({
                         <td className="py-3 px-4 font-mono font-medium">05</td>
                         <td className="py-3 px-4">
                           <div className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Briefcase className="h-3.5 w-3.5 text-teal-600" />
+                            <Briefcase className="h-3.5 w-3.5 text-brand-600" />
                             Employment Package Financial Liability (total_employment_cost_est)
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5">
@@ -1063,7 +1063,7 @@ export function ProposalCostSheetSection({
                             className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                           />
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-teal-600 dark:text-teal-400">
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-brand-600 dark:text-brand-400">
                           {formatINR(form.total_employment_cost_est)}
                         </td>
                       </tr>
@@ -1073,7 +1073,7 @@ export function ProposalCostSheetSection({
                         <td className="py-3 px-4 font-mono font-medium">06</td>
                         <td className="py-3 px-4">
                           <div className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Scale className="h-3.5 w-3.5 text-blue-600" />
+                            <Scale className="h-3.5 w-3.5 text-info-600" />
                             Solatium, Statutory Interest & Contingency (other_costs_est)
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5">
@@ -1094,7 +1094,7 @@ export function ProposalCostSheetSection({
                             className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                           />
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-blue-600 dark:text-blue-400">
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-info-600 dark:text-info-400">
                           {formatINR(form.other_costs_est)}
                         </td>
                       </tr>

@@ -2,8 +2,9 @@ import 'server-only';
 import { db } from '@/lib/db';
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 import { resolveFlow, FLOWS, getAllowedTransitions } from '../spine/registry';
+import { EMPLOYMENT_STATES } from '../flows/employment.flow';
 import { GUARDS } from '../spine/guards';
-import { WORKFLOW_STAGE, type WorkflowStage, dbValueToWorkflowStage, workflowStageToDbValue } from '@/core/config/workflow-stages';
+import { WORKFLOW_STAGE, type WorkflowStage } from '@/core/config/workflow-stages';
 import type {
   WorkflowSnapshot,
   WorkflowAssignmentNode,
@@ -291,9 +292,9 @@ export class WorkflowFallbackSnapshotService {
           const acqMode = proposal.acq_mode_id ? Number(proposal.acq_mode_id) : undefined;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code, acqMode);
           isTerminal =
-            dbValueToWorkflowStage(proposal.overall_status) === WORKFLOW_STAGE.APPROVED ||
-            dbValueToWorkflowStage(proposal.overall_status) === WORKFLOW_STAGE.REJECTED ||
-            LAND_SCHEDULE_RUN_COMPLETION_TERMINALS.has(dbValueToWorkflowStage(stateCode) as WorkflowStage);
+            proposal.overall_status === WORKFLOW_STAGE.APPROVED ||
+            proposal.overall_status === WORKFLOW_STAGE.REJECTED ||
+            LAND_SCHEDULE_RUN_COMPLETION_TERMINALS.has(stateCode as WorkflowStage);
         }
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch acq_proposal or process', err);
@@ -314,7 +315,7 @@ export class WorkflowFallbackSnapshotService {
         if (proc?.state) {
           stateCode = proc.state;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.POSSESSION);
-          isTerminal = dbValueToWorkflowStage(stateCode) === WORKFLOW_STAGE.SIGNED_LOCKED;
+          isTerminal = stateCode === WORKFLOW_STAGE.SIGNED_LOCKED;
         } else {
           const record = await (db as any).record.findFirst({
             where: {
@@ -329,7 +330,7 @@ export class WorkflowFallbackSnapshotService {
           if (record?.status) {
             stateCode = record.status;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.POSSESSION);
-            isTerminal = dbValueToWorkflowStage(stateCode) === WORKFLOW_STAGE.SIGNED_LOCKED;
+            isTerminal = stateCode === WORKFLOW_STAGE.SIGNED_LOCKED;
           } else {
             stateCode = WORKFLOW_STAGE.AWAITING_DISPATCH;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.POSSESSION);
@@ -338,6 +339,21 @@ export class WorkflowFallbackSnapshotService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch possession record', err);
       }
+
+      // Surface actionable items: pending geodesic/encroachment/checklist/signature
+      // requirements evaluated against the live record (same assembler as other modules).
+      const possessionTransitionResult = await this.buildTransitionOptions(
+        MODULE_CODES.POSSESSION,
+        stateCode,
+        entityId,
+        canonicalEntityType || CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD,
+        { userId: context.userId, userName: context.userName, role: context.role }
+      );
+      availableTransitions = possessionTransitionResult.availableTransitions;
+      pendingActions = possessionTransitionResult.pendingActions;
+      canSignPendingDocument = possessionTransitionResult.canSignPendingDocument;
+      canRecordMilestone = possessionTransitionResult.canRecordMilestone;
+      recommendations = possessionTransitionResult.recommendations;
     } else if (canonicalModule === MODULE_CODES.RNR_PAYROLL || canonicalEntityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
       try {
         const proc = await db.process.findFirst({
@@ -352,7 +368,7 @@ export class WorkflowFallbackSnapshotService {
         if (proc?.state) {
           stateCode = proc.state;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.RNR_PAYROLL);
-          isTerminal = dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.RNR_AWARD_APPROVED || dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.PUBLISHED;
+          isTerminal = proc.state === WORKFLOW_STAGE.RNR_AWARD_APPROVED || proc.state === WORKFLOW_STAGE.PUBLISHED;
         } else {
           const pr = await (db as any).payroll.findFirst({
             where: {
@@ -366,7 +382,7 @@ export class WorkflowFallbackSnapshotService {
           if (pr?.state) {
             stateCode = pr.state;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.RNR_PAYROLL);
-            isTerminal = dbValueToWorkflowStage(pr.state) === WORKFLOW_STAGE.RNR_AWARD_APPROVED || dbValueToWorkflowStage(pr.state) === WORKFLOW_STAGE.PUBLISHED;
+            isTerminal = pr.state === WORKFLOW_STAGE.RNR_AWARD_APPROVED || pr.state === WORKFLOW_STAGE.PUBLISHED;
           } else {
             stateCode = WORKFLOW_STAGE.DRAFTING;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.RNR_PAYROLL);
@@ -374,6 +390,60 @@ export class WorkflowFallbackSnapshotService {
         }
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch R&R payroll', err);
+      }
+    } else if (canonicalModule === MODULE_CODES.RNR_COLONY || canonicalEntityType === CHECKABLE_ENTITY_TYPES.RNR_COLONY) {
+      try {
+        const trimmed = entityId.trim();
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed);
+        const colony = await (db as any).colony?.findFirst({
+          where: isUuid
+            ? { OR: [{ colony_id: trimmed }, { colony_code: trimmed.toUpperCase() }] }
+            : { colony_code: { equals: trimmed, mode: 'insensitive' } },
+          select: { colony_id: true, colony_code: true, status: true },
+        }).catch(() => null);
+
+        const candidateIds = Array.from(
+          new Set([entityId, colony?.colony_id, colony?.colony_code].filter(Boolean))
+        ) as string[];
+
+        const proc = await db.process.findFirst({
+          where: {
+            entity_type: { in: [canonicalEntityType, entityType, MODULE_CODES.RNR_COLONY] },
+            entity_id: { in: candidateIds },
+          },
+          select: { id: true, flow_code: true, state: true },
+          orderBy: { created_at: 'desc' },
+        }).catch(() => null);
+
+        if (proc?.state) {
+          stateCode = proc.state;
+          stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.RNR_COLONY);
+          isTerminal = stateCode === WORKFLOW_STAGE.ACTIVE || stateCode === WORKFLOW_STAGE.REJECTED;
+        } else if (colony?.status) {
+          stateCode = colony.status.toUpperCase();
+          stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.RNR_COLONY);
+          isTerminal = stateCode === WORKFLOW_STAGE.ACTIVE || stateCode === WORKFLOW_STAGE.REJECTED;
+        } else {
+          stateCode = WORKFLOW_STAGE.PENDING_APPROVAL;
+          stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.RNR_COLONY);
+        }
+
+        const colonyTransitionResult = await this.buildTransitionOptions(
+          proc?.flow_code || MODULE_CODES.RNR_COLONY,
+          stateCode,
+          colony?.colony_id || entityId,
+          canonicalEntityType || CHECKABLE_ENTITY_TYPES.RNR_COLONY,
+          { userId: context.userId, userName: context.userName, role: context.role }
+        );
+        availableTransitions = colonyTransitionResult.availableTransitions;
+        pendingActions = colonyTransitionResult.pendingActions;
+        canSignPendingDocument = colonyTransitionResult.canSignPendingDocument;
+        canRecordMilestone = colonyTransitionResult.canRecordMilestone;
+        recommendations = colonyTransitionResult.recommendations;
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch R&R colony', err);
+        stateCode = WORKFLOW_STAGE.PENDING_APPROVAL;
+        stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.RNR_COLONY);
       }
     } else if (canonicalModule === MODULE_CODES.COMPENSATION_PAYROLL || canonicalEntityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
       try {
@@ -389,7 +459,7 @@ export class WorkflowFallbackSnapshotService {
         if (proc?.state) {
           stateCode = proc.state;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.COMPENSATION_PAYROLL);
-          isTerminal = dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.AWARD_PUBLISHED || dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.DRAFTING;
+          isTerminal = proc.state === WORKFLOW_STAGE.AWARD_PUBLISHED || proc.state === WORKFLOW_STAGE.DRAFTING;
         } else {
           const cp = await (db as any).compensation_payroll.findFirst({
             where: {
@@ -403,7 +473,7 @@ export class WorkflowFallbackSnapshotService {
           if (cp?.state) {
             stateCode = cp.state;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.COMPENSATION_PAYROLL);
-            isTerminal = dbValueToWorkflowStage(cp.state) === WORKFLOW_STAGE.AWARD_PUBLISHED || dbValueToWorkflowStage(cp.state) === WORKFLOW_STAGE.DRAFTING;
+            isTerminal = cp.state === WORKFLOW_STAGE.AWARD_PUBLISHED || cp.state === WORKFLOW_STAGE.DRAFTING;
           } else {
             stateCode = WORKFLOW_STAGE.DRAFTING;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.COMPENSATION_PAYROLL);
@@ -430,7 +500,7 @@ export class WorkflowFallbackSnapshotService {
       try {
         const proc = await db.process.findFirst({
           where: {
-            entity_type: { in: [canonicalEntityType, entityType] },
+            entity_type: { in: [canonicalEntityType, entityType, MODULE_CODES.EMPLOYMENT_APP] },
             entity_id: entityId,
           },
           select: { id: true, flow_code: true, state: true },
@@ -440,7 +510,7 @@ export class WorkflowFallbackSnapshotService {
         if (proc?.state) {
           stateCode = proc.state;
           stateLabel = this.resolveStateLabel(stateCode, proc.flow_code || MODULE_CODES.EMPLOYMENT_APP);
-          isTerminal = dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.APPOINTED || dbValueToWorkflowStage(proc.state) === WORKFLOW_STAGE.REJECTED;
+          isTerminal = proc.state === WORKFLOW_STAGE.APPOINTED || proc.state === WORKFLOW_STAGE.REJECTED;
         } else {
           const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId);
           const ea = await (db as any).application.findFirst({
@@ -455,12 +525,25 @@ export class WorkflowFallbackSnapshotService {
           if (ea?.state) {
             stateCode = ea.state;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.EMPLOYMENT_APP);
-            isTerminal = dbValueToWorkflowStage(ea.state) === WORKFLOW_STAGE.APPOINTED || dbValueToWorkflowStage(ea.state) === WORKFLOW_STAGE.REJECTED;
+            isTerminal = ea.state === WORKFLOW_STAGE.APPOINTED || ea.state === WORKFLOW_STAGE.REJECTED;
           } else {
-            stateCode = WORKFLOW_STAGE.DRAFTING;
+            stateCode = EMPLOYMENT_STATES.POOLING;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.EMPLOYMENT_APP);
           }
         }
+
+        const employmentTransitionResult = await this.buildTransitionOptions(
+          proc?.flow_code || MODULE_CODES.EMPLOYMENT_APP,
+          stateCode,
+          entityId,
+          canonicalEntityType || CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+          { userId: context.userId, userName: context.userName, role: context.role }
+        );
+        availableTransitions = employmentTransitionResult.availableTransitions;
+        pendingActions = employmentTransitionResult.pendingActions;
+        canSignPendingDocument = employmentTransitionResult.canSignPendingDocument;
+        canRecordMilestone = employmentTransitionResult.canRecordMilestone;
+        recommendations = employmentTransitionResult.recommendations;
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch employment application', err);
       }

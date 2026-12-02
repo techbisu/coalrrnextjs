@@ -45,7 +45,7 @@ export function ProposalHeaderBar({ schedule }: ProposalHeaderBarProps) {
     hasPermission('claim.trigger_m3') ||
     hasAnyRole(['AreaLandOfficer', 'AreaGeneralManager', 'Admin', 'Super Administrator'])
 
-  const currentState = schedule.overall_status || schedule.state || 'Drafting'
+  const currentState = schedule.overall_status || schedule.state || 'DRAFTING'
   const isStatutoryState = STATUTORY_VESTING_STATES.has(currentState)
 
   const additionalDropdownActions: AdditionalWorkflowAction[] = []

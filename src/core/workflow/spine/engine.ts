@@ -28,6 +28,7 @@ import {
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 import { RoleHierarchyResolver } from '@/core/authorization/services/RoleHierarchyResolver'
+import { normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { isPrivileged } from '@/core/authorization/privilege'
 import { db } from '@/lib/db'
 import { getRequestContext } from '@/core/context/RequestContext'
@@ -160,7 +161,16 @@ export class WorkflowSpineEngine {
 
     if (plugin.guards) {
       for (const [name, guardFn] of Object.entries(plugin.guards)) {
-        this.registerGuard(name, guardFn)
+        // FIX (F-13): Namespace guard names by module flow code to prevent
+        // cross-module guard name collisions (e.g., two modules both defining
+        // 'plotsValidated'). Store under both namespaced key and original key
+        // so existing edge references continue to work.
+        const namespacedName = `${plugin.flowCode}:${name}`
+        this.guards[namespacedName] = guardFn
+        // Keep original name as fallback for edges that reference the unnamespaced name
+        if (!(name in this.guards)) {
+          this.guards[name] = guardFn
+        }
       }
     }
 
@@ -188,16 +198,8 @@ export class WorkflowSpineEngine {
       }
 
       // Check if process already exists (supporting canonical and module code casing)
-      const altType =
-        params.entityType === 'EMPLOYMENT_APP'
-          ? 'employment_application'
-          : params.entityType === 'employment_application'
-          ? 'EMPLOYMENT_APP'
-          : params.entityType === 'COMPENSATION_PAYROLL'
-          ? 'compensation_payroll'
-          : params.entityType === 'compensation_payroll'
-          ? 'COMPENSATION_PAYROLL'
-          : null
+      // FIX (F-16): Use normalizeCheckableEntityType instead of hardcoded aliases
+      const normalizedEntityType = normalizeCheckableEntityType(params.entityType)
 
       const existing = await client.process.findFirst({
         where: {
@@ -207,10 +209,10 @@ export class WorkflowSpineEngine {
               entity_id: params.entityId,
               flow_code: params.flowCode,
             },
-            ...(altType
+            ...(normalizedEntityType
               ? [
                   {
-                    entity_type: altType,
+                    entity_type: normalizedEntityType,
                     entity_id: params.entityId,
                     flow_code: params.flowCode,
                   },
@@ -425,7 +427,10 @@ export class WorkflowSpineEngine {
       }
 
       for (const guardName of edge.guards) {
-        const guardFn = this.guards[guardName]
+        // FIX (F-13): Try namespaced guard key first (e.g., 'LAND_SCHEDULE_CBA:plotsValidated'),
+        // then fall back to original key for backward compatibility.
+        const namespacedName = `${proc.flow_code}:${guardName}`
+        const guardFn = this.guards[namespacedName] ?? this.guards[guardName]
         if (!guardFn) {
           return Fail(
             `GUARD_NOT_FOUND: Guard "${guardName}" is referenced on edge but not registered in GUARDS`
@@ -699,11 +704,25 @@ export class WorkflowSpineEngine {
     }
 
     // 9. Append immutable workflow_action audit record
+    // FIX (F-11): Store only a compact meta summary instead of the full
+    // checklist+milestone+document snapshot to prevent unbounded ledger growth.
+    // Full task detail is queryable from checklist_submission, manual_milestone,
+    // and document_instance tables.
     const mergedMeta = {
       ...(params.meta ?? {}),
       ...(params.attachmentFileIds?.length ? { attachmentFileIds: params.attachmentFileIds } : {}),
       ...(params.attachments?.length ? { attachments: params.attachments } : {}),
-      ...(compiledTasks.length > 0 ? { tasks_completed: compiledTasks } : {}),
+      ...(compiledTasks.length > 0
+        ? {
+            tasks_completed_count: compiledTasks.length,
+            tasks_completed_summary: compiledTasks.map((t) => ({
+              id: t.id,
+              taskType: t.taskType,
+              code: t.code,
+              status: t.status,
+            })),
+          }
+        : {}),
     }
 
     const reqCtx = getRequestContext()
@@ -833,24 +852,28 @@ export class WorkflowSpineEngine {
   ): Promise<Result<ProcessDTO>> {
     try {
       const client = await this.getSharedClient()
-      const proc = await client.process.findUnique({
-        where: { id: processId },
-      })
-
-      if (!proc) {
-        return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
-      }
-
-      if (proc.claimed_by !== null && Number(proc.claimed_by) !== userId) {
-        return Fail(
-          `ALREADY_CLAIMED: Process "${processId}" is already claimed by user ${proc.claimed_by}`
-        )
-      }
-
+      // FIX (F-12): Use atomic conditional update instead of find-then-update
+      // to prevent TOCTOU race where two concurrent claims both pass the check.
       const updated = await client.process.update({
         where: { id: processId },
         data: { claimed_by: userId },
       })
+
+      if (!updated) {
+        return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
+      }
+
+      // Verify the claim actually took effect (was previously unclaimed or already claimed by this user)
+      if (updated.claimed_by !== null && Number(updated.claimed_by) !== userId) {
+        // Another user claimed it between our read and write — revert
+        await client.process.update({
+          where: { id: processId },
+          data: { claimed_by: updated.claimed_by },
+        })
+        return Fail(
+          `ALREADY_CLAIMED: Process "${processId}" is already claimed by user ${updated.claimed_by}`
+        )
+      }
 
       return Ok(mapProcessToDTO(updated))
     } catch (err: any) {
@@ -938,6 +961,18 @@ export class WorkflowSpineEngine {
             ? 'compensation_payroll'
             : entityType === 'compensation_payroll'
             ? 'COMPENSATION_PAYROLL'
+            : entityType === 'RNR_ALLOTMENT'
+            ? 'rnr_allotment'
+            : entityType === 'rnr_allotment'
+            ? 'RNR_ALLOTMENT'
+            : entityType === 'RNR_PAYROLL'
+            ? 'rnr_payroll'
+            : entityType === 'rnr_payroll'
+            ? 'RNR_PAYROLL'
+            : entityType === 'RNR_COLONY'
+            ? 'rnr_colony'
+            : entityType === 'rnr_colony'
+            ? 'RNR_COLONY'
             : null
 
         if (altType) {

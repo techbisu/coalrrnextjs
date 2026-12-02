@@ -1234,15 +1234,15 @@ export function Wizard({
   return (
     <div className="space-y-4">
       {initialClaim && (
-        <Alert className="bg-amber-50 border-amber-300 text-amber-900 shadow-2xs flex items-center justify-between">
+        <Alert className="bg-warning-50 border-warning-300 text-warning-900 shadow-2xs flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <PenTool className="h-5 w-5 text-amber-600 animate-pulse" />
+            <PenTool className="h-5 w-5 text-warning-600 animate-pulse" />
             <div>
               <span className="font-bold text-sm">Editing Existing Claim:</span>{" "}
-              <code className="font-mono bg-amber-200/80 text-amber-950 font-bold px-2 py-0.5 rounded text-xs">
+              <code className="font-mono bg-warning-200/80 text-warning-950 font-bold px-2 py-0.5 rounded text-xs">
                 {initialClaim.claim_code}
               </code>{" "}
-              <span className="text-xs text-amber-800 ml-1">
+              <span className="text-xs text-warning-800 ml-1">
                 (Form pre-filled. Update any fields and click &apos;Update Claim&apos;.)
               </span>
             </div>
@@ -1251,7 +1251,7 @@ export function Wizard({
             variant="outline"
             size="sm"
             onClick={onDone}
-            className="h-8 border-amber-600 text-amber-700 hover:bg-amber-100 font-semibold"
+            className="h-8 border-warning-600 text-warning-700 hover:bg-warning-100 font-semibold"
           >
             Cancel Edit & Return to List
           </Button>
@@ -1326,14 +1326,14 @@ export function Wizard({
             <div className="rounded-xl border border-border bg-gradient-to-r from-emerald-50/60 via-slate-50/50 to-blue-50/60 dark:from-slate-900/50 dark:via-slate-900/30 dark:to-slate-900/50 p-4 sm:p-5 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-3 mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success-100 text-success-700 dark:bg-success-950 dark:text-success-300 border border-success-200 dark:border-success-800">
                     <ShieldCheck className="h-5 w-5" />
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-foreground flex items-center gap-2">
                       Verified Citizen Profile
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Active Account
+                      <span className="inline-flex items-center gap-1 rounded-full bg-success-100 dark:bg-success-950/60 px-2 py-0.5 text-xs font-semibold text-success-800 dark:text-success-300 border border-success-300/60 dark:border-success-800">
+                        <CheckCircle2 className="w-3 h-3 text-success-600 dark:text-success-400" /> Active Account
                       </span>
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
@@ -1347,7 +1347,7 @@ export function Wizard({
                 {/* Permanent Account Number */}
                 <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">PAN Number</span>
+                    <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">PAN Number</span>
                     <button
                       type="button"
                       onClick={() => setShowPan(!showPan)}
@@ -1367,7 +1367,7 @@ export function Wizard({
 
                 {/* Name of Landowner */}
                 <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
-                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Citizen Name</span>
+                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Citizen Name</span>
                   <div className="text-sm sm:text-base font-semibold text-foreground mt-1 truncate">
                     {form.claimant_name || citizenProfile?.name || citizenProfile?.full_name || "Citizen Landowner"}
                   </div>
@@ -1375,7 +1375,7 @@ export function Wizard({
 
                 {/* Primary Mobile */}
                 <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
-                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Primary Mobile</span>
+                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Primary Mobile</span>
                   <div className="text-sm sm:text-base font-mono font-bold text-foreground mt-1">
                     {form.primary_mobile_no || citizenProfile?.mobile || "Not Linked"}
                   </div>
@@ -1383,7 +1383,7 @@ export function Wizard({
 
                 {/* Date of Birth */}
                 <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
-                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Date of Birth (DOB)</span>
+                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Date of Birth (DOB)</span>
                   <div className="text-sm sm:text-base font-semibold text-foreground mt-1">
                     {form.date_of_birth
                       ? new Date(form.date_of_birth).toLocaleDateString("en-IN")
@@ -1396,7 +1396,7 @@ export function Wizard({
             <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs">
               <div className="flex items-center justify-between border-b pb-2.5">
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <h4 className="text-sm font-bold text-muted-900 dark:text-muted-100">
                     {t("wizard.personal_info", "Land Loser Personal & Demographic Details")}
                   </h4>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -1425,13 +1425,13 @@ export function Wizard({
                         Boolean(citizenProfile?.name) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.claimant_name &&
                           !form.claimant_name.trim() &&
-                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                          "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                       )}
                     />
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.claimant_name && !form.claimant_name.trim()
                             ? "visible"
                             : "invisible"
@@ -1459,13 +1459,13 @@ export function Wizard({
                         Boolean(citizenProfile?.father_husband_name) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.father_husband_name &&
                           !form.father_husband_name.trim() &&
-                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                          "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                       )}
                     />
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.father_husband_name &&
                             !form.father_husband_name.trim()
                             ? "visible"
@@ -1497,7 +1497,7 @@ export function Wizard({
                         Boolean(citizenProfile?.gender) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.gender &&
                           !form.gender &&
-                          "border-rose-500/50 focus:border-rose-500"
+                          "border-destructive-500/50 focus:border-destructive-500"
                       )}
                     >
                       <option value="Male">{t("wizard.gender_male", "Male")}</option>
@@ -1507,7 +1507,7 @@ export function Wizard({
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.gender && !form.gender
                             ? "visible"
                             : "invisible"
@@ -1537,13 +1537,13 @@ export function Wizard({
                         Boolean(citizenProfile?.date_of_birth) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.date_of_birth &&
                           !form.date_of_birth?.trim() &&
-                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                          "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                       )}
                     />
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.date_of_birth && !form.date_of_birth?.trim()
                             ? "visible"
                             : "invisible"
@@ -1571,14 +1571,14 @@ export function Wizard({
                         touched.epic_no &&
                           (!(form.epicNo || form.epic_no)?.trim() ||
                             !isValidEpic(form.epicNo || form.epic_no)) &&
-                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                          "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                       )}
                       maxLength={20}
                     />
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.epic_no &&
                             (!(form.epicNo || form.epic_no)?.trim() ||
                               !isValidEpic(form.epicNo || form.epic_no))
@@ -1604,13 +1604,13 @@ export function Wizard({
                       className={cn(
                         touched.occupation &&
                           !form.occupation.trim() &&
-                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                          "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                       )}
                     />
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.occupation && !form.occupation.trim()
                             ? "visible"
                             : "invisible"
@@ -1640,13 +1640,13 @@ export function Wizard({
                         touched.primary_mobile_no &&
                           (!form.primary_mobile_no?.trim() ||
                             form.primary_mobile_no.replace(/\D/g, "").length !== 10) &&
-                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                          "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                       )}
                     />
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.primary_mobile_no &&
                             (!form.primary_mobile_no?.trim() ||
                               form.primary_mobile_no.replace(/\D/g, "").length !== 10)
@@ -1670,13 +1670,13 @@ export function Wizard({
                       className={cn(
                         touched.nationality &&
                           !form.nationality.trim() &&
-                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                          "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                       )}
                     />
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.nationality && !form.nationality.trim()
                             ? "visible"
                             : "invisible"
@@ -1698,7 +1698,7 @@ export function Wizard({
                         "h-9 w-full rounded-md border border-border bg-background px-3 text-xs focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
                         touched.religion &&
                           !form.religion &&
-                          "border-rose-500/50 focus:border-rose-500"
+                          "border-destructive-500/50 focus:border-destructive-500"
                       )}
                     >
                       <option value="Hindu">Hindu</option>
@@ -1710,7 +1710,7 @@ export function Wizard({
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.religion && !form.religion
                             ? "visible"
                             : "invisible"
@@ -1741,14 +1741,14 @@ export function Wizard({
                           "w-full text-sm font-medium",
                           touched.caste_category &&
                             !form.caste_category &&
-                            "border-rose-500/60 ring-1 ring-rose-500/20"
+                            "border-destructive-500/60 ring-1 ring-rose-500/20"
                         )}
                       />
                     </div>
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.caste_category && !form.caste_category
                             ? "visible"
                             : "invisible"
@@ -1776,13 +1776,13 @@ export function Wizard({
                         touched.pincode &&
                           (!form.pincode.trim() ||
                             form.pincode.length !== 6) &&
-                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                          "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                       )}
                     />
                     <div className="h-4 mt-0.5">
                       <p
                         className={cn(
-                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                           touched.pincode &&
                             (!form.pincode.trim() || form.pincode.length !== 6)
                             ? "visible"
@@ -1798,14 +1798,14 @@ export function Wizard({
                 {/* Section 1.3: Residential & Location Address */}
                 <div className="mt-4 pt-4 border-t space-y-3">
                   <div className="flex items-center gap-2">
-                    <div className="p-1 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                    <div className="p-1 rounded bg-info-100 dark:bg-info-950 text-info-700 dark:text-info-300">
                       <MapPin className="h-4 w-4" />
                     </div>
                     <div>
-                      <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <h4 className="text-sm font-semibold text-muted-900 dark:text-muted-100">
                         Address Details (Required)
                       </h4>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Select administrative location and enter full postal residential address.
                       </p>
                     </div>
@@ -1842,7 +1842,7 @@ export function Wizard({
                       <div className="h-4 mt-0.5">
                         <p
                           className={cn(
-                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                             touched.state_lgd && !form.state_lgd
                               ? "visible"
                               : "invisible"
@@ -1882,7 +1882,7 @@ export function Wizard({
                       <div className="h-4 mt-0.5">
                         <p
                           className={cn(
-                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                             touched.district_lgd && !form.district_lgd
                               ? "visible"
                               : "invisible"
@@ -1918,7 +1918,7 @@ export function Wizard({
                       <div className="h-4 mt-0.5">
                         <p
                           className={cn(
-                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                             touched.block_lgd && !form.block_lgd
                               ? "visible"
                               : "invisible"
@@ -1957,7 +1957,7 @@ export function Wizard({
                       <div className="h-4 mt-0.5">
                         <p
                           className={cn(
-                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                             touched.ps_name && !form.ps_name.trim() && !form.ps_lgd.trim()
                               ? "visible"
                               : "invisible"
@@ -1986,13 +1986,13 @@ export function Wizard({
                           "h-9 text-xs w-full",
                           touched.village_lgd &&
                             !(form.village_name || form.village_lgd)?.trim() &&
-                            "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                            "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                         )}
                       />
                       <div className="h-4 mt-0.5">
                         <p
                           className={cn(
-                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            "text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400",
                             touched.village_lgd &&
                               !(form.village_name || form.village_lgd)?.trim()
                               ? "visible"
@@ -2028,11 +2028,11 @@ export function Wizard({
                             "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
                             touched.present_address &&
                               !form.present_address.trim() &&
-                              "border-rose-500/50 focus:border-rose-500"
+                              "border-destructive-500/50 focus:border-destructive-500"
                           )}
                         />
                         {touched.present_address && !form.present_address.trim() && (
-                          <p className="text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400 mt-1">
+                          <p className="text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400 mt-1">
                             Present address is required
                           </p>
                         )}
@@ -2044,7 +2044,7 @@ export function Wizard({
                         <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                           <span>{t("wizard.permanent_address", "Permanent Address *")}</span> <span className="text-destructive font-bold text-xs leading-none">*</span>
                         </label>
-                        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
+                        <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={form.same_as_present}
@@ -2058,7 +2058,7 @@ export function Wizard({
                                   : form.permanent_address,
                               });
                             }}
-                            className="h-3.5 w-3.5 rounded border-border text-emerald-600 accent-emerald-600"
+                            className="h-3.5 w-3.5 rounded border-border text-success-600 accent-emerald-600"
                           />
                           <span>{t("wizard.same_as_present", "Same as Present")}</span>
                         </label>
@@ -2076,11 +2076,11 @@ export function Wizard({
                           "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-50",
                           touched.permanent_address &&
                             !form.permanent_address.trim() &&
-                            "border-rose-500/50 focus:border-rose-500"
+                            "border-destructive-500/50 focus:border-destructive-500"
                         )}
                       />
                       {touched.permanent_address && !form.permanent_address.trim() && (
-                        <p className="text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400 mt-1">
+                        <p className="text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400 mt-1">
                           Permanent address is required
                         </p>
                       )}
@@ -2096,7 +2096,7 @@ export function Wizard({
                     onStepChange(1);
                   }
                 }}
-                className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
+                className="bg-success-600 hover:bg-success-700 font-medium px-5"
               >
                 {t("wizard.btn_next", "Next: Select Plot Schedule(s) →")}
               </Button>
@@ -2109,7 +2109,7 @@ export function Wizard({
           <div className="space-y-6">
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
-                <MapPin className="h-5 w-5 text-emerald-600" />
+                <MapPin className="h-5 w-5 text-success-600" />
                 {t("wizard.plot_schedule_title", "Step 2: Search & Select Approved Plots (Master Location Filter)")}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -2117,10 +2117,10 @@ export function Wizard({
               </p>
             </div>
 
-            <div className="rounded-lg border bg-card p-4 space-y-3 border-emerald-500/30 shadow-2xs">
+            <div className="rounded-lg border bg-card p-4 space-y-3 border-success-500/30 shadow-2xs">
               <div className="flex items-center justify-between border-b pb-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider">
-                  <Search className="h-4 w-4 text-emerald-600" />
+                <div className="flex items-center gap-2 text-xs font-bold text-success-900 dark:text-success-300 uppercase tracking-wider">
+                  <Search className="h-4 w-4 text-success-600" />
                   {t("wizard.master_location_filter", "Master Location Hierarchy & Plot Discovery")}
                 </div>
                 {(plotFilterNotification ||
@@ -2141,7 +2141,7 @@ export function Wizard({
                       setPlotFilterMouza("");
                       setPlotSearchQuery("");
                     }}
-                    className="h-6 text-[11px] text-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                    className="h-6 text-xs text-success-800 hover:bg-success-50 dark:hover:bg-success-950"
                   >
                     {t("wizard.clear_filters", "Clear Filters")}
                   </Button>
@@ -2149,8 +2149,8 @@ export function Wizard({
               </div>
 
               {isFetchingPlots && (
-                <div className="flex items-center gap-2 p-2.5 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs animate-pulse">
-                  <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                <div className="flex items-center gap-2 p-2.5 rounded-md bg-info-50 dark:bg-info-950/50 border border-info-200 dark:border-info-800 text-info-900 dark:text-info-200 text-xs animate-pulse">
+                  <Loader2 className="h-4 w-4 animate-spin text-info-600" />
                   <span>
                     Fetching approved plot &amp; share registry records from database...
                   </span>
@@ -2228,11 +2228,11 @@ export function Wizard({
                           ? "Enter plot # (e.g. 201 or 105/2)..."
                           : "Select Mouza first or enter plot #..."
                       }
-                      className="h-9 w-full rounded-md border px-3 text-xs font-mono font-medium focus:bg-background border-emerald-600 bg-emerald-50/50 text-emerald-900 placeholder:text-muted-foreground/60 placeholder:font-sans"
+                      className="h-9 w-full rounded-md border px-3 text-xs font-mono font-medium focus:bg-background border-success-600 bg-success-50/50 text-success-900 placeholder:text-muted-foreground/60 placeholder:font-sans"
                     />
                     {isFetchingPlots && (
                       <div className="absolute right-2.5 top-2.5">
-                        <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
+                        <Loader2 className="h-4 w-4 animate-spin text-success-600" />
                       </div>
                     )}
                     {!isFetchingPlots && plotSearchQuery && (
@@ -2250,7 +2250,7 @@ export function Wizard({
                     )}
 
                     {!isFetchingPlots && isSearchActive && (
-                      <div className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-md border border-emerald-600 bg-popover p-1.5 shadow-lg divide-y divide-border">
+                      <div className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-md border border-success-600 bg-popover p-1.5 shadow-lg divide-y divide-border">
                         {filteredPlots.length === 0 ? (
                           <div className="p-2.5 text-center text-xs text-muted-foreground italic">
                             No matching approved plot found for &quot;{debouncedPlotSearchQuery}&quot;
@@ -2273,20 +2273,20 @@ export function Wizard({
                                   "w-full text-left p-2.5 text-xs flex flex-col gap-1.5 rounded transition-colors font-mono",
                                   isAlreadySelected
                                     ? "bg-muted/30 opacity-70"
-                                    : "hover:bg-emerald-50/50 dark:hover:bg-emerald-950/40"
+                                    : "hover:bg-success-50/50 dark:hover:bg-success-950/40"
                                 )}
                               >
                                 <div className="flex items-center justify-between">
                                   <div>
-                                    <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                                    <span className="font-bold text-muted-900 dark:text-muted-100 text-sm">
                                       {displayNo}
                                     </span>
-                                    <span className="text-[11px] text-muted-foreground ml-2 font-sans">
+                                    <span className="text-xs text-muted-foreground ml-2 font-sans">
                                       ({p.mouza || "Mouza"})
                                     </span>
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                                    <span className="font-bold text-success-700 dark:text-success-300">
                                       {formatFixedNumber(p.area_acres, 4)} ac
                                     </span>
                                     <Button
@@ -2298,7 +2298,7 @@ export function Wizard({
                                         setPlotSearchQuery("");
                                         setDebouncedPlotSearchQuery("");
                                       }}
-                                      className="h-6 px-2 text-[10px] bg-emerald-600 hover:bg-emerald-700 font-semibold cursor-pointer"
+                                      className="h-6 px-2 text-xs bg-success-600 hover:bg-success-700 font-semibold cursor-pointer"
                                     >
                                       {isAlreadySelected ? "Added" : "+ Add Plot"}
                                     </Button>
@@ -2308,8 +2308,8 @@ export function Wizard({
                                 {/* Registered Share Slices */}
                                 {hasSlices && (
                                   <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-border/40 font-sans">
-                                    <span className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
-                                      <Users className="w-3 h-3 text-emerald-600" />
+                                    <span className="text-xs font-semibold text-success-800 dark:text-success-300 flex items-center gap-1">
+                                      <Users className="w-3 h-3 text-success-600" />
                                       Registered Shares:
                                     </span>
                                     {p.slices?.map((sl: any) => (
@@ -2322,12 +2322,12 @@ export function Wizard({
                                           setPlotSearchQuery("");
                                           setDebouncedPlotSearchQuery("");
                                         }}
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 text-[10px] hover:bg-emerald-200 transition-colors cursor-pointer"
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-success-100 dark:bg-success-950 text-success-900 dark:text-success-200 border border-success-300 dark:border-success-700 text-xs hover:bg-success-200 transition-colors cursor-pointer"
                                         title={`Add plot with registered share: Kh ${sl.khatian_no} (${sl.share_acres} ac)`}
                                       >
                                         <span className="font-mono font-medium">Kh {sl.khatian_no || "N/A"}: {sl.share_acres} ac</span>
-                                        <span className="text-[9px] text-muted-foreground">({sl.owner_name || "Owner"})</span>
-                                        <span className="font-bold text-emerald-700">+</span>
+                                        <span className="text-xs text-muted-foreground">({sl.owner_name || "Owner"})</span>
+                                        <span className="font-bold text-success-700">+</span>
                                       </button>
                                     ))}
                                   </div>
@@ -2339,7 +2339,7 @@ export function Wizard({
                       </div>
                     )}
                     {plotFilterMouza && !isSearchActive && (
-                      <p className="text-[11px] text-muted-foreground mt-1">
+                      <p className="text-xs text-muted-foreground mt-1">
                         {t("wizard.type_plot_hint", "Enter plot number above (e.g. 201 or 105/2) to search approved plots.")}
                       </p>
                     )}
@@ -2347,12 +2347,12 @@ export function Wizard({
                 </Field>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-amber-200/80">
-                <span className="text-[11px] font-bold text-amber-900 dark:text-amber-300 mr-1">
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-warning-200/80">
+                <span className="text-xs font-bold text-warning-900 dark:text-warning-300 mr-1">
                   {t("wizard.selected_plots", "Selected Plots")}:
                 </span>
                 {plotEntries.length === 0 ? (
-                  <span className="text-[11px] italic text-muted-foreground">
+                  <span className="text-xs italic text-muted-foreground">
                     {t("wizard.no_plot_selected", "No plot selected yet. Select a plot from the box above to generate schedule table.")}
                   </span>
                 ) : (
@@ -2366,14 +2366,14 @@ export function Wizard({
                       <Badge
                         key={idx}
                         variant="secondary"
-                        className="bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 border-emerald-300 gap-1 font-mono text-xs py-1 px-2.5 rounded-full"
+                        className="bg-success-100 dark:bg-success-950 text-success-900 dark:text-success-200 border-success-300 gap-1 font-mono text-xs py-1 px-2.5 rounded-full"
                       >
                         {cleanNo}{" "}
                         {entry.mouza_name ? `(${entry.mouza_name})` : ""}
                         <button
                           type="button"
                           onClick={() => removePlotEntry(idx)}
-                          className="text-emerald-800 hover:text-rose-600 font-bold ml-1 text-sm focus:outline-hidden"
+                          className="text-success-800 hover:text-destructive-600 font-bold ml-1 text-sm focus:outline-hidden"
                           title="Remove plot"
                         >
                           ×
@@ -2388,13 +2388,13 @@ export function Wizard({
             {plotEntries.length > 0 && (
               <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-emerald-600" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-success-900 dark:text-success-300 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-success-600" />
                     {t("wizard.selected_schedule_table", "Selected Plot Schedule Table")} ({plotEntries.length} {t("wizard.total_plots", "plot(s)")})
                   </h4>
                   <span className="text-xs font-mono text-muted-foreground">
                     {t("wizard.total_share", "Total Share")}:{" "}
-                    <strong className="text-emerald-700">
+                    <strong className="text-success-700">
                       {plotEntries
                         .reduce(
                           (sum, p) => sum + (Number(p.own_share_acres) || 0),
@@ -2409,7 +2409,7 @@ export function Wizard({
                 <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-2xs">
                   <table className="w-full text-xs text-left border-collapse">
                     <thead>
-                      <tr className="bg-muted/60 text-muted-foreground uppercase text-[10px] font-bold tracking-wider border-b border-border">
+                      <tr className="bg-muted/60 text-muted-foreground uppercase text-xs font-bold tracking-wider border-b border-border">
                         <th className="p-2.5 text-center w-10">#</th>
                         <th className="p-2.5 min-w-[220px]">
                           {t("wizard.plot_and_mouza", "Plot No & Mouza (Selected)")}
@@ -2452,7 +2452,7 @@ export function Wizard({
                               <Input
                                 disabled
                                 value={`${cleanNo} · ${entry.mouza_name || "Approved Mouza"}`}
-                                className="h-8 bg-muted font-mono font-medium text-xs text-slate-800 dark:text-slate-200 border-slate-300"
+                                className="h-8 bg-muted font-mono font-medium text-xs text-muted-800 dark:text-muted-200 border-muted-300"
                               />
                               <div className="h-4 mt-0.5" />
                             </td>
@@ -2462,12 +2462,12 @@ export function Wizard({
                               {entry.slices && entry.slices.length > 0 && (
                                 <div className="mb-2 space-y-1">
                                   <div className="flex items-center justify-between">
-                                    <label className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1">
-                                      <Users className="w-3 h-3 text-emerald-600" />
+                                    <label className="text-xs font-bold text-success-800 dark:text-success-300 uppercase tracking-wider flex items-center gap-1">
+                                      <Users className="w-3 h-3 text-success-600" />
                                       Registered Share ({entry.slices.length}):
                                     </label>
                                     {entry.owner_name && (
-                                      <span className="text-[10px] text-muted-foreground font-sans truncate max-w-[120px]">
+                                      <span className="text-xs text-muted-foreground font-sans truncate max-w-[120px]">
                                         {entry.owner_name}
                                       </span>
                                     )}
@@ -2489,7 +2489,7 @@ export function Wizard({
                                         updatePlotEntry(idx, "owner_name", sl.owner_name || "");
                                       }
                                     }}
-                                    className="h-7 w-full rounded border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/50 px-1.5 text-[11px] font-medium text-emerald-950 dark:text-emerald-100 focus:outline-hidden focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                                    className="h-7 w-full rounded border border-success-300 dark:border-success-700 bg-success-50/70 dark:bg-success-950/50 px-1.5 text-xs font-medium text-success-950 dark:text-success-100 focus:outline-hidden focus:ring-1 focus:ring-emerald-500 cursor-pointer"
                                   >
                                     <option value="">— Choose Registered Share ({entry.slices.length}) —</option>
                                     {entry.slices.map((sl: any) => (
@@ -2505,7 +2505,7 @@ export function Wizard({
                               <div className="flex items-center gap-1.5">
                                 {/* Read-only Khatian Type Box (Locked to Plot Type: LR, RS, CS) */}
                                 <div
-                                  className="h-8 min-w-[3rem] px-2 flex items-center justify-center text-xs font-bold font-mono rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 shrink-0 shadow-2xs select-none"
+                                  className="h-8 min-w-[3rem] px-2 flex items-center justify-center text-xs font-bold font-mono rounded border border-muted-300 dark:border-muted-700 bg-muted-100 dark:bg-muted-800 text-muted-800 dark:text-muted-200 shrink-0 shadow-2xs select-none"
                                   title="Khatian Type is strictly locked to Plot Type (LR / RS / CS)"
                                 >
                                   {entry.khatian_type || extractPlotType(entry).label}
@@ -2522,13 +2522,13 @@ export function Wizard({
                                   placeholder="e.g. 104/A"
                                   className={cn(
                                     "h-8 text-xs font-medium flex-1",
-                                    isKhatianEmpty && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                                    isKhatianEmpty && "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                                   )}
                                 />
                               </div>
                               <div className="min-h-[1rem] mt-0.5 flex items-center justify-between gap-1">
                                 {isKhatianEmpty ? (
-                                  <p className="text-[10px] font-medium leading-none text-rose-600 dark:text-rose-400">
+                                  <p className="text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400">
                                     Required
                                   </p>
                                 ) : (
@@ -2546,7 +2546,7 @@ export function Wizard({
                                       return (
                                         <div className="flex items-center gap-1.5 w-full justify-between">
                                           {hasMultipleKhatiansInMouza ? (
-                                            <span className="text-[9px] text-amber-600 dark:text-amber-400 font-medium">
+                                            <span className="text-xs text-warning-600 dark:text-warning-400 font-medium">
                                               {t("wizard.separate_khatian", "Separate Khatian")}
                                             </span>
                                           ) : (
@@ -2555,7 +2555,7 @@ export function Wizard({
                                           <button
                                             type="button"
                                             onClick={() => applyKhatianToAllInMouza(entryMouzaKey, entry.khatian_no)}
-                                            className="text-[9px] text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer inline-flex items-center gap-0.5 ml-auto"
+                                            className="text-xs text-info-600 dark:text-info-400 hover:underline font-medium cursor-pointer inline-flex items-center gap-0.5 ml-auto"
                                             title="Apply this Khatian number to all plots in this Mouza"
                                           >
                                             {t("wizard.apply_to_all", "Apply to All")}
@@ -2563,7 +2563,7 @@ export function Wizard({
                                         </div>
                                       );
                                     }
-                                    return <span className="invisible text-[10px]">OK</span>;
+                                    return <span className="invisible text-xs">OK</span>;
                                   })()
                                 )}
                               </div>
@@ -2585,12 +2585,12 @@ export function Wizard({
                                 }
                                 placeholder={maxRor > 0 ? `Max ${maxRor} ac` : "e.g. 0.5000"}
                                 className={cn(
-                                  "h-8 text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300",
-                                  isShareInvalid && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0 text-rose-700 dark:text-rose-400"
+                                  "h-8 text-xs font-mono font-bold text-success-800 dark:text-success-300",
+                                  isShareInvalid && "border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0 text-destructive-700 dark:text-destructive-400"
                                 )}
                               />
                               <div className="h-4 mt-0.5">
-                                <p className={cn("text-[10px] font-medium leading-none text-rose-600 dark:text-rose-400", isShareInvalid ? "visible" : "invisible")}>
+                                <p className={cn("text-xs font-medium leading-none text-destructive-600 dark:text-destructive-400", isShareInvalid ? "visible" : "invisible")}>
                                   {isExceedingRor
                                     ? `Exceeds ROR (Max ${maxRor} ac)`
                                     : !entry.own_share_acres || shareVal <= 0
@@ -2607,7 +2607,7 @@ export function Wizard({
                             </td>
 
                             <td className="p-2.5">
-                              <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer text-emerald-900 dark:text-emerald-300">
+                              <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer text-success-900 dark:text-success-300">
                                 <input
                                   type="checkbox"
                                   checked={
@@ -2620,9 +2620,9 @@ export function Wizard({
                                       e.target.checked
                                     )
                                   }
-                                  className="h-4 w-4 rounded border-border text-emerald-600 accent-emerald-600"
+                                  className="h-4 w-4 rounded border-border text-success-600 accent-emerald-600"
                                 />
-                                <span className="font-semibold text-emerald-800 dark:text-emerald-300 leading-tight">
+                                <span className="font-semibold text-success-800 dark:text-success-300 leading-tight">
                                   {t("wizard.opted_monetary_note", "Agreed to accept 'One Time Monetary Compensation in lieu of employment' against this land")}
                                 </span>
                               </label>
@@ -2634,7 +2634,7 @@ export function Wizard({
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => removePlotEntry(idx)}
-                                className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 rounded"
+                                className="h-7 w-7 p-0 text-destructive-600 hover:bg-destructive-50 rounded"
                                 title="Delete line item"
                               >
                                 <X className="h-4 w-4" />
@@ -2684,7 +2684,7 @@ export function Wizard({
                     return isNaN(share) || share <= 0 || (ror > 0 && share > ror + 1e-6);
                   })
                 }
-                className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
+                className="bg-success-600 hover:bg-success-700 font-medium px-5"
               >
                 {t("wizard.btn_next", "Next: Financial & Bank Details →")}
               </Button>
@@ -2697,7 +2697,7 @@ export function Wizard({
           <div className="space-y-6">
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
-                <IndianRupee className="h-5 w-5 text-emerald-600" />
+                <IndianRupee className="h-5 w-5 text-success-600" />
                 {t("wizard.bank_details_title", "Step 3: Financial & Bank Account Details")}
               </h3>
               <p className="text-xs text-muted-foreground">
@@ -2707,7 +2707,7 @@ export function Wizard({
 
             <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs">
               <div className="space-y-3">
-                <Label className="text-xs font-bold text-slate-800">
+                <Label className="text-xs font-bold text-muted-800">
                   {t("wizard.bank_details_title", "10. Details of Bank Account for Direct RTGS Compensation Payout")}
                 </Label>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -2761,7 +2761,7 @@ export function Wizard({
             <Button
               onClick={() => onStepChange(3)}
               disabled={!form.bank_account_number || !form.bank_ifsc}
-              className="bg-emerald-600 hover:bg-emerald-700"
+              className="bg-success-600 hover:bg-success-700"
             >
               {t("wizard.btn_next", "Next: Documents & Declarations →")}
             </Button>
@@ -2773,7 +2773,7 @@ export function Wizard({
           <div className="space-y-6">
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
-                <FileCheck className="h-5 w-5 text-emerald-600" />
+                <FileCheck className="h-5 w-5 text-success-600" />
                 {t("wizard.documents_and_declarations", "Step 4: Statutory Documents & Declarations")}
               </h3>
               <p className="text-xs text-muted-foreground">
@@ -2786,9 +2786,9 @@ export function Wizard({
 
             {/* Section A: Mandatory Document Uploads */}
             <div className="space-y-4">
-              <Alert className="border-sky-200 bg-sky-50 dark:bg-sky-950/30">
-                <ShieldCheck className="h-4 w-4 text-sky-600" />
-                <AlertDescription className="text-sky-800 dark:text-sky-300">
+              <Alert className="border-info-200 bg-info-50 dark:bg-info-950/30">
+                <ShieldCheck className="h-4 w-4 text-info-600" />
+                <AlertDescription className="text-info-800 dark:text-info-300">
                   Select a document category from the dropdown below to upload self-attested Passport Photo, Magistrate Affidavit, Bank Passbook, and Title Deeds / Registered Deeds.
                 </AlertDescription>
               </Alert>
@@ -2796,7 +2796,7 @@ export function Wizard({
               <div className="rounded-lg border bg-card p-4 space-y-4 shadow-2xs border-border/80">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-3">
                   <div>
-                    <Label className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-success-900 dark:text-success-300">
                       {t("wizard.upload_category_select", "Select Document Category to Upload")}
                     </Label>
                     <p className="text-xs text-muted-foreground">
@@ -2807,7 +2807,7 @@ export function Wizard({
                   <select
                     value={selectedUploadDocType}
                     onChange={(e) => setSelectedUploadDocType(e.target.value)}
-                    className="h-9 w-full sm:w-80 rounded-md border border-emerald-600 bg-emerald-50/60 dark:bg-emerald-950/40 px-3 text-xs font-bold text-emerald-900 dark:text-emerald-200"
+                    className="h-9 w-full sm:w-80 rounded-md border border-success-600 bg-success-50/60 dark:bg-success-950/40 px-3 text-xs font-bold text-success-900 dark:text-success-200"
                   >
                     <option value="">— Select Document Type to Upload —</option>
                     {DOC_TYPES.map((type) => {
@@ -2866,13 +2866,13 @@ export function Wizard({
 
               <div className="rounded-lg border bg-card p-4 space-y-3 shadow-2xs border-border/80">
                 <div className="flex items-center justify-between border-b pb-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <FileCheck className="h-4 w-4 text-emerald-600" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 dark:text-muted-100 flex items-center gap-2">
+                    <FileCheck className="h-4 w-4 text-success-600" />
                     {t("wizard.uploaded_checklist_table", "Uploaded Documents Checklist Table")}
                   </h4>
                   <span className="text-xs font-mono text-muted-foreground">
                     {t("wizard.total_files_uploaded", "Total Files Uploaded")}:{" "}
-                    <strong className="text-emerald-700">
+                    <strong className="text-success-700">
                       {DOC_TYPES.reduce(
                         (sum, t) => sum + (uploadedDocs[t.key]?.length || 0),
                         0
@@ -2893,7 +2893,7 @@ export function Wizard({
                   <div className="overflow-x-auto rounded-md border border-border">
                     <table className="w-full text-xs text-left border-collapse">
                       <thead>
-                        <tr className="bg-muted/60 text-muted-foreground uppercase text-[10px] font-bold tracking-wider border-b border-border">
+                        <tr className="bg-muted/60 text-muted-foreground uppercase text-xs font-bold tracking-wider border-b border-border">
                           <th className="p-2.5 text-center w-12">Status</th>
                           <th className="p-2.5 min-w-[220px]">Document Type</th>
                           <th className="p-2.5 min-w-[220px]">
@@ -2916,45 +2916,45 @@ export function Wizard({
                             >
                               <td className="p-2.5 text-center">
                                 <div
-                                  className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600"
+                                  className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-success-100 dark:bg-success-950 text-success-600"
                                   title="Self-Attested Upload Verified"
                                 >
-                                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                  <CheckCircle2 className="h-4 w-4 text-success-600" />
                                 </div>
                               </td>
 
                               <td className="p-2.5">
-                                <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                                <div className="font-semibold text-muted-900 dark:text-muted-100 flex items-center gap-1.5">
                                   {type.label}
                                   {type.isMandatory ? (
                                     <Badge
                                       variant="outline"
-                                      className="text-[10px] border-rose-300 bg-rose-50 text-rose-700 font-mono"
+                                      className="text-xs border-destructive-300 bg-destructive-50 text-destructive-700 font-mono"
                                     >
                                       Mandatory
                                     </Badge>
                                   ) : (
                                     <Badge
                                       variant="outline"
-                                      className="text-[10px] border-slate-300 text-slate-600 font-mono"
+                                      className="text-xs border-muted-300 text-muted-600 font-mono"
                                     >
                                       Optional
                                     </Badge>
                                   )}
                                 </div>
-                                <span className="font-mono text-[10px] text-muted-foreground">
+                                <span className="font-mono text-xs text-muted-foreground">
                                   {type.key}
                                 </span>
                               </td>
 
                               <td className="p-2.5 font-mono text-xs">
                                 <div
-                                  className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[240px]"
+                                  className="font-medium text-muted-800 dark:text-muted-200 truncate max-w-[240px]"
                                   title={doc.file_name}
                                 >
                                   {doc.file_name}
                                 </div>
-                                <span className="text-[11px] text-muted-foreground">
+                                <span className="text-xs text-muted-foreground">
                                   {doc.file_size_kb || 0} KB
                                 </span>
                               </td>
@@ -2977,7 +2977,7 @@ export function Wizard({
                                       );
                                     }
                                   }}
-                                  className="h-7 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950 gap-1 font-medium"
+                                  className="h-7 text-xs border-success-600 text-success-700 hover:bg-success-50 dark:hover:bg-success-950 gap-1 font-medium"
                                 >
                                   <Eye className="h-3.5 w-3.5" /> View
                                 </Button>
@@ -2996,7 +2996,7 @@ export function Wizard({
                                       ),
                                     }))
                                   }
-                                  className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 rounded"
+                                  className="h-7 w-7 p-0 text-destructive-600 hover:bg-destructive-50 rounded"
                                   title="Delete uploaded file"
                                 >
                                   <X className="h-4 w-4" />
@@ -3014,12 +3014,12 @@ export function Wizard({
 
             {/* Section B: Statutory Declarations (Questions 9, 11 - 14) */}
             <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 border-b pb-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-success-900 border-b pb-2">
                 {t("wizard.statutory_declarations", "Statutory Declarations (Questions 9, 11 - 14)")}
               </h4>
 
               <div className="space-y-2 border-b pb-3">
-                <Label className="text-xs font-bold text-slate-800">
+                <Label className="text-xs font-bold text-muted-800">
                   {t("wizard.q9_label", "9. If any compensation has been received earlier for these plots of lands from ECL or any other Authority by him/her or his/her family? If so, give details:")}
                 </Label>
                 <div className="flex items-center gap-4">
@@ -3068,7 +3068,7 @@ export function Wizard({
               </div>
 
               <div className="space-y-2 border-b pb-3">
-                <Label className="text-xs font-bold text-slate-800">
+                <Label className="text-xs font-bold text-muted-800">
                   {t("wizard.q11_label", "11. If any part of these plots was included in another employment in ECL? If so, give details:")}
                 </Label>
                 <div className="flex items-center gap-4">
@@ -3117,7 +3117,7 @@ export function Wizard({
               </div>
 
               <div className="space-y-2 border-b pb-3">
-                <Label className="text-xs font-bold text-slate-800">
+                <Label className="text-xs font-bold text-muted-800">
                   {t("wizard.q12_label", "12. Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:")}
                 </Label>
                 <div className="flex items-center gap-4">
@@ -3164,10 +3164,10 @@ export function Wizard({
                   <div className="mt-2.5 space-y-3">
                     {/* Mandatory Dispute / Case Details Text Field */}
                     <div className="space-y-1">
-                      <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                      <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200 flex items-center gap-1">
                         <span>{t("wizard.case_dispute_details", "Case / Dispute Details")}</span>
-                        <span className="text-rose-500 font-bold">*</span>
-                        <span className="text-[10px] text-muted-foreground font-normal">(Mandatory)</span>
+                        <span className="text-destructive-500 font-bold">*</span>
+                        <span className="text-xs text-muted-foreground font-normal">(Mandatory)</span>
                       </Label>
                       <Input
                         value={form.dispute_details}
@@ -3181,11 +3181,11 @@ export function Wizard({
                           "text-xs",
                           touched.dispute_details &&
                             !form.dispute_details?.trim() &&
-                            "border-rose-500 focus-visible:ring-rose-500 bg-rose-50/20"
+                            "border-destructive-500 focus-visible:ring-rose-500 bg-destructive-50/20"
                         )}
                       />
                       {touched.dispute_details && !form.dispute_details?.trim() && (
-                        <p className="text-[11px] text-rose-600 font-medium">
+                        <p className="text-xs text-destructive-600 font-medium">
                           Case / dispute details are mandatory when answered YES.
                         </p>
                       )}
@@ -3194,35 +3194,35 @@ export function Wizard({
                     {/* Mandatory Supporting Clearance / Legal Document Upload */}
                     <div
                       className={cn(
-                        "p-3 rounded-lg border bg-emerald-50/60 dark:bg-emerald-950/20 space-y-2.5",
+                        "p-3 rounded-lg border bg-success-50/60 dark:bg-success-950/20 space-y-2.5",
                         (touched.dispute_doc_id || touched.dispute_doc_type) &&
                           (!form.dispute_doc_id || !form.dispute_doc_type) &&
                           (!uploadedDocs.DISPUTE_LEGAL_DOC ||
                             uploadedDocs.DISPUTE_LEGAL_DOC.length === 0)
-                          ? "border-rose-300 dark:border-rose-800 bg-rose-50/30"
-                          : "border-emerald-200/90 dark:border-emerald-800/60"
+                          ? "border-destructive-300 dark:border-destructive-800 bg-destructive-50/30"
+                          : "border-success-200/90 dark:border-success-800/60"
                       )}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
-                          <Label className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                            <FileCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <Label className="text-xs font-bold text-success-900 dark:text-success-200 flex items-center gap-1.5">
+                            <FileCheck className="h-4 w-4 text-success-600 shrink-0" />
                             <span>{t("wizard.supporting_clearance_doc", "Supporting Clearance / Legal Document")}</span>
-                            <span className="text-rose-500 font-bold">*</span>
+                            <span className="text-destructive-500 font-bold">*</span>
                             <Badge
                               variant="outline"
-                              className="text-[10px] border-rose-300 bg-rose-50 text-rose-700 font-mono py-0 h-4"
+                              className="text-xs border-destructive-300 bg-destructive-50 text-destructive-700 font-mono py-0 h-4"
                             >
                               Mandatory
                             </Badge>
                           </Label>
-                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                          <p className="text-xs text-muted-foreground mt-0.5">
                             {t("wizard.supporting_clearance_desc", "Upload any one supporting document: Legal Document, NOC from co-sharers/bargadar, Affidavit, Latest Case Status, or Court Order (Verdict).")}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">
-                            {t("wizard.doc_type_select", "Document Type")} <span className="text-rose-500 font-bold">*</span>:
+                          <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                            {t("wizard.doc_type_select", "Document Type")} <span className="text-destructive-500 font-bold">*</span>:
                           </span>
                           <select
                             value={form.dispute_doc_type || ""}
@@ -3234,9 +3234,9 @@ export function Wizard({
                               });
                             }}
                             className={cn(
-                              "h-8 rounded-md border bg-background px-2 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-2xs",
+                              "h-8 rounded-md border bg-background px-2 text-xs font-semibold text-muted-800 dark:text-muted-200 shadow-2xs",
                               touched.dispute_doc_type && !form.dispute_doc_type
-                                ? "border-rose-500 ring-1 ring-rose-500"
+                                ? "border-destructive-500 ring-1 ring-rose-500"
                                 : "border-border"
                             )}
                           >
@@ -3254,26 +3254,26 @@ export function Wizard({
 
                       <div className="pt-1">
                         {uploadedDocs.DISPUTE_LEGAL_DOC?.[0] ? (
-                          <div className="flex items-center justify-between p-2.5 rounded-md bg-background border border-emerald-300 dark:border-emerald-800 shadow-2xs">
+                          <div className="flex items-center justify-between p-2.5 rounded-md bg-background border border-success-300 dark:border-success-800 shadow-2xs">
                             <div className="flex items-center gap-2.5 text-xs">
-                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700">
+                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-success-100 dark:bg-success-900/60 text-success-700">
                                 <FileCheck className="h-4 w-4" />
                               </div>
                               <div>
-                                <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                                <div className="font-semibold text-muted-900 dark:text-muted-100 flex items-center gap-2">
                                   <span>
                                     {uploadedDocs.DISPUTE_LEGAL_DOC[0].file_name}
                                   </span>
                                   {form.dispute_doc_type && (
                                     <Badge
                                       variant="outline"
-                                      className="text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950 font-mono py-0 h-4"
+                                      className="text-xs border-success-300 text-success-700 bg-success-50 dark:bg-success-950 font-mono py-0 h-4"
                                     >
                                       {form.dispute_doc_type}
                                     </Badge>
                                   )}
                                 </div>
-                                <span className="text-[10px] text-muted-foreground">
+                                <span className="text-xs text-muted-foreground">
                                   {uploadedDocs.DISPUTE_LEGAL_DOC[0].file_size_kb
                                     ? `${uploadedDocs.DISPUTE_LEGAL_DOC[0].file_size_kb} KB · `
                                     : ""}
@@ -3296,7 +3296,7 @@ export function Wizard({
                                   dispute_doc_id: "",
                                 }));
                               }}
-                              className="h-7 px-2 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              className="h-7 px-2 text-xs text-destructive-600 hover:bg-destructive-50 hover:text-destructive-700"
                             >
                               <X className="h-3.5 w-3.5 mr-1" />
                               {t("wizard.remove_plot", "Remove")}
@@ -3352,7 +3352,7 @@ export function Wizard({
                         )}
                       </div>
                       {touched.dispute_doc_type && !form.dispute_doc_type && (
-                        <p className="text-[11px] text-rose-600 font-medium">
+                        <p className="text-xs text-destructive-600 font-medium">
                           Please choose Document Type from the dropdown first.
                         </p>
                       )}
@@ -3360,7 +3360,7 @@ export function Wizard({
                         !form.dispute_doc_id &&
                         (!uploadedDocs.DISPUTE_LEGAL_DOC ||
                           uploadedDocs.DISPUTE_LEGAL_DOC.length === 0) && (
-                          <p className="text-[11px] text-rose-600 font-medium">
+                          <p className="text-xs text-destructive-600 font-medium">
                             Document upload is mandatory when Question 12 is YES.
                           </p>
                         )}
@@ -3369,7 +3369,7 @@ export function Wizard({
                 ) : (
                   /* When NO, still show text field for details/remarks if any */
                   <div className="space-y-1 mt-2.5">
-                    <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                       Dispute / Plot Remarks (Optional)
                     </Label>
                     <Input
@@ -3385,7 +3385,7 @@ export function Wizard({
               </div>
 
               <div className="space-y-2 border-b pb-3">
-                <Label className="text-xs font-bold text-slate-800">
+                <Label className="text-xs font-bold text-muted-800">
                   {t("wizard.q13_label", "13. Whether these plots/lands are presently free from any encumbrances? If not, give details:")}
                 </Label>
                 <div className="flex items-center gap-4">
@@ -3431,7 +3431,7 @@ export function Wizard({
               </div>
 
               <div className="space-y-2 border-b pb-3">
-                <Label className="text-xs font-bold text-slate-800">
+                <Label className="text-xs font-bold text-muted-800">
                   {t("wizard.q14_label", "14. Whether he/she has able to handover peaceful and encumbrance-free possession of above lands to the ECL? If not, give reasons:")}
                 </Label>
                 <div className="flex items-center gap-4">
@@ -3482,10 +3482,10 @@ export function Wizard({
             </div>
 
             {/* Section C: Field 15 (Per-Plot Monetary Election - BR-2 XOR Burn) */}
-            <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs border-emerald-600/30">
+            <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs border-success-600/30">
               <div className="border-b pb-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 flex items-center gap-2">
-                  <Coins className="h-4 w-4 text-emerald-600" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-success-900 dark:text-success-300 flex items-center gap-2">
+                  <Coins className="h-4 w-4 text-success-600" />
                   {t("wizard.field15_title", "15. Statutory Election: One-Time Monetary Compensation in Lieu of Employment (BR-2)")}
                 </h4>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -3504,17 +3504,17 @@ export function Wizard({
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-xs text-slate-900 dark:text-slate-100 font-mono">
+                        <span className="font-bold text-xs text-muted-900 dark:text-muted-100 font-mono">
                           {getDisplayPlotNo(pe.plot_no)}
                         </span>
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           ({pe.mouza_name || "Mouza"}, Khatian: {pe.khatian_no || "N/A"})
                         </span>
-                        <Badge variant="outline" className="text-[10px] font-mono">
+                        <Badge variant="outline" className="text-xs font-mono">
                           {pe.own_share_acres} ac
                         </Badge>
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         {pe.opted_monetary_in_lieu_of_employment
                           ? "Monetary Compensation Selected — Employment claim extinguished for this plot share (BR-2)."
                           : "Employment Nomination Retained — Contributes towards Form-V Nominee Pool eligibility (≥ 2.0000 ac)."}
@@ -3527,9 +3527,9 @@ export function Wizard({
                         onChange={(e) =>
                           updatePlotEntry(idx, "opted_monetary_in_lieu_of_employment", e.target.checked)
                         }
-                        className="h-4 w-4 rounded border-border text-emerald-600 accent-emerald-600"
+                        className="h-4 w-4 rounded border-border text-success-600 accent-emerald-600"
                       />
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      <span className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                         Opt for Cash Payout
                       </span>
                     </label>
@@ -3538,7 +3538,7 @@ export function Wizard({
               </div>
 
               <div className="pt-2 border-t space-y-1">
-                <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-medium text-muted-700 dark:text-muted-300">
                   {t(
                     "wizard.monetary_opt_reason_label",
                     "If employment preferred for any plot, state nomination reason / particulars (Optional):"
@@ -3576,7 +3576,7 @@ export function Wizard({
                     (d) => d.isMandatory && (uploadedDocs[d.key]?.length ?? 0) === 0
                   )
                 }
-                className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
+                className="bg-success-600 hover:bg-success-700 font-medium px-5"
               >
                 {t("wizard.btn_next", "Next: Review & Statutory Certification →")}
               </Button>
@@ -3587,9 +3587,9 @@ export function Wizard({
         {/* Step 4: Final Review & Certification Agreement */}
         {step === 4 && (
           <div className="space-y-3">
-            <Alert className="border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 py-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <AlertDescription className="text-emerald-900 dark:text-emerald-200 text-xs">
+            <Alert className="border-success-200 bg-success-50 dark:bg-success-950/30 py-2">
+              <ShieldCheck className="h-4 w-4 text-success-600" />
+              <AlertDescription className="text-success-900 dark:text-success-200 text-xs">
                 <strong>{t("wizard.review_title", "Final Review Before Submission")}:</strong>{" "}
                 {t("wizard.review_desc", "Please carefully review all entered particulars below from Step 1 through Step 4 before certifying & locking your digital Form-I claim.")}
               </AlertDescription>
@@ -3597,15 +3597,15 @@ export function Wizard({
 
             <div className="rounded-lg border bg-card p-3 space-y-2 shadow-2xs">
               <div className="flex items-center justify-between border-b pb-1.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <FileText className="h-4 w-4 text-emerald-600" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 dark:text-muted-100 flex items-center gap-1.5">
+                  <FileText className="h-4 w-4 text-success-600" />
                   1. {t("wizard.personal_info", "Land Loser Personal & Identity Profile")}
                 </h4>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => onStepChange(0)}
-                  className="h-6 text-[11px] text-emerald-700 hover:bg-emerald-50"
+                  className="h-6 text-xs text-success-700 hover:bg-success-50"
                 >
                   Edit Profile →
                 </Button>
@@ -3613,39 +3613,39 @@ export function Wizard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     Full Name
                   </span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="font-semibold text-muted-900 dark:text-muted-100">
                     {form.claimant_name || "N/A"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     Father / Husband Name
                   </span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                  <span className="font-medium text-muted-800 dark:text-muted-200">
                     {form.father_husband_name || "N/A"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     PAN
                   </span>
-                  <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300">
+                  <span className="font-mono font-bold text-success-800 dark:text-success-300">
                     {identifier || "N/A"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     Voter Card (EPIC)
                   </span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                  <span className="font-mono font-bold text-muted-800 dark:text-muted-200">
                     {form.epicNo || form.epic_no || "N/A"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     Occupation
                   </span>
                   <span className="font-medium">
@@ -3653,7 +3653,7 @@ export function Wizard({
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     Gender / Caste Category
                   </span>
                   <span className="font-medium">
@@ -3661,7 +3661,7 @@ export function Wizard({
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     Nationality / Religion
                   </span>
                   <span className="font-medium">
@@ -3669,52 +3669,52 @@ export function Wizard({
                   </span>
                 </div>
                 {/* Location & Administrative Hierarchy */}
-                <div className="sm:col-span-2 md:col-span-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 border-t border-dashed bg-slate-50/80 dark:bg-slate-900/60 p-2.5 rounded-md border text-xs">
+                <div className="sm:col-span-2 md:col-span-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 border-t border-dashed bg-muted-50/80 dark:bg-muted-900/60 p-2.5 rounded-md border text-xs">
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                    <span className="text-muted-foreground block text-xs uppercase font-bold tracking-wider">
                       State
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="font-semibold text-muted-800 dark:text-muted-200">
                       {form.state_name || (form.state_lgd === "19" ? "West Bengal" : form.state_lgd) || "N/A"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                    <span className="text-muted-foreground block text-xs uppercase font-bold tracking-wider">
                       District
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="font-semibold text-muted-800 dark:text-muted-200">
                       {form.district_name || (form.district_lgd === "704" ? "Paschim Bardhaman" : form.district_lgd) || "N/A"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                    <span className="text-muted-foreground block text-xs uppercase font-bold tracking-wider">
                       Block
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="font-semibold text-muted-800 dark:text-muted-200">
                       {form.block_name || (form.block_lgd === "2802" ? "Jamuria" : form.block_lgd) || "N/A"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                    <span className="text-muted-foreground block text-xs uppercase font-bold tracking-wider">
                       Police Station (PS)
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="font-semibold text-muted-800 dark:text-muted-200">
                       {form.ps_name || (form.ps_lgd ? `PS LGD: ${form.ps_lgd}` : "N/A")}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                    <span className="text-muted-foreground block text-xs uppercase font-bold tracking-wider">
                       Village / Ward
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="font-semibold text-muted-800 dark:text-muted-200">
                       {form.village_name || form.village_lgd || "N/A"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">
+                    <span className="text-muted-foreground block text-xs uppercase font-bold tracking-wider">
                       PIN Code
                     </span>
-                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="font-mono font-semibold text-muted-800 dark:text-muted-200">
                       {form.pincode || "N/A"}
                     </span>
                   </div>
@@ -3722,18 +3722,18 @@ export function Wizard({
 
                 <div className="sm:col-span-2 md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div className="bg-muted/20 p-2.5 rounded border">
-                    <span className="text-muted-foreground block text-[11px] font-semibold uppercase tracking-wider text-[10px]">
+                    <span className="text-muted-foreground block text-xs font-semibold uppercase tracking-wider text-xs">
                       Present Residential Address
                     </span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 block">
+                    <span className="font-medium text-muted-800 dark:text-muted-200 mt-0.5 block">
                       {form.present_address || "N/A"}
                     </span>
                   </div>
                   <div className="bg-muted/20 p-2.5 rounded border">
-                    <span className="text-muted-foreground block text-[11px] font-semibold uppercase tracking-wider text-[10px]">
+                    <span className="text-muted-foreground block text-xs font-semibold uppercase tracking-wider text-xs">
                       Permanent Residential Address
                     </span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 block">
+                    <span className="font-medium text-muted-800 dark:text-muted-200 mt-0.5 block">
                       {form.permanent_address || "N/A"}
                     </span>
                   </div>
@@ -3743,8 +3743,8 @@ export function Wizard({
 
             <div className="rounded-lg border bg-card p-3 space-y-2 shadow-2xs">
               <div className="flex items-center justify-between border-b pb-1.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <MapPin className="h-4 w-4 text-emerald-600" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 dark:text-muted-100 flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4 text-success-600" />
                   2. {t("wizard.plot_schedule_title", "Land Acquisition Plot Schedule")} ({plotEntries.length}{" "}
                   {t("wizard.total_plots", "plot(s)")})
                 </h4>
@@ -3752,18 +3752,18 @@ export function Wizard({
                   variant="ghost"
                   size="sm"
                   onClick={() => onStepChange(1)}
-                  className="h-6 text-[11px] text-emerald-700 hover:bg-emerald-50"
+                  className="h-6 text-xs text-success-700 hover:bg-success-50"
                 >
                   Edit Plots →
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-emerald-50/60 dark:bg-emerald-950/40 rounded border border-emerald-200 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-success-50/60 dark:bg-success-950/40 rounded border border-success-200 text-xs">
                 <div>
                   <span className="text-muted-foreground">
                     {t("wizard.total_claim_area", "Total Claimed Land Share")}:{" "}
                   </span>
-                  <strong className="font-mono text-emerald-800 dark:text-emerald-300 font-bold text-sm">
+                  <strong className="font-mono text-success-800 dark:text-success-300 font-bold text-sm">
                     {plotEntries
                       .reduce(
                         (sum, p) => sum + (Number(p.own_share_acres) || 0),
@@ -3785,8 +3785,8 @@ export function Wizard({
                         (sum, p) => sum + (Number(p.own_share_acres) || 0),
                         0
                       ) >= 2.0
-                        ? "border-emerald-600 bg-emerald-100 text-emerald-800"
-                        : "border-amber-600 bg-amber-50 text-amber-900"
+                        ? "border-success-600 bg-success-100 text-success-800"
+                        : "border-warning-600 bg-warning-50 text-warning-900"
                     )}
                   >
                     {plotEntries.reduce(
@@ -3802,7 +3802,7 @@ export function Wizard({
               <div className="overflow-x-auto rounded border border-border">
                 <table className="w-full text-xs text-left border-collapse">
                   <thead>
-                    <tr className="bg-muted/60 text-muted-foreground uppercase text-[10px] font-bold tracking-wider border-b">
+                    <tr className="bg-muted/60 text-muted-foreground uppercase text-xs font-bold tracking-wider border-b">
                       <th className="p-2">Sl</th>
                       <th className="p-2">Mouza / LGD</th>
                       <th className="p-2">Plot No</th>
@@ -3819,7 +3819,7 @@ export function Wizard({
                         <td className="p-2 font-medium">
                           {p.mouza_name || "Mouza"}
                         </td>
-                        <td className="p-2 font-bold font-mono text-slate-900 dark:text-slate-100">
+                        <td className="p-2 font-bold font-mono text-muted-900 dark:text-muted-100">
                           {getDisplayPlotNo(p.plot_no)}
                         </td>
                         <td className="p-2 font-mono">
@@ -3828,16 +3828,16 @@ export function Wizard({
                         <td className="p-2 font-mono">
                           {p.total_ror_area || p.own_share_acres} ac
                         </td>
-                        <td className="p-2 font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                        <td className="p-2 font-mono font-bold text-success-700 dark:text-success-300">
                           {p.own_share_acres} ac
                         </td>
                         <td className="p-2">
                           {p.opted_monetary_in_lieu_of_employment ? (
-                            <span className="text-[11px] text-amber-800 font-medium">
+                            <span className="text-xs text-warning-800 font-medium">
                               One-Time Cash Preferred
                             </span>
                           ) : (
-                            <span className="text-[11px] text-emerald-800 font-medium">
+                            <span className="text-xs text-success-800 font-medium">
                               Employment Nomination
                             </span>
                           )}
@@ -3851,15 +3851,15 @@ export function Wizard({
 
             <div className="rounded-lg border bg-card p-3 space-y-2 shadow-2xs">
               <div className="flex items-center justify-between border-b pb-1.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <IndianRupee className="h-4 w-4 text-emerald-600" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 dark:text-muted-100 flex items-center gap-1.5">
+                  <IndianRupee className="h-4 w-4 text-success-600" />
                   3. {t("wizard.bank_details_title", "Bank Account for Cash Compensation & Direct Payments")}
                 </h4>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => onStepChange(2)}
-                  className="h-6 text-[11px] text-emerald-700 hover:bg-emerald-50"
+                  className="h-6 text-xs text-success-700 hover:bg-success-50"
                 >
                   Edit Bank →
                 </Button>
@@ -3867,7 +3867,7 @@ export function Wizard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     Bank Name
                   </span>
                   <span className="font-semibold">
@@ -3875,7 +3875,7 @@ export function Wizard({
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     Branch Name
                   </span>
                   <span className="font-medium">
@@ -3883,18 +3883,18 @@ export function Wizard({
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     Account Number
                   </span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+                  <span className="font-mono font-bold text-muted-900 dark:text-muted-100">
                     {form.bank_account_number || "N/A"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     IFSC Code
                   </span>
-                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="font-mono font-bold text-success-700 dark:text-success-300">
                     {form.bank_ifsc || "N/A"}
                   </span>
                 </div>
@@ -3903,15 +3903,15 @@ export function Wizard({
 
             <div className="rounded-lg border bg-card p-3 space-y-2 shadow-2xs">
               <div className="flex items-center justify-between border-b pb-1.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 dark:text-muted-100 flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-success-600" />
                   4. {t("wizard.statutory_declarations", "Statutory Declarations & Answers (Questions 9 - 15)")}
                 </h4>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => onStepChange(3)}
-                  className="h-6 text-[11px] text-emerald-700 hover:bg-emerald-50"
+                  className="h-6 text-xs text-success-700 hover:bg-success-50"
                 >
                   Edit Declarations →
                 </Button>
@@ -3925,19 +3925,19 @@ export function Wizard({
                     </span>
                     <div className="shrink-0 font-bold font-mono">
                       {form.prior_compensation_received ? (
-                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                        <span className="text-destructive-700 bg-destructive-50 px-2 py-0.5 rounded border border-destructive-200">
                           {t("wizard.yes", "YES")}
                         </span>
                       ) : (
-                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="text-success-700 bg-success-50 px-2 py-0.5 rounded border border-success-200">
                           {t("wizard.no", "NO")}
                         </span>
                       )}
                     </div>
                   </div>
                   {form.prior_compensation_details && (
-                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
-                      <span className="font-semibold text-muted-foreground block text-[10px]">Compensation Details:</span>
+                    <div className="text-xs bg-background/80 p-2 rounded border text-muted-800 dark:text-muted-200">
+                      <span className="font-semibold text-muted-foreground block text-xs">Compensation Details:</span>
                       <span className="mt-0.5 block">{form.prior_compensation_details}</span>
                     </div>
                   )}
@@ -3950,19 +3950,19 @@ export function Wizard({
                     </span>
                     <div className="shrink-0 font-bold font-mono">
                       {form.prior_employment_linked ? (
-                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                        <span className="text-destructive-700 bg-destructive-50 px-2 py-0.5 rounded border border-destructive-200">
                           {t("wizard.yes", "YES")}
                         </span>
                       ) : (
-                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="text-success-700 bg-success-50 px-2 py-0.5 rounded border border-success-200">
                           {t("wizard.no", "NO")}
                         </span>
                       )}
                     </div>
                   </div>
                   {form.prior_employment_details && (
-                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
-                      <span className="font-semibold text-muted-foreground block text-[10px]">Employment Details:</span>
+                    <div className="text-xs bg-background/80 p-2 rounded border text-muted-800 dark:text-muted-200">
+                      <span className="font-semibold text-muted-foreground block text-xs">Employment Details:</span>
                       <span className="mt-0.5 block">{form.prior_employment_details}</span>
                     </div>
                   )}
@@ -3975,27 +3975,27 @@ export function Wizard({
                     </span>
                     <div className="shrink-0 font-bold font-mono">
                       {form.is_free_from_disputes !== false ? (
-                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="text-success-700 bg-success-50 px-2 py-0.5 rounded border border-success-200">
                           {t("wizard.yes", "YES")}
                         </span>
                       ) : (
-                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                        <span className="text-destructive-700 bg-destructive-50 px-2 py-0.5 rounded border border-destructive-200">
                           {t("wizard.no", "NO")}
                         </span>
                       )}
                     </div>
                   </div>
                   {form.dispute_details && (
-                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
-                      <span className="font-semibold text-muted-foreground block text-[10px]">Case / Dispute Details:</span>
+                    <div className="text-xs bg-background/80 p-2 rounded border text-muted-800 dark:text-muted-200">
+                      <span className="font-semibold text-muted-foreground block text-xs">Case / Dispute Details:</span>
                       <span className="mt-0.5 block">{form.dispute_details}</span>
                     </div>
                   )}
                   {(uploadedDocs.DISPUTE_LEGAL_DOC?.[0] || form.dispute_doc_id) && (
-                    <div className="flex items-center justify-between gap-2 p-1.5 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded text-xs">
+                    <div className="flex items-center justify-between gap-2 p-1.5 bg-success-50/60 dark:bg-success-950/20 border border-success-200 dark:border-success-800/60 rounded text-xs">
                       <div className="flex items-center gap-1.5 truncate">
-                        <FileCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        <span className="font-medium text-emerald-950 dark:text-emerald-200 truncate">
+                        <FileCheck className="h-3.5 w-3.5 text-success-600 shrink-0" />
+                        <span className="font-medium text-success-950 dark:text-success-200 truncate">
                           {form.dispute_doc_type || "Clearance"}: {uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.file_name || `Doc ID: ${form.dispute_doc_id}`}
                         </span>
                       </div>
@@ -4005,7 +4005,7 @@ export function Wizard({
                           size="sm"
                           type="button"
                           onClick={() => window.open(`/api/files/${uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.id || form.dispute_doc_id}/download`, "_blank")}
-                          className="h-6 px-2 text-[10px] gap-1 border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-semibold cursor-pointer shrink-0"
+                          className="h-6 px-2 text-xs gap-1 border-success-600 text-success-700 hover:bg-success-50 font-semibold cursor-pointer shrink-0"
                         >
                           <Eye className="h-3 w-3" /> View
                         </Button>
@@ -4021,19 +4021,19 @@ export function Wizard({
                     </span>
                     <div className="shrink-0 font-bold font-mono">
                       {form.is_free_from_encumbrances !== false ? (
-                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="text-success-700 bg-success-50 px-2 py-0.5 rounded border border-success-200">
                           {t("wizard.yes", "YES")}
                         </span>
                       ) : (
-                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                        <span className="text-destructive-700 bg-destructive-50 px-2 py-0.5 rounded border border-destructive-200">
                           {t("wizard.no", "NO")}
                         </span>
                       )}
                     </div>
                   </div>
                   {form.encumbrance_details && (
-                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
-                      <span className="font-semibold text-muted-foreground block text-[10px]">Encumbrance Details:</span>
+                    <div className="text-xs bg-background/80 p-2 rounded border text-muted-800 dark:text-muted-200">
+                      <span className="font-semibold text-muted-foreground block text-xs">Encumbrance Details:</span>
                       <span className="mt-0.5 block">{form.encumbrance_details}</span>
                     </div>
                   )}
@@ -4046,19 +4046,19 @@ export function Wizard({
                     </span>
                     <div className="shrink-0 font-bold font-mono">
                       {form.can_handover_possession !== false ? (
-                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="text-success-700 bg-success-50 px-2 py-0.5 rounded border border-success-200">
                           {t("wizard.yes", "YES")}
                         </span>
                       ) : (
-                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                        <span className="text-destructive-700 bg-destructive-50 px-2 py-0.5 rounded border border-destructive-200">
                           {t("wizard.no", "NO")}
                         </span>
                       )}
                     </div>
                   </div>
                   {form.possession_handover_reasons && (
-                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
-                      <span className="font-semibold text-muted-foreground block text-[10px]">Possession Reasons:</span>
+                    <div className="text-xs bg-background/80 p-2 rounded border text-muted-800 dark:text-muted-200">
+                      <span className="font-semibold text-muted-foreground block text-xs">Possession Reasons:</span>
                       <span className="mt-0.5 block">{form.possession_handover_reasons}</span>
                     </div>
                   )}
@@ -4071,19 +4071,19 @@ export function Wizard({
                     </span>
                     <div className="shrink-0 font-bold font-mono">
                       {form.opted_monetary_in_lieu_of_employment ? (
-                        <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                        <span className="text-warning-800 bg-warning-50 px-2 py-0.5 rounded border border-warning-200">
                           {t("wizard.yes", "YES")} (Accept One-Time Cash)
                         </span>
                       ) : (
-                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="text-success-700 bg-success-50 px-2 py-0.5 rounded border border-success-200">
                           {t("wizard.no", "NO")} (Prefer Employment Nomination via Form-V)
                         </span>
                       )}
                     </div>
                   </div>
                   {form.monetary_opt_reason && (
-                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
-                      <span className="font-semibold text-muted-foreground block text-[10px]">Preference Reason:</span>
+                    <div className="text-xs bg-background/80 p-2 rounded border text-muted-800 dark:text-muted-200">
+                      <span className="font-semibold text-muted-foreground block text-xs">Preference Reason:</span>
                       <span className="mt-0.5 block">{form.monetary_opt_reason}</span>
                     </div>
                   )}
@@ -4093,8 +4093,8 @@ export function Wizard({
 
             <div className="rounded-lg border bg-card p-3 space-y-2 shadow-2xs">
               <div className="flex items-center justify-between border-b pb-1.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <FileCheck className="h-4 w-4 text-emerald-600" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 dark:text-muted-100 flex items-center gap-1.5">
+                  <FileCheck className="h-4 w-4 text-success-600" />
                   5. {t("wizard.documents_title", "Attached Self-Attested Mandatory Documents")} (
                   {DOC_TYPES.reduce(
                     (sum, t) => sum + (uploadedDocs[t.key]?.length || 0),
@@ -4106,7 +4106,7 @@ export function Wizard({
                   variant="ghost"
                   size="sm"
                   onClick={() => onStepChange(3)}
-                  className="h-6 text-[11px] text-emerald-700 hover:bg-emerald-50"
+                  className="h-6 text-xs text-success-700 hover:bg-success-50"
                 >
                   Manage Files →
                 </Button>
@@ -4125,7 +4125,7 @@ export function Wizard({
                         <CheckCircle2
                           className={cn(
                             "h-4 w-4 shrink-0",
-                            doc ? "text-emerald-600" : "text-muted-foreground"
+                            doc ? "text-success-600" : "text-muted-foreground"
                           )}
                         />
                         <span className="font-medium truncate">
@@ -4150,12 +4150,12 @@ export function Wizard({
                               );
                             }
                           }}
-                          className="h-6 text-[10px] font-mono border-emerald-600 text-emerald-700 hover:bg-emerald-50 gap-1 px-2 shrink-0"
+                          className="h-6 text-xs font-mono border-success-600 text-success-700 hover:bg-success-50 gap-1 px-2 shrink-0"
                         >
                           <Eye className="h-3 w-3" /> View
                         </Button>
                       ) : (
-                        <span className="text-[10px] text-rose-600 font-mono italic shrink-0">
+                        <span className="text-xs text-destructive-600 font-mono italic shrink-0">
                           Not Attached
                         </span>
                       )}
@@ -4165,7 +4165,7 @@ export function Wizard({
               </div>
             </div>
 
-            <div className="rounded-lg border-2 border-emerald-600/40 bg-emerald-50/40 p-4 space-y-2">
+            <div className="rounded-lg border-2 border-success-600/40 bg-success-50/40 p-4 space-y-2">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
@@ -4173,9 +4173,9 @@ export function Wizard({
                   onChange={(e) =>
                     setForm({ ...form, certified_accurate: e.target.checked })
                   }
-                  className="mt-1 h-4 w-4 rounded border-border text-emerald-600 accent-emerald-600"
+                  className="mt-1 h-4 w-4 rounded border-border text-success-600 accent-emerald-600"
                 />
-                <span className="text-xs text-slate-800 leading-relaxed font-medium">
+                <span className="text-xs text-muted-800 leading-relaxed font-medium">
                   <strong>{t("wizard.cert_title")}:</strong>{" "}
                   {t("wizard.cert_text")}
                 </span>
@@ -4183,7 +4183,7 @@ export function Wizard({
             </div>
 
             {submitting && (
-              <div className="flex items-center justify-center gap-2 rounded-lg bg-amber-50 px-3 py-6 text-amber-800 dark:bg-amber-950/30">
+              <div className="flex items-center justify-center gap-2 rounded-lg bg-warning-50 px-3 py-6 text-warning-800 dark:bg-warning-950/30">
                 <Loader2 className="h-5 w-5 animate-spin" />
                 {t("wizard.submitting", "Submitting Form-I Claim — please do not refresh…")}
               </div>
@@ -4213,7 +4213,7 @@ export function Field({
         {required && <span className="text-destructive font-bold text-xs leading-none">*</span>}
       </Label>
       {children}
-      {hint && <p className="text-[11px] text-muted-foreground/70">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground/70">{hint}</p>}
     </div>
   );
 }
@@ -4221,7 +4221,7 @@ export function Field({
 export function InfoTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-border/60 bg-muted/30 p-2.5">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
       <p className="mt-0.5 text-sm font-medium">{value}</p>

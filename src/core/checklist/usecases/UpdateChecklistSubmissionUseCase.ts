@@ -304,6 +304,21 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
         return Result.fail(`Invalid UUID for chk_id: ${targetChkId}`);
       }
 
+      // G-7: Reject resubmission that would clobber an APPROVED submission
+      const existingSubmission = this.repo.findSubmission
+        ? await this.repo.findSubmission(targetChkId, req.checkableType, req.checkableId)
+        : null
+      if (existingSubmission && existingSubmission.status === 'APPROVED') {
+        const hasApproveRevoke = req.user?.permissions?.some(
+          (p: string) => p.includes('APPROVE') || p.includes('REVOKE') || p.includes('CHECKLIST_APPROVE')
+        ) ?? false
+        if (!hasApproveRevoke) {
+          return Result.fail(
+            `CHECKLIST_APPROVED_IMMUTABLE: Checklist item ${targetChkId} is already APPROVED. Resubmission requires approve/revoke permission.`
+          )
+        }
+      }
+
       const rawContextId = req.contextId || (req.respondentContext?.context_id as string | undefined) || ((req.respondentContext as any)?.contextId as string | undefined);
       const respondent_context = (rawContextId || req.respondentContext)
         ? {
@@ -398,12 +413,10 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
               }
             }
             if (candidateTasks.length === 0) {
-              candidateTasks = await client.workflow_task.findMany({
-                where: {
-                  task_type: 'CHECKLIST',
-                  status: 'PENDING',
-                },
-              });
+              // G-4: Fail closed — never complete another entity's checklist task.
+              // Do NOT fall back to a global scan of all PENDING CHECKLIST tasks.
+              // Only complete tasks that are scoped to this checkable entity.
+              candidateTasks = []
             }
 
             const matchingTasks = candidateTasks.filter((t: any) => {

@@ -47,6 +47,28 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
         return Result.fail('POOL_NOT_FOUND')
       }
 
+      // b. BR-02 XOR: Reject employment intake if share already took monetary-in-lieu-of-employment (AREA_EXHAUSTED_MONETARY)
+      // M8 XOR burn fires on disbursement; M9 intake must independently reject exhausted shares.
+      try {
+        const client = this.prismaClient ?? (await import('@/lib/db')).db
+        if (client?.form_i_claim?.findFirst && pool?.nominee_pan_hash) {
+          const exhaustedClaim = await client.form_i_claim.findFirst({
+            where: {
+              citizen_id_hash: pool.nominee_pan_hash,
+              opted_monetary_in_lieu_of_employment: true,
+            },
+            select: { id: true, claimant_name: true, opted_monetary_in_lieu_of_employment: true },
+          })
+          if (exhaustedClaim) {
+            return Result.fail(
+              `AREA_EXHAUSTED_MONETARY: Nominee ${exhaustedClaim.claimant_name || pool.nominee_name} has already opted for cash-in-lieu-of-employment (BR-02 XOR). Employment nomination rights irreversibly extinguished at M8 disbursement.`
+            )
+          }
+        }
+      } catch (_err) {
+        // Non-blocking: if lookup table unavailable, allow intake to proceed (defensive)
+      }
+
       // b. Verify pool project code is established (fail-loud statutory gate)
       if (!pool.proj_cd) {
         return Result.fail(

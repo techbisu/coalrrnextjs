@@ -285,20 +285,20 @@ export function NomineeDashboardView({
 
       {/* ─── MULTI-POOL FORM-A PENDING ALERTS ─── */}
       {isCandidate && pendingFormAPools.length > 0 && (
-        <div className="rounded-2xl border border-orange-300 bg-orange-50/80 p-4 shadow-xs dark:border-orange-900/60 dark:bg-orange-950/30 space-y-2">
+        <div className="rounded-2xl border border-warning-300 bg-warning-50/80 p-4 shadow-xs dark:border-warning-900/60 dark:bg-warning-950/30 space-y-2">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-orange-600 shrink-0" />
-            <h3 className="text-sm font-bold text-orange-950 dark:text-orange-200">
+            <AlertCircle className="h-4 w-4 text-warning-600 shrink-0" />
+            <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
               Form-A Signed Copy Pending Upload
             </h3>
-            <Badge variant="outline" className="border-orange-400 text-orange-800 dark:border-orange-700 dark:text-orange-300 text-[10px] ml-auto">
+            <Badge variant="outline" className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs ml-auto">
               {pendingFormAPools.length} Pool(s) Pending
             </Badge>
           </div>
           <div className="space-y-1.5 text-xs">
             {pendingFormAPools.map((p, i) => (
-                <div key={p.pool_id || i} className="flex items-center justify-between rounded-lg bg-orange-100/60 dark:bg-orange-900/30 px-3 py-1.5">
-                  <span className="font-medium text-orange-900 dark:text-orange-200">
+                <div key={p.pool_id || i} className="flex items-center justify-between rounded-lg bg-warning-100/60 dark:bg-warning-900/30 px-3 py-1.5">
+                  <span className="font-medium text-warning-900 dark:text-warning-200">
                     {p.project_name || p.proj_cd} — {Number(p.pooled_acreage || 0).toFixed(2)} Acres
                   </span>
                   <button
@@ -307,7 +307,7 @@ export function NomineeDashboardView({
                       if (idx >= 0) setSelectedPoolIndex(idx)
                       setFormAUploadOpen(true)
                     }}
-                    className="text-[11px] font-semibold text-orange-700 hover:text-orange-900 dark:text-orange-300 underline underline-offset-2 cursor-pointer"
+                    className="text-xs font-semibold text-warning-700 hover:text-warning-900 dark:text-warning-300 underline underline-offset-2 cursor-pointer"
                   >
                     Upload Now
                   </button>
@@ -315,7 +315,7 @@ export function NomineeDashboardView({
               ))
             }
           </div>
-          <p className="text-[11px] text-orange-800/80 dark:text-orange-300/80">
+          <p className="text-xs text-warning-800/80 dark:text-warning-300/80">
             Employment application cannot proceed until all nomination pools have a signed Form-A copy attached.
           </p>
         </div>
@@ -335,10 +335,10 @@ export function NomineeDashboardView({
                 className={cn(
                   'text-xs font-semibold',
                   isAppointed
-                    ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    ? 'border-success-400 bg-success-50 text-success-800 dark:bg-success-950/60 dark:text-success-300'
                     : thresholdMet
-                    ? 'border-blue-400 bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                    : 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    ? 'border-info-400 bg-info-50 text-info-800 dark:bg-info-950/60 dark:text-info-300'
+                    : 'border-warning-400 bg-warning-50 text-warning-800 dark:bg-warning-950/60 dark:text-warning-300'
                 )}
               >
                 {isAppointed
@@ -368,31 +368,31 @@ export function NomineeDashboardView({
             {/* Metadata Pills */}
             <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
               <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
-                <p className="text-[11px] text-muted-foreground">Colliery Project</p>
+                <p className="text-xs text-muted-foreground">Colliery Project</p>
                 <p className="font-semibold text-foreground truncate text-xs sm:text-sm">
                   {activePool?.project_name || activePool?.proj_cd || activeApp?.proj_cd || 'ECL Colliery'}
                 </p>
               </div>
 
               <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
-                <p className="text-[11px] text-muted-foreground">Pooled Land Holding</p>
+                <p className="text-xs text-muted-foreground">Pooled Land Holding</p>
                 <p className="font-bold text-foreground text-xs sm:text-sm">
                   {pooledAcreage.toFixed(4)} Acres
                 </p>
               </div>
 
               <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
-                <p className="text-[11px] text-muted-foreground">Application Code</p>
+                <p className="text-xs text-muted-foreground">Application Code</p>
                 <p className="font-mono font-semibold text-foreground truncate text-xs sm:text-sm">
                   {activeApp?.application_code || (thresholdMet ? 'In Scrutiny' : 'Pooling Stage')}
                 </p>
               </div>
 
               <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
-                <p className="text-[11px] text-muted-foreground">Job Serial Number</p>
+                <p className="text-xs text-muted-foreground">Job Serial Number</p>
                 <p className="font-mono font-bold text-xs sm:text-sm truncate">
                   {activeApp?.job_serial_code ? (
-                    <span className="text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                    <span className="text-success-700 dark:text-success-300 flex items-center gap-1">
                       <Lock className="h-3 w-3 shrink-0" /> {activeApp.job_serial_code}
                     </span>
                   ) : (
@@ -412,9 +412,9 @@ export function NomineeDashboardView({
               </span>
             </div>
             <Progress value={acreagePercent} className="h-2.5 bg-purple-100 dark:bg-purple-950" />
-            <div className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="mt-2.5 flex items-center justify-between text-xs text-muted-foreground">
               <span>Required: {minRequiredAcreage.toFixed(2)} Acres</span>
-              <span className={cn('font-semibold', thresholdMet ? 'text-emerald-600' : 'text-amber-600')}>
+              <span className={cn('font-semibold', thresholdMet ? 'text-success-600' : 'text-warning-600')}>
                 {thresholdMet ? 'Requirement Met' : `${(minRequiredAcreage - pooledAcreage).toFixed(2)} Acres Remaining`}
               </span>
             </div>
@@ -424,16 +424,16 @@ export function NomineeDashboardView({
 
       {/* ─── 1.4 NOMINEE LANDOWNER CLAIM ACTION BANNER ─── */}
       {onOpenFormIClaim && (
-        <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/80 via-card to-card p-4 shadow-2xs dark:border-emerald-900/50 dark:from-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl border border-success-200/90 bg-gradient-to-r from-success-soft/80 via-card to-card p-4 shadow-2xs dark:border-success-900/50 dark:from-success-soft/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 shrink-0">
+            <div className="rounded-xl bg-success-100 p-2.5 text-success-700 dark:bg-success-900/40 dark:text-success-300 shrink-0">
               <FileText className="h-5 w-5" />
             </div>
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-foreground">
                 Do you also own land acquired by Eastern Coalfields Limited?
               </h3>
-              <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs sm:text-xs text-muted-foreground mt-0.5">
                 Nominees who also hold an ownership share in acquired land can file a statutory Form-I claim directly with their Title Deed / Parcha — no prior share registration or PAN pre-entry required.
               </p>
             </div>
@@ -441,7 +441,7 @@ export function NomineeDashboardView({
           <Button
             size="sm"
             onClick={onOpenFormIClaim}
-            className="h-9 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs shrink-0 cursor-pointer"
+            className="h-9 px-4 text-xs font-semibold bg-success-600 hover:bg-success-700 text-white shadow-xs shrink-0 cursor-pointer"
           >
             + File Form-I Claim
           </Button>
@@ -450,17 +450,17 @@ export function NomineeDashboardView({
 
       {/* ─── 1.5 CANDIDATE PERSONA / APPLICATION ACTION BANNER ─── */}
       {thresholdMet && !isCandidate && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+        <div className="rounded-2xl border border-warning-300 bg-warning-50/80 p-5 shadow-xs dark:border-warning-900/60 dark:bg-warning-950/30">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="rounded-xl bg-amber-100 p-2.5 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 shrink-0">
+              <div className="rounded-xl bg-warning-100 p-2.5 text-warning-700 dark:bg-warning-900/50 dark:text-warning-300 shrink-0">
                 <AlertCircle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-sm font-bold text-amber-950 dark:text-amber-200">
+                <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
                   Mandatory Nominee Persona Action Required
                 </h3>
-                <p className="text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
+                <p className="text-xs text-warning-900 dark:text-warning-300 leading-relaxed">
                   Nomination goal reached (2.0000 Acres). Candidate{' '}
                   <span className="font-semibold text-foreground">
                     {activePool?.nominee_name || 'Nominee Candidate'}
@@ -471,7 +471,7 @@ export function NomineeDashboardView({
             </div>
             <Badge
               variant="outline"
-              className="text-xs shrink-0 self-start sm:self-auto border-amber-400 text-amber-800 dark:border-amber-700 dark:text-amber-300 font-semibold"
+              className="text-xs shrink-0 self-start sm:self-auto border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 font-semibold"
             >
               Candidate Login Required
             </Badge>
@@ -480,29 +480,29 @@ export function NomineeDashboardView({
       )}
 
       {thresholdMet && isCandidate && !hasSubmittedApp && !activePool?.signed_form_a_doc_id && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+        <div className="rounded-2xl border border-warning-300 bg-warning-50/80 p-5 shadow-xs dark:border-warning-900/60 dark:bg-warning-950/30">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="rounded-xl bg-amber-100 p-2.5 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 shrink-0">
+              <div className="rounded-xl bg-warning-100 p-2.5 text-warning-700 dark:bg-warning-900/50 dark:text-warning-300 shrink-0">
                 <AlertCircle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-amber-950 dark:text-amber-200">
+                  <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
                     Form-A Signed Copy Required
                   </h3>
-                  <Badge variant="outline" className="border-amber-400 text-amber-800 dark:border-amber-700 dark:text-amber-300 text-[10px]">
+                  <Badge variant="outline" className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs">
                     Action Required
                   </Badge>
                 </div>
-                <p className="text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
+                <p className="text-xs text-warning-900 dark:text-warning-300 leading-relaxed">
                   Complete Form-A upload first before starting the application. A physically signed and witnessed Form-A copy must be attached to the nomination pool to unlock the Employment Application (Form-V &amp; VI).
                 </p>
               </div>
             </div>
             <Button
               onClick={() => setFormAUploadOpen(true)}
-              className="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
+              className="bg-warning-600 hover:bg-warning-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
             >
               <UploadCloud className="h-4 w-4" />
               Upload Signed Form-A
@@ -512,29 +512,29 @@ export function NomineeDashboardView({
       )}
 
       {thresholdMet && isCandidate && !hasSubmittedApp && Boolean(activePool?.signed_form_a_doc_id) && !allFormAUploaded && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+        <div className="rounded-2xl border border-warning-300 bg-warning-50/80 p-5 shadow-xs dark:border-warning-900/60 dark:bg-warning-950/30">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="rounded-xl bg-amber-100 p-2.5 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 shrink-0">
+              <div className="rounded-xl bg-warning-100 p-2.5 text-warning-700 dark:bg-warning-900/50 dark:text-warning-300 shrink-0">
                 <Lock className="h-5 w-5" />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-amber-950 dark:text-amber-200">
+                  <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
                     All Nomination Pools Require Signed Form-A
                   </h3>
-                  <Badge variant="outline" className="border-amber-400 text-amber-800 dark:border-amber-700 dark:text-amber-300 text-[10px]">
+                  <Badge variant="outline" className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs">
                     {pendingFormAPools.length} Pending
                   </Badge>
                 </div>
-                <p className="text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
+                <p className="text-xs text-warning-900 dark:text-warning-300 leading-relaxed">
                   All nomination pools must have a signed Form-A uploaded first before starting the Employment Application (Form-V &amp; VI). Please upload the remaining {pendingFormAPools.length} Form-A document(s) above.
                 </p>
               </div>
             </div>
             <Button
               disabled
-              className="bg-amber-600/50 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-not-allowed"
+              className="bg-warning-600/50 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-not-allowed"
             >
               <Lock className="h-4 w-4" />
               Start Application (Form-V &amp; VI)
@@ -544,27 +544,27 @@ export function NomineeDashboardView({
       )}
 
       {thresholdMet && isCandidate && !hasSubmittedApp && Boolean(activePool?.signed_form_a_doc_id) && allFormAUploaded && (
-        <div className="rounded-2xl border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-card p-5 shadow-xs dark:border-emerald-800 dark:from-emerald-950/40 dark:via-teal-950/20">
+        <div className="rounded-2xl border border-success-300 bg-gradient-to-r from-success-soft via-info-soft to-card p-5 shadow-xs dark:border-success-800 dark:from-success-soft dark:via-info-soft">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 shrink-0">
+              <div className="rounded-xl bg-success-100 p-2.5 text-success-700 dark:bg-success-900/40 dark:text-success-300 shrink-0">
                 <Sparkles className="h-5 w-5" />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-emerald-950 dark:text-emerald-200">
+                  <h3 className="text-sm font-bold text-success-950 dark:text-success-200">
                     Statutory Threshold Met (2.00+ Acres)
                   </h3>
-                  <Badge className="bg-emerald-600 text-white text-[10px]">Ready to Apply</Badge>
+                  <Badge className="bg-success-600 text-white text-xs">Ready to Apply</Badge>
                 </div>
-                <p className="text-xs text-emerald-900 dark:text-emerald-300 leading-relaxed">
+                <p className="text-xs text-success-900 dark:text-success-300 leading-relaxed">
                   You are eligible to submit your Employment Application (Form-V &amp; Form-VI) under Coal India R&amp;R Policy 2012 norms.
                 </p>
               </div>
             </div>
             <Button
               onClick={() => setIsApplicationWizardOpen(true)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
+              className="bg-success-600 hover:bg-success-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
             >
               Start Application (Form-V &amp; VI)
               <ArrowRight className="h-4 w-4" />
@@ -587,7 +587,7 @@ export function NomineeDashboardView({
                   </h3>
                   <Badge
                     variant="outline"
-                    className="border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 text-[10px]"
+                    className="border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 text-xs"
                   >
                     {activeApp?.state || activePool?.applications?.[0]?.state || 'SUBMITTED'}
                   </Badge>
@@ -669,7 +669,7 @@ export function NomineeDashboardView({
                 className={cn(
                   'relative rounded-xl border p-3.5 transition-all flex flex-col justify-between space-y-2',
                   status === 'completed'
-                    ? 'border-emerald-300 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20'
+                    ? 'border-success-300 bg-success-50/50 dark:border-success-900/60 dark:bg-success-950/20'
                     : status === 'current'
                     ? 'border-purple-400 bg-purple-50/60 shadow-xs dark:border-purple-800 dark:bg-purple-950/30'
                     : 'border-border/60 bg-muted/20 opacity-70'
@@ -678,9 +678,9 @@ export function NomineeDashboardView({
                 <div className="flex items-center justify-between">
                   <div
                     className={cn(
-                      'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold',
+                      'flex h-9 w-7 items-center justify-center rounded-full text-xs font-bold',
                       status === 'completed'
-                        ? 'bg-emerald-600 text-white'
+                        ? 'bg-success-600 text-white'
                         : status === 'current'
                         ? 'bg-purple-600 text-white animate-pulse'
                         : 'bg-muted text-muted-foreground'
@@ -691,9 +691,9 @@ export function NomineeDashboardView({
                   <Badge
                     variant="outline"
                     className={cn(
-                      'text-[10px] px-1.5 py-0',
+                      'text-xs px-1.5 py-0',
                       status === 'completed'
-                        ? 'border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-300'
+                        ? 'border-success-300 text-success-700 dark:border-success-800 dark:text-success-300'
                         : status === 'current'
                         ? 'border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 font-bold'
                         : 'border-border text-muted-foreground'
@@ -705,8 +705,8 @@ export function NomineeDashboardView({
 
                 <div>
                   <h3 className="text-xs font-bold text-foreground">{s.title}</h3>
-                  <p className="text-[11px] font-medium text-purple-700 dark:text-purple-400">{s.subtitle}</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-2 leading-tight">
+                  <p className="text-xs font-medium text-purple-700 dark:text-purple-400">{s.subtitle}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2 leading-tight">
                     {s.desc}
                   </p>
                 </div>
@@ -747,7 +747,7 @@ export function NomineeDashboardView({
                     </h3>
                     <Badge
                       variant="outline"
-                      className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-[10px] flex items-center gap-1 font-mono font-semibold"
+                      className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-xs flex items-center gap-1 font-mono font-semibold"
                     >
                       <Sparkles className="h-3 w-3 text-purple-600" />
                       DocxEngine
@@ -761,10 +761,10 @@ export function NomineeDashboardView({
               <Badge
                 variant="outline"
                 className={cn(
-                  'text-[10px] shrink-0 font-semibold',
+                  'text-xs shrink-0 font-semibold',
                   activePool?.signed_form_a_doc_id
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                    ? 'border-success-300 bg-success-50 text-success-700 dark:bg-success-950/60 dark:text-success-300'
+                    : 'border-warning-300 bg-warning-50 text-warning-700 dark:bg-warning-950/60 dark:text-warning-300'
                 )}
               >
                 {activePool?.signed_form_a_doc_id ? 'Signed Copy Attached' : 'Awaiting Physical Upload'}
@@ -772,20 +772,20 @@ export function NomineeDashboardView({
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Download the official pre-filled Form-A generated dynamically by DocxEngine (<code className="text-[11px] font-mono font-medium text-purple-700 dark:text-purple-300">Form-A-Template.docx</code>), print on legal paper, affix candidate and landowner
+              Download the official pre-filled Form-A generated dynamically by DocxEngine (<code className="text-xs font-mono font-medium text-purple-700 dark:text-purple-300">Form-A-Template.docx</code>), print on legal paper, affix candidate and landowner
               wet-ink signatures along with two independent witnesses, and upload the signed copy.
             </p>
 
             {activePool?.signed_form_a_doc_id && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5 dark:border-emerald-900/40 dark:bg-emerald-950/20 text-xs flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-medium">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Form-A Digitally Archived
+              <div className="rounded-lg border border-success-200 bg-success-50/50 p-2.5 dark:border-success-900/40 dark:bg-success-950/20 text-xs flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-success-800 dark:text-success-300 font-medium">
+                  <CheckCircle2 className="h-4 w-4 text-success-600" /> Form-A Digitally Archived
                 </span>
                 <a
                   href={`/api/files/${activePool.signed_form_a_doc_id}/download`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[11px] font-semibold text-emerald-700 hover:underline dark:text-emerald-300 flex items-center gap-1"
+                  className="text-xs font-semibold text-success-700 hover:underline dark:text-success-300 flex items-center gap-1"
                 >
                   <Eye className="h-3.5 w-3.5" /> View Uploaded Copy
                 </a>
@@ -796,7 +796,7 @@ export function NomineeDashboardView({
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/50">
             {activePool ? (
               <>
-                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer">
+                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 cursor-pointer">
                   <a
                     href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=pdf`}
                     target="_blank"
@@ -806,7 +806,7 @@ export function NomineeDashboardView({
                   </a>
                 </Button>
 
-                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-300">
+                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 cursor-pointer border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-300">
                   <a
                     href={`/api/employment/documents/download-acknowledgment?application_id=${encodeURIComponent(activeApp?.application_id || activeApp?.id || '')}&pool_id=${encodeURIComponent(activePool?.pool_id || activeApp?.pool_id || '')}`}
                     target="_blank"
@@ -816,13 +816,13 @@ export function NomineeDashboardView({
                   </a>
                 </Button>
 
-                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer">
+                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 cursor-pointer">
                   <a
                     href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=docx`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <Download className="h-3.5 w-3.5 text-blue-600" /> Download Form-A (Word/DOCX)
+                    <Download className="h-3.5 w-3.5 text-info-600" /> Download Form-A (Word/DOCX)
                   </a>
                 </Button>
 
@@ -830,7 +830,7 @@ export function NomineeDashboardView({
                   size="sm"
                   variant="outline"
                   onClick={() => setIsDocumentCenterOpen(true)}
-                  className="h-8 text-xs gap-1.5 border-purple-300 text-purple-700 hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer"
+                  className="h-9 text-xs gap-1.5 border-purple-300 text-purple-700 hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer"
                 >
                   <FileText className="h-3.5 w-3.5" /> Document Center
                 </Button>
@@ -838,7 +838,7 @@ export function NomineeDashboardView({
                 <Button
                   size="sm"
                   onClick={() => setFormAUploadOpen(true)}
-                  className="h-8 text-xs bg-purple-600 hover:bg-purple-700 text-white gap-1.5 ml-auto cursor-pointer"
+                  className="h-9 text-xs bg-purple-600 hover:bg-purple-700 text-white gap-1.5 ml-auto cursor-pointer"
                 >
                   <UploadCloud className="h-3.5 w-3.5" />
                   {activePool.signed_form_a_doc_id ? 'Replace Signed Copy' : 'Upload Signed Copy'}
@@ -855,7 +855,7 @@ export function NomineeDashboardView({
           <div className="space-y-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-blue-100 p-2.5 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 shrink-0">
+                <div className="rounded-xl bg-info-100 p-2.5 text-info-700 dark:bg-info-900/40 dark:text-info-300 shrink-0">
                   <CheckSquare className="h-5 w-5" />
                 </div>
                 <div>
@@ -867,7 +867,7 @@ export function NomineeDashboardView({
                   </p>
                 </div>
               </div>
-              <Badge variant="outline" className="text-[10px] border-blue-300 text-blue-700 dark:border-blue-800 dark:text-blue-300 shrink-0">
+              <Badge variant="outline" className="text-xs border-info-300 text-info-700 dark:border-info-800 dark:text-info-300 shrink-0">
                 4 Verification Gates
               </Badge>
             </div>
@@ -893,7 +893,7 @@ export function NomineeDashboardView({
                       <div key={c.key} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5">
                         <span className="font-medium">{c.label}</span>
                         {val === true ? (
-                          <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                          <span className="text-success-600 font-semibold flex items-center gap-1">
                             <CheckCircle2 className="h-3.5 w-3.5" /> Verified
                           </span>
                         ) : val === false ? (
@@ -914,14 +914,14 @@ export function NomineeDashboardView({
           </div>
 
           <div className="flex items-center justify-between pt-2 border-t border-border/50">
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Review requirements &amp; guidelines
             </span>
             <Button
               size="sm"
               variant="outline"
               onClick={() => setChecklistOpen(true)}
-              className="h-8 text-xs gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+              className="h-9 text-xs gap-1.5 border-info-300 text-info-700 hover:bg-info-50 dark:hover:bg-info-950/40"
             >
               <Eye className="h-3.5 w-3.5" /> View Checklist Details
             </Button>
@@ -933,7 +933,7 @@ export function NomineeDashboardView({
           <div className="space-y-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-teal-100 p-2.5 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300 shrink-0">
+                <div className="rounded-xl bg-brand-100 p-2.5 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300 shrink-0">
                   <Stethoscope className="h-5 w-5" />
                 </div>
                 <div>
@@ -948,10 +948,10 @@ export function NomineeDashboardView({
               <Badge
                 variant="outline"
                 className={cn(
-                  'text-[10px] shrink-0',
+                  'text-xs shrink-0',
                   ['WEBSITE_PUBLICATION', 'APPOINTED'].includes(appState)
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'border-teal-300 bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
+                    ? 'border-success-300 bg-success-50 text-success-700 dark:bg-success-950/60 dark:text-success-300'
+                    : 'border-brand-300 bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
                 )}
               >
                 {['WEBSITE_PUBLICATION', 'APPOINTED'].includes(appState)
@@ -965,7 +965,7 @@ export function NomineeDashboardView({
               Central Hospital (Sanctoria / Kalla) under Form-O of the Coal Mines Regulations.
             </p>
 
-            <div className="rounded-xl border border-teal-200/60 bg-teal-50/40 p-3 dark:border-teal-900/50 dark:bg-teal-950/20 text-xs space-y-1">
+            <div className="rounded-xl border border-brand-200/60 bg-brand-50/40 p-3 dark:border-brand-900/50 dark:bg-brand-950/20 text-xs space-y-1">
               <div className="flex justify-between items-center text-muted-foreground">
                 <span>Designated Hospital:</span>
                 <span className="font-semibold text-foreground">ECL Central Hospital, Sanctoria</span>
@@ -982,14 +982,14 @@ export function NomineeDashboardView({
           </div>
 
           <div className="flex items-center justify-between pt-2 border-t border-border/50">
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Colliery Medical Call Slip
             </span>
             <Button
               size="sm"
               variant="outline"
               onClick={() => setMedicalSlipOpen(true)}
-              className="h-8 text-xs gap-1.5 border-teal-300 text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40"
+              className="h-9 text-xs gap-1.5 border-brand-300 text-brand-700 hover:bg-brand-50 dark:hover:bg-brand-950/40"
             >
               <FileText className="h-3.5 w-3.5" /> Medical Board Instructions
             </Button>
@@ -1001,7 +1001,7 @@ export function NomineeDashboardView({
           <div className="space-y-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 shrink-0">
+                <div className="rounded-xl bg-success-100 p-2.5 text-success-700 dark:bg-success-900/40 dark:text-success-300 shrink-0">
                   <Award className="h-5 w-5" />
                 </div>
                 <div>
@@ -1016,9 +1016,9 @@ export function NomineeDashboardView({
               <Badge
                 variant="outline"
                 className={cn(
-                  'text-[10px] shrink-0',
+                  'text-xs shrink-0',
                   isAppointed
-                    ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold'
+                    ? 'border-success-400 bg-success-50 text-success-800 dark:bg-success-950/60 dark:text-success-300 font-bold'
                     : 'border-border text-muted-foreground'
                 )}
               >
@@ -1027,10 +1027,10 @@ export function NomineeDashboardView({
             </div>
 
             {isAppointed ? (
-              <div className="rounded-xl border border-emerald-300 bg-emerald-50/60 p-3.5 dark:border-emerald-900 dark:bg-emerald-950/40 text-xs space-y-2">
+              <div className="rounded-xl border border-success-300 bg-success-50/60 p-3.5 dark:border-success-900 dark:bg-success-950/40 text-xs space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Permanent Job Serial:</span>
-                  <span className="font-mono text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                  <span className="font-mono text-sm font-bold text-success-800 dark:text-success-200">
                     {activeApp?.job_serial_code || `JOB/${activeApp?.proj_cd}/0001`}
                   </span>
                 </div>
@@ -1057,7 +1057,7 @@ export function NomineeDashboardView({
               <Button
                 asChild
                 size="sm"
-                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 w-full font-semibold"
+                className="h-9 text-xs bg-success-600 hover:bg-success-700 text-white gap-1.5 w-full font-semibold"
               >
                 <a
                   href={`/api/employment/documents/download-appointment-letter?application_id=${activeApp?.application_id || activeApp?.id || activePool?.pool_id}`}
@@ -1089,10 +1089,10 @@ export function NomineeDashboardView({
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="rounded-md bg-background px-2.5 py-1 text-[11px] font-semibold text-foreground border">
+          <span className="rounded-md bg-background px-2.5 py-1 text-xs font-semibold text-foreground border">
             {citizenConfig.contact.landOfficePhone}
           </span>
-          <span className="rounded-md bg-background px-2.5 py-1 text-[11px] font-semibold text-foreground border">
+          <span className="rounded-md bg-background px-2.5 py-1 text-xs font-semibold text-foreground border">
             {citizenConfig.contact.landOfficeEmail}
           </span>
         </div>
@@ -1125,32 +1125,32 @@ export function NomineeDashboardView({
                 }}
               />
               <label htmlFor="form-a-file-input" className="cursor-pointer space-y-2 block">
-                <UploadCloud className="mx-auto h-8 w-8 text-purple-600" />
+                <UploadCloud className="mx-auto h-9 w-8 text-purple-600" />
                 <p className="font-semibold text-foreground">
                   {uploadFile ? uploadFile.name : 'Select scanned signed Form-A document'}
                 </p>
-                <p className="text-[11px] text-muted-foreground">PDF, PNG, or JPG up to 10 MB</p>
+                <p className="text-xs text-muted-foreground">PDF, PNG, or JPG up to 10 MB</p>
               </label>
             </div>
 
             {/* Witness 1 */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label htmlFor="w1_name" className="text-[11px]">Witness 1 Name</Label>
+                <Label htmlFor="w1_name" className="text-xs">Witness 1 Name</Label>
                 <Input
                   id="w1_name"
                   placeholder="Full Name"
-                  className="h-8 text-xs"
+                  className="h-9 text-xs"
                   value={witness1Name}
                   onChange={(e) => setWitness1Name(e.target.value)}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="w1_contact" className="text-[11px]">Witness 1 Contact / Aadhaar</Label>
+                <Label htmlFor="w1_contact" className="text-xs">Witness 1 Contact / Aadhaar</Label>
                 <Input
                   id="w1_contact"
                   placeholder="Phone or Last 4"
-                  className="h-8 text-xs"
+                  className="h-9 text-xs"
                   value={witness1Contact}
                   onChange={(e) => setWitness1Contact(e.target.value)}
                 />
@@ -1158,23 +1158,23 @@ export function NomineeDashboardView({
             </div>
 
             {/* Witness 2 */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label htmlFor="w2_name" className="text-[11px]">Witness 2 Name</Label>
+                <Label htmlFor="w2_name" className="text-xs">Witness 2 Name</Label>
                 <Input
                   id="w2_name"
                   placeholder="Full Name"
-                  className="h-8 text-xs"
+                  className="h-9 text-xs"
                   value={witness2Name}
                   onChange={(e) => setWitness2Name(e.target.value)}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="w2_contact" className="text-[11px]">Witness 2 Contact / Aadhaar</Label>
+                <Label htmlFor="w2_contact" className="text-xs">Witness 2 Contact / Aadhaar</Label>
                 <Input
                   id="w2_contact"
                   placeholder="Phone or Last 4"
-                  className="h-8 text-xs"
+                  className="h-9 text-xs"
                   value={witness2Contact}
                   onChange={(e) => setWitness2Contact(e.target.value)}
                 />
@@ -1208,7 +1208,7 @@ export function NomineeDashboardView({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
-              <CheckSquare className="h-5 w-5 text-blue-600" />
+              <CheckSquare className="h-5 w-5 text-info-600" />
               Candidate Statutory Intake Checklist
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -1220,9 +1220,9 @@ export function NomineeDashboardView({
             <div className="rounded-xl border p-3 space-y-1 bg-muted/20">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-foreground">1. Matriculation / Class 10th Certificate</span>
-                <Badge variant="outline" className="border-emerald-300 text-emerald-700 text-[10px]">Verified</Badge>
+                <Badge variant="outline" className="border-success-300 text-success-700 text-xs">Verified</Badge>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Serves as conclusive proof of age and minimum educational qualification.
               </p>
             </div>
@@ -1230,9 +1230,9 @@ export function NomineeDashboardView({
             <div className="rounded-xl border p-3 space-y-1 bg-muted/20">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-foreground">2. Land Loser Non-Employment Affidavit</span>
-                <Badge variant="outline" className="border-blue-300 text-blue-700 text-[10px]">Under Review</Badge>
+                <Badge variant="outline" className="border-info-300 text-info-700 text-xs">Under Review</Badge>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Executed on ₹100 Non-Judicial Stamp Paper declaring no other family member has obtained employment against this holding.
               </p>
             </div>
@@ -1240,9 +1240,9 @@ export function NomineeDashboardView({
             <div className="rounded-xl border p-3 space-y-1 bg-muted/20">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-foreground">3. Police Verification Form</span>
-                <Badge variant="outline" className="text-[10px]">Pending Station Report</Badge>
+                <Badge variant="outline" className="text-xs">Pending Station Report</Badge>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Character &amp; Antecedents certificate verified by local Police Station.
               </p>
             </div>
@@ -1250,9 +1250,9 @@ export function NomineeDashboardView({
             <div className="rounded-xl border p-3 space-y-1 bg-muted/20">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-foreground">4. Medical Fitness Standard A-1</span>
-                <Badge variant="outline" className="border-teal-300 text-teal-700 text-[10px]">Fit for Underground</Badge>
+                <Badge variant="outline" className="border-brand-300 text-brand-700 text-xs">Fit for Underground</Badge>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Clearance certificate from ECL Central Hospital Medical Board.
               </p>
             </div>
@@ -1271,7 +1271,7 @@ export function NomineeDashboardView({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
-              <Stethoscope className="h-5 w-5 text-teal-600" />
+              <Stethoscope className="h-5 w-5 text-brand-600" />
               Colliery Medical Board Examination Instructions
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -1280,8 +1280,8 @@ export function NomineeDashboardView({
           </DialogHeader>
 
           <div className="space-y-3 py-2 text-xs">
-            <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 dark:border-teal-900 dark:bg-teal-950/20 space-y-2">
-              <p className="font-bold text-teal-900 dark:text-teal-200">
+            <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-3 dark:border-brand-900 dark:bg-brand-950/20 space-y-2">
+              <p className="font-bold text-brand-900 dark:text-brand-200">
                 Reporting Venue &amp; Timings
               </p>
               <p className="text-muted-foreground">

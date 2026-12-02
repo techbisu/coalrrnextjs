@@ -188,7 +188,7 @@ export function ChecklistActionDrawer({
           <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-1.5">
             <div className="flex justify-between items-center">
               <span className="text-muted-foreground">{t('col_phase', 'Phase')}:</span>
-              <Badge variant="outline" className="font-mono text-[11px]">
+              <Badge variant="outline" className="font-mono text-xs">
                 {task.phase_code}
               </Badge>
             </div>
@@ -238,7 +238,7 @@ export function ChecklistActionDrawer({
                   onClick={() => toggleItem(item.id)}
                   className={`flex items-start gap-3 rounded-lg border p-3 transition-colors cursor-pointer select-none ${
                     item.checked
-                      ? 'border-emerald-500/50 bg-emerald-50/50 dark:bg-emerald-950/20'
+                      ? 'border-success-500/50 bg-success-50/50 dark:bg-success-950/20'
                       : 'border-border bg-card hover:bg-muted/40'
                   }`}
                 >
@@ -250,21 +250,21 @@ export function ChecklistActionDrawer({
                   />
                   <div className="flex-1 space-y-1 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className={`font-medium ${item.checked ? 'text-emerald-900 dark:text-emerald-200' : 'text-foreground'}`}>
+                      <span className={`font-medium ${item.checked ? 'text-success-900 dark:text-success-200' : 'text-foreground'}`}>
                         {item.label}
                       </span>
                       {item.required ? (
-                        <Badge variant="outline" className="text-[10px] text-destructive border-destructive/40">
+                        <Badge variant="outline" className="text-xs text-destructive border-destructive/40">
                           {t('required', 'Required')}
                         </Badge>
                       ) : (
-                        <Badge variant="secondary" className="text-[10px]">
+                        <Badge variant="secondary" className="text-xs">
                           {t('optional', 'Optional')}
                         </Badge>
                       )}
                     </div>
                     {item.description && (
-                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      <p className="text-xs text-muted-foreground leading-relaxed">
                         {item.description}
                       </p>
                     )}
@@ -306,7 +306,7 @@ export function ChecklistActionDrawer({
             size="sm"
             onClick={handleComplete}
             disabled={!canComplete || submitting}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="bg-success-600 hover:bg-success-700 text-white"
           >
             {submitting ? (
               <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />

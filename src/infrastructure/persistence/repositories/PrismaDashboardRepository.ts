@@ -68,7 +68,7 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       // 4. Payrolls
       db.compensation_payroll.count(),
       db.compensation_payroll.aggregate({
-        where: { state: { not: 'Published' } },
+        where: { state: { not: 'AWARD_PUBLISHED' } },
         _sum: { total_award: true },
       }),
       db.compensation_payroll.groupBy({ by: ['state'], _count: { id: true } }),

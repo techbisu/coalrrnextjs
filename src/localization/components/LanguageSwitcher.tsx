@@ -60,7 +60,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2">
       <Select value={currentLocale} onValueChange={onSelectChange} disabled={isPending}>
-        <SelectTrigger className={cn('h-8 text-xs', compact ? 'w-[84px] sm:w-[120px]' : 'w-[120px]')}>
+        <SelectTrigger className={cn('h-9 text-xs', compact ? 'w-[84px] sm:w-[120px]' : 'w-[120px]')}>
           <SelectValue placeholder="language" />
         </SelectTrigger>
         <SelectContent>

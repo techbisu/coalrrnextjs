@@ -108,6 +108,16 @@ export const LockPossessionSchema = z.object({
   witness_note: z.string().optional().nullable(),
   surveyor_name: z.string().optional().nullable(),
   actor_id: z.string().optional().nullable(),
+  /** M5 Fix 14: Absentee landlord plots present in this possession record */
+  absentee_landlord_plots: z.boolean().optional().default(false),
+  /** M5 Fix 14: Escrow verified for absentee landlord compensation */
+  absentee_escrow_verified: z.boolean().optional().default(false),
+  /** M5 Fix 14: Escrow setup complete flag */
+  escrow_setup_complete: z.boolean().optional().default(false),
+  /** M5 Fix 2: CBA Section 11 gazette notification */
+  s11_notified: z.boolean().optional().default(false),
+  /** M5 Fix 1: RFCTLARR Section 38 payment prerequisite */
+  payment_recorded: z.boolean().optional().default(false),
 }).strict();
 
 export type LockPossessionInput = z.input<typeof LockPossessionSchema>;

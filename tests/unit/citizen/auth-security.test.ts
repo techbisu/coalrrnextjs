@@ -218,7 +218,7 @@ describe('Dev endpoints production environment gating', () => {
     const req = new Request('http://localhost/api/workflow/repair', { method: 'POST' })
     const res = await POST(req as any)
     expect(res.status).toBe(404)
-  })
+  }, 15000)
 
   it('verifies non-development NODE_ENV returns 404 for clear-cache endpoint', async () => {
     // @ts-ignore

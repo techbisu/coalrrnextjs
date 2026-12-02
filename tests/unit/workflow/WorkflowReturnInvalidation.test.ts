@@ -47,14 +47,14 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
   it('does not invalidate submissions or documents during forward transition', async () => {
     mockDb.workflow_transitions.findFirst.mockResolvedValueOnce({
       workflow_code: 'WF_CBA',
-      from_state: 'Drafting',
+      from_state: 'DRAFTING',
       to_state: 'UnitVerification',
       routing_type: 'FORWARD',
       is_active: true,
     })
 
     mockDb.workflow_states.findMany.mockResolvedValueOnce([
-      { state_code: 'Drafting', step_order: 1 },
+      { state_code: 'DRAFTING', step_order: 1 },
       { state_code: 'UnitVerification', step_order: 2 },
     ])
 
@@ -62,7 +62,7 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
       processInstanceId: 'pi_01',
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       entityId: 'prop_01',
-      fromPhase: 'Drafting',
+      fromPhase: 'DRAFTING',
       toPhase: 'UnitVerification',
       workflowCode: 'WF_CBA',
       actorUserId: 'user_100',
@@ -79,13 +79,13 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
     mockDb.workflow_transitions.findFirst.mockResolvedValueOnce({
       workflow_code: 'WF_CBA',
       from_state: 'UnitVerification',
-      to_state: 'Drafting',
+      to_state: 'DRAFTING',
       routing_type: 'RETURN',
       is_active: true,
     })
 
     mockDb.workflow_states.findMany.mockResolvedValueOnce([
-      { state_code: 'Drafting', step_order: 1 },
+      { state_code: 'DRAFTING', step_order: 1 },
       { state_code: 'UnitVerification', step_order: 2 },
     ])
 
@@ -123,7 +123,7 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       entityId: 'prop_01',
       fromPhase: 'UnitVerification',
-      toPhase: 'Drafting',
+      toPhase: 'DRAFTING',
       workflowCode: 'WF_CBA',
       actorUserId: 'actor_lead_1',
     })
@@ -140,7 +140,7 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
         document_id: null,
         user_input: expect.objectContaining({
           notes: 'Verification complete',
-          invalidated_due_to_return: 'Drafting',
+          invalidated_due_to_return: 'DRAFTING',
           returned_by: 'actor_lead_1',
         }),
       }),
@@ -155,7 +155,7 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
         signature_data_json: [],
         form_data: expect.objectContaining({
           fieldA: 'val',
-          _invalidated_due_to_return: 'Drafting',
+          _invalidated_due_to_return: 'DRAFTING',
           _invalidated_by: 'actor_lead_1',
         }),
       }),
@@ -192,13 +192,13 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
       mockDb.workflow_transitions.findFirst.mockResolvedValueOnce({
         workflow_code: entity.wf,
         from_state: 'ReviewPending',
-        to_state: 'Drafting',
+        to_state: 'DRAFTING',
         routing_type: 'RETURN',
         is_active: true,
       })
 
       mockDb.workflow_states.findMany.mockResolvedValueOnce([
-        { state_code: 'Drafting', step_order: 1 },
+        { state_code: 'DRAFTING', step_order: 1 },
         { state_code: 'ReviewPending', step_order: 3 },
       ])
 
@@ -236,7 +236,7 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
         entityType: entity.type,
         entityId: entity.id,
         fromPhase: 'ReviewPending',
-        toPhase: 'Drafting',
+        toPhase: 'DRAFTING',
         workflowCode: entity.wf,
         actorUserId: 'admin_sys',
       })
@@ -251,7 +251,7 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
           status: 'PENDING',
           document_id: null,
           user_input: expect.objectContaining({
-            invalidated_due_to_return: 'Drafting',
+            invalidated_due_to_return: 'DRAFTING',
           }),
         }),
       })

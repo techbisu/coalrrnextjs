@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { employmentGuards } from '@/modules/employment/workflow/employment.guards'
 import { GUARDS } from '@/core/workflow/spine/guards'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import type { GuardContext } from '@/core/workflow/spine/types'
 
 describe('formAUploaded Workflow Guard (BR-FormA)', () => {
@@ -8,22 +9,33 @@ describe('formAUploaded Workflow Guard (BR-FormA)', () => {
     vi.clearAllMocks()
   })
 
-  it('fails when nominee pool does not have signed_form_a_doc_id', async () => {
+  it('fails when nominee pool does not have a Form-A attachment in file_attachment', async () => {
     const mockDb = {
-      nominee_pool: {
+      application: {
+        findUnique: vi.fn().mockResolvedValue({
+          application_id: 'app-123',
+          pool_id: 'pool-123',
+          nominee_pan_hash: 'pan-123',
+        }),
+      },
+      employment_nominee_pool: {
         findUnique: vi.fn().mockResolvedValue({
           pool_id: 'pool-123',
-          signed_form_a_doc_id: null,
+          nominee_pan_hash: 'pan-123',
         }),
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      file_attachment: {
+        findMany: vi.fn().mockResolvedValue([]),
       },
     }
 
     const ctx: GuardContext = {
       flowCode: 'EMPLOYMENT_APP',
-      entityType: 'nominee_pool',
-      entityId: 'pool-123',
-      fromState: 'ThresholdMet',
-      toState: 'FormVSubmitted',
+      entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+      entityId: 'app-123',
+      fromState: 'THRESHOLD_MET',
+      toState: 'FORM_V_SUBMITTED',
       actorId: 1,
       actorRoles: ['LandClerk'],
       tx: mockDb,
@@ -34,22 +46,35 @@ describe('formAUploaded Workflow Guard (BR-FormA)', () => {
     expect(res.reason).toContain('Form-A signed copy must be uploaded')
   })
 
-  it('passes when nominee pool has signed_form_a_doc_id', async () => {
+  it('passes when application resolves to pool with Form-A attachment in file_attachment', async () => {
     const mockDb = {
-      nominee_pool: {
+      application: {
+        findUnique: vi.fn().mockResolvedValue({
+          application_id: 'app-123',
+          pool_id: 'pool-123',
+          nominee_pan_hash: 'pan-123',
+        }),
+      },
+      employment_nominee_pool: {
         findUnique: vi.fn().mockResolvedValue({
           pool_id: 'pool-123',
-          signed_form_a_doc_id: 'doc-form-a-uuid',
+          nominee_pan_hash: 'pan-123',
         }),
+        findMany: vi.fn().mockResolvedValue([{ pool_id: 'pool-123', status: 'THRESHOLD_MET' }]),
+      },
+      file_attachment: {
+        findMany: vi.fn().mockResolvedValue([
+          { entity_id: 'pool-123', file_id: 'doc-form-a-uuid' },
+        ]),
       },
     }
 
     const ctx: GuardContext = {
       flowCode: 'EMPLOYMENT_APP',
-      entityType: 'nominee_pool',
-      entityId: 'pool-123',
-      fromState: 'ThresholdMet',
-      toState: 'FormVSubmitted',
+      entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+      entityId: 'app-123',
+      fromState: 'THRESHOLD_MET',
+      toState: 'FORM_V_SUBMITTED',
       actorId: 1,
       actorRoles: ['LandClerk'],
       tx: mockDb,
@@ -59,38 +84,59 @@ describe('formAUploaded Workflow Guard (BR-FormA)', () => {
     expect(res.passed).toBe(true)
   })
 
-  it('bypasses check when bypassGuards or skipFormACheck is true in meta', async () => {
-    const ctx: GuardContext = {
-      flowCode: 'EMPLOYMENT_APP',
-      entityType: 'nominee_pool',
-      entityId: 'pool-123',
-      fromState: 'ThresholdMet',
-      toState: 'FormVSubmitted',
-      actorId: 1,
-      actorRoles: ['LandClerk'],
-      meta: { skipFormACheck: true },
-    }
-
-    const res = await employmentGuards.formAUploaded(ctx)
-    expect(res.passed).toBe(true)
-  })
-
-  it('is accessible and executable from universal GUARDS map', async () => {
+  it('rejects skipFormACheck bypass in meta (fail-closed)', async () => {
     const mockDb = {
-      nominee_pool: {
+      application: {
         findUnique: vi.fn().mockResolvedValue({
-          pool_id: 'pool-456',
-          signed_form_a_doc_id: 'file-123',
+          application_id: 'app-123',
+          pool_id: 'pool-123',
+          nominee_pan_hash: 'pan-123',
         }),
+      },
+      file_attachment: {
+        findMany: vi.fn().mockResolvedValue([]),
       },
     }
 
     const ctx: GuardContext = {
       flowCode: 'EMPLOYMENT_APP',
-      entityType: 'nominee_pool',
+      entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+      entityId: 'app-123',
+      fromState: 'THRESHOLD_MET',
+      toState: 'FORM_V_SUBMITTED',
+      actorId: 1,
+      actorRoles: ['LandClerk'],
+      meta: { skipFormACheck: true },
+      tx: mockDb,
+    }
+
+    const res = await employmentGuards.formAUploaded(ctx)
+    expect(res.passed).toBe(false)
+    expect(res.reason).toContain('Form-A signed copy must be uploaded')
+  })
+
+  it('is accessible and executable from universal GUARDS map', async () => {
+    const mockDb = {
+      employment_nominee_pool: {
+        findUnique: vi.fn().mockResolvedValue({
+          pool_id: 'pool-456',
+          nominee_pan_hash: 'pan-456',
+        }),
+        findMany: vi.fn().mockResolvedValue([{ pool_id: 'pool-456', status: 'THRESHOLD_MET' }]),
+      },
+      file_attachment: {
+        findMany: vi.fn().mockResolvedValue([
+          { entity_id: 'pool-456', file_id: 'file-123' },
+        ]),
+      },
+    }
+
+    const ctx: GuardContext = {
+      flowCode: 'EMPLOYMENT_APP',
+      entityType: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
       entityId: 'pool-456',
-      fromState: 'ThresholdMet',
-      toState: 'FormVSubmitted',
+      fromState: 'THRESHOLD_MET',
+      toState: 'FORM_V_SUBMITTED',
       actorId: 1,
       actorRoles: ['LandClerk'],
       tx: mockDb,

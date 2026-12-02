@@ -3,7 +3,7 @@
 import { ok, badRequest, serverError, readJson } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { Container, colonyPlotRepository } from '@/infrastructure/di/Container'
+import { Container, colonyPlotRepository, createColonyUseCase } from '@/infrastructure/di/Container'
 import { CreateColonySchema } from '@/shared/schemas/colony.schema'
 
 export async function GET(req: NextRequest) {
@@ -37,17 +37,21 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const created = await colonyPlotRepository.createColony({
+    const result = await createColonyUseCase.execute({
       ...parsed.data,
       entry_by: auth.user.id,
     })
 
+    if (result.isFailure) {
+      return badRequest(result.error as string)
+    }
+
     await Container.auditService.logCustomAction({
-      activity: `Created resettlement colony ${parsed.data.colony_code.toUpperCase()} (${parsed.data.colony_name}) with ${parsed.data.total_plots} plots`,
+      activity: `Created resettlement colony ${parsed.data.colony_code.toUpperCase()} (${parsed.data.colony_name}) in PENDING_APPROVAL with ${parsed.data.total_plots} plots`,
       userId: auth.user.id,
     })
 
-    return ok(created, { status: 201 })
+    return ok(result.value, { status: 201 })
   } catch (e: any) {
     console.error('[POST /api/rnr-payrolls/colonies] Unexpected error:', e)
     if (e?.code === 'P2002') {

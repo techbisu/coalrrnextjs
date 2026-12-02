@@ -31,6 +31,9 @@ export interface IEmploymentRepository {
   getExistingJobConsumption(panHash: string, excludeApplicationId: string): Promise<any | null>
   countConsumedJobsForProject(projCd: string): Promise<number>
   getUnpossessedPlots(poolId: string): Promise<any[]>
+  getMonetaryExhaustedSharesForPool?(
+    poolId: string
+  ): Promise<Array<{ share_reg_id: string; plot_no: string; owner_name?: string; reason?: string }>>
   appointNominee(params: {
     applicationId: string
     actor: string

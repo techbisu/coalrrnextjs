@@ -200,7 +200,7 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                     <CreditCard className="w-4 h-4 text-primary" />
                     <span>{t('step1.bank_title', { defaultMessage: 'Bank Account' })}</span>
                   </span>
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-xs">
                     {accountType}
                   </Badge>
                 </h3>
@@ -306,7 +306,7 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                         {m.age ? `${m.age} yrs` : '—'} {m.gender ? `(${m.gender})` : ''}
                       </td>
                       <td className="py-2 px-3">
-                        <Badge variant={m.is_dependent ? 'default' : 'outline'} className="text-[10px]">
+                        <Badge variant={m.is_dependent ? 'default' : 'outline'} className="text-xs">
                           {m.is_dependent ? t('status.dependent', { defaultMessage: 'Dependent' }) : t('status.independent', { defaultMessage: 'Independent' })}
                         </Badge>
                       </td>
@@ -356,7 +356,7 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                         <td className="py-2 px-3 text-muted-foreground font-mono">{idx + 1}</td>
                         <td className="py-2 px-3">
                           <span className="font-medium text-foreground">{a.asset_type || a.asset_class}</span>
-                          <span className="text-[10px] text-muted-foreground ml-1.5">({a.asset_class})</span>
+                          <span className="text-xs text-muted-foreground ml-1.5">({a.asset_class})</span>
                         </td>
                         <td className="py-2 px-3 font-mono">{a.plot_no ? `Plot ${a.plot_no}` : '—'}</td>
                         <td className="py-2 px-3">
@@ -373,14 +373,14 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="h-6 text-[10px] px-2 gap-1 text-primary border-primary/30 hover:bg-primary/5"
+                              className="h-6 text-xs px-2 gap-1 text-primary border-primary/30 hover:bg-primary/5"
                               onClick={() => window.open(`/api/files/${photoId}/download`, '_blank')}
                             >
                               <Eye className="w-3 h-3" />
                               <span>{t('actions.view', { defaultMessage: 'View Photo' })}</span>
                             </Button>
                           ) : (
-                            <span className="text-[11px] text-muted-foreground">{t('status.not_attached', { defaultMessage: 'None' })}</span>
+                            <span className="text-xs text-muted-foreground">{t('status.not_attached', { defaultMessage: 'None' })}</span>
                           )}
                         </td>
                       </tr>
@@ -434,10 +434,10 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                 )}
                 <div>
                   <p className="text-xs font-medium">{t('fields.pan_card_document', { defaultMessage: 'PAN Card Scan' })}</p>
-                  <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.PAN_CARD}</p>
+                  <p className="text-xs text-muted-foreground">{PAF_CENSUS_DOC_TYPES.PAN_CARD}</p>
                 </div>
               </div>
-              <Badge variant={summaryData.socioeconomic?.pan_card_file_id || summaryData.verification_file_id ? 'outline' : 'secondary'} className="text-[10px]">
+              <Badge variant={summaryData.socioeconomic?.pan_card_file_id || summaryData.verification_file_id ? 'outline' : 'secondary'} className="text-xs">
                 {summaryData.socioeconomic?.pan_card_file_id || summaryData.verification_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.missing', { defaultMessage: 'Missing' })}
               </Badge>
             </div>
@@ -452,10 +452,10 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                 )}
                 <div>
                   <p className="text-xs font-medium">{t('fields.passbook_document', { defaultMessage: 'Bank Passbook' })}</p>
-                  <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK}</p>
+                  <p className="text-xs text-muted-foreground">{PAF_CENSUS_DOC_TYPES.BANK_PASSBOOK}</p>
                 </div>
               </div>
-              <Badge variant={summaryData.socioeconomic?.passbook_file_id || summaryData.socioeconomic?.bank_details?.passbook_file_id || summaryData.socioeconomic?.bank_details?.verification_file_id ? 'outline' : 'secondary'} className="text-[10px]">
+              <Badge variant={summaryData.socioeconomic?.passbook_file_id || summaryData.socioeconomic?.bank_details?.passbook_file_id || summaryData.socioeconomic?.bank_details?.verification_file_id ? 'outline' : 'secondary'} className="text-xs">
                 {summaryData.socioeconomic?.passbook_file_id || summaryData.socioeconomic?.bank_details?.passbook_file_id || summaryData.socioeconomic?.bank_details?.verification_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.optional', { defaultMessage: 'Optional' })}
               </Badge>
             </div>
@@ -471,10 +471,10 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                   )}
                   <div>
                     <p className="text-xs font-medium">{t('fields.caste_cert_document', { defaultMessage: 'Caste Certificate' })}</p>
-                    <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.CASTE_CERTIFICATE} ({summaryData.sc_st_obc})</p>
+                    <p className="text-xs text-muted-foreground">{PAF_CENSUS_DOC_TYPES.CASTE_CERTIFICATE} ({summaryData.sc_st_obc})</p>
                   </div>
                 </div>
-                <Badge variant={summaryData.socioeconomic?.caste_cert_file_id ? 'outline' : 'destructive'} className="text-[10px]">
+                <Badge variant={summaryData.socioeconomic?.caste_cert_file_id ? 'outline' : 'destructive'} className="text-xs">
                   {summaryData.socioeconomic?.caste_cert_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.required', { defaultMessage: 'Required' })}
                 </Badge>
               </div>
@@ -491,10 +491,10 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                   )}
                   <div>
                     <p className="text-xs font-medium">{t('fields.bpl_cert_document', { defaultMessage: 'BPL Certificate' })}</p>
-                    <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.BPL_CERTIFICATE}</p>
+                    <p className="text-xs text-muted-foreground">{PAF_CENSUS_DOC_TYPES.BPL_CERTIFICATE}</p>
                   </div>
                 </div>
-                <Badge variant={summaryData.socioeconomic?.bpl_cert_file_id ? 'outline' : 'destructive'} className="text-[10px]">
+                <Badge variant={summaryData.socioeconomic?.bpl_cert_file_id ? 'outline' : 'destructive'} className="text-xs">
                   {summaryData.socioeconomic?.bpl_cert_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.required', { defaultMessage: 'Required' })}
                 </Badge>
               </div>
@@ -511,10 +511,10 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                   )}
                   <div>
                     <p className="text-xs font-medium">{t('fields.disability_cert_document', { defaultMessage: 'Disability Certificate' })}</p>
-                    <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.DISABILITY_CERTIFICATE}</p>
+                    <p className="text-xs text-muted-foreground">{PAF_CENSUS_DOC_TYPES.DISABILITY_CERTIFICATE}</p>
                   </div>
                 </div>
-                <Badge variant={summaryData.socioeconomic?.disability_cert_file_id ? 'outline' : 'destructive'} className="text-[10px]">
+                <Badge variant={summaryData.socioeconomic?.disability_cert_file_id ? 'outline' : 'destructive'} className="text-xs">
                   {summaryData.socioeconomic?.disability_cert_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.required', { defaultMessage: 'Required' })}
                 </Badge>
               </div>
@@ -531,10 +531,10 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
                   )}
                   <div>
                     <p className="text-xs font-medium">{t('fields.residence_proof_document', { defaultMessage: 'Residence Proof' })}</p>
-                    <p className="text-[10px] text-muted-foreground">{PAF_CENSUS_DOC_TYPES.RESIDENCE_PROOF} ({summaryData.dependency_years} yrs)</p>
+                    <p className="text-xs text-muted-foreground">{PAF_CENSUS_DOC_TYPES.RESIDENCE_PROOF} ({summaryData.dependency_years} yrs)</p>
                   </div>
                 </div>
-                <Badge variant={summaryData.socioeconomic?.residence_proof_file_id ? 'outline' : 'secondary'} className="text-[10px]">
+                <Badge variant={summaryData.socioeconomic?.residence_proof_file_id ? 'outline' : 'secondary'} className="text-xs">
                   {summaryData.socioeconomic?.residence_proof_file_id ? t('status.attached', { defaultMessage: 'Attached' }) : t('status.pending', { defaultMessage: 'Pending' })}
                 </Badge>
               </div>

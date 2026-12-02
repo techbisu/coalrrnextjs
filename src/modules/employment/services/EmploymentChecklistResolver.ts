@@ -48,12 +48,12 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
 
       return {
         application_id: entityId,
-        state: proc?.state || 'Draft',
-        stage: proc?.state || 'Draft',
-        status: proc?.state || 'Draft',
-        current_state: proc?.state || 'Draft',
+        state: proc?.state || 'DRAFT',
+        stage: proc?.state || 'DRAFT',
+        status: proc?.state || 'DRAFT',
+        current_state: proc?.state || 'DRAFT',
         // Legacy show_if compatibility key backed by public.process.state
-        current_stage_cd: proc?.state || 'Draft',
+        current_stage_cd: proc?.state || 'DRAFT',
         has_patta_land: factContext.has_patta_land ?? false,
         pool_has_patta_land: factContext.pool_has_patta_land ?? false,
         ...factContext,

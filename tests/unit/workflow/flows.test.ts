@@ -20,6 +20,7 @@ import {
   pafCensusFlow,
   rnrPayrollFlow,
   rnrAllotmentFlow,
+  rnrColonyFlow,
   claimsFlow,
   landAcquisitionDPFlow,
   landAcquisitionRfctlarrFlow,
@@ -49,6 +50,7 @@ const ALL_FLOWS: FlowDefinition[] = [
   pafCensusFlow,
   rnrPayrollFlow,
   rnrAllotmentFlow,
+  rnrColonyFlow,
   claimsFlow,
   landAcquisitionDPFlow,
   landAcquisitionRfctlarrFlow,
@@ -66,6 +68,7 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
     expect(Object.keys(pafCensusFlow.states)).toHaveLength(11)
     expect(Object.keys(rnrPayrollFlow.states)).toHaveLength(8)
     expect(Object.keys(rnrAllotmentFlow.states)).toHaveLength(10)
+    expect(Object.keys(rnrColonyFlow.states)).toHaveLength(6)
     expect(Object.keys(claimsFlow.states)).toHaveLength(8)
     expect(Object.keys(landAcquisitionDPFlow.states)).toHaveLength(18)
     expect(Object.keys(landAcquisitionRfctlarrFlow.states)).toHaveLength(16)
@@ -76,7 +79,7 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
       (sum, flow) => sum + Object.keys(flow.states).length,
       0
     )
-    expect(totalStates).toBe(134)
+    expect(totalStates).toBe(140)
   })
 
   it('verifies that each machine has valid initial and terminal states', () => {
@@ -157,10 +160,10 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
       landAcquisitionDPFlow,
       landAcquisitionRfctlarrFlow,
     ]) {
-      expect(flow.states.DirectorConsentPending.sealRequired).toBe(true)
-      expect(flow.states.CmdSanctionPending.sealRequired).toBe(true)
-      expect(flow.states.AdministrativeApproval.sealRequired).toBe(true)
-      expect(flow.states.BoardEscalation.sealRequired).toBe(true)
+      expect(flow.states.DIRECTOR_CONSENT_PENDING.sealRequired).toBe(true)
+      expect(flow.states.CMD_SANCTION_PENDING.sealRequired).toBe(true)
+      expect(flow.states.ADMINISTRATIVE_APPROVAL.sealRequired).toBe(true)
+      expect(flow.states.BOARD_ESCALATION.sealRequired).toBe(true)
     }
   })
 
@@ -207,6 +210,7 @@ describe('Central Flow Registry (FLOWS) & resolveFlow() Resolver', () => {
     expect(FLOWS[MODULE_CODES.PAF_CENSUS]).toBe(pafCensusFlow)
     expect(FLOWS[MODULE_CODES.RNR_PAYROLL]).toBe(rnrPayrollFlow)
     expect(FLOWS[MODULE_CODES.RNR_ALLOTMENT]).toBe(rnrAllotmentFlow)
+    expect(FLOWS[MODULE_CODES.RNR_COLONY]).toBe(rnrColonyFlow)
     expect(FLOWS[MODULE_CODES.FORM_I_CLAIM]).toBe(claimsFlow)
     expect(FLOWS[MODULE_CODES.LAND_SCHEDULE_DP]).toBe(landAcquisitionDPFlow)
     expect(FLOWS[MODULE_CODES.LAND_SCHEDULE_RFCTLARR]).toBe(landAcquisitionRfctlarrFlow)
@@ -224,6 +228,7 @@ describe('Central Flow Registry (FLOWS) & resolveFlow() Resolver', () => {
     expect(resolveFlow(MODULE_CODES.PAF_CENSUS)).toBe(pafCensusFlow)
     expect(resolveFlow(MODULE_CODES.RNR_PAYROLL)).toBe(rnrPayrollFlow)
     expect(resolveFlow(MODULE_CODES.RNR_ALLOTMENT)).toBe(rnrAllotmentFlow)
+    expect(resolveFlow(MODULE_CODES.RNR_COLONY)).toBe(rnrColonyFlow)
     expect(resolveFlow(MODULE_CODES.FORM_I_CLAIM)).toBe(claimsFlow)
     expect(resolveFlow(MODULE_CODES.PROJECT)).toBe(projectMasterFlow)
   })
@@ -301,7 +306,7 @@ describe('Central Flow Registry (FLOWS) & resolveFlow() Resolver', () => {
   })
 
   it('retrieves allowed transitions correctly with getAllowedTransitions()', () => {
-    const edges = getAllowedTransitions(projectMasterFlow, 'ReviewPending')
+    const edges = getAllowedTransitions(projectMasterFlow, 'REVIEW_PENDING')
     expect(edges).toHaveLength(2)
     expect(edges.map((e) => e.action)).toEqual(expect.arrayContaining(['FORWARD', 'RETURN']))
   })

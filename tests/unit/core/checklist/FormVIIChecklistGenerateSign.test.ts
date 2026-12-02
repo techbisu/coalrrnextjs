@@ -304,4 +304,61 @@ describe('Form-VII Checklist Generate & Sign Option (Module 2 Land Acquisition)'
     const validItem = items.find((i: any) => i.chkCode === 'VALID_M2_RULE')
     expect(validItem).toBeDefined()
   })
+
+  it('scopes adjacent_mine_cds / MULTI_TARGET Form-VII expansion strictly to LAND_SCHEDULE so M9 EMPLOYMENT_APP FORM_VII stays a single employment rule', async () => {
+    mockRegistry.register(MODULE_CODES.EMPLOYMENT_APP, {
+      resolve: vi.fn().mockResolvedValue({
+        current_state: 'UNIT_VERIFICATION',
+        currentStateCode: 'UNIT_VERIFICATION',
+        adjacent_mine_cds: ['COLLIERY_SOUTH', 'COLLIERY_NORTH'],
+        cross_colliery_cds: ['COLLIERY_SOUTH', 'COLLIERY_NORTH'],
+      }),
+    })
+
+    const m9FormVIIRule = {
+      id: '3319b249-0074-413c-b83a-ac534b775ed9',
+      chk_id: '3319b249-0074-413c-b83a-ac534b775ed9',
+      chk_code: 'FORM_VII',
+      module_code: MODULE_CODES.EMPLOYMENT_APP,
+      title: 'Form-VII: Joint Reconciliation Certificate (Anti-Duplication)',
+      requirement_type: 'generated_document',
+      input_schema: {
+        type: 'generated_document',
+        template_code: 'FORM_VII',
+        document_code: 'FORM_VII',
+        stage_code: 'UNIT_VERIFICATION',
+        completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
+        completion_steps: [
+          { type: 'GENERATE', permission: 'employment.edit' },
+          { type: 'SIGN' },
+        ],
+      },
+      show_if: null,
+      is_mandatory: true,
+      display_order: 36,
+    }
+
+    vi.spyOn(mockRepo, 'findRulesByModule').mockResolvedValue([m9FormVIIRule] as any)
+
+    const result = await useCase.execute({
+      moduleCode: MODULE_CODES.EMPLOYMENT_APP,
+      checkableType: 'employment_application',
+      checkableId: 'emp_app_form_vii_01',
+      userPermissions: ['employment.edit'],
+    })
+
+    expect(result.isSuccess).toBe(true)
+    const items = result.value.items
+    // Must NOT expand into 2 adjacent-mine items and must NOT inject M2 adjacent_mine_cds / MULTI_TARGET
+    expect(items).toHaveLength(1)
+    expect(items[0].chkCode).toBe('FORM_VII')
+    expect(items[0].stageCode).toBe('UNIT_VERIFICATION')
+    expect(items[0].contextId).toBeUndefined()
+    expect(items[0].inputSchema.context_source).toBeUndefined()
+    expect(items[0].inputSchema.target_type).toBeUndefined()
+    expect(items[0].inputSchema.completion_steps).toEqual([
+      { type: 'GENERATE', permission: 'employment.edit' },
+      { type: 'SIGN' },
+    ])
+  })
 })

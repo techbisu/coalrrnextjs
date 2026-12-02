@@ -8,7 +8,7 @@ import { isClaimUnverified, parseClaimMatchDetail } from '@/shared/utils/claim.u
 
 import fs from 'fs'
 import path from 'path'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 export class GetClaimsUseCase implements IUseCase<void, any[]> {
   constructor(private claimRepository: IClaimRepository) {}
@@ -273,7 +273,7 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
             mappedPlots.some((mp: any) => mp.opted_monetary_in_lieu_of_employment === true),
           monetary_opt_reason: getDecl(15)?.details || undefined,
           form_v_eligible: c.form_v_eligible ?? false,
-          state: c.ecl_approval_status === WORKFLOW_STAGE.APPROVED ? WORKFLOW_STAGE.APPROVED : dbValueToWorkflowStage(c.state) || WORKFLOW_STAGE.DRAFTING,
+          state: c.ecl_approval_status === WORKFLOW_STAGE.APPROVED ? WORKFLOW_STAGE.APPROVED : c.state || WORKFLOW_STAGE.DRAFTING,
           match_status: c.match_status || null,
           match_score: Number(c.match_score ?? 0),
           match_detail: matchDetail,

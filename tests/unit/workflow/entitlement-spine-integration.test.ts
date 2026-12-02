@@ -71,10 +71,47 @@ vi.mock('@/lib/db', () => ({
     },
     checklist_submission: {
       findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     checklist_requirement_rule: {
       findMany: vi.fn().mockResolvedValue([]),
     },
+    application: {
+      findUnique: vi.fn().mockImplementation(async ({ where }: any) => {
+        if (where?.application_id === 'EMP-APP-002') {
+          return {
+            application_id: 'EMP-APP-002',
+            application_code: 'EMP/KJD/0042',
+            pool_id: 'POOL-EMP-002',
+            proj_cd: 'KJD',
+            nominee_pan_hash: 'pan-hash-emp-002',
+            nominee_name: 'Verified Nominee',
+            nominee_gender: 'M',
+            state: 'WEBSITE_PUBLICATION',
+            publication_expires_ts: BigInt(1000000000),
+            screening_data: { medical_fitness_verified: true, medical_status: 'FIT_CATEGORY_A' },
+            nominee_pool: {
+              pool_id: 'POOL-EMP-002',
+              status: 'THRESHOLD_MET',
+              pooled_acreage: 2.5,
+              nominee_pool_contribution: [{ status: 'ACTIVE', share_reg_id: 'SR-EMP-002' }],
+            },
+          }
+        }
+        return null
+      }),
+    },
+    project: {
+      findUnique: vi.fn().mockResolvedValue({ projCd: 'KJD', totalEmpSanctioned: 50 }),
+    },
+    workflow_freeze: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    entitlement_ledger: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      count: vi.fn().mockResolvedValue(0),
+    },
+    $queryRawUnsafe: vi.fn().mockResolvedValue([]),
     $queryRaw: vi.fn().mockResolvedValue([]),
   },
 }))
@@ -188,8 +225,22 @@ function createMockPrisma() {
         return rec
       }),
     },
+    application: {
+      findUnique: vi.fn(async ({ where }: any) => {
+        if (where?.application_id === 'EMP-APP-002') {
+          return {
+            application_id: 'EMP-APP-002',
+            pool_id: 'POOL-EMP-002',
+            nominee_pan_hash: 'pan-hash-emp-002',
+            screening_data: { medical_fitness_verified: true, medical_status: 'FIT_CATEGORY_A' },
+          }
+        }
+        return null
+      }),
+    },
     checklist_submission: {
       findMany: vi.fn(async () => []),
+      findFirst: vi.fn(async () => null),
     },
     $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(client)),
     $queryRaw: vi.fn(async (strings: any, ...values: any[]) => {
@@ -744,8 +795,158 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
     expect(result.error).toContain('DUPLICATE_JOB_REJECTED')
   })
 
-  it('gates Appointed with atomic serial allocation JOB/<proj_cd>/<seq> (BR-7)', async () => {
+  it('rejects workflow advancement when actor user.id is missing or non-numeric (ACTOR_REQUIRED)', async () => {
     const useCase = new AdvanceEmploymentWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'EMPLOYMENT_APP',
+        entity_id: 'EMP-APP-ACTOR-01',
+        flow_code: 'EMPLOYMENT_APP',
+        state: EMPLOYMENT_STATES.POOLING,
+      },
+    })
+
+    const resMissing = await useCase.execute({
+      applicationId: 'EMP-APP-ACTOR-01',
+      action: 'FORWARD',
+      toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+      user: { id: undefined as any, roles: ['Surveyor'] },
+      justification: 'Attempting employment workflow advance without a valid numeric actor ID',
+    })
+    expect(resMissing.isFailure).toBe(true)
+    expect(resMissing.error).toContain('ACTOR_REQUIRED')
+
+    const resNonNumeric = await useCase.execute({
+      applicationId: 'EMP-APP-ACTOR-01',
+      action: 'FORWARD',
+      toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+      user: { id: 'officer-abc' as any, roles: ['Surveyor'] },
+      justification: 'Attempting employment workflow advance with a non-numeric actor ID',
+    })
+    expect(resNonNumeric.isFailure).toBe(true)
+    expect(resNonNumeric.error).toContain('ACTOR_REQUIRED')
+  })
+
+  it('rejects Appointed transition without appoint_nominee / JOB_CONSUMED ledger proof (closes BR-07 bypass)', async () => {
+    const useCase = new AdvanceEmploymentWorkflowUseCase({ engine })
+    const procRes = await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'EMPLOYMENT_APP',
+        entity_id: 'EMP-APP-002',
+        flow_code: 'EMPLOYMENT_APP',
+        state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
+      },
+    })
+
+    // 1. AdvanceEmploymentWorkflowUseCase must NOT fabricate JOB/KJD/0042 or seq=1 from meta
+    const ucResult = await useCase.execute({
+      applicationId: 'EMP-APP-002',
+      action: 'APPOINT',
+      toState: EMPLOYMENT_STATES.APPOINTED,
+      user: { id: 20, roles: ['GM_LRE'] },
+      justification: 'Attempting transition to APPOINTED with caller meta serial instead of appoint_nominee',
+      meta: {
+        projCd: 'KJD',
+        sequenceNo: 42,
+        eightGatesPass: true,
+      },
+    })
+
+    expect(ucResult.isFailure).toBe(true)
+    expect(ucResult.error).toContain('BR07_APPOINTMENT_PROC_REQUIRED')
+
+    // 2. Direct WorkflowSpineEngine.route() (POST /api/workflow/spine/route) must ALSO block via jobSerialAllocated
+    const directRouteResult = await engine.route({
+      processId: procRes.id,
+      action: 'FORWARD',
+      toState: EMPLOYMENT_STATES.APPOINTED,
+      actorId: 20,
+      actorRoles: ['GM_LRE'],
+      justification: 'Attempting direct spine route to APPOINTED without JOB_CONSUMED ledger proof',
+    })
+
+    expect(directRouteResult.isFailure).toBe(true)
+    expect(directRouteResult.error).toContain('GUARD_BLOCKED')
+    expect(directRouteResult.error).toContain('jobSerialAllocated')
+  })
+
+  it('gates Appointed with atomic appoint_nominee serial allocation JOB/<proj_cd>/<seq> and JOB_CONSUMED ledger proof (BR-7)', async () => {
+    const { db } = await import('@/lib/db')
+    let appointedState: { job_serial_no: number | null; job_serial_code: string | null } = {
+      job_serial_no: null,
+      job_serial_code: null,
+    }
+
+    vi.mocked(db.application.findUnique).mockImplementation((async ({ where }: any) => {
+      if (where?.application_id === 'EMP-APP-002') {
+        return {
+          application_id: 'EMP-APP-002',
+          application_code: 'EMP/KJD/0042',
+          pool_id: 'POOL-EMP-002',
+          proj_cd: 'KJD',
+          nominee_pan_hash: 'pan-hash-emp-002',
+          nominee_name: 'Verified Nominee',
+          nominee_gender: 'M',
+          state: appointedState.job_serial_code ? 'APPOINTED' : 'WEBSITE_PUBLICATION',
+          job_serial_no: appointedState.job_serial_no,
+          job_serial_code: appointedState.job_serial_code,
+          publication_expires_ts: BigInt(1000000000),
+          screening_data: { medical_fitness_verified: true, medical_status: 'FIT_CATEGORY_A' },
+          nominee_pool: {
+            pool_id: 'POOL-EMP-002',
+            status: 'THRESHOLD_MET',
+            pooled_acreage: 2.5,
+            nominee_pool_contribution: [{ status: 'ACTIVE', share_reg_id: 'SR-EMP-002' }],
+          },
+        } as any
+      }
+      return null
+    }) as any)
+
+    vi.mocked(db.entitlement_ledger.findFirst).mockImplementation((async ({ where }: any) => {
+      if (where?.employment_app_id === 'EMP-APP-002' && where?.delta_type === 'JOB_CONSUMED') {
+        return appointedState.job_serial_code
+          ? ({
+              entry_id: 'ledger-job-042',
+              job_serial_no: appointedState.job_serial_no,
+              job_serial_code: appointedState.job_serial_code,
+            } as any)
+          : null
+      }
+      return null
+    }) as any)
+
+    mockPrisma.client.application.findUnique.mockImplementation(async ({ where }: any) => {
+      if (where?.application_id === 'EMP-APP-002') {
+        return {
+          application_id: 'EMP-APP-002',
+          pool_id: 'POOL-EMP-002',
+          nominee_pan_hash: 'pan-hash-emp-002',
+          state: appointedState.job_serial_code ? 'APPOINTED' : 'WEBSITE_PUBLICATION',
+          job_serial_no: appointedState.job_serial_no,
+          job_serial_code: appointedState.job_serial_code,
+          screening_data: { medical_fitness_verified: true, medical_status: 'FIT_CATEGORY_A' },
+        }
+      }
+      return null
+    })
+
+    const mockEmploymentRepo: any = {
+      appointNominee: vi.fn(async () => {
+        appointedState = { job_serial_no: 42, job_serial_code: 'JOB/KJD/0042' }
+        return {
+          success: true,
+          out_serial_code: 'JOB/KJD/0042',
+          error_code: null,
+          error_message: null,
+        }
+      }),
+    }
+
+    const useCase = new AdvanceEmploymentWorkflowUseCase({
+      engine,
+      employmentRepository: mockEmploymentRepo,
+    })
     await mockPrisma.client.process.create({
       data: {
         entity_type: 'EMPLOYMENT_APP',
@@ -762,12 +963,13 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
       user: { id: 20, roles: ['GM_LRE'] },
       justification: 'Allocating permanent corporate employment serial number under project lock',
       meta: {
-        projCd: 'KJD',
-        sequenceNo: 42,
-        eightGatesPass: true,
+        post_title: 'Mining Sirdar',
+        unit_cd: 'UNIT-KJD',
+        joining_date: '2026-12-15',
       },
     })
 
+    expect(mockEmploymentRepo.appointNominee).toHaveBeenCalledTimes(1)
     expect(result.isSuccess).toBe(true)
     expect(result.value!.toState).toBe(EMPLOYMENT_STATES.APPOINTED)
     expect((result.value!.meta as any)?.job_serial_code).toBe('JOB/KJD/0042')

@@ -148,31 +148,14 @@ export const GUARDS: Record<string, GuardFn> = {
    */
   edxOutcomeGuard: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (
-        ctx.meta?.skipEdx ||
-        ctx.meta?.edxOutcome === true ||
-        ctx.meta?.gazette_no ||
-        ctx.meta?.s4_gazette_no ||
-        ctx.meta?.s7_gazette_no ||
-        ctx.meta?.s9_gazette_no ||
-        ctx.meta?.s11_gazette_no ||
-        ctx.meta?.sec19_gazette_no ||
-        ctx.meta?.boardApproved === true ||
-        ctx.meta?.board_resolution_no ||
-        ctx.meta?.director_consent_ref ||
-        ctx.meta?.sanction_ref ||
-        ctx.meta?.cmd_sanction_ref ||
-        ctx.meta?.milestone_ref_no ||
-        ctx.meta?.milestoneId
-      ) {
-        return { passed: true }
-      }
+      // Always verify EDX statutory exchange outcome — never trust client-supplied meta flags
       const { edxOutcomeGuard } = await import('@/core/workflow/guards/EdxOutcomeGuard')
       const res = await edxOutcomeGuard.checkPhaseEdxRequirement(
         ctx.entityType,
         ctx.entityId,
         ctx.fromState,
-        ctx.toState
+        ctx.toState,
+        ctx.tx
       )
       if (res.isFailure) {
         return {
@@ -260,6 +243,7 @@ export const GUARDS: Record<string, GuardFn> = {
             entity_id: ctx.entityId,
             milestone_type: requiredMilestone,
             outcome: 'COMPLETED',
+            ...(ctx.entityType ? { entity_type: ctx.entityType } : {}),
           },
         })
 
@@ -332,35 +316,11 @@ export const GUARDS: Record<string, GuardFn> = {
   /**
    * 7. oneJobPerPanCleared
    * Enforces statutory BR-1 invariant: one employment entitlement per PAN.
+   * Delegates to canonical employment module guard in employment.guards.ts.
    */
   oneJobPerPanCleared: async (ctx: GuardContext): Promise<GuardResult> => {
-    try {
-      if (ctx.meta?.jobConsumed === true || ctx.meta?.isPanDuplicate === true) {
-        return {
-          passed: false,
-          reason: 'BR-1: Nominee PAN has already consumed lifetime employment entitlement (One Job per PAN)',
-        }
-      }
-      if (ctx.meta?.pan) {
-        const { db } = await import('@/lib/db')
-        const client = db as any
-        const existingJob = await client.entitlement_ledger?.findFirst?.({
-          where: {
-            payee_pan_hash: ctx.meta.pan,
-            delta_type: 'JOB_CONSUMED',
-          },
-        })
-        if (existingJob) {
-          return {
-            passed: false,
-            reason: 'BR-1: Lifetime employment appointment already consumed for this PAN',
-          }
-        }
-      }
-      return { passed: true }
-    } catch {
-      return { passed: true }
-    }
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.oneJobPerPanCleared(ctx)
   },
 
   /**
@@ -426,6 +386,16 @@ export const GUARDS: Record<string, GuardFn> = {
   zeroEncroachments: async (ctx: GuardContext): Promise<GuardResult> => {
     const { possessionGuards } = await import('@/modules/possession/workflow/possession.guards')
     return possessionGuards.zeroEncroachments(ctx)
+  },
+
+  /** 10c. cbaChecklistComplete — CBA §11 + checklist gate (Fix 9 part 2)
+   * Delegates to canonical module guard in possession.guards.ts.
+   * Verifies CBA Section 11 gazette notification and checklist completeness
+   * before field team dispatch.
+   */
+  cbaChecklistComplete: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { possessionGuards } = await import('@/modules/possession/workflow/possession.guards')
+    return possessionGuards.cbaChecklistComplete(ctx)
   },
 
   /**
@@ -653,6 +623,38 @@ export const GUARDS: Record<string, GuardFn> = {
   },
 
   /**
+   * 20b. onePlotPerPafCleared (Module M7 / RNR Allotment - BR-46).
+   */
+  onePlotPerPafCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { rnrGuards } = await import('@/modules/rnr-payrolls/workflow/rnr.guards')
+    return rnrGuards.onePlotPerPafCleared(ctx)
+  },
+
+  /**
+   * 20c. plotVacant (Module M7 / RNR Allotment).
+   */
+  plotVacant: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { rnrGuards } = await import('@/modules/rnr-payrolls/workflow/rnr.guards')
+    return rnrGuards.plotVacant(ctx)
+  },
+
+  /**
+   * 20d. civicAmenitiesCertified (Module M7 / RNR Allotment).
+   */
+  civicAmenitiesCertified: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { rnrGuards } = await import('@/modules/rnr-payrolls/workflow/rnr.guards')
+    return rnrGuards.civicAmenitiesCertified(ctx)
+  },
+
+  /**
+   * 20e. boardMilestoneIfRelaxation (Module M10 / RNR Colony).
+   */
+  boardMilestoneIfRelaxation: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { rnrGuards } = await import('@/modules/rnr-payrolls/workflow/rnr.guards')
+    return rnrGuards.boardMilestoneIfRelaxation(ctx)
+  },
+
+  /**
    * 21. titleSearchCleared (Module M4 Direct Purchase Payroll).
    */
   titleSearchCleared: async (ctx: GuardContext): Promise<GuardResult> => {
@@ -687,43 +689,22 @@ export const GUARDS: Record<string, GuardFn> = {
 
   /**
    * 25. eightGatesPass (Module 10 Employment Application).
-   * Verifies all 8 statutory employment gates pass before appointment order and job serial allocation (BR-1, BR-7).
+   * Verifies all 9 statutory employment gates (including BR-02 XOR) pass before appointment order and job serial allocation (BR-1, BR-7).
+   * Delegates to canonical employment module guard in employment.guards.ts.
    */
   eightGatesPass: async (ctx: GuardContext): Promise<GuardResult> => {
-    try {
-      if (
-        ctx.meta?.skipGatesCheck ||
-        ctx.meta?.eightGatesPass === true
-      ) {
-        return { passed: true }
-      }
-      const { checkApplicationGatesUseCase } = await import(
-        '@/application/use-cases/employment/CheckApplicationGatesUseCase'
-      )
-      const res = await checkApplicationGatesUseCase.execute(ctx.entityId)
-      if (res.isFailure) {
-        return {
-          passed: false,
-          reason: `Eight gates evaluation failed: ${res.error}`,
-        }
-      }
-      if (!res.value.all_gates_passed) {
-        const failedGates = res.value.gates
-          .filter((g) => g.status === WORKFLOW_STAGE.FAILED || g.status === WORKFLOW_STAGE.PENDING)
-          .map((g) => `${g.title} (${g.status}): ${g.message}`)
-        return {
-          passed: false,
-          reason: `Statutory gates failed: ${failedGates.join('; ')}`,
-          metadata: { gates: res.value.gates },
-        }
-      }
-      return { passed: true }
-    } catch (err: any) {
-      return {
-        passed: false,
-        reason: `Eight gates guard evaluation error: ${err.message}`,
-      }
-    }
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.eightGatesPass(ctx)
+  },
+
+  /**
+   * 26. jobSerialAllocated (Module 10 Employment Application - BR-07).
+   * Verifies atomic job_serial_no / job_serial_code allocation via employment.appoint_nominee
+   * and matching JOB_CONSUMED entry in disbursement.entitlement_ledger.
+   */
+  jobSerialAllocated: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.jobSerialAllocated(ctx)
   },
 }
 

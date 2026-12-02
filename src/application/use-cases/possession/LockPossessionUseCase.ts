@@ -184,6 +184,27 @@ export class LockPossessionUseCase
       } else if (isCbaOrRfctlarr) {
         handoverType = 'PHYSICAL';
 
+        // CBA §11 Gazette Notification Gate (M5 Fix 2)
+        if (acqModeId === ACQ_MODE_ID.CBA) {
+          const s11Notified =
+            input.s11_notified === true || proposal?.gazette_s11_ref != null;
+          if (!s11Notified) {
+            return Fail(
+              'ERR_CBA_SECTION_11_NOT_NOTIFIED: CBA Section 11 gazette notification is mandatory before physical possession lock (M5 §11 gate)'
+            );
+          }
+        }
+
+        // RFCTLARR §38 Payment Prerequisite Gate (M5 Fix 1)
+        if (acqModeId === ACQ_MODE_ID.RFCTLARR) {
+          const paymentRecorded = input.payment_recorded === true;
+          if (!paymentRecorded) {
+            return Fail(
+              'ERR_RFCTLARR_PAYMENT_PREREQUISITE: RFCTLARR §38(1) requires compensation & R&R disbursement to be paid or deposited before physical possession (M8 Pillar 3 inversion)'
+            );
+          }
+        }
+
         if (!record.geofence_valid) {
           return Fail('Cannot lock record: GPS geofence validation is not valid');
         }
@@ -197,6 +218,17 @@ export class LockPossessionUseCase
         if (acqModeId === ACQ_MODE_ID.RFCTLARR && !collectorMemoNo) {
           return Fail(
             'Collector handover order / memo number (collector_memo_no) is mandatory for RFCTLARR physical possession'
+          );
+        }
+
+        // M5 Fix 14: Absentee Landlord Escrow — require escrow setup before SIGNED_LOCKED
+        // for any plot belonging to an absentee landowner (compensation held in tribunal escrow)
+        const absenteeEscrowVerified =
+          input.absentee_escrow_verified === true ||
+          input.escrow_setup_complete === true;
+        if (input.absentee_landlord_plots === true && !absenteeEscrowVerified) {
+          return Fail(
+            'ERR_ABSENTEE_LANDLORD_ESCROW_REQUIRED: Absentee landowner plots require Collector/Treasury Escrow setup before physical possession lock (M4/M5 escrow gate)'
           );
         }
 

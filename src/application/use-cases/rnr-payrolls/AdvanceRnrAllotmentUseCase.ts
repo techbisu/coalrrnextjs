@@ -7,7 +7,7 @@
  */
 
 import { IUseCase, Result, Ok, Fail } from '@/core'
-import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config'
 import { RNR_ALLOTMENT_STATES } from '@/core/workflow/flows/rnr.flow'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
@@ -58,6 +58,21 @@ export class AdvanceRnrAllotmentUseCase
       const { allotmentId, action, toState, user, justification, recommendation, meta } =
         request
 
+      // 0. Enforce ACTOR_REQUIRED: valid numeric user ID mandatory
+      if (
+        !user ||
+        user.id === null ||
+        user.id === undefined ||
+        String(user.id).trim() === '' ||
+        !Number.isFinite(Number(user.id)) ||
+        Number(user.id) <= 0
+      ) {
+        return Fail(
+          'ACTOR_REQUIRED: Valid numeric user ID is mandatory to advance allotment workflow'
+        )
+      }
+      const actorId = Number(user.id)
+
       // 1. Minimum 20-character justification check (BR-29)
       const trimmedJustification = (justification ?? '').trim()
       if (trimmedJustification.length < 20) {
@@ -90,18 +105,18 @@ export class AdvanceRnrAllotmentUseCase
       let processId = request.processId
       if (!processId) {
         const procResult = await this.engine.getProcessByEntity(
-          MODULE_CODES.RNR_ALLOTMENT,
+          CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT,
           allotmentId,
-          'RNR_ALLOTMENT'
+          WORKFLOW_CODES.RNR_ALLOTMENT
         )
 
         if (procResult.isSuccess) {
           processId = procResult.value.id
         } else {
           const createResult = await this.engine.createProcess({
-            entityType: MODULE_CODES.RNR_ALLOTMENT,
+            entityType: CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT,
             entityId: allotmentId,
-            flowCode: 'RNR_ALLOTMENT',
+            flowCode: WORKFLOW_CODES.RNR_ALLOTMENT,
             initialState: RNR_ALLOTMENT_STATES.DRAFT,
           })
           if (createResult.isFailure) {
@@ -112,14 +127,11 @@ export class AdvanceRnrAllotmentUseCase
       }
 
       // 4. Execute transition route via single-writer spine
-      const actorId =
-        user.id !== null && user.id !== undefined ? Number(user.id) : 1
-
       const routeResult = await this.engine.route({
         processId,
         action,
         toState,
-        actorId: isNaN(actorId) ? 1 : actorId,
+        actorId,
         actorRoles: user.roles ?? [],
         actorPermissions: user.permissions ?? [],
         justification: trimmedJustification,

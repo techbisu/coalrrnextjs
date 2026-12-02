@@ -15,6 +15,7 @@ import type {
 } from '@/core/workflow/spine/types'
 import { employmentFlow, EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { employmentGuards } from './employment.guards'
+import { nowEpoch } from '@/shared/utils/epoch'
 import { db } from '@/lib/db'
 
 export * from './employment.guards'
@@ -57,42 +58,37 @@ export async function handleEmploymentTransition(
 
   const toState = actionDTO.toState
   const actor = String(actionDTO.actorId || 'system')
-  const nowEpoch = BigInt(Math.floor(Date.now() / 1000))
+  const timestamp = nowEpoch()
 
-  try {
-    if (client.application?.update) {
-      await client.application.update({
-        where: { application_id: applicationId },
-        data: {
-          state: toState,
-          updt_ts: nowEpoch,
-          updt_by: actor,
-          ...(actionDTO.meta?.job_serial_code ? { job_serial_code: String(actionDTO.meta.job_serial_code) } : {}),
-        },
-      })
-    }
-  } catch (err) {
-    console.warn('[employmentPlugin] onTransition application.update warning:', err)
+  // Propagate DB projection errors so WorkflowSpineEngine rolls back the transaction cleanly
+  if (client.application?.update) {
+    await client.application.update({
+      where: { application_id: applicationId },
+      data: {
+        state: toState,
+        updt_ts: timestamp,
+        updt_by: actor,
+        ...(actionDTO.meta?.job_serial_code ? { job_serial_code: String(actionDTO.meta.job_serial_code) } : {}),
+      },
+    })
   }
 
   // Terminal state: APPOINTED - create milestone if manual_milestone is present
   if (toState === EMPLOYMENT_STATES.APPOINTED) {
-    try {
-      if (client.manual_milestone?.create) {
-        await client.manual_milestone.create({
-          data: {
-            entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-            entity_id: applicationId,
-            milestone_type: 'APPOINTED',
-            outcome: 'ACHIEVED',
-            reference_no: actionDTO.meta?.job_serial_code
-              ? String(actionDTO.meta.job_serial_code)
-              : `APT-${applicationId}`,
-            entry_by: actor,
-          },
-        })
-      }
-    } catch {}
+    if (client.manual_milestone?.create) {
+      await client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+          entity_id: applicationId,
+          milestone_type: 'APPOINTED',
+          outcome: 'ACHIEVED',
+          reference_no: actionDTO.meta?.job_serial_code
+            ? String(actionDTO.meta.job_serial_code)
+            : `APT-${applicationId}`,
+          entry_by: actor,
+        },
+      })
+    }
   }
 }
 

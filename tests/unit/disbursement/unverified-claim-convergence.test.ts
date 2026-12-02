@@ -4,7 +4,7 @@ import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { CLAIM_STATES } from '@/core/config/claims.config'
 
 const BASE_CANDIDATE = {
-  award_state: 'AwardPublished',
+  award_state: 'AWARD_PUBLISHED',
   claim_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
   possession_status: 'TAKEN',
   census_state: 'LOCKED',

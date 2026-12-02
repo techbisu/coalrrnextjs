@@ -9,7 +9,7 @@
 import { Result, Ok, Fail } from '@/core'
 import { db } from '@/lib/db'
 import { EventBus } from '@/core/notifications/EventBus'
-import { CHECKABLE_ENTITY_TYPES, normalizeModuleCode } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, normalizeModuleCode } from '@/core/config/module-codes.config'
 import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 import { FLOWS } from '@/core/workflow/spine/registry'
 import type { WorkflowSpineEngine } from '../spine/engine'
@@ -52,12 +52,13 @@ export class ProposalMilestoneProgressionService {
     milestoneCode: string,
     currentState: string
   ): TransitionEdge | null {
-    const code = milestoneCode.trim().toUpperCase()
+    const code = milestoneCode.trim().toUpperCase().replace(/_/g, '')
+    const upperFrom = currentState.trim().toUpperCase().replace(/_/g, '')
     return (
       flow.transitions.find(
         (edge) =>
-          edge.from === currentState &&
-          edge.requiredMilestone === code &&
+          edge.from.trim().toUpperCase().replace(/_/g, '') === upperFrom &&
+          edge.requiredMilestone?.trim().toUpperCase().replace(/_/g, '') === code &&
           edge.autoProgressable === true
       ) ?? null
     )
@@ -165,7 +166,7 @@ export class ProposalMilestoneProgressionService {
               data: { state: finalState },
             })
           }
-        } else if (proc.flow_code.includes('RNR')) {
+        } else if (proc.flow_code === MODULE_CODES.RNR_PAYROLL) {
           if (typeof client?.payroll?.update === 'function') {
             await client.payroll.update({
               where: { id: req.entityId },

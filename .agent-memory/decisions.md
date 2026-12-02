@@ -1301,3 +1301,34 @@
 - **Context**: BullMQ can redeliver a job after worker loss while `document_instance` remains `GENERATING`. An age-only timestamp reclaim cannot prevent the old worker from later overwriting a recovered run.
 - **Decision**: Use a durable UUID lease token and expiry on `public.document_instance`. Claim and renew atomically; fence every worker-owned write by the current unexpired token; commit completion events, final status, and lease release together. Defer lease-contention retries in BullMQ without consuming an attempt. Keep lease SQL inside the Prisma repository and deliver the DDL as reviewed manual SQL.
 - **Consequences**: A stale worker cannot overwrite the recovery owner's state or publish completion events. Deployments must stop/drain workers, execute reviewed migration M106, run `prisma db pull` and `prisma generate`, then deploy/start the worker.
+
+---
+
+## DEC-7 — M5 gate functions have exactly one authoritative definition (M101)
+
+**Date:** 2026-12-02 · **Status:** Ratified
+
+`possession.check_unlock_gate` is redefined by M78, `M80_rfctlarr_s38_convergence_enhancement.sql`
+and M101. This is a migration-number collision (three `M80_*` files exist) and makes statutory
+behaviour depend on execution order. Ruling: **M101 is the single authoritative definition** of
+`possession.check_unlock_gate` (CBA §11 gazette + encroachment + freeze; RFCTLARR §38 payment/R&R;
+DP deed + payment) and of `disbursement.check_convergence` (mode-aware Pillar 3). The stale
+`M80_rfctlarr_s38_*` file is marked SUPERSEDED and must never be re-run. Verified applied in the
+live DB on 2026-12-02 (10 record columns, proposal + encroachment tables, 8 checklist rules,
+possession milestones present) — `db/migrations/README.md` was stale, not the database.
+
+---
+
+### DEC-60: Canonical `UPPER_SNAKE_CASE` Workflow States & Decommissioning of Runtime Casing Bridges (M107)
+- **Date**: 2026-12-02
+- **Status**: **RATIFIED & APPLIED** (Migration `db/migrations/M107_canonical_uppercase_workflow_states.sql` executed manually on 2026-12-02 with 0 remaining mixed-case rows; Prisma schema synced; `src/` cutover applied)
+- **Context**:
+  1. Legacy database tables (`rnr.payroll`, `payroll.compensation_payroll`, `claims.form_i_claim` defaults, `acquisition.acq_proposal`, `public.process`, `public.workflow_action`, `public.document_template_signature`, `master.checklist_requirement_rule`), `chk_rp_state`, and PL/pgSQL gate functions (`possession.check_unlock_gate`, `disbursement.check_convergence`, `payroll.get_eligible_shares`, `payroll.check_double_award`, `rnr.get_payroll_builder_data`) carried PascalCase / mixed-case state literals (`'Drafting'`, `'UnitSubmitted'`, `'AreaVetting'`, `'AwardPublished'`, `'RnRAwardApproved'`, etc.).
+  2. Application code relied on `dbValueToWorkflowStage()` and `workflowStageToDbValue()` in `src/core/config/workflow-stages.ts` to force-match mixed-case DB values to `UPPER_SNAKE_CASE` constants at runtime, introducing first-match semantic collisions (`'Draft'` vs `'Drafting'`, `'Approved'` vs `'AwardPublished'` vs `'RnRAwardApproved'`, `'Published'` vs `'AwardPublished'`).
+- **Decision**:
+  1. **Database-First Normalization (`M107_canonical_uppercase_workflow_states.sql`)**: Normalize all active table state columns, defaults, `chk_rp_state`, `uq_form_i_claim_active_share_reg`, `master.checklist_requirement_rule.show_if` AST conditions, and the 5 PL/pgSQL/SQL gate functions to canonical `UPPER_SNAKE_CASE` (leaving immutable BR-6 `disbursement.form_d_ledger` untouched).
+  2. **Binding Agent Rule (`.agents/rules/workflow-state-naming.md`)**: Require strict `UPPER_SNAKE_CASE` for all workflow states across DB, seeds, schemas, flows, and UI; forbid runtime casing-translation helpers (`dbValueToWorkflowStage`, `workflowStageToDbValue`, `DB_VALUE_TO_STAGE`, `STAGE_TO_DB_VALUE`) post-M107.
+  3. **Two-Step Rollout**: Do NOT remove `dbValueToWorkflowStage()` from `src/` until manual execution of `M107` and `npx prisma db pull && npx prisma generate` are confirmed.
+- **Consequences**:
+  - Eliminates runtime casing impedance mismatch and semantic collisions between `WORKFLOW_STATES` and `WORKFLOW_STAGE`.
+  - Enables clean deletion of `dbValueToWorkflowStage` / `workflowStageToDbValue` and all 19 call sites in Step 2.

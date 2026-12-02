@@ -266,13 +266,13 @@ export function StatutoryDeclarationDialog({
               {/* Tally Metrics Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div className="p-3 rounded-lg border bg-card text-center">
-                  <span className="text-[11px] text-muted-foreground block">
+                  <span className="text-xs text-muted-foreground block">
                     {t('total_plots', 'Total Plots')}
                   </span>
                   <span className="text-lg font-bold font-mono">{preview.total_plots}</span>
                 </div>
                 <div className="p-3 rounded-lg border border-destructive/20 bg-destructive/5 text-center">
-                  <span className="text-[11px] text-destructive block">
+                  <span className="text-xs text-destructive block">
                     {t('dropped_plots', 'Dropped (Excluded)')}
                   </span>
                   <span className="text-lg font-bold font-mono text-destructive">
@@ -280,7 +280,7 @@ export function StatutoryDeclarationDialog({
                   </span>
                 </div>
                 <div className="p-3 rounded-lg border border-warning/20 bg-warning/5 text-center">
-                  <span className="text-[11px] text-warning block">
+                  <span className="text-xs text-warning block">
                     {t('annexure_b_plots', 'Annexure B (Prior)')}
                   </span>
                   <span className="text-lg font-bold font-mono text-warning">
@@ -288,7 +288,7 @@ export function StatutoryDeclarationDialog({
                   </span>
                 </div>
                 <div className="p-3 rounded-lg border border-success/30 bg-success/10 text-center">
-                  <span className="text-[11px] text-success block">
+                  <span className="text-xs text-success block">
                     {t('eligible_plots', 'Eligible for M3')}
                   </span>
                   <span className="text-lg font-bold font-mono text-success">

@@ -28,6 +28,7 @@ import { Switch } from '@/shared/components/ui/switch'
 import { ProjectSelect } from '@/shared/components/coalrr/selects/ProjectSelect'
 import { MouzaSelect } from '@/shared/components/coalrr/selects/MouzaSelect'
 import { CreateColonySchema, type CreateColonyInput } from '@/shared/schemas/colony.schema'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 export interface CreateColonyDialogProps {
   open: boolean
@@ -50,6 +51,8 @@ export function CreateColonyDialog({
   onSuccess,
 }: CreateColonyDialogProps) {
   const queryClient = useQueryClient()
+  const t = useAppTranslation('rnr')
+  const [selectedProjectMouzaLgds, setSelectedProjectMouzaLgds] = React.useState<string[] | null>(null)
 
   const form = useForm<CreateColonyInput>({
     resolver: zodResolver(CreateColonySchema) as any,
@@ -61,6 +64,11 @@ export function CreateColonyDialog({
   const watchedProjCd = form.watch('proj_cd')
   const watchedTotalPlots = form.watch('total_plots')
   const prevProjCdRef = React.useRef(watchedProjCd)
+
+  const hasNoMappedMouzas =
+    Boolean(watchedProjCd) &&
+    Array.isArray(selectedProjectMouzaLgds) &&
+    selectedProjectMouzaLgds.length === 0
 
   // Auto-reset mouza_lgd when proj_cd changes
   React.useEffect(() => {
@@ -75,6 +83,7 @@ export function CreateColonyDialog({
   // Reset form when dialog closes
   React.useEffect(() => {
     if (!open) {
+      setSelectedProjectMouzaLgds(null)
       form.reset(defaultValues)
     }
   }, [open, form])
@@ -100,6 +109,7 @@ export function CreateColonyDialog({
       queryClient.invalidateQueries({ queryKey: ['resettlement-colonies'] })
       queryClient.invalidateQueries({ queryKey: ['colonies'] })
       onSuccess?.(colony)
+      setSelectedProjectMouzaLgds(null)
       onOpenChange(false)
       form.reset(defaultValues)
     },
@@ -113,6 +123,7 @@ export function CreateColonyDialog({
   }
 
   const handleClose = () => {
+    setSelectedProjectMouzaLgds(null)
     form.reset(defaultValues)
     onOpenChange(false)
   }
@@ -122,7 +133,7 @@ export function CreateColonyDialog({
       <DialogContent className="max-w-lg w-full max-h-[88vh] flex flex-col p-0 gap-0 overflow-hidden">
         <DialogHeader className="p-6 pb-3 border-b shrink-0">
           <DialogTitle className="flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-emerald-600" />
+            <Building2 className="h-5 w-5 text-success-600" />
             Register Resettlement Colony
           </DialogTitle>
           <DialogDescription className="text-xs">
@@ -198,10 +209,19 @@ export function CreateColonyDialog({
                     <FormControl className="min-w-0">
                       <ProjectSelect
                         value={field.value}
-                        onChange={(val) => {
+                        onChange={(val, option) => {
                           const nextProj = Array.isArray(val) ? val[0] : val
+                          const selectedOpt = Array.isArray(option) ? option[0] : option
+                          const nextMouzas = Array.isArray(selectedOpt?.data?.mouza_lgds)
+                            ? selectedOpt.data.mouza_lgds
+                                .map(String)
+                                .filter((m: string) => m !== '' && m !== '0')
+                            : null
+                          setSelectedProjectMouzaLgds(nextProj ? nextMouzas : null)
                           field.onChange(nextProj)
-                          form.setValue('mouza_lgd', undefined as any, { shouldValidate: true })
+                          form.setValue('mouza_lgd', undefined as any, {
+                            shouldValidate: !!form.formState.touchedFields.mouza_lgd,
+                          })
                         }}
                         onBlur={field.onBlur}
                         disabled={createColonyMutation.isPending}
@@ -235,11 +255,23 @@ export function CreateColonyDialog({
                         }}
                         onBlur={field.onBlur}
                         aria-invalid={!!fieldState.error}
+                        aria-describedby={hasNoMappedMouzas ? 'colony-mouza-no-mapping-hint' : undefined}
                         className="w-full min-w-0 max-w-full"
                         placeholder="Search Mouza by name, JL No, or LGD..."
                       />
                     </FormControl>
                     <FormMessage className="min-h-[1.25rem] text-xs" />
+                    {hasNoMappedMouzas && (
+                      <p
+                        id="colony-mouza-no-mapping-hint"
+                        className="text-xs font-medium text-warning"
+                      >
+                        {t(
+                          'colony.no_mapped_mouza',
+                          'This project has no mouzas mapped or baseline-approved. Map mouzas in Project Master before registering a colony.'
+                        )}
+                      </p>
+                    )}
                   </FormItem>
                 )}
               />
@@ -284,7 +316,7 @@ export function CreateColonyDialog({
                       <FormLabel className="text-xs font-medium cursor-pointer">
                         Urban Zone Classification
                       </FormLabel>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {field.value
                           ? 'Urban standard: 100 sqm plot demarcation per displaced family'
                           : 'Rural standard: 150 sqm plot demarcation per displaced family'}
@@ -302,12 +334,12 @@ export function CreateColonyDialog({
               />
 
               {/* Batch generation banner */}
-              <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/50 dark:border-emerald-900/50 p-2.5 text-[11px] text-emerald-900 dark:text-emerald-200 space-y-1">
+              <div className="rounded-lg bg-success-50/70 dark:bg-success-950/30 border border-success-300/50 dark:border-success-900/50 p-2.5 text-xs text-success-900 dark:text-success-200 space-y-1">
                 <span className="font-semibold flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                   Automatic Cadastral Batch Generation
                 </span>
-                <p className="text-emerald-800/90 dark:text-emerald-300">
+                <p className="text-success-800/90 dark:text-success-300">
                   The platform will automatically generate plots <code>P-001</code> through{' '}
                   <code>P-{String(watchedTotalPlots || 50).padStart(3, '0')}</code> in <code>VACANT</code> status ready for displaced PAF pairing.
                 </p>
@@ -329,7 +361,7 @@ export function CreateColonyDialog({
                 type="submit"
                 size="sm"
                 disabled={createColonyMutation.isPending}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+                className="bg-success-600 hover:bg-success-700 text-white gap-2"
               >
                 {createColonyMutation.isPending && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

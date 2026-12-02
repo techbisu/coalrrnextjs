@@ -87,7 +87,7 @@ vi.mock('@/lib/db', () => {
       }),
     },
     process: {
-      findFirst: vi.fn(async () => ({ id: 'inst-1', status: 'ACTIVE', state: 'CmdSanctionPending' })),
+      findFirst: vi.fn(async () => ({ id: 'inst-1', status: 'ACTIVE', state: 'CMD_SANCTION_PENDING' })),
     },
     acq_proposal: {
       findUnique: vi.fn(async () => ({ workflow_code: 'LAND_SCHEDULE_CBA' })),
@@ -194,7 +194,7 @@ beforeEach(() => {
 
 describe('BUILD — seal()', () => {
   it('snapshots all three whitelist channels with BYTE hashes and a byte-carrying ZIP', async () => {
-    const res = await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42, actorRole: 'GM LRE' })
+    const res = await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42, actorRole: 'GM LRE' })
     expect(res.isSuccess).toBe(true)
     const record = res.value!
 
@@ -229,8 +229,8 @@ describe('BUILD — seal()', () => {
   })
 
   it('is idempotent while intact — no duplicate seal events, same manifest', async () => {
-    const first = await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
-    const second = await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    const first = await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
+    const second = await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
     expect(first.isSuccess && second.isSuccess).toBe(true)
     expect(second.value!.manifestSha256).toBe(first.value!.manifestSha256)
     expect(eventsOfType('DOSSIER_SEALED')).toHaveLength(1)
@@ -241,13 +241,13 @@ describe('BUILD — seal()', () => {
     __state.submissions.splice(0)
     __state.documents.splice(0)
     __state.attachments.splice(0)
-    const res = await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    const res = await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
     expect(res.isSuccess).toBe(false)
     expect(String(res.error)).toMatch(/zero whitelist artifacts/)
   })
 
   it('refuses a non-trigger state', async () => {
-    const res = await useCase.seal({ ...PARAMS, triggerState: 'AreaVetting', actorUserId: 42 })
+    const res = await useCase.seal({ ...PARAMS, triggerState: 'AREA_VETTING', actorUserId: 42 })
     expect(res.isSuccess).toBe(false)
     expect(String(res.error)).toMatch(/not a seal trigger/)
   })
@@ -255,7 +255,7 @@ describe('BUILD — seal()', () => {
 
 describe('VERIFY — mutate after seal', () => {
   it('detects ALTERED artifacts with named diffs and records DOSSIER_SEAL_BROKEN once', async () => {
-    await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
     __state.submissions[0].user_input = { ack: true, tampered: true }
 
     const v1 = await useCase.verifySeal(PARAMS)
@@ -270,7 +270,7 @@ describe('VERIFY — mutate after seal', () => {
   })
 
   it('detects ADDED artifacts after the seal', async () => {
-    await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
     __state.documents.push({ id: 'doc-2', vaultable_type: 'PROPOSAL', vaultable_id: 'p1', file_name: 'late.pdf', storage_path: 'x' })
     const v = await useCase.verifySeal(PARAMS)
     expect(v.value!.intact).toBe(false)
@@ -278,7 +278,7 @@ describe('VERIFY — mutate after seal', () => {
   })
 
   it('detects MISSING artifacts after the seal', async () => {
-    await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
     __state.attachments.splice(0, 1)
     const v = await useCase.verifySeal(PARAMS)
     expect(v.value!.intact).toBe(false)
@@ -286,9 +286,9 @@ describe('VERIFY — mutate after seal', () => {
   })
 
   it('a BROKEN seal refuses re-seal — void + re-forward is the only way through', async () => {
-    await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
     __state.submissions[0].user_input = { ack: true, tampered: true }
-    const reseal = await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    const reseal = await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
     expect(reseal.isSuccess).toBe(false)
     expect(String(reseal.error)).toMatch(/BROKEN/)
     expect(eventsOfType('DOSSIER_SEALED')).toHaveLength(1)
@@ -297,7 +297,7 @@ describe('VERIFY — mutate after seal', () => {
 
 describe('VOID — prior approval dies', () => {
   it('requires a reason and voids the prior approval exchange', async () => {
-    await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
 
     const noReason = await useCase.voidSeal({ ...PARAMS, reason: '', actorUserId: 42 })
     expect(noReason.isSuccess).toBe(false)
@@ -311,7 +311,7 @@ describe('VOID — prior approval dies', () => {
     // seal can be taken — with a FRESH manifest.
     const gate = await useCase.assertMutationAllowed({ checkableType: 'acq_land_schedule', checkableId: 'p1', mutation: 'document' })
     expect(gate.isSuccess).toBe(true)
-    const reseal = await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    const reseal = await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
     expect(reseal.isSuccess).toBe(true)
     expect(eventsOfType('DOSSIER_SEALED')).toHaveLength(2)
   })
@@ -319,7 +319,7 @@ describe('VOID — prior approval dies', () => {
 
 describe('CONSUME — whitelist mutation gate', () => {
   it('freezes every whitelist channel under an active seal', async () => {
-    await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
     for (const mutation of ['checklist_submission', 'document', 'attachment'] as const) {
       const res = await useCase.assertMutationAllowed({ ...PARAMS, checkableType: 'acq_land_schedule', checkableId: 'p1', mutation })
       expect(res.isSuccess).toBe(false)
@@ -358,7 +358,7 @@ describe('DOWNLOAD — working and sealed docket ZIP export', () => {
   })
 
   it('serves the stored certified sealed ZIP once formally sealed at apex', async () => {
-    await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+    await useCase.seal({ ...PARAMS, triggerState: 'CMD_SANCTION_PENDING', actorUserId: 42 })
 
     const res = await useCase.getOrCompileDossierZip({
       entityType: 'acq_land_schedule',
@@ -384,10 +384,10 @@ describe('VERIFY — unsealed dossier & StateDefinition sealRequired (C5, E3)', 
   })
 
   it('resolveSealExchangeType ties seal trigger resolution to StateDefinition.sealRequired (E3)', () => {
-    expect(resolveSealExchangeType('CmdSanctionPending')).toBe('CMD_SANCTION')
-    expect(resolveSealExchangeType('DirectorConsentPending')).toBe('DIRECTOR_CONSENT')
-    expect(resolveSealExchangeType('AdministrativeApproval')).toBe('CMD_SANCTION')
-    expect(resolveSealExchangeType('BoardEscalation')).toBe('BOARD_DEVIATION')
-    expect(resolveSealExchangeType('AreaVetting')).toBeUndefined()
+    expect(resolveSealExchangeType('CMD_SANCTION_PENDING')).toBe('CMD_SANCTION')
+    expect(resolveSealExchangeType('DIRECTOR_CONSENT_PENDING')).toBe('DIRECTOR_CONSENT')
+    expect(resolveSealExchangeType('ADMINISTRATIVE_APPROVAL')).toBe('CMD_SANCTION')
+    expect(resolveSealExchangeType('BOARD_ESCALATION')).toBe('BOARD_DEVIATION')
+    expect(resolveSealExchangeType('AREA_VETTING')).toBeUndefined()
   })
 })

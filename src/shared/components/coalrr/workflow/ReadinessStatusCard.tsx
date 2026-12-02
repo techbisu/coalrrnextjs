@@ -141,7 +141,7 @@ export function ReadinessStatusCard({
               {t('readiness_title', 'Statutory Readiness & Stage Gates')}
             </h3>
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t('current_state', 'Current state:')}{' '}
             <span className="font-semibold text-foreground font-mono">{state}</span>
             {forwardTargetState && (
@@ -159,24 +159,24 @@ export function ReadinessStatusCard({
             className={cn(
               'px-2.5 py-1 text-xs font-bold gap-1.5 border shadow-xs',
               isReady
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
-                : 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                ? 'bg-success-500/15 text-success-700 dark:text-success-400 border-success-500/30'
+                : 'bg-warning-500/15 text-warning-700 dark:text-warning-400 border-warning-500/30'
             )}
           >
             {isReady ? (
               <>
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-success-600" />
                 <span>{t('ready_for_forward', 'Ready for Forward')}</span>
               </>
             ) : (
               <>
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                <AlertTriangle className="h-3.5 w-3.5 text-warning-600" />
                 <span>{t('requirements_pending', 'Requirements Pending')}</span>
               </>
             )}
           </Badge>
 
-          <span className="text-[11px] font-mono text-muted-foreground">
+          <span className="text-xs font-mono text-muted-foreground">
             {passedCount}/{totalCount}
           </span>
         </div>
@@ -196,7 +196,7 @@ export function ReadinessStatusCard({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-6 text-[11px] text-primary gap-1 p-1 hover:bg-primary/5"
+                  className="h-6 text-xs text-primary gap-1 p-1 hover:bg-primary/5"
                   onClick={onOpenChecklist}
                 >
                   <span>{t('open_checklist', 'Verify Checklist')}</span>
@@ -225,7 +225,7 @@ export function ReadinessStatusCard({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-6 text-[11px] text-primary gap-1 p-1 hover:bg-primary/5"
+                  className="h-6 text-xs text-primary gap-1 p-1 hover:bg-primary/5"
                   onClick={() => onOpenDocuments()}
                 >
                   <span>{t('open_documents', 'Document Engine')}</span>
@@ -261,11 +261,11 @@ export function ReadinessStatusCard({
 
       {/* Footer advice when blocked */}
       {!isReady && (
-        <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+        <div className="p-3 rounded-lg bg-warning-500/10 border border-warning-500/20 text-xs text-warning-900 dark:text-warning-200 flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warning-600 dark:text-warning-400 mt-0.5" />
           <div className="space-y-0.5">
             <p className="font-semibold">{t('action_blocked_title', 'Stage Advancement Blocked')}</p>
-            <p className="text-[11px] opacity-90">
+            <p className="text-xs opacity-90">
               {t(
                 'action_blocked_desc',
                 'All prerequisite gates above must evaluate to satisfied before this process can transition forward.'
@@ -290,14 +290,14 @@ function GateRow({
       className={cn(
         'p-2.5 rounded-lg border flex items-center justify-between gap-2 text-xs transition-colors',
         gate.passed
-          ? 'bg-emerald-500/5 border-emerald-500/20 text-foreground'
+          ? 'bg-success-500/5 border-success-500/20 text-foreground'
           : 'bg-destructive/5 border-destructive/20 text-foreground'
       )}
     >
       <div className="space-y-0.5 min-w-0">
         <span className="font-semibold block truncate">{gate.name || gate.gate}</span>
         {gate.reason && !gate.passed && (
-          <span className="text-[10px] text-destructive block line-clamp-1">
+          <span className="text-xs text-destructive block line-clamp-1">
             {gate.reason}
           </span>
         )}
@@ -307,15 +307,15 @@ function GateRow({
         <Badge
           variant="outline"
           className={cn(
-            'text-[10px] gap-1 px-1.5 py-0 font-bold',
+            'text-xs gap-1 px-1.5 py-0 font-bold',
             gate.passed
-              ? 'text-emerald-700 dark:text-emerald-300 border-emerald-500/30 bg-emerald-500/10'
+              ? 'text-success-700 dark:text-success-300 border-success-500/30 bg-success-500/10'
               : 'text-destructive border-destructive/30 bg-destructive/10'
           )}
         >
           {gate.passed ? (
             <>
-              <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+              <Check className="h-3 w-3 text-success-600 dark:text-success-400" />
               <span>Satisfied</span>
             </>
           ) : (

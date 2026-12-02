@@ -152,7 +152,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
             proposal_id: { not: entityId },
             acq_proposal: {
               proj_cd: proposal.proj_cd,
-              overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
+              overall_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
             },
             acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
           },
@@ -167,7 +167,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
           where: {
             proj_cd: proposal.proj_cd,
             proposal_id: { not: entityId },
-            overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
+            overall_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
           },
           _sum: {
             grand_total_cost_est: true,

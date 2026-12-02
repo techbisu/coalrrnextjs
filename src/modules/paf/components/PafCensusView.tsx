@@ -357,7 +357,7 @@ export function PafCensusView() {
                     rows={5}
                     className="text-xs font-mono"
                   />
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {t('import.raw_data_desc', {
                       defaultMessage: 'Accepts standard CSV with headers (head_name/family_head_name, pan, category) or JSON family objects.',
                     })}

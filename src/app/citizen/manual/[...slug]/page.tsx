@@ -61,7 +61,7 @@ export default async function CitizenManualSlugPage({ params }: CitizenDocPagePr
             <div className="flex flex-wrap items-center gap-2">
               <Badge
                 variant="outline"
-                className="text-xs font-semibold py-0.5 px-2.5 bg-emerald-50 border-emerald-400 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                className="text-xs font-semibold py-0.5 px-2.5 bg-success-50 border-success-400 text-success-700 dark:border-success-800 dark:bg-success-950/60 dark:text-success-300"
               >
                 <Scale className="h-3 w-3 mr-1 inline" />
                 Statutory Citizen Guide
@@ -73,7 +73,7 @@ export default async function CitizenManualSlugPage({ params }: CitizenDocPagePr
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground font-mono flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Clock className="w-3.5 h-3.5 text-success-600 dark:text-success-400" />
                 {meta.readingTimeMinutes} min read
               </span>
             </div>

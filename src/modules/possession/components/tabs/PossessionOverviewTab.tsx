@@ -10,6 +10,7 @@ import {
   formatMouzaWithJl,
 } from '@/shared/utils/plot.utils'
 import { MapPin, AlertCircle, CheckCircle2, ShieldAlert, FileText, Clock } from 'lucide-react'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { UnlockGateStatus, PossessionStatusSummary } from '@/modules/possession/interfaces/IPossessionRepository'
 
 interface PossessionOverviewTabProps {
@@ -23,7 +24,8 @@ export function PossessionOverviewTab({
   gateStatus,
   statusSummary,
 }: PossessionOverviewTabProps) {
-  const { data: plotsRes } = useQuery<{ data: any[] }>({
+  const t = useAppTranslation('possession')
+  const { data: plotsRes, isLoading: plotsLoading } = useQuery<{ data: any[] }>({
     queryKey: ['possession_plots', proposalId],
     queryFn: async () => {
       const res = await fetch(`/api/possession?proposal_id=${proposalId}&action=plots`)
@@ -40,21 +42,21 @@ export function PossessionOverviewTab({
         <Card className="border-border bg-card shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Total Scheduled Plots
+              {t('ui.overview.kpi_total_plots')}
             </CardDescription>
             <CardTitle className="text-2xl font-bold tracking-tight">
               {statusSummary?.total_plots ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-muted-foreground">Plots in acquisition proposal</span>
+            <span className="text-xs text-muted-foreground">{t('ui.overview.kpi_total_plots_desc')}</span>
           </CardContent>
         </Card>
 
         <Card className="border-border bg-card shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Plots Possessed
+              {t('ui.overview.kpi_possessed')}
             </CardDescription>
             <CardTitle className="text-2xl font-bold tracking-tight text-success">
               {statusSummary?.plots_possessed ?? 0}
@@ -72,7 +74,7 @@ export function PossessionOverviewTab({
         <Card className="border-border bg-card shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Plots Pending
+              {t('ui.overview.kpi_pending')}
             </CardDescription>
             <CardTitle className="text-2xl font-bold tracking-tight text-warning">
               {statusSummary?.plots_pending ?? 0}
@@ -86,7 +88,7 @@ export function PossessionOverviewTab({
         <Card className="border-border bg-card shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Field Unlock Gate
+              {t('ui.overview.kpi_gate')}
             </CardDescription>
             <CardTitle className="text-lg font-bold tracking-tight flex items-center gap-1.5 pt-1">
               {gateStatus?.can_dispatch ? (
@@ -102,7 +104,7 @@ export function PossessionOverviewTab({
           </CardHeader>
           <CardContent>
             <span className="text-xs text-muted-foreground">
-              {gateStatus?.mode_name || 'Evaluating acquisition mode'}
+              {gateStatus?.mode_name || t('ui.overview.kpi_gate_desc')}
             </span>
           </CardContent>
         </Card>
@@ -113,7 +115,7 @@ export function PossessionOverviewTab({
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-bold flex items-center gap-2">
             <MapPin className="h-4 w-4 text-primary" />
-            Statutory Field Dispatch Gate Evaluation (SOP §5.1)
+            {t('ui.overview.gate_title')}
           </CardTitle>
           <CardDescription className="text-xs">
             Physical possession field teams cannot be deployed until statutory publication, public transparency, and dispute clearances pass.
@@ -123,7 +125,7 @@ export function PossessionOverviewTab({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/70 bg-muted/30">
               <div className="space-y-0.5">
-                <span className="text-xs font-semibold">Compensation Award</span>
+                <span className="text-xs font-semibold">{t('ui.overview.gate_award')}</span>
                 <p className="text-xs text-muted-foreground">M4 Award published by CMD</p>
               </div>
               {gateStatus?.award_published ? (
@@ -139,7 +141,7 @@ export function PossessionOverviewTab({
 
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/70 bg-muted/30">
               <div className="space-y-0.5">
-                <span className="text-xs font-semibold">21-Day Public Window</span>
+                <span className="text-xs font-semibold">{t('ui.overview.gate_window')}</span>
                 <p className="text-xs text-muted-foreground">Form-III website & notice board</p>
               </div>
               {gateStatus?.window_cleared ? (
@@ -155,7 +157,7 @@ export function PossessionOverviewTab({
 
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/70 bg-muted/30">
               <div className="space-y-0.5">
-                <span className="text-xs font-semibold">Active Grievances</span>
+                <span className="text-xs font-semibold">{t('ui.overview.gate_grievances')}</span>
                 <p className="text-xs text-muted-foreground">Claims dispute & objection count</p>
               </div>
               {(gateStatus?.active_grievance_count ?? 0) === 0 ? (
@@ -191,10 +193,10 @@ export function PossessionOverviewTab({
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-bold flex items-center gap-2">
             <FileText className="h-4 w-4 text-primary" />
-            Scheduled Plot Possession Status
+            {t('ui.overview.plots_title')}
           </CardTitle>
           <CardDescription className="text-xs">
-            Individual plot handover progress, statutory possession statuses, and un-vacated family blockers.
+            {t('ui.overview.plots_desc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -211,8 +213,10 @@ export function PossessionOverviewTab({
               <tbody className="divide-y divide-border/60 font-mono">
                 {plots.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-4 text-center text-muted-foreground text-xs font-sans">
-                      Loading plot records...
+                    <td colSpan={4} className="py-6 text-center text-muted-foreground text-xs font-sans">
+                      {plotsLoading
+                        ? t('ui.overview.plots_loading')
+                        : t('ui.overview.plots_empty')}
                     </td>
                   </tr>
                 ) : (
@@ -231,8 +235,8 @@ export function PossessionOverviewTab({
                             p.poss_status === 'TAKEN'
                               ? 'TAKEN'
                               : p.poss_status === 'INCOMPLETE'
-                              ? 'INCOMPLETE'
-                              : 'PENDING'
+                              ? t('ui.overview.badge_pending')
+                              : t('ui.overview.badge_pending')
                           }
                           size="sm"
                         />

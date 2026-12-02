@@ -22,6 +22,8 @@ import { FormXVIIIResolver } from './resolvers/FormXVIIIResolver'
 import { FormXXIResolver } from './resolvers/FormXXIResolver'
 import { FormXXIIIResolver } from './resolvers/FormXXIIIResolver'
 import { FormXXIVResolver } from './resolvers/FormXXIVResolver'
+import { FormXIXResolver } from './resolvers/FormXIXResolver'
+import { RnrAwardLetterResolver } from './resolvers/RnrAwardLetterResolver'
 import { FormBResolver } from './resolvers/FormBResolver'
 import { FormCResolver } from './resolvers/FormCResolver'
 import { FormDCompensationRegisterResolver } from './resolvers/FormDCompensationRegisterResolver'
@@ -74,8 +76,10 @@ export class ResolverRegistry {
 
     const formXviiiResolver = new FormXVIIIResolver()
     this.resolvers.set('FORM_XVIII', formXviiiResolver)
-    this.resolvers.set('FORM_XIX', formXviiiResolver)
+    this.resolvers.set('FORM_XIX', new FormXIXResolver())
     this.resolvers.set('FORM_XX', formXviiiResolver)
+
+    this.resolvers.set('RNR_AWARD_LETTER', new RnrAwardLetterResolver())
 
     this.resolvers.set('FORM_XXI', new FormXXIResolver())
     this.resolvers.set('FORM_XXIII', new FormXXIIIResolver())

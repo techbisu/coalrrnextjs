@@ -463,7 +463,7 @@ export function FieldInspectionModal({
                         <div className="flex flex-col items-center justify-center gap-1">
                           <MapPin className="h-6 w-6 text-muted-foreground/50 mb-1" />
                           <p className="font-medium">{t('possession.no_coords_title', 'No boundary coordinates recorded')}</p>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {t('possession.no_coords_desc', 'Add points manually, import KML / GeoJSON, or detect current GPS location.')}
                           </p>
                         </div>
@@ -577,7 +577,7 @@ export function FieldInspectionModal({
               <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
                 <Camera className="h-5 w-5 mx-auto mb-1 text-muted-foreground/50" />
                 <p className="font-medium">{t('possession.no_photos_title', 'No boundary photos attached')}</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {t('possession.no_photos_desc', 'Attach geotagged field photos of pillars and boundary demarcation.')}
                 </p>
               </div>
@@ -589,7 +589,7 @@ export function FieldInspectionModal({
                       <Camera className="h-4 w-4 text-muted-foreground shrink-0" />
                       <div className="truncate">
                         <p className="font-medium truncate">{p.caption}</p>
-                        <p className="text-[10px] text-muted-foreground">{p.preview_name}</p>
+                        <p className="text-xs text-muted-foreground">{p.preview_name}</p>
                       </div>
                     </div>
                     <Button
@@ -626,7 +626,7 @@ export function FieldInspectionModal({
               <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
                 <Building className="h-5 w-5 mx-auto mb-1 text-muted-foreground/50" />
                 <p className="font-medium">{t('possession.no_structures_title', 'No PAF census structures mapped to this proposal')}</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {t('possession.no_structures_desc', 'If dwellings or assets exist on ground, ensure PAF census records are uploaded and linked.')}
                 </p>
               </div>
@@ -676,14 +676,14 @@ export function FieldInspectionModal({
             )}
 
             {hasStandingStructures && (
-              <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 space-y-2 text-xs">
-                <div className="flex items-center gap-2 font-medium text-amber-700 dark:text-amber-400">
+              <div className="rounded-md border border-warning-500/30 bg-warning-500/10 p-3 space-y-2 text-xs">
+                <div className="flex items-center gap-2 font-medium text-warning-700 dark:text-warning-400">
                   <AlertTriangle className="h-4 w-4" />
                   Structures Remain Standing: Possession Will Be Saved As INCOMPLETE
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
-                    <Label className="text-[11px]">Incomplete Reason / Ground Justification</Label>
+                    <Label className="text-xs">Incomplete Reason / Ground Justification</Label>
                     <Input
                       value={incompleteReason}
                       onChange={(e) => setIncompleteReason(e.target.value)}
@@ -692,7 +692,7 @@ export function FieldInspectionModal({
                     />
                   </div>
                   <div>
-                    <Label className="text-[11px]">Follow-Up Inspection Date</Label>
+                    <Label className="text-xs">Follow-Up Inspection Date</Label>
                     <Input
                       type="date"
                       value={followUpDate}

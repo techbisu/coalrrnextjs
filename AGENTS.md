@@ -34,6 +34,7 @@ Stack: Next.js + Prisma + Postgres. Architecture: Clean Architecture/DDD in src/
 *   **Role & Permission Checks:** MUST use canonical `hasRole` & `hasPermission` (and their `hasAny*` / `hasAll*` variants) across the full application (client & server). Inline checks (`===`, `.includes()`, regex, or alias maps) are strictly FORBIDDEN.
 *   **Translations:** every page/module must use i18n, seeded module-wise — translations.md
 *   **Naming Conventions:** strict snake_case for payloads/DB, no camelCase aliases — naming-conventions.md
+*   **Workflow State Naming:** strict `UPPER_SNAKE_CASE` for all workflow states/phases/stages across DB, constraints, PL/pgSQL functions, seeds, and `src/`; runtime force-matching (`dbValueToWorkflowStage` / `workflowStageToDbValue`) forbidden post-M107 — workflow-state-naming.md
 
 ## Role & Permission Verification (Single Source of Truth)
 *   **Zero Inline Comparison**: NEVER perform inline checks like `user.role === 'admin'`, `user.roles?.includes(...)`, `user.permissions?.includes(...)`, or custom alias maps.

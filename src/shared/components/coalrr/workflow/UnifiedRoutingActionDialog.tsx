@@ -298,7 +298,7 @@ export function UnifiedRoutingActionDialog({
 
   // Available routes and process metadata from Spine
   const spineRoutes = useMemo(() => spineData?.data?.routes || [], [spineData?.data?.routes])
-  const currentProcessState = spineData?.data?.process?.state || 'Drafting'
+  const currentProcessState = spineData?.data?.process?.state || 'DRAFTING'
   const spineProcessId = spineData?.data?.process?.id
   const claimedBy = spineData?.data?.process?.claimedBy
 
@@ -329,7 +329,7 @@ export function UnifiedRoutingActionDialog({
     if (currentProcessState !== WORKFLOW_STAGE.DRAFTING) {
       return [
         {
-          code: 'Drafting',
+          code: 'DRAFTING',
           label: 'Unit Initiation & Drafting (Prior Stage)',
           allowed: true,
           blockedReason: undefined,
@@ -368,7 +368,7 @@ export function UnifiedRoutingActionDialog({
         if (targetPhase) {
           setValue('toState', targetPhase, { shouldValidate: false })
         } else if (defaultAction === 'RETURN') {
-          setValue('toState', dynamicReturnTargets[0]?.code || 'Drafting', { shouldValidate: false })
+          setValue('toState', dynamicReturnTargets[0]?.code || 'DRAFTING', { shouldValidate: false })
         } else {
           // Prefer forward to next stage (advance state) over staying in the same state (internal handoff)
           const nextStageRoute = spineRoutes.find(
@@ -597,7 +597,7 @@ export function UnifiedRoutingActionDialog({
   const handleActionChange = (newAction: WorkflowActionType) => {
     setValue('action', newAction, { shouldValidate: true })
     if (newAction === 'RETURN') {
-      setValue('toState', dynamicReturnTargets[0]?.code || 'Drafting', { shouldValidate: true })
+      setValue('toState', dynamicReturnTargets[0]?.code || 'DRAFTING', { shouldValidate: true })
     } else if (newAction === 'REQUEST_REVIEW') {
       setValue('toState', currentProcessState, { shouldValidate: true })
     } else {
@@ -618,11 +618,11 @@ export function UnifiedRoutingActionDialog({
           <div className="flex items-center justify-between gap-3 pr-6">
             <DialogTitle className="flex items-center gap-2 text-base font-bold">
               {watchedAction === 'RETURN' ? (
-                <Undo2 className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                <Undo2 className="h-5 w-5 text-warning-600 dark:text-warning-400" />
               ) : watchedAction === 'REQUEST_REVIEW' ? (
-                <Eye className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                <Eye className="h-5 w-5 text-info-600 dark:text-info-400" />
               ) : (
-                <Send className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                <Send className="h-5 w-5 text-success-600 dark:text-success-400" />
               )}
               <span>
                 {watchedAction === 'RETURN'
@@ -645,8 +645,8 @@ export function UnifiedRoutingActionDialog({
         <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-3 py-2 text-sm">
           {/* Claim Lock Warning */}
           {isClaimedByOther && (
-            <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
+            <div className="p-3 rounded-lg bg-warning-500/15 border border-warning-500/30 text-warning-800 dark:text-warning-300 text-xs flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-warning-600" />
               <span>
                 {t(
                   'dialog_claimed_by_other',
@@ -658,7 +658,7 @@ export function UnifiedRoutingActionDialog({
           )}
           {/* Action Selector Pills */}
           <div className="rounded-xl border bg-muted/30 p-2 space-y-2">
-            <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               {t('select_action_type', 'Action Intent')}
             </Label>
             <div className="grid grid-cols-3 gap-1">
@@ -667,12 +667,12 @@ export function UnifiedRoutingActionDialog({
                 onClick={() => handleActionChange('FORWARD')}
                 className={`p-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                   watchedAction === 'FORWARD'
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                    ? 'bg-success-600 text-white border-success-600 shadow-sm'
                     : 'bg-background hover:bg-muted text-foreground border-border'
                 }`}
               >
                 <Send className="h-2.5 w-2.5" />
-                <span className="text-[10px]">{t('action_forward', 'Forward')}</span>
+                <span className="text-xs">{t('action_forward', 'Forward')}</span>
               </button>
 
               <button
@@ -680,12 +680,12 @@ export function UnifiedRoutingActionDialog({
                 onClick={() => handleActionChange('RETURN')}
                 className={`p-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                   watchedAction === 'RETURN'
-                    ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                    ? 'bg-warning-600 text-white border-warning-600 shadow-sm'
                     : 'bg-background hover:bg-muted text-foreground border-border'
                 }`}
               >
                 <Undo2 className="h-2.5 w-2.5" />
-                <span className="text-[10px]">{t('action_return', 'Return')}</span>
+                <span className="text-xs">{t('action_return', 'Return')}</span>
               </button>
 
               <button
@@ -693,12 +693,12 @@ export function UnifiedRoutingActionDialog({
                 onClick={() => handleActionChange('REQUEST_REVIEW')}
                 className={`p-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                   watchedAction === 'REQUEST_REVIEW'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                    ? 'bg-info-600 text-white border-info-600 shadow-sm'
                     : 'bg-background hover:bg-muted text-foreground border-border'
                 }`}
               >
                 <Eye className="h-2.5 w-2.5" />
-                <span className="text-[10px]">{t('action_advisory', 'Advisory')}</span>
+                <span className="text-xs">{t('action_advisory', 'Advisory')}</span>
               </button>
             </div>
           </div>
@@ -707,7 +707,7 @@ export function UnifiedRoutingActionDialog({
           {watchedAction === 'FORWARD' && (
             <div className="rounded-xl border bg-card p-2.5 space-y-2 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                   <ShieldAlert className="h-3 w-3 text-primary" />
                   {t('preflight_readiness_title', 'Actionable Pre-Flight Readiness')}
                 </span>
@@ -719,20 +719,20 @@ export function UnifiedRoutingActionDialog({
                 {preflightGates.br9.passed ? (
                   <Badge
                     variant="outline"
-                    className="gap-1 px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                    className="gap-1 px-2 py-0.5 text-xs bg-success-500/10 text-success-700 dark:text-success-300 border-success-500/30"
                   >
-                    <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" />
-                    <span className="text-[10px]">{t('br9_balanced', 'BR-9 Balanced')}</span>
+                    <CheckCircle2 className="h-2.5 w-2.5 text-success-600" />
+                    <span className="text-xs">{t('br9_balanced', 'BR-9 Balanced')}</span>
                   </Badge>
                 ) : (
                   <button
                     type="button"
                     onClick={() => handleNavigateToRequirement('plots')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-destructive/15 text-destructive border border-destructive/30 hover:bg-destructive/25 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-destructive/15 text-destructive border border-destructive/30 hover:bg-destructive/25 transition-colors cursor-pointer"
                     title={preflightGates.br9.reason || 'Click to view and correct plot schedule areas'}
                   >
                     <XCircle className="h-2.5 w-2.5 text-destructive" />
-                    <span className="text-[10px]">{t('br9_breached', 'BR-9 Breached')}</span>
+                    <span className="text-xs">{t('br9_breached', 'BR-9 Breached')}</span>
                     <ExternalLink className="h-2 w-2 opacity-70" />
                   </button>
                 )}
@@ -741,20 +741,20 @@ export function UnifiedRoutingActionDialog({
                 {preflightGates.costSheet.passed && preflightGates.rates.passed ? (
                   <Badge
                     variant="outline"
-                    className="gap-1 px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                    className="gap-1 px-2 py-0.5 text-xs bg-success-500/10 text-success-700 dark:text-success-300 border-success-500/30"
                   >
-                    <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" />
-                    <span className="text-[10px]">{t('cost_sheet_finalized', 'Cost Sheet & Rates OK')}</span>
+                    <CheckCircle2 className="h-2.5 w-2.5 text-success-600" />
+                    <span className="text-xs">{t('cost_sheet_finalized', 'Cost Sheet & Rates OK')}</span>
                   </Badge>
                 ) : (
                   <button
                     type="button"
                     onClick={() => handleNavigateToRequirement('plots')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-warning-500/15 text-warning-800 dark:text-warning-300 border border-warning-500/30 hover:bg-warning-500/25 transition-colors cursor-pointer"
                     title={preflightGates.costSheet.reason || preflightGates.rates.reason || 'Click to complete cost sheet calculation'}
                   >
-                    <AlertCircle className="h-2.5 w-2.5 text-amber-600" />
-                    <span className="text-[10px]">
+                    <AlertCircle className="h-2.5 w-2.5 text-warning-600" />
+                    <span className="text-xs">
                       {!preflightGates.costSheet.passed
                         ? t('cost_sheet_pending', 'Cost Sheet Pending')
                         : t('rates_pending', 'Rates Missing')}
@@ -767,20 +767,20 @@ export function UnifiedRoutingActionDialog({
                 {preflightGates.checklist.passed ? (
                   <Badge
                     variant="outline"
-                    className="gap-1 px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                    className="gap-1 px-2 py-0.5 text-xs bg-success-500/10 text-success-700 dark:text-success-300 border-success-500/30"
                   >
-                    <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" />
-                    <span className="text-[10px]">{t('checklist_satisfied', 'Checklist Cleared')}</span>
+                    <CheckCircle2 className="h-2.5 w-2.5 text-success-600" />
+                    <span className="text-xs">{t('checklist_satisfied', 'Checklist Cleared')}</span>
                   </Badge>
                 ) : (
                   <button
                     type="button"
                     onClick={() => handleNavigateToRequirement('checklist')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-warning-500/15 text-warning-800 dark:text-warning-300 border border-warning-500/30 hover:bg-warning-500/25 transition-colors cursor-pointer"
                     title={preflightGates.checklist.reason || 'Click to review required statutory checklist items'}
                   >
-                    <AlertTriangle className="h-2.5 w-2.5 text-amber-600" />
-                    <span className="text-[10px]">{t('checklist_pending', 'Checklist Pending')}</span>
+                    <AlertTriangle className="h-2.5 w-2.5 text-warning-600" />
+                    <span className="text-xs">{t('checklist_pending', 'Checklist Pending')}</span>
                     <ExternalLink className="h-2 w-2 opacity-70" />
                   </button>
                 )}
@@ -789,19 +789,19 @@ export function UnifiedRoutingActionDialog({
                 {preflightGates.attestation.passed ? (
                   <Badge
                     variant="outline"
-                    className="gap-1 px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                    className="gap-1 px-2 py-0.5 text-xs bg-success-500/10 text-success-700 dark:text-success-300 border-success-500/30"
                   >
-                    <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" />
-                    <span className="text-[10px]">{t('form_xvi_signed', 'Forms Attested')}</span>
+                    <CheckCircle2 className="h-2.5 w-2.5 text-success-600" />
+                    <span className="text-xs">{t('form_xvi_signed', 'Forms Attested')}</span>
                   </Badge>
                 ) : (
                   <Badge
                     variant="outline"
-                    className="gap-1 px-2 py-0.5 text-[10px] bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/30"
+                    className="gap-1 px-2 py-0.5 text-xs bg-destructive-500/15 text-destructive-800 dark:text-destructive-300 border-destructive-500/30"
                     title={preflightGates.attestation.reason}
                   >
-                    <AlertTriangle className="h-2.5 w-2.5 text-rose-600" />
-                    <span className="text-[10px]">{t('missing_signatures', 'Missing Signatures')}</span>
+                    <AlertTriangle className="h-2.5 w-2.5 text-destructive-600" />
+                    <span className="text-xs">{t('missing_signatures', 'Missing Signatures')}</span>
                   </Badge>
                 )}
               </div>
@@ -810,7 +810,7 @@ export function UnifiedRoutingActionDialog({
 
           {/* STEP 1: Target State & Operational Recipient Resolution */}
           <div className="rounded-xl border bg-card p-2.5 space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
               <Users className="h-3 w-3 text-primary" />
               {t('step_1_destination', 'Destination Desk & Recipient')}
             </span>
@@ -828,15 +828,15 @@ export function UnifiedRoutingActionDialog({
                         onClick={() => setValue('toState', target.code, { shouldValidate: true })}
                         className={`p-2.5 rounded-lg border text-left text-xs transition-all ${
                           watchedToState === target.code
-                            ? 'border-amber-600 bg-amber-500/10 font-bold text-foreground'
+                            ? 'border-warning-600 bg-warning-500/10 font-bold text-foreground'
                             : 'border-border bg-muted/20 hover:bg-muted/40 text-muted-foreground'
                         }`}
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-foreground">{target.label}</span>
-                          {watchedToState === target.code && <Check className="h-3.5 w-3.5 text-amber-600" />}
+                          {watchedToState === target.code && <Check className="h-3.5 w-3.5 text-warning-600" />}
                         </div>
-                        <span className="text-[10px] opacity-70 block mt-0.5 font-mono">{target.code}</span>
+                        <span className="text-xs opacity-70 block mt-0.5 font-mono">{target.code}</span>
                       </button>
                     ))}
                   </div>
@@ -847,7 +847,7 @@ export function UnifiedRoutingActionDialog({
                 )}
               </div>
             ) : watchedAction === 'REQUEST_REVIEW' ? (
-              <div className="p-3 rounded-lg border border-blue-500/20 bg-blue-500/5 text-xs text-muted-foreground space-y-1">
+              <div className="p-3 rounded-lg border border-info-500/20 bg-info-500/5 text-xs text-muted-foreground space-y-1">
                 <p className="font-semibold text-foreground">
                   {t('advisory_retention', 'Current State Retained:')} <span className="font-mono">{currentProcessState}</span>
                 </p>
@@ -875,8 +875,8 @@ export function UnifiedRoutingActionDialog({
                             className={`p-2.5 rounded-lg border text-left text-xs transition-all ${
                               watchedToState === r.to
                                 ? isInternalHandoff
-                                  ? 'border-sky-600 bg-sky-500/10 font-bold text-foreground'
-                                  : 'border-emerald-600 bg-emerald-500/10 font-bold text-foreground'
+                                  ? 'border-info-600 bg-info-500/10 font-bold text-foreground'
+                                  : 'border-success-600 bg-success-500/10 font-bold text-foreground'
                                 : 'border-border bg-muted/20 hover:bg-muted/40 text-muted-foreground'
                             }`}
                           >
@@ -887,19 +887,19 @@ export function UnifiedRoutingActionDialog({
                               {watchedToState === r.to && (
                                 <Check
                                   className={`h-3.5 w-3.5 shrink-0 ${
-                                    isInternalHandoff ? 'text-sky-600' : 'text-emerald-600'
+                                    isInternalHandoff ? 'text-info-600' : 'text-success-600'
                                   }`}
                                 />
                               )}
                             </div>
                             <div className="flex items-center gap-1.5 mt-1">
-                              <span className="text-[10px] opacity-70 font-mono">{r.to}</span>
+                              <span className="text-xs opacity-70 font-mono">{r.to}</span>
                               <Badge
                                 variant="outline"
-                                className={`text-[9px] px-1.5 py-0 font-medium ${
+                                className={`text-xs px-1.5 py-0 font-medium ${
                                   isInternalHandoff
-                                    ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
-                                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                    ? 'bg-info-500/15 text-info-700 dark:text-info-300 border-info-500/30'
+                                    : 'bg-success-500/15 text-success-700 dark:text-success-300 border-success-500/30'
                                 }`}
                               >
                                 {isInternalHandoff
@@ -908,7 +908,7 @@ export function UnifiedRoutingActionDialog({
                               </Badge>
                             </div>
                             {!r.allowed && (
-                              <span className="text-[10px] text-destructive block mt-1">
+                              <span className="text-xs text-destructive block mt-1">
                                 {r.blockedReason || t('prerequisite_pending', 'Prerequisites pending')}
                               </span>
                             )}
@@ -921,7 +921,7 @@ export function UnifiedRoutingActionDialog({
                     <span className="font-medium text-foreground">
                       {targetTransitionLabel || targetPhase || t('next_statutory_desk', 'Next Statutory Stage')}
                     </span>
-                    {targetPhase && <span className="text-[10px] font-mono block opacity-70">{targetPhase}</span>}
+                    {targetPhase && <span className="text-xs font-mono block opacity-70">{targetPhase}</span>}
                   </div>
                 )}
               </div>
@@ -960,11 +960,11 @@ export function UnifiedRoutingActionDialog({
               {selectedCandidate && (
                 <div className="flex items-center gap-2 mt-1.5 px-2.5 py-1 rounded-md bg-muted/50 border border-border/60 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">{selectedCandidate.name}</span>
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/40 text-primary">
+                  <Badge variant="outline" className="text-xs px-1.5 py-0 border-primary/40 text-primary">
                     {selectedCandidate.role}
                   </Badge>
                   {selectedCandidate.scopeLabel && (
-                    <span className="text-[11px] font-mono opacity-80">[{selectedCandidate.scopeLabel}]</span>
+                    <span className="text-xs font-mono opacity-80">[{selectedCandidate.scopeLabel}]</span>
                   )}
                 </div>
               )}
@@ -973,20 +973,20 @@ export function UnifiedRoutingActionDialog({
 
           {/* STEP 2: Substance — Mandatory Justification */}
           <div className="rounded-xl border bg-card p-2.5 space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
               <FileCheck className="h-3 w-3 text-primary" />
               {t('step_2_justification', 'Mandatory Justification (BR-29)')}
             </span>
 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <Label htmlFor="routing-comments" className="text-[10px] font-bold">
+                <Label htmlFor="routing-comments" className="text-xs font-bold">
                   {t('comments_label', 'Statutory Action Comments / Justification')} *
                 </Label>
                 <span
                   id="justification-char-counter"
-                  className={`text-[9px] font-mono ${
-                    isJustificationValid ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-destructive font-bold'
+                  className={`text-xs font-mono ${
+                    isJustificationValid ? 'text-success-600 dark:text-success-400 font-semibold' : 'text-destructive font-bold'
                   }`}
                 >
                   {charCount} / 20 {t('chars_min', 'characters minimum')}
@@ -1005,7 +1005,7 @@ export function UnifiedRoutingActionDialog({
                       'justification_placeholder',
                       'Statutory justification (min 20 chars)...'
                     )}
-                    className={`text-[10px] ${
+                    className={`text-xs ${
                       charCount > 0 && !isJustificationValid
                         ? 'border-destructive focus-visible:ring-destructive'
                         : ''
@@ -1015,14 +1015,14 @@ export function UnifiedRoutingActionDialog({
               />
 
               {charCount > 0 && !isJustificationValid && (
-                <p className="text-[11px] text-destructive flex items-center gap-1 font-medium">
+                <p className="text-xs text-destructive flex items-center gap-1 font-medium">
                   <AlertTriangle className="h-3 w-3 shrink-0" />
                   <span>{t('justification_too_short', 'Minimum 20 characters required (BR-29).')}</span>
                 </p>
               )}
 
               {errors.comments && (
-                <p className="text-[11px] text-destructive font-medium">
+                <p className="text-xs text-destructive font-medium">
                   {errors.comments.message}
                 </p>
               )}
@@ -1080,8 +1080,8 @@ export function UnifiedRoutingActionDialog({
               disabled={!isJustificationValid || executeMutation.isPending || isClaimedByOther}
               className={`gap-1.5 shadow-sm text-xs font-semibold ${
                 watchedAction === 'RETURN'
-                  ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  ? 'bg-warning-600 hover:bg-warning-700 text-white'
+                  : 'bg-success-600 hover:bg-success-700 text-white'
               }`}
             >
               {executeMutation.isPending ? (

@@ -149,12 +149,12 @@ export function ReExecuteRouteDialog({
         <div className="space-y-3.5 py-2 text-sm">
           {/* Pre-condition status alert */}
           {isReceivingDeskActed ? (
-            <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs space-y-1">
+            <div className="p-3 rounded-lg bg-warning-500/15 border border-warning-500/30 text-warning-800 dark:text-warning-300 text-xs space-y-1">
               <div className="flex items-center gap-1.5 font-bold">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{t('receiving_desk_acted', 'Receiving Desk Has Acted')}</span>
               </div>
-              <p className="text-[11px] opacity-90">
+              <p className="text-xs opacity-90">
                 {t(
                   'cannot_re_execute_desc',
                   'One or more tasks in the target stage have already been completed. Re-execution is prohibited — use formal RETURN instead.'
@@ -162,8 +162,8 @@ export function ReExecuteRouteDialog({
               </p>
             </div>
           ) : (
-            <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <div className="p-2.5 rounded-lg bg-success-500/10 border border-success-500/20 text-success-800 dark:text-success-300 text-xs flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success-600" />
               <span>{t('re_execute_eligible', 'Pre-condition met: 0 tasks completed in target stage.')}</span>
             </div>
           )}
@@ -202,14 +202,14 @@ export function ReExecuteRouteDialog({
 
           {/* Target phase info */}
           <div className="p-2.5 rounded-lg bg-muted/40 border text-xs space-y-1">
-            <span className="font-semibold text-muted-foreground uppercase text-[10px] tracking-wider block">
+            <span className="font-semibold text-muted-foreground uppercase text-xs tracking-wider block">
               {mode === 'RECALL' ? t('recall_target_stage', 'Recall Destination') : t('target_stage', 'Current Target Stage')}:
             </span>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="font-mono text-xs font-bold">
                 {mode === 'RECALL' ? (action.from_state || action.from_group || 'Previous') : (action.to_state || action.to_group || 'Target')}
               </Badge>
-              <span className="text-muted-foreground text-[11px]">
+              <span className="text-muted-foreground text-xs">
                 {mode === 'RECALL' ? t('recalling_from', 'recalling from') : t('from_state', 'from')} {mode === 'RECALL' ? (action.to_state || action.to_group) : (action.from_state || action.from_group || 'Previous')}
               </span>
             </div>
@@ -221,7 +221,7 @@ export function ReExecuteRouteDialog({
               <Label htmlFor="re-execute-justification" className="text-xs font-bold">
                 {t('fresh_justification', 'Correction Reason & Justification')} *
               </Label>
-              <span className="text-[11px] text-muted-foreground font-mono">
+              <span className="text-xs text-muted-foreground font-mono">
                 {trimmedJustification.length} / 20 {t('chars_min', 'min chars')}
               </span>
             </div>

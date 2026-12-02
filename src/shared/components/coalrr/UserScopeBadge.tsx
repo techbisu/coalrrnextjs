@@ -25,17 +25,17 @@ export function UserScopeBadge({ scope, user, compact = false, className }: User
       case 'UNIT':
         return {
           Icon: MapPin,
-          iconClass: 'text-sky-600 dark:text-sky-400',
+          iconClass: 'text-info-600 dark:text-info-400',
           chipText: 'Unit',
-          chipClass: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+          chipClass: 'border-info-500/30 bg-info-500/10 text-info-700 dark:text-info-300',
           tooltip: `Operational Scope: ${details.display_text} (Unit Level)`,
         }
       case 'AREA':
         return {
           Icon: Building2,
-          iconClass: 'text-indigo-600 dark:text-indigo-400',
+          iconClass: 'text-info-600 dark:text-info-400',
           chipText: 'Area',
-          chipClass: 'border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+          chipClass: 'border-info-500/30 bg-info-500/10 text-info-700 dark:text-info-300',
           tooltip: `Operational Scope: ${details.display_text} (Area Level)`,
         }
       case 'BOARD':
@@ -49,18 +49,18 @@ export function UserScopeBadge({ scope, user, compact = false, className }: User
       case 'SYSTEM':
         return {
           Icon: ShieldCheck,
-          iconClass: 'text-amber-600 dark:text-amber-400',
+          iconClass: 'text-warning-600 dark:text-warning-400',
           chipText: 'All Scopes',
-          chipClass: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+          chipClass: 'border-warning-500/30 bg-warning-500/10 text-warning-700 dark:text-warning-300',
           tooltip: `Operational Scope: Corporate HQ (Full Privileges / All Scopes)`,
         }
       case 'HQ':
       default:
         return {
           Icon: Building2,
-          iconClass: 'text-emerald-600 dark:text-emerald-400',
+          iconClass: 'text-success-600 dark:text-success-400',
           chipText: 'HQ',
-          chipClass: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+          chipClass: 'border-success-500/30 bg-success-500/10 text-success-700 dark:text-success-300',
           tooltip: `Operational Scope: ${details.display_text || 'ECL Corporate HQ'} (HQ Level)`,
         }
     }
@@ -84,14 +84,14 @@ export function UserScopeBadge({ scope, user, compact = false, className }: User
             {details.display_text}
           </p>
           {details.sub_label && details.sub_label !== details.display_text && (
-            <p className="text-[11px] text-muted-foreground truncate leading-none mt-0.5">
+            <p className="text-xs text-muted-foreground truncate leading-none mt-0.5">
               {details.sub_label}
             </p>
           )}
         </div>
         <Badge
           variant="outline"
-          className={cn('h-4 px-1 text-[9px] font-mono uppercase font-semibold shrink-0', chipClass)}
+          className={cn('h-4 px-1 text-xs font-mono uppercase font-semibold shrink-0', chipClass)}
         >
           {chipText}
         </Badge>
@@ -137,7 +137,7 @@ export function UserScopeBadge({ scope, user, compact = false, className }: User
       <Badge
         variant="outline"
         className={cn(
-          'ml-0.5 h-4 px-1.5 text-[9px] font-mono font-semibold uppercase tracking-wider shrink-0 transition-colors',
+          'ml-0.5 h-4 px-1.5 text-xs font-mono font-semibold uppercase tracking-wider shrink-0 transition-colors',
           chipClass
         )}
       >

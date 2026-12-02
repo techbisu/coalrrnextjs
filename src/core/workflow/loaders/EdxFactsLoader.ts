@@ -13,9 +13,14 @@ export class EdxFactsLoader {
    */
   async loadFacts(
     entityType: string,
-    entityId: string
+    entityId: string,
+    tx?: any
   ): Promise<Record<string, EdxFact>> {
-    const exchanges = await db.exchange.findMany({
+    const client = (tx ?? db) as any
+    if (!client?.exchange?.findMany) {
+      return {}
+    }
+    const exchanges = await client.exchange.findMany({
       where: {
         entity_type: entityType,
         entity_id: entityId,

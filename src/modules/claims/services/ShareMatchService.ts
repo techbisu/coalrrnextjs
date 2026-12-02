@@ -12,7 +12,8 @@ export interface ClaimPlotInput {
 }
 
 export interface ShareCandidate {
-  share_reg_id: string
+  share_reg_id: string | null
+  is_virtual?: boolean
   schedule_id?: string | bigint | null
   khatian_no?: string | null
   share_area: number | string | Decimal

@@ -99,8 +99,8 @@ export function FormIStatutoryDocumentView({
       {/* Header action bar (hidden during print) */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b print:hidden">
         <div>
-          <h2 className="text-lg font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
-            <FileText className="h-5 w-5 text-emerald-600" />
+          <h2 className="text-lg font-bold flex items-center gap-2 text-muted-900 dark:text-muted-100">
+            <FileText className="h-5 w-5 text-success-600" />
             Official Form-I Statutory Application (Form-I-Template.docx Engine)
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -109,7 +109,7 @@ export function FormIStatutoryDocumentView({
               {claim.claim_code}
             </span>{" "}
             | Template:{" "}
-            <span className="font-semibold text-emerald-600 font-mono">
+            <span className="font-semibold text-success-600 font-mono">
               Form-I-Template.docx
             </span>
           </p>
@@ -117,20 +117,20 @@ export function FormIStatutoryDocumentView({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             onClick={handleDownloadDocx}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5"
+            className="bg-info-600 hover:bg-info-700 text-white font-medium gap-1.5"
           >
             <Download className="h-4 w-4" /> Download DOCX
           </Button>
           <Button
             onClick={handleDownloadPdf}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5"
+            className="bg-success-600 hover:bg-success-700 text-white font-medium gap-1.5"
           >
             <FileDown className="h-4 w-4" /> Download PDF
           </Button>
           <Button
             onClick={handlePrint}
             variant="outline"
-            className="gap-1.5 border-slate-400"
+            className="gap-1.5 border-muted-400"
           >
             <Printer className="h-4 w-4" /> Print
           </Button>
@@ -143,24 +143,24 @@ export function FormIStatutoryDocumentView({
       </div>
 
       {/* Official Print Document Layout */}
-      <div className="bg-white text-slate-950 p-6 sm:p-8 rounded border border-slate-300 shadow-sm print:p-6 print:border-none print:shadow-none space-y-5 font-serif text-xs leading-relaxed">
+      <div className="bg-white text-muted-950 p-6 sm:p-8 rounded border border-muted-300 shadow-sm print:p-6 print:border-none print:shadow-none space-y-5 font-serif text-xs leading-relaxed">
         
         {/* Official Header */}
-        <div className="text-center space-y-1.5 border-b-2 border-slate-900 pb-3">
-          <div className="flex items-center justify-center gap-2 text-slate-800 font-sans text-xs font-bold uppercase tracking-widest">
-            <Building2 className="h-4 w-4 text-emerald-700" />
+        <div className="text-center space-y-1.5 border-b-2 border-muted-900 pb-3">
+          <div className="flex items-center justify-center gap-2 text-muted-800 font-sans text-xs font-bold uppercase tracking-widest">
+            <Building2 className="h-4 w-4 text-success-700" />
             EASTERN COALFIELDS LIMITED (A Subsidiary of Coal India Limited)
           </div>
-          <h1 className="text-lg sm:text-xl font-extrabold uppercase tracking-wider text-slate-950">
+          <h1 className="text-lg sm:text-xl font-extrabold uppercase tracking-wider text-muted-950">
             FORM - I
           </h1>
-          <h2 className="text-xs font-bold uppercase tracking-wide text-slate-800">
+          <h2 className="text-xs font-bold uppercase tracking-wide text-muted-800">
             (TO BE FILLED BY THE LAND LOSER’S)
           </h2>
-          <p className="text-[11px] italic text-slate-600">
+          <p className="text-xs italic text-muted-600">
             (Separate Sheet for each land Loser)
           </p>
-          <div className="flex items-center justify-between text-[11px] font-mono font-bold pt-2 border-t border-slate-300">
+          <div className="flex items-center justify-between text-xs font-mono font-bold pt-2 border-t border-muted-300">
             <span>Claim Ref Code: {claim.claim_code}</span>
             <span>
               Date:{" "}
@@ -175,16 +175,16 @@ export function FormIStatutoryDocumentView({
         <div className="grid grid-cols-4 gap-4 items-start pt-1">
           <div className="col-span-3 space-y-2">
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-slate-900">
+              <span className="font-bold min-w-[220px] text-muted-900">
                 1. Name of the land loser:
               </span>
-              <span className="font-semibold underline uppercase text-slate-950">
+              <span className="font-semibold underline uppercase text-muted-950">
                 {claim.claimant_name || "N/A"}
               </span>
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-slate-900">
+              <span className="font-bold min-w-[220px] text-muted-900">
                 2. Name of the Father/Husband:
               </span>
               <span className="underline font-semibold">
@@ -193,7 +193,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-slate-900">
+              <span className="font-bold min-w-[220px] text-muted-900">
                 2a. Date of Birth:
               </span>
               <span className="underline font-mono">
@@ -202,7 +202,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-slate-900">
+              <span className="font-bold min-w-[220px] text-muted-900">
                 3. Present & Permanent Address:
               </span>
               <span className="underline leading-tight">
@@ -212,10 +212,10 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-slate-900">
+              <span className="font-bold min-w-[220px] text-muted-900">
                 4. PAN No & Voter (EPIC) Card:
               </span>
-              <span className="font-mono font-bold text-emerald-800">
+              <span className="font-mono font-bold text-success-800">
                 {(() => {
                   const pan = claim.pan_number || (claim as any).citizen_account?.pan_number || "N/A";
                   const epic = claim.epic_no || (claim as any).land_loser_master?.epic_no || (claim as any).land_owner?.epic_no || "N/A";
@@ -225,7 +225,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-slate-900">
+              <span className="font-bold min-w-[220px] text-muted-900">
                 5. Occupation:
               </span>
               <span className="underline">
@@ -234,7 +234,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-slate-900">
+              <span className="font-bold min-w-[220px] text-muted-900">
                 6. Gender, Nationality & Religion:
               </span>
               <span>
@@ -244,17 +244,17 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-slate-900">
+              <span className="font-bold min-w-[220px] text-muted-900">
                 7. Whether he/she is belonging in S.C/S.T or OBC community:
               </span>
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-muted-900">
                 {claim.caste_category || "GENERAL"}
               </span>
             </div>
           </div>
 
           {/* Self-Attested Passport Photo Frame */}
-          <div className="border-2 border-slate-900 p-1 text-center h-36 w-28 mx-auto flex flex-col items-center justify-center bg-slate-50 rounded relative shadow-inner">
+          <div className="border-2 border-muted-900 p-1 text-center h-36 w-28 mx-auto flex flex-col items-center justify-center bg-muted-50 rounded relative shadow-inner">
             {claim.photo_doc_id ? (
               <img
                 src={`/api/files/${claim.photo_doc_id}/download`}
@@ -266,8 +266,8 @@ export function FormIStatutoryDocumentView({
               />
             ) : (
               <div className="p-2 space-y-1">
-                <User className="h-8 w-8 text-slate-400 mx-auto" />
-                <span className="text-[9px] text-slate-600 block leading-tight font-sans">
+                <User className="h-8 w-8 text-muted-400 mx-auto" />
+                <span className="text-xs text-muted-600 block leading-tight font-sans">
                   Affix recent passport size self-attested photo
                 </span>
               </div>
@@ -277,24 +277,24 @@ export function FormIStatutoryDocumentView({
 
         {/* Question 8: Full Template Plot Schedule Table */}
         <div className="space-y-1.5 pt-2">
-          <h3 className="text-xs font-bold border-b-2 border-slate-900 pb-1 uppercase tracking-wider text-slate-950">
+          <h3 className="text-xs font-bold border-b-2 border-muted-900 pb-1 uppercase tracking-wider text-muted-950">
             8. Details of the land applying for purchase/ possession by ECL:
           </h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-[10px] border-collapse border-2 border-slate-900">
+            <table className="w-full text-xs border-collapse border-2 border-muted-900">
               <thead>
-                <tr className="bg-slate-100 text-center font-bold border-b-2 border-slate-900">
-                  <th className="border border-slate-900 p-1">Mouza</th>
-                  <th className="border border-slate-900 p-1">Plot No</th>
-                  <th className="border border-slate-900 p-1">Total Area</th>
-                  <th className="border border-slate-900 p-1">Khatian No</th>
-                  <th className="border border-slate-900 p-1">Own Share (ac)</th>
-                  <th className="border border-slate-900 p-1">Legal Instrument / Deed</th>
-                  <th className="border border-slate-900 p-1">Ownership Date</th>
-                  <th className="border border-slate-900 p-1">Name &amp; Father/Husband Name of Transferor / Seller</th>
-                  <th className="border border-slate-900 p-1">Direct Purchase (ac)</th>
-                  <th className="border border-slate-900 p-1">CBA/LA Act (ac)</th>
-                  <th className="border border-slate-900 p-1">Ref Notice No</th>
+                <tr className="bg-muted-100 text-center font-bold border-b-2 border-muted-900">
+                  <th className="border border-muted-900 p-1">Mouza</th>
+                  <th className="border border-muted-900 p-1">Plot No</th>
+                  <th className="border border-muted-900 p-1">Total Area</th>
+                  <th className="border border-muted-900 p-1">Khatian No</th>
+                  <th className="border border-muted-900 p-1">Own Share (ac)</th>
+                  <th className="border border-muted-900 p-1">Legal Instrument / Deed</th>
+                  <th className="border border-muted-900 p-1">Ownership Date</th>
+                  <th className="border border-muted-900 p-1">Name &amp; Father/Husband Name of Transferor / Seller</th>
+                  <th className="border border-muted-900 p-1">Direct Purchase (ac)</th>
+                  <th className="border border-muted-900 p-1">CBA/LA Act (ac)</th>
+                  <th className="border border-muted-900 p-1">Ref Notice No</th>
                 </tr>
               </thead>
               <tbody>
@@ -306,39 +306,39 @@ export function FormIStatutoryDocumentView({
 
                   return plotsList.map((p: any, i: number) => (
                     <tr key={i} className="text-center font-mono">
-                      <td className="border border-slate-900 p-1 font-semibold font-sans">
+                      <td className="border border-muted-900 p-1 font-semibold font-sans">
                         {p.mouza_name || claim.mouza || "N/A"}
                       </td>
-                      <td className="border border-slate-900 p-1 font-bold text-slate-950">
+                      <td className="border border-muted-900 p-1 font-bold text-muted-950">
                         {getDisplayPlotNo(p.plot_no || p.plot_number || claim.plot_number)}
                       </td>
-                      <td className="border border-slate-900 p-1">
+                      <td className="border border-muted-900 p-1">
                         {p.total_ror_area || p.own_share_acres || "0.0000"} ac
                       </td>
-                      <td className="border border-slate-900 p-1">
+                      <td className="border border-muted-900 p-1">
                         {p.khatian_no || claim.khatian_no || "N/A"}
                       </td>
-                      <td className="border border-slate-900 p-1 font-bold text-emerald-900 font-sans">
+                      <td className="border border-muted-900 p-1 font-bold text-success-900 font-sans">
                         {p.own_share_acres || "0.0000"} ac
                       </td>
-                      <td className="border border-slate-900 p-1 font-sans">
+                      <td className="border border-muted-900 p-1 font-sans">
                         {p.link_deed_no ? `Deed ${p.link_deed_no}` : (claim.link_deed_no ? `Deed ${claim.link_deed_no}` : "N/A")}
                       </td>
-                      <td className="border border-slate-900 p-1">
+                      <td className="border border-muted-900 p-1">
                         {p.ownership_date ? new Date(p.ownership_date).toLocaleDateString("en-IN") : (claim.ownership_date ? new Date(claim.ownership_date).toLocaleDateString("en-IN") : "N/A")}
                       </td>
-                      <td className="border border-slate-900 p-1 font-sans">
+                      <td className="border border-muted-900 p-1 font-sans">
                         {p.transferor_name
                           ? (p.transferor_father_name ? `${p.transferor_name} (F/H: ${p.transferor_father_name})` : p.transferor_name)
                           : (claim.transferor_name || "N/A")}
                       </td>
-                      <td className="border border-slate-900 p-1 font-sans">
+                      <td className="border border-muted-900 p-1 font-sans">
                         {isDirect ? `${p.own_share_acres || claim.own_share_acres || "0.0000"} ac` : "0.0000"}
                       </td>
-                      <td className="border border-slate-900 p-1 font-sans">
+                      <td className="border border-muted-900 p-1 font-sans">
                         {isCBA ? `${p.own_share_acres || claim.own_share_acres || "0.0000"} ac` : "0.0000"}
                       </td>
-                      <td className="border border-slate-900 p-1 font-sans">
+                      <td className="border border-muted-900 p-1 font-sans">
                         {isDirect ? "ECL/LA/NOTICE" : (isCBA ? "ECL/LA/NOTICE" : "N/A")}
                       </td>
                     </tr>
@@ -350,26 +350,26 @@ export function FormIStatutoryDocumentView({
         </div>
 
         {/* Questions 9 to 15: Statutory Declarations */}
-        <div className="space-y-2 pt-2 text-[11px]">
-          <div className="p-2 border border-slate-400 rounded bg-slate-50/60">
+        <div className="space-y-2 pt-2 text-xs">
+          <div className="p-2 border border-muted-400 rounded bg-muted-50/60">
             <span className="font-bold">
               9. If any compensation has been received earlier for these plots of lands from ECL or any other Authority by him/her or his/her family? If so, give details:
             </span>
-            <span className="ml-2 font-bold uppercase text-slate-950">
+            <span className="ml-2 font-bold uppercase text-muted-950">
               {claim.prior_compensation_received ? "YES" : "NO"}
             </span>
             {claim.prior_compensation_details && (
-              <p className="text-slate-700 pl-4 mt-0.5 font-sans">
+              <p className="text-muted-700 pl-4 mt-0.5 font-sans">
                 Details: {claim.prior_compensation_details}
               </p>
             )}
           </div>
 
-          <div className="p-2 border border-slate-400 rounded bg-slate-50/60">
+          <div className="p-2 border border-muted-400 rounded bg-muted-50/60">
             <span className="font-bold">
               10. In case no compensation has been received, Details of Bank Account like name and address of Bank, account no. etc. (Attach copy Pass book):
             </span>
-            <div className="pl-4 grid grid-cols-2 gap-x-4 gap-y-1 font-mono mt-1 text-[11px]">
+            <div className="pl-4 grid grid-cols-2 gap-x-4 gap-y-1 font-mono mt-1 text-xs">
               <div>Bank Name: <span className="font-semibold font-sans">{claim.bank_name || "State Bank of India"}</span></div>
               <div>Branch: <span className="font-semibold font-sans">{claim.bank_branch || "ECL Main Branch"}</span></div>
               <div>Account No: <span className="font-bold">{claim.bank_account_number || "XXXXXXXXXXXX"}</span></div>
@@ -377,49 +377,49 @@ export function FormIStatutoryDocumentView({
             </div>
           </div>
 
-          <div className="p-2 border border-slate-400 rounded bg-slate-50/60">
+          <div className="p-2 border border-muted-400 rounded bg-muted-50/60">
             <span className="font-bold">
               11. If any part of these plots was included in another employment in ECL? If so, give details:
             </span>
-            <span className="ml-2 font-bold uppercase text-slate-950">
+            <span className="ml-2 font-bold uppercase text-muted-950">
               {claim.prior_employment_linked ? "YES" : "NO"}
             </span>
             {claim.prior_employment_details && (
-              <p className="text-slate-700 pl-4 mt-0.5 font-sans">
+              <p className="text-muted-700 pl-4 mt-0.5 font-sans">
                 Details: {claim.prior_employment_details}
               </p>
             )}
           </div>
 
-          <div className="p-2.5 border border-slate-400 rounded bg-slate-50/60 space-y-2">
+          <div className="p-2.5 border border-muted-400 rounded bg-muted-50/60 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="font-bold">
                 12. Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:
               </span>
-              <span className="ml-2 font-bold uppercase text-emerald-900">
+              <span className="ml-2 font-bold uppercase text-success-900">
                 {claim.is_free_from_disputes !== false ? "YES" : "NO"}
               </span>
             </div>
             {claim.dispute_details && (
-              <div className="text-slate-800 pl-3 border-l-2 border-slate-400 mt-1 font-sans text-xs">
-                <span className="font-semibold text-slate-600 block text-[11px]">Case / Dispute Details:</span>
+              <div className="text-muted-800 pl-3 border-l-2 border-muted-400 mt-1 font-sans text-xs">
+                <span className="font-semibold text-muted-600 block text-xs">Case / Dispute Details:</span>
                 <span className="mt-0.5 block">{claim.dispute_details}</span>
               </div>
             )}
             {claim.dispute_doc_id && (
-              <div className="flex items-center justify-between gap-2 p-2 bg-emerald-50 border border-emerald-300 rounded text-xs font-sans mt-1">
+              <div className="flex items-center justify-between gap-2 p-2 bg-success-50 border border-success-300 rounded text-xs font-sans mt-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-emerald-950">
+                  <span className="font-bold text-success-950">
                     Attached Document: {claim.dispute_doc_type || "Dispute Clearance / NOC / Court Order"}
                   </span>
-                  <span className="text-[10px] font-mono text-slate-500">
+                  <span className="text-xs font-mono text-muted-500">
                     (ID: {claim.dispute_doc_id})
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => window.open(`/api/files/${claim.dispute_doc_id}/download`, "_blank")}
-                  className="px-2.5 py-1 text-xs font-bold text-emerald-800 bg-white border border-emerald-600 rounded hover:bg-emerald-100 cursor-pointer print:hidden"
+                  className="px-2.5 py-1 text-xs font-bold text-success-800 bg-white border border-success-600 rounded hover:bg-success-100 cursor-pointer print:hidden"
                 >
                   View / Download Document
                 </button>
@@ -427,33 +427,33 @@ export function FormIStatutoryDocumentView({
             )}
           </div>
 
-          <div className="p-2 border border-slate-400 rounded bg-slate-50/60">
+          <div className="p-2 border border-muted-400 rounded bg-muted-50/60">
             <span className="font-bold">
               13. Whether these plots/lands are presently free from any encumbrances? If not, give details:
             </span>
-            <span className="ml-2 font-bold uppercase text-emerald-900">
+            <span className="ml-2 font-bold uppercase text-success-900">
               {claim.is_free_from_encumbrances !== false ? "YES" : "NO"}
             </span>
           </div>
 
-          <div className="p-2 border border-slate-400 rounded bg-slate-50/60">
+          <div className="p-2 border border-muted-400 rounded bg-muted-50/60">
             <span className="font-bold">
               14. Whether he/she has able to handover peaceful and encumbrance-free possession of above lands to the ECL? If not, give reasons:
             </span>
-            <span className="ml-2 font-bold uppercase text-emerald-900">
+            <span className="ml-2 font-bold uppercase text-success-900">
               {claim.can_handover_possession !== false ? "YES" : "NO"}
             </span>
           </div>
 
-          <div className="p-2 border border-slate-400 rounded bg-slate-50/60">
+          <div className="p-2 border border-muted-400 rounded bg-muted-50/60">
             <span className="font-bold">
               15. Has he/she agreed to accept ‘One time Monetary compensation of CIL R&R Policy / One Time lumpsum / modified annuity scheme of ECL in lieu of employment’ against above land? If not, give reason:
             </span>
-            <span className="ml-2 font-bold uppercase text-slate-950">
+            <span className="ml-2 font-bold uppercase text-muted-950">
               {claim.opted_monetary_in_lieu_of_employment ? "YES" : "NO"}
             </span>
             {claim.form_v_eligible && (
-              <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold font-sans">
+              <span className="ml-2 px-1.5 py-0.5 rounded bg-success-100 text-success-900 font-bold font-sans">
                 [Form-V Employment Eligible: Land &ge; 2.00 Acres]
               </span>
             )}
@@ -461,8 +461,8 @@ export function FormIStatutoryDocumentView({
         </div>
 
         {/* Certificate Declaration & Signature Line */}
-        <div className="pt-4 border-t-2 border-slate-900 space-y-6 text-xs">
-          <p className="italic text-slate-900 leading-relaxed font-serif">
+        <div className="pt-4 border-t-2 border-muted-900 space-y-6 text-xs">
+          <p className="italic text-muted-900 leading-relaxed font-serif">
             &ldquo;I certified to the best of my knowledge and belief that the
             particulars mentioned above by me are genuine & authentic. Moreover,
             any of the particulars is found incorrect or suppressed at any
@@ -477,13 +477,13 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="text-center space-y-1.5">
-              <div className="font-mono text-slate-400 text-[10px]">
+              <div className="font-mono text-muted-400 text-xs">
                 [ Digital Signature / Self Attested ]
               </div>
-              <div className="border-t-2 border-slate-900 pt-1 font-bold text-slate-950 font-sans">
+              <div className="border-t-2 border-muted-900 pt-1 font-bold text-muted-950 font-sans">
                 Signature of the land Owner
               </div>
-              <div className="text-[11px] font-semibold text-slate-800 font-sans">
+              <div className="text-xs font-semibold text-muted-800 font-sans">
                 ({claim.claimant_name})
               </div>
             </div>
@@ -491,9 +491,9 @@ export function FormIStatutoryDocumentView({
         </div>
 
         {/* Attached Documents & Proof Files (Read-Only) */}
-        <div className="pt-4 border-t-2 border-slate-300 space-y-3 print:hidden">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
-            <Paperclip className="h-4 w-4 text-emerald-600" />
+        <div className="pt-4 border-t-2 border-muted-300 space-y-3 print:hidden">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-muted-800 flex items-center gap-2">
+            <Paperclip className="h-4 w-4 text-success-600" />
             Submitted Proof Documents (Read-Only File Viewer)
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -503,10 +503,10 @@ export function FormIStatutoryDocumentView({
               { label: "3. Bank Passbook / Cheque", docId: claim.passbook_doc_id },
               { label: "4. Title Deed / Parcha", docId: claim.title_deed_doc_id },
             ].map((item, idx) => (
-              <div key={idx} className="flex items-center justify-between p-2.5 rounded-md border bg-slate-50 dark:bg-slate-900/40 text-xs">
+              <div key={idx} className="flex items-center justify-between p-2.5 rounded-md border bg-muted-50 dark:bg-muted-900/40 text-xs">
                 <div>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">{item.label}</span>
-                  <div className="text-[10px] text-muted-foreground font-mono">
+                  <span className="font-semibold text-muted-900 dark:text-muted-100">{item.label}</span>
+                  <div className="text-xs text-muted-foreground font-mono">
                     {item.docId ? `File ID: ${item.docId.slice(0, 16)}...` : "Not Uploaded"}
                   </div>
                 </div>
@@ -515,12 +515,12 @@ export function FormIStatutoryDocumentView({
                     variant="outline"
                     size="sm"
                     onClick={() => window.open(`/api/files/${item.docId}/download`, "_blank")}
-                    className="h-7 text-[11px] gap-1 border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                    className="h-7 text-xs gap-1 border-success-600 text-success-700 hover:bg-success-50"
                   >
                     <Eye className="h-3 w-3" /> View / Download
                   </Button>
                 ) : (
-                  <Badge variant="outline" className="text-[10px] border-slate-300 text-slate-400">
+                  <Badge variant="outline" className="text-xs border-muted-300 text-muted-400">
                     Missing
                   </Badge>
                 )}

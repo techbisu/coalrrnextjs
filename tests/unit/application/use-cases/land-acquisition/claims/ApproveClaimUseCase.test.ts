@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ApproveClaimUseCase } from '@/application/use-cases/land-acquisition/claims/ApproveClaimUseCase'
 import { EventBus } from '@/core/notifications/EventBus'
+import { CLAIM_STATES } from '@/core/config/claims.config'
 
 vi.mock('@/lib/db', () => ({
   db: {
@@ -181,12 +182,12 @@ describe('ApproveClaimUseCase', () => {
       })
     )
 
-    // 3. Claim state set to TitleCleared
+    // 3. Claim state set to TITLE_CLEARED
     expect(mockTx.form_i_claim.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'claim-1' },
         data: expect.objectContaining({
-          state: 'TitleCleared',
+          state: CLAIM_STATES.TITLE_CLEARED,
           ecl_approval_status: 'APPROVED',
           owner_id: 'owner-ror-1',
         }),

@@ -9,6 +9,7 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
   it('displaced family with rural homestead gets ₹3,00,000 house cash-in-lieu + shifting ₹50,000 + subsistence ₹36,000', () => {
     const family: PafFamilyCensusInput = {
       paf_id: 'PAF_RURAL_001',
+      acq_mode_id: 'CBA',
       family_head_name: 'Ramesh Mahto',
       is_urban: false,
       housing_option: 'CASH_IN_LIEU',
@@ -54,6 +55,7 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
   it('affected non-displaced family (land only, no dwelling) gets ₹0 house/shifting grants', () => {
     const family: PafFamilyCensusInput = {
       paf_id: 'PAF_LAND_ONLY_002',
+      acq_mode_id: 'CBA',
       family_head_name: 'Suresh Soren',
       category: 'LAND_LOSER',
       paf_assets: [
@@ -80,6 +82,7 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
   it('displaced family with cattle shed asset gets additional ₹25,000 cattle shed grant', () => {
     const family: PafFamilyCensusInput = {
       paf_id: 'PAF_CATTLE_003',
+      acq_mode_id: 'CBA',
       family_head_name: 'Dinesh Yadav',
       category: 'HOMESTEAD_LOSER',
       is_urban: false,
@@ -126,6 +129,7 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
     for (const criteria of criteriaCases) {
       const family: PafFamilyCensusInput = {
         paf_id: 'PAF_VULN_TEST',
+        acq_mode_id: 'CBA',
         family_head_name: 'Vulnerable Head',
         ...criteria,
       };
@@ -146,6 +150,7 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
   it('displaced vulnerable urban family receives urban house cash-in-lieu ₹5,00,000 + all statutory grants', () => {
     const family: PafFamilyCensusInput = {
       paf_id: 'PAF_URBAN_VULN',
+      acq_mode_id: 'CBA',
       family_head_name: 'Anita Devi',
       is_urban: true,
       is_female_headed: true,
@@ -183,6 +188,7 @@ describe('R&R Entitlement Domain Calculation Service (CIL Policy 2012 & RFCTLARR
   it('displaced family opting for house plot receives plot entitlement instead of cash-in-lieu', () => {
     const family: PafFamilyCensusInput = {
       paf_id: 'PAF_PLOT_OPT',
+      acq_mode_id: 'CBA',
       family_head_name: 'Birsa Munda',
       is_urban: false,
       housing_option: 'PLOT',

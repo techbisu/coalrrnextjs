@@ -337,7 +337,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `System-generated Form-XXII containing proposal details and Area Land Cell recommendation information.`,
       is_mandatory: true,
       display_order: 150,
-      show_if: {and:[{op:"in",field:"acq_mode",value:[1,2,6]},{op:"in",field:"current_state",value:["Section4Area","AreaVetting"]}]},
+      show_if: {and:[{op:"in",field:"acq_mode",value:[1,2,6]},{op:"in",field:"current_state",value:["SECTION_4_AREA","AREA_VETTING"]}]},
       input_schema: {template_code:"FORM_XXII"},
     },
     {

@@ -48,3 +48,55 @@ export const CreateColonySchema = z.object({
 
 export type CreateColonyInput = z.input<typeof CreateColonySchema>;
 export type CreateColonyOutput = z.output<typeof CreateColonySchema>;
+
+export const PopulateResettlementCandidatesSchema = z.object({
+  payroll_id: z.string().trim().min(1, 'validation.required'),
+  proposal_id: z.string().uuid('validation.invalid_uuid').optional(),
+  proj_cd: z.string().trim().min(1, 'validation.required').optional(),
+  award_no: z.string().trim().min(1, 'validation.required').optional(),
+  actor_id: z.string().trim().optional(),
+});
+
+export type PopulateResettlementCandidatesInput = z.input<
+  typeof PopulateResettlementCandidatesSchema
+>;
+
+export const GetEligibleColonyPafsSchema = z.object({
+  colony_code: z.string().trim().min(1, 'validation.required'),
+  search: z.string().trim().max(120).optional(),
+});
+
+export type GetEligibleColonyPafsInput = z.input<typeof GetEligibleColonyPafsSchema>;
+
+export const AdvanceColonyWorkflowSchema = z
+  .object({
+    action: z.string({ message: 'validation.required' }).trim().min(1, 'validation.required'),
+    toState: z.string({ message: 'validation.required' }).trim().min(1, 'validation.required'),
+    justification: z
+      .string({ message: 'validation.required' })
+      .trim()
+      .min(20, 'validation.justification_min_20_chars'),
+    recommendation: z.string().trim().optional(),
+    meta: z.record(z.string(), z.unknown()).optional(),
+    processId: z.string().trim().optional(),
+  })
+  .strict();
+
+export type AdvanceColonyWorkflowInput = z.input<typeof AdvanceColonyWorkflowSchema>;
+
+export const CertifyColonyAmenitiesSchema = z
+  .object({
+    remarks: z.string().trim().max(500).optional(),
+    certificate_ref: z.string().trim().max(120).optional(),
+    proof_file_id: z.string().trim().optional(),
+  })
+  .strict();
+
+export type CertifyColonyAmenitiesInput = z.input<typeof CertifyColonyAmenitiesSchema>;
+
+export {
+  AdvanceRnrAllotmentSchema,
+  type AdvanceRnrAllotmentInput,
+  type AdvanceRnrAllotmentOutput,
+} from './rnr-payroll.schema';
+

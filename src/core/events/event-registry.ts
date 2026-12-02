@@ -80,6 +80,7 @@ export const KNOWN_EVENTS = {
   FORM_XXII_APPROVED: 'FORM_XXII_APPROVED',
   MILESTONE_PROGRESSION_COMPLETED: 'MILESTONE_PROGRESSION_COMPLETED',
   PLOTS_RELEASED_TO_M3: 'PLOTS_RELEASED_TO_M3',
+  PLOT_PRIOR_PURCHASE_TAGGED: 'PLOT_PRIOR_PURCHASE_TAGGED',
 
   // Compensation & Claims
   COMPENSATION_AWARD_PUBLISHED: 'COMPENSATION_AWARD_PUBLISHED',
@@ -249,6 +250,14 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     delivery: 'REACTION_SUBSCRIBED',
     sseBroadcast: true,
     description: 'Fired when approved land acquisition plots are released and locked in M3 claims share_register.',
+  },
+  PLOT_PRIOR_PURCHASE_TAGGED: {
+    name: KNOWN_EVENTS.PLOT_PRIOR_PURCHASE_TAGGED,
+    module: 'land-acquisition',
+    category: 'DOMAIN',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when a prior land purchase is tagged on a PAF family for compensation eligibility.',
   },
 
   // Compensation & Claims

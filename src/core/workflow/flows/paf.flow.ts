@@ -154,17 +154,17 @@ export const pafFamilyFlow: FlowDefinition = {
  * Retained for the roll lifecycle; NOT used for per-family records.
  */
 export const PAF_CENSUS_STATES = {
-  DRAFT: 'Draft',
-  ENUMERATION_STARTED: 'EnumerationStarted',
-  SOCIO_ECONOMIC_SURVEYED: 'SocioEconomicSurveyed',
-  HOMESTEAD_CLASSIFIED: 'HomesteadClassified',
-  DRAFT_PUBLISHED: 'DraftPublished',
-  OBJECTION_PERIOD_OPEN: 'ObjectionPeriodOpen',
-  OBJECTIONS_DISPOSED: 'ObjectionsDisposed',
-  FINAL_CENSUS_APPROVED: 'FinalCensusApproved',
-  CARDS_ISSUED: 'CardsIssued',
-  LOCKED: 'Locked',
-  SUPERSEDED: 'Superseded',
+  DRAFT: 'DRAFT',
+  ENUMERATION_STARTED: 'ENUMERATION_STARTED',
+  SOCIO_ECONOMIC_SURVEYED: 'SOCIO_ECONOMIC_SURVEYED',
+  HOMESTEAD_CLASSIFIED: 'HOMESTEAD_CLASSIFIED',
+  DRAFT_PUBLISHED: 'DRAFT_PUBLISHED',
+  OBJECTION_PERIOD_OPEN: 'OBJECTION_PERIOD_OPEN',
+  OBJECTIONS_DISPOSED: 'OBJECTIONS_DISPOSED',
+  FINAL_CENSUS_APPROVED: 'FINAL_CENSUS_APPROVED',
+  CARDS_ISSUED: 'CARDS_ISSUED',
+  LOCKED: 'LOCKED',
+  SUPERSEDED: 'SUPERSEDED',
 } as const
 
 export type PafCensusState = (typeof PAF_CENSUS_STATES)[keyof typeof PAF_CENSUS_STATES]

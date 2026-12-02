@@ -174,7 +174,7 @@ const POOL_STATUS_META: Record<string, { label: string; color: string }> = {
   },
   CONSUMED: {
     label: 'Consumed',
-    color: 'bg-emerald-500/10 text-emerald-700 border-emerald-300',
+    color: 'bg-success-500/10 text-success-700 border-success-300',
   },
   Pooling: {
     label: 'Pooling',
@@ -498,10 +498,10 @@ function CopyPanButton({ panLast4, panHash }: { panLast4?: string | null; panHas
       type="button"
       onClick={handleCopy}
       title="Click to copy PAN identifier"
-      className="inline-flex items-center gap-1 rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="inline-flex items-center gap-1 rounded bg-muted/60 px-1.5 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       <span>{displayPan}</span>
-      {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3 opacity-60" />}
+      {copied ? <Check className="h-3 w-3 text-success-500" /> : <Copy className="h-3 w-3 opacity-60" />}
     </button>
   )
 }
@@ -509,11 +509,11 @@ function CopyPanButton({ panLast4, panHash }: { panLast4?: string | null; panHas
 const POOL_STATUS_STYLES: Record<string, { label: string; className: string }> = {
   FORMING: {
     label: 'FORMING',
-    className: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-700',
+    className: 'bg-warning-500/10 text-warning-700 dark:text-warning-400 border-warning-300 dark:border-warning-700',
   },
   THRESHOLD_MET: {
     label: 'THRESHOLD MET',
-    className: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-700',
+    className: 'bg-info-500/10 text-info-700 dark:text-info-400 border-info-300 dark:border-info-700',
   },
   APPLICATION_SUBMITTED: {
     label: 'APPLICATION SUBMITTED',
@@ -521,7 +521,7 @@ const POOL_STATUS_STYLES: Record<string, { label: string; className: string }> =
   },
   CONSUMED: {
     label: 'CONSUMED',
-    className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700',
+    className: 'bg-success-500/10 text-success-700 dark:text-success-400 border-success-300 dark:border-success-700',
   },
 }
 
@@ -532,7 +532,7 @@ function PoolStatusBadge({ status }: { status: string }) {
     className: 'bg-muted text-muted-foreground border-border',
   }
   return (
-    <Badge variant="outline" className={`border font-semibold text-[11px] ${conf.className}`}>
+    <Badge variant="outline" className={`border font-semibold text-xs ${conf.className}`}>
       {conf.label}
     </Badge>
   )
@@ -609,7 +609,7 @@ function EclListView() {
       render: (row) => (
         <div className="space-y-0.5">
           <div className="text-sm font-medium">{row.project_name || row.proj_cd}</div>
-          <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground">
+          <Badge variant="outline" className="font-mono text-xs text-muted-foreground">
             {row.proj_cd}
           </Badge>
         </div>
@@ -631,13 +631,13 @@ function EclListView() {
               <span className="font-mono font-semibold tabular-nums text-foreground">
                 {formatNumber(pooled, 4)} / {minAc.toFixed(4)} ac
               </span>
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-xs text-muted-foreground">
                 {pct.toFixed(0)}%
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${isMet ? 'bg-emerald-500' : 'bg-amber-500'
+                className={`h-full rounded-full transition-all duration-300 ${isMet ? 'bg-success-500' : 'bg-warning-500'
                   }`}
                 style={{ width: `${pct}%` }}
               />
@@ -694,7 +694,7 @@ function EclListView() {
         const isMet = row.threshold_met || Number(row.pooled_acreage) >= employmentConfig.minPoolAcreage
         return (
           <span
-            className={`text-xs ${isMet ? 'font-medium text-blue-600 dark:text-blue-400' : 'text-muted-foreground'
+            className={`text-xs ${isMet ? 'font-medium text-info-600 dark:text-info-400' : 'text-muted-foreground'
               }`}
           >
             {isMet ? 'Eligible to Apply' : 'Not Applied'}
@@ -1280,7 +1280,7 @@ function TrackingView() {
                 ) : (
                   <Badge
                     variant="outline"
-                    className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 py-1.5 px-3 text-xs font-medium"
+                    className="border-warning-500/40 bg-warning-500/10 text-warning-700 dark:text-warning-400 py-1.5 px-3 text-xs font-medium"
                   >
                     Threshold Cleared (≥ 2.0000 Ac) — Awaiting Candidate Submission in Citizen Portal
                   </Badge>

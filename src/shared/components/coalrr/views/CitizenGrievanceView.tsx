@@ -146,13 +146,13 @@ export function CitizenGrievanceView() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'OPEN':
-        return <Badge variant="outline" className="border-amber-500 text-amber-700 bg-amber-50 dark:bg-amber-950/40">Open</Badge>
+        return <Badge variant="outline" className="border-warning-500 text-warning-700 bg-warning-50 dark:bg-warning-950/40">Open</Badge>
       case 'UNDER_REVIEW':
-        return <Badge variant="outline" className="border-blue-500 text-blue-700 bg-blue-50 dark:bg-blue-950/40">Under Review</Badge>
+        return <Badge variant="outline" className="border-info-500 text-info-700 bg-info-50 dark:bg-info-950/40">Under Review</Badge>
       case 'ESCALATED':
         return <Badge variant="destructive">Escalated</Badge>
       case 'RESOLVED':
-        return <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40">Resolved</Badge>
+        return <Badge variant="outline" className="border-success-500 text-success-700 bg-success-50 dark:bg-success-950/40">Resolved</Badge>
       case 'WITHDRAWN':
         return <Badge variant="secondary">Withdrawn</Badge>
       default:
@@ -164,7 +164,7 @@ export function CitizenGrievanceView() {
     <div className="space-y-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-          <ShieldAlert className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+          <ShieldAlert className="h-6 w-6 text-success-600 dark:text-success-400" />
           Statutory Grievance & Objection Redressal
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -278,7 +278,7 @@ export function CitizenGrievanceView() {
                 </div>
 
                 <div className="flex justify-end pt-2">
-                  <Button type="submit" disabled={submitting} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
+                  <Button type="submit" disabled={submitting} className="gap-2 bg-success-600 hover:bg-success-700 text-white">
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     Submit Statutory Grievance
                   </Button>
@@ -311,7 +311,7 @@ export function CitizenGrievanceView() {
                   {grievances.map((item) => (
                     <div
                       key={item.id}
-                      className="border rounded-lg p-4 space-y-3 bg-card shadow-2xs hover:border-emerald-500/50 transition-colors"
+                      className="border rounded-lg p-4 space-y-3 bg-card shadow-2xs hover:border-success-500/50 transition-colors"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-2">
                         <div className="flex items-center gap-2">
@@ -334,14 +334,14 @@ export function CitizenGrievanceView() {
                       <div className="pt-2 border-t">
                         <div className="text-xs font-semibold text-muted-foreground mb-2">Escalation Pathway:</div>
                         <div className="flex items-center gap-1 sm:gap-2 text-xs overflow-x-auto py-1">
-                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-medium">
+                          <span className="px-2 py-0.5 rounded bg-success-100 text-success-800 dark:bg-success-950/60 dark:text-success-300 font-medium">
                             Colliery Review
                           </span>
                           <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />
                           <span className={cn(
                             'px-2 py-0.5 rounded font-medium',
                             item.capa_status === 'ESCALATED' || item.capa_status === 'RESOLVED'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              ? 'bg-success-100 text-success-800 dark:bg-success-950/60 dark:text-success-300'
                               : 'bg-muted text-muted-foreground'
                           )}>
                             Area Redressal
@@ -350,7 +350,7 @@ export function CitizenGrievanceView() {
                           <span className={cn(
                             'px-2 py-0.5 rounded font-medium',
                             item.capa_status === 'RESOLVED'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              ? 'bg-success-100 text-success-800 dark:bg-success-950/60 dark:text-success-300'
                               : 'bg-muted text-muted-foreground'
                           )}>
                             HQ Review
@@ -363,8 +363,8 @@ export function CitizenGrievanceView() {
                       </div>
 
                       {item.resolution_note && (
-                        <Alert className="bg-muted/50 border-emerald-500/30">
-                          <AlertCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <Alert className="bg-muted/50 border-success-500/30">
+                          <AlertCircle className="h-4 w-4 text-success-600 dark:text-success-400" />
                           <AlertDescription className="text-xs">
                             <span className="font-semibold">Resolution Remarks: </span>
                             {item.resolution_note}

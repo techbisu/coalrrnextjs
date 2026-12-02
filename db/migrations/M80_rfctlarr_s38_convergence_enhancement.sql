@@ -1,6 +1,13 @@
 -- ═══════════════════════════════════════════════════════════════════════════════
 -- MIGRATION M80: STATUTORY RFCTLARR §38 & MODE 6 ENHANCEMENTS
 --
+-- ⚠️ SUPERSEDED BY M101. Do NOT re-run this file.
+-- It duplicates the file number M80 (see M80_normalize_checklist_ast_rules.sql and
+-- M80_workflow_spine.sql) and redefines possession.check_unlock_gate identically
+-- to M78 — whichever runs last wins. M101 is the single authoritative definition
+-- of possession.check_unlock_gate (S11 + §38 + encroachment + freeze) and of
+-- disbursement.check_convergence (mode-aware Pillar 3). Kept for history only.
+--
 -- Statutory Mandates:
 -- 1. RFCTLARR 2013 §38(1): Compensation & R&R entitlements must be disbursed
 --    or deposited into Collector/Treasury Escrow *before* physical possession

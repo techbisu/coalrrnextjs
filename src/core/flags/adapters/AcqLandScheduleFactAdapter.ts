@@ -94,7 +94,7 @@ export class AcqLandScheduleFactAdapter implements IFactSourceAdapter {
       processRecord?.state ||
       proposal.overall_status ||
       (proposal as any).current_stage_cd ||
-      'Drafting'
+      'DRAFTING'
 
     return {
       // Land classification derived facts

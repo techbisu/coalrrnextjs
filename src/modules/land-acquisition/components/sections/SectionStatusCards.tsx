@@ -61,7 +61,7 @@ export interface SectionStatusCardsProps {
 
 export function SectionStatusCards({
   proposalId,
-  currentState = 'Drafting',
+  currentState = 'DRAFTING',
   allowsEdit: initialAllowsEdit,
   onNavigateTab,
   onOpenRatesModal,
@@ -211,7 +211,7 @@ export function SectionStatusCards({
               className={`border transition-all shadow-2xs hover:shadow-xs flex flex-col justify-between ${
                 isComplete
                   ? 'border-border/70 bg-card'
-                  : 'border-amber-500/40 bg-amber-50/20 dark:bg-amber-950/10'
+                  : 'border-warning-500/40 bg-warning-50/20 dark:bg-warning-950/10'
               }`}
             >
               <CardHeader className="p-3.5 pb-2">
@@ -220,8 +220,8 @@ export function SectionStatusCards({
                     <div
                       className={`p-1.5 rounded-md ${
                         isComplete
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          ? 'bg-success-500/10 text-success-600 dark:text-success-400'
+                          : 'bg-warning-500/15 text-warning-600 dark:text-warning-400'
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -233,20 +233,20 @@ export function SectionStatusCards({
 
                   <Badge
                     variant="outline"
-                    className={`gap-1 text-[10px] px-1.5 py-0 font-medium ${
+                    className={`gap-1 text-xs px-1.5 py-0 font-medium ${
                       isComplete
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 border-emerald-500/30'
-                        : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 border-amber-500/30'
+                        ? 'bg-success-50 text-success-700 dark:bg-success-950/40 border-success-500/30'
+                        : 'bg-warning-50 text-warning-700 dark:bg-warning-950/40 border-warning-500/30'
                     }`}
                   >
                     {isComplete ? (
                       <>
-                        <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                        <CheckCircle2 className="h-3 w-3 text-success-600 dark:text-success-400" />
                         {t('complete', 'Complete')}
                       </>
                     ) : (
                       <>
-                        <Clock className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                        <Clock className="h-3 w-3 text-warning-600 dark:text-warning-400" />
                         {t('incomplete', 'Incomplete')}
                       </>
                     )}
@@ -259,7 +259,7 @@ export function SectionStatusCards({
                   {sec.summary || (isComplete ? t('verified', 'Verified') : t('pending_action', 'Action Required'))}
                 </p>
 
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40 text-[11px] text-muted-foreground">
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40 text-xs text-muted-foreground">
                   <span>
                     {sec.lastModifiedAt
                       ? `${t('updated', 'Updated')} ${timeAgo(sec.lastModifiedAt)}`

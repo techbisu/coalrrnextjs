@@ -118,26 +118,26 @@ export function LandPurchaseTallyView() {
 
         return (
           <div className="flex flex-col gap-1 text-xs">
-            <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100">
-              <span className="font-mono text-sm tracking-tight text-blue-900 dark:text-blue-200">
+            <div className="flex items-center gap-1.5 font-bold text-muted-900 dark:text-muted-100">
+              <span className="font-mono text-sm tracking-tight text-info-900 dark:text-info-200">
                 Plot {formattedPlot}
               </span>
-              <Badge variant="outline" className="text-[10px] font-semibold px-1.5 py-0 bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300">
+              <Badge variant="outline" className="text-xs font-semibold px-1.5 py-0 bg-info-50 text-info-700 border-info-200 dark:bg-info-950 dark:text-info-300">
                 {plotTypeLabel}
               </Badge>
             </div>
-            <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span className="font-medium text-slate-800 dark:text-slate-200">
+            <div className="text-xs text-muted-600 dark:text-muted-400 flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-muted-400 shrink-0" />
+              <span className="font-medium text-muted-800 dark:text-muted-200">
                 {mouzaWithJl}
               </span>
             </div>
-            <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400">
+            <div className="text-xs font-mono text-muted-600 dark:text-muted-400">
               <span>Acquired: </span>
-              <strong className="text-slate-900 dark:text-slate-100">
+              <strong className="text-muted-900 dark:text-muted-100">
                 {Number(r.plot_acquired_acres).toFixed(4)} Ac
               </strong>
-              <span className="text-slate-400 ml-1">
+              <span className="text-muted-400 ml-1">
                 (RoR: {Number(r.plot_gross_ror_acres).toFixed(4)} Ac)
               </span>
             </div>
@@ -159,27 +159,27 @@ export function LandPurchaseTallyView() {
 
         return (
           <div className="flex flex-col gap-1 text-xs">
-            <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <div className="font-semibold text-muted-900 dark:text-muted-100 flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-muted-400 shrink-0" />
               <span>{r.landowner_name || 'Unclaimed / Govt Land'}</span>
               {r.owner_type && (
-                <Badge variant="secondary" className="text-[9px] px-1 py-0 uppercase">
+                <Badge variant="secondary" className="text-xs px-1 py-0 uppercase">
                   {r.owner_type}
                 </Badge>
               )}
             </div>
-            <div className="text-[11px] flex items-center gap-1.5 flex-wrap">
-              <span className="font-mono font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-1.5 py-0.5 rounded border border-indigo-200/50">
+            <div className="text-xs flex items-center gap-1.5 flex-wrap">
+              <span className="font-mono font-medium text-info-700 dark:text-info-300 bg-info-50 dark:bg-info-950/50 px-1.5 py-0.5 rounded border border-info-200/50">
                 {formattedKhatian}
               </span>
               {r.legal_share_acres !== null && (
-                <span className="font-mono text-slate-700 dark:text-slate-300">
+                <span className="font-mono text-muted-700 dark:text-muted-300">
                   • Legal Share: <strong>{Number(r.legal_share_acres).toFixed(4)} Ac</strong>
                 </span>
               )}
             </div>
             {r.pan_last4 && (
-              <div className="text-[10px] font-mono text-slate-500">
+              <div className="text-xs font-mono text-muted-500">
                 PAN: ••••••{r.pan_last4}
               </div>
             )}
@@ -192,14 +192,14 @@ export function LandPurchaseTallyView() {
       header: t('columns.compensation', 'Compensation Award (M4)'),
       render: (r) => (
         <div className="flex flex-col gap-0.5 text-xs">
-          <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+          <div className="font-semibold text-success-700 dark:text-success-400">
             {formatINR(r.total_award_determined)}
           </div>
-          <div className="text-[11px] text-slate-500">
+          <div className="text-xs text-muted-500">
             Land: {formatINR(r.award_land_value)} | Solatium: {formatINR(r.award_solatium)}
           </div>
           {r.monetary_in_lieu_flag && (
-            <Badge variant="secondary" className="text-[10px] w-fit px-1 py-0 bg-amber-50 text-amber-800 border-amber-200">
+            <Badge variant="secondary" className="text-xs w-fit px-1 py-0 bg-warning-50 text-warning-800 border-warning-200">
               Monetary in Lieu
             </Badge>
           )}
@@ -210,22 +210,22 @@ export function LandPurchaseTallyView() {
       key: 'disbursement',
       header: t('columns.disbursement', 'Cash Disbursed (M8)'),
       render: (r) => {
-        let badgeColor = 'bg-slate-100 text-slate-700';
-        if (r.financial_tally_status === 'FULLY_DISBURSED') badgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-300';
-        else if (r.financial_tally_status === 'PARTIALLY_DISBURSED') badgeColor = 'bg-amber-100 text-amber-800 border-amber-300';
-        else if (r.financial_tally_status === 'AWARDED_PENDING_PAYMENT') badgeColor = 'bg-blue-100 text-blue-800 border-blue-300';
+        let badgeColor = 'bg-muted-100 text-muted-700';
+        if (r.financial_tally_status === 'FULLY_DISBURSED') badgeColor = 'bg-success-100 text-success-800 border-success-300';
+        else if (r.financial_tally_status === 'PARTIALLY_DISBURSED') badgeColor = 'bg-warning-100 text-warning-800 border-warning-300';
+        else if (r.financial_tally_status === 'AWARDED_PENDING_PAYMENT') badgeColor = 'bg-info-100 text-info-800 border-info-300';
 
         return (
           <div className="flex flex-col gap-0.5 text-xs">
-            <div className="font-semibold text-slate-900 dark:text-slate-100">
+            <div className="font-semibold text-muted-900 dark:text-muted-100">
               {formatINR(r.total_disbursed_amount)}
             </div>
             {r.undisbursed_balance > 0 && (
-              <div className="text-[11px] text-red-600 font-mono">
+              <div className="text-xs text-red-600 font-mono">
                 Bal: {formatINR(r.undisbursed_balance)}
               </div>
             )}
-            <Badge variant="outline" className={`text-[10px] w-fit px-1.5 py-0 ${badgeColor}`}>
+            <Badge variant="outline" className={`text-xs w-fit px-1.5 py-0 ${badgeColor}`}>
               {r.financial_tally_status.replace(/_/g, ' ')}
             </Badge>
           </div>
@@ -239,14 +239,14 @@ export function LandPurchaseTallyView() {
         if (r.employment_tally_status === 'JOB_APPOINTED') {
           return (
             <div className="flex flex-col gap-0.5 text-xs">
-              <Badge variant="outline" className="w-fit text-[10px] bg-emerald-50 text-emerald-800 border-emerald-300">
+              <Badge variant="outline" className="w-fit text-xs bg-success-50 text-success-800 border-success-300">
                 <Briefcase className="w-3 h-3 mr-1 inline" />
                 APPOINTED
               </Badge>
-              <div className="font-medium text-slate-800 dark:text-slate-200">
+              <div className="font-medium text-muted-800 dark:text-muted-200">
                 {r.emp_nominee_name}
               </div>
-              <div className="text-[10px] font-mono text-slate-500">
+              <div className="text-xs font-mono text-muted-500">
                 {r.emp_job_serial_code}
               </div>
             </div>
@@ -255,7 +255,7 @@ export function LandPurchaseTallyView() {
 
         if (r.employment_tally_status === 'MONEY_IN_LIEU_EXHAUSTED') {
           return (
-            <Badge variant="secondary" className="text-[10px] bg-slate-100 text-slate-600">
+            <Badge variant="secondary" className="text-xs bg-muted-100 text-muted-600">
               XOR Burned (Cash Chosen)
             </Badge>
           );
@@ -263,8 +263,8 @@ export function LandPurchaseTallyView() {
 
         if (r.employment_tally_status === 'EMPLOYMENT_IN_PROCESS') {
           return (
-            <div className="flex flex-col gap-0.5 text-xs text-amber-700">
-              <Badge variant="outline" className="text-[10px] bg-amber-50 border-amber-300">
+            <div className="flex flex-col gap-0.5 text-xs text-warning-700">
+              <Badge variant="outline" className="text-xs bg-warning-50 border-warning-300">
                 In Review
               </Badge>
               <span>{r.emp_nominee_name}</span>
@@ -272,7 +272,7 @@ export function LandPurchaseTallyView() {
           );
         }
 
-        return <span className="text-slate-400 text-xs">None</span>;
+        return <span className="text-muted-400 text-xs">None</span>;
       },
     },
     {
@@ -281,18 +281,18 @@ export function LandPurchaseTallyView() {
       render: (r) => (
         <div className="flex flex-col gap-0.5 text-xs">
           {r.rnr_cash_awarded > 0 && (
-            <div className="font-medium text-slate-800 dark:text-slate-200">
+            <div className="font-medium text-muted-800 dark:text-muted-200">
               Grants: {formatINR(r.rnr_cash_awarded)}
             </div>
           )}
           {r.rnr_colony_plot_ref ? (
-            <div className="flex items-center gap-1 text-[11px] text-indigo-700 dark:text-indigo-400">
+            <div className="flex items-center gap-1 text-xs text-info-700 dark:text-info-400">
               <Home className="w-3 h-3" />
               <span>Plot: {r.rnr_colony_plot_ref}</span>
               {r.rnr_colony_name && <span>({r.rnr_colony_name})</span>}
             </div>
           ) : (
-            <span className="text-slate-400 text-[11px]">No colony plot</span>
+            <span className="text-muted-400 text-xs">No colony plot</span>
           )}
         </div>
       ),
@@ -305,15 +305,15 @@ export function LandPurchaseTallyView() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            <h1 className="text-2xl font-bold tracking-tight text-muted-900 dark:text-muted-50">
               {t('title', 'Land Purchase Tally & Benefit Reconciliation')}
             </h1>
-            <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 text-xs flex items-center gap-1">
+            <Badge variant="outline" className="bg-success-50 text-success-800 border-success-300 text-xs flex items-center gap-1">
               <ShieldCheck className="w-3 h-3" />
               BR-53 SSoT Verified
             </Badge>
           </div>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-muted-500 mt-1">
             {t('description', 'Statutory land parcel purchase tally matching acquired acreage, monetary awards, released disbursements, colliery employment, and R&R grants without duplication.')}
           </p>
         </div>
@@ -334,7 +334,7 @@ export function LandPurchaseTallyView() {
             variant="default"
             size="sm"
             onClick={handleExportCsv}
-            className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
+            className="flex items-center gap-1.5 bg-success-700 hover:bg-success-800 text-white"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>{t('actions.export_csv', 'Export CSV')}</span>
@@ -378,7 +378,7 @@ export function LandPurchaseTallyView() {
       <SectionCard title={t('filters.title', 'Cadastral & Reconciliation Filters')}>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
               {t('filters.proposal', 'Proposal')}
             </label>
             <Select value={selectedProposalId || 'ALL'} onValueChange={setSelectedProposalId}>
@@ -401,7 +401,7 @@ export function LandPurchaseTallyView() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
               {t('filters.financial_status', 'Financial Status')}
             </label>
             <Select value={financialStatus} onValueChange={setFinancialStatus}>
@@ -419,7 +419,7 @@ export function LandPurchaseTallyView() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
               {t('filters.employment_status', 'Employment Benefit')}
             </label>
             <Select value={employmentStatus} onValueChange={setEmploymentStatus}>
@@ -437,11 +437,11 @@ export function LandPurchaseTallyView() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
               {t('filters.search', 'Search Plot / Owner / Nominee')}
             </label>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-400" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -474,7 +474,7 @@ export function LandPurchaseTallyView() {
 
         {/* Pagination controls */}
         {reportData && reportData.total > pageSize && (
-          <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
+          <div className="flex items-center justify-between pt-4 border-t border-muted-100 dark:border-muted-800 text-xs text-muted-500">
             <div>
               Showing {page * pageSize + 1} to {Math.min((page + 1) * pageSize, reportData.total)} of {reportData.total} entries
             </div>

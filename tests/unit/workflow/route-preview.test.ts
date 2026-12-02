@@ -55,7 +55,7 @@ vi.mock('@/lib/db', () => ({
         entity_type: 'acq_land_schedule',
         entity_id: 'p1',
         flow_code: 'LAND_SCHEDULE_CBA',
-        state: 'AreaVetting',
+        state: 'AREA_VETTING',
       })),
     },
   },
@@ -69,7 +69,7 @@ function makeRequest(query: string) {
 
 const sampleReturnRoute = {
   machineCode: 'LAND_SCHEDULE_CBA',
-  targetState: 'UnitSubmitted',
+  targetState: 'UNIT_SUBMITTED',
   targetGroups: ['CBA_UNIT_VERIFICATION'],
   scopeMode: 'UNIT',
   desks: [
@@ -93,13 +93,13 @@ describe('GET /api/workflow/route-preview — return intent & explicit target su
     mockResolveReturnRoute.mockResolvedValue(sampleReturnRoute)
     mockResolveRoute.mockResolvedValue({
       ...sampleReturnRoute,
-      targetState: 'HqVetting',
+      targetState: 'HQ_VETTING',
       scopeMode: 'HQ',
     })
   })
 
   it('calls resolveReturnRoute when intent=return even if transition names an explicit target state', async () => {
-    const res = await GET(makeRequest('?transition=UnitSubmitted&intent=return'), {
+    const res = await GET(makeRequest('?transition=UNIT_SUBMITTED&intent=return'), {
       params: Promise.resolve({
         moduleCode: 'LAND_SCHEDULE',
         entityType: 'acq_land_schedule',
@@ -110,7 +110,7 @@ describe('GET /api/workflow/route-preview — return intent & explicit target su
     expect(res.status).toBe(200)
     expect(mockResolveReturnRoute).toHaveBeenCalledWith({
       entityId: 'p1',
-      targetStateOrPhase: 'UnitSubmitted',
+      targetStateOrPhase: 'UNIT_SUBMITTED',
       actorUserId: 12,
       entityType: 'acq_land_schedule',
     })
@@ -136,14 +136,14 @@ describe('GET /api/workflow/route-preview — return intent & explicit target su
     expect(res.status).toBe(200)
     expect(mockResolveReturnRoute).toHaveBeenCalledWith({
       entityId: 'p1',
-      targetStateOrPhase: 'UnitSubmitted',
+      targetStateOrPhase: 'UNIT_SUBMITTED',
       actorUserId: 12,
       entityType: 'acq_land_schedule',
     })
     expect(db.process.findFirst).toHaveBeenCalled()
   })
 
-  it('resolves symbolic transition=forward to primary forward state (HqVetting from AreaVetting)', async () => {
+  it('resolves symbolic transition=forward to primary forward state (HQ_VETTING from AREA_VETTING)', async () => {
     const res = await GET(makeRequest('?transition=forward&intent=forward'), {
       params: Promise.resolve({
         moduleCode: 'LAND_SCHEDULE',
@@ -156,7 +156,7 @@ describe('GET /api/workflow/route-preview — return intent & explicit target su
     expect(mockResolveRoute).toHaveBeenCalledWith({
       entityType: 'acq_land_schedule',
       entityId: 'p1',
-      targetStateOrPhase: 'HqVetting',
+      targetStateOrPhase: 'HQ_VETTING',
       actorUserId: 12,
       intent: 'forward',
     })

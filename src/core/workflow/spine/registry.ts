@@ -25,6 +25,7 @@ import {
   PAF_FAMILY_FLOW_CODE,
   rnrPayrollFlow,
   rnrAllotmentFlow,
+  rnrColonyFlow,
   claimsFlow,
   landAcquisitionDPFlow,
   landAcquisitionRfctlarrFlow,
@@ -36,7 +37,7 @@ import { disbursementPlugin } from '@/modules/disbursement/workflow'
 import { payrollPlugin, payrollDpPlugin } from '@/modules/payrolls/workflow'
 import { employmentPlugin } from '@/modules/employment/workflow'
 import { pafCensusPlugin, pafFamilyPlugin } from '@/modules/paf/workflow'
-import { rnrPayrollPlugin, rnrAllotmentPlugin } from '@/modules/rnr-payrolls/workflow'
+import { rnrPayrollPlugin, rnrAllotmentPlugin, rnrColonyPlugin } from '@/modules/rnr-payrolls/workflow'
 import { claimsPlugin } from '@/modules/claims/workflow'
 import { landAcquisitionPlugins } from '@/modules/land-acquisition/workflow'
 
@@ -61,6 +62,7 @@ export const MODULE_PLUGINS: readonly WorkflowModulePlugin[] = [
   pafFamilyPlugin,
   rnrPayrollPlugin,
   rnrAllotmentPlugin,
+  rnrColonyPlugin,
   claimsPlugin,
   ...landAcquisitionPlugins,
 ]
@@ -82,6 +84,7 @@ export const FLOWS: Readonly<Record<string, WorkflowStateMachine>> = {
   PAF_FAMILY: pafFamilyFlow,
   [MODULE_CODES.RNR_PAYROLL]: rnrPayrollFlow,
   [MODULE_CODES.RNR_ALLOTMENT]: rnrAllotmentFlow,
+  [MODULE_CODES.RNR_COLONY]: rnrColonyFlow,
   [MODULE_CODES.FORM_I_CLAIM]: claimsFlow,
   [MODULE_CODES.LAND_SCHEDULE_DP]: landAcquisitionDPFlow,
   [MODULE_CODES.LAND_SCHEDULE_RFCTLARR]: landAcquisitionRfctlarrFlow,

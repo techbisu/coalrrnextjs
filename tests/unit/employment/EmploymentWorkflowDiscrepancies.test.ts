@@ -24,6 +24,12 @@ vi.mock('@/core/checklist/services/ChecklistVerificationService', () => ({
   },
 }))
 
+vi.mock('@/core/workflow/guards/ChecklistFullySatisfiedGuard', () => ({
+  checklistFullySatisfiedGuard: {
+    checkPhaseChecklistRequirement: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: true }),
+  },
+}))
+
 vi.mock('@/core/notifications/EventBus', () => ({
   EventBus: {
     publish: vi.fn().mockResolvedValue(undefined),
@@ -256,6 +262,86 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
           updt_ts: expect.any(BigInt),
         }),
       })
+    })
+
+    it('propagates DB errors from handleEmploymentTransition instead of silently swallowing so spine rolls back cleanly', async () => {
+      const dbError = new Error('DB projection update failed')
+      const mockTxClient: any = {
+        process: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: 'proc-emp-fail',
+            entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+            entity_id: 'app-fail-999',
+            flow_code: 'EMPLOYMENT_APP',
+            state: EMPLOYMENT_STATES.POOLING,
+            claimed_by: null,
+            pending_review: null,
+          }),
+          update: vi.fn().mockResolvedValue({
+            id: 'proc-emp-fail',
+            state: EMPLOYMENT_STATES.THRESHOLD_MET,
+          }),
+        },
+        workflow_action: {
+          create: vi.fn().mockResolvedValue({
+            id: 'act-emp-fail',
+            process_id: 'proc-emp-fail',
+            action: 'FORWARD',
+            from_state: EMPLOYMENT_STATES.POOLING,
+            to_state: EMPLOYMENT_STATES.THRESHOLD_MET,
+            actor_id: 1,
+            justification: 'Surveyor verified minimum 2.0000 acres threshold',
+            created_at: new Date(),
+          }),
+        },
+        application: {
+          update: vi.fn().mockRejectedValue(dbError),
+        },
+        $queryRaw: vi.fn().mockResolvedValue([]),
+      }
+
+      const txManager: any = {
+        runInTransaction: vi.fn(async (cb: any) => cb(mockTxClient)),
+      }
+
+      const engine = new WorkflowSpineEngine({
+        prisma: mockTxClient,
+        transactionManager: txManager,
+        plugins: [employmentPlugin],
+        eventBus: { publish: vi.fn().mockResolvedValue(undefined) },
+      })
+
+      await expect(
+        handleEmploymentTransition(
+          {
+            id: 'act-fail',
+            processId: 'proc-emp-fail',
+            entityId: 'app-fail-999',
+            action: 'FORWARD',
+            fromState: EMPLOYMENT_STATES.POOLING,
+            toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+            actorId: 1,
+            justification: 'Testing error propagation',
+            recommendation: null,
+            inReplyTo: null,
+            meta: null,
+            createdAt: new Date(),
+          },
+          mockTxClient
+        )
+      ).rejects.toThrow('DB projection update failed')
+
+      const routeResult = await engine.route({
+        processId: 'proc-emp-fail',
+        action: 'FORWARD',
+        toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+        actorId: 1,
+        actorRoles: ['Surveyor'],
+        justification: 'Surveyor verified minimum 2.0000 acres threshold',
+      })
+
+      expect(routeResult.isFailure).toBe(true)
+      expect(routeResult.error).toContain('ROUTE_FAILED: DB projection update failed')
     })
   })
 

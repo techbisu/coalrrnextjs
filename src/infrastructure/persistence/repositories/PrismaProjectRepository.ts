@@ -3,6 +3,7 @@ import { Prisma } from '@/lib/generated/prisma/client'
 import { randomBytes, randomUUID } from 'crypto'
 import { Project, IProjectRepository, IProjectQueryOptions } from '@/domain'
 import { IPaginatedResult, IQueryOptions } from '@/core/interfaces'
+import { proposalConfig } from '@/core/config/proposal.config'
 import Decimal from 'decimal.js'
 import { PROJECT_CONFIG } from '@/core/config/project.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
@@ -673,7 +674,7 @@ export class PrismaProjectRepository implements IProjectRepository {
         },
       })
       const publishedPayrollIds = payrolls
-        .filter((p) => p.state === 'AwardPublished')
+        .filter((p) => p.state === 'AWARD_PUBLISHED')
         .map((p) => p.id)
 
       const lines = publishedPayrollIds.length > 0
@@ -694,7 +695,7 @@ export class PrismaProjectRepository implements IProjectRepository {
         if (!p.proj_cd) continue
         const cur = payrollAgg.get(p.proj_cd) ?? { payrollCount: 0, totalDisbursed: new Decimal(0) }
         cur.payrollCount += 1
-        if (p.state === 'AwardPublished') {
+        if (p.state === 'AWARD_PUBLISHED') {
           const award = linesByPayrollId.get(p.id) ?? new Decimal(0)
           cur.totalDisbursed = cur.totalDisbursed.plus(award)
         }
@@ -735,7 +736,7 @@ export class PrismaProjectRepository implements IProjectRepository {
         by: ['proj_cd'],
         where: {
           proj_cd: { in: projCds },
-          overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
+          overall_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
         },
         _sum: { employment_proposed_count: true }
       })

@@ -5,6 +5,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CreateColonyDialog } from '@/shared/components/coalrr/colonies/CreateColonyDialog'
 import { toast } from 'sonner'
 
+// Mock next-intl translations
+vi.mock('@/localization/hooks/useAppTranslation', () => ({
+  useAppTranslation: () => (key: string, varsOrFallback?: any, fallback?: string) => {
+    if (typeof varsOrFallback === 'string') return varsOrFallback
+    if (varsOrFallback?.defaultValue) return varsOrFallback.defaultValue
+    if (fallback) return fallback
+    return key
+  },
+}))
+
 // Mock sonner
 vi.mock('sonner', () => ({
   toast: {
@@ -12,6 +22,12 @@ vi.mock('sonner', () => ({
     error: vi.fn(),
   },
 }))
+
+const mockProjectOptions: Record<string, { value: string; label: string; data: { mouza_lgds: string[] } }> = {
+  'PRJ-001': { value: 'PRJ-001', label: 'Project 001', data: { mouza_lgds: ['340012', '340013'] } },
+  'PRJ-002': { value: 'PRJ-002', label: 'Project 002', data: { mouza_lgds: ['340013'] } },
+  'PRJ-EMPTY': { value: 'PRJ-EMPTY', label: 'Project Empty', data: { mouza_lgds: [] } },
+}
 
 // Mock ProjectSelect to isolate dialog form binding
 vi.mock('@/shared/components/coalrr/selects/ProjectSelect', () => ({
@@ -22,11 +38,15 @@ vi.mock('@/shared/components/coalrr/selects/ProjectSelect', () => ({
       value={value || ''}
       disabled={disabled}
       aria-invalid={ariaInvalid}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => {
+        const val = e.target.value
+        onChange(val, mockProjectOptions[val])
+      }}
     >
       <option value="">Select Project</option>
       <option value="PRJ-001">Project 001</option>
       <option value="PRJ-002">Project 002</option>
+      <option value="PRJ-EMPTY">Project Empty</option>
     </select>
   ),
 }))
@@ -274,5 +294,29 @@ describe('CreateColonyDialog Integration', () => {
     fireEvent.click(cancelBtn)
 
     expect(props.onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('shows warning hint when selected project has 0 mapped mouza_lgds and clears it when switching to a mapped project', () => {
+    renderDialog()
+
+    const projectSelect = screen.getByTestId('project-select') as HTMLSelectElement
+
+    // Select project with 0 mapped mouzas
+    fireEvent.change(projectSelect, { target: { value: 'PRJ-EMPTY' } })
+
+    expect(
+      screen.getByText(
+        'This project has no mouzas mapped or baseline-approved. Map mouzas in Project Master before registering a colony.'
+      )
+    ).toBeDefined()
+
+    // Switch to project with mapped mouzas
+    fireEvent.change(projectSelect, { target: { value: 'PRJ-001' } })
+
+    expect(
+      screen.queryByText(
+        'This project has no mouzas mapped or baseline-approved. Map mouzas in Project Master before registering a colony.'
+      )
+    ).toBeNull()
   })
 })

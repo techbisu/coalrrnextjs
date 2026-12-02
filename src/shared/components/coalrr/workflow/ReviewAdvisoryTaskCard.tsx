@@ -116,37 +116,37 @@ export function ReviewAdvisoryTaskCard({
 
   return (
     <>
-      <div className="flex flex-col gap-3 p-4 rounded-xl border border-blue-500/30 bg-blue-50/15 dark:bg-blue-950/10 transition-colors hover:bg-blue-50/25">
+      <div className="flex flex-col gap-3 p-4 rounded-xl border border-info-500/30 bg-info-50/15 dark:bg-info-950/10 transition-colors hover:bg-info-50/25">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-blue-500/15 text-blue-700 dark:text-blue-300">
+            <div className="p-1.5 rounded-lg bg-info-500/15 text-info-700 dark:text-info-300">
               <Eye className="h-4 w-4" />
             </div>
             <div>
               <span className="text-xs font-bold text-foreground">
                 {task.task_label || t('review_advisory_title', 'Advisory Review Request')}
               </span>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {t('requested_by', 'Requested by')} <strong className="text-foreground">{requesterName}</strong> · {timeAgo(task.entry_ts)}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30 font-semibold uppercase">
+            <Badge variant="outline" className="text-xs bg-info-500/10 text-info-700 dark:text-info-300 border-info-500/30 font-semibold uppercase">
               {t('advisory_only', 'REVIEW-ADVISORY (Non-blocking)')}
             </Badge>
             {isPending ? (
               <Button
                 size="sm"
                 onClick={() => setIsRespondOpen(true)}
-                className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-xs"
+                className="h-7 text-xs bg-info-600 hover:bg-info-700 text-white gap-1.5 shadow-xs"
               >
                 <MessageSquare className="h-3 w-3" />
                 {t('action_respond', 'Respond')}
               </Button>
             ) : (
-              <Badge variant="outline" className="text-[10px] text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500/30 gap-1">
+              <Badge variant="outline" className="text-xs text-success-700 bg-success-50 dark:bg-success-950/40 border-success-500/30 gap-1">
                 <CheckCircle2 className="h-3 w-3" />
                 {t('responded', 'Responded')}
               </Badge>
@@ -156,7 +156,7 @@ export function ReviewAdvisoryTaskCard({
 
         {/* Justification Text */}
         <div className="text-xs text-foreground bg-background/60 p-2.5 rounded-lg border border-border/60">
-          <span className="font-semibold text-muted-foreground block text-[10px] uppercase tracking-wider mb-1">
+          <span className="font-semibold text-muted-foreground block text-xs uppercase tracking-wider mb-1">
             {t('requester_justification', 'Requester Justification')}:
           </span>
           <p className="whitespace-pre-wrap">{justification}</p>
@@ -164,8 +164,8 @@ export function ReviewAdvisoryTaskCard({
 
         {/* Highlighted Recommendation Block (accent border) */}
         {recommendation && (
-          <div className="text-xs p-2.5 rounded-lg border-l-4 border-l-blue-600 bg-blue-500/10 border border-blue-500/20 text-foreground">
-            <span className="font-bold text-blue-800 dark:text-blue-300 block text-[10px] uppercase tracking-wider mb-0.5">
+          <div className="text-xs p-2.5 rounded-lg border-l-4 border-l-blue-600 bg-info-500/10 border border-info-500/20 text-foreground">
+            <span className="font-bold text-info-800 dark:text-info-300 block text-xs uppercase tracking-wider mb-0.5">
               {t('requester_recommendation', 'Requester Recommendation')}:
             </span>
             <p className="whitespace-pre-wrap font-medium">{recommendation}</p>
@@ -175,7 +175,7 @@ export function ReviewAdvisoryTaskCard({
         {/* Attachments Chips */}
         {attachments.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
               <Paperclip className="h-3 w-3" />
               {t('attachments', 'Attachments')}:
             </span>
@@ -185,7 +185,7 @@ export function ReviewAdvisoryTaskCard({
                 href={`/api/files/${att.file_id || att.id}/download`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-[11px] font-medium text-foreground border transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-xs font-medium text-foreground border transition-colors"
               >
                 <FileText className="h-3 w-3" />
                 <span className="truncate max-w-[140px]">{att.name || att.original_name || 'Document'}</span>
@@ -200,7 +200,7 @@ export function ReviewAdvisoryTaskCard({
             <button
               type="button"
               onClick={() => onNavigateProposal(proposalId)}
-              className="text-[11px] text-primary hover:underline flex items-center gap-1 font-semibold"
+              className="text-xs text-primary hover:underline flex items-center gap-1 font-semibold"
             >
               <span>{t('view_proposal_workspace', 'View Proposal Workspace')}</span>
               <ArrowRight className="h-3 w-3" />
@@ -213,7 +213,7 @@ export function ReviewAdvisoryTaskCard({
       <Dialog open={isRespondOpen} onOpenChange={setIsRespondOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-sm font-bold text-blue-800 dark:text-blue-300">
+            <DialogTitle className="flex items-center gap-2 text-sm font-bold text-info-800 dark:text-info-300">
               <MessageSquare className="h-4 w-4" />
               {t('respond_to_review_title', 'Provide Advisory Review Comments')}
             </DialogTitle>
@@ -228,7 +228,7 @@ export function ReviewAdvisoryTaskCard({
                 <Label htmlFor="review-response-comment" className="text-xs font-bold">
                   {t('review_comments_label', 'Review Comments & Advice')} *
                 </Label>
-                <span className="text-[11px] text-muted-foreground font-mono">
+                <span className="text-xs text-muted-foreground font-mono">
                   {responseComment.trim().length} / 20 {t('chars_min', 'min chars')}
                 </span>
               </div>
@@ -263,7 +263,7 @@ export function ReviewAdvisoryTaskCard({
               size="sm"
               onClick={handleSubmitResponse}
               disabled={responseComment.trim().length < 20 || respondMutation.isPending}
-              className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 text-xs shadow-xs"
+              className="bg-info-600 hover:bg-info-700 text-white gap-1.5 text-xs shadow-xs"
             >
               {respondMutation.isPending ? (
                 <>

@@ -127,7 +127,7 @@ export class WorkflowHeaderService {
       try {
         stateCode = await resolveCurrentState(entityId, entityType)
       } catch {
-        stateCode = 'Drafting'
+        stateCode = 'DRAFTING'
       }
     }
 
@@ -176,15 +176,15 @@ export class WorkflowHeaderService {
     // Badge color mapping
     let stateColor = 'bg-muted text-foreground border-border'
     if (phaseCategory.includes('draft') || phaseCategory.includes('init')) {
-      stateColor = 'bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
+      stateColor = 'bg-muted-100 text-muted-800 border-muted-300 dark:bg-muted-800 dark:text-muted-200 dark:border-muted-700'
     } else if (phaseCategory.includes('vett') || phaseCategory.includes('review') || phaseCategory.includes('verif') || phaseCategory.includes('apc')) {
-      stateColor = 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700'
+      stateColor = 'bg-warning-100 text-warning-800 border-warning-300 dark:bg-warning-900/40 dark:text-warning-300 dark:border-warning-700'
     } else if (phaseCategory.includes('appr') || phaseCategory.includes('sanct') || phaseCategory.includes('payment') || phaseCategory.includes('disburs') || phaseCategory.includes('complet')) {
-      stateColor = 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700'
+      stateColor = 'bg-success-100 text-success-800 border-success-300 dark:bg-success-900/40 dark:text-success-300 dark:border-success-700'
     } else if (phaseCategory.includes('reject') || phaseCategory.includes('limit') || phaseCategory.includes('breach') || phaseCategory.includes('escalat')) {
-      stateColor = 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700'
+      stateColor = 'bg-destructive-100 text-destructive-800 border-destructive-300 dark:bg-destructive-900/40 dark:text-destructive-300 dark:border-destructive-700'
     } else if (phaseCategory.includes('publish')) {
-      stateColor = 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-900/40 dark:text-teal-300 dark:border-teal-700'
+      stateColor = 'bg-brand-100 text-brand-800 border-brand-300 dark:bg-brand-900/40 dark:text-brand-300 dark:border-brand-700'
     }
 
     if (!proc) {

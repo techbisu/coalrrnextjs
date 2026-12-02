@@ -75,7 +75,7 @@ export function ProposalMetaBreakdownCard({ schedule }: ProposalMetaBreakdownCar
     >
       <div className="space-y-4">
         {/* Proposal Administrative Specs */}
-        <div className="grid grid-cols-2 gap-2 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div className="rounded-md border border-border/40 bg-muted/20 p-2">
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('meta_card.project_master')}</p>
             <Link
@@ -138,7 +138,7 @@ export function ProposalMetaBreakdownCard({ schedule }: ProposalMetaBreakdownCar
               </div>
 
               {/* Category Pills with matching ramp dots */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                 {categories.map((c, i) => (
                   <div key={c.type} className="rounded-md border border-border/60 bg-muted/20 p-2.5 text-xs transition-colors">
                     <div className="flex items-center justify-between gap-1">

@@ -341,16 +341,12 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 36,
-      show_if: {
-        op: 'in',
-        field: 'current_state',
-        value: ['AREA_VERIFICATION'],
-      },
+      show_if: null,
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_VII',
         document_code: 'FORM_VII',
-        stage_code: 'AREA_VERIFICATION',
+        stage_code: 'UNIT_VERIFICATION',
         completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
         review_required: false,
         signature_required: true,

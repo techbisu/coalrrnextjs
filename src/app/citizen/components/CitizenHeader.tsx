@@ -59,7 +59,7 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-card/95 backdrop-blur-md shadow-2xs">
       {/* Top micro statutory banner */}
-      <div className="hidden sm:block border-b border-border/40 bg-muted/40 px-4 py-1 text-[11px] text-muted-foreground">
+      <div className="hidden sm:block border-b border-border/40 bg-muted/40 px-4 py-1 text-xs text-muted-foreground">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-foreground/80">{citizenConfig.company.govtOfIndiaEn}</span>
@@ -73,7 +73,7 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
               href={`tel:${citizenConfig.contact.tollFreeHelpline.replace(/[^0-9]/g, '')}`}
               className="flex items-center gap-1 hover:text-foreground transition-colors"
             >
-              <Phone className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+              <Phone className="h-3 w-3 text-success-600 dark:text-success-400" />
               <span>Helpline: {citizenConfig.contact.tollFreeHelpline}</span>
             </a>
           </div>
@@ -88,7 +88,7 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
             href="/citizen"
             className="flex items-center gap-3 group transition-opacity hover:opacity-90"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success-500/10 border border-success-500/20 shadow-xs">
               <Image
                 src={citizenConfig.company.logoUrl}
                 alt={citizenConfig.company.shortName}
@@ -107,12 +107,12 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
                 <Badge
                   variant="outline"
                   className={cn(
-                    'text-[10px] font-semibold py-0 px-1.5 h-4',
+                    'text-xs font-semibold py-0 px-1.5 h-4',
                     !citizen
-                      ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+                      ? 'border-info-300 bg-info-50 text-info-700 dark:border-info-800 dark:bg-info-950/60 dark:text-info-300'
                       : isKycVerified
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                      ? 'border-success-300 bg-success-50 text-success-700 dark:border-success-800 dark:bg-success-950/60 dark:text-success-300'
+                      : 'border-warning-300 bg-warning-50 text-warning-700 dark:border-warning-800 dark:bg-warning-950/60 dark:text-warning-300'
                   )}
                 >
                   <ShieldCheck className="h-2.5 w-2.5 mr-0.5 inline" />
@@ -136,7 +136,7 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground font-mono animate-in zoom-in-50">
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground font-mono animate-in zoom-in-50">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
@@ -150,7 +150,7 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
             className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground/80 hover:bg-muted hover:text-foreground transition-colors shadow-2xs"
             title="Open Citizen User Manual in a new tab"
           >
-            <BookOpen className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <BookOpen className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
             <span className="hidden sm:inline">User Manual</span>
             <ExternalLink className="h-3 w-3 text-muted-foreground opacity-70" />
           </Link>
@@ -171,7 +171,7 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
           ) : (
             <Link
               href="/?portal=public"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-success-600 hover:bg-success-700 text-white px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span>Citizen Login</span>

@@ -17,13 +17,13 @@ describe('resolveCurrentState (Phase 1 Single Spine Accessor)', () => {
       const proposal = {
         id: 'prop-1',
         process_instance: {
-          current_phase: 'UnitSubmitted',
+          current_phase: 'UNIT_SUBMITTED',
           status: 'ACTIVE',
         },
       };
 
       const state = resolveCurrentStateSync(proposal);
-      expect(state).toBe('UnitSubmitted');
+      expect(state).toBe('UNIT_SUBMITTED');
     });
 
     it('resolves canonical state from preloaded process_instance with known step group code', () => {
@@ -36,26 +36,26 @@ describe('resolveCurrentState (Phase 1 Single Spine Accessor)', () => {
       };
 
       const state = resolveCurrentStateSync(proposal);
-      expect(state).toBe('Drafting');
+      expect(state).toBe('DRAFTING');
     });
 
     it('resolves canonical state from preloaded process_instance array picking the ACTIVE instance', () => {
       const proposal = {
         id: 'prop-3',
         process_instance: [
-          { current_phase: 'Drafting', status: 'COMPLETED' },
-          { current_phase: 'AreaVetting', status: 'ACTIVE' },
+          { current_phase: 'DRAFTING', status: 'COMPLETED' },
+          { current_phase: 'AREA_VETTING', status: 'ACTIVE' },
         ],
       };
 
       const state = resolveCurrentStateSync(proposal);
-      expect(state).toBe('AreaVetting');
+      expect(state).toBe('AREA_VETTING');
     });
 
     it('throws MissingProcessInstanceError when process_instance is missing (BR-21 fail loud)', () => {
       const proposal = {
         id: 'prop-orphan',
-        overall_status: 'Drafting',
+        overall_status: 'DRAFTING',
       };
 
       expect(() => resolveCurrentStateSync(proposal)).toThrow(MissingProcessInstanceError);
@@ -66,11 +66,11 @@ describe('resolveCurrentState (Phase 1 Single Spine Accessor)', () => {
     it('resolves state code directly from database process', async () => {
       vi.spyOn(db.process, 'findFirst').mockResolvedValue({
         id: 'proc-1',
-        state: 'CrossCollieryVerification',
+        state: 'CROSS_COLLIERY_VERIFICATION',
       } as any);
 
       const state = await resolveCurrentState('prop-101');
-      expect(state).toBe('CrossCollieryVerification');
+      expect(state).toBe('CROSS_COLLIERY_VERIFICATION');
     });
 
     it('throws MissingProcessInstanceError if no process is in DB (BR-21 fail loud)', async () => {

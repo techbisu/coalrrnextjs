@@ -34,7 +34,7 @@ export class CreatePayrollUseCase implements IUseCase<CreatePayrollInput, Payrol
         acq_mode_id: input.acq_mode_id,
         multiplication_factor: input.multiplication_factor.toString(),
         is_s14_agreed: input.is_s14_agreed,
-        state: 'Drafting',
+        state: 'DRAFTING',
         landowner_count: 0,
         total_award: '0.00',
         meta: input.meta,

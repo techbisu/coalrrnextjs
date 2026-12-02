@@ -115,9 +115,22 @@ Displaced families receive their statutory housing entitlement under one of two 
 - **Vulnerability Grant** (All Vulnerable PAFs):
   - Additional one-time grant of **₹50,000** for vulnerable families (SC, ST, BPL, female-headed, or family with disabled member) under RFCTLARR Schedule II Para 5(2) and CIL R&R Policy.
 
-#### 4. Resettlement Colony Plot Allotment Invariant (`AllotColonyPlotUseCase`)
-- **Strict 1-Plot-per-Displaced-PAF Invariant**: Each displaced PAF family head (`paf_id`) is entitled to at most one resettlement colony plot across all colonies in the colliery project.
-- Administered via `AllotColonyPlotUseCase` and backed by `rnr.colony_plot` database constraints. Attempted re-allotment to an already-allotted family fails closed with `FAMILY_ALREADY_ALLOTTED`.
+#### 4. Resettlement Colony Approval, Amenities Certification & Plot Allotment Docket (`RNR_COLONY` & `RNR_ALLOTMENT`)
+- **Colony Approval Workflow (`RNR_COLONY`)**: Colonies are created via `CreateColonyUseCase` in `PENDING_APPROVAL` and progress through `UNIT_SUBMITTED` → `AREA_VETTING` → `HQ_VETTING` → `ACTIVE` (or `REJECTED`) via `AdvanceRnrColonyWorkflowUseCase` (`POST /api/rnr-payrolls/colonies/[colonyCode]/advance`). Reaching `ACTIVE` requires an offline `RNR_CMD_SANCTION` milestone (recorded via `ManualMilestonePanel` under `CHECKABLE_ENTITY_TYPES.RNR_COLONY`) per BR-55.
+- **Civic Amenities Certification**: Once `ACTIVE`, `CertifyColonyAmenitiesUseCase` (`POST /api/rnr-payrolls/colonies/[colonyCode]/certify-amenities`) records `rnr.colony.civic_amenities_certified = true` before any allotment docket can advance to `POSSESSION_GIVEN`.
+- **Strict 1-Plot-per-Displaced-PAF Invariant (BR-46)**: Each displaced PAF family head (`paf_id`) is entitled to at most one resettlement colony plot across all colonies in the colliery project. Families opting for `CASH_IN_LIEU` / `LUMP_SUM` are excluded from `rnr.resettlement_candidate` and blocked from plot allotment.
+- **10-State Docket Workflow (`RNR_ALLOTMENT`)**: `POST /api/rnr-payrolls/colony-allotment` validates colony `ACTIVE` status, `resettlement_candidate` eligibility (`resettlement_option = 'PLOT'`), and creates a `DRAFT` `rnr.plot_allotment` docket + `public.process` (`flowCode: 'RNR_ALLOTMENT'`, `initialState: 'DRAFT'`) without prematurely reserving `rnr.colony_plot`.
+- **Guards, Locking & Docket Progression (`rnr.guards.ts` / `AdvanceRnrAllotmentUseCase`)**:
+  - `GET /api/rnr-payrolls/colonies/[colonyCode]` returns colony workflow state, `civic_amenities_certified`, 4-status plots (`VACANT | RESERVED | ALLOTTED | HANDED_OVER`), and colony allotment dockets.
+  - `GET /api/rnr-payrolls/colony-allotment/[allotmentId]` & `POST /api/rnr-payrolls/colony-allotment/[allotmentId]/advance` read and advance dockets (`AdvanceRnrAllotmentSchema`) across the 10-state flow (`DRAFT` → `PAF_ELIGIBILITY_VERIFIED` → `DISPLACED_STATUS_CONFIRMED` → `COLONY_PLOT_DRAFTED` → `PLOT_SELECTED` → `ALLOTMENT_ORDER_DRAFTED` → `SANCTIONED` → `POSSESSION_GIVEN` → `CLOSED`, plus `RETURN` / `CANCELLED`).
+  - `PLOT_SELECTED` acquires `SELECT ... FOR UPDATE` on `rnr.colony_plot`, reserves the plot (`RESERVED`), and marks `resettlement_candidate.status = 'DOCKET_DRAFTED'`; `SANCTIONED` marks `ALLOTTED`; `POSSESSION_GIVEN` requires `civicAmenitiesCertified` and marks `HANDED_OVER`; `CLOSED` requires `deed_reg_no`; `CANCELLED` or returns leaving post-selection states release the plot back to `VACANT` and revert `resettlement_candidate.status = 'ELIGIBLE'`.
+- **Two Dedicated UI Screens (Wave 4 / Step 5)**:
+  - **Screen 1 (`ResettlementColonyView.tsx` at `/resettlement-colony`)**: Displays the colony approval banner (`PENDING_APPROVAL`..`ACTIVE`), >=20-char workflow advance dialog, offline `ManualMilestonePanel` in `HQ_VETTING`, `"Certify Civic Amenities"` control, allotment lock notice until `ACTIVE`, 4-status plot matrix, PAF pairing modal initiating `DRAFT` dockets, and the Allotment Dockets table with `"Open Docket"` navigation.
+  - **Screen 2 (`AllotmentDocketView.tsx` at `/resettlement-colony/dockets/[allotmentId]`)**: Displays PAF/Colony/Plot metadata, 10-state stepper (`StageProgressLine`), React Hook Form + Zod (`mode: 'onTouched'`, `reValidateMode: 'onChange'`) Workflow Action Panel with conditional `plot_no` and `deed_reg_no`/`deed_reg_date` inputs, and full `workflow_action` audit timeline.
+- **Acquisition-mode resolution**: entitlements are computed only from the proposal's `acquisition.acq_proposal.acq_mode_id`, resolved through `resolveAcqModeAlias()` (`src/lib/utils/acq-mode.ts`) — never defaulted in application code. Callers that only classify displacement (`isDisplaced`) take `PafFamilyInput` and must not fabricate a mode; a missing or unsupported mode fails closed (`ACQ_MODE_UNRESOLVED` / `WORKFLOW_CODE_UNRESOLVED`).
+- **One predicate, two callers**: `assertPayrollAcqModeConsistent()` (`src/lib/utils/acq-mode.ts`) is the single rule that keeps a payroll's own mode evidence in step with its proposal — the proposal's mode wins, and a payroll whose `acq_mode_id`, or whose `is_rfctlarr_mode` flag, contradicts the proposal is rejected. Both `PrismaRnrPayrollRepository.create()` and `PopulateRnrPayrollLinesUseCase` call it; the former returns a `Fail` (`ACQ_MODE_CONFLICT`) without writing a row (propagated unchanged by `CreateRnrPayrollUseCase`), the latter turns it into a `Fail` before materializing lines. A payroll can never compute entitlements under a framework the proposal does not sanction.
+- **Proposal mode rides the payroll read**: `RnrPayrollData.proposal_acq_mode_id` is a read-only join of `acquisition.acq_proposal.acq_mode_id` on the payroll's own `proposal_id`, resolved through `findById`. Populate therefore needs no second query and no caller-supplied proposal id; `PopulateRnrPayrollLinesSchema` no longer accepts a `proposal_id`, so a caller cannot point materialization at another proposal's census.
+- **Divergence audit (read-only)**: `db/queries/rnr_payroll_proposal_mode_divergence.sql` lists existing payrolls whose `acq_mode_id` or `is_rfctlarr_mode` flag disagrees with their proposal, for manual execution before an award is published. It writes nothing.
 
 #### 5. Payroll Line Materialization & Banker's Rounding
 - Materialized into `rnr.payroll_line` via `PopulateRnrPayrollLinesUseCase` (`src/application/use-cases/rnr-payrolls/PopulateRnrPayrollLinesUseCase.ts`).
@@ -167,12 +180,13 @@ The legacy M37 vocabulary (`Submitted`, `UnderReview`, `Approved`, `Returned`, `
 
 ## 5. Key Files
 
-- Interface: `src/modules/rnr-payrolls/interfaces/IRnrPayrollRepository.ts`
-- Persistence: `src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts`
-- Schemas: `src/shared/schemas/rnr-payroll.schema.ts`
+- Interfaces: `src/modules/rnr-payrolls/interfaces/IRnrPayrollRepository.ts`, `src/modules/rnr-payrolls/interfaces/IColonyPlotRepository.ts`
+- Persistence: `src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts`, `src/infrastructure/persistence/repositories/PrismaColonyPlotRepository.ts`
+- Workflow Plugin & Guards: `src/core/workflow/flows/rnr.flow.ts`, `src/modules/rnr-payrolls/workflow/index.ts`, `src/modules/rnr-payrolls/workflow/rnr.guards.ts`
+- Schemas: `src/shared/schemas/rnr-payroll.schema.ts`, `src/shared/schemas/colony.schema.ts`
 - Fact Adapter: `src/core/flags/adapters/RnrPayrollFactAdapter.ts`
 - Checklist Resolver: `src/modules/rnr-payrolls/services/RnrPayrollChecklistResolver.ts`
-- Use Cases: `src/application/use-cases/rnr-payrolls/*` (including `PopulateRnrPayrollLinesUseCase.ts` and `AllotColonyPlotUseCase.ts`)
-- UI View: `src/shared/components/coalrr/views/RnrAssetView.tsx`
-- Database Migration: `db/migrations/M37_rnr_asset_payroll.sql`
-- Tests: `tests/unit/rnr-payrolls/*` and `tests/unit/core/flags/RnrPayrollFactAdapter.test.ts`
+- Use Cases: `src/application/use-cases/rnr-payrolls/*` (`PopulateRnrPayrollLinesUseCase.ts`, `CreateColonyUseCase.ts`, `AdvanceRnrColonyWorkflowUseCase.ts`, `CertifyColonyAmenitiesUseCase.ts`, `GetColonyDetailUseCase.ts`, `AllotColonyPlotUseCase.ts`, `GetAllotmentDocketUseCase.ts`, `AdvanceRnrAllotmentUseCase.ts`)
+- UI Views: `src/shared/components/coalrr/views/RnrAssetView.tsx`, `src/shared/components/coalrr/views/ResettlementColonyView.tsx`, `src/shared/components/coalrr/colonies/AllotmentDocketView.tsx`, `src/app/(dashboard)/resettlement-colony/dockets/[allotmentId]/page.tsx`
+- Database Migrations: `db/migrations/M37_rnr_asset_payroll.sql`, `db/migrations/M108_resettlement_colony_foundation.sql`
+- Tests: `tests/unit/rnr-payrolls/*`, `tests/unit/components/colonies/*`, and `tests/unit/core/flags/RnrPayrollFactAdapter.test.ts`

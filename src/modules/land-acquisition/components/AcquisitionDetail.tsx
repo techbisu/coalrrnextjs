@@ -28,7 +28,7 @@ import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useRole, usePermission } from '@/core/authorization/hooks'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
 import { resolveProposalTitle, resolveProposalSubtitle } from '@/shared/utils/proposal.utils'
 import { ScheduleDetail, MODE_META } from '../types'
@@ -94,7 +94,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
   const currentState = snapshot?.currentState?.stateCode || schedule.overall_status || schedule.state || WORKFLOW_STAGE.DRAFTING
 
   useEffect(() => {
-    if (dbValueToWorkflowStage(currentState) !== WORKFLOW_STAGE.DRAFTING) {
+    if (currentState !== WORKFLOW_STAGE.DRAFTING) {
       fetch(`/api/proposals/${schedule.id}/form-xxii`)
         .then((res) => res.json())
         .then((data) => setFormXXIIStatus(data))
@@ -205,7 +205,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
         }))
       : [{ code: currentState, label: currentState, status: 'current' }]
 
-  const isLimitBreached = currentState === 'LimitBreached' || schedule.state === 'LimitBreached'
+  const isLimitBreached = currentState === WORKFLOW_STAGE.LIMIT_BREACHED || schedule.state === WORKFLOW_STAGE.LIMIT_BREACHED
 
   const title = useMemo(() => {
     return resolveProposalTitle(
@@ -245,7 +245,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
         label: t('tabs.plots', 'Plots'),
         icon: Layers,
         badge: (
-          <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px] font-mono font-bold">
+          <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-xs font-mono font-bold">
             {schedule.items?.length ?? 0}
           </Badge>
         ),

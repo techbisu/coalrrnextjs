@@ -424,25 +424,25 @@ export function NominationClaimFormAView() {
   return (
     <div className="space-y-4 p-1 sm:p-2">
       {/* Header Banner */}
-      <div className="rounded-xl border border-amber-200/80 bg-gradient-to-r from-amber-50 via-orange-50/40 to-amber-50/60 p-4 shadow-xs dark:border-amber-900/40 dark:from-amber-950/30 dark:to-orange-950/20">
+      <div className="rounded-xl border border-warning-200/80 bg-gradient-to-r from-amber-50 via-orange-50/40 to-amber-50/60 p-4 shadow-xs dark:border-warning-900/40 dark:from-amber-950/30 dark:to-orange-950/20">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Badge className="bg-amber-600 hover:bg-amber-700 text-white font-mono text-[10px] gap-1">
+              <Badge className="bg-warning-600 hover:bg-warning-700 text-white font-mono text-xs gap-1">
                 <FileCheck className="h-3 w-3" /> Module 3
               </Badge>
-              <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-amber-600" />
+              <h2 className="text-lg font-bold tracking-tight text-muted-900 dark:text-muted-100 flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-warning-600" />
                 Nomination Register (Form-A Nomination)
               </h2>
             </div>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-muted-600 dark:text-muted-400">
               Statutory nomination of family members for R&R Employment quota for peaceful possession land plots.
             </p>
           </div>
           <div className="shrink-0 flex items-center gap-2">
-            <Badge variant="outline" className="bg-white/80 border-amber-300 text-amber-900 text-xs px-2.5 py-0.5 font-medium shadow-2xs">
-              <ShieldCheck className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+            <Badge variant="outline" className="bg-white/80 border-warning-300 text-warning-900 text-xs px-2.5 py-0.5 font-medium shadow-2xs">
+              <ShieldCheck className="h-3.5 w-3.5 mr-1 text-success-600" />
               R&R CIL Policy 2.00-Acre Gate
             </Badge>
           </div>
@@ -450,22 +450,22 @@ export function NominationClaimFormAView() {
       </div>
 
       {/* Step Indicator Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5 text-xs">
+      <div className="flex items-center gap-2 border-b border-muted-200 dark:border-muted-800 pb-2.5 text-xs">
         <button
           type="button"
           onClick={() => setStep(1)}
           className={cn(
             'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
             step === 1
-              ? 'bg-amber-600 text-white shadow-2xs'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+              ? 'bg-warning-600 text-white shadow-2xs'
+              : 'bg-muted-100 dark:bg-muted-800 text-muted-700 dark:text-muted-300 hover:bg-muted-200'
           )}
         >
-          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-[10px]">1</span>
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-xs">1</span>
           Step 1: Select Plots & Nominee Share Area
         </button>
 
-        <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+        <ArrowRight className="h-3.5 w-3.5 text-muted-400 shrink-0" />
 
         <button
           type="button"
@@ -474,17 +474,17 @@ export function NominationClaimFormAView() {
           className={cn(
             'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
             step === 2
-              ? 'bg-emerald-600 text-white shadow-2xs'
+              ? 'bg-success-600 text-white shadow-2xs'
               : selectedPlots.length > 0
-              ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 cursor-pointer'
-              : 'bg-slate-100 text-slate-400 opacity-60 cursor-not-allowed'
+              ? 'bg-muted-100 dark:bg-muted-800 text-muted-700 dark:text-muted-300 hover:bg-muted-200 cursor-pointer'
+              : 'bg-muted-100 text-muted-400 opacity-60 cursor-not-allowed'
           )}
         >
-          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-[10px]">2</span>
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-xs">2</span>
           Step 2: Family Member Nomination (Form-A)
         </button>
 
-        <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+        <ArrowRight className="h-3.5 w-3.5 text-muted-400 shrink-0" />
 
         <button
           type="button"
@@ -492,11 +492,11 @@ export function NominationClaimFormAView() {
           className={cn(
             'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
             step === 3
-              ? 'bg-blue-600 text-white shadow-2xs'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+              ? 'bg-info-600 text-white shadow-2xs'
+              : 'bg-muted-100 dark:bg-muted-800 text-muted-700 dark:text-muted-300 hover:bg-muted-200'
           )}
         >
-          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-[10px]">3</span>
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-xs">3</span>
           Submitted Form-A Nominations ({data?.submitted_nominations?.length || 0})
         </button>
       </div>
@@ -508,57 +508,57 @@ export function NominationClaimFormAView() {
 
           {/* KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <Card className="shadow-2xs border-slate-200/80">
+            <Card className="shadow-2xs border-muted-200/80">
               <CardContent className="p-3.5 flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] text-muted-foreground font-medium">Eligible Plots</p>
-                  <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                  <p className="text-xs text-muted-foreground font-medium">Eligible Plots</p>
+                  <h3 className="text-xl font-bold text-muted-900 dark:text-muted-100 mt-0.5">
                     {data?.total_eligible_count ?? 0}
                   </h3>
                 </div>
-                <div className="p-2.5 bg-amber-100 dark:bg-amber-950/60 text-amber-700 rounded-lg">
+                <div className="p-2.5 bg-warning-100 dark:bg-warning-950/60 text-warning-700 rounded-lg">
                   <FileText className="h-4 w-4" />
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="shadow-2xs border-slate-200/80">
+            <Card className="shadow-2xs border-muted-200/80">
               <CardContent className="p-3.5 flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] text-muted-foreground font-medium font-mono">Form-A Nominated Plots</p>
-                  <h3 className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                  <p className="text-xs text-muted-foreground font-medium font-mono">Form-A Nominated Plots</p>
+                  <h3 className="text-xl font-bold text-success-700 dark:text-success-400 mt-0.5">
                     {data?.nominated_count ?? 0}
                   </h3>
                 </div>
-                <div className="p-2.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 rounded-lg">
+                <div className="p-2.5 bg-success-100 dark:bg-success-950/60 text-success-700 rounded-lg">
                   <CheckCircle2 className="h-4 w-4" />
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="shadow-2xs border-slate-200/80">
+            <Card className="shadow-2xs border-muted-200/80">
               <CardContent className="p-3.5 flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] text-muted-foreground font-medium">Selected Plots</p>
-                  <h3 className="text-xl font-bold text-rose-600 dark:text-rose-400 mt-0.5 font-mono">
+                  <p className="text-xs text-muted-foreground font-medium">Selected Plots</p>
+                  <h3 className="text-xl font-bold text-destructive-600 dark:text-destructive-400 mt-0.5 font-mono">
                     {selectedPlotIds.size}
                   </h3>
                 </div>
-                <div className="p-2.5 bg-rose-100 dark:bg-rose-950/60 text-rose-700 rounded-lg">
+                <div className="p-2.5 bg-destructive-100 dark:bg-destructive-950/60 text-destructive-700 rounded-lg">
                   <Clock className="h-4 w-4" />
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="shadow-2xs border-slate-200/80">
+            <Card className="shadow-2xs border-muted-200/80">
               <CardContent className="p-3.5 flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] text-muted-foreground font-medium">Nominated Area Sum</p>
-                  <h3 className="text-xl font-bold text-blue-700 dark:text-blue-400 mt-0.5 font-mono">
+                  <p className="text-xs text-muted-foreground font-medium">Nominated Area Sum</p>
+                  <h3 className="text-xl font-bold text-info-700 dark:text-info-400 mt-0.5 font-mono">
                     {totalNominatedShareAcres.toFixed(4)} Acres
                   </h3>
                 </div>
-                <div className="p-2.5 bg-blue-100 dark:bg-blue-950/60 text-blue-700 rounded-lg">
+                <div className="p-2.5 bg-info-100 dark:bg-info-950/60 text-info-700 rounded-lg">
                   <Users className="h-4 w-4" />
                 </div>
               </CardContent>
@@ -566,7 +566,7 @@ export function NominationClaimFormAView() {
           </div>
 
           {/* Filter & Search Bar */}
-          <Card className="shadow-2xs border-slate-200/80">
+          <Card className="shadow-2xs border-muted-200/80">
             <CardContent className="p-3 space-y-3">
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="relative flex-1">
@@ -576,7 +576,7 @@ export function NominationClaimFormAView() {
                     aria-label="Search by Plot No, Mouza, Claim Code, Claimant Name"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-8 h-9 text-xs border-slate-300"
+                    className="pl-8 h-9 text-xs border-muted-300"
                   />
                 </div>
 
@@ -589,7 +589,7 @@ export function NominationClaimFormAView() {
                       className={cn(
                         'px-2.5 py-1 font-medium rounded-md transition-colors',
                         statusFilter === 'ALL'
-                          ? 'bg-white dark:bg-slate-900 text-foreground shadow-2xs'
+                          ? 'bg-white dark:bg-muted-900 text-foreground shadow-2xs'
                           : 'text-muted-foreground hover:text-foreground'
                       )}
                     >
@@ -601,7 +601,7 @@ export function NominationClaimFormAView() {
                       className={cn(
                         'px-2.5 py-1 font-medium rounded-md transition-colors',
                         statusFilter === 'PENDING'
-                          ? 'bg-white dark:bg-slate-900 text-foreground shadow-2xs'
+                          ? 'bg-white dark:bg-muted-900 text-foreground shadow-2xs'
                           : 'text-muted-foreground hover:text-foreground'
                       )}
                     >
@@ -613,7 +613,7 @@ export function NominationClaimFormAView() {
                       className={cn(
                         'px-2.5 py-1 font-medium rounded-md transition-colors',
                         statusFilter === 'NOMINATED'
-                          ? 'bg-white dark:bg-slate-900 text-foreground shadow-2xs'
+                          ? 'bg-white dark:bg-muted-900 text-foreground shadow-2xs'
                           : 'text-muted-foreground hover:text-foreground'
                       )}
                     >
@@ -630,7 +630,7 @@ export function NominationClaimFormAView() {
                         // UI filter tab value, not a workflow stage comparison
                         // eslint-disable-next-line no-restricted-syntax
                         statusFilter === 'SUBMITTED'
-                          ? 'bg-blue-600 text-white font-semibold shadow-2xs'
+                          ? 'bg-info-600 text-white font-semibold shadow-2xs'
                           : 'text-muted-foreground hover:text-foreground'
                       )}
                     >
@@ -642,12 +642,12 @@ export function NominationClaimFormAView() {
 
               {/* Selection Bar */}
               {selectedPlotIds.size > 0 && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded-lg p-2.5 text-xs gap-2.5">
-                  <div className="flex items-center gap-2 text-emerald-950 dark:text-emerald-200">
-                    <CheckSquare className="h-4 w-4 text-emerald-600 shrink-0" />
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between bg-success-50 dark:bg-success-950/40 border border-success-300 dark:border-success-800 rounded-lg p-2.5 text-xs gap-2.5">
+                  <div className="flex items-center gap-2 text-success-950 dark:text-success-200">
+                    <CheckSquare className="h-4 w-4 text-success-600 shrink-0" />
                     <span>
                       <strong>{selectedPlotIds.size} Plot(s) Selected</strong> — Total Nominated Area:{' '}
-                      <strong className="font-mono text-emerald-700 text-xs">
+                      <strong className="font-mono text-success-700 text-xs">
                         {totalNominatedShareAcres.toFixed(4)} Acres
                       </strong>
                     </span>
@@ -655,7 +655,7 @@ export function NominationClaimFormAView() {
                   <Button
                     size="sm"
                     onClick={handleProceedToStep2}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-7 px-3 gap-1 cursor-pointer shadow-2xs"
+                    className="bg-success-600 hover:bg-success-700 text-white font-semibold text-xs h-7 px-3 gap-1 cursor-pointer shadow-2xs"
                   >
                     Save & Next: Enter Nominee Details <ArrowRight className="h-3 w-3" />
                   </Button>
@@ -663,9 +663,9 @@ export function NominationClaimFormAView() {
               )}
 
               {/* Plot Table */}
-              <div className="rounded-lg border border-slate-200 overflow-x-auto">
+              <div className="rounded-lg border border-muted-200 overflow-x-auto">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 uppercase text-[10.5px] font-bold text-slate-700 dark:text-slate-300 tracking-wider">
+                  <thead className="bg-muted-50 dark:bg-muted-900/60 border-b border-muted-200 uppercase text-[10.5px] font-bold text-muted-700 dark:text-muted-300 tracking-wider">
                     <tr>
                       <th className="p-2.5 w-9 text-center">
                         <input
@@ -677,7 +677,7 @@ export function NominationClaimFormAView() {
                       </th>
                       <th className="p-2.5">Plot Schedule & Mouza</th>
                       <th className="p-2.5 text-right">Total Plot Share</th>
-                      <th className="p-2.5 bg-amber-100/60 dark:bg-amber-950/40 text-amber-950 dark:text-amber-200 border-x border-amber-200/80 font-extrabold text-center">
+                      <th className="p-2.5 bg-warning-100/60 dark:bg-warning-950/40 text-warning-950 dark:text-warning-200 border-x border-warning-200/80 font-extrabold text-center">
                         Nominee Share Area (Acres) *
                       </th>
                       <th className="p-2.5">Claim Code & Claimant</th>
@@ -688,7 +688,7 @@ export function NominationClaimFormAView() {
                     {isLoading ? (
                       <tr>
                         <td colSpan={6} className="p-6 text-center text-muted-foreground">
-                          <Loader2 className="h-5 w-5 animate-spin mx-auto mb-1.5 text-amber-600" />
+                          <Loader2 className="h-5 w-5 animate-spin mx-auto mb-1.5 text-warning-600" />
                           Loading Form-A eligible plot records…
                         </td>
                       </tr>
@@ -712,9 +712,9 @@ export function NominationClaimFormAView() {
                               'transition-colors',
                               isSelected
                                 ? isExceeded
-                                  ? 'bg-rose-50/70 dark:bg-rose-950/30'
-                                  : 'bg-emerald-50/50 dark:bg-emerald-950/20 font-medium'
-                                : 'hover:bg-slate-50/60 dark:hover:bg-slate-900/30'
+                                  ? 'bg-destructive-50/70 dark:bg-destructive-950/30'
+                                  : 'bg-success-50/50 dark:bg-success-950/20 font-medium'
+                                : 'hover:bg-muted-50/60 dark:hover:bg-muted-900/30'
                             )}
                           >
                             <td className="p-2.5 text-center">
@@ -726,19 +726,19 @@ export function NominationClaimFormAView() {
                               />
                             </td>
                             <td className="p-2.5">
-                              <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1">
-                                <span className="text-amber-700 dark:text-amber-400">Plot {plot.plot_number}</span>
+                              <div className="font-bold text-muted-900 dark:text-muted-100 flex items-center gap-1">
+                                <span className="text-warning-700 dark:text-warning-400">Plot {plot.plot_number}</span>
                               </div>
-                              <div className="text-[10px] text-muted-foreground">
+                              <div className="text-xs text-muted-foreground">
                                 Mouza: {plot.mouza || 'N/A'} · Khatian: {plot.khatian_no || 'N/A'}
                               </div>
                             </td>
-                            <td className="p-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                            <td className="p-2.5 text-right font-mono font-bold text-muted-900 dark:text-muted-100">
                               {Number(plot.own_share_acres || 0).toFixed(4)} Acres
                             </td>
 
                             {/* MANDATORY NOMINEE SHARE AREA INPUT COLUMN */}
-                            <td className="p-2 bg-amber-50/40 dark:bg-amber-950/20 border-x border-amber-200/60 text-center">
+                            <td className="p-2 bg-warning-50/40 dark:bg-warning-950/20 border-x border-warning-200/60 text-center">
                               {isSelected ? (
                                 <div className="space-y-0.5 max-w-[130px] mx-auto">
                                   <Input
@@ -750,33 +750,33 @@ export function NominationClaimFormAView() {
                                     onChange={(e) => handleShareChange(plot, e.target.value)}
                                     placeholder="Acres"
                                     className={cn(
-                                      'h-8 text-xs font-mono text-center font-bold bg-white dark:bg-slate-900 p-1',
+                                      'h-8 text-xs font-mono text-center font-bold bg-white dark:bg-muted-900 p-1',
                                       isExceeded
-                                        ? 'border-rose-600 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 text-rose-700'
-                                        : 'border-amber-500 focus:border-amber-600 focus:ring-1 focus:ring-amber-500'
+                                        ? 'border-destructive-600 focus:border-destructive-600 focus:ring-1 focus:ring-rose-600 text-destructive-700'
+                                        : 'border-warning-500 focus:border-warning-600 focus:ring-1 focus:ring-amber-500'
                                     )}
                                     required
                                   />
                                   {isExceeded ? (
-                                    <p className="text-[9px] text-rose-600 font-bold flex items-center justify-center gap-0.5">
+                                    <p className="text-xs text-destructive-600 font-bold flex items-center justify-center gap-0.5">
                                       <AlertTriangle className="h-2.5 w-2.5 shrink-0" /> Exceeds ({plot.own_share_acres} Ac)
                                     </p>
                                   ) : (
-                                    <p className="text-[8.5px] text-amber-800 dark:text-amber-300 font-sans">
+                                    <p className="text-[8.5px] text-warning-800 dark:text-warning-300 font-sans">
                                       Max: {plot.own_share_acres} Ac
                                     </p>
                                   )}
                                 </div>
                               ) : (
-                                <span className="text-slate-400 text-[11px] italic font-normal">— Check box —</span>
+                                <span className="text-muted-400 text-xs italic font-normal">— Check box —</span>
                               )}
                             </td>
 
                             <td className="p-2.5">
-                              <div className="font-mono text-[10.5px] font-bold text-slate-800 dark:text-slate-200">
+                              <div className="font-mono text-[10.5px] font-bold text-muted-800 dark:text-muted-200">
                                 {plot.claim_code}
                               </div>
-                              <div className="text-[10.5px] font-semibold text-slate-900 dark:text-slate-100">
+                              <div className="text-[10.5px] font-semibold text-muted-900 dark:text-muted-100">
                                 {plot.claimant_name}
                               </div>
                             </td>
@@ -784,16 +784,16 @@ export function NominationClaimFormAView() {
                             <td className="p-2.5">
                               {isNominated ? (
                                 <div className="space-y-0.5">
-                                  <Badge className="bg-emerald-600 text-white text-[9.5px] p-0.5 px-1.5 gap-1 font-semibold">
+                                  <Badge className="bg-success-600 text-white text-[9.5px] p-0.5 px-1.5 gap-1 font-semibold">
                                     <UserCheck className="h-2.5 w-2.5" /> Form-A Nominated
                                   </Badge>
-                                  <div className="text-[10.5px] font-medium text-slate-900 dark:text-slate-100 truncate">
+                                  <div className="text-[10.5px] font-medium text-muted-900 dark:text-muted-100 truncate">
                                     {plot.nominee_info?.nominee_name}
                                   </div>
                                 </div>
                               ) : (
-                                <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 text-[9.5px] p-0.5 px-1.5 gap-1">
-                                  <Clock className="h-2.5 w-2.5 text-amber-600" /> Pending
+                                <Badge variant="outline" className="border-warning-300 bg-warning-50 text-warning-900 dark:bg-warning-950/40 dark:text-warning-200 text-[9.5px] p-0.5 px-1.5 gap-1">
+                                  <Clock className="h-2.5 w-2.5 text-warning-600" /> Pending
                                 </Badge>
                               )}
                             </td>
@@ -811,7 +811,7 @@ export function NominationClaimFormAView() {
                   <Button
                     size="sm"
                     onClick={handleProceedToStep2}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-8 px-5 gap-1.5 cursor-pointer shadow-xs"
+                    className="bg-success-600 hover:bg-success-700 text-white font-semibold text-xs h-8 px-5 gap-1.5 cursor-pointer shadow-xs"
                   >
                     Save Selected Shares & Proceed to Step 2 <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
@@ -826,15 +826,15 @@ export function NominationClaimFormAView() {
       {step === 2 && (
         <form onSubmit={handleNominateSubmit} className="space-y-4 text-xs">
           {/* Top Form Header Card */}
-          <Card className="shadow-xs border-slate-200/80">
-            <CardHeader className="bg-slate-50 dark:bg-slate-900 border-b p-3.5">
+          <Card className="shadow-xs border-muted-200/80">
+            <CardHeader className="bg-muted-50 dark:bg-muted-900 border-b p-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="space-y-0.5">
-                  <CardTitle className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
-                    <UserCheck className="h-4 w-4 text-emerald-600" />
+                  <CardTitle className="text-sm font-bold flex items-center gap-2 text-muted-900 dark:text-muted-100">
+                    <UserCheck className="h-4 w-4 text-success-600" />
                     Step 2 of 2: Family Member Nomination (Form-A)
                   </CardTitle>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Record statutory family member bio-data & land share pooling per CIL R&R policy rules.
                   </p>
                 </div>
@@ -852,14 +852,14 @@ export function NominationClaimFormAView() {
           </Card>
 
           {/* Section 1: Selected Plots & Land Share Summary Card */}
-          <Card className="shadow-2xs border-emerald-200/80 bg-emerald-50/40 dark:bg-emerald-950/20">
-            <CardHeader className="p-3 border-b border-emerald-200/60 bg-emerald-100/40 dark:bg-emerald-950/40">
+          <Card className="shadow-2xs border-success-200/80 bg-success-50/40 dark:bg-success-950/20">
+            <CardHeader className="p-3 border-b border-success-200/60 bg-success-100/40 dark:bg-success-950/40">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-xs font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                <CardTitle className="text-xs font-bold text-success-950 dark:text-success-200 flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-success-600" />
                   Section 1: Selected Plots & Land Share Summary
                 </CardTitle>
-                <Badge className="bg-emerald-600 text-white font-mono text-[10.5px] py-0.5 px-2">
+                <Badge className="bg-success-600 text-white font-mono text-[10.5px] py-0.5 px-2">
                   Total Nominated: {totalNominatedShareAcres.toFixed(4)} Acres
                 </Badge>
               </div>
@@ -869,15 +869,15 @@ export function NominationClaimFormAView() {
                 {selectedPlots.map((plot) => (
                   <div
                     key={plot.plot_id}
-                    className="flex items-center justify-between p-2 rounded bg-white dark:bg-slate-900 border border-emerald-200/80 shadow-2xs"
+                    className="flex items-center justify-between p-2 rounded bg-white dark:bg-muted-900 border border-success-200/80 shadow-2xs"
                   >
                     <div>
-                      <div className="font-bold text-amber-700 dark:text-amber-400 text-xs">Plot {plot.plot_number}</div>
+                      <div className="font-bold text-warning-700 dark:text-warning-400 text-xs">Plot {plot.plot_number}</div>
                       <div className="text-[9.5px] text-muted-foreground truncate max-w-[120px]">
                         {plot.claimant_name}
                       </div>
                     </div>
-                    <div className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs">
+                    <div className="text-right font-mono font-bold text-success-700 dark:text-success-400 text-xs">
                       {Number(nomineeShareMap[plot.plot_id] || plot.own_share_acres).toFixed(4)} Ac
                     </div>
                   </div>
@@ -887,10 +887,10 @@ export function NominationClaimFormAView() {
           </Card>
 
           {/* Section 2: Nominee Bio-Data & Personal Particulars (UNIFORM H-9 HEIGHT MATCHING FIELD #7) */}
-          <Card className="shadow-2xs border-slate-200/80">
-            <CardHeader className="p-3 border-b bg-slate-50/80 dark:bg-slate-900/60">
-              <CardTitle className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5 text-amber-600" />
+          <Card className="shadow-2xs border-muted-200/80">
+            <CardHeader className="p-3 border-b bg-muted-50/80 dark:bg-muted-900/60">
+              <CardTitle className="text-xs font-bold text-muted-900 dark:text-muted-100 flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 text-warning-600" />
                 Section 2: Nominee Identity & Bio-Data Particulars
               </CardTitle>
             </CardHeader>
@@ -898,54 +898,54 @@ export function NominationClaimFormAView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
                 {/* 1. Name of Nominee */}
                 <div className="space-y-1 lg:col-span-3">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    1. Name of Nominee <span className="text-rose-600 font-bold ml-0.5">*</span>
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                    1. Name of Nominee <span className="text-destructive-600 font-bold ml-0.5">*</span>
                   </label>
                   <Input
                     value={nomineeName}
                     onChange={(e) => setNomineeName(e.target.value.replace(/[0-9]/g, ''))}
                     placeholder="e.g. Ramesh Ghosh"
-                    className="h-9 text-xs border-slate-300 dark:border-slate-700 focus:border-emerald-600"
+                    className="h-9 text-xs border-muted-300 dark:border-muted-700 focus:border-success-600"
                     required
                   />
                 </div>
 
                 {/* 2. Relation with Nominee / Land Loser */}
                 <div className="space-y-1 lg:col-span-3">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    2. Relation with Nominee <span className="text-rose-600 font-bold ml-0.5">*</span>
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                    2. Relation with Nominee <span className="text-destructive-600 font-bold ml-0.5">*</span>
                   </label>
                   <Input
                     value={relationship}
                     onChange={(e) => setRelationship(e.target.value)}
                     placeholder="e.g. Son / Daughter / Wife"
-                    className="h-9 text-xs border-slate-300 dark:border-slate-700 focus:border-emerald-600"
+                    className="h-9 text-xs border-muted-300 dark:border-muted-700 focus:border-success-600"
                     required
                   />
                 </div>
 
                 {/* 3. Father's/Husband's Name */}
                 <div className="space-y-1 lg:col-span-4">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     3. Father's / Husband's Name
                   </label>
                   <Input
                     value={fatherHusbandName}
                     onChange={(e) => setFatherHusbandName(e.target.value)}
                     placeholder="e.g. Late Raman Ghosh"
-                    className="h-9 text-xs border-slate-300 dark:border-slate-700"
+                    className="h-9 text-xs border-muted-300 dark:border-muted-700"
                   />
                 </div>
 
                 {/* 4. Gender */}
                 <div className="space-y-1 lg:col-span-2">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    4. Gender <span className="text-rose-600 font-bold ml-0.5">*</span>
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                    4. Gender <span className="text-destructive-600 font-bold ml-0.5">*</span>
                   </label>
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value)}
-                    className="w-full h-9 rounded-md border border-slate-300 dark:border-slate-700 bg-background px-2.5 text-xs focus:outline-none focus:border-emerald-600"
+                    className="w-full h-9 rounded-md border border-muted-300 dark:border-muted-700 bg-background px-2.5 text-xs focus:outline-none focus:border-success-600"
                   >
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
@@ -955,50 +955,50 @@ export function NominationClaimFormAView() {
 
                 {/* 5. Nominee PAN Card Number (lg:col-span-3) */}
                 <div className="space-y-1 lg:col-span-3">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    5. Nominee PAN Card Number (Item g) <span className="text-rose-600 font-bold ml-0.5">*</span>
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                    5. Nominee PAN Card Number (Item g) <span className="text-destructive-600 font-bold ml-0.5">*</span>
                   </label>
                   <Input
                     value={nomineePanNo}
                     onChange={(e) => setNomineePanNo(e.target.value.replace(/\s+/g, '').toUpperCase())}
                     placeholder="e.g. ABCDE1234F"
                     maxLength={10}
-                    className="h-9 text-xs font-mono uppercase border-slate-300 dark:border-slate-700"
+                    className="h-9 text-xs font-mono uppercase border-muted-300 dark:border-muted-700"
                     required
                   />
                 </div>
 
                 {/* 6. Nominee Aadhaar/EPIC (lg:col-span-3) */}
                 <div className="space-y-1 lg:col-span-3">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    6. Nominee Aadhaar / EPIC Number <span className="text-rose-600 font-bold ml-0.5">*</span>
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                    6. Nominee Aadhaar / EPIC Number <span className="text-destructive-600 font-bold ml-0.5">*</span>
                   </label>
                   <Input
                     value={aadhaarEpic}
                     onChange={(e) => setAadhaarEpic(e.target.value.toUpperCase())}
                     placeholder="e.g. WBD1234567 or 12-digit Aadhaar Number"
-                    className="h-9 text-xs font-mono uppercase border-slate-300 dark:border-slate-700"
+                    className="h-9 text-xs font-mono uppercase border-muted-300 dark:border-muted-700"
                     required
                   />
                 </div>
 
                 {/* 7. Date of Birth (COMPACT: lg:col-span-2) */}
                 <div className="space-y-1 lg:col-span-2">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    7. Date of Birth <span className="text-rose-600 font-bold ml-0.5">*</span>
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                    7. Date of Birth <span className="text-destructive-600 font-bold ml-0.5">*</span>
                   </label>
                   <Input
                     type="date"
                     value={dob}
                     onChange={(e) => setDob(e.target.value)}
-                    className="h-9 text-xs border-slate-300 dark:border-slate-700 w-full"
+                    className="h-9 text-xs border-muted-300 dark:border-muted-700 w-full"
                     required
                   />
                 </div>
 
                 {/* 8. Community (SC/ST/OBC) FROM MASTER LOOKUP (lg:col-span-2) */}
                 <div className="space-y-1 lg:col-span-2">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     8. Community (SC/ST/OBC)
                   </label>
                   <CasteSelect
@@ -1011,13 +1011,13 @@ export function NominationClaimFormAView() {
 
                 {/* 9. Educational Qualification (lg:col-span-2) */}
                 <div className="space-y-1 lg:col-span-2">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     9. Education Qualification
                   </label>
                   <select
                     value={education}
                     onChange={(e) => setEducation(e.target.value)}
-                    className="w-full h-9 rounded-md border border-slate-300 dark:border-slate-700 bg-background px-2.5 text-xs focus:outline-none"
+                    className="w-full h-9 rounded-md border border-muted-300 dark:border-muted-700 bg-background px-2.5 text-xs focus:outline-none"
                   >
                     <option value="10th Pass (Matriculate)">10th Pass (Matriculate)</option>
                     <option value="12th Pass (Higher Secondary)">12th Pass (Higher Secondary)</option>
@@ -1031,10 +1031,10 @@ export function NominationClaimFormAView() {
           </Card>
 
           {/* Section 3: Residential Address (EXACT FORM 1 DESIGN: 2-COLUMN TEXTAREAS + CHECKBOX) */}
-          <Card className="shadow-2xs border-slate-200/80">
-            <CardHeader className="p-3 border-b bg-slate-50/80 dark:bg-slate-900/60">
-              <CardTitle className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                <Home className="h-3.5 w-3.5 text-emerald-600" />
+          <Card className="shadow-2xs border-muted-200/80">
+            <CardHeader className="p-3 border-b bg-muted-50/80 dark:bg-muted-900/60">
+              <CardTitle className="text-xs font-bold text-muted-900 dark:text-muted-100 flex items-center gap-1.5">
+                <Home className="h-3.5 w-3.5 text-success-600" />
                 Section 3: Residential Address Particulars (Form-1 Pattern)
               </CardTitle>
             </CardHeader>
@@ -1042,8 +1042,8 @@ export function NominationClaimFormAView() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* 9. Present Address (Textarea matching Form 1) */}
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    9. Present Address <span className="text-rose-600 font-bold ml-0.5">*</span>
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                    9. Present Address <span className="text-destructive-600 font-bold ml-0.5">*</span>
                   </label>
                   <textarea
                     rows={2}
@@ -1054,14 +1054,14 @@ export function NominationClaimFormAView() {
                       if (sameAddress) setPermanentAddress(val)
                     }}
                     placeholder="Enter full present address (Vill, PO, PS, District, State, Pincode)"
-                    className="w-full min-h-[60px] rounded-md border border-slate-300 dark:border-slate-700 bg-background p-2 text-xs focus:outline-none focus:border-emerald-600 resize-none"
+                    className="w-full min-h-[60px] rounded-md border border-muted-300 dark:border-muted-700 bg-background p-2 text-xs focus:outline-none focus:border-success-600 resize-none"
                   />
                 </div>
 
                 {/* 10. Permanent Address (Textarea matching Form 1) */}
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    10. Permanent Address <span className="text-rose-600 font-bold ml-0.5">*</span>
+                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                    10. Permanent Address <span className="text-destructive-600 font-bold ml-0.5">*</span>
                   </label>
                   <textarea
                     rows={2}
@@ -1069,13 +1069,13 @@ export function NominationClaimFormAView() {
                     disabled={sameAddress}
                     onChange={(e) => setPermanentAddress(e.target.value)}
                     placeholder="Enter full permanent address"
-                    className="w-full min-h-[60px] rounded-md border border-slate-300 dark:border-slate-700 bg-background p-2 text-xs focus:outline-none focus:border-emerald-600 disabled:opacity-60 resize-none"
+                    className="w-full min-h-[60px] rounded-md border border-muted-300 dark:border-muted-700 bg-background p-2 text-xs focus:outline-none focus:border-success-600 disabled:opacity-60 resize-none"
                   />
                 </div>
               </div>
 
               {/* Same Address Checkbox (Form 1 style) */}
-              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer py-0.5 text-slate-800 dark:text-slate-200">
+              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer py-0.5 text-muted-800 dark:text-muted-200">
                 <input
                   type="checkbox"
                   checked={sameAddress}
@@ -1091,23 +1091,23 @@ export function NominationClaimFormAView() {
 
               {/* 11. Reason for Nomination */}
               <div className="space-y-1 pt-1 border-t">
-                <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                   11. Reason for Nomination to Nominee
                 </label>
                 <Input
                   value={reasonForNomination}
                   onChange={(e) => setReasonForNomination(e.target.value)}
                   placeholder="e.g. Nominated family member for CIL R&R policy employment pooling against acquired land"
-                  className="h-9 text-xs border-slate-300 dark:border-slate-700"
+                  className="h-9 text-xs border-muted-300 dark:border-muted-700"
                 />
               </div>
             </CardContent>
           </Card>
 
           {/* Section 4: Statutory Declaration Checkbox Card */}
-          <Card className="shadow-2xs border-slate-200/80">
+          <Card className="shadow-2xs border-muted-200/80">
             <CardContent className="p-3.5">
-              <div className="rounded-lg border-2 border-emerald-600/40 bg-emerald-50/50 dark:bg-emerald-950/30 p-3">
+              <div className="rounded-lg border-2 border-success-600/40 bg-success-50/50 dark:bg-success-950/30 p-3">
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1115,7 +1115,7 @@ export function NominationClaimFormAView() {
                     onChange={(e) => setDeclarationChecked(e.target.checked)}
                     className="mt-0.5 h-3.5 w-3.5 rounded accent-emerald-600 shrink-0"
                   />
-                  <span className="text-[11.5px] text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
+                  <span className="text-[11.5px] text-muted-800 dark:text-muted-200 font-medium leading-relaxed">
                     <strong>Form-A Statutory Undertaking:</strong> I hereby declare that this Form-A nomination is executed voluntarily with consent for R&R policy employment pooling for total area of <strong>{totalNominatedShareAcres.toFixed(4)} Acres</strong>. All particulars supplied above are true to the best of my knowledge.
                   </span>
                 </label>
@@ -1136,7 +1136,7 @@ export function NominationClaimFormAView() {
             <Button
               type="submit"
               disabled={isSubmitting || !declarationChecked}
-              className="h-9 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 gap-1.5 cursor-pointer shadow-xs"
+              className="h-9 text-xs bg-success-600 hover:bg-success-700 text-white font-semibold px-5 gap-1.5 cursor-pointer shadow-xs"
             >
               {isSubmitting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1152,15 +1152,15 @@ export function NominationClaimFormAView() {
       {/* STEP 3: SUBMITTED FORM-A NOMINATIONS LIST & DOCUMENT ENGINE */}
       {step === 3 && (
         <div className="space-y-4">
-          <Card className="shadow-2xs border-blue-200/80 bg-blue-50/20 dark:bg-blue-950/10">
-            <CardHeader className="p-3.5 border-b border-blue-100 dark:border-blue-900/40 bg-blue-50/50 dark:bg-blue-950/30">
+          <Card className="shadow-2xs border-info-200/80 bg-info-50/20 dark:bg-info-950/10">
+            <CardHeader className="p-3.5 border-b border-info-100 dark:border-info-900/40 bg-info-50/50 dark:bg-info-950/30">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
-                    <FileCheck className="h-4 w-4 text-blue-600" />
+                  <CardTitle className="text-sm font-bold flex items-center gap-2 text-muted-900 dark:text-muted-100">
+                    <FileCheck className="h-4 w-4 text-info-600" />
                     Submitted Form-A Nominations Register ({data?.submitted_nominations?.length || 0})
                   </CardTitle>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     View submitted statutory Form-A family nominations and generate/download official Form-A documents (PDF).
                   </p>
                 </div>
@@ -1184,14 +1184,14 @@ export function NominationClaimFormAView() {
                   aria-label="Search by Nominee Name, Aadhaar/EPIC, Claimant, Plot No, Claim Code"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 h-9 text-xs border-slate-300"
+                  className="pl-8 h-9 text-xs border-muted-300"
                 />
               </div>
 
               {/* Submitted Nominations Enterprise Data Table */}
-              <div className="rounded-lg border border-slate-200 overflow-x-auto">
+              <div className="rounded-lg border border-muted-200 overflow-x-auto">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 uppercase text-[10.5px] font-bold text-slate-700 dark:text-slate-300 tracking-wider">
+                  <thead className="bg-muted-50 dark:bg-muted-900/60 border-b border-muted-200 uppercase text-[10.5px] font-bold text-muted-700 dark:text-muted-300 tracking-wider">
                     <tr>
                       <th className="p-2.5">Nominee Bio-Data</th>
                       <th className="p-2.5">Aadhaar / EPIC</th>
@@ -1206,7 +1206,7 @@ export function NominationClaimFormAView() {
                     {isLoading ? (
                       <tr>
                         <td colSpan={7} className="p-6 text-center text-muted-foreground">
-                          <Loader2 className="h-5 w-5 animate-spin mx-auto mb-1.5 text-blue-600" />
+                          <Loader2 className="h-5 w-5 animate-spin mx-auto mb-1.5 text-info-600" />
                           Loading submitted Form-A nomination records…
                         </td>
                       </tr>
@@ -1232,52 +1232,52 @@ export function NominationClaimFormAView() {
                         .map((item) => {
                           const isEligible = item.apply_button_unlocked || item.pooled_acreage >= 2.0
                           return (
-                            <tr key={item.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-900/30 transition-colors">
+                            <tr key={item.id} className="hover:bg-muted-50/60 dark:hover:bg-muted-900/30 transition-colors">
                               <td className="p-2.5">
-                                <div className="font-bold text-slate-900 dark:text-slate-100">
+                                <div className="font-bold text-muted-900 dark:text-muted-100">
                                   {item.nominee_name}
                                 </div>
-                                <div className="text-[10px] text-muted-foreground">
+                                <div className="text-xs text-muted-foreground">
                                   {item.relationship_with_landloser} of {item.father_husband_name} · {item.educational_qualification}
                                 </div>
                               </td>
 
-                              <td className="p-2.5 font-mono text-[11px]">
+                              <td className="p-2.5 font-mono text-xs">
                                 {item.nominee_aadhaar_epic && item.nominee_aadhaar_epic.length >= 4
                                   ? `XXXX-XXXX-${item.nominee_aadhaar_epic.slice(-4).toUpperCase()}`
                                   : item.nominee_aadhaar_epic || 'N/A'}
                               </td>
 
                               <td className="p-2.5">
-                                <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                <div className="font-semibold text-muted-900 dark:text-muted-100">
                                   {item.claimant_name}
                                 </div>
-                                <div className="text-[10px] font-mono text-muted-foreground">
+                                <div className="text-xs font-mono text-muted-foreground">
                                   {item.claim_code}
                                 </div>
                               </td>
 
                               <td className="p-2.5">
-                                <div className="font-medium text-slate-800 dark:text-slate-200">
+                                <div className="font-medium text-muted-800 dark:text-muted-200">
                                   Plots: {item.plot_numbers ? item.plot_numbers.split(',').map((p: string) => getDisplayPlotNo(p.trim())).filter(Boolean).join(', ') : 'N/A'}
                                 </div>
-                                <div className="text-[10px] text-muted-foreground">
+                                <div className="text-xs text-muted-foreground">
                                   ({item.plots_count} plot parcel{item.plots_count === 1 ? '' : 's'})
                                 </div>
                               </td>
 
-                              <td className="p-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                              <td className="p-2.5 text-right font-mono font-bold text-muted-900 dark:text-muted-100">
                                 {Number(item.pooled_acreage || 0).toFixed(4)} Ac
                               </td>
 
                               <td className="p-2.5">
                                 {isEligible ? (
-                                  <Badge className="bg-emerald-600 text-white text-[9.5px] p-0.5 px-2 gap-1 font-semibold">
+                                  <Badge className="bg-success-600 text-white text-[9.5px] p-0.5 px-2 gap-1 font-semibold">
                                     <ShieldCheck className="h-3 w-3" /> Unlocked (≥ 2.0 Ac)
                                   </Badge>
                                 ) : (
-                                  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 text-[9.5px] p-0.5 px-2 gap-1">
-                                    <Clock className="h-3 w-3 text-amber-600" /> Pooled ({'<'} 2.0 Ac)
+                                  <Badge variant="outline" className="border-warning-300 bg-warning-50 text-warning-900 dark:bg-warning-950/40 dark:text-warning-200 text-[9.5px] p-0.5 px-2 gap-1">
+                                    <Clock className="h-3 w-3 text-warning-600" /> Pooled ({'<'} 2.0 Ac)
                                   </Badge>
                                 )}
                               </td>
@@ -1291,7 +1291,7 @@ export function NominationClaimFormAView() {
                                       setWorkspaceBusinessId(item.id)
                                       setWorkspaceModalOpen(true)
                                     }}
-                                    className="h-7 text-[11px] px-2.5 gap-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer shadow-2xs"
+                                    className="h-7 text-xs px-2.5 gap-1 bg-warning-600 hover:bg-warning-700 text-white font-semibold cursor-pointer shadow-2xs"
                                     title="Open Form-A Document Workspace (Generate, Fill & Preview)"
                                   >
                                     <FileText className="h-3 w-3" /> Form-A
@@ -1308,20 +1308,20 @@ export function NominationClaimFormAView() {
                                       setUploadModalOpen(true)
                                     }}
                                     className={cn(
-                                      "h-7 text-[11px] px-2.5 gap-1 font-semibold cursor-pointer shadow-2xs",
+                                      "h-7 text-xs px-2.5 gap-1 font-semibold cursor-pointer shadow-2xs",
                                       item.signed_form_a_doc_id
-                                        ? "border-emerald-500 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                        : "border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
+                                        ? "border-success-500 bg-success-50 hover:bg-success-100 text-success-700 dark:bg-success-950/40 dark:text-success-300"
+                                        : "border-muted-300 bg-white hover:bg-muted-50 text-muted-700"
                                     )}
                                     title="Upload Physically Signed Form-A Document"
                                   >
                                     {item.signed_form_a_doc_id ? (
                                       <>
-                                        <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Signed (Re-upload)
+                                        <CheckCircle2 className="h-3 w-3 text-success-600" /> Signed (Re-upload)
                                       </>
                                     ) : (
                                       <>
-                                        <UploadCloud className="h-3 w-3 text-blue-600" /> Upload
+                                        <UploadCloud className="h-3 w-3 text-info-600" /> Upload
                                       </>
                                     )}
                                   </Button>
@@ -1332,7 +1332,7 @@ export function NominationClaimFormAView() {
                                       size="sm"
                                       variant="ghost"
                                       onClick={() => window.open(`/api/files/download?id=${item.signed_form_a_doc_id}`, '_blank')}
-                                      className="h-7 w-7 p-0 text-slate-600 hover:text-emerald-700"
+                                      className="h-7 w-7 p-0 text-muted-600 hover:text-success-700"
                                       title="View / Download Uploaded Signed Form-A Document"
                                     >
                                       <Eye className="h-3.5 w-3.5" />
@@ -1366,8 +1366,8 @@ export function NominationClaimFormAView() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
-              <UploadCloud className="h-4 w-4 text-emerald-600" />
+            <DialogTitle className="text-sm font-bold flex items-center gap-1.5 text-muted-900 dark:text-muted-100">
+              <UploadCloud className="h-4 w-4 text-success-600" />
               Upload Physically Signed Form-A
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -1392,19 +1392,19 @@ export function NominationClaimFormAView() {
             />
 
             {selectedSignedDocName && (
-              <div className="flex items-center gap-2 p-2.5 rounded-lg border border-blue-200 bg-blue-50/60 dark:bg-blue-950/30 text-xs">
-                <FileCheck className="h-4 w-4 text-blue-600 shrink-0" />
+              <div className="flex items-center gap-2 p-2.5 rounded-lg border border-info-200 bg-info-50/60 dark:bg-info-950/30 text-xs">
+                <FileCheck className="h-4 w-4 text-info-600 shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-blue-950 dark:text-blue-200 truncate">{selectedSignedDocName}</div>
-                  <div className="text-[10px] text-blue-700 dark:text-blue-300">File uploaded successfully. Click &quot;Submit Signed Form-A&quot; below to save.</div>
+                  <div className="font-semibold text-info-950 dark:text-info-200 truncate">{selectedSignedDocName}</div>
+                  <div className="text-xs text-info-700 dark:text-info-300">File uploaded successfully. Click &quot;Submit Signed Form-A&quot; below to save.</div>
                 </div>
               </div>
             )}
 
             {uploadTargetPool?.signed_form_a_doc_id && !selectedSignedDocName && (
-              <div className="flex items-center justify-between p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/30 text-xs">
-                <span className="flex items-center gap-1.5 font-medium text-emerald-800 dark:text-emerald-200">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <div className="flex items-center justify-between p-2.5 rounded-lg border border-success-200 bg-success-50/50 dark:bg-success-950/30 text-xs">
+                <span className="flex items-center gap-1.5 font-medium text-success-800 dark:text-success-200">
+                  <CheckCircle2 className="h-4 w-4 text-success-600 shrink-0" />
                   Currently attached document
                 </span>
                 <Button
@@ -1412,7 +1412,7 @@ export function NominationClaimFormAView() {
                   variant="outline"
                   size="sm"
                   onClick={() => window.open(`/api/files/download?id=${uploadTargetPool.signed_form_a_doc_id}`, '_blank')}
-                  className="h-6 text-[10px] px-2 gap-1 cursor-pointer"
+                  className="h-6 text-xs px-2 gap-1 cursor-pointer"
                 >
                   <Eye className="h-3 w-3" /> View File
                 </Button>
@@ -1442,7 +1442,7 @@ export function NominationClaimFormAView() {
                   })
                 }
               }}
-              className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 gap-1.5 cursor-pointer shadow-xs"
+              className="h-8 text-xs bg-success-600 hover:bg-success-700 text-white font-semibold px-4 gap-1.5 cursor-pointer shadow-xs"
             >
               {uploadSignedFormAMutation.isPending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

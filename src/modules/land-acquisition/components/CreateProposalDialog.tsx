@@ -46,7 +46,7 @@ function SpecialLandFlagInput({
           aria-label={label}
         />
       </div>
-      <p className="text-[10px] text-muted-foreground">{helpText}</p>
+      <p className="text-xs text-muted-foreground">{helpText}</p>
     </label>
   )
 }
@@ -258,7 +258,7 @@ export function CreateProposalDialog({
               {/* Proposal Type Selector */}
               <div className="space-y-1">
                 <Label className="text-xs font-medium text-muted-foreground">Proposal Workflow Type</Label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, proposal_type: 'STANDARD_LAP' })}

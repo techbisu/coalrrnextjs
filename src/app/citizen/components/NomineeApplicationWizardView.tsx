@@ -471,7 +471,7 @@ export function NomineeApplicationWizardView({
             <div>
               <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
                 Land Loser Employment Application Wizard
-                <Badge className="bg-purple-600 text-white text-[10px]">Form-V &amp; VI</Badge>
+                <Badge className="bg-purple-600 text-white text-xs">Form-V &amp; VI</Badge>
               </h1>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Statutory Form-V (Nominee Bio-Data) &amp; Form-VI (Declarations &amp; Permanent Employee Witnesses) · CIL R&amp;R Policy 2012
@@ -493,8 +493,8 @@ export function NomineeApplicationWizardView({
                 className={cn(
                   "text-xs font-semibold py-1 px-2.5",
                   isThresholdMet
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                    : "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                    ? "border-success-300 bg-success-50 text-success-700 dark:border-success-800 dark:bg-success-950 dark:text-success-300"
+                    : "border-warning-300 bg-warning-50 text-warning-700 dark:border-warning-800 dark:bg-warning-950 dark:text-warning-300"
                 )}
               >
                 Pooled: {displayPooledAcreage} Acres
@@ -547,7 +547,7 @@ export function NomineeApplicationWizardView({
                             : 'Auto-populated from Verified Citizen Profile'}
                         </span>
                       </div>
-                      <Badge variant="outline" className="border-purple-300 text-purple-700 text-[10px]">
+                      <Badge variant="outline" className="border-purple-300 text-purple-700 text-xs">
                         Form-V Bio-Data
                       </Badge>
                     </div>
@@ -562,7 +562,7 @@ export function NomineeApplicationWizardView({
                           <FormItem className="space-y-1">
                             <FormLabel className="text-xs font-semibold flex items-center justify-between">
                               <span>Verified PAN Number</span>
-                              <span className="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                              <span className="text-xs text-success-600 font-medium flex items-center gap-1">
                                 <Lock className="h-3 w-3" /> Cryptographically Verified
                               </span>
                             </FormLabel>
@@ -577,7 +577,7 @@ export function NomineeApplicationWizardView({
                                 <Lock className="absolute right-2.5 top-2 h-4 w-4 text-muted-foreground" />
                               </div>
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -592,7 +592,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} placeholder="As per Matriculation / PAN" className="h-8 text-xs" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -607,7 +607,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} placeholder="Full legal name" className="h-8 text-xs" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -631,7 +631,7 @@ export function NomineeApplicationWizardView({
                                 <SelectItem value="T">Transgender (T)</SelectItem>
                               </SelectContent>
                             </Select>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -646,7 +646,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} type="date" className="h-8 text-xs" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -671,7 +671,7 @@ export function NomineeApplicationWizardView({
                                 <SelectItem value="OBC">Other Backward Class (OBC)</SelectItem>
                               </SelectContent>
                             </Select>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -686,7 +686,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} placeholder="10-digit mobile number" maxLength={10} className="h-8 text-xs" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -711,7 +711,7 @@ export function NomineeApplicationWizardView({
                                 <SelectItem value="Widowed">Widowed</SelectItem>
                               </SelectContent>
                             </Select>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -728,7 +728,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} placeholder="e.g. Matriculation (10th) / Higher Secondary" className="h-8 text-xs" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -742,7 +742,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} value={field.value || ''} placeholder="e.g. ITI Fitter, Electrician, Heavy Vehicle Driving" className="h-8 text-xs" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -756,7 +756,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} value={field.value || ''} placeholder="e.g. 2 years private mechanic" className="h-8 text-xs" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -770,7 +770,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} value={field.value || ''} placeholder="e.g. WB/01/001/123456" className="h-8 text-xs uppercase" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -787,7 +787,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} placeholder="e.g. Mole on left cheek / Scar on right forehead" className="h-8 text-xs" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -801,7 +801,7 @@ export function NomineeApplicationWizardView({
                             <FormControl>
                               <Input {...field} value={field.value || ''} placeholder="e.g. Birthmark on left arm" className="h-8 text-xs" />
                             </FormControl>
-                            <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                            <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}
                       />
@@ -821,7 +821,7 @@ export function NomineeApplicationWizardView({
                               className="text-xs min-h-[60px]"
                             />
                           </FormControl>
-                          <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                          <FormMessage className="text-xs min-h-[1.25rem]" />
                         </FormItem>
                       )}
                     />
@@ -833,7 +833,7 @@ export function NomineeApplicationWizardView({
                           <Label className="text-xs font-bold text-foreground">
                             Close Relative Working in ECL / Coal India
                           </Label>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             Declare whether candidate has any immediate family member employed in ECL/CIL
                           </p>
                         </div>
@@ -849,17 +849,17 @@ export function NomineeApplicationWizardView({
                       </div>
 
                       {hasRelative && (
-                        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/40">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/40">
                           <FormField
                             control={form.control}
                             name="form_v.relative_ecl_employee.name"
                             render={({ field }) => (
                               <FormItem className="space-y-1">
-                                <FormLabel className="text-[11px] font-medium">Relative Employee Name *</FormLabel>
+                                <FormLabel className="text-xs font-medium">Relative Employee Name *</FormLabel>
                                 <FormControl>
                                   <Input {...field} value={field.value || ''} placeholder="Full Name" className="h-8 text-xs" />
                                 </FormControl>
-                                <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                                <FormMessage className="text-xs min-h-[1.25rem]" />
                               </FormItem>
                             )}
                           />
@@ -869,11 +869,11 @@ export function NomineeApplicationWizardView({
                             name="form_v.relative_ecl_employee.designation"
                             render={({ field }) => (
                               <FormItem className="space-y-1">
-                                <FormLabel className="text-[11px] font-medium">Designation / Cadre *</FormLabel>
+                                <FormLabel className="text-xs font-medium">Designation / Cadre *</FormLabel>
                                 <FormControl>
                                   <Input {...field} value={field.value || ''} placeholder="e.g. Dumper Operator" className="h-8 text-xs" />
                                 </FormControl>
-                                <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                                <FormMessage className="text-xs min-h-[1.25rem]" />
                               </FormItem>
                             )}
                           />
@@ -883,11 +883,11 @@ export function NomineeApplicationWizardView({
                             name="form_v.relative_ecl_employee.colliery"
                             render={({ field }) => (
                               <FormItem className="space-y-1">
-                                <FormLabel className="text-[11px] font-medium">Colliery / Mine Unit *</FormLabel>
+                                <FormLabel className="text-xs font-medium">Colliery / Mine Unit *</FormLabel>
                                 <FormControl>
                                   <Input {...field} value={field.value || ''} placeholder="e.g. Sonepur Bazari OCP" className="h-8 text-xs" />
                                 </FormControl>
-                                <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                                <FormMessage className="text-xs min-h-[1.25rem]" />
                               </FormItem>
                             )}
                           />
@@ -897,11 +897,11 @@ export function NomineeApplicationWizardView({
                             name="form_v.relative_ecl_employee.relationship"
                             render={({ field }) => (
                               <FormItem className="space-y-1">
-                                <FormLabel className="text-[11px] font-medium">Relationship *</FormLabel>
+                                <FormLabel className="text-xs font-medium">Relationship *</FormLabel>
                                 <FormControl>
                                   <Input {...field} value={field.value || ''} placeholder="e.g. Elder Brother / Uncle" className="h-8 text-xs" />
                                 </FormControl>
-                                <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                                <FormMessage className="text-xs min-h-[1.25rem]" />
                               </FormItem>
                             )}
                           />
@@ -914,7 +914,7 @@ export function NomineeApplicationWizardView({
                       control={form.control}
                       name="form_v.medical_fitness"
                       render={({ field }) => (
-                        <FormItem className="space-y-1 rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 dark:border-teal-900/40 dark:bg-teal-950/20">
+                        <FormItem className="space-y-1 rounded-xl border border-brand-200 bg-brand-50/50 p-3.5 dark:border-brand-900/40 dark:bg-brand-950/20">
                           <div className="flex items-start gap-3">
                             <FormControl>
                               <Checkbox
@@ -924,15 +924,15 @@ export function NomineeApplicationWizardView({
                               />
                             </FormControl>
                             <div className="space-y-0.5">
-                              <FormLabel className="text-xs font-bold text-teal-950 dark:text-teal-200 cursor-pointer">
+                              <FormLabel className="text-xs font-bold text-brand-950 dark:text-brand-200 cursor-pointer">
                                 Medical Fitness Standard A-1 Declaration (Mandatory) *
                               </FormLabel>
-                              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                              <p className="text-xs text-muted-foreground leading-relaxed">
                                 I affirm that I possess sound health, good vision, and physical fitness to undertake underground and surface mining employment duties in accordance with the Coal Mines Regulations (Standard A-1).
                               </p>
                             </div>
                           </div>
-                          <FormMessage className="text-[11px] min-h-[1.25rem] text-destructive ml-7" />
+                          <FormMessage className="text-xs min-h-[1.25rem] text-destructive ml-7" />
                         </FormItem>
                       )}
                     />
@@ -949,7 +949,7 @@ export function NomineeApplicationWizardView({
                           <h4 className="text-xs font-bold text-foreground">
                             Statutory Land Pooling Schedule (≥ {employmentConfig.minPoolAcreage.toFixed(4)} Acres)
                           </h4>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             Consolidated landholding surrendered under Coal India R&amp;R Policy 2012
                           </p>
                         </div>
@@ -961,8 +961,8 @@ export function NomineeApplicationWizardView({
                             className={cn(
                               "text-xs font-bold",
                               isThresholdMet
-                                ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                : "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                ? "border-success-400 bg-success-50 text-success-800 dark:bg-success-950/60 dark:text-success-300"
+                                : "border-warning-400 bg-warning-50 text-warning-800 dark:bg-warning-950/60 dark:text-warning-300"
                             )}
                           >
                             {isAcreageLoaded
@@ -974,7 +974,7 @@ export function NomineeApplicationWizardView({
 
                       <div className="rounded-lg border border-border/60 overflow-hidden text-xs">
                         <table className="w-full text-left">
-                          <thead className="bg-muted/50 border-b border-border/60 text-[11px] font-semibold text-muted-foreground">
+                          <thead className="bg-muted/50 border-b border-border/60 text-xs font-semibold text-muted-foreground">
                             <tr>
                               <th className="p-2.5">Project / Colliery</th>
                               <th className="p-2.5">Nomination Pool ID</th>
@@ -985,7 +985,7 @@ export function NomineeApplicationWizardView({
                           <tbody className="divide-y divide-border/40">
                             <tr>
                               <td className="p-2.5 font-medium">{prefillMeta?.project_name || prefillMeta?.proj_cd || (isLoadingPrefill ? 'Loading...' : '—')}</td>
-                              <td className="p-2.5 font-mono text-[11px] text-muted-foreground truncate max-w-[150px]">
+                              <td className="p-2.5 font-mono text-xs text-muted-foreground truncate max-w-[150px]">
                                 {prefillMeta?.pool_id || poolId || (isLoadingPrefill ? 'Loading...' : '—')}
                               </td>
                               <td className="p-2.5 font-bold text-foreground">
@@ -997,18 +997,18 @@ export function NomineeApplicationWizardView({
                               </td>
                               <td className="p-2.5">
                                 {isLoadingPrefill ? (
-                                  <span className="inline-flex items-center gap-1 text-muted-foreground text-[11px]">
+                                  <span className="inline-flex items-center gap-1 text-muted-foreground text-xs">
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                     Verifying Threshold...
                                   </span>
                                 ) : isThresholdMet ? (
-                                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px]">
-                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                  <span className="inline-flex items-center gap-1 text-success-700 dark:text-success-300 font-semibold text-xs">
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-success-600" />
                                     Statutory Threshold Satisfied
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold text-[11px]">
-                                    <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+                                  <span className="inline-flex items-center gap-1 text-warning-700 dark:text-warning-300 font-semibold text-xs">
+                                    <AlertCircle className="h-3.5 w-3.5 text-warning-600" />
                                     {isAcreageLoaded
                                       ? `Pending Threshold (${shortfallAcreage} Acres shortfall)`
                                       : 'Pending Threshold (Acreage Unavailable)'}
@@ -1037,10 +1037,10 @@ export function NomineeApplicationWizardView({
                               className="h-8 text-xs"
                             />
                           </FormControl>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             Specify genealogical lineage or legal nomination status as per Land Records
                           </p>
-                          <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                          <FormMessage className="text-xs min-h-[1.25rem]" />
                         </FormItem>
                       )}
                     />
@@ -1050,7 +1050,7 @@ export function NomineeApplicationWizardView({
                       control={form.control}
                       name="form_vi.never_employed_declaration"
                       render={({ field }) => (
-                        <FormItem className="space-y-1 rounded-xl border border-amber-300/80 bg-amber-50/60 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
+                        <FormItem className="space-y-1 rounded-xl border border-warning-300/80 bg-warning-50/60 p-4 dark:border-warning-900/50 dark:bg-warning-950/20">
                           <div className="flex items-start gap-3">
                             <FormControl>
                               <Checkbox
@@ -1060,15 +1060,15 @@ export function NomineeApplicationWizardView({
                               />
                             </FormControl>
                             <div className="space-y-1">
-                              <FormLabel className="text-xs font-bold text-amber-950 dark:text-amber-200 cursor-pointer">
+                              <FormLabel className="text-xs font-bold text-warning-950 dark:text-warning-200 cursor-pointer">
                                 Statutory Affirmation: Lifetime Single-Job Limit (BR-1 / Policy 2012) *
                               </FormLabel>
-                              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                              <p className="text-xs text-muted-foreground leading-relaxed">
                                 I solemnly declare that neither I nor any member of my family has ever been provided permanent employment in Coal India Limited or any of its subsidiary companies against this holding, nor have I claimed employment against any other land acquisition elsewhere.
                               </p>
                             </div>
                           </div>
-                          <FormMessage className="text-[11px] min-h-[1.25rem] text-destructive ml-7" />
+                          <FormMessage className="text-xs min-h-[1.25rem] text-destructive ml-7" />
                         </FormItem>
                       )}
                     />
@@ -1078,7 +1078,7 @@ export function NomineeApplicationWizardView({
                       control={form.control}
                       name="form_vi.xor_acknowledgment"
                       render={({ field }) => (
-                        <FormItem className="space-y-1 rounded-xl border border-blue-300/80 bg-blue-50/60 p-4 dark:border-blue-900/50 dark:bg-blue-950/20">
+                        <FormItem className="space-y-1 rounded-xl border border-info-300/80 bg-info-50/60 p-4 dark:border-info-900/50 dark:bg-info-950/20">
                           <div className="flex items-start gap-3">
                             <FormControl>
                               <Checkbox
@@ -1088,15 +1088,15 @@ export function NomineeApplicationWizardView({
                               />
                             </FormControl>
                             <div className="space-y-1">
-                              <FormLabel className="text-xs font-bold text-blue-950 dark:text-blue-200 cursor-pointer">
+                              <FormLabel className="text-xs font-bold text-info-950 dark:text-info-200 cursor-pointer">
                                 Statutory Mutual Exclusivity Acknowledgement (XOR Burn Norm) *
                               </FormLabel>
-                              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                              <p className="text-xs text-muted-foreground leading-relaxed">
                                 I acknowledge and agree that employment is claimed in lieu of cash compensation/annuity for the pooled landholding under the R&amp;R Norms, and that opting for employment permanently burns cash compensation rights for the pooled acreage.
                               </p>
                             </div>
                           </div>
-                          <FormMessage className="text-[11px] min-h-[1.25rem] text-destructive ml-7" />
+                          <FormMessage className="text-xs min-h-[1.25rem] text-destructive ml-7" />
                         </FormItem>
                       )}
                     />
@@ -1113,7 +1113,7 @@ export function NomineeApplicationWizardView({
                           SOP Form-VI Mandate: Two permanent ECL employees must identify and witness candidate credentials.
                         </span>
                       </div>
-                      <Badge variant="outline" className="border-purple-300 text-purple-700 text-[10px]">
+                      <Badge variant="outline" className="border-purple-300 text-purple-700 text-xs">
                         2 Witnesses Required
                       </Badge>
                     </div>
@@ -1122,10 +1122,10 @@ export function NomineeApplicationWizardView({
                     <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
                       <div className="flex items-center justify-between border-b border-border/50 pb-2">
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-700 text-[10px] font-bold">1</span>
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-700 text-xs font-bold">1</span>
                           Permanent ECL Employee Witness 1
                         </h4>
-                        <span className="text-[10px] text-muted-foreground">Permanent Colliery Staff</span>
+                        <span className="text-xs text-muted-foreground">Permanent Colliery Staff</span>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1134,11 +1134,11 @@ export function NomineeApplicationWizardView({
                           name="form_vi.witness_1.name"
                           render={({ field }) => (
                             <FormItem className="space-y-1">
-                              <FormLabel className="text-[11px] font-semibold">Witness 1 Full Name *</FormLabel>
+                              <FormLabel className="text-xs font-semibold">Witness 1 Full Name *</FormLabel>
                               <FormControl>
                                 <Input {...field} value={field.value || ''} placeholder="Full legal name" className="h-8 text-xs" />
                               </FormControl>
-                              <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                              <FormMessage className="text-xs min-h-[1.25rem]" />
                             </FormItem>
                           )}
                         />
@@ -1148,11 +1148,11 @@ export function NomineeApplicationWizardView({
                           name="form_vi.witness_1.designation"
                           render={({ field }) => (
                             <FormItem className="space-y-1">
-                              <FormLabel className="text-[11px] font-semibold">Designation / Cadre *</FormLabel>
+                              <FormLabel className="text-xs font-semibold">Designation / Cadre *</FormLabel>
                               <FormControl>
                                 <Input {...field} value={field.value || ''} placeholder="e.g. Overman / Clerk / Mazdoor" className="h-8 text-xs" />
                               </FormControl>
-                              <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                              <FormMessage className="text-xs min-h-[1.25rem]" />
                             </FormItem>
                           )}
                         />
@@ -1162,11 +1162,11 @@ export function NomineeApplicationWizardView({
                           name="form_vi.witness_1.um_no"
                           render={({ field }) => (
                             <FormItem className="space-y-1">
-                              <FormLabel className="text-[11px] font-semibold">ECL UM No. / Employee Code *</FormLabel>
+                              <FormLabel className="text-xs font-semibold">ECL UM No. / Employee Code *</FormLabel>
                               <FormControl>
                                 <Input {...field} value={field.value || ''} placeholder="e.g. UM-102948" className="h-8 text-xs font-mono" />
                               </FormControl>
-                              <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                              <FormMessage className="text-xs min-h-[1.25rem]" />
                             </FormItem>
                           )}
                         />
@@ -1176,11 +1176,11 @@ export function NomineeApplicationWizardView({
                           name="form_vi.witness_1.place_of_posting"
                           render={({ field }) => (
                             <FormItem className="space-y-1">
-                              <FormLabel className="text-[11px] font-semibold">Place of Posting / Colliery *</FormLabel>
+                              <FormLabel className="text-xs font-semibold">Place of Posting / Colliery *</FormLabel>
                               <FormControl>
                                 <Input {...field} value={field.value || ''} placeholder="e.g. Sonepur Bazari Colliery" className="h-8 text-xs" />
                               </FormControl>
-                              <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                              <FormMessage className="text-xs min-h-[1.25rem]" />
                             </FormItem>
                           )}
                         />
@@ -1191,10 +1191,10 @@ export function NomineeApplicationWizardView({
                     <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
                       <div className="flex items-center justify-between border-b border-border/50 pb-2">
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-700 text-[10px] font-bold">2</span>
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-700 text-xs font-bold">2</span>
                           Permanent ECL Employee Witness 2
                         </h4>
-                        <span className="text-[10px] text-muted-foreground">Permanent Colliery Staff</span>
+                        <span className="text-xs text-muted-foreground">Permanent Colliery Staff</span>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1203,11 +1203,11 @@ export function NomineeApplicationWizardView({
                           name="form_vi.witness_2.name"
                           render={({ field }) => (
                             <FormItem className="space-y-1">
-                              <FormLabel className="text-[11px] font-semibold">Witness 2 Full Name *</FormLabel>
+                              <FormLabel className="text-xs font-semibold">Witness 2 Full Name *</FormLabel>
                               <FormControl>
                                 <Input {...field} value={field.value || ''} placeholder="Full legal name" className="h-8 text-xs" />
                               </FormControl>
-                              <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                              <FormMessage className="text-xs min-h-[1.25rem]" />
                             </FormItem>
                           )}
                         />
@@ -1217,11 +1217,11 @@ export function NomineeApplicationWizardView({
                           name="form_vi.witness_2.designation"
                           render={({ field }) => (
                             <FormItem className="space-y-1">
-                              <FormLabel className="text-[11px] font-semibold">Designation / Cadre *</FormLabel>
+                              <FormLabel className="text-xs font-semibold">Designation / Cadre *</FormLabel>
                               <FormControl>
                                 <Input {...field} value={field.value || ''} placeholder="e.g. Mining Sirdar / Surveyor" className="h-8 text-xs" />
                               </FormControl>
-                              <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                              <FormMessage className="text-xs min-h-[1.25rem]" />
                             </FormItem>
                           )}
                         />
@@ -1231,11 +1231,11 @@ export function NomineeApplicationWizardView({
                           name="form_vi.witness_2.um_no"
                           render={({ field }) => (
                             <FormItem className="space-y-1">
-                              <FormLabel className="text-[11px] font-semibold">ECL UM No. / Employee Code *</FormLabel>
+                              <FormLabel className="text-xs font-semibold">ECL UM No. / Employee Code *</FormLabel>
                               <FormControl>
                                 <Input {...field} value={field.value || ''} placeholder="e.g. UM-204859" className="h-8 text-xs font-mono" />
                               </FormControl>
-                              <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                              <FormMessage className="text-xs min-h-[1.25rem]" />
                             </FormItem>
                           )}
                         />
@@ -1245,11 +1245,11 @@ export function NomineeApplicationWizardView({
                           name="form_vi.witness_2.place_of_posting"
                           render={({ field }) => (
                             <FormItem className="space-y-1">
-                              <FormLabel className="text-[11px] font-semibold">Place of Posting / Colliery *</FormLabel>
+                              <FormLabel className="text-xs font-semibold">Place of Posting / Colliery *</FormLabel>
                               <FormControl>
                                 <Input {...field} value={field.value || ''} placeholder="e.g. Jhanjra Area Office" className="h-8 text-xs" />
                               </FormControl>
-                              <FormMessage className="text-[11px] min-h-[1.25rem]" />
+                              <FormMessage className="text-xs min-h-[1.25rem]" />
                             </FormItem>
                           )}
                         />
@@ -1261,9 +1261,9 @@ export function NomineeApplicationWizardView({
                 {/* ─── STEP 4: REVIEW & FINAL SUBMISSION ─── */}
                 {currentStep === 3 && (
                   <div className="space-y-5 animate-in fade-in-50 duration-200">
-                    <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/50 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20 text-xs space-y-1">
-                      <p className="font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <div className="rounded-xl border border-success-300/80 bg-success-50/50 p-4 dark:border-success-900/50 dark:bg-success-950/20 text-xs space-y-1">
+                      <p className="font-bold text-success-900 dark:text-success-200 flex items-center gap-1.5">
+                        <CheckCircle2 className="h-4 w-4 text-success-600" />
                         Application Ready for Official Intake Submission
                       </p>
                       <p className="text-muted-foreground leading-relaxed">
@@ -1278,26 +1278,26 @@ export function NomineeApplicationWizardView({
                           <User className="h-4 w-4 text-purple-600" />
                           Candidate Bio-Data Summary (Form-V)
                         </h4>
-                        <Badge variant="outline" className="text-[10px] border-purple-300 text-purple-700">
+                        <Badge variant="outline" className="text-xs border-purple-300 text-purple-700">
                           {formData.form_v?.nominee_gender === 'M' ? 'Male' : formData.form_v?.nominee_gender === 'F' ? 'Female' : 'Transgender'} • {formData.form_v?.marital_status}
                         </Badge>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Full Name</p>
+                          <p className="text-xs text-muted-foreground">Full Name</p>
                           <p className="font-semibold text-foreground">{formData.form_v?.nominee_name || '—'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Father / Husband</p>
+                          <p className="text-xs text-muted-foreground">Father / Husband</p>
                           <p className="font-semibold text-foreground">{formData.form_v?.nominee_father_name || '—'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">PAN Number</p>
+                          <p className="text-xs text-muted-foreground">PAN Number</p>
                           <p className="font-mono font-bold text-foreground">{formData.form_v?.nominee_pan || '—'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Date of Birth</p>
+                          <p className="text-xs text-muted-foreground">Date of Birth</p>
                           <p className="font-medium text-foreground">
                             {formData.form_v?.nominee_dob || '—'}
                             {candidateAge !== null && (
@@ -1308,40 +1308,40 @@ export function NomineeApplicationWizardView({
                           </p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Caste Category</p>
+                          <p className="text-xs text-muted-foreground">Caste Category</p>
                           <p className="font-medium text-foreground">{formData.form_v?.nominee_category || '—'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Contact Mobile</p>
+                          <p className="text-xs text-muted-foreground">Contact Mobile</p>
                           <p className="font-medium text-foreground">{formData.form_v?.nominee_phone || '—'}</p>
                         </div>
                         <div className="col-span-2 sm:col-span-3">
-                          <p className="text-[11px] text-muted-foreground">Residential Address</p>
+                          <p className="text-xs text-muted-foreground">Residential Address</p>
                           <p className="font-medium text-foreground">{formData.form_v?.nominee_address || '—'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Educational Qualifications</p>
+                          <p className="text-xs text-muted-foreground">Educational Qualifications</p>
                           <p className="font-medium text-foreground">{formData.form_v?.nominee_education || '—'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Technical Skills</p>
+                          <p className="text-xs text-muted-foreground">Technical Skills</p>
                           <p className="font-medium text-foreground">{formData.form_v?.technical_skills || 'None declared'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Work Experience</p>
+                          <p className="text-xs text-muted-foreground">Work Experience</p>
                           <p className="font-medium text-foreground">{formData.form_v?.work_experience || 'None declared'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Identification Mark 1</p>
+                          <p className="text-xs text-muted-foreground">Identification Mark 1</p>
                           <p className="font-medium text-foreground">{formData.form_v?.identification_mark_1 || '—'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Identification Mark 2</p>
+                          <p className="text-xs text-muted-foreground">Identification Mark 2</p>
                           <p className="font-medium text-foreground">{formData.form_v?.identification_mark_2 || '—'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Medical Fitness</p>
-                          <p className="font-semibold text-emerald-600 flex items-center gap-1">
+                          <p className="text-xs text-muted-foreground">Medical Fitness</p>
+                          <p className="font-semibold text-success-600 flex items-center gap-1">
                             <Check className="h-3 w-3" /> Standard A-1 Fit
                           </p>
                         </div>
@@ -1356,28 +1356,28 @@ export function NomineeApplicationWizardView({
                                 <Building2 className="h-3.5 w-3.5 text-purple-600" />
                                 Close Relative Employed in ECL
                               </span>
-                              <Badge variant="outline" className="text-[10px] border-purple-300 text-purple-700">
+                              <Badge variant="outline" className="text-xs border-purple-300 text-purple-700">
                                 {formData.form_v.relative_ecl_employee.relationship || 'Relative'}
                               </Badge>
                             </div>
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                               <div>
-                                <p className="text-[11px] text-muted-foreground">Full Name</p>
+                                <p className="text-xs text-muted-foreground">Full Name</p>
                                 <p className="font-semibold text-foreground">{formData.form_v.relative_ecl_employee.name}</p>
                               </div>
                               <div>
-                                <p className="text-[11px] text-muted-foreground">Designation</p>
+                                <p className="text-xs text-muted-foreground">Designation</p>
                                 <p className="font-medium text-foreground">{formData.form_v.relative_ecl_employee.designation}</p>
                               </div>
                               <div>
-                                <p className="text-[11px] text-muted-foreground">Colliery / Unit of Posting</p>
+                                <p className="text-xs text-muted-foreground">Colliery / Unit of Posting</p>
                                 <p className="font-medium text-foreground">{formData.form_v.relative_ecl_employee.colliery}</p>
                               </div>
                             </div>
                           </div>
                         ) : (
                           <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="text-[11px] border-border text-muted-foreground bg-muted/40 font-normal py-1 px-2.5">
+                            <Badge variant="outline" className="text-xs border-border text-muted-foreground bg-muted/40 font-normal py-1 px-2.5">
                               No close relative currently employed in ECL/CIL
                             </Badge>
                           </div>
@@ -1392,27 +1392,27 @@ export function NomineeApplicationWizardView({
                           <FileCheck2 className="h-4 w-4 text-purple-600" />
                           Declarations &amp; Plot Schedule (Form-VI)
                         </h4>
-                        <Badge variant="outline" className="text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/20">
+                        <Badge variant="outline" className="text-xs border-success-300 text-success-700 bg-success-50/50 dark:bg-success-950/20">
                           Total Pooled: {formatFixedNumber(totalPooledAcres, 4)} Acres
                         </Badge>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Relationship to Landloser</p>
+                          <p className="text-xs text-muted-foreground">Relationship to Landloser</p>
                           <p className="font-semibold text-foreground">{formData.form_vi?.relationship_with_landloser || '—'}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Colliery Project</p>
+                          <p className="text-xs text-muted-foreground">Colliery Project</p>
                           <p className="font-medium text-foreground">{prefillMeta?.project_name || 'ECL Colliery'}</p>
                         </div>
                         <div className="sm:col-span-2 space-y-1">
-                          <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 text-[11px]">
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                          <div className="flex items-center gap-1.5 text-success-700 dark:text-success-300 text-xs">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success-600" />
                             <span>Never employed in CIL/subsidiaries declaration confirmed.</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-blue-700 dark:text-blue-300 text-[11px]">
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                          <div className="flex items-center gap-1.5 text-info-700 dark:text-info-300 text-xs">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-info-600" />
                             <span>Mutual exclusivity (XOR burn of monetary compensation) confirmed.</span>
                           </div>
                         </div>
@@ -1424,7 +1424,7 @@ export function NomineeApplicationWizardView({
                           <span className="text-xs font-bold text-foreground">
                             Itemized Contributing Land Plots
                           </span>
-                          <span className="text-[11px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {contributingPlots.length} {contributingPlots.length === 1 ? 'Plot' : 'Plots'} Contributed
                           </span>
                         </div>
@@ -1432,7 +1432,7 @@ export function NomineeApplicationWizardView({
                         {contributingPlots.length > 0 ? (
                           <div className="overflow-x-auto rounded-lg border border-border/70">
                             <table className="w-full text-left text-xs">
-                              <thead className="bg-muted/50 border-b border-border/70 text-[11px] text-muted-foreground font-semibold">
+                              <thead className="bg-muted/50 border-b border-border/70 text-xs text-muted-foreground font-semibold">
                                 <tr>
                                   <th className="py-2 px-2.5 w-8">#</th>
                                   <th className="py-2 px-2.5">Mouza (JL No)</th>
@@ -1443,7 +1443,7 @@ export function NomineeApplicationWizardView({
                                   <th className="py-2 px-2.5 text-center">Status</th>
                                 </tr>
                               </thead>
-                              <tbody className="divide-y divide-border/50 text-[11px]">
+                              <tbody className="divide-y divide-border/50 text-xs">
                                 {contributingPlots.map((plot, idx) => (
                                   <tr key={plot.contribution_id || idx} className="hover:bg-muted/30 transition-colors">
                                     <td className="py-2 px-2.5 font-medium text-muted-foreground">{idx + 1}</td>
@@ -1458,28 +1458,28 @@ export function NomineeApplicationWizardView({
                                     </td>
                                     <td className="py-2 px-2.5 text-muted-foreground">{plot.landowner_name}</td>
                                     <td className="py-2 px-2.5 text-center">
-                                      <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-emerald-300 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/20">
+                                      <Badge variant="outline" className="text-xs py-0 px-1.5 border-success-300 text-success-700 bg-success-50/50 dark:bg-success-950/20">
                                         {plot.status || 'ACTIVE'}
                                       </Badge>
                                     </td>
                                   </tr>
                                 ))}
                               </tbody>
-                              <tfoot className="bg-muted/40 border-t border-border/80 text-[11px] font-semibold">
+                              <tfoot className="bg-muted/40 border-t border-border/80 text-xs font-semibold">
                                 <tr>
                                   <td colSpan={4} className="py-2 px-2.5 text-foreground">
                                     Total Pooled Land Acreage:
                                   </td>
-                                  <td className="py-2 px-2.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                  <td className="py-2 px-2.5 text-right font-mono font-bold text-success-700 dark:text-success-400">
                                     {formatFixedNumber(totalPooledAcres, 4)} Acres
                                   </td>
                                   <td colSpan={2} className="py-2 px-2.5 text-right">
                                     {isThresholdMet ? (
-                                      <Badge className="text-[10px] bg-emerald-600 text-white font-medium">
+                                      <Badge className="text-xs bg-success-600 text-white font-medium">
                                         Threshold Met (&gt;= {employmentConfig.minPoolAcreage.toFixed(4)} Acres)
                                       </Badge>
                                     ) : (
-                                      <Badge variant="outline" className="text-[10px] border-amber-500 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 font-medium">
+                                      <Badge variant="outline" className="text-xs border-warning-500 text-warning-700 dark:text-warning-300 bg-warning-50 dark:bg-warning-950/40 font-medium">
                                         Threshold Pending (&lt; {employmentConfig.minPoolAcreage.toFixed(4)} Acres)
                                       </Badge>
                                     )}
@@ -1500,11 +1500,11 @@ export function NomineeApplicationWizardView({
                             )}
                             {!isLoadingPrefill && (
                               isThresholdMet ? (
-                                <Badge className="text-[10px] bg-emerald-600 text-white font-medium ml-1">
+                                <Badge className="text-xs bg-success-600 text-white font-medium ml-1">
                                   Threshold Satisfied
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="text-[10px] border-amber-500 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 font-medium ml-1">
+                                <Badge variant="outline" className="text-xs border-warning-500 text-warning-700 dark:text-warning-300 bg-warning-50 dark:bg-warning-950/40 font-medium ml-1">
                                   {isAcreageLoaded ? 'Threshold Shortfall' : 'Acreage Unavailable'}
                                 </Badge>
                               )
@@ -1524,18 +1524,18 @@ export function NomineeApplicationWizardView({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                         <div className="rounded-lg border border-border/60 p-3 space-y-1 bg-muted/20">
                           <p className="font-bold text-foreground">Witness 1: {formData.form_vi?.witness_1?.name || 'Not provided'}</p>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {formData.form_vi?.witness_1?.designation || '—'} ({formData.form_vi?.witness_1?.um_no || '—'})
                           </p>
-                          <p className="text-[11px] text-muted-foreground">{formData.form_vi?.witness_1?.place_of_posting || '—'}</p>
+                          <p className="text-xs text-muted-foreground">{formData.form_vi?.witness_1?.place_of_posting || '—'}</p>
                         </div>
 
                         <div className="rounded-lg border border-border/60 p-3 space-y-1 bg-muted/20">
                           <p className="font-bold text-foreground">Witness 2: {formData.form_vi?.witness_2?.name || 'Not provided'}</p>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {formData.form_vi?.witness_2?.designation || '—'} ({formData.form_vi?.witness_2?.um_no || '—'})
                           </p>
-                          <p className="text-[11px] text-muted-foreground">{formData.form_vi?.witness_2?.place_of_posting || '—'}</p>
+                          <p className="text-xs text-muted-foreground">{formData.form_vi?.witness_2?.place_of_posting || '—'}</p>
                         </div>
                       </div>
                     </div>
@@ -1549,41 +1549,41 @@ export function NomineeApplicationWizardView({
                             Statutory Physical Execution Protocol (CIL SOP Mandate)
                           </h4>
                         </div>
-                        <Badge variant="outline" className="border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 text-[10px] bg-purple-100/50 dark:bg-purple-900/30">
+                        <Badge variant="outline" className="border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 text-xs bg-purple-100/50 dark:bg-purple-900/30">
                           Wet-Ink Signature Required
                         </Badge>
                       </div>
-                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      <p className="text-xs text-muted-foreground leading-relaxed">
                         Under Coal India Land Loser Employment Guidelines, digital intake submission must be followed by physical execution of statutory forms:
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-1">
                         <div className="rounded-lg border border-purple-200/70 dark:border-purple-900/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
                           <div className="flex items-center gap-1.5 font-bold text-xs text-purple-900 dark:text-purple-300">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-[10px] text-purple-700 dark:text-purple-300">A</span>
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-xs text-purple-700 dark:text-purple-300">A</span>
                             <span>Download Forms</span>
                           </div>
-                          <p className="text-[10px] text-muted-foreground">Download pre-filled Form-V and Form-VI generated by DocxEngine.</p>
+                          <p className="text-xs text-muted-foreground">Download pre-filled Form-V and Form-VI generated by DocxEngine.</p>
                         </div>
                         <div className="rounded-lg border border-purple-200/70 dark:border-purple-900/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
                           <div className="flex items-center gap-1.5 font-bold text-xs text-purple-900 dark:text-purple-300">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-[10px] text-purple-700 dark:text-purple-300">B</span>
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-xs text-purple-700 dark:text-purple-300">B</span>
                             <span>Print on Bond</span>
                           </div>
-                          <p className="text-[10px] text-muted-foreground">Print both generated forms clearly on standard legal bond paper.</p>
+                          <p className="text-xs text-muted-foreground">Print both generated forms clearly on standard legal bond paper.</p>
                         </div>
                         <div className="rounded-lg border border-purple-200/70 dark:border-purple-900/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
                           <div className="flex items-center gap-1.5 font-bold text-xs text-purple-900 dark:text-purple-300">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-[10px] text-purple-700 dark:text-purple-300">C</span>
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-xs text-purple-700 dark:text-purple-300">C</span>
                             <span>Wet-Ink Sign</span>
                           </div>
-                          <p className="text-[10px] text-muted-foreground">Affix manual signatures (Candidate signature, Colliery Employee Witnesses signatures).</p>
+                          <p className="text-xs text-muted-foreground">Affix manual signatures (Candidate signature, Colliery Employee Witnesses signatures).</p>
                         </div>
                         <div className="rounded-lg border border-purple-200/70 dark:border-purple-900/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
                           <div className="flex items-center gap-1.5 font-bold text-xs text-purple-900 dark:text-purple-300">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-[10px] text-purple-700 dark:text-purple-300">D</span>
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-xs text-purple-700 dark:text-purple-300">D</span>
                             <span>Upload Scans</span>
                           </div>
-                          <p className="text-[10px] text-muted-foreground">Upload the physically signed scans in the Statutory Document Center to complete the submission dossier.</p>
+                          <p className="text-xs text-muted-foreground">Upload the physically signed scans in the Statutory Document Center to complete the submission dossier.</p>
                         </div>
                       </div>
                     </div>
@@ -1596,11 +1596,11 @@ export function NomineeApplicationWizardView({
                             <FileText className="h-4 w-4 text-purple-600" />
                             Live Statutory Document Previews
                           </h4>
-                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                          <p className="text-xs text-muted-foreground mt-0.5">
                             Inspect pre-filled statutory documents in real-time or download immediately for physical signatures.
                           </p>
                         </div>
-                        <Badge variant="outline" className="text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30">
+                        <Badge variant="outline" className="text-xs border-success-300 text-success-700 bg-success-50 dark:bg-success-950/30">
                           Real-Time DocxEngine
                         </Badge>
                       </div>
@@ -1611,7 +1611,7 @@ export function NomineeApplicationWizardView({
                           <Info className="h-4 w-4 text-purple-600 shrink-0" />
                           <span>Statutory Pre-filled Document Notice</span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                        <p className="text-xs text-muted-foreground leading-relaxed">
                           This preview is generated from official nomination pool data recorded in the system. Upon clicking &apos;Submit Application&apos;, all your newly entered bio-data, relative details, and witness declarations will be irrevocably compiled into your official Form-V &amp; Form-VI dossiers.
                         </p>
                       </div>
@@ -1625,11 +1625,11 @@ export function NomineeApplicationWizardView({
                                 <FileText className="h-4 w-4 text-purple-600 shrink-0" />
                                 Form-V (Bio-Data)
                               </span>
-                              <Badge className="text-[9px] bg-purple-600 hover:bg-purple-700 text-white font-medium">
+                              <Badge className="text-xs bg-purple-600 hover:bg-purple-700 text-white font-medium">
                                 Live PDF
                               </Badge>
                             </div>
-                            <p className="text-[11px] text-muted-foreground leading-normal">
+                            <p className="text-xs text-muted-foreground leading-normal">
                               Personal credentials, verified PAN, educational qualifications, identification marks, and medical fitness affirmations.
                             </p>
                           </div>
@@ -1675,18 +1675,18 @@ export function NomineeApplicationWizardView({
                         </div>
 
                         {/* Form-VI Trigger Card */}
-                        <div className="rounded-xl border border-blue-200/80 bg-blue-50/30 dark:border-blue-900/40 dark:bg-blue-950/20 p-3.5 flex flex-col justify-between space-y-3">
+                        <div className="rounded-xl border border-info-200/80 bg-info-50/30 dark:border-info-900/40 dark:bg-info-950/20 p-3.5 flex flex-col justify-between space-y-3">
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                                <FileCheck2 className="h-4 w-4 text-blue-600 shrink-0" />
+                                <FileCheck2 className="h-4 w-4 text-info-600 shrink-0" />
                                 Form-VI (Declarations)
                               </span>
-                              <Badge className="text-[9px] bg-blue-600 hover:bg-blue-700 text-white font-medium">
+                              <Badge className="text-xs bg-info-600 hover:bg-info-700 text-white font-medium">
                                 Live PDF
                               </Badge>
                             </div>
-                            <p className="text-[11px] text-muted-foreground leading-normal">
+                            <p className="text-xs text-muted-foreground leading-normal">
                               Genealogical lineage, never employed declaration, XOR cash compensation waiver, and 2 permanent ECL employee witnesses.
                             </p>
                           </div>
@@ -1697,7 +1697,7 @@ export function NomineeApplicationWizardView({
                               variant={previewDoc === 'form-vi' ? 'default' : 'outline'}
                               className={cn(
                                 'text-xs h-8 flex-1 flex items-center justify-center gap-1.5',
-                                previewDoc === 'form-vi' ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'border-blue-300 text-blue-700 dark:border-blue-700 dark:text-blue-300'
+                                previewDoc === 'form-vi' ? 'bg-info-600 hover:bg-info-700 text-white' : 'border-info-300 text-info-700 dark:border-info-700 dark:text-info-300'
                               )}
                               onClick={() => {
                                 if (!effectivePoolId) {
@@ -1741,14 +1741,14 @@ export function NomineeApplicationWizardView({
                               {previewDoc === 'form-v' ? (
                                 <FileText className="h-4 w-4 text-purple-600" />
                               ) : (
-                                <FileCheck2 className="h-4 w-4 text-blue-600" />
+                                <FileCheck2 className="h-4 w-4 text-info-600" />
                               )}
                               <span className="text-xs font-bold text-foreground">
                                 {previewDoc === 'form-v'
                                   ? 'Live Document Preview: Form-V (Bio-Data)'
                                   : 'Live Document Preview: Form-VI (Declarations & Witnesses)'}
                               </span>
-                              <Badge variant="outline" className="text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30">
+                              <Badge variant="outline" className="text-xs border-success-300 text-success-700 bg-success-50 dark:bg-success-950/30">
                                 Live PDF
                               </Badge>
                             </div>
@@ -1790,15 +1790,15 @@ export function NomineeApplicationWizardView({
                           </div>
 
                           {/* Instruction Banner */}
-                          <div className="bg-amber-500/10 border-b border-amber-500/20 px-3.5 py-2 text-[11px] text-amber-900 dark:text-amber-200 flex items-center gap-2">
-                            <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                          <div className="bg-warning-500/10 border-b border-warning-500/20 px-3.5 py-2 text-xs text-warning-900 dark:text-warning-200 flex items-center gap-2">
+                            <AlertCircle className="h-3.5 w-3.5 text-warning-600 shrink-0" />
                             <span>
                               <strong>Manual wet-ink signature required:</strong> After download, print and physically sign before uploading scanned copy.
                             </span>
                           </div>
 
                           {/* Pre-filled Notice Banner */}
-                          <div className="bg-purple-500/10 border-b border-purple-500/20 px-3.5 py-2 text-[11px] text-purple-900 dark:text-purple-200 flex items-center gap-2">
+                          <div className="bg-purple-500/10 border-b border-purple-500/20 px-3.5 py-2 text-xs text-purple-900 dark:text-purple-200 flex items-center gap-2">
                             <Info className="h-3.5 w-3.5 text-purple-600 shrink-0" />
                             <span>
                               <strong>Statutory Pre-filled Document Notice:</strong> This preview is generated from official nomination pool data recorded in the system. Upon clicking &apos;Submit Application&apos;, all your newly entered bio-data, relative details, and witness declarations will be irrevocably compiled into your official Form-V &amp; Form-VI dossiers.
@@ -1816,9 +1816,9 @@ export function NomineeApplicationWizardView({
                             </div>
                           ) : (
                             <div className="p-8 text-center space-y-2">
-                              <AlertCircle className="h-8 w-8 mx-auto text-amber-500" />
+                              <AlertCircle className="h-8 w-8 mx-auto text-warning-500" />
                               <p className="text-xs font-semibold text-foreground">Preview is generated from saved pool record</p>
-                              <p className="text-[11px] text-muted-foreground">No saved nomination pool ID detected. Please ensure candidate pool is registered first.</p>
+                              <p className="text-xs text-muted-foreground">No saved nomination pool ID detected. Please ensure candidate pool is registered first.</p>
                             </div>
                           )}
                         </div>
@@ -1826,7 +1826,7 @@ export function NomineeApplicationWizardView({
                     </div>
 
                     {/* Final Declaration Acceptance Statement */}
-                    <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-[11px] text-muted-foreground leading-relaxed">
+                    <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs text-muted-foreground leading-relaxed">
                       <p>
                         <span className="font-semibold text-foreground">Solemn Statutory Undertaking:</span> By clicking "Submit Application", I hereby solemnly declare under the Indian Penal Code that all information, particulars, and declarations submitted above in Form-V and Form-VI are true, accurate, and authentic. I understand that submitting false particulars or misrepresenting landloser lineage will lead to immediate cancellation of nomination and criminal prosecution.
                       </p>
@@ -1846,12 +1846,12 @@ export function NomineeApplicationWizardView({
                 {previewDoc === 'form-v' ? (
                   <FileText className="h-5 w-5 text-purple-600" />
                 ) : (
-                  <FileCheck2 className="h-5 w-5 text-blue-600" />
+                  <FileCheck2 className="h-5 w-5 text-info-600" />
                 )}
                 <div>
                   <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                     {previewDoc === 'form-v' ? 'Live Preview: Form-V (Candidate Bio-Data)' : 'Live Preview: Form-VI (Declarations & Witnesses)'}
-                    <Badge className="text-[10px] bg-purple-600 text-white">Live PDF</Badge>
+                    <Badge className="text-xs bg-purple-600 text-white">Live PDF</Badge>
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     Manual wet-ink signature required: After download, print and physically sign before uploading scanned copy.

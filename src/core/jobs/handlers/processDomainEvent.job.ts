@@ -51,7 +51,7 @@ const handleCensusLockedReaction: DomainEventHandler = async (payload: any): Pro
 
       const activePayroll =
         (await rnrPayrollRepository
-          .findByProposalAndState?.(proposalId, 'Drafting')
+          .findByProposalAndState?.(proposalId, 'DRAFTING')
           .catch(() => null)) ?? null
 
       if (!activePayroll) {
@@ -65,7 +65,6 @@ const handleCensusLockedReaction: DomainEventHandler = async (payload: any): Pro
         // nature of CENSUS_LOCKED cannot duplicate lines.
         const populated = await populateRnrPayrollLinesUseCase.execute({
           payroll_id: activePayroll.id,
-          proposal_id: proposalId,
         })
 
         if (populated.isFailure) {
@@ -93,6 +92,84 @@ const handleCensusLockedReaction: DomainEventHandler = async (payload: any): Pro
   }
 
   return { handled: true, action: 'CENSUS_LOCKED_RNR_PRIMED', details }
+}
+
+const handleRnrAwardPublishedReaction: DomainEventHandler = async (
+  payload: any
+): Promise<DomainEventHandlerResult> => {
+  const data = payload?.data || payload?.payload || payload || {}
+  const payrollId = String(
+    data.payroll_id || payload?.payroll_id || payload?.entity_id || ''
+  ).trim()
+  const proposalId = String(data.proposal_id || payload?.proposal_id || '').trim()
+  const projCd = String(data.proj_cd || payload?.proj_cd || '').trim()
+  const awardNo = String(data.award_no || payload?.award_no || '').trim()
+  const actorId = String(
+    payload?.user_id || data.user_id || data.published_by || 'system'
+  ).trim()
+
+  await Audit.logCustomAction({
+    activity: `Domain event processed: RNR_AWARD_PUBLISHED for payroll ${payrollId || 'unknown'} (${awardNo || 'no award'})`,
+    userId: actorId,
+  }).catch(() => {})
+
+  const details: Record<string, unknown> = {
+    payroll_id: payrollId,
+    proposal_id: proposalId || null,
+    proj_cd: projCd || null,
+    award_no: awardNo || null,
+  }
+
+  if (!payrollId) {
+    return {
+      handled: true,
+      action: 'RNR_AWARD_PUBLISHED_SKIPPED_NO_PAYROLL_ID',
+      details,
+    }
+  }
+
+  try {
+    const { populateResettlementCandidatesUseCase } = await import(
+      '@/infrastructure/di/modules/finance.di'
+    )
+    const res = await populateResettlementCandidatesUseCase.execute({
+      payroll_id: payrollId,
+      proposal_id: proposalId || undefined,
+      proj_cd: projCd || undefined,
+      award_no: awardNo || undefined,
+      actor_id: actorId,
+    })
+
+    if (res.isFailure) {
+      console.warn(
+        `[handleRnrAwardPublishedReaction] Candidate population failed for payroll ${payrollId}:`,
+        res.error
+      )
+      details.candidate_population_error = res.error
+      return {
+        handled: true,
+        action: 'RNR_AWARD_PUBLISHED_CANDIDATE_POPULATION_FAILED',
+        details,
+      }
+    }
+
+    details.inserted_count = res.value.inserted_count
+    details.updated_count = res.value.updated_count
+    details.skipped_count = res.value.skipped_count
+    details.candidate_paf_ids = res.value.candidate_paf_ids
+  } catch (err: any) {
+    console.error(
+      '[handleRnrAwardPublishedReaction] Error populating resettlement candidates:',
+      err?.message
+    )
+    details.error = err?.message ?? 'UNKNOWN'
+  }
+
+  return {
+    handled: true,
+    action: 'RNR_AWARD_PUBLISHED_CANDIDATES_POPULATED',
+    details,
+  }
 }
 
 const handlePlotsReleasedToM3Reaction: DomainEventHandler = async (
@@ -204,6 +281,70 @@ const handlePoolThresholdMetReaction: DomainEventHandler = async (payload: any):
   return { handled: true, action: 'POOL_THRESHOLD_MET_DISPATCHED' }
 }
 
+const handleEmploymentAppointedReaction: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {
+  const applicationId = String(
+    payload?.application_id || payload?.entity_id || payload?.data?.application_id || ''
+  ).trim()
+  const jobCode = String(payload?.job_code || payload?.data?.job_code || payload?.appointment_order_no || '').trim()
+  const nomineeName = String(payload?.nominee_name || payload?.data?.nominee_name || '').trim()
+  const projCd = String(payload?.proj_cd || payload?.data?.proj_cd || '').trim()
+  const actorId = String(payload?.user_id || payload?.data?.user_id || 'system').trim()
+
+  // 1. Audit log (preserve existing behavior)
+  await Audit.logCustomAction({
+    activity: `Domain event processed: EMPLOYMENT_APPOINTED for application ${applicationId || 'unknown'} (job: ${jobCode || 'none'})`,
+    userId: actorId,
+  }).catch(() => {})
+
+  // 2. Dispatch notification to Area Finance Manager and GM LRE — statutory record of job consumption
+  try {
+    await processNotificationEvent({
+      recipient_role: 'area_finance_manager',
+      channel: 'IN_APP',
+      title: 'Employment Appointment — BR-02 XOR Burn Trigger',
+      message: `Nominee ${nomineeName || 'unnamed'} appointed to ${jobCode || 'position'} on application ${applicationId}. Employment entitlement consumed per BR-02; check monetary-in-lieu XOR status on linked land share.`,
+      entity_id: applicationId,
+      module: 'employment',
+    } as any).catch(() => {})
+  } catch {}
+
+  // 3. Trigger M2 mutation loop closure notification — appointed nominee's land share may now be mutated to ECL
+  try {
+    await processNotificationEvent({
+      recipient_role: 'area_land_officer',
+      channel: 'IN_APP',
+      title: 'Employment Appointed — Verify Mutation Loop Closure',
+      message: `Employment appointment ${jobCode} for ${nomineeName || 'unnamed'} (${applicationId}). Verify master.mutation_share status for linked land share to close M10→M2 prior-purchase loop.`,
+      entity_id: applicationId,
+      module: 'land_acquisition',
+    } as any).catch(() => {})
+  } catch {}
+
+  // 4. Publish downstream event for M3/M4 settlement — job consumed affects compensation/R&R line status
+  try {
+    const { EventBus } = await import('@/core/notifications/EventBus')
+    await EventBus.publish({
+      event_name: 'EMPLOYMENT_JOB_CONSUMED',
+      module: 'employment',
+      entity_id: applicationId,
+      user_id: actorId,
+      data: {
+        application_id: applicationId,
+        job_code: jobCode,
+        nominee_name: nomineeName,
+        proj_cd: projCd,
+        consumed_at: new Date().toISOString(),
+      },
+    }).catch(() => {})
+  } catch {}
+
+  return {
+    handled: true,
+    action: 'EMPLOYMENT_APPOINTED_DISPATCHED',
+    details: { application_id: applicationId, job_code: jobCode, proj_cd: projCd },
+  }
+}
+
 const handleProjectLimitRevisedReaction: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {
   await Audit.logCustomAction({
     activity: `Domain event processed: PROJECT_LIMIT_REVISED for project ${payload.entity_id || payload.project_id || ''}`,
@@ -229,7 +370,7 @@ const handleProjectLimitRevisedReaction: DomainEventHandler = async (payload: an
     const breachedProposals = await db.acq_proposal.findMany({
       where: {
         proj_cd: projectId,
-        overall_status: 'LimitBreached',
+        overall_status: 'LIMIT_BREACHED',
       },
       select: { proposal_id: true },
     })
@@ -248,7 +389,7 @@ const handleProjectLimitRevisedReaction: DomainEventHandler = async (payload: an
         await db.acq_proposal.update({
           where: { proposal_id: row.proposal_id },
           data: {
-            overall_status: 'AreaVetting',
+            overall_status: 'AREA_VETTING',
             updt_ts: Math.floor(Date.now() / 1000),
             updt_by: 'SYSTEM',
           },
@@ -262,7 +403,7 @@ const handleProjectLimitRevisedReaction: DomainEventHandler = async (payload: an
           await workflowSpineEngine.route({
             processId: proc.id,
             action: 'FORWARD',
-            toState: 'AreaVetting',
+            toState: 'AREA_VETTING',
             actorId: 1,
             actorRoles: ['System Automation'],
             justification: 'Automated stage progression: Project limit revision resolved breach',
@@ -464,9 +605,11 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: proposalId,
         flowCode: 'PAF_CENSUS',
-        initialState: 'PAF_REGISTRATION',
+        initialState: 'DRAFT',
         claimedBy: Number(actor) || null,
-      }).catch(() => null)
+      }).catch((err) => {
+        console.error('[processDomainEvent.job] PAF census fork failed:', err)
+      })
     }
     return { handled: true, action: 'FORK_TRACKS_INITIALIZED' }
   },
@@ -650,7 +793,7 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   },
 
   RNR_PAYROLL_APPROVED: createAuditHandler('RNR_PAYROLL_APPROVED'),
-  RNR_AWARD_PUBLISHED: createAuditHandler('RNR_AWARD_PUBLISHED'),
+  RNR_AWARD_PUBLISHED: handleRnrAwardPublishedReaction,
   COMPENSATION_WINDOW_EXPIRED: createAuditHandler('COMPENSATION_WINDOW_EXPIRED'),
   CLAIM_WINDOW_CLEARED: createAuditHandler('CLAIM_WINDOW_CLEARED'),
   CLAIM_SUBMITTED: createAuditHandler('CLAIM_SUBMITTED'),
@@ -703,8 +846,8 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   POOL_THRESHOLD_MET: handlePoolThresholdMetReaction,
   NOMINATION_SUBMITTED: createAuditHandler('NOMINATION_SUBMITTED'),
   NOMINEE_APPOINTED: createAuditHandler('NOMINEE_APPOINTED'),
-  EMPLOYMENT_APPOINTED: createAuditHandler('EMPLOYMENT_APPOINTED'),
-  employmentAppointed: createAuditHandler('EMPLOYMENT_APPOINTED'),
+  EMPLOYMENT_APPOINTED: handleEmploymentAppointedReaction,
+  employmentAppointed: handleEmploymentAppointedReaction,
 
   // Proposal Lifecycle
   PROPOSAL_CREATED: createAuditHandler('PROPOSAL_CREATED'),

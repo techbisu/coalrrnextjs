@@ -226,7 +226,7 @@ export function CitizenFileUploader({
       {(label || checklist_item_key) && (
         <div className="flex items-center justify-between">
           {label && (
-            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+            <span className="text-xs font-semibold text-muted-800 dark:text-muted-200 flex items-center gap-1">
               {label}
               {required && <span className="text-destructive font-bold">*</span>}
             </span>
@@ -234,7 +234,7 @@ export function CitizenFileUploader({
           {checklist_item_key && (
             <Badge
               variant="outline"
-              className="font-mono text-[10px] text-muted-foreground uppercase px-1.5 py-0 h-4"
+              className="font-mono text-xs text-muted-foreground uppercase px-1.5 py-0 h-4"
             >
               {checklist_item_key}
             </Badge>
@@ -243,37 +243,37 @@ export function CitizenFileUploader({
       )}
 
       {description && (
-        <p className="text-[11px] text-muted-foreground">{description}</p>
+        <p className="text-xs text-muted-foreground">{description}</p>
       )}
 
       {/* Uploading Progress State (Interactive Lockout) */}
       {isUploading && (
-        <div className="relative overflow-hidden rounded-lg border-2 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 p-4 shadow-sm animate-pulse">
+        <div className="relative overflow-hidden rounded-lg border-2 border-success-500 bg-success-50/70 dark:bg-success-950/40 p-4 shadow-sm animate-pulse">
           <div className="flex items-center justify-between gap-3 mb-2">
             <div className="flex items-center gap-2.5 truncate">
-              <Loader2 className="h-4 w-4 animate-spin text-emerald-600 shrink-0" />
+              <Loader2 className="h-4 w-4 animate-spin text-success-600 shrink-0" />
               <div className="truncate">
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate block">
+                <span className="text-xs font-bold text-muted-900 dark:text-muted-100 truncate block">
                   {activeFileName || 'Uploading file...'}
                 </span>
-                <span className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                <span className="text-xs text-success-700 dark:text-success-300 font-medium">
                   {uploadStatus === 'scanning'
                     ? 'Scanning for security & verifying integrity...'
                     : `Uploading: ${uploadProgress}%`}
                 </span>
               </div>
             </div>
-            <span className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-300 shrink-0">
+            <span className="font-mono font-bold text-xs text-success-700 dark:text-success-300 shrink-0">
               {uploadProgress}%
             </span>
           </div>
 
           <Progress
             value={uploadProgress}
-            className="h-2 w-full bg-emerald-100 dark:bg-emerald-900/60"
+            className="h-2 w-full bg-success-100 dark:bg-success-900/60"
           />
 
-          <p className="text-[10px] text-muted-foreground italic mt-2 text-center">
+          <p className="text-xs text-muted-foreground italic mt-2 text-center">
             Upload in progress — please wait for completion before proceeding.
           </p>
         </div>
@@ -281,19 +281,19 @@ export function CitizenFileUploader({
 
       {/* Active Uploaded Document Card */}
       {!isUploading && activeDoc && (
-        <div className="flex items-center justify-between p-3 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-2xs">
+        <div className="flex items-center justify-between p-3 rounded-lg border border-success-300 dark:border-success-800 bg-success-50/50 dark:bg-success-950/30 shadow-2xs">
           <div className="flex items-center gap-2.5 min-w-0 pr-2">
-            <div className="p-1.5 rounded-md bg-emerald-100 dark:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300 shrink-0">
+            <div className="p-1.5 rounded-md bg-success-100 dark:bg-success-900/80 text-success-700 dark:text-success-300 shrink-0">
               <FileCheck className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate block">
+              <span className="text-xs font-semibold text-muted-900 dark:text-muted-100 truncate block">
                 {activeDoc.file_name}
               </span>
-              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-mono">{activeDoc.file_size_kb} KB</span>
                 <span>•</span>
-                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium text-[10px]">
+                <span className="inline-flex items-center gap-1 text-success-700 dark:text-success-400 font-medium text-xs">
                   <ShieldCheck className="h-3 w-3" /> Clean Verified
                 </span>
               </div>
@@ -306,7 +306,7 @@ export function CitizenFileUploader({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-xs text-slate-700 dark:text-slate-300 hover:text-emerald-600"
+                className="h-7 px-2 text-xs text-muted-700 dark:text-muted-300 hover:text-success-600"
                 onClick={() =>
                   window.open(`/api/files/${activeDoc.id}/view`, '_blank')
                 }
@@ -320,7 +320,7 @@ export function CitizenFileUploader({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                className="h-7 px-2 text-xs text-destructive-600 hover:text-destructive-700 hover:bg-destructive-50 dark:hover:bg-destructive-950/40"
                 onClick={handleRemove}
                 title="Remove and replace document"
               >
@@ -338,24 +338,24 @@ export function CitizenFileUploader({
           className={cn(
             'group relative border-2 border-dashed rounded-lg p-5 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200',
             isDragActive
-              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 scale-[0.99]'
-              : 'border-slate-300 dark:border-slate-700 hover:border-emerald-500/80 hover:bg-muted/30',
+              ? 'border-success-500 bg-success-50/50 dark:bg-success-950/20 scale-[0.99]'
+              : 'border-muted-300 dark:border-muted-700 hover:border-success-500/80 hover:bg-muted/30',
             disabled && 'opacity-50 cursor-not-allowed pointer-events-none'
           )}
         >
           <input {...getInputProps()} />
 
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 mb-2 group-hover:scale-105 transition-transform">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-success-100 dark:bg-success-950 text-success-700 dark:text-success-300 mb-2 group-hover:scale-105 transition-transform">
             <UploadCloud className="h-5 w-5" />
           </div>
 
-          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+          <p className="text-xs font-semibold text-muted-800 dark:text-muted-200">
             {isDragActive
               ? 'Drop document here...'
               : 'Drag & drop file here, or click to browse'}
           </p>
 
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Supported: PDF, JPG, PNG, DOCX (Max 10MB)
           </p>
 
@@ -368,13 +368,13 @@ export function CitizenFileUploader({
               e.stopPropagation();
               openFileDialog();
             }}
-            className="mt-3 h-7 text-xs font-medium border-emerald-600/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+            className="mt-3 h-7 text-xs font-medium border-success-600/40 text-success-800 dark:text-success-300 hover:bg-success-50 dark:hover:bg-success-950"
           >
             Browse File
           </Button>
 
           {errorMessage && (
-            <div className="mt-2 flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400">
+            <div className="mt-2 flex items-center gap-1.5 text-xs text-destructive-600 dark:text-destructive-400">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               <span>{errorMessage}</span>
             </div>

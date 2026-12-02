@@ -79,12 +79,12 @@ export function DashboardView() {
           <div className="flex items-center gap-2.5">
             <h2 className="text-xl font-bold tracking-tight">{t('view.overview_title')}</h2>
             {isConnected ? (
-              <Badge variant="outline" className="gap-1.5 border-success/30 bg-success-soft text-[11px] font-medium text-success-soft-foreground">
+              <Badge variant="outline" className="gap-1.5 border-success/30 bg-success-soft text-xs font-medium text-success-soft-foreground">
                 <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
                 {t('view.live_updates', 'Live Updates')}
               </Badge>
             ) : (
-              <Badge variant="outline" className="gap-1.5 border-border text-[11px] font-normal text-muted-foreground">
+              <Badge variant="outline" className="gap-1.5 border-border text-xs font-normal text-muted-foreground">
                 <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                 {t('view.connecting', 'Connecting...')}
               </Badge>
@@ -280,13 +280,13 @@ interface WorkflowInboxApiResponse {
 function getTaskTypeIcon(taskType: string) {
   switch (taskType) {
     case 'SIGNATURE':
-      return <PenTool className="h-3.5 w-3.5 text-blue-500" />
+      return <PenTool className="h-3.5 w-3.5 text-info-500" />
     case 'CHECKLIST':
       return <ListChecks className="h-3.5 w-3.5 text-violet-500" />
     case 'APPROVAL':
-      return <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+      return <ShieldCheck className="h-3.5 w-3.5 text-success-500" />
     case 'REVIEW':
-      return <FileText className="h-3.5 w-3.5 text-amber-500" />
+      return <FileText className="h-3.5 w-3.5 text-warning-500" />
     case 'DATA_ENTRY':
     default:
       return <Layers className="h-3.5 w-3.5 text-primary" />
@@ -296,7 +296,7 @@ function getTaskTypeIcon(taskType: string) {
 function getUrgencyBadge(dueAt: string | null, t: (key: string, fb?: any) => string) {
   if (!dueAt) {
     return (
-      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+      <Badge variant="outline" className="text-xs text-muted-foreground">
         <Clock className="mr-1 h-2.5 w-2.5 opacity-60" />
         {t('view.sla_standard', 'Standard SLA')}
       </Badge>
@@ -312,7 +312,7 @@ function getUrgencyBadge(dueAt: string | null, t: (key: string, fb?: any) => str
   if (diffMs < 0) {
     const overdueDays = Math.abs(diffDays)
     return (
-      <Badge variant="destructive" className="gap-1 text-[10px] font-medium animate-pulse">
+      <Badge variant="destructive" className="gap-1 text-xs font-medium animate-pulse">
         <AlertTriangle className="h-2.5 w-2.5" />
         {overdueDays > 0 ? t('view.sla_overdue_days', { days: overdueDays }) : t('view.sla_overdue', 'Overdue')}
       </Badge>
@@ -321,7 +321,7 @@ function getUrgencyBadge(dueAt: string | null, t: (key: string, fb?: any) => str
 
   if (diffDays <= 3) {
     return (
-      <Badge className="gap-1 text-[10px] font-medium bg-warning-soft text-warning-soft-foreground border border-warning/30">
+      <Badge className="gap-1 text-xs font-medium bg-warning-soft text-warning-soft-foreground border border-warning/30">
         <Clock className="h-2.5 w-2.5" />
         {diffHours <= 24 ? t('view.sla_due_hours', { hours: Math.max(1, diffHours) }) : t('view.sla_due_days', { days: diffDays })}
       </Badge>
@@ -329,7 +329,7 @@ function getUrgencyBadge(dueAt: string | null, t: (key: string, fb?: any) => str
   }
 
   return (
-    <Badge className="gap-1 text-[10px] font-medium bg-success-soft text-success-soft-foreground border border-success/30">
+    <Badge className="gap-1 text-xs font-medium bg-success-soft text-success-soft-foreground border border-success/30">
       <CheckCircle2 className="h-2.5 w-2.5" />
       {t('view.sla_on_track', { days: diffDays })}
     </Badge>
@@ -384,7 +384,7 @@ function LiveActionCenter({ isConnected }: { isConnected?: boolean }) {
         </h4>
         <button
           onClick={handleRouteToWorkflow}
-          className="text-[11px] font-medium text-brand hover:underline inline-flex items-center gap-0.5"
+          className="text-xs font-medium text-brand hover:underline inline-flex items-center gap-0.5"
         >
           {t('view.view_all_inbox', 'View Inbox')}
           <ArrowRight className="h-2.5 w-2.5" />
@@ -395,7 +395,7 @@ function LiveActionCenter({ isConnected }: { isConnected?: boolean }) {
         <div className="rounded-md border border-border/60 bg-muted/20 px-3 py-3 text-center">
           <CheckCircle2 className="mx-auto mb-1 h-4 w-4 text-success" />
           <p className="text-xs font-medium text-foreground">{t('view.no_pending_tasks', 'All Caught Up')}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             {t('view.no_pending_tasks_desc', 'No pending statutory workflow tasks assigned to you.')}
           </p>
         </div>
@@ -421,7 +421,7 @@ function LiveActionCenter({ isConnected }: { isConnected?: boolean }) {
                         <p className="text-xs font-semibold text-foreground truncate" title={taskLabel}>
                           {taskLabel}
                         </p>
-                        <p className="text-[10px] text-muted-foreground truncate" title={processName}>
+                        <p className="text-xs text-muted-foreground truncate" title={processName}>
                           {processName}
                           {task.proposal?.proposal_no && ` • ${task.proposal.proposal_no}`}
                         </p>
@@ -432,8 +432,8 @@ function LiveActionCenter({ isConnected }: { isConnected?: boolean }) {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[11px]">
-                    <span className="text-[10px] font-mono uppercase text-muted-foreground">
+                  <div className="flex items-center justify-between pt-1 border-t border-border/40 text-xs">
+                    <span className="text-xs font-mono uppercase text-muted-foreground">
                       {task.phase_code}
                     </span>
                     <button

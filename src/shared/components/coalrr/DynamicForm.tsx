@@ -85,7 +85,7 @@ export function DynamicForm({
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
       {isLocked && (
-        <div className="text-xs font-medium text-emerald-800 bg-emerald-50 p-2.5 rounded border border-emerald-200">
+        <div className="text-xs font-medium text-success-800 bg-success-50 p-2.5 rounded border border-success-200">
           {lockReason ||
             `Form submitted${submittedAt ? ` on ${new Date(submittedAt).toLocaleString()}` : ''}. Fields are locked against further edits.`}
         </div>

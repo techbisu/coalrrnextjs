@@ -118,6 +118,7 @@ describe('Direct Possession & CBA Possession Use Cases', () => {
         record: { ...mockRecord, possession_id: 'POSS-CBA-001', status: 'AWAITING_DISPATCH' },
       }),
       getCbaChecklist: vi.fn().mockResolvedValue([]),
+      countCbaChecklistRules: vi.fn().mockResolvedValue(8),
       updateCbaChecklistItem: vi.fn().mockResolvedValue([]),
       supersedeRecord: vi.fn(),
     };

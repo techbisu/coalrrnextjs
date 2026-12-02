@@ -375,8 +375,8 @@ describe('AcquisitionDetail GenericWorkflowWorkspace Integration', () => {
   it('renders Form-XXII deviation warning alert when proposal state is LimitBreached', async () => {
     const breachedSchedule = {
       ...mockSchedule,
-      state: 'LimitBreached',
-      overall_status: 'LimitBreached',
+      state: 'LIMIT_BREACHED',
+      overall_status: 'LIMIT_BREACHED',
     }
 
     const Wrapper = createWrapper()

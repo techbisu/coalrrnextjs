@@ -15,6 +15,8 @@ import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
 import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
+import { randomUUID } from 'crypto'
+import { db } from '@/lib/db'
 import {
   ConvergenceGate,
   ConvergenceError,
@@ -185,6 +187,37 @@ export class AdvanceDisbursementUseCase
             // C. Execute BR-2 XOR burn (AREA_EXHAUSTED_MONETARY) when monetary compensation elected
             if (line.monetary_in_lieu === true && line.share_reg_id) {
               burnedShares.push(line.share_reg_id)
+
+              // Persist AREA_EXHAUSTED_MONETARY ledger entry (irreversibly extinguishes employment nomination rights)
+              try {
+                let projCd: string | null = null
+                if (line.proposal_id) {
+                  const proposal = await db.acq_proposal.findUnique({
+                    where: { proposal_id: line.proposal_id },
+                    select: { proj_cd: true },
+                  })
+                  projCd = proposal?.proj_cd ?? null
+                }
+                if (projCd) {
+                  await db.entitlement_ledger.create({
+                    data: {
+                      entry_id: randomUUID(),
+                      proj_cd: projCd,
+                      delta_type: 'AREA_EXHAUSTED_MONETARY',
+                      share_reg_id: line.share_reg_id,
+                      payroll_line_id: line.payroll_line_id ?? null,
+                      reason: 'Cash-in-lieu of employment elected (BR-02 XOR burn)',
+                      entry_by: String(user.id ?? 'system'),
+                    },
+                  })
+                }
+              } catch (ledgerErr) {
+                // Ledger write failure should not block disbursement; log and continue
+                console.error(
+                  `[AdvanceDisbursementUseCase] Failed to write AREA_EXHAUSTED_MONETARY ledger for share ${line.share_reg_id}:`,
+                  ledgerErr
+                )
+              }
             }
           }
         }

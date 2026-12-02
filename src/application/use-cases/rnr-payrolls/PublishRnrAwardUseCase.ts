@@ -1,12 +1,14 @@
-import { IUseCase } from '../../../core/interfaces/UseCase.interface';
-import { Result, Ok, Fail } from '../../../core/result/Result';
-import { IRnrPayrollRepository, RnrPayrollData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
-import { PublishRnrAwardSchema, PublishRnrAwardInput } from '@/shared/schemas/rnr-payroll.schema';
-import { rnrConfig } from '@/core/config/rnr.config';
-import { Audit } from '@/core/audit/services/AuditService';
-import { EventBus } from '@/core/notifications/EventBus';
-import { MODULE_CODES } from '@/core/config/module-codes.config';
-import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config';
+import { IUseCase } from '../../../core/interfaces/UseCase.interface'
+import { Result, Ok, Fail } from '../../../core/result/Result'
+import { IRnrPayrollRepository, RnrPayrollData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository'
+import { PublishRnrAwardSchema, PublishRnrAwardInput } from '@/shared/schemas/rnr-payroll.schema'
+import { rnrConfig } from '@/core/config/rnr.config'
+import { Audit } from '@/core/audit/services/AuditService'
+import { EventBus } from '@/core/notifications/EventBus'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { generateDocumentUseCase, documentInstanceRepository, documentTemplateRepository, resolverRegistry } from '@/infrastructure/di/modules/document-engine.di'
+import { v4 as randomUUID } from 'uuid'
 
 export type PublishRnrAwardDto = PublishRnrAwardInput;
 
@@ -104,6 +106,54 @@ export class PublishRnrAwardUseCase implements IUseCase<PublishRnrAwardDto, RnrP
         total_award: payroll.total_award?.toString() || '0',
       },
     })
+
+    // ── Per-Family Award Entitlement Letter Generation ──
+    // Generate an RNR_AWARD_LETTER document instance for each family on the payroll.
+    // Each letter contains a cryptographic QR code for authenticity verification.
+    // Lines come from the repository (findById already loads them) — this use case
+    // never touches Prisma directly, so unit tests run without a database.
+    const pafIds = [
+      ...new Set(
+        (payroll.lines ?? [])
+          .map((line) => line.paf_id)
+          .filter((pafId): pafId is string => Boolean(pafId))
+      ),
+    ]
+
+    for (const pafId of pafIds) {
+      try {
+        // Create the document instance through the document-engine repository.
+        const instance = await documentInstanceRepository.create({
+          template_code: 'RNR_AWARD_LETTER',
+          application_id: pafId,
+          status: 'QUEUED',
+          form_data: {
+            payroll_id: payroll.id,
+            paf_id: pafId,
+            award_no: awardNo,
+            published_at: publishedAt,
+            published_by: input.published_by,
+          },
+          context_id: payroll.id,
+          context_type: 'rnr_award',
+          entry_by: input.published_by,
+        })
+
+        // Queue document generation (asynchronous — does not block award publication)
+        void generateDocumentUseCase.execute({
+          instanceId: instance.document_instance_id,
+          tenantId: null,
+          userId: input.published_by,
+          generation_lease_token: randomUUID(),
+        })
+      } catch (letterErr) {
+        // Letter generation failure must not block award publication
+        console.error(
+          `[PublishRnrAwardUseCase] Failed to generate award letter for PAF ${pafId}:`,
+          letterErr
+        )
+      }
+    }
 
     return Ok(updated);
   }

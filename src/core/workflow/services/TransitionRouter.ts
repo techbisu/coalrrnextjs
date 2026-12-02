@@ -186,6 +186,87 @@ export async function loadEntityScope(entityId: string, entityType?: string): Pr
     throw new Error(`TransitionRouter: Employment application ${entityId} not found (entity_id)`)
   }
 
+  if (
+    entityType === CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT ||
+    entityType === 'RNR_ALLOTMENT'
+  ) {
+    const allotment = await db.plot_allotment?.findFirst({
+      where: { allotment_id: entityId },
+      include: {
+        paf_family: { select: { proposal_id: true, proj_cd: true } },
+      },
+    })
+    if (!allotment) {
+      throw new Error(`TransitionRouter: R&R allotment ${entityId} not found (entity_id)`)
+    }
+    if (allotment.paf_family?.proposal_id) {
+      const prop = await db.acq_proposal?.findUnique({
+        where: { proposal_id: allotment.paf_family.proposal_id },
+        select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+      })
+      if (prop) {
+        return {
+          areaCd: prop.area_cd,
+          mineCd: prop.mine_cd,
+          crossCollieryCds: (prop.cross_colliery_cds as string[] | null) ?? [],
+        }
+      }
+    }
+    let projCd: string | null = allotment.paf_family?.proj_cd ?? null
+    if (!projCd && allotment.colony_code) {
+      const colony = await db.colony?.findUnique({
+        where: { colony_code: allotment.colony_code },
+        select: { proj_cd: true },
+      })
+      projCd = colony?.proj_cd ?? null
+    }
+    if (projCd) {
+      const pm = await db.project_mine?.findFirst({
+        where: { proj_cd: projCd },
+        include: { mine: { select: { area_cd: true, mine_cd: true } } },
+      })
+      if (pm?.mine) {
+        return {
+          areaCd: pm.mine.area_cd,
+          mineCd: pm.mine.mine_cd,
+          crossCollieryCds: [],
+        }
+      }
+    }
+    return { areaCd: null, mineCd: null, crossCollieryCds: [] }
+  }
+
+  if (
+    entityType === CHECKABLE_ENTITY_TYPES.RNR_COLONY ||
+    entityType === 'RNR_COLONY'
+  ) {
+    const trimmed = entityId.trim()
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)
+    const colony = await db.colony?.findFirst({
+      where: isUuid
+        ? { OR: [{ colony_id: trimmed }, { colony_code: trimmed.toUpperCase() }] }
+        : { colony_code: { equals: trimmed, mode: 'insensitive' } },
+      select: { colony_id: true, colony_code: true, proj_cd: true },
+    })
+    if (!colony) {
+      throw new Error(`TransitionRouter: R&R colony ${entityId} not found (entity_id)`)
+    }
+    if (colony.proj_cd) {
+      const pm = await db.project_mine?.findFirst({
+        where: { proj_cd: colony.proj_cd },
+        include: { mine: { select: { area_cd: true, mine_cd: true } } },
+      })
+      if (pm?.mine) {
+        return {
+          areaCd: pm.mine.area_cd,
+          mineCd: pm.mine.mine_cd,
+          crossCollieryCds: [],
+        }
+      }
+    }
+    return { areaCd: null, mineCd: null, crossCollieryCds: [] }
+  }
+
   const proposal = await db.acq_proposal?.findUnique({
     where: { proposal_id: entityId },
     select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
@@ -213,6 +294,8 @@ async function loadLastForwardIntoActor(
           CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
           CHECKABLE_ENTITY_TYPES.RNR_PAYROLL,
+          CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT,
+          CHECKABLE_ENTITY_TYPES.RNR_COLONY,
           CHECKABLE_ENTITY_TYPES.PAF_FAMILY,
           CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
         ],
@@ -543,10 +626,41 @@ export class TransitionRouter {
     const intent = params.intent ?? 'forward'
     const action = params.action ?? ''
 
-    const proc = await db.process.findFirst({
-      where: { entity_type: entityType, entity_id: entityId },
+    let proc = await db.process.findFirst({
+      where: {
+        entity_type:
+          entityType === CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT || entityType === 'RNR_ALLOTMENT'
+            ? { in: [CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT, 'RNR_ALLOTMENT'] }
+            : entityType === CHECKABLE_ENTITY_TYPES.RNR_COLONY || entityType === 'RNR_COLONY'
+            ? { in: [CHECKABLE_ENTITY_TYPES.RNR_COLONY, 'RNR_COLONY'] }
+            : entityType,
+        entity_id: entityId,
+      },
       select: { flow_code: true },
     })
+    if (
+      !proc &&
+      (entityType === CHECKABLE_ENTITY_TYPES.RNR_COLONY || entityType === 'RNR_COLONY') &&
+      db.colony?.findFirst
+    ) {
+      const trimmed = entityId.trim()
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)
+      const colony = await db.colony.findFirst({
+        where: isUuid
+          ? { OR: [{ colony_id: trimmed }, { colony_code: trimmed.toUpperCase() }] }
+          : { colony_code: { equals: trimmed, mode: 'insensitive' } },
+        select: { colony_id: true, colony_code: true },
+      })
+      if (colony) {
+        proc = await db.process.findFirst({
+          where: {
+            entity_type: { in: [CHECKABLE_ENTITY_TYPES.RNR_COLONY, 'RNR_COLONY'] },
+            entity_id: { in: [colony.colony_id, colony.colony_code] },
+          },
+          select: { flow_code: true },
+        })
+      }
+    }
     let machineCode = proc?.flow_code
     if (!machineCode && entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
       try {
@@ -572,6 +686,16 @@ export class TransitionRouter {
         machineCode = PAF_FAMILY_FLOW_CODE
       } else if (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
         machineCode = 'COMPENSATION_PAYROLL'
+      } else if (
+        entityType === CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT ||
+        entityType === 'RNR_ALLOTMENT'
+      ) {
+        machineCode = 'RNR_ALLOTMENT'
+      } else if (
+        entityType === CHECKABLE_ENTITY_TYPES.RNR_COLONY ||
+        entityType === 'RNR_COLONY'
+      ) {
+        machineCode = 'RNR_COLONY'
       } else {
         machineCode = 'LAND_SCHEDULE_CBA'
       }

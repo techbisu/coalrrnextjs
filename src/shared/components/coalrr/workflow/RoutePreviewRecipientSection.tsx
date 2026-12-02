@@ -267,7 +267,7 @@ export function RoutePreviewRecipientSection({
                   </span>
                 </div>
                 {d.vacant ? (
-                  <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 font-medium shrink-0">
+                  <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-warning-100 text-warning-900 dark:bg-warning-900/40 dark:text-warning-200 font-medium shrink-0">
                     <Inbox className="w-3 h-3" /> WAITING_ON_ASSIGNEE
                   </span>
                 ) : (
@@ -283,7 +283,7 @@ export function RoutePreviewRecipientSection({
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Suggested recipient:</span>
                   <span className="font-semibold text-foreground">{topSuggestion.name}</span>
-                  <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+                  <span className="px-1.5 py-0.5 text-xs font-semibold rounded bg-warning-100 text-warning-900 dark:bg-warning-900/40 dark:text-warning-200">
                     Last Forwarder
                   </span>
                 </div>
@@ -329,7 +329,7 @@ export function RoutePreviewRecipientSection({
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-foreground">{r.name}</span>
                         {isLastForwarder && (
-                          <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+                          <span className="px-1.5 py-0.5 text-xs font-semibold rounded bg-warning-100 text-warning-900 dark:bg-warning-900/40 dark:text-warning-200">
                             Last Forwarder
                           </span>
                         )}
@@ -434,7 +434,7 @@ export function WorkflowJustificationField({
           id={hintId}
           className={
             isValid
-              ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+              ? 'text-success-600 dark:text-success-400 font-medium'
               : 'text-muted-foreground'
           }
         >

@@ -25,7 +25,7 @@ export function WorkflowActionBar({
 
   // Separate transitions into Forward (advance/approve) vs Return (reject/escalate)
   const returnTransitions = availableTransitions.filter(
-    (t) => t.name.includes('return') || t.name.includes('reject') || t.toState.includes('Draft')
+    (t) => t.name.includes('return') || t.name.includes('reject') || t.toState.includes('DRAFT')
   );
   const forwardTransitions = availableTransitions.filter(
     (t) => !returnTransitions.includes(t)

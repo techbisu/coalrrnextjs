@@ -271,7 +271,7 @@ export function Step4SocioEconomic({
                       placeholder={t('placeholders.dependency_years', { defaultMessage: 'e.g. 5 (Non-landowners require minimum 3 years)' })}
                     />
                   </FormControl>
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     {t('step4.dependency_hint', { defaultMessage: 'Statutory requirement: Non-landowner categories require minimum 3 continuous years prior to cut-off date to qualify as PAF.' })}
                   </p>
                   <FormMessage className="min-h-[1.25rem] text-xs" />
@@ -313,7 +313,7 @@ export function Step4SocioEconomic({
                         }}
                       />
                     </FormControl>
-                    <span className="text-[11px] text-muted-foreground block">
+                    <span className="text-xs text-muted-foreground block">
                       {t('step4.residence_document_hint', { defaultMessage: 'Upload proof of continuous residence/dependency prior to cut-off date (e.g., voter slip, local authority cert, affidavit).' })}
                     </span>
                     <FormMessage className="min-h-[1.25rem] text-xs" />

@@ -1,3 +1,9 @@
+export const MASTER_LOOKUP_LIMITS = {
+  maxTake: 2000,
+  searchPageSize: 50,
+  defaultMouzaPageSize: 50,
+} as const
+
 export interface MasterColumnConfig {
   key: string
   label: string

@@ -10,6 +10,7 @@ import { PublishAwardSchema, PublishAwardInput } from '@/shared/schemas/compensa
 import { Audit } from '@/core/audit/services/AuditService';
 import { EventBus } from '@/core/notifications/EventBus';
 import { MODULE_CODES } from '@/core/config/module-codes.config';
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config';
 
 export class PublishAwardUseCase implements IUseCase<PublishAwardInput, PayrollHeader> {
   constructor(private repo: IPayrollsRepository) {}
@@ -29,10 +30,10 @@ export class PublishAwardUseCase implements IUseCase<PublishAwardInput, PayrollH
       // Hard state gate: award publication is the CMD sanction act. A permanent
       // award number may only be allocated from CmdSanction — never from an
       // unsanctioned draft or an intermediate vetting state (M4 review fix C2).
-      if (payroll.state === 'AwardPublished') {
+      if (payroll.state === WORKFLOW_STATES.COMPENSATION_PAYROLL.AWARD_PUBLISHED) {
         return Fail('Award is already published');
       }
-      if (payroll.state !== 'CmdSanction') {
+      if (payroll.state !== WORKFLOW_STATES.COMPENSATION_PAYROLL.CMD_SANCTION) {
         return Fail(
           `Cannot publish award from state ${payroll.state}: CMD sanction required before publication`
         );
@@ -65,7 +66,7 @@ export class PublishAwardUseCase implements IUseCase<PublishAwardInput, PayrollH
         village_pasting_confirmed: Boolean(input.village_pasting_confirmed),
       };
 
-      const updated = await this.repo.updatePayrollState(payroll.id, 'AwardPublished', metaObj, awardNo);
+      const updated = await this.repo.updatePayrollState(payroll.id, WORKFLOW_STATES.COMPENSATION_PAYROLL.AWARD_PUBLISHED, metaObj, awardNo);
       updated.award_no = awardNo;
 
       // Statutory 60-day claim window tracker

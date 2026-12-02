@@ -52,7 +52,7 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                 <span className="font-semibold text-sm text-foreground">
                   Claim #{claim.claim_code}
                 </span>
-                <Badge variant="secondary" className="text-[11px]">
+                <Badge variant="secondary" className="text-xs">
                   {claim.state}
                 </Badge>
               </div>
@@ -66,13 +66,13 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                   <FileText className="h-4 w-4 text-primary shrink-0" />
                   <div>
                     <p className="text-xs font-medium leading-none">Form-I Claim Copy</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">Original filing</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Original filing</p>
                   </div>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs px-2 gap-1"
+                  className="h-9 text-xs px-2 gap-1"
                   asChild
                 >
                   <a href={`/api/claims/${claim.id}/download?format=pdf`} download>
@@ -84,16 +84,16 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
               {/* Form-II Scrutiny Report */}
               <div className="flex items-center justify-between p-2.5 rounded-md border border-border/50 bg-muted/20">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-success-600 shrink-0" />
                   <div>
                     <p className="text-xs font-medium leading-none">Form-II Scrutiny</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">Title report</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Title report</p>
                   </div>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs px-2 gap-1"
+                  className="h-9 text-xs px-2 gap-1"
                   asChild
                 >
                   <a href={`/api/citizen/claims/${claim.id}/form-ii`} download>
@@ -105,16 +105,16 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
               {/* Form-III 21-Day Notice */}
               <div className="flex items-center justify-between p-2.5 rounded-md border border-border/50 bg-muted/20">
                 <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+                  <Clock className="h-4 w-4 text-warning-600 shrink-0" />
                   <div>
                     <p className="text-xs font-medium leading-none">Form-III Notice</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">21-day statutory notice</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">21-day statutory notice</p>
                   </div>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs px-2 gap-1"
+                  className="h-9 text-xs px-2 gap-1"
                   asChild
                 >
                   <a href={`/api/citizen/claims/${claim.id}/form-iii`} download>
@@ -129,13 +129,13 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                   <Compass className="h-4 w-4 text-purple-600 shrink-0" />
                   <div>
                     <p className="text-xs font-medium leading-none">Form-IV Certificate</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">Demarcation & handover</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Demarcation & handover</p>
                   </div>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs px-2 gap-1"
+                  className="h-9 text-xs px-2 gap-1"
                   asChild
                 >
                   <a href={`/api/citizen/claims/${claim.id}/form-iv`} download>
@@ -147,16 +147,16 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
               {/* Award Calculation Sheet */}
               <div className="flex items-center justify-between p-2.5 rounded-md border border-border/50 bg-muted/20">
                 <div className="flex items-center gap-2">
-                  <Award className="h-4 w-4 text-blue-600 shrink-0" />
+                  <Award className="h-4 w-4 text-info-600 shrink-0" />
                   <div>
                     <p className="text-xs font-medium leading-none">Award Calculation</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">Solatium & compensation</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Solatium & compensation</p>
                   </div>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs px-2 gap-1"
+                  className="h-9 text-xs px-2 gap-1"
                   asChild
                 >
                   <a href={`/api/citizen/claims/${claim.id}/award`} download>
@@ -168,16 +168,16 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
               {/* Payment Slip / Advice */}
               <div className="flex items-center justify-between p-2.5 rounded-md border border-border/50 bg-muted/20">
                 <div className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-teal-600 shrink-0" />
+                  <CreditCard className="h-4 w-4 text-brand-600 shrink-0" />
                   <div>
                     <p className="text-xs font-medium leading-none">Payment Advice Slip</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">Bank UTR acknowledgment</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Bank UTR acknowledgment</p>
                   </div>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs px-2 gap-1"
+                  className="h-9 text-xs px-2 gap-1"
                   asChild
                 >
                   <a href={`/api/citizen/claims/${claim.id}/payment-receipt`} download>

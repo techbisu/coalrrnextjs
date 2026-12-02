@@ -402,7 +402,7 @@ describe('VerifyDisbursementConvergenceUseCase & Statutory Mode Enhancements', (
         claim_id: 'claim-s38',
         acq_mode_id: 2,
         order_type: 'COLLECTOR_DEPOSIT',
-        award_state: 'AwardPublished',
+        award_state: 'AWARD_PUBLISHED',
         claim_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
         possession_status: 'PENDING',
         census_state: 'LOCKED',
@@ -421,7 +421,7 @@ describe('VerifyDisbursementConvergenceUseCase & Statutory Mode Enhancements', (
         claim_id: 'claim-dp-pass',
         acq_mode_id: 6,
         deed_reg_no: 'DEED-98765',
-        award_state: 'AwardPublished',
+        award_state: 'AWARD_PUBLISHED',
         claim_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
         possession_status: 'PENDING',
         census_state: 'LOCKED',
@@ -439,7 +439,7 @@ describe('VerifyDisbursementConvergenceUseCase & Statutory Mode Enhancements', (
         claim_id: 'claim-dp-fail',
         acq_mode_id: 6,
         deed_reg_no: null,
-        award_state: 'AwardPublished',
+        award_state: 'AWARD_PUBLISHED',
         claim_state: CLAIM_STATES.PAYMENT_ELIGIBLE,
         possession_status: 'PENDING',
         census_state: 'LOCKED',
@@ -470,7 +470,7 @@ describe('VerifyDisbursementConvergenceUseCase & Statutory Mode Enhancements', (
       })
 
       // Award published
-      ;(db.compensation_payroll.findFirst as any).mockResolvedValue({ id: 'p-1', state: 'AwardPublished' })
+      ;(db.compensation_payroll.findFirst as any).mockResolvedValue({ id: 'p-1', state: 'AWARD_PUBLISHED' })
       // Window cleared
       ;(db.form_i_claim.findFirst as any).mockResolvedValue(null)
       // No grievances
@@ -497,7 +497,7 @@ describe('VerifyDisbursementConvergenceUseCase & Statutory Mode Enhancements', (
         deed_reg_dt: null,
       })
 
-      ;(db.compensation_payroll.findFirst as any).mockResolvedValue({ id: 'p-1', state: 'AwardPublished' })
+      ;(db.compensation_payroll.findFirst as any).mockResolvedValue({ id: 'p-1', state: 'AWARD_PUBLISHED' })
       ;(db.form_i_claim.findFirst as any).mockResolvedValue(null)
       ;(db.grievance.count as any).mockResolvedValue(0)
       // Payment or §38 deposit is SETTLED!

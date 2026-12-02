@@ -262,7 +262,7 @@ export function MemberFormDialog({
                       <FormLabel className="text-xs font-medium">
                         {t('fields.is_dependent', { defaultMessage: 'Dependent Member' })}
                       </FormLabel>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {t('fields.dependent_help', { defaultMessage: 'Eligible for R&R allowance' })}
                       </p>
                     </div>

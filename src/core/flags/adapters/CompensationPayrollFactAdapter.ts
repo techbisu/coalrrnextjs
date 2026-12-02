@@ -107,7 +107,7 @@ export class CompensationPayrollFactAdapter implements IFactSourceAdapter {
       award_no: payrollAny.award_no,
       has_award_no: Boolean(payrollAny.award_no),
       // Canonical published state per CompensationPayrollStateEnum / M34 workflow seeds / PublishAwardUseCase
-      is_published: Boolean(payrollAny.award_no && payroll.state === 'AwardPublished'),
+      is_published: Boolean(payrollAny.award_no && payroll.state === 'AWARD_PUBLISHED'),
 
       // Statutory Mode Flags
       payroll_type: isRfctlarr ? 'RFCTLARR' : isCba ? 'CBA' : isDirectPurchase ? 'DIRECT_PURCHASE' : 'OTHER',

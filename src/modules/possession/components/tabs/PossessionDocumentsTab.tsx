@@ -6,17 +6,24 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
 import { FileText, Award, ShieldCheck, ExternalLink, CheckCircle2, Info } from 'lucide-react'
-import { PossessionRecordEntity } from '@/modules/possession/interfaces/IPossessionRepository'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+import {
+  PossessionRecordEntity,
+  UnlockGateStatus,
+} from '@/modules/possession/interfaces/IPossessionRepository'
 
 interface PossessionDocumentsTabProps {
   possession?: PossessionRecordEntity | null
+  gateStatus?: UnlockGateStatus | null
   onLockRecord?: () => void
 }
 
 export function PossessionDocumentsTab({
   possession,
+  gateStatus,
   onLockRecord,
 }: PossessionDocumentsTabProps) {
+  const t = useAppTranslation('possession')
   const [isDocModalOpen, setIsDocModalOpen] = React.useState(false)
   const [activeTemplateCode, setActiveTemplateCode] = React.useState<string>('FORM_IV_POSSESSION')
   const [activeBusinessId, setActiveBusinessId] = React.useState<string>('')
@@ -30,16 +37,23 @@ export function PossessionDocumentsTab({
             <div>
               <CardTitle className="text-sm font-bold flex items-center gap-2">
                 <FileText className="h-4 w-4 text-primary" />
-                FORM-II: 13-Point Land Use Certificate (M3 — Citizen Claims)
+                {t('ui.documents.form_ii_title')}
               </CardTitle>
               <CardDescription className="text-xs">
-                Generated and certified during M3 Title Scrutiny upon legal clearance. Verified by M5 as a statutory dispatch prerequisite.
+                {t('ui.documents.form_ii_desc')}
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
-              <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
-              Verified in M3 (Signed)
-            </Badge>
+            {possession?.form_ii_instance_id ? (
+              <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
+                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
+                Verified in M3 (Signed)
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="border-warning bg-warning-soft text-brand-foreground-strong text-xs">
+                <Info className="mr-1 h-3.5 w-3.5 text-warning" />
+                Pending in M3
+              </Badge>
+            )}
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -82,20 +96,32 @@ export function PossessionDocumentsTab({
             <div>
               <CardTitle className="text-sm font-bold flex items-center gap-2">
                 <FileText className="h-4 w-4 text-primary" />
-                FORM-III: 21-Day Public Notice & Transparency Clearance (M3 — Citizen Claims)
+                {t('ui.documents.form_iii_title')}
               </CardTitle>
               <CardDescription className="text-xs">
-                Published on ECL website and local colliery notice boards post-AGM approval. Mandates 21-day objection window with zero active disputes.
+                {t('ui.documents.form_iii_desc')}
               </CardDescription>
             </div>
             <div className="flex items-center gap-1.5">
-              <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
-                21d Window Cleared
-              </Badge>
-              <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
-                0 Active Grievances
-              </Badge>
+              {gateStatus?.window_cleared ? (
+                <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
+                  <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
+                  21d Window Cleared
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="border-warning bg-warning-soft text-brand-foreground-strong text-xs">
+                  21d Window Active
+                </Badge>
+              )}
+              {(gateStatus?.active_grievance_count ?? 0) === 0 ? (
+                <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
+                  0 Active Grievances
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs">
+                  {gateStatus?.active_grievance_count} Active Grievances
+                </Badge>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -104,7 +130,7 @@ export function PossessionDocumentsTab({
             <div className="space-y-1">
               <span className="text-xs font-semibold text-foreground">Publication Traceability Reference</span>
               <p className="text-xs font-mono text-muted-foreground">
-                {possession?.form_iii_publication_id || 'PUB-FORM-III-CBA-TRANSPARENCY'}
+                {possession?.form_iii_publication_id || '—'}
               </p>
             </div>
             <Badge variant="secondary" className="text-xs">
@@ -121,10 +147,10 @@ export function PossessionDocumentsTab({
             <div>
               <CardTitle className="text-sm font-bold flex items-center gap-2">
                 <Award className="h-4 w-4 text-success" />
-                FORM-IV: Handing cum Taking Physical Possession Certificate (M5 Deliverable)
+                {t('ui.documents.form_iv_title')}
               </CardTitle>
               <CardDescription className="text-xs">
-                M5&apos;s primary statutory deliverable. Executed on ₹10 non-judicial stamp paper with Mine Manager digital signature and District Collector physical return.
+                {t('ui.documents.form_iv_desc')}
               </CardDescription>
             </div>
             {possession?.status === 'SIGNED_LOCKED' ? (
@@ -144,7 +170,7 @@ export function PossessionDocumentsTab({
             {/* Manager Signature Status */}
             <div className="p-3 rounded-lg border border-border/70 bg-muted/30 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold">Mine Manager Digital Signature</span>
+                <span className="text-xs font-semibold">{t('ui.documents.manager_signature')}</span>
                 {possession?.manager_signed ? (
                   <Badge variant="outline" className="text-success-soft-foreground border-success bg-success-soft text-xs ">
                     Signed
@@ -163,14 +189,14 @@ export function PossessionDocumentsTab({
             {/* Collector Signature Status (Paper World) */}
             <div className="p-3 rounded-lg border border-border/70 bg-muted/30 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold">District Collector Physical Signature</span>
+                <span className="text-xs font-semibold">{t('ui.documents.collector_signature')}</span>
                 {possession?.collector_signed ? (
                   <Badge variant="outline" className="text-success-soft-foreground border-success bg-success-soft text-xs ">
-                    Recorded from Paper
+                    {t('ui.documents.recorded_from_paper')}
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-muted-foreground text-xs ">
-                    External Offline
+                    {t('ui.documents.external_offline')}
                   </Badge>
                 )}
               </div>
@@ -182,7 +208,7 @@ export function PossessionDocumentsTab({
 
           {possession?.collector_proof_file_id && (
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/60 bg-muted/20">
-              <span className="text-xs font-medium">Scanned Paper Execution Proof Attached</span>
+              <span className="text-xs font-medium">{t('ui.documents.proof_attached')}</span>
               <Badge variant="secondary" className="font-mono text-xs">
                 {possession.collector_proof_file_id}
               </Badge>
@@ -206,7 +232,7 @@ export function PossessionDocumentsTab({
                 }}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                View Form-IV
+                {t('ui.documents.view_form_iv')}
               </Button>
             </div>
           )}

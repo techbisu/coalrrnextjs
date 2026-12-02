@@ -28,7 +28,7 @@ export async function seedCompensationPayroll(db: PrismaClient) {
       proj_cd: project.projCd,
       payroll_code: 'PR-2026-0412',
       multiplication_factor: '1.0000',
-      state: 'HqVetting',
+      state: 'HQ_VETTING',
       landowner_count: payrollLines.length,
       total_award: '0.00',
       updt_ts: new Date(),

@@ -181,7 +181,7 @@ export function CreateCbaPossessionProposalModal({
               <div>
                 <DialogTitle className="text-base font-bold flex items-center gap-2">
                   Create CBA Possession Proposal
-                  <Badge variant="outline" className="text-[10px] uppercase font-mono bg-primary/5 text-primary border-primary/20">
+                  <Badge variant="outline" className="text-xs uppercase font-mono bg-primary/5 text-primary border-primary/20">
                     CBA Act 1957 (Mode 1)
                   </Badge>
                 </DialogTitle>
@@ -195,7 +195,7 @@ export function CreateCbaPossessionProposalModal({
             </span>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[10px] font-medium">
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-xs font-medium">
             <div className={`p-1.5 rounded border transition-colors ${step === 1 ? 'border-primary bg-primary/10 text-primary font-bold' : step > 1 ? 'border-success bg-success-soft text-success' : 'border-border text-muted-foreground'}`}>
               1. Parent Acquisition
             </div>
@@ -246,12 +246,12 @@ export function CreateCbaPossessionProposalModal({
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-xs text-primary">{p.proposal_no}</span>
-                            <Badge variant="outline" className="text-[10px] font-mono">
+                            <Badge variant="outline" className="text-xs font-mono">
                               Mine: {p.mine_cd}
                             </Badge>
                           </div>
                           <p className="text-xs text-foreground font-medium mt-1 line-clamp-1">{p.title}</p>
-                          <span className="text-[11px] text-muted-foreground mt-0.5 block">
+                          <span className="text-xs text-muted-foreground mt-0.5 block">
                             Area Code: {p.area_cd} • Project: {p.proj_cd}
                           </span>
                         </div>
@@ -259,7 +259,7 @@ export function CreateCbaPossessionProposalModal({
                           <span className="text-xs font-mono font-semibold text-foreground block">
                             {p.pending_plots_count} / {p.total_plots} plots pending
                           </span>
-                          <span className="text-[10px] text-muted-foreground">Available for possession</span>
+                          <span className="text-xs text-muted-foreground">Available for possession</span>
                         </div>
                       </div>
                     </div>
@@ -324,16 +324,16 @@ export function CreateCbaPossessionProposalModal({
                         </td>
                         <td className="p-2.5 text-center">
                           {isTaken ? (
-                            <Badge variant="outline" className="border-success text-success bg-success-soft text-[10px]">
+                            <Badge variant="outline" className="border-success text-success bg-success-soft text-xs">
                               TAKEN
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="border-warning text-warning bg-warning-soft text-[10px]">
+                            <Badge variant="outline" className="border-warning text-warning bg-warning-soft text-xs">
                               PENDING
                             </Badge>
                           )}
                         </td>
-                        <td className="p-2.5 text-muted-foreground text-[11px]">
+                        <td className="p-2.5 text-muted-foreground text-xs">
                           {plot.already_in_proposal ? 'Scheduled in Proposal' : 'Unscheduled'}
                         </td>
                       </tr>
@@ -360,7 +360,7 @@ export function CreateCbaPossessionProposalModal({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Possession Proposal Number *</Label>
+                <Label className="text-xs font-semibold">Possession Proposal Number *</Label>
                 <Input
                   value={proposalNo}
                   onChange={(e) => setProposalNo(e.target.value)}
@@ -370,7 +370,7 @@ export function CreateCbaPossessionProposalModal({
               </div>
 
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Target Possession Handover Date</Label>
+                <Label className="text-xs font-semibold">Target Possession Handover Date</Label>
                 <Input
                   type="date"
                   value={targetDate}
@@ -380,7 +380,7 @@ export function CreateCbaPossessionProposalModal({
               </div>
 
               <div className="space-y-1 md:col-span-2">
-                <Label className="text-[11px] font-semibold">Purpose & Mining Justification *</Label>
+                <Label className="text-xs font-semibold">Purpose & Mining Justification *</Label>
                 <Textarea
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
@@ -396,18 +396,18 @@ export function CreateCbaPossessionProposalModal({
                 <ListChecks className="h-4 w-4 text-primary" />
                 Statutory CBA Checklist (9 Standard Invariants)
               </span>
-              <p className="text-muted-foreground text-[11px]">
+              <p className="text-muted-foreground text-xs">
                 Upon creation, the workspace will initialize the statutory checklist: Section 9 Gazette, Section 10 Vesting, Section 11 Directive, Section 12 30-Day Notice, Revenue Demarcation, Boundary Pillars, PAF Demolition, Forest Clearance, and Legal Clearance.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-2.5 rounded border bg-card text-center">
-                <span className="text-[10px] text-muted-foreground block uppercase font-semibold">Scheduled Plots</span>
+                <span className="text-xs text-muted-foreground block uppercase font-semibold">Scheduled Plots</span>
                 <span className="text-lg font-bold font-mono text-foreground">{selectedPlots.length}</span>
               </div>
               <div className="p-2.5 rounded border bg-card text-center">
-                <span className="text-[10px] text-muted-foreground block uppercase font-semibold">Total Area</span>
+                <span className="text-xs text-muted-foreground block uppercase font-semibold">Total Area</span>
                 <span className="text-lg font-bold font-mono text-primary">{selectedTotalArea.toFixed(2)} ac</span>
               </div>
             </div>

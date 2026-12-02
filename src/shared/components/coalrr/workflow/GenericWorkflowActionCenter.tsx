@@ -182,13 +182,13 @@ export function GenericWorkflowActionCenter({
               <span>{t('workflow_action_center', 'Workflow Action Center')}</span>
             </CardTitle>
             {isReady ? (
-              <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 text-xs gap-1">
-                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+              <Badge variant="outline" className="border-success-500/40 bg-success-500/10 text-success-700 text-xs gap-1">
+                <CheckCircle2 className="h-3 w-3 text-success-600" />
                 <span>{t('ready', 'Ready')}</span>
               </Badge>
             ) : (
-              <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-800 text-xs gap-1">
-                <Clock className="h-3 w-3 text-amber-600" />
+              <Badge variant="outline" className="border-warning-500/40 bg-warning-500/10 text-warning-800 text-xs gap-1">
+                <Clock className="h-3 w-3 text-warning-600" />
                 <span>{t('pending', 'Prerequisites Pending')}</span>
               </Badge>
             )}
@@ -204,8 +204,8 @@ export function GenericWorkflowActionCenter({
         <CardContent className="p-4 pt-2 space-y-3">
           {/* Readiness Gate Summary */}
           {failingGates.length > 0 && (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-50/30 dark:bg-amber-950/20 p-2.5 space-y-1 text-xs">
-              <span className="font-semibold text-amber-800 dark:text-amber-300 block">
+            <div className="rounded-lg border border-warning-500/30 bg-warning-50/30 dark:bg-warning-950/20 p-2.5 space-y-1 text-xs">
+              <span className="font-semibold text-warning-800 dark:text-warning-300 block">
                 {t('pending_prerequisites', 'Pending Gate Requirements')}:
               </span>
               <ul className="list-disc pl-4 space-y-0.5 text-muted-foreground">
@@ -218,9 +218,9 @@ export function GenericWorkflowActionCenter({
 
           {/* SCENARIO 1: Claimed by another officer — Action buttons locked */}
           {isClaimedByOther && (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 p-3 space-y-1.5 text-xs">
-              <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
-                <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+            <div className="rounded-lg border border-warning-500/30 bg-warning-50/50 dark:bg-warning-950/20 p-3 space-y-1.5 text-xs">
+              <div className="flex items-center gap-1.5 font-bold text-warning-800 dark:text-warning-300">
+                <Lock className="h-4 w-4 shrink-0 text-warning-600" />
                 <span>{t('desk_claimed_locked', 'Desk Claimed — Actions Locked')}</span>
               </div>
               <p className="text-muted-foreground">
@@ -238,9 +238,9 @@ export function GenericWorkflowActionCenter({
             <div className="space-y-2.5">
               {/* Subcase 2A: Current user was the previous forwarder — Recall / Re-Forward available! */}
               {isPreviousForwarder && (
-                <div className="rounded-lg border border-blue-500/30 bg-blue-50/50 dark:bg-blue-950/20 p-3 space-y-2 text-xs">
-                  <div className="flex items-center gap-1.5 font-bold text-blue-800 dark:text-blue-300">
-                    <RefreshCw className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <div className="rounded-lg border border-info-500/30 bg-info-50/50 dark:bg-info-950/20 p-3 space-y-2 text-xs">
+                  <div className="flex items-center gap-1.5 font-bold text-info-800 dark:text-info-300">
+                    <RefreshCw className="h-3.5 w-3.5 shrink-0 text-info-600" />
                     <span>{t('awaiting_claim_recallable', 'Awaiting Receiving Desk Claim')}</span>
                   </div>
                   <p className="text-muted-foreground">
@@ -254,7 +254,7 @@ export function GenericWorkflowActionCenter({
                     size="sm"
                     variant="outline"
                     onClick={() => setIsReExecuteDialogOpen(true)}
-                    className="w-full gap-1.5 border-blue-500/40 text-blue-800 dark:text-blue-300 hover:bg-blue-500/10 text-xs font-semibold h-8"
+                    className="w-full gap-1.5 border-info-500/40 text-info-800 dark:text-info-300 hover:bg-info-500/10 text-xs font-semibold h-8"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
                     <span>{t('recall_reforward_btn', 'Recall / Re-Forward Proposal')}</span>
@@ -269,7 +269,7 @@ export function GenericWorkflowActionCenter({
                     <UserCheck className="h-3.5 w-3.5 text-primary" />
                     <span>{t('unassigned_desk_pool', 'Unclaimed Desk Pool')}</span>
                   </span>
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-xs">
                     {t('unassigned', 'Unassigned')}
                   </Badge>
                 </div>
@@ -300,8 +300,8 @@ export function GenericWorkflowActionCenter({
           {/* SCENARIO 3: Claimed by current user — Reveal Forward, Return, and Review options */}
           {isClaimedByMe && (
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between px-2 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-md text-xs">
-                <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
+              <div className="flex items-center justify-between px-2 py-1 bg-success-500/10 border border-success-500/20 rounded-md text-xs">
+                <span className="text-success-700 dark:text-success-400 font-semibold flex items-center gap-1">
                   <UserCheck className="h-3 w-3" />
                   <span>{t('claimed_by_you', 'Claimed by You')}</span>
                 </span>
@@ -310,7 +310,7 @@ export function GenericWorkflowActionCenter({
                   size="sm"
                   onClick={() => claimMutation.mutate({ action: 'RELEASE' })}
                   disabled={claimMutation.isPending}
-                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-destructive"
+                  className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive"
                 >
                   <UserX className="h-3 w-3 mr-1" />
                   <span>{t('unclaim', 'Unclaim')}</span>
@@ -333,7 +333,7 @@ export function GenericWorkflowActionCenter({
                   variant="outline"
                   size="sm"
                   onClick={() => handleOpenAction('RETURN')}
-                  className="gap-1.5 border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 text-xs font-semibold h-8 w-full"
+                  className="gap-1.5 border-warning-500/40 text-warning-800 dark:text-warning-300 hover:bg-warning-500/10 text-xs font-semibold h-8 w-full"
                 >
                   <Undo2 className="h-3.5 w-3.5" />
                   <span>{t('action_return', 'Return')}</span>
@@ -343,7 +343,7 @@ export function GenericWorkflowActionCenter({
                   variant="outline"
                   size="sm"
                   onClick={() => handleOpenAction('REQUEST_REVIEW')}
-                  className="gap-1.5 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 text-xs font-semibold h-8 w-full"
+                  className="gap-1.5 text-info-700 dark:text-info-300 hover:bg-info-500/10 text-xs font-semibold h-8 w-full"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   <span>{t('action_request_review', 'Review')}</span>

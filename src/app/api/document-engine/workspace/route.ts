@@ -136,7 +136,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
   // 4b. Resolve current workflow state BEFORE signature selection — signature rules
   // are keyed by process phase codes (e.g. DP_PREPARATION), so the mode-aware dedup
   // below must rank candidates against the entity's current phase.
-  let currentState = 'Drafting';
+  let currentState = 'DRAFTING';
   let modeCode: string | null = null;
   try {
     const { workflowTargetResolverRegistry } = await import('@/core/workflow/resolvers/WorkflowTargetResolverRegistry');

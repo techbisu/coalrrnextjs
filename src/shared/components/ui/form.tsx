@@ -135,9 +135,18 @@ function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
   )
 }
 
-function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
+function FormMessage({
+  className,
+  translateError,
+  ...props
+}: React.ComponentProps<"p"> & { translateError?: (key: string) => string }) {
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message ?? "") : props.children
+  const rawMessage = error ? String(error?.message ?? "") : ""
+  const body = error
+    ? translateError && rawMessage
+      ? translateError(rawMessage)
+      : rawMessage
+    : props.children
 
   if (!body) {
     return null
@@ -147,6 +156,7 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="form-message"
       id={formMessageId}
+      role={error ? "alert" : props.role}
       className={cn("text-destructive text-sm", className)}
       {...props}
     >

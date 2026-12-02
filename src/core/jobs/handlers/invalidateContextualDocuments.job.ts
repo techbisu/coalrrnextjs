@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 export const invalidateContextualDocumentsHandler = async (
   payload: any,
@@ -23,13 +23,13 @@ export const invalidateContextualDocumentsHandler = async (
     payload?.newState ||
     payload?.to_state
 
-  let isReturnToDrafting = dbValueToWorkflowStage(targetState) === WORKFLOW_STAGE.DRAFTING
+  let isReturnToDrafting = targetState === WORKFLOW_STAGE.DRAFTING
   if (!targetState) {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
       select: { overall_status: true },
     })
-    isReturnToDrafting = dbValueToWorkflowStage(proposal?.overall_status) === WORKFLOW_STAGE.DRAFTING
+    isReturnToDrafting = proposal?.overall_status === WORKFLOW_STAGE.DRAFTING
   }
 
   // 1. Fetch matching contextual documents

@@ -50,6 +50,7 @@ describe('Module 5 (Possession) — Clean Architecture Use Cases', () => {
       executeDirectPossession: vi.fn(),
       createCbaPossessionProposal: vi.fn(),
       getCbaChecklist: vi.fn(),
+      countCbaChecklistRules: vi.fn().mockResolvedValue(8),
       updateCbaChecklistItem: vi.fn(),
       supersedeRecord: vi.fn(),
     };

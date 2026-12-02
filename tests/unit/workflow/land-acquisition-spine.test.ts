@@ -75,8 +75,8 @@ function createMockPrisma() {
       findMany: vi.fn(async ({ where }: any) => {
         if (where?.template_code === DOCUMENT_TEMPLATES.FORM_XXI) {
           return [
-            { sig_permission: 'form_xxi.sign.area_land_officer', is_required: true, workflow_state: 'AreaVetting', display_order: 1 },
-            { sig_permission: 'form_xxi.sign.area_gm', is_required: true, workflow_state: 'AreaVetting', display_order: 2 },
+            { sig_permission: 'form_xxi.sign.area_land_officer', is_required: true, workflow_state: 'AREA_VETTING', display_order: 1 },
+            { sig_permission: 'form_xxi.sign.area_gm', is_required: true, workflow_state: 'AREA_VETTING', display_order: 2 },
           ]
         }
         return []
@@ -1010,7 +1010,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         expect(sanctionEdge, `SANCTION edge missing on ${flow.flowCode}`).toBeDefined()
         expect(sanctionEdge!.guards).toContain('documentsSigned')
         expect(sanctionEdge!.requiredSignatures).toEqual([
-          { templateCode: DOCUMENT_TEMPLATES.FORM_XXI, stage: 'AreaVetting' },
+          { templateCode: DOCUMENT_TEMPLATES.FORM_XXI, stage: 'AREA_VETTING' },
         ])
       }
     })

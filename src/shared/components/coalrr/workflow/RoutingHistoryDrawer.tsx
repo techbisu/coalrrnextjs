@@ -140,42 +140,42 @@ export function RoutingHistoryDrawer({
     switch (actionType) {
       case 'FORWARD':
         return (
-          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1 text-[11px] font-semibold">
+          <Badge className="bg-success-600 hover:bg-success-700 text-white gap-1 text-xs font-semibold">
             <ArrowRight className="h-3 w-3" />
             {t('action_forward', 'FORWARD')}
           </Badge>
         )
       case 'RETURN':
         return (
-          <Badge className="bg-amber-600 hover:bg-amber-700 text-white gap-1 text-[11px] font-semibold">
+          <Badge className="bg-warning-600 hover:bg-warning-700 text-white gap-1 text-xs font-semibold">
             <Undo2 className="h-3 w-3" />
             {t('action_return', 'RETURN')}
           </Badge>
         )
       case 'ESCALATE':
         return (
-          <Badge className="bg-purple-600 hover:bg-purple-700 text-white gap-1 text-[11px] font-semibold">
+          <Badge className="bg-purple-600 hover:bg-purple-700 text-white gap-1 text-xs font-semibold">
             <AlertTriangle className="h-3 w-3" />
             {t('action_escalate', 'ESCALATE')}
           </Badge>
         )
       case 'REVIEW_REQUEST':
         return (
-          <Badge className="bg-blue-600 hover:bg-blue-700 text-white gap-1 text-[11px] font-semibold">
+          <Badge className="bg-info-600 hover:bg-info-700 text-white gap-1 text-xs font-semibold">
             <HelpCircle className="h-3 w-3" />
             {t('action_review_request', 'REVIEW REQUEST')}
           </Badge>
         )
       case 'REVIEW_RESPONSE':
         return (
-          <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1 text-[11px] font-semibold">
+          <Badge className="bg-info-600 hover:bg-info-700 text-white gap-1 text-xs font-semibold">
             <CheckCircle2 className="h-3 w-3" />
             {t('action_review_response', 'REVIEW RESPONSE')}
           </Badge>
         )
       case 'RE_EXECUTE':
         return (
-          <Badge className="bg-cyan-600 hover:bg-cyan-700 text-white gap-1 text-[11px] font-semibold">
+          <Badge className="bg-cyan-600 hover:bg-cyan-700 text-white gap-1 text-xs font-semibold">
             <RefreshCw className="h-3 w-3" />
             {t('action_re_execute', 'RE-EXECUTE')}
           </Badge>
@@ -293,14 +293,14 @@ export function RoutingHistoryDrawer({
                       <span
                         className={`absolute -left-[27px] top-4.5 h-3.5 w-3.5 rounded-full border-2 bg-background ${
                           actionType === 'FORWARD'
-                            ? 'border-emerald-600'
+                            ? 'border-success-600'
                             : actionType === 'RETURN'
-                            ? 'border-amber-600'
+                            ? 'border-warning-600'
                             : actionType === 'ESCALATE'
                             ? 'border-purple-600'
                             : actionType === 'RE_EXECUTE'
                             ? 'border-cyan-600'
-                            : 'border-blue-600'
+                            : 'border-info-600'
                         }`}
                       />
 
@@ -310,14 +310,14 @@ export function RoutingHistoryDrawer({
                           {getActionBadge(actionType)}
 
                           {item.mode && (
-                            <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                            <Badge variant="outline" className="text-xs font-mono uppercase">
                               {item.mode}
                             </Badge>
                           )}
 
                           {/* Superseded indicator */}
                           {isSuperseded && (
-                            <Badge variant="destructive" className="text-[10px] font-semibold">
+                            <Badge variant="destructive" className="text-xs font-semibold">
                               {t('superseded', 'SUPERSEDED')}
                             </Badge>
                           )}
@@ -334,14 +334,14 @@ export function RoutingHistoryDrawer({
                       {/* From -> To Stage Badges */}
                       <div className="flex flex-wrap items-center gap-2 pt-2.5 text-xs">
                         <span className="text-muted-foreground">{t('from', 'From')}:</span>
-                        <Badge variant="secondary" className="font-mono text-[11px]">
+                        <Badge variant="secondary" className="font-mono text-xs">
                           {fromState}
                         </Badge>
                         <ArrowRight className="h-3 w-3 text-muted-foreground" />
                         <span className="text-muted-foreground">{t('to', 'To')}:</span>
                         <Badge
                           variant="secondary"
-                          className={`font-mono text-[11px] font-bold ${
+                          className={`font-mono text-xs font-bold ${
                             isSuperseded ? 'line-through text-muted-foreground' : 'text-foreground'
                           }`}
                         >
@@ -369,21 +369,21 @@ export function RoutingHistoryDrawer({
                         const itemTasks: any[] = item.tasksCompleted || item.tasks_completed || item.meta?.tasks_completed || []
                         if (itemTasks.length === 0) return null
                         return (
-                          <div className="mt-2 text-xs bg-emerald-500/5 border border-emerald-500/20 p-2.5 rounded-lg space-y-1.5">
+                          <div className="mt-2 text-xs bg-success-500/5 border border-success-500/20 p-2.5 rounded-lg space-y-1.5">
                             <div className="flex items-center gap-1.5 font-bold text-foreground">
-                              <ListChecks className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <ListChecks className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                               <span>{t('tasks_completed_heading', 'Tasks Completed')} ({itemTasks.length}):</span>
                             </div>
                             <div className="space-y-1">
                               {itemTasks.slice(0, 3).map((task: any, tIdx: number) => (
-                                <div key={task.id || tIdx} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                                  <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <div key={task.id || tIdx} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                  <CheckCircle2 className="h-3 w-3 text-success-600 dark:text-success-400 shrink-0" />
                                   <span className="font-medium text-foreground truncate">{task.title}</span>
                                   {task.referenceNo && <span className="opacity-75">({task.referenceNo})</span>}
                                 </div>
                               ))}
                               {itemTasks.length > 3 && (
-                                <span className="text-[10px] text-muted-foreground block pl-4 italic">
+                                <span className="text-xs text-muted-foreground block pl-4 italic">
                                   + {itemTasks.length - 3} {t('more_tasks', 'more tasks completed')}
                                 </span>
                               )}
@@ -394,7 +394,7 @@ export function RoutingHistoryDrawer({
 
                       {/* Return Entry Link: "reverses FORWARD of {date}" */}
                       {item.action_type === 'RETURN' && item.parent_return_id && (
-                        <div className="mt-2 text-xs bg-amber-500/10 border border-amber-500/20 p-2 rounded-lg text-amber-800 dark:text-amber-300 flex items-center justify-between">
+                        <div className="mt-2 text-xs bg-warning-500/10 border border-warning-500/20 p-2 rounded-lg text-warning-800 dark:text-warning-300 flex items-center justify-between">
                           <span>
                             {t('reverses_action', 'Reverses prior forward')} · {timeAgo(new Date(item.created_at).getTime())}
                           </span>
@@ -427,14 +427,14 @@ export function RoutingHistoryDrawer({
                       {/* Justification Text (Collapsible) */}
                       <div className="mt-2.5 text-xs bg-muted/30 p-2.5 rounded-lg border border-border/50 space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-muted-foreground uppercase text-[10px] tracking-wider">
+                          <span className="font-semibold text-muted-foreground uppercase text-xs tracking-wider">
                             {t('justification', 'Justification')}
                           </span>
                           {item.justification && item.justification.length > 120 && (
                             <button
                               type="button"
                               onClick={() => toggleJustification(item.routing_action_id)}
-                              className="text-[10px] text-primary hover:underline flex items-center gap-0.5"
+                              className="text-xs text-primary hover:underline flex items-center gap-0.5"
                             >
                               <span>{isExpanded ? t('show_less', 'Less') : t('show_more', 'More')}</span>
                               {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
@@ -453,7 +453,7 @@ export function RoutingHistoryDrawer({
                       {/* Recommendation (accent border) */}
                       {item.recommendation && (
                         <div className="mt-2 text-xs p-2.5 rounded-lg border-l-4 border-l-primary bg-primary/5 border border-primary/20 text-foreground">
-                          <span className="font-bold text-primary block text-[10px] uppercase tracking-wider mb-0.5">
+                          <span className="font-bold text-primary block text-xs uppercase tracking-wider mb-0.5">
                             {t('recommendation', 'Recommendation')}:
                           </span>
                           <p className="whitespace-pre-wrap">{item.recommendation}</p>
@@ -463,7 +463,7 @@ export function RoutingHistoryDrawer({
                       {/* Attachments Section with Preview & Download Capability */}
                       {attachments.length > 0 && (
                         <div className="mt-2.5 pt-2 border-t border-border/50 space-y-1.5">
-                          <span className="text-[11px] text-muted-foreground font-semibold flex items-center gap-1 uppercase tracking-wider">
+                          <span className="text-xs text-muted-foreground font-semibold flex items-center gap-1 uppercase tracking-wider">
                             <Paperclip className="h-3 w-3 text-primary" />
                             <span>{t('attachments', 'Supporting Documents')} ({attachments.length}):</span>
                           </span>
@@ -486,11 +486,11 @@ export function RoutingHistoryDrawer({
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/50 hover:bg-muted text-xs font-medium text-foreground border border-border/70 transition-all shadow-2xs group"
                                 >
                                   <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
-                                  <span className="truncate max-w-[160px] font-mono text-[11px]" title={fileName}>
+                                  <span className="truncate max-w-[160px] font-mono text-xs" title={fileName}>
                                     {fileName}
                                   </span>
                                   {sizeKb && (
-                                    <span className="text-[10px] text-muted-foreground shrink-0">
+                                    <span className="text-xs text-muted-foreground shrink-0">
                                       ({sizeKb} KB)
                                     </span>
                                   )}

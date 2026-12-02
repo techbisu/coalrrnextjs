@@ -195,6 +195,8 @@ export function ManualMilestonePanel({
       ? MODULE_CODES.EMPLOYMENT_APP
       : entityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL
       ? MODULE_CODES.RNR_PAYROLL
+      : entityType === CHECKABLE_ENTITY_TYPES.RNR_COLONY
+      ? MODULE_CODES.RNR_COLONY
       : MODULE_CODES.LAND_SCHEDULE
 
   const { definitions: fetchedDefs } = useMilestoneDefinitions(
@@ -407,7 +409,7 @@ export function ManualMilestonePanel({
       </div>
 
       {hasActiveProcess && !isClaimedByMe && (
-        <div className="flex items-center gap-2 p-3 text-xs bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 rounded-lg">
+        <div className="flex items-center gap-2 p-3 text-xs bg-warning-500/10 border border-warning-500/30 text-warning-700 dark:text-warning-400 rounded-lg">
           <Lock className="h-4 w-4 shrink-0" />
           <span>
             {isTerminal
@@ -445,11 +447,11 @@ export function ManualMilestonePanel({
                     className={cn(
                       'absolute left-0 top-1 size-3 -translate-x-1/2 rounded-full border-2 border-background',
                       isApproved
-                        ? 'bg-emerald-600'
+                        ? 'bg-success-600'
                         : isInProgress
-                          ? 'bg-amber-500 animate-pulse'
+                          ? 'bg-warning-500 animate-pulse'
                           : isRejected
-                            ? 'bg-rose-600'
+                            ? 'bg-destructive-600'
                             : 'bg-muted-foreground'
                     )}
                   />
@@ -469,9 +471,9 @@ export function ManualMilestonePanel({
                       {isApproved && (
                         <Badge
                           variant="outline"
-                          className="gap-1 px-2 py-0.5 text-xs font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30"
+                          className="gap-1 px-2 py-0.5 text-xs font-semibold bg-success-500/15 text-success-800 dark:text-success-300 border-success-500/30"
                         >
-                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                          <CheckCircle2 className="h-3 w-3 text-success-600" />
                           <span>{t('milestones_ui.status_completed', { defaultValue: 'COMPLETED' })}</span>
                         </Badge>
                       )}
@@ -479,9 +481,9 @@ export function ManualMilestonePanel({
                       {isInProgress && (
                         <Badge
                           variant="outline"
-                          className="gap-1 px-2 py-0.5 text-xs font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 animate-pulse"
+                          className="gap-1 px-2 py-0.5 text-xs font-semibold bg-warning-500/15 text-warning-800 dark:text-warning-300 border-warning-500/30 animate-pulse"
                         >
-                          <Clock className="h-3 w-3 text-amber-600 animate-spin" />
+                          <Clock className="h-3 w-3 text-warning-600 animate-spin" />
                           <span>{t('milestones_ui.status_in_progress', { defaultValue: 'IN_PROGRESS' })}</span>
                         </Badge>
                       )}
@@ -489,9 +491,9 @@ export function ManualMilestonePanel({
                       {isPending && (
                         <Badge
                           variant="outline"
-                          className="gap-1 px-2 py-0.5 text-xs font-semibold bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30"
+                          className="gap-1 px-2 py-0.5 text-xs font-semibold bg-muted-500/15 text-muted-700 dark:text-muted-300 border-muted-500/30"
                         >
-                          <Clock className="h-3 w-3 text-slate-500" />
+                          <Clock className="h-3 w-3 text-muted-500" />
                           <span>{t('milestones_ui.status_pending', { defaultValue: 'PENDING' })}</span>
                         </Badge>
                       )}
@@ -546,12 +548,12 @@ export function ManualMilestonePanel({
 
                   {/* Prominent IN_PROGRESS Dispatch Tracking Banner */}
                   {isInProgress && (
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 my-2 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                    <div className="rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 my-2 text-xs text-warning-900 dark:text-warning-200 space-y-1">
                       <div className="flex items-center gap-1.5 font-bold">
-                        <Clock className="h-3.5 w-3.5 text-amber-600" />
+                        <Clock className="h-3.5 w-3.5 text-warning-600" />
                         <span>{t('milestones_ui.dispatch_memo_tracking', { defaultValue: 'Dispatch In Progress' })}</span>
                       </div>
-                      <p className="text-[11px] leading-relaxed">
+                      <p className="text-xs leading-relaxed">
                         <strong>{t('milestones_ui.dispatch_ref', { defaultValue: 'Dispatch Memo No.' })}:</strong>{' '}
                         <span className="font-mono">{m.reference_no || m.dispatch_memo_ref || 'Under Dispatch'}</span>
                         {m.sent_at && (
@@ -633,7 +635,7 @@ export function ManualMilestonePanel({
                 ))}
               </select>
               {effectiveConfig.length > 0 && availableOptions.length < effectiveConfig.length && (
-                <p className="text-[11px] text-muted-foreground">{t('milestones_ui.prereq_note', { defaultValue: 'Earlier statutory milestones must be completed first.' })}</p>
+                <p className="text-xs text-muted-foreground">{t('milestones_ui.prereq_note', { defaultValue: 'Earlier statutory milestones must be completed first.' })}</p>
               )}
             </div>
 

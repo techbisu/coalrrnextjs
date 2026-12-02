@@ -58,7 +58,7 @@ class WorkflowTargetResolverRegistry {
     } catch {}
 
     return {
-      currentStateCode: 'Drafting',
+      currentStateCode: 'DRAFTING',
       workflowCode: moduleCode,
       title: `${entityType}:${entityId}`,
     };

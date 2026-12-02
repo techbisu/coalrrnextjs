@@ -122,6 +122,7 @@ export interface IPayrollsRepository {
   updatePayrollState(id: string, state: string, meta?: any, award_no?: string): Promise<PayrollHeader>;
   deletePayrollLine(lineId: string): Promise<void>;
   findEligibleShares(proposal_id: string): Promise<EligibleShare[]>;
+  isShareRegisterLocked?(proposalId: string): Promise<boolean>;
   checkDoubleAward(share_reg_id: string): Promise<DoubleAwardResult | null>;
   allocateAwardNo(project_id: string): Promise<string>;
   findRateConfig(acqModeId: number, asOfDate?: Date): Promise<CompRateConfigMap>;

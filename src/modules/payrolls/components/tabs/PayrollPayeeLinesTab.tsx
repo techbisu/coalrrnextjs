@@ -31,7 +31,7 @@ import { AddPayrollLineSchema } from '@/shared/schemas/compensation-payroll.sche
 import { PAN_LAST4_LENGTH } from '@/shared/schemas/compensation-payroll.schema'
 import { validateForm, type FieldErrors } from '@/shared/utils/zod-validation'
 import { toast } from 'sonner'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import {
   Plus,
   Trash2,
@@ -80,7 +80,7 @@ interface PayrollPayeeLinesProps {
 export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
   const t = useAppTranslation('payroll_builder')
   const qc = useQueryClient()
-  const isDrafting = dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.DRAFTING
+  const isDrafting = payroll.state === WORKFLOW_STAGE.DRAFTING
 
   // Inspect formula modal state
   const [inspectLine, setInspectLine] = React.useState<PayrollLine | null>(null)
@@ -384,7 +384,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
               </div>
 
               {/* Financial Component Breakdown Grid */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <div className="rounded border bg-card p-2">
                   <span className="text-muted-foreground block text-xs ">Land Base Value:</span>
                   <span className="font-mono font-bold text-foreground">{formatINR(inspectLine.land_value)}</span>
@@ -779,7 +779,7 @@ function PayeeBankCell({ line, onOpen }: { line: PayrollLine; onOpen: () => void
       <Button
         size="sm"
         variant="ghost"
-        className="h-6 text-[11px] px-2 text-warning hover:bg-warning-soft/20 flex items-center gap-1"
+        className="h-6 text-xs px-2 text-warning hover:bg-warning-soft/20 flex items-center gap-1"
         onClick={onOpen}
       >
         <CreditCard className="h-3 w-3" />
@@ -789,7 +789,7 @@ function PayeeBankCell({ line, onOpen }: { line: PayrollLine; onOpen: () => void
   }
 
   if (isLoading) {
-    return <span className="text-[11px] text-muted-foreground">...</span>
+    return <span className="text-xs text-muted-foreground">...</span>
   }
 
   if (!bankData) {
@@ -797,7 +797,7 @@ function PayeeBankCell({ line, onOpen }: { line: PayrollLine; onOpen: () => void
       <Button
         size="sm"
         variant="outline"
-        className="h-6 text-[11px] px-2 text-warning border-warning/40 hover:bg-warning-soft/20 flex items-center gap-1"
+        className="h-6 text-xs px-2 text-warning border-warning/40 hover:bg-warning-soft/20 flex items-center gap-1"
         onClick={onOpen}
       >
         <CreditCard className="h-3 w-3" />
@@ -810,7 +810,7 @@ function PayeeBankCell({ line, onOpen }: { line: PayrollLine; onOpen: () => void
     <Button
       size="sm"
       variant="outline"
-      className="h-6 text-[11px] px-2 text-success-soft-foreground border-success/40 hover:bg-success-soft/20 flex items-center gap-1"
+      className="h-6 text-xs px-2 text-success-soft-foreground border-success/40 hover:bg-success-soft/20 flex items-center gap-1"
       onClick={onOpen}
     >
       <CreditCard className="h-3 w-3" />
@@ -961,7 +961,7 @@ function PayeeBankModal({
                 className="h-8 text-xs"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label className="text-xs">{t('bank.ifsc_code', 'IFSC Code *')}</Label>
                 <Input

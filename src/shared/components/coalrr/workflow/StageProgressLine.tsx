@@ -38,7 +38,7 @@ const NON_LINEAR_EXACT_CODES = new Set<string>([
   P.REJECTED,
   'RETURNED',
   'SUPERSEDED',
-  'LimitBreached',
+  'LIMIT_BREACHED',
 ])
 
 function isExcludedFromLinear(code?: string | null): boolean {
@@ -201,18 +201,18 @@ export function StageProgressLine({
       ? {
           icon: AlertTriangle,
           label: t('stepper.branch_incomplete', 'Incomplete — Obstruction Pending'),
-          cls: 'border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+          cls: 'border-warning-500/40 bg-warning-50 text-warning-700 dark:bg-warning-950/40 dark:text-warning-300',
         }
       : currentStateCode === P.REJECTED
       ? {
           icon: XCircle,
           label: t('stepper.branch_rejected', 'Rejected — Re-survey Required'),
-          cls: 'border-rose-500/40 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
+          cls: 'border-destructive-500/40 bg-destructive-50 text-destructive-700 dark:bg-destructive-950/40 dark:text-destructive-300',
         }
       : {
           icon: AlertTriangle,
           label: currentMatchedState?.label || currentStateCode,
-          cls: 'border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+          cls: 'border-warning-500/40 bg-warning-50 text-warning-700 dark:bg-warning-950/40 dark:text-warning-300',
         }
 
   return (

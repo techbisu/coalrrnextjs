@@ -67,7 +67,7 @@ export async function seedLandSchedule(db: PrismaClient) {
           proj_cd: project.projCd,
           proposal_no: fx.proposal_no,
           acq_mode_id: BigInt(fx.acq_mode_id),
-          overall_status: 'Drafting',
+          overall_status: 'DRAFTING',
           purpose_justification: fx.purpose,
           entry_by: 'system',
           area_cd: fx.area_cd,

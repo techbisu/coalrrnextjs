@@ -115,7 +115,12 @@ export async function POST(req: NextRequest) {
     }
 
     const proc = await db.process.findFirst({
-      where: { entity_type: entityType, entity_id: entityId },
+      where: {
+        entity_type: entityType,
+        entity_id: entityId,
+        flow_code: normalizedModule,
+      },
+      orderBy: { created_at: 'desc' },
     });
     if (!proc) {
       return badRequest('No active workflow process found for this entity');
@@ -215,12 +220,53 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // GAP 2: Wire MULTI_TARGET fan-out — dispatch per-mine concurrence tasks
+    // when forwarding into a multi-target state (e.g. CrossCollieryVerification).
+    // Creates one pending manual_milestone per adjacent mine desk so adjacent
+    // colliery managers receive Form-VII concurrence signature tasks.
+    // Created BEFORE the route transition so that fan-out failures are visible
+    // and not silently swallowed after the transition has committed.
+    let routeDesks: any[] = []
+    if (isMultiTargetState(resolvedTargetState)) {
+      const route = await transitionRouter.resolveRoute({
+        entityType,
+        entityId,
+        targetStateOrPhase: resolvedTargetState,
+        actorUserId: actorId,
+        intent: 'forward',
+        action: resolvedAction,
+      })
+      routeDesks = route.desks.filter(
+        (d: any) => d.scope.level === 'UNIT' && d.scope.mineCd
+      )
+      for (const desk of routeDesks) {
+        await db.manual_milestone.create({
+          data: {
+            entity_type: entityType,
+            entity_id: entityId,
+            milestone_type: 'FORM_VII_CONCURRENCE',
+            outcome: 'PENDING',
+            authority_name: `Multi-mine concurrence: ${desk.scope.mineCd}`,
+            reference_no: desk.scope.mineCd,
+            entry_by: String(actorId),
+            remarks: JSON.stringify({
+              mine_cd: desk.scope.mineCd,
+              area_cd: desk.scope.areaCd,
+              routing_type: 'MULTI_TARGET',
+              vacant: desk.vacant,
+              assignee_count: desk.assignees.length,
+            }),
+          },
+        })
+      }
+    }
+
     const result = await workflowSpineEngine.route({
       processId: proc.id,
       action: resolvedAction,
       toState: resolvedTargetState,
       actorId,
-      actorRoles: target_role ? [target_role] : (auth.user.roles || ['Surveyor']),
+      actorRoles: auth.user.roles || ['Surveyor'],
       actorPermissions: auth.user.permissions || [],
       justification,
       meta: {
@@ -228,55 +274,13 @@ export async function POST(req: NextRequest) {
         assignees: requestedAssignees,
         overrideTarget,
         supportingFileId,
+        multiTargetDesks: routeDesks,
       },
     });
 
     if (!result.isSuccess) {
       const err = result.error;
       return badRequest(typeof err === 'string' ? err : 'Transition failed');
-    }
-
-    // GAP 2: Wire MULTI_TARGET fan-out — dispatch per-mine concurrence tasks
-    // when forwarding into a multi-target state (e.g. CrossCollieryVerification).
-    // Creates one pending manual_milestone per adjacent mine desk so adjacent
-    // colliery managers receive Form-VII concurrence signature tasks.
-    if (isMultiTargetState(resolvedTargetState)) {
-      try {
-        const route = await transitionRouter.resolveRoute({
-          entityType,
-          entityId,
-          targetStateOrPhase: resolvedTargetState,
-          actorUserId: actorId,
-          intent: 'forward',
-          action: resolvedAction,
-        })
-
-        for (const desk of route.desks) {
-          if (desk.scope.level === 'UNIT' && desk.scope.mineCd) {
-            await db.manual_milestone.create({
-              data: {
-                entity_type: entityType,
-                entity_id: entityId,
-                milestone_type: 'FORM_VII_CONCURRENCE',
-                outcome: 'PENDING',
-                authority_name: `Multi-mine concurrence: ${desk.scope.mineCd}`,
-                reference_no: desk.scope.mineCd,
-                entry_by: String(actorId),
-                remarks: JSON.stringify({
-                  mine_cd: desk.scope.mineCd,
-                  area_cd: desk.scope.areaCd,
-                  routing_type: 'MULTI_TARGET',
-                  vacant: desk.vacant,
-                  assignee_count: desk.assignees.length,
-                }),
-              },
-            })
-          }
-        }
-      } catch (err) {
-        // Don't fail the transition if fan-out fails — log and continue
-        console.error('[WorkflowTransition] MULTI_TARGET fan-out failed:', err)
-      }
     }
 
     const routedAssignees =

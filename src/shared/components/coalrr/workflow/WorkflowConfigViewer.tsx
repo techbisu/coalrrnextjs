@@ -189,7 +189,7 @@ export function WorkflowConfigViewer() {
           <TabsTrigger value="recipes" className="text-xs gap-1.5">
             <BookOpen className="h-3.5 w-3.5" />
             <span>{t('phase_3_recipes', 'Phase-3 Recipes Catalog')}</span>
-            <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 font-mono">
+            <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0 font-mono">
               {filteredRecipes.length}
             </Badge>
           </TabsTrigger>
@@ -227,32 +227,32 @@ export function WorkflowConfigViewer() {
                       <tr key={st.state_code} className="hover:bg-muted/20">
                         <td className="p-2.5 pl-4 font-mono font-bold text-foreground">
                           {st.state_code}
-                          <span className="block text-[11px] font-sans font-normal text-muted-foreground">
+                          <span className="block text-xs font-sans font-normal text-muted-foreground">
                             {st.state_name}
                           </span>
                         </td>
                         <td className="p-2.5">
-                          <Badge variant="outline" className="text-[10px] uppercase font-mono">
+                          <Badge variant="outline" className="text-xs uppercase font-mono">
                             {st.phase_category}
                           </Badge>
                         </td>
                         <td className="p-2.5 text-center">
                           {st.allows_edit ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600 inline" />
+                            <CheckCircle2 className="h-4 w-4 text-success-600 inline" />
                           ) : (
                             <Lock className="h-3.5 w-3.5 text-muted-foreground inline opacity-60" />
                           )}
                         </td>
                         <td className="p-2.5 text-center">
                           {st.allows_plot_edit ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600 inline" />
+                            <CheckCircle2 className="h-4 w-4 text-success-600 inline" />
                           ) : (
                             <Lock className="h-3.5 w-3.5 text-muted-foreground inline opacity-60" />
                           )}
                         </td>
                         <td className="p-2.5 text-center pr-4">
                           {st.requires_review ? (
-                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[10px]">
+                            <Badge className="bg-warning-500/15 text-warning-700 dark:text-warning-300 border-warning-500/30 text-xs">
                               YES
                             </Badge>
                           ) : (
@@ -295,14 +295,14 @@ export function WorkflowConfigViewer() {
                         <td className="p-2.5 pl-4 font-mono font-bold text-foreground">
                           <span>{tr.from_state}</span>
                           <span className="text-muted-foreground mx-1">→</span>
-                          <span className="text-emerald-700 dark:text-emerald-400">{tr.to_state}</span>
+                          <span className="text-success-700 dark:text-success-400">{tr.to_state}</span>
                         </td>
                         <td className="p-2.5 font-medium">{tr.required_role}</td>
-                        <td className="p-2.5 font-mono text-[11px] text-muted-foreground">
+                        <td className="p-2.5 font-mono text-xs text-muted-foreground">
                           {tr.required_permission || '—'}
                         </td>
                         <td className="p-2.5 pr-4">
-                          <Badge variant="outline" className="text-[10px] font-mono">
+                          <Badge variant="outline" className="text-xs font-mono">
                             {tr.routing_type}
                           </Badge>
                         </td>
@@ -339,14 +339,14 @@ export function WorkflowConfigViewer() {
                     <tr key={g.id} className="hover:bg-muted/20">
                       <td className="p-2.5 pl-4 font-mono font-bold">{g.display_order}</td>
                       <td className="p-2.5">
-                        <Badge variant="secondary" className="font-mono text-[10px]">
+                        <Badge variant="secondary" className="font-mono text-xs">
                           {g.process_code}
                         </Badge>
                       </td>
                       <td className="p-2.5 font-mono font-semibold text-foreground">{g.group_code}</td>
                       <td className="p-2.5">{g.group_name}</td>
                       <td className="p-2.5 font-mono text-primary font-medium">{g.workflow_state_code}</td>
-                      <td className="p-2.5 pr-4 font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
+                      <td className="p-2.5 pr-4 font-mono text-success-700 dark:text-success-400 font-semibold">
                         {g.required_for_transition || 'NONE'}
                       </td>
                     </tr>
@@ -425,19 +425,19 @@ export function WorkflowConfigViewer() {
                     return (
                       <tr key={r.id} className="hover:bg-muted/20">
                         <td className="p-2.5 pl-4 font-mono font-bold text-muted-foreground">{r.stepOrder}</td>
-                        <td className="p-2.5 font-mono text-[11px] font-semibold text-foreground">
+                        <td className="p-2.5 font-mono text-xs font-semibold text-foreground">
                           {r.groupCode}
                         </td>
                         <td className="p-2.5 font-mono font-bold text-primary">{r.stepKey}</td>
                         <td className="p-2.5 font-medium">{r.requiredRole}</td>
                         <td className="p-2.5">
-                          <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                          <Badge variant="outline" className="text-xs font-mono uppercase">
                             {r.taskType}
                           </Badge>
                         </td>
                         <td className="p-2.5">
                           <Badge
-                            className={`text-[10px] font-semibold ${
+                            className={`text-xs font-semibold ${
                               isSection
                                 ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30'
                                 : isEvent
@@ -448,15 +448,15 @@ export function WorkflowConfigViewer() {
                             {r.completionSource}
                           </Badge>
                         </td>
-                        <td className="p-2.5 font-mono text-[11px] text-muted-foreground">
+                        <td className="p-2.5 font-mono text-xs text-muted-foreground">
                           {r.completionKey || '—'}
                         </td>
-                        <td className="p-2.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        <td className="p-2.5 font-mono text-xs font-semibold text-success-700 dark:text-success-400">
                           {r.sectionKey || '—'}
                         </td>
                         <td className="p-2.5 pr-4 text-center">
                           {r.isBlocking ? (
-                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[10px]">
+                            <Badge className="bg-warning-500/15 text-warning-700 dark:text-warning-300 border-warning-500/30 text-xs">
                               GATE
                             </Badge>
                           ) : (

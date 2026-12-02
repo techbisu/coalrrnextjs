@@ -103,7 +103,7 @@ export function ProjectLimitsCheck({
       </div>
 
       {/* Financial & Job Quota Summary */}
-      <div className="grid grid-cols-2 gap-2 border-t pt-3 text-xs ">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t pt-3 text-xs ">
         <div className="p-2 rounded bg-muted/40">
           <div className="text-muted-foreground">Total Land Cost</div>
           <div className="font-mono font-bold text-foreground">₹{formatNumber(totalLandCostEst, 0)}</div>

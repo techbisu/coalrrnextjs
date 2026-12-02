@@ -63,4 +63,24 @@ export class PrismaMasterLookupRepository implements IMasterLookupRepository {
       orderBy: { mine_en: 'asc' },
     })
   }
+
+  async getApprovedMouzaLgdsByProject(projCd: string): Promise<bigint[]> {
+    const locations = await db.projAprvLocation.findMany({
+      where: {
+        delTs: null,
+        mouzaLgd: { gt: BigInt(0) },
+        approval: {
+          projCd,
+          isActive: true,
+          delTs: null,
+        },
+      },
+      select: {
+        mouzaLgd: true,
+      },
+      distinct: ['mouzaLgd'],
+    })
+
+    return locations.map((loc) => loc.mouzaLgd)
+  }
 }

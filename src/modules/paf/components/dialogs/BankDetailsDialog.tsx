@@ -269,18 +269,18 @@ export function BankDetailsDialog({
                   </span>
                 </div>
                 {passbookFileId ? (
-                  <Badge className="bg-success-soft text-success-soft-foreground border-success gap-1 text-[10px]">
+                  <Badge className="bg-success-soft text-success-soft-foreground border-success gap-1 text-xs">
                     <CheckCircle2 className="w-3 h-3" />
                     {t('status.attached', { defaultMessage: 'Attached' })}
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                  <Badge variant="outline" className="text-xs text-muted-foreground">
                     {t('status.optional', { defaultMessage: 'Optional' })}
                   </Badge>
                 )}
               </div>
 
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {t('step1.passbook_desc', {
                   defaultMessage:
                     'Upload scanned passbook front page or cancelled cheque showing IFSC and account number (.pdf, .jpg, .png).',

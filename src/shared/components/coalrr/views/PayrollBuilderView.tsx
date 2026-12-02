@@ -8,7 +8,7 @@ import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow
 import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/workflow/UnifiedWorkflowTimeline'
 import { StageProgressLine } from '@/shared/components/coalrr/workflow/StageProgressLine'
 import { LimitCheckPanel, type LimitDetails } from '@/shared/components/coalrr/LimitCheckPanel'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { StateBadge } from '@/shared/components/coalrr/StateBadge'
 import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
@@ -406,8 +406,8 @@ export function PayrollBuilderView() {
 
         {/* RIGHT 4 COLUMNS: STICKY SIDEBAR */}
         <div className="lg:col-span-4 space-y-6">
-          {/* Award Publication Banner (when in CmdSanction state) */}
-          {payroll.state === 'CmdSanction' && (
+          {/* Award Publication Banner (when in CMD_SANCTION state) */}
+          {payroll.state === 'CMD_SANCTION' && (
             <Card className="border-warning bg-warning-soft/70 dark:bg-warning-soft dark:border-warning shadow-sm">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-bold text-warning-soft-foreground dark:text-warning-soft-foreground flex items-center gap-1.5">
@@ -432,17 +432,17 @@ export function PayrollBuilderView() {
             </Card>
           )}
 
-          {/* Award Published Terminal Card (when in AwardPublished state) */}
-          {payroll.state === 'AwardPublished' && (
+          {/* Award Published Terminal Card (when in AWARD_PUBLISHED state) */}
+          {payroll.state === 'AWARD_PUBLISHED' && (
             <AwardPublishedTerminalCard payroll={payroll} />
           )}
 
-          {/* Payment Ready DP Terminal Card (when in PaymentReady state) */}
-          {payroll.state === 'PaymentReady' && (
+          {/* Payment Ready DP Terminal Card (when in PAYMENT_READY state) */}
+          {payroll.state === 'PAYMENT_READY' && (
             <Card className="border-success bg-success-soft/70 dark:bg-success-soft dark:border-success-solid shadow-md">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs">
+                  <Badge className="bg-success-600 hover:bg-success-700 text-white font-mono text-xs">
                     Payment Ready
                   </Badge>
                   <span className="font-mono text-xs font-bold text-success-soft-foreground">
@@ -460,8 +460,8 @@ export function PayrollBuilderView() {
             </Card>
           )}
 
-          {/* Rejected Terminal Card (when in Rejected state) */}
-          {dbValueToWorkflowStage(payroll.state) === WORKFLOW_STAGE.REJECTED && (
+          {/* Rejected Terminal Card (when in REJECTED state) */}
+          {payroll.state === WORKFLOW_STAGE.REJECTED && (
             <Card className="border-destructive bg-destructive-soft/70 dark:bg-destructive-soft shadow-md">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">

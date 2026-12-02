@@ -224,7 +224,7 @@ export function WorkflowInboxView() {
   const getUrgencyBadge = (item: ProcessDTO) => {
     if (item.pendingReview) {
       return (
-        <Badge variant="outline" className="text-[10px] bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30 font-semibold gap-1">
+        <Badge variant="outline" className="text-xs bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30 font-semibold gap-1">
           <Clock className="h-2.5 w-2.5" />
           <span>PENDING REVIEW</span>
         </Badge>
@@ -233,14 +233,14 @@ export function WorkflowInboxView() {
     const stateLower = item.state.toLowerCase()
     if (stateLower.includes('blocked') || stateLower.includes('dispute') || stateLower.includes('failed')) {
       return (
-        <Badge variant="destructive" className="text-[10px] font-semibold gap-1">
+        <Badge variant="destructive" className="text-xs font-semibold gap-1">
           <AlertTriangle className="h-2.5 w-2.5" />
           <span>BLOCKED</span>
         </Badge>
       )
     }
     return (
-      <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-semibold gap-1">
+      <Badge variant="outline" className="text-xs bg-success-500/10 text-success-700 dark:text-success-300 border-success-500/30 font-semibold gap-1">
         <CheckCircle2 className="h-2.5 w-2.5" />
         <span>ACTIVE</span>
       </Badge>
@@ -261,8 +261,8 @@ export function WorkflowInboxView() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {t('title', 'Workflow Dynamic Inbox')}
             </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-success-500/10 px-2.5 py-0.5 text-xs font-medium text-success-600 dark:text-success-400 border border-success-500/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-success-500 animate-pulse" />
               <span>{t('spine_connected', 'Spine Connected')}</span>
             </span>
           </div>
@@ -366,7 +366,7 @@ export function WorkflowInboxView() {
 
         {/* 10 Module Chips */}
         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/50">
-          <span className="text-[11px] font-semibold text-muted-foreground mr-1 flex items-center gap-1">
+          <span className="text-xs font-semibold text-muted-foreground mr-1 flex items-center gap-1">
             <Filter className="h-3 w-3" />
             {t('module_filter', 'Module:')}
           </span>
@@ -375,7 +375,7 @@ export function WorkflowInboxView() {
             type="button"
             onClick={() => { setSelectedModule('ALL'); setPage(1); }}
             className={cn(
-              'rounded-full px-2.5 py-1 text-[11px] font-medium transition-all',
+              'rounded-full px-2.5 py-1 text-xs font-medium transition-all',
               selectedModule === 'ALL'
                 ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -392,7 +392,7 @@ export function WorkflowInboxView() {
                 type="button"
                 onClick={() => { setSelectedModule(m.code); setPage(1); }}
                 className={cn(
-                  'rounded-full px-2.5 py-1 text-[11px] font-medium transition-all',
+                  'rounded-full px-2.5 py-1 text-xs font-medium transition-all',
                   isSelected
                     ? 'bg-primary text-primary-foreground shadow-xs font-bold'
                     : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -431,7 +431,7 @@ export function WorkflowInboxView() {
             {/* Desktop Table View (hidden on small screens) */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-muted/40 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b">
+                <thead className="bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground border-b">
                   <tr>
                     <th className="py-3 px-4">{t('col_entity', 'Entity Identifier')}</th>
                     <th className="py-3 px-4">{t('col_module', 'Module Flow')}</th>
@@ -462,7 +462,7 @@ export function WorkflowInboxView() {
                         </td>
 
                         <td className="py-3 px-4 font-medium text-muted-foreground">
-                          <Badge variant="outline" className="font-mono text-[10px]">
+                          <Badge variant="outline" className="font-mono text-xs">
                             {item.flowCode}
                           </Badge>
                         </td>
@@ -477,22 +477,22 @@ export function WorkflowInboxView() {
 
                         <td className="py-3 px-4">
                           {isClaimedByMe ? (
-                            <Badge className="bg-emerald-600 text-white text-[10px] font-semibold gap-1">
+                            <Badge className="bg-success-600 text-white text-xs font-semibold gap-1">
                               <UserCheck className="h-2.5 w-2.5" />
                               <span>Claimed by You</span>
                             </Badge>
                           ) : isClaimedByOther ? (
-                            <Badge variant="secondary" className="text-[10px] text-muted-foreground font-mono">
+                            <Badge variant="secondary" className="text-xs text-muted-foreground font-mono">
                               User #{item.claimedBy}
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                            <Badge variant="outline" className="text-xs text-muted-foreground">
                               Unassigned Pool
                             </Badge>
                           )}
                         </td>
 
-                        <td className="py-3 px-4 text-muted-foreground text-[11px] font-mono">
+                        <td className="py-3 px-4 text-muted-foreground text-xs font-mono">
                           {timeAgo(item.stateEnteredAt)}
                         </td>
 
@@ -504,7 +504,7 @@ export function WorkflowInboxView() {
                                 variant="outline"
                                 onClick={() => claimMutation.mutate({ processId: item.id, action: 'RELEASE' })}
                                 disabled={claimMutation.isPending}
-                                className="h-7 text-[11px] gap-1 hover:bg-destructive/10 hover:text-destructive"
+                                className="h-7 text-xs gap-1 hover:bg-destructive/10 hover:text-destructive"
                               >
                                 <UserX className="h-3 w-3" />
                                 <span>Unclaim</span>
@@ -515,7 +515,7 @@ export function WorkflowInboxView() {
                                 variant="outline"
                                 onClick={() => claimMutation.mutate({ processId: item.id, action: 'CLAIM' })}
                                 disabled={claimMutation.isPending}
-                                className="h-7 text-[11px] gap-1 hover:bg-emerald-500/10 hover:text-emerald-700"
+                                className="h-7 text-xs gap-1 hover:bg-success-500/10 hover:text-success-700"
                               >
                                 <UserCheck className="h-3 w-3" />
                                 <span>Claim Desk</span>
@@ -527,7 +527,7 @@ export function WorkflowInboxView() {
                               onClick={() => handleTakeAction(item)}
                               disabled={isClaimedByOther && !privileged}
                               title={isClaimedByOther && !privileged ? `Claimed by User #${item.claimedBy} — Locked` : undefined}
-                              className="h-7 text-[11px] gap-1 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs font-semibold disabled:opacity-50"
+                              className="h-7 text-xs gap-1 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs font-semibold disabled:opacity-50"
                             >
                               {isClaimedByOther && !privileged ? (
                                 <>
@@ -572,11 +572,11 @@ export function WorkflowInboxView() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <Badge variant="outline" className="font-mono text-[10px]">
+                      <Badge variant="outline" className="font-mono text-xs">
                         {item.flowCode}
                       </Badge>
                       <span className="font-semibold text-foreground">{item.state}</span>
-                      <span className="text-muted-foreground font-mono text-[11px]">
+                      <span className="text-muted-foreground font-mono text-xs">
                         &bull; {timeAgo(item.stateEnteredAt)}
                       </span>
                     </div>
@@ -584,15 +584,15 @@ export function WorkflowInboxView() {
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40">
                       <div>
                         {isClaimedByMe ? (
-                          <Badge className="bg-emerald-600 text-white text-[10px]">
+                          <Badge className="bg-success-600 text-white text-xs">
                             Claimed by You
                           </Badge>
                         ) : !item.claimedBy ? (
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-xs">
                             Unassigned Pool
                           </Badge>
                         ) : (
-                          <Badge variant="secondary" className="text-[10px]">
+                          <Badge variant="secondary" className="text-xs">
                             Claimed: User #{item.claimedBy}
                           </Badge>
                         )}
@@ -604,7 +604,7 @@ export function WorkflowInboxView() {
                             size="sm"
                             variant="outline"
                             onClick={() => claimMutation.mutate({ processId: item.id, action: 'RELEASE' })}
-                            className="h-7 text-[11px]"
+                            className="h-7 text-xs"
                           >
                             Unclaim
                           </Button>
@@ -613,7 +613,7 @@ export function WorkflowInboxView() {
                             size="sm"
                             variant="outline"
                             onClick={() => claimMutation.mutate({ processId: item.id, action: 'CLAIM' })}
-                            className="h-7 text-[11px]"
+                            className="h-7 text-xs"
                           >
                             Claim
                           </Button>
@@ -623,7 +623,7 @@ export function WorkflowInboxView() {
                           size="sm"
                           onClick={() => handleTakeAction(item)}
                           disabled={isClaimedByOther && !privileged}
-                          className="h-7 text-[11px] font-semibold bg-primary text-primary-foreground disabled:opacity-50"
+                          className="h-7 text-xs font-semibold bg-primary text-primary-foreground disabled:opacity-50"
                         >
                           {isClaimedByOther && !privileged ? 'Locked' : 'Take Action'}
                         </Button>

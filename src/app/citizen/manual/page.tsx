@@ -80,12 +80,12 @@ export default async function CitizenManualHubPage() {
   return (
     <div className="flex-1 p-4 md:p-8 max-w-6xl mx-auto space-y-8">
       {/* Hero Banner */}
-      <div className="relative rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-emerald-500/10 via-card to-emerald-500/5 text-foreground border border-emerald-500/20 shadow-xs overflow-hidden">
+      <div className="relative rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-emerald-500/10 via-card to-emerald-500/5 text-foreground border border-success-500/20 shadow-xs overflow-hidden">
         <div className="space-y-4 max-w-3xl relative z-10">
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant="outline"
-              className="border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-xs font-semibold py-0.5 px-2"
+              className="border-success-500/40 bg-success-50 text-success-700 dark:border-success-800 dark:bg-success-950/60 dark:text-success-300 text-xs font-semibold py-0.5 px-2"
             >
               <Scale className="h-3 w-3 mr-1 inline" />
               Statutory Citizen Guides
@@ -109,7 +109,7 @@ export default async function CitizenManualHubPage() {
           <div className="pt-2 flex flex-wrap items-center gap-4 text-xs">
             <a
               href={`tel:${citizenConfig.contact.tollFreeHelpline.replace(/[^0-9]/g, '')}`}
-              className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+              className="inline-flex items-center gap-1.5 font-bold text-success-700 dark:text-success-300 hover:underline"
             >
               <Phone className="h-3.5 w-3.5" />
               <span>Toll-Free Helpline: {citizenConfig.contact.tollFreeHelpline}</span>
@@ -143,18 +143,18 @@ export default async function CitizenManualHubPage() {
               <Link
                 key={doc.id}
                 href={`/citizen/manual/${doc.slugPath}`}
-                className="group relative rounded-xl border border-border/80 bg-card p-5 hover:border-emerald-500/50 hover:shadow-md transition-all flex flex-col justify-between"
+                className="group relative rounded-xl border border-border/80 bg-card p-5 hover:border-success-500/50 hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-success-500/10 border border-success-500/20 text-success-600 dark:text-success-400 group-hover:bg-success-600 group-hover:text-white transition-colors">
                       <Icon className="h-5 w-5" />
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className="text-[10px] font-semibold py-0 px-2 h-4 border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-300">
+                      <Badge variant="outline" className="text-xs font-semibold py-0 px-2 h-4 border-success-300 text-success-700 dark:border-success-800 dark:text-success-300">
                         {meta.badge}
                       </Badge>
-                      <span className="text-[10px] font-mono text-muted-foreground flex items-center gap-1">
+                      <span className="text-xs font-mono text-muted-foreground flex items-center gap-1">
                         <Clock className="h-2.5 w-2.5" />
                         {doc.readingTimeMinutes} min
                       </span>
@@ -162,7 +162,7 @@ export default async function CitizenManualHubPage() {
                   </div>
 
                   <div>
-                    <h3 className="text-sm font-bold text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors leading-snug">
+                    <h3 className="text-sm font-bold text-foreground group-hover:text-success-600 dark:group-hover:text-success-400 transition-colors leading-snug">
                       {idx + 1}. {doc.title}
                     </h3>
                     <p className="mt-1 text-xs text-muted-foreground leading-relaxed line-clamp-3">
@@ -171,7 +171,7 @@ export default async function CitizenManualHubPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-border/60 flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <div className="mt-4 pt-3 border-t border-border/60 flex items-center justify-between text-xs font-semibold text-success-600 dark:text-success-400">
                   <span className="text-[10.5px] font-mono text-muted-foreground truncate max-w-[200px]">
                     {meta.statutoryRef}
                   </span>
@@ -189,7 +189,7 @@ export default async function CitizenManualHubPage() {
       {/* Statutory Footer Warning Notice */}
       <div className="rounded-xl border border-border/80 bg-muted/20 p-5 space-y-2 text-xs text-muted-foreground">
         <div className="flex items-center gap-2 font-bold text-foreground">
-          <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <ShieldCheck className="h-4 w-4 text-success-600 dark:text-success-400" />
           <span>Statutory Compliance &amp; DPDP Act 2023 Disclosure</span>
         </div>
         <p className="leading-relaxed">

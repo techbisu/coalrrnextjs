@@ -2,7 +2,6 @@ import { randomUUID } from 'crypto';
 import Decimal from 'decimal.js';
 import { db } from '@/lib/db';
 import type { TxClient } from '@/core/database/ITransactionManager';
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages';
 import {
   IPossessionRepository,
   UnlockGateStatus,
@@ -21,9 +20,10 @@ import {
   VerifyCbaChecklistItemInput,
 } from '@/shared/schemas/possession.schema';
 import { RESOLVED_EVICTION_STATUSES } from '@/shared/schemas/encroachment.schema';
-import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
+import { ACQ_MODE_ID, MODULE_CODES } from '@/core/config/module-codes.config';
 import { disbursementConfig } from '@/core/config/disbursement.config';
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config';
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages';
 import { BoundaryDemarcationService } from '@/domain/services/possession/BoundaryDemarcationService';
 import { nowEpoch } from '@/shared/utils/epoch';
 
@@ -326,22 +326,22 @@ export class PrismaPossessionRepository implements IPossessionRepository {
         },
       })
     ).catch(() => null);
-    const ledgerEntry = !paymentOrder && (db as any).form_d_ledger?.findFirst
-      ? await Promise.resolve(
-          db.form_d_ledger.findFirst({
-            where: {
-              proposal_id: proposalId,
-              state: { in: ['executed', 'EXECUTED', 'RELEASED', 'released', 'SETTLED', 'settled', 'RECONCILED', 'reconciled'] },
-            },
-          })
-        ).catch(() => null)
-      : null;
+    const ledgerEntry = !paymentOrder && db.form_d_ledger?.findFirst
+          ? await Promise.resolve(
+              db.form_d_ledger.findFirst({
+                where: {
+                  proposal_id: proposalId,
+                  state: { in: ['executed', 'EXECUTED', 'RELEASED', 'released', 'SETTLED', 'settled', 'RECONCILED', 'reconciled'] },
+                },
+              })
+            ).catch(() => null)
+          : null;
     const paymentRecorded = Boolean(paymentOrder || ledgerEntry);
 
     // M7 R&R payroll & settlement check (rnr.payroll + settled R&R order or Form-D R&R ledger)
-    let rrPaymentCleared = true;
-    if ((db as any).payroll?.findMany) {
-      const rnrPayrolls = await Promise.resolve(
+        let rrPaymentCleared = true;
+        if (db.payroll?.findMany) {
+          const rnrPayrolls = await Promise.resolve(
         db.payroll.findMany({
           where: {
             proposal_id: proposalId,
@@ -394,8 +394,8 @@ export class PrismaPossessionRepository implements IPossessionRepository {
             })
           ).catch(() => null);
 
-          const rnrLedger = !rnrOrder && (db as any).form_d_ledger?.findFirst
-            ? await Promise.resolve(
+          const rnrLedger = !rnrOrder && db.form_d_ledger?.findFirst
+                      ? await Promise.resolve(
                 db.form_d_ledger.findFirst({
                   where: {
                     proposal_id: proposalId,
@@ -412,15 +412,15 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     }
 
     // Stage-II Forest Clearance in edx schema
-    const forestStage2 = await Promise.resolve(
-      db.exchange?.findFirst?.({
-        where: {
-          entity_id: proposalId,
-          exchange_type: { in: ['FCA_STAGE_II', 'FOREST_STAGE2'] },
-          outcome_code: 'APPROVED',
-        },
-      })
-    ).catch(() => null);
+        const forestStage2 = await Promise.resolve(
+          db.exchange?.findFirst?.({
+            where: {
+              entity_id: proposalId,
+              exchange_type: { in: ['FCA_STAGE_II', 'FOREST_STAGE2'] },
+              outcome_code: WORKFLOW_STAGE.APPROVED,
+            },
+          })
+        ).catch(() => null);
 
     const blockers: string[] = [];
 
@@ -557,9 +557,9 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     }
 
     private getDb(tx?: TxClient): any {
-    if (tx) return tx as any;
-    return db as any;
-  }
+        if (tx) return tx;
+        return db;
+      }
 
   async createRecord(record: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity> {
     const client = this.getDb(tx);
@@ -676,9 +676,9 @@ export class PrismaPossessionRepository implements IPossessionRepository {
       return this.mapRecord(updated);
     };
 
-    if (!tx && data.status === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED && typeof (db as any).$transaction === 'function') {
-      return (db as any).$transaction(async (innerTx: any) => runUpdate(innerTx));
-    }
+    if (!tx && data.status === WORKFLOW_STATES.POSSESSION.SIGNED_LOCKED && typeof db.$transaction === 'function') {
+          return db.$transaction(async (innerTx: any) => runUpdate(innerTx));
+        }
 
     return runUpdate(this.getDb(tx));
   }
@@ -1409,10 +1409,10 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     };
 
     if (tx) {
-      return runInTx(this.getDb(tx));
-    }
-    return (db as any).$transaction(async (innerTx: any) => runInTx(innerTx));
-  }
+          return runInTx(this.getDb(tx));
+        }
+        return db.$transaction(async (innerTx: any) => runInTx(innerTx));
+      }
 
   async createCbaPossessionProposal(
     input: CreateCbaPossessionProposalInput,
@@ -1564,9 +1564,19 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     };
 
     if (tx) {
-      return runInTx(this.getDb(tx));
-    }
-    return (db as any).$transaction(async (innerTx: any) => runInTx(innerTx));
+          return runInTx(this.getDb(tx));
+        }
+        return db.$transaction(async (innerTx: any) => runInTx(innerTx));
+      }
+
+  async countCbaChecklistRules(): Promise<number> {
+    return db.checklist_requirement_rule.count({
+      where: {
+        module_code: MODULE_CODES.POSSESSION,
+        chk_code: { startsWith: 'POSSESSION_CBA_CHK_' },
+        is_active: true,
+      },
+    });
   }
 
   async getCbaChecklist(proposalId: string): Promise<any[]> {

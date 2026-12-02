@@ -123,7 +123,7 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
       show_if: {
         op: 'in',
         field: 'current_state',
-        value: ['Drafting', 'UnitSubmitted'],
+        value: ['DRAFTING', 'UNIT_SUBMITTED'],
       },
       input_schema: {
         type: 'generated_document',
@@ -153,7 +153,7 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
       show_if: {
         op: 'in',
         field: 'current_state',
-        value: ['AreaVetting', 'HQ_VETTING', 'HqVetting'],
+        value: ['AREA_VETTING', 'HQ_VETTING'],
       },
       input_schema: {
         type: 'generated_document',
@@ -183,7 +183,7 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
       show_if: {
         op: 'in',
         field: 'current_state',
-        value: ['DirectorConsent', 'DIRECTOR_CONSENT', 'CmdSanction', 'CMD_SANCTION', 'AwardPublished', 'AWARD_PUBLISHED'],
+        value: ['DIRECTOR_CONSENT', 'CMD_SANCTION', 'AWARD_PUBLISHED'],
       },
       input_schema: {
         type: 'generated_document',

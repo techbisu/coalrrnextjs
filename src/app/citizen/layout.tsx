@@ -43,7 +43,7 @@ export default async function CitizenLayout({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-emerald-500/20 selection:text-emerald-900 dark:selection:text-emerald-200">
+    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-success-500/20 selection:text-success-900 dark:selection:text-success-200">
       <CitizenHeader citizen={citizen} />
       <main className="flex-1 flex flex-col w-full">
         {children}

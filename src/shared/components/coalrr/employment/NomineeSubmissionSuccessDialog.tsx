@@ -111,7 +111,7 @@ export function NomineeSubmissionSuccessDialog({
   return (
     <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
       <DialogContent
-        className="max-w-xl p-0 max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 border border-purple-200/80 dark:border-purple-900/60 shadow-2xl rounded-2xl"
+        className="max-w-xl p-0 max-h-[90vh] overflow-y-auto bg-white dark:bg-muted-900 border border-purple-200/80 dark:border-purple-900/60 shadow-2xl rounded-2xl"
         showCloseButton={true}
       >
         {/* Top Decorative Header Banner */}
@@ -125,8 +125,8 @@ export function NomineeSubmissionSuccessDialog({
           </div>
 
           <DialogHeader className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 self-center rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-semibold text-purple-100 border border-white/20 backdrop-blur-xs mx-auto mb-1">
-              <Sparkles className="h-3 w-3 text-amber-300" />
+            <div className="inline-flex items-center gap-1.5 self-center rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-purple-100 border border-white/20 backdrop-blur-xs mx-auto mb-1">
+              <Sparkles className="h-3 w-3 text-warning-300" />
               <span>
                 {t(
                   "success_dialog.statutory_badge",
@@ -154,10 +154,10 @@ export function NomineeSubmissionSuccessDialog({
         {/* Modal Body */}
         <div className="p-5 sm:p-6 space-y-4">
           {/* Application Reference Card */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-2.5">
+          <div className="rounded-xl border border-muted-200 dark:border-muted-800 bg-muted-50/70 dark:bg-muted-950/50 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-muted-200/80 dark:border-muted-800 pb-2.5">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
                   {t(
                     "success_dialog.app_ref",
                     "Official Application Reference"
@@ -170,7 +170,7 @@ export function NomineeSubmissionSuccessDialog({
                   <button
                     type="button"
                     onClick={handleCopyCode}
-                    className="p-1 rounded-md text-slate-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    className="p-1 rounded-md text-muted-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-muted-800 transition-colors cursor-pointer"
                     title={t("success_dialog.copy_tooltip", "Copy Application Code")}
                   >
                     {copied ? (
@@ -198,31 +198,31 @@ export function NomineeSubmissionSuccessDialog({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
-                <span className="text-[11px] text-muted-foreground block font-medium flex items-center gap-1">
+                <span className="text-xs text-muted-foreground block font-medium flex items-center gap-1">
                   <User className="h-3 w-3" />
                   {t("success_dialog.candidate_name", "Nominee Candidate")}
                 </span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100 truncate block mt-0.5">
+                <span className="font-semibold text-muted-900 dark:text-muted-100 truncate block mt-0.5">
                   {application.nominee_name || t("common.candidate", "Nominee Candidate")}
                 </span>
               </div>
 
               <div>
-                <span className="text-[11px] text-muted-foreground block font-medium flex items-center gap-1">
+                <span className="text-xs text-muted-foreground block font-medium flex items-center gap-1">
                   <Building2 className="h-3 w-3" />
                   {t("success_dialog.colliery_project", "Colliery Project")}
                 </span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100 truncate block mt-0.5">
+                <span className="font-semibold text-muted-900 dark:text-muted-100 truncate block mt-0.5">
                   {application.project_name || t("success_dialog.default_project", "ECL Project Area")}
                 </span>
               </div>
 
               <div>
-                <span className="text-[11px] text-muted-foreground block font-medium flex items-center gap-1">
+                <span className="text-xs text-muted-foreground block font-medium flex items-center gap-1">
                   <Scale className="h-3 w-3" />
                   {t("success_dialog.pooled_acreage", "Pooled Acreage")}
                 </span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono block mt-0.5">
+                <span className="font-semibold text-muted-900 dark:text-muted-100 font-mono block mt-0.5">
                   {application.pooled_acreage !== undefined && application.pooled_acreage !== null
                     ? `${formatFixedNumber(Number(application.pooled_acreage), 4)} Acres`
                     : t("success_dialog.threshold_met", "Threshold Met")}
@@ -232,9 +232,9 @@ export function NomineeSubmissionSuccessDialog({
           </div>
 
           {/* 4-Step Statutory Action Guide */}
-          <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-900/50 bg-gradient-to-br from-indigo-50/80 via-purple-50/40 to-indigo-50/60 dark:from-indigo-950/30 dark:via-purple-950/20 dark:to-indigo-950/30 p-3.5 space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-indigo-950 dark:text-indigo-200">
-              <ShieldCheck className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+          <div className="rounded-xl border border-info-200/80 dark:border-info-900/50 bg-gradient-to-br from-indigo-50/80 via-purple-50/40 to-indigo-50/60 dark:from-indigo-950/30 dark:via-purple-950/20 dark:to-indigo-950/30 p-3.5 space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-info-950 dark:text-info-200">
+              <ShieldCheck className="h-4 w-4 text-info-600 dark:text-info-400 shrink-0" />
               <span>
                 {t(
                   "success_dialog.action_guide_title",
@@ -243,23 +243,23 @@ export function NomineeSubmissionSuccessDialog({
               </span>
             </div>
 
-            <p className="text-[11px] text-indigo-900/90 dark:text-indigo-300 leading-relaxed">
+            <p className="text-xs text-info-900/90 dark:text-info-300 leading-relaxed">
               {t(
                 "success_dialog.action_guide_desc",
                 "Under ECL employment intake norms, download your pre-filled statutory forms, execute physical wet-ink signatures along with two permanent ECL employee witnesses, and upload scanned copies."
               )}
             </p>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[10px]">
-              <div className="bg-white/90 dark:bg-slate-900/70 p-2.5 rounded-lg border border-indigo-100 dark:border-indigo-900/60 text-center flex flex-col justify-between space-y-1">
-                <div className="flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
+              <div className="bg-white/90 dark:bg-muted-900/70 p-2.5 rounded-lg border border-info-100 dark:border-info-900/60 text-center flex flex-col justify-between space-y-1">
+                <div className="flex items-center justify-center text-info-600 dark:text-info-400">
                   <Download className="h-4 w-4" />
                 </div>
                 <div>
-                  <span className="font-bold text-indigo-900 dark:text-indigo-200 block">
+                  <span className="font-bold text-info-900 dark:text-info-200 block">
                     {t("success_dialog.step1_title", "1. Download")}
                   </span>
-                  <span className="text-muted-foreground text-[9px] line-clamp-2">
+                  <span className="text-muted-foreground text-xs line-clamp-2">
                     {t(
                       "success_dialog.step1_desc",
                       "Pre-filled Form-V & Form-VI (PDF via DocxEngine)"
@@ -268,29 +268,29 @@ export function NomineeSubmissionSuccessDialog({
                 </div>
               </div>
 
-              <div className="bg-white/90 dark:bg-slate-900/70 p-2.5 rounded-lg border border-indigo-100 dark:border-indigo-900/60 text-center flex flex-col justify-between space-y-1">
-                <div className="flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <div className="bg-white/90 dark:bg-muted-900/70 p-2.5 rounded-lg border border-info-100 dark:border-info-900/60 text-center flex flex-col justify-between space-y-1">
+                <div className="flex items-center justify-center text-info-600 dark:text-info-400">
                   <Printer className="h-4 w-4" />
                 </div>
                 <div>
-                  <span className="font-bold text-indigo-900 dark:text-indigo-200 block">
+                  <span className="font-bold text-info-900 dark:text-info-200 block">
                     {t("success_dialog.step2_title", "2. Print")}
                   </span>
-                  <span className="text-muted-foreground text-[9px] line-clamp-2">
+                  <span className="text-muted-foreground text-xs line-clamp-2">
                     {t("success_dialog.step2_desc", "Print on legal bond paper")}
                   </span>
                 </div>
               </div>
 
-              <div className="bg-white/90 dark:bg-slate-900/70 p-2.5 rounded-lg border border-indigo-100 dark:border-indigo-900/60 text-center flex flex-col justify-between space-y-1">
-                <div className="flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <div className="bg-white/90 dark:bg-muted-900/70 p-2.5 rounded-lg border border-info-100 dark:border-info-900/60 text-center flex flex-col justify-between space-y-1">
+                <div className="flex items-center justify-center text-info-600 dark:text-info-400">
                   <PenTool className="h-4 w-4" />
                 </div>
                 <div>
-                  <span className="font-bold text-indigo-900 dark:text-indigo-200 block">
+                  <span className="font-bold text-info-900 dark:text-info-200 block">
                     {t("success_dialog.step3_title", "3. Wet-Ink Sign")}
                   </span>
-                  <span className="text-muted-foreground text-[9px] line-clamp-2">
+                  <span className="text-muted-foreground text-xs line-clamp-2">
                     {t(
                       "success_dialog.step3_desc",
                       "Candidate sign + 2 ECL witnesses (with UM & stamp)"
@@ -299,15 +299,15 @@ export function NomineeSubmissionSuccessDialog({
                 </div>
               </div>
 
-              <div className="bg-white/90 dark:bg-slate-900/70 p-2.5 rounded-lg border border-indigo-100 dark:border-indigo-900/60 text-center flex flex-col justify-between space-y-1">
-                <div className="flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <div className="bg-white/90 dark:bg-muted-900/70 p-2.5 rounded-lg border border-info-100 dark:border-info-900/60 text-center flex flex-col justify-between space-y-1">
+                <div className="flex items-center justify-center text-info-600 dark:text-info-400">
                   <UploadCloud className="h-4 w-4" />
                 </div>
                 <div>
-                  <span className="font-bold text-indigo-900 dark:text-indigo-200 block">
+                  <span className="font-bold text-info-900 dark:text-info-200 block">
                     {t("success_dialog.step4_title", "4. Upload")}
                   </span>
-                  <span className="text-muted-foreground text-[9px] line-clamp-2">
+                  <span className="text-muted-foreground text-xs line-clamp-2">
                     {t(
                       "success_dialog.step4_desc",
                       "Upload signed scans in Document Center"
@@ -345,15 +345,15 @@ export function NomineeSubmissionSuccessDialog({
               type="button"
               variant="outline"
               onClick={() => handleDownloadDoc("form-vi")}
-              className="w-full h-9 text-xs font-medium border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 gap-1.5 cursor-pointer"
+              className="w-full h-9 text-xs font-medium border-info-200 dark:border-info-800 text-info-900 dark:text-info-200 hover:bg-info-50 dark:hover:bg-info-950/40 gap-1.5 cursor-pointer"
             >
-              <FileCheck2 className="h-3.5 w-3.5 text-indigo-600" />
+              <FileCheck2 className="h-3.5 w-3.5 text-info-600" />
               <span>{t("success_dialog.btn_download_form_vi", "Download Pre-filled Form-VI (PDF)")}</span>
             </Button>
           </div>
 
           {/* Primary & Secondary Navigation Actions */}
-          <div className="space-y-2 pt-1 border-t border-slate-200/80 dark:border-slate-800">
+          <div className="space-y-2 pt-1 border-t border-muted-200/80 dark:border-muted-800">
             <Button
               type="button"
               onClick={() => onProceedToUpload(application)}
@@ -373,7 +373,7 @@ export function NomineeSubmissionSuccessDialog({
               type="button"
               variant="ghost"
               onClick={onClose}
-              className="w-full h-9 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="w-full h-9 text-xs font-semibold text-muted-700 dark:text-muted-300 hover:bg-muted-100 dark:hover:bg-muted-800 cursor-pointer"
             >
               {t("success_dialog.btn_dashboard", "Go to Dashboard (Upload Later)")}
             </Button>

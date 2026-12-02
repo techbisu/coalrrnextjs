@@ -79,7 +79,7 @@ export const employmentConfig = {
   applicationCodePrefix: 'EMP',
 
   // ── Gates ───────────────────────────────────────────────────────────────
-  // Reference numbers for the 8 appointment gates (for error messages/audit).
+  // Reference numbers for the 9 appointment gates (for error messages/audit).
   gates: {
     POOL_THRESHOLD: 1,
     ALL_CONTRIBUTIONS_ACTIVE: 2,
@@ -89,6 +89,7 @@ export const employmentConfig = {
     PAN_NOT_ALREADY_EMPLOYED: 6,
     QUOTA_REMAINING: 7,
     PATTA_POSSESSION: 8,
+    MONETARY_NOT_EXHAUSTED: 9,
   } as const,
 
   // ── Pagination ──────────────────────────────────────────────────────────

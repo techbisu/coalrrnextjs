@@ -85,7 +85,7 @@ export function PafOverviewTab({ family, t, onRefresh }: PafOverviewTabProps) {
         subtitle={t('step1.demographics_subtitle', { defaultMessage: 'Primary claimant personal profile, social category, and statutory entitlement status' })}
         badge={
           family.is_displaced ? (
-            <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 gap-1 text-xs">
+            <Badge className="bg-warning-500/10 text-warning-700 dark:text-warning-400 border-warning-500/30 gap-1 text-xs">
               <MapPin className="w-3 h-3" /> {t('status.displaced', { defaultMessage: 'Displaced Family' })}
             </Badge>
           ) : (
@@ -148,7 +148,7 @@ export function PafOverviewTab({ family, t, onRefresh }: PafOverviewTabProps) {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-6 text-[10px] px-2 gap-1 text-primary border-primary/30 hover:bg-primary/5"
+                  className="h-6 text-xs px-2 gap-1 text-primary border-primary/30 hover:bg-primary/5"
                   onClick={handleVerifyPan}
                   disabled={isVerifyingPan}
                 >
@@ -186,7 +186,7 @@ export function PafOverviewTab({ family, t, onRefresh }: PafOverviewTabProps) {
           )}
 
           {family.is_displaced && (
-            <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30">
+            <Badge variant="secondary" className="bg-warning-500/10 text-warning-700 dark:text-warning-400 border-warning-500/30">
               {t('flags.resettlement_priority', { defaultMessage: 'R&R Colony Priority' })}
             </Badge>
           )}
@@ -297,12 +297,12 @@ export function PafOverviewTab({ family, t, onRefresh }: PafOverviewTabProps) {
               {t('fields.branch_name', { defaultMessage: 'Branch:' })} <strong>{bank.branch_name || family.branch_name || '—'}</strong>
             </div>
             {passbookFileId ? (
-              <Badge className="bg-success-soft text-success-soft-foreground border-success gap-1 text-[11px]">
+              <Badge className="bg-success-soft text-success-soft-foreground border-success gap-1 text-xs">
                 <CheckCircle2 className="w-3 h-3" />
                 {t('status.attached', { defaultMessage: 'Document Attached' })}
               </Badge>
             ) : (
-              <Badge variant="outline" className="text-[11px] text-muted-foreground">
+              <Badge variant="outline" className="text-xs text-muted-foreground">
                 {t('status.optional', { defaultMessage: 'Passbook Attachment Pending' })}
               </Badge>
             )}
@@ -315,7 +315,7 @@ export function PafOverviewTab({ family, t, onRefresh }: PafOverviewTabProps) {
                 {t('step1.upload_passbook', { defaultMessage: 'Bank Passbook / Cancelled Cheque Scan' })}
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {t('step1.passbook_desc', { defaultMessage: 'Attach a certified copy of the bank passbook or cancelled cheque for DBT account validation.' })}
             </p>
             <DocumentUploader

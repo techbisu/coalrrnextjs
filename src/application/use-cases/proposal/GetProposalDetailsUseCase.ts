@@ -209,7 +209,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
 
     // Live workflow state is resolved through canonical Single Spine (BR-30)
     const resolvedState = await resolveCurrentState(request.proposalId).catch(
-      () => data.overall_status || 'Drafting'
+      () => data.overall_status || 'DRAFTING'
     )
 
     const response: GetProposalDetailsResponse = {
@@ -234,7 +234,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       acq_mode_id: Number(data.acq_mode_id),
       // Live workflow state is resolved through canonical Single Spine (BR-30)
       state: resolvedState,
-      overall_status: data.overall_status || 'Drafting',
+      overall_status: data.overall_status || 'DRAFTING',
       proposal_title: resolveProposalTitle(data.purpose_justification, data.project?.projNm, data.proposal_no),
       description: resolveProposalDescription(data.purpose_justification, data.proposal_no),
       proposed_by: data.entry_by || '',

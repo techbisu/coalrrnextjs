@@ -79,7 +79,7 @@ function SpecialLandFlagToggle({
         <div className="flex items-center gap-2">
           <Label className="text-xs font-medium text-foreground">{label}</Label>
           {helpText && (
-            <span className="text-[10px] text-muted-foreground" title={helpText}>
+            <span className="text-xs text-muted-foreground" title={helpText}>
               ℹ️
             </span>
           )}
@@ -90,7 +90,7 @@ function SpecialLandFlagToggle({
           aria-label={label}
         />
       </div>
-      <p className="text-[10px] text-muted-foreground pl-6">
+      <p className="text-xs text-muted-foreground pl-6">
         {helpText}
       </p>
     </div>
@@ -520,7 +520,7 @@ export function ProposalFormsTab({
                 {t('forms.form_xxii_workspace_title', 'Form-XXII Board Deviation Workspace')}
               </p>
               <p className="text-xs text-muted-foreground">
-                {schedule.state === 'LimitBreached'
+                {schedule.state === 'LIMIT_BREACHED'
                   ? t(
                       'forms.form_xxii_breached_desc',
                       'Limits breached. Open workspace to generate and sign Form-XXII deviation docket.'
@@ -533,7 +533,7 @@ export function ProposalFormsTab({
             </div>
             {onOpenFormXXII && (
               <Button
-                variant={schedule.state === 'LimitBreached' ? 'destructive' : 'outline'}
+                variant={schedule.state === 'LIMIT_BREACHED' ? 'destructive' : 'outline'}
                 size="sm"
                 onClick={onOpenFormXXII}
                 className="shrink-0 text-xs font-semibold gap-1.5"
@@ -707,7 +707,7 @@ export function AcquisitionDetailTabs({
     actorRole
   )
 
-  const currentStateCode = snapshot?.currentState?.stateCode || schedule.state || 'Drafting'
+  const currentStateCode = snapshot?.currentState?.stateCode || schedule.state || 'DRAFTING'
   const pendingActions = snapshot?.currentAssignment?.pendingActions ?? []
   const incompletePending = pendingActions.filter((a) => a.status !== 'COMPLETED')
   const promoteCostSheet = incompletePending.some(

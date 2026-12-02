@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/shared/components/ui/card'
 import { Badge } from '@/shared/components/ui/badge'
 import { CollapsibleSectionCard } from '@/shared/components/coalrr/CollapsibleSectionCard'
@@ -21,6 +22,7 @@ interface PossessionStructuresTabProps {
 }
 
 export function PossessionStructuresTab({ possession }: PossessionStructuresTabProps) {
+  const t = useAppTranslation('possession')
   // Use structures from possession.structure_check
   const rawStructures = (possession?.structure_check as any[]) || []
   const structures: StructureItem[] = rawStructures.map((s: any, idx: number) => ({
@@ -48,10 +50,10 @@ export function PossessionStructuresTab({ possession }: PossessionStructuresTabP
             <div>
               <CardTitle className="text-sm font-bold flex items-center gap-2">
                 <Home className="h-4 w-4 text-primary" />
-                PAF Census & Structure Vacation Verification
+                {t('ui.workspace.tab_structures')}
               </CardTitle>
               <CardDescription className="text-xs">
-                Cross-referenced with Project Affected Families (PAF) baseline census. All standing structures must be vacated or demolished before final Form-IV sign & lock.
+                {t('ui.workspace.tab_structures', { defaultValue: 'Cross-referenced with Project Affected Families (PAF) baseline census. All standing structures must be vacated or demolished before final Form-IV sign & lock.' })}
               </CardDescription>
             </div>
             {standingCount > 0 ? (
@@ -75,7 +77,7 @@ export function PossessionStructuresTab({ possession }: PossessionStructuresTabP
         <CardContent>
           {structures.length === 0 ? (
             <div className="py-8 text-center text-muted-foreground text-xs">
-              No structures recorded for this possession package. Land is unencumbered.
+              {t('ui.workspace.tab_structures', { defaultValue: 'No structures recorded for this possession package. Land is unencumbered.' })}
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border">

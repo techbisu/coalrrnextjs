@@ -128,6 +128,30 @@ export function getSeedMilestoneDefinitions() {
     },
   ];
 
+  // Resettlement Colony (Module 10 / Step 2) offline apex sanctions
+  const RNR_COLONY: Array<{
+    id: string;
+    label: string;
+    category: string;
+    required_roles: string[];
+    requires: string[];
+  }> = [
+    {
+      id: 'RNR_CMD_SANCTION',
+      label: 'CMD Administrative Sanction for Resettlement Colony',
+      category: 'FINANCIAL',
+      required_roles: ['GM LRE', ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMIN],
+      requires: [],
+    },
+    {
+      id: 'RNR_BOARD_APPROVAL',
+      label: 'Corporate Board Resolution for Resettlement Colony',
+      category: 'FINANCIAL',
+      required_roles: ['GM LRE', ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMIN],
+      requires: [],
+    },
+  ];
+
   for (const m of DP) {
     definitions.push({
       moduleCode: MODULE_CODES.LAND_SCHEDULE,
@@ -174,6 +198,18 @@ export function getSeedMilestoneDefinitions() {
       milestoneCode: m.id,
       name: m.label,
       entityType: CHECKABLE_ENTITY_TYPES.RNR_PAYROLL,
+      category: m.category,
+      required_roles: m.required_roles,
+      requires: [...m.requires],
+    });
+  }
+
+  for (const m of RNR_COLONY) {
+    definitions.push({
+      moduleCode: MODULE_CODES.RNR_COLONY,
+      milestoneCode: m.id,
+      name: m.label,
+      entityType: CHECKABLE_ENTITY_TYPES.RNR_COLONY,
       category: m.category,
       required_roles: m.required_roles,
       requires: [...m.requires],

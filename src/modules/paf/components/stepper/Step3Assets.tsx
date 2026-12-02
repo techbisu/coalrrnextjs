@@ -207,7 +207,7 @@ export function Step3Assets({
                     )}
                   />
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
                       control={form.control}
                       name={`assets.${index}.quantity`}
@@ -306,7 +306,7 @@ export function Step3Assets({
                   {/* STRUCTURE: Dimensions (length_ft, width_ft) & GPS Coordinates (lat, lng) */}
                   {assetClass === 'STRUCTURE' && (
                     <>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormField
                           control={form.control}
                           name={`assets.${index}.dimensions.length_ft`}
@@ -368,7 +368,7 @@ export function Step3Assets({
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormField
                           control={form.control}
                           name={`assets.${index}.geometry.lat`}

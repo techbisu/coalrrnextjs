@@ -3,7 +3,7 @@ import { Decimal } from 'decimal.js'
 import { randomUUID, createHash } from 'crypto'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { EventBus } from '@/core/notifications/EventBus'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import {
@@ -812,7 +812,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
 
     const eligibleClaims = allClaims
       .filter((c: any) => {
-        const isApproved = dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.APPROVED || dbValueToWorkflowStage(c.ecl_approval_status) === WORKFLOW_STAGE.APPROVED || c.is_approved === true
+        const isApproved = c.state === WORKFLOW_STAGE.APPROVED || c.ecl_approval_status === WORKFLOW_STAGE.APPROVED || c.is_approved === true
         const hasForm3 = form3ClaimIdsSet.has(c.id) || form3ClaimIdsSet.has(c?.claim_code)
 
         const rawPlots = Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : []

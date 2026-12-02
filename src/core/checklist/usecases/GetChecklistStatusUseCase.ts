@@ -362,7 +362,7 @@ export function mapRuleToStatutoryStage(
 
     // Stage 1: UNIT_VERIFICATION
     const unitPatterns = [
-      'FORM_V', 'FORM_VI', 'FORM_B', 'FORM_XVI', 'EMP_CL_001', 'EMP_CL_002', 'EMP_CL_003',
+      'FORM_V', 'FORM_VI', 'FORM_VII', 'FORM_B', 'FORM_XVI', 'EMP_CL_001', 'EMP_CL_002', 'EMP_CL_003',
       'EMP_NOMINEE_', 'EMP_CIRCLE_OFFICER_', 'EMP_ENCUMBRANCE_', 'EMP_MOUZA_', 'EMP_CNT_',
       'EMP_STATE_', 'EMP_REGISTERED_', 'EMP_SEC_9_', 'EMP_LAWYER_', 'POOL', 'PAN'
     ];
@@ -573,6 +573,9 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
 
         const isLandScheduleModule =
           req.moduleCode === MODULE_CODES.LAND_SCHEDULE ||
+          req.moduleCode === MODULE_CODES.LAND_SCHEDULE_CBA ||
+          req.moduleCode === MODULE_CODES.LAND_SCHEDULE_DP ||
+          req.moduleCode === MODULE_CODES.LAND_SCHEDULE_RFCTLARR ||
           (rule.module_code || '').toUpperCase() === MODULE_CODES.LAND_SCHEDULE;
 
         if (isLandScheduleModule && isEmploymentInvolvementRule) {
@@ -591,7 +594,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           chkCodeUpper === 'FORM_VI' ||
           chkCodeUpper === 'STATUTORY_FORM_V' ||
           chkCodeUpper === 'STATUTORY_FORM_VI' ||
-          ((chkCodeUpper.includes('FORM_V') || chkCodeUpper.includes('FORM_VI')) &&
+          (/(^|_)(FORM_V|FORM_VI)($|_)/.test(chkCodeUpper) &&
             (rule.requirement_type === 'generated_document' ||
               rule.requirement_type === 'GENERATED_DOCUMENT' ||
               (rule as any).input_schema?.type === 'generated_document'));
@@ -609,7 +612,9 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           ruleTitleUpper.includes('FORM-VII') ||
           ruleTitleUpper.includes('FORM VII');
 
-        if (isFormVII) {
+        // Scope cross-colliery adjacent_mine_cds / MULTI_TARGET normalization strictly to M2 (LAND_SCHEDULE).
+        // M9 (EMPLOYMENT_APP) FORM_VII is a single-target employment anti-duplication reconciliation certificate.
+        if (isLandScheduleModule && isFormVII) {
           // Normalize to generated_document with full template configuration
           rule.requirement_type = 'generated_document';
           rule.input_schema = {
@@ -759,7 +764,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           { rule, contextId: undefined, suffix: '', virtualKey: genuineChkId }
         ];
 
-        if (isGeneratedDocument && rule.input_schema?.context_source === 'adjacent_mine_cds') {
+        if (isLandScheduleModule && isGeneratedDocument && rule.input_schema?.context_source === 'adjacent_mine_cds') {
           const cds = context.cross_colliery_cds || context.adjacent_mine_cds || context.adjacentCollieries || context.adjacent_colliery_cds || [];
           if (Array.isArray(cds) && cds.length > 0) {
             virtualRules = cds.map(cd => ({

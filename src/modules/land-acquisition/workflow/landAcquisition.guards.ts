@@ -10,6 +10,7 @@
 import type { GuardFn, GuardContext, GuardResult } from '@/core/workflow/spine/types'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { SIGNATURE_SEQUENCE_POLICY } from '@/core/config/workflow-mapping.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 export const landAcquisitionGuards: Record<string, GuardFn> = {
   /**
@@ -506,8 +507,7 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
       }
 
       // 2. If transition from Cross-Colliery Verification, verify adjacent concurrence signatures
-      const fromState = (ctx.fromState || '').toLowerCase()
-      if (fromState.includes('crosscolliery')) {
+      if (ctx.fromState === WORKFLOW_STAGE.CROSS_COLLIERY_VERIFICATION) {
         let adjRules: any[] = []
         if (client?.document_template_signature?.findMany) {
           adjRules = await client.document_template_signature.findMany({

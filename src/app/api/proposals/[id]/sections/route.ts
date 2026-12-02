@@ -37,11 +37,11 @@ export async function GET(
     }
 
     // Check workflow state capability for editing
-    let currentState = 'Drafting'
+    let currentState = 'DRAFTING'
     try {
       currentState = await resolveCurrentState(id)
     } catch {
-      currentState = proposal.overall_status || 'Drafting'
+      currentState = proposal.overall_status || 'DRAFTING'
     }
 
     const allowsEdit = isDraftingState(currentState)

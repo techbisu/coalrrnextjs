@@ -17,7 +17,7 @@ export async function seedRnrAssetPayroll(db: PrismaClient) {
       id: randomUUID(),
       project_id: project.projCd,
       payroll_code: 'RNR-2025-0001',
-      state: 'Approved',
+      state: 'RNR_AWARD_APPROVED',
       total_award: '775000.00',
       updt_ts: new Date(),
     },

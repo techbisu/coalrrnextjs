@@ -298,7 +298,7 @@ export const ACQ_MODE_ID_TO_MODE: Record<number | string, AcquisitionModeCode> =
   6: 'dp',
 }
 
-export const MULTI_TARGET_STATES = ['CrossCollieryVerification'] as const
+export const MULTI_TARGET_STATES = ['CROSS_COLLIERY_VERIFICATION'] as const
 
 export const CANONICAL_MODE_PREFIXES = [
   'comp_payroll_',
@@ -323,44 +323,44 @@ export const WORKFLOW_STATE_TO_DOC_PHASE: Record<string, Record<string, string>>
     REJECTED: 'emp_rejected',
   },
   cba: {
-    Drafting: 'cba_preparation',
-    UnitSubmitted: 'cba_unit_verification',
-    AreaVetting: 'cba_area_verification',
-    CrossCollieryVerification: 'cba_cross_colliery',
-    HqVetting: 'cba_hq_vetting',
-    AdministrativeApproval: 'cba_admin_approval',
-    Sec7Preparation: 'cba_sec7_preparation',
+    DRAFTING: 'cba_preparation',
+    UNIT_SUBMITTED: 'cba_unit_verification',
+    AREA_VETTING: 'cba_area_verification',
+    CROSS_COLLIERY_VERIFICATION: 'cba_cross_colliery',
+    HQ_VETTING: 'cba_hq_vetting',
+    ADMINISTRATIVE_APPROVAL: 'cba_admin_approval',
+    SEC7_PREPARATION: 'cba_sec7_preparation',
   },
   dp: {
-    Drafting: 'dp_preparation',
-    UnitSubmitted: 'dp_unit_verification',
-    AreaVetting: 'dp_area_verification',
-    CrossCollieryVerification: 'dp_cross_colliery',
-    HqVetting: 'dp_hq_vetting',
-    CmdSanctionPending: 'dp_cmd_sanction',
-    BoardEscalation: 'dp_board_escalation',
+    DRAFTING: 'dp_preparation',
+    UNIT_SUBMITTED: 'dp_unit_verification',
+    AREA_VETTING: 'dp_area_verification',
+    CROSS_COLLIERY_VERIFICATION: 'dp_cross_colliery',
+    HQ_VETTING: 'dp_hq_vetting',
+    CMD_SANCTION_PENDING: 'dp_cmd_sanction',
+    BOARD_ESCALATION: 'dp_board_escalation',
   },
   rfctlarr: {
-    Drafting: 'rfctlarr_preparation',
-    UnitSubmitted: 'rfctlarr_unit_verification',
-    AreaVetting: 'rfctlarr_area_verification',
-    CrossCollieryVerification: 'rfctlarr_cross_colliery',
-    HqVetting: 'rfctlarr_hq_vetting',
-    CmdSanctionPending: 'rfctlarr_cmd_sanction',
+    DRAFTING: 'rfctlarr_preparation',
+    UNIT_SUBMITTED: 'rfctlarr_unit_verification',
+    AREA_VETTING: 'rfctlarr_area_verification',
+    CROSS_COLLIERY_VERIFICATION: 'rfctlarr_cross_colliery',
+    HQ_VETTING: 'rfctlarr_hq_vetting',
+    CMD_SANCTION_PENDING: 'rfctlarr_cmd_sanction',
   },
   comp_payroll: {
-    Drafting: 'comp_payroll_drafting',
-    UnderReview: 'comp_payroll_review',
-    Approved: 'comp_payroll_approved',
+    DRAFTING: 'comp_payroll_drafting',
+    UNDER_REVIEW: 'comp_payroll_review',
+    APPROVED: 'comp_payroll_approved',
   },
   rnr_payroll: {
-    Drafting: 'rnr_payroll_drafting',
-    UnderReview: 'rnr_payroll_review',
-    Approved: 'rnr_payroll_approved',
+    DRAFTING: 'rnr_payroll_drafting',
+    UNDER_REVIEW: 'rnr_payroll_review',
+    APPROVED: 'rnr_payroll_approved',
   },
   poss: {
-    Drafting: 'poss_drafting',
-    PossessionTaken: 'poss_taken',
+    DRAFTING: 'poss_drafting',
+    POSSESSION_TAKEN: 'poss_taken',
   },
 }
 

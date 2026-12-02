@@ -60,7 +60,7 @@ export function StageSectionCard({
         isCurrent
           ? 'border-primary/40 bg-card ring-1 ring-primary/20'
           : isCompleted
-          ? 'border-emerald-500/20 bg-card/60'
+          ? 'border-success-500/20 bg-card/60'
           : 'border-border bg-card/40'
       }`}
     >
@@ -76,7 +76,7 @@ export function StageSectionCard({
           <div
             className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
               isCompleted
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-600 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-400'
+                ? 'bg-success-50 border-success-200 text-success-600 dark:bg-success-950/40 dark:border-success-800 dark:text-success-400'
                 : isCurrent
                 ? 'bg-primary/10 border-primary/20 text-primary animate-pulse'
                 : 'bg-muted border-border text-muted-foreground'
@@ -101,14 +101,14 @@ export function StageSectionCard({
               {isCompleted ? (
                 <Badge
                   variant="outline"
-                  className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800 text-[10px] font-semibold uppercase px-2 py-0.5 tracking-wider"
+                  className="bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-400 dark:border-success-800 text-xs font-semibold uppercase px-2 py-0.5 tracking-wider"
                 >
                   {t('checklist_ui.status_completed', 'Completed')}
                 </Badge>
               ) : isCurrent ? (
                 <Badge
                   variant="outline"
-                  className="bg-primary/10 text-primary border-primary/30 text-[10px] font-semibold uppercase px-2 py-0.5 tracking-wider"
+                  className="bg-primary/10 text-primary border-primary/30 text-xs font-semibold uppercase px-2 py-0.5 tracking-wider"
                 >
                   {t('checklist_ui.status_current', 'Current Stage')}
                 </Badge>
@@ -120,7 +120,7 @@ export function StageSectionCard({
                 <span>
                   {satisfiedCount} of {totalItems} requirements verified
                   {satisfiedCount === totalItems && totalItems > 0 && (
-                    <span className="ml-1 text-emerald-600 font-medium">✓</span>
+                    <span className="ml-1 text-success-600 font-medium">✓</span>
                   )}
                 </span>
               ) : (
@@ -150,8 +150,8 @@ export function StageSectionCard({
       {isExpanded && (
         <div className="border-t border-border/60 p-4 sm:p-5 space-y-5 bg-card/50">
           {isReadOnly && isCompleted && (
-            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-success-500/10 border border-success-500/20 text-xs text-success-700 dark:text-success-300">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-success-600 dark:text-success-400" />
               <span>
                 {t(
                   'checklist_ui.completed_stage_notice',

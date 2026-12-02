@@ -134,7 +134,7 @@ export function LandLoserKycStep({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
           <div>
             <h3 className="text-base font-semibold flex items-center gap-2 text-foreground">
-              <ShieldCheck className="h-5 w-5 text-emerald-600" />
+              <ShieldCheck className="h-5 w-5 text-success-600" />
               Step 1: Secure Identity &amp; Auto-KYC Verification
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -143,7 +143,7 @@ export function LandLoserKycStep({
           </div>
           {otpVerified && (
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-300 text-xs font-semibold gap-1">
+              <Badge variant="outline" className="bg-success-50 dark:bg-success-950/60 text-success-700 dark:text-success-400 border-success-300 text-xs font-semibold gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {hmacVerified ? 'HMAC-SHA256 Verified' : 'PAN Verified'}
               </Badge>
@@ -170,7 +170,7 @@ export function LandLoserKycStep({
               aria-invalid={Boolean(identifierError)}
               aria-describedby={identifierError ? 'identifier-error' : undefined}
               className={`font-mono text-base uppercase tracking-wider ${
-                identifierError ? 'border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0' : ''
+                identifierError ? 'border-destructive-500/50 focus:border-destructive-500 focus-visible:ring-0 focus-visible:ring-offset-0' : ''
               }`}
             />
             {isPanLocked ? (
@@ -190,7 +190,7 @@ export function LandLoserKycStep({
                 type="button"
                 onClick={handleValidatePan}
                 disabled={checking || identifier.length < 10}
-                className="bg-emerald-600 hover:bg-emerald-700 shrink-0 font-medium"
+                className="bg-success-600 hover:bg-success-700 shrink-0 font-medium"
               >
                 {checking ? 'Validating PAN...' : 'Validate PAN'}
               </Button>
@@ -200,7 +200,7 @@ export function LandLoserKycStep({
             <p
               id="identifier-error"
               className={cn(
-                'text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1 leading-none',
+                'text-xs font-medium text-destructive-600 dark:text-destructive-400 flex items-center gap-1 leading-none',
                 identifierError ? 'visible' : 'invisible'
               )}
               role="alert"
@@ -216,33 +216,33 @@ export function LandLoserKycStep({
           <div className="rounded-lg border bg-muted/30 p-4 space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
               <span>Verified Demographics Summary</span>
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-normal">Auto-filled from Master Registry</span>
+              <span className="text-xs text-success-600 dark:text-success-400 font-normal">Auto-filled from Master Registry</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
               <div className="p-2.5 rounded bg-background border">
-                <span className="text-muted-foreground block text-[10px] uppercase font-medium">Claimant Full Name</span>
+                <span className="text-muted-foreground block text-xs uppercase font-medium">Claimant Full Name</span>
                 <span className="font-semibold text-foreground text-sm truncate block mt-0.5">{effectiveName || '—'}</span>
               </div>
               <div className="p-2.5 rounded bg-background border">
-                <span className="text-muted-foreground block text-[10px] uppercase font-medium">Father / Husband Name</span>
+                <span className="text-muted-foreground block text-xs uppercase font-medium">Father / Husband Name</span>
                 <span className="font-semibold text-foreground text-sm truncate block mt-0.5">{effectiveFather || '—'}</span>
               </div>
               <div className="p-2.5 rounded bg-background border">
-                <span className="text-muted-foreground block text-[10px] uppercase font-medium">Date of Birth (DOB)</span>
+                <span className="text-muted-foreground block text-xs uppercase font-medium">Date of Birth (DOB)</span>
                 <span className="font-semibold text-foreground text-sm block mt-0.5">
                   {effectiveDob ? new Date(effectiveDob).toLocaleDateString('en-IN') : '—'}
                 </span>
               </div>
               <div className="p-2.5 rounded bg-background border">
-                <span className="text-muted-foreground block text-[10px] uppercase font-medium">Primary Mobile</span>
+                <span className="text-muted-foreground block text-xs uppercase font-medium">Primary Mobile</span>
                 <span className="font-mono font-semibold text-foreground text-sm block mt-0.5">{effectiveMobile || '—'}</span>
               </div>
               <div className="p-2.5 rounded bg-background border">
-                <span className="text-muted-foreground block text-[10px] uppercase font-medium">Aadhaar (Last 4)</span>
+                <span className="text-muted-foreground block text-xs uppercase font-medium">Aadhaar (Last 4)</span>
                 <span className="font-mono font-semibold text-foreground text-sm block mt-0.5">{effectiveAadhaar || '•••• •••• ••••'}</span>
               </div>
               <div className="p-2.5 rounded bg-background border">
-                <span className="text-muted-foreground block text-[10px] uppercase font-medium">Permanent Address</span>
+                <span className="text-muted-foreground block text-xs uppercase font-medium">Permanent Address</span>
                 <span className="font-semibold text-foreground text-xs truncate block mt-0.5">{effectiveAddress || '—'}</span>
               </div>
             </div>
@@ -251,10 +251,10 @@ export function LandLoserKycStep({
 
         {/* Returning Profile Detected Banner */}
         {detectedProfile && (
-          <div className="rounded-md bg-emerald-500/10 border border-emerald-500/30 p-3 flex items-start gap-3 text-sm">
-            <UserCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="rounded-md bg-success-500/10 border border-success-500/30 p-3 flex items-start gap-3 text-sm">
+            <UserCheck className="h-5 w-5 text-success-600 shrink-0 mt-0.5" />
             <div>
-              <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+              <div className="font-semibold text-success-700 dark:text-success-400">
                 Returning Land Loser Master Profile Detected!
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">

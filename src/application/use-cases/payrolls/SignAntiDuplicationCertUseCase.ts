@@ -33,7 +33,7 @@ export class SignAntiDuplicationCertUseCase implements IUseCase<AntiDuplicationS
       // State gate: certification is strictly completed during the Drafting phase.
       // The 4th signature authorizes unit submission. Signing after submission
       // or during vetting/publication is strictly forbidden.
-      const ALLOWED_SIGNING_STATES: CompensationPayrollState[] = ['Drafting'];
+      const ALLOWED_SIGNING_STATES: CompensationPayrollState[] = ['DRAFTING'];
       const signingStates: readonly string[] = ALLOWED_SIGNING_STATES;
       if (!signingStates.includes(payroll.state)) {
         return Fail(`Cannot sign anti-duplication certificate in state ${payroll.state}. Anti-duplication certification is only allowed in Drafting state.`);

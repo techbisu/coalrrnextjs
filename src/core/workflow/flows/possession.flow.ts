@@ -89,6 +89,7 @@ export const possessionFlow: FlowDefinition = {
       from: POSSESSION_STATES.AWAITING_DISPATCH,
       to: POSSESSION_STATES.DISPATCHED,
       requiredPermissions: ['possession.dispatch'],
+      guards: ['cbaChecklistComplete'],
       metadata: { label: 'Dispatch Field Team', variant: 'primary' },
     },
     {

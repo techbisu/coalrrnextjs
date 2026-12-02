@@ -20,6 +20,7 @@ import {
 } from '@/shared/components/ui/dialog'
 import { Can } from '@/core/authorization/components/Can'
 import { toast } from 'sonner'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import {
   CheckCircle2,
   XCircle,
@@ -54,6 +55,7 @@ interface CbaChecklistTabProps {
 
 export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabProps) {
   const qc = useQueryClient()
+  const t = useAppTranslation('possession')
   const [editingItem, setEditingItem] = useState<CbaChecklistItem | null>(null)
   const [modalStatus, setModalStatus] = useState<'VERIFIED' | 'NOT_APPLICABLE' | 'REJECTED'>('VERIFIED')
   const [docRef, setDocRef] = useState('')
@@ -144,20 +146,20 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
               </div>
               <div>
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  Statutory CBA Act Verification Checklist
-                  <Badge variant="outline" className="text-[10px] font-mono uppercase bg-primary/5 text-primary border-primary/20">
-                    CBA Act 1957 (Sections 9, 10, 11, 12)
+                  {t('ui.overview.gate_card_title', { defaultValue: 'Statutory CBA Act Verification Checklist' })}
+                  <Badge variant="outline" className="text-xs font-mono uppercase bg-primary/5 text-primary border-primary/20">
+                    {t('ui.overview.gate_card_title', { defaultValue: 'CBA Act 1957 (Sections 9, 10, 11, 12)' })}
                   </Badge>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Statutory prerequisites mandated prior to physical possession of coal-bearing land.
+                  {t('ui.overview.gate_card_desc', { defaultValue: 'Statutory prerequisites mandated prior to physical possession of coal-bearing land.' })}
                 </CardDescription>
               </div>
             </div>
 
             <div className="text-right">
               <span className="text-xl font-bold font-mono text-foreground">{progressPercent}%</span>
-              <span className="text-[10px] text-muted-foreground block">
+              <span className="text-xs text-muted-foreground block">
                 {verifiedCount} of {totalCount} verified
               </span>
             </div>
@@ -217,11 +219,11 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
                       <span className="text-xs font-mono font-bold text-muted-foreground">#{index + 1}</span>
                       <h4 className="text-xs font-bold text-foreground">{item.title}</h4>
                       {item.is_mandatory ? (
-                        <Badge variant="outline" className="text-[9px] border-destructive/40 text-destructive bg-destructive-soft">
+                        <Badge variant="outline" className="text-xs border-destructive/40 text-destructive bg-destructive-soft">
                           Mandatory
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[9px] text-muted-foreground">
+                        <Badge variant="outline" className="text-xs text-muted-foreground">
                           Conditional
                         </Badge>
                       )}
@@ -230,7 +232,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
 
                     {/* Metadata preview if verified */}
                     {(item.document_reference || item.verified_by) && (
-                      <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-mono text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-mono text-muted-foreground">
                         {item.document_reference && (
                           <span className="flex items-center gap-1">
                             <FileText className="h-3 w-3 text-primary" /> Ref: {item.document_reference}
@@ -290,7 +292,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
             <DialogHeader>
               <DialogTitle className="text-base font-bold flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                Verify Statutory Requirement
+                {t('ui.overview.gate_card_title', { defaultValue: 'Verify Statutory Requirement' })}
               </DialogTitle>
               <DialogDescription className="text-xs">
                 {editingItem.title} ({editingItem.chk_code})
@@ -299,8 +301,8 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
 
             <div className="space-y-3.5 py-2 text-xs">
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Verification Compliance Status *</Label>
-                <div className="grid grid-cols-3 gap-2">
+                <Label className="text-xs font-semibold">{t('ui.overview.gate_card_title', { defaultValue: 'Verification Compliance Status *' })}</Label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <Button
                     type="button"
                     variant={modalStatus === 'VERIFIED' ? 'default' : 'outline'}
@@ -332,7 +334,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
               </div>
 
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Gazette / Order / Reference Number</Label>
+                <Label className="text-xs font-semibold">Gazette / Order / Reference Number</Label>
                 <Input
                   value={docRef}
                   onChange={(e) => setDocRef(e.target.value)}
@@ -342,7 +344,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
               </div>
 
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Notification / Endorsement Date</Label>
+                <Label className="text-xs font-semibold">Notification / Endorsement Date</Label>
                 <Input
                   type="date"
                   value={docDate}
@@ -352,7 +354,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
               </div>
 
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Verifying Officer Name</Label>
+                <Label className="text-xs font-semibold">Verifying Officer Name</Label>
                 <Input
                   value={verifiedBy}
                   onChange={(e) => setVerifiedBy(e.target.value)}
@@ -361,7 +363,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
               </div>
 
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Compliance Remarks</Label>
+                <Label className="text-xs font-semibold">Compliance Remarks</Label>
                 <Textarea
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}

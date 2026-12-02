@@ -350,7 +350,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       to: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
       requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
       guards: ['milestoneRecorded', 'edxOutcome'],
-      requiredMilestone: 'SEC_4_NOTIFIED',
+      requiredMilestone: 'SECTION_4_NOTIFICATION',
       autoProgressable: true,
       metadata: { label: 'Record Section 4 Gazette Publication', variant: 'primary' },
     },
@@ -390,7 +390,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       to: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
       requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
       guards: ['milestoneRecorded', 'edxOutcome'],
-      requiredMilestone: 'SEC_7_NOTIFIED',
+      requiredMilestone: 'SECTION_7_NOTIFICATION',
       autoProgressable: true,
       metadata: { label: 'Record Section 7 Gazette Publication', variant: 'primary' },
     },
@@ -428,7 +428,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       to: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
       requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
       guards: ['milestoneRecorded', 'edxOutcome'],
-      requiredMilestone: 'SEC_9_NOTIFIED',
+      requiredMilestone: 'SECTION_9_NOTIFICATION',
       autoProgressable: true,
       metadata: { label: 'Record Section 9 Declaration (Vesting)', variant: 'primary' },
     },
@@ -452,7 +452,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       to: LA_CBA_STATES.GAZETTE_S11_PUBLISHED,
       requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
       guards: ['milestoneRecorded', 'edxOutcome'],
-      requiredMilestone: 'SEC_11_NOTIFIED',
+      requiredMilestone: 'SECTION_11_NOTIFICATION',
       autoProgressable: true,
       metadata: { label: 'Record Section 11 Gazette (Vesting Order)', variant: 'primary' },
     },
@@ -480,12 +480,13 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
     },
 
     // 5. Self-loop Review & Delegation Transitions (Directives 1 & 4)
-    ...Object.values(LA_CBA_STATES)
-      .filter((st) => st !== (LA_CBA_STATES as any).RECONCILED && st !== (LA_CBA_STATES as any).LIMIT_BREACHED && st !== LA_CBA_STATES.PUBLISHED && st !== LA_CBA_STATES.REJECTED)
+    // FIX (F-15): Only generate REQUEST_REVIEW edges for CBA-relevant states,
+    // not all 120+ WORKFLOW_STAGE entries (LA_CBA_STATES === WORKFLOW_STAGE).
+    ...['DRAFTING', 'UNIT_SUBMITTED', 'CROSS_COLLIERY_VERIFICATION', 'AREA_VETTING', 'HQ_VETTING', 'DIRECTOR_CONSENT_PENDING', 'CMD_SANCTION_PENDING', 'ADMINISTRATIVE_APPROVAL', 'BOARD_ESCALATION', 'GAZETTE_S4_PENDING', 'GAZETTE_S4_PUBLISHED', 'SEC7_PREPARATION', 'GAZETTE_S7_PENDING', 'GAZETTE_S7_PUBLISHED', 'CENSUS_IN_PROGRESS', 'GAZETTE_S9_PENDING', 'GAZETTE_S9_PUBLISHED', 'GAZETTE_S11_PENDING', 'GAZETTE_S11_PUBLISHED', 'MUTATION_PENDING']
       .map((st) => ({
         action: 'REQUEST_REVIEW',
-        from: st,
-        to: st,
+        from: LA_CBA_STATES[st as keyof typeof LA_CBA_STATES],
+        to: LA_CBA_STATES[st as keyof typeof LA_CBA_STATES],
         metadata: { label: 'Request Review / Delegate Desk', variant: 'secondary' as const },
       })),
   ],

@@ -10,6 +10,7 @@ export interface MouzaSelectProps {
   districtLgd?: string | number | string[]
   blockLgd?: string | number | string[]
   projCd?: string
+  mouzaLgd?: string | number | Array<string | number>
   value?: string | number | (string | number)[] | null
   onChange?: (value: string | string[], option?: ComboboxOption | ComboboxOption[]) => void
   onBlur?: () => void
@@ -33,6 +34,7 @@ export const MouzaSelect = React.forwardRef<HTMLButtonElement, MouzaSelectProps>
       districtLgd,
       blockLgd,
       projCd,
+      mouzaLgd,
       value,
       onChange,
       onBlur,
@@ -64,6 +66,10 @@ export const MouzaSelect = React.forwardRef<HTMLButtonElement, MouzaSelectProps>
     const isSearchActive =
       trimmedSearch.length >= 2 || (trimmedSearch.length > 0 && !isNaN(Number(trimmedSearch)))
 
+    const hasMouzaFilter = Array.isArray(mouzaLgd)
+      ? mouzaLgd.length > 0
+      : Boolean(mouzaLgd)
+
     const dependencies = React.useMemo(() => {
       const deps: Record<string, any> = {}
       if (!ignoreCascade) {
@@ -71,6 +77,7 @@ export const MouzaSelect = React.forwardRef<HTMLButtonElement, MouzaSelectProps>
         if (districtLgd) deps.district_lgd = districtLgd
         if (blockLgd) deps.block_lgd = blockLgd
         if (projCd) deps.proj_cd = projCd
+        if (hasMouzaFilter) deps.mouza_lgd = mouzaLgd
       }
       if (isSearchActive) {
         deps.q = trimmedSearch
@@ -80,10 +87,12 @@ export const MouzaSelect = React.forwardRef<HTMLButtonElement, MouzaSelectProps>
         deps.values = valueArr
       }
       return deps
-    }, [ignoreCascade, stateLgd, districtLgd, blockLgd, projCd, isSearchActive, trimmedSearch, value])
+    }, [ignoreCascade, stateLgd, districtLgd, blockLgd, projCd, mouzaLgd, hasMouzaFilter, isSearchActive, trimmedSearch, value])
 
     const hasPreselectedValue = Boolean(value !== null && value !== undefined && value !== '')
-    const hasParentCascade = Boolean(blockLgd || districtLgd || stateLgd)
+    const hasParentCascade = !ignoreCascade && Boolean(
+      blockLgd || districtLgd || stateLgd || projCd || hasMouzaFilter
+    )
     const shouldEnableLookup = isSearchActive || hasPreselectedValue || hasParentCascade
 
     const { data, isLoading, error } = useMasterLookup({
@@ -133,9 +142,11 @@ export const MouzaSelect = React.forwardRef<HTMLButtonElement, MouzaSelectProps>
         onBlur={onBlur}
         placeholder={placeholder || 'Search Mouza by name, JL No, or LGD...'}
         emptyText={
-          debouncedSearch.trim().length >= 2 || !isNaN(Number(debouncedSearch.trim()))
+          isSearchActive
             ? 'No mouza found matching your search.'
-            : 'Type at least 2 characters or digits to search Mouza...'
+            : hasParentCascade
+              ? 'No mouza found for the selected filter.'
+              : 'Type at least 2 characters or digits to search Mouza...'
         }
         isLoading={isLoading}
         disabled={disabled || !!error}

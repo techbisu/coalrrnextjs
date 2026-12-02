@@ -9,6 +9,7 @@
  */
 
 import { db } from '@/lib/db'
+import { proposalConfig } from '@/core/config/proposal.config'
 import { Audit } from '@/core/audit/services/AuditService'
 import { processNotificationEvent } from './processNotificationEvent.job'
 import { RfctlarrStatutoryWatchdog } from '@/modules/land-acquisition/services/RfctlarrStatutoryWatchdog'
@@ -41,7 +42,7 @@ export async function rfctlarrLapsingSweepJob(
       gazette_s11_dt: { not: null },
       s19_notified_dt: null,
       del_ts: null,
-      overall_status: { notIn: ['CANCELLED', 'REJECTED', 'LAPSED'] },
+      overall_status: { notIn: [...proposalConfig.inactivePlotStatuses, 'LAPSED'] },
     },
     select: {
       proposal_id: true,

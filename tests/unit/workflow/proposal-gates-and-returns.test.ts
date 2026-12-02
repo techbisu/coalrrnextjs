@@ -75,8 +75,8 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       entityId: 'prop_test_01',
       flowCode: 'LAND_SCHEDULE_CBA',
-      fromState: 'Drafting',
-      toState: 'UnitSubmitted',
+      fromState: 'DRAFTING',
+      toState: 'UNIT_SUBMITTED',
       actorId: 101,
       actorRoles: ['Surveyor'],
     }
@@ -361,8 +361,8 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       entityId: 'prop_cross_01',
       flowCode: 'LAND_SCHEDULE_CBA',
-      fromState: 'AreaVetting',
-      toState: 'CrossCollieryVerification',
+      fromState: 'AREA_VETTING',
+      toState: 'CROSS_COLLIERY_VERIFICATION',
       actorId: 201,
       actorRoles: ['AreaLandOfficer'],
     }
@@ -472,8 +472,8 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
 
       const res = await landAcquisitionGuards.formViiCleared({
         ...baseContext,
-        fromState: 'CrossCollieryVerification',
-        toState: 'AreaVetting',
+        fromState: 'CROSS_COLLIERY_VERIFICATION',
+        toState: 'AREA_VETTING',
         tx: mockDb,
       })
 
@@ -497,8 +497,8 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
         processInstanceId: 'proc_01',
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop_01',
-        fromPhase: 'UnitSubmitted',
-        toPhase: 'Drafting',
+        fromPhase: 'UNIT_SUBMITTED',
+        toPhase: 'DRAFTING',
         workflowCode: MODULE_CODES.LAND_SCHEDULE_CBA,
         actorUserId: 'user_unit_01',
         justification: 'Too short', // < 20 chars
@@ -535,8 +535,8 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
         processInstanceId: 'proc_01',
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop_01',
-        fromPhase: 'UnitSubmitted',
-        toPhase: 'Drafting',
+        fromPhase: 'UNIT_SUBMITTED',
+        toPhase: 'DRAFTING',
         workflowCode: MODULE_CODES.LAND_SCHEDULE_CBA,
         actorUserId: 'officer_returning_99',
         justification: 'Discrepancy identified in plot schedules; please verify RoR share.',
@@ -557,7 +557,7 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
             khatian_no: 'KH-102',
             declared_rate: 450000,
             survey_notes: 'Initial boundary clear',
-            _invalidated_due_to_return: 'Drafting',
+            _invalidated_due_to_return: 'DRAFTING',
             _invalidated_by: 'officer_returning_99',
             _pinned_user_id: '105',
           }),
@@ -574,8 +574,8 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
         processInstanceId: 'proc_02',
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop_02',
-        fromPhase: 'AreaVetting',
-        toPhase: 'UnitSubmitted',
+        fromPhase: 'AREA_VETTING',
+        toPhase: 'UNIT_SUBMITTED',
         workflowCode: MODULE_CODES.LAND_SCHEDULE_CBA,
         actorUserId: 'area_gm_1',
         justification: 'Boundary coordinates require surveyor re-verification on site.',
@@ -583,6 +583,36 @@ describe('Plan 8.02: Fail-Closed Proposal Gates & Return State Invalidation', ()
 
       expect(res.isSuccess).toBe(true)
       expect(res.value?.pinnedUserId).toBe(202)
+    })
+
+    it('gracefully handles malformed transition edges with undefined from/to without throwing TypeError', async () => {
+      const { FLOWS } = await import('@/core/workflow/spine/registry')
+      const originalCba = FLOWS[MODULE_CODES.LAND_SCHEDULE_CBA]
+      const fakeFlow = {
+        ...originalCba,
+        transitions: [
+          { action: 'BROKEN', from: undefined as any, to: undefined as any },
+          ...originalCba.transitions,
+        ],
+      }
+      ;(FLOWS as Record<string, any>)[MODULE_CODES.LAND_SCHEDULE_CBA] = fakeFlow
+
+      try {
+        const res = await service.handlePhaseTransition({
+          processInstanceId: 'proc_03',
+          entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entityId: 'prop_03',
+          fromPhase: 'AREA_VETTING',
+          toPhase: 'UNIT_SUBMITTED',
+          workflowCode: MODULE_CODES.LAND_SCHEDULE_CBA,
+          actorUserId: 'area_gm_1',
+          justification: 'Boundary coordinates require surveyor re-verification on site.',
+        })
+
+        expect(res.isSuccess).toBe(true)
+      } finally {
+        ;(FLOWS as Record<string, any>)[MODULE_CODES.LAND_SCHEDULE_CBA] = originalCba
+      }
     })
   })
 })

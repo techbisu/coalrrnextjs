@@ -38,7 +38,7 @@ import {
 } from './components/CitizenPaymentProgressDialog'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { citizenConfig } from '@/core/config/citizen.config'
-import { WORKFLOW_STAGE, dbValueToWorkflowStage } from '@/core/config/workflow-stages'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { NomineeDashboardView } from './components/NomineeDashboardView'
 import { CitizenDocumentLockerCard } from './components/CitizenDocumentLockerCard'
 import { CitizenPossessionStatusCard } from './components/CitizenPossessionStatusCard'
@@ -54,7 +54,7 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
 
   if (!photoDocId || hasError) {
     return (
-      <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+      <div className="w-9 h-9 rounded-full bg-success-50 dark:bg-success-950/60 border border-success-300 dark:border-success-800 flex items-center justify-center text-xs font-bold text-success-800 dark:text-success-200 shrink-0">
         {initial}
       </div>
     )
@@ -64,7 +64,7 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
     <img
       src={`/api/files/${photoDocId}/download`}
       alt={name || 'Applicant'}
-      className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
+      className="w-9 h-9 rounded-full object-cover border-2 border-success-500/40 shadow-xs shrink-0 bg-muted-100 dark:bg-muted-800"
       onError={() => setHasError(true)}
     />
   )
@@ -121,17 +121,17 @@ interface Capabilities {
 const CLAIM_STATE_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
   // UI display label, not a workflow stage comparison
   // eslint-disable-next-line no-restricted-syntax
-  DRAFT:         { label: 'Draft',            color: 'bg-slate-100 text-slate-700 border-slate-200',       icon: <Clock className="h-3.5 w-3.5" /> },
+  DRAFT:         { label: 'Draft',            color: 'bg-muted-100 text-muted-700 border-muted-200',       icon: <Clock className="h-3.5 w-3.5" /> },
   // UI display label, not a workflow stage comparison
   // eslint-disable-next-line no-restricted-syntax
-  SUBMITTED:     { label: 'Submitted',        color: 'bg-blue-50 text-blue-700 border-blue-200',           icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
-  UNDER_REVIEW:  { label: 'Under Review',     color: 'bg-amber-50 text-amber-700 border-amber-200',        icon: <Clock className="h-3.5 w-3.5" /> },
+  SUBMITTED:     { label: 'Submitted',        color: 'bg-info-50 text-info-700 border-info-200',           icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  UNDER_REVIEW:  { label: 'Under Review',     color: 'bg-warning-50 text-warning-700 border-warning-200',        icon: <Clock className="h-3.5 w-3.5" /> },
   // UI display label, not a workflow stage comparison
   // eslint-disable-next-line no-restricted-syntax
-  APPROVED:      { label: 'Approved',         color: 'bg-emerald-50 text-emerald-700 border-emerald-200',  icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
-  RELEASED:      { label: 'Payment Released', color: 'bg-indigo-50 text-indigo-700 border-indigo-200',     icon: <ArrowRight className="h-3.5 w-3.5" /> },
+  APPROVED:      { label: 'Approved',         color: 'bg-success-50 text-success-700 border-success-200',  icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  RELEASED:      { label: 'Payment Released', color: 'bg-info-50 text-info-700 border-info-200',     icon: <ArrowRight className="h-3.5 w-3.5" /> },
   SETTLED:       { label: 'Payment Settled',  color: 'bg-purple-50 text-purple-700 border-purple-200',     icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
-  PAID:          { label: 'Paid & Disbursed', color: 'bg-emerald-50 text-emerald-700 border-emerald-200',  icon: <Star className="h-3.5 w-3.5" /> },
+  PAID:          { label: 'Paid & Disbursed', color: 'bg-success-50 text-success-700 border-success-200',  icon: <Star className="h-3.5 w-3.5" /> },
   // UI display label, not a workflow stage comparison
   // eslint-disable-next-line no-restricted-syntax
   REJECTED:      { label: 'Rejected',         color: 'bg-red-50 text-red-700 border-red-200',              icon: <AlertCircle className="h-3.5 w-3.5" /> },
@@ -302,10 +302,10 @@ export function CitizenDashboard({
       }
 
       if (statusFilter !== 'ALL') {
-        const isApproved = dbValueToWorkflowStage(c.ecl_approval_status) === WORKFLOW_STAGE.APPROVED || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.APPROVED
-        const isRejected = dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.REJECTED
+        const isApproved = c.ecl_approval_status === WORKFLOW_STAGE.APPROVED || c.state === WORKFLOW_STAGE.APPROVED
+        const isRejected = c.state === WORKFLOW_STAGE.REJECTED
         const hasSignedDoc = !!c.signed_form_i_doc_id
-        const isSubmitted = c.submitted_at || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.SUBMITTED
+        const isSubmitted = c.submitted_at || c.state === WORKFLOW_STAGE.SUBMITTED
 
         if (statusFilter === 'APPROVED' && !isApproved) return false
         if (statusFilter === 'REJECTED' && !isRejected) return false
@@ -324,9 +324,9 @@ export function CitizenDashboard({
 
   const stats = React.useMemo(() => {
     const total = claimsList.length
-    const approved = claimsList.filter((c) => dbValueToWorkflowStage(c.ecl_approval_status) === WORKFLOW_STAGE.APPROVED || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.APPROVED).length
-    const pendingUpload = claimsList.filter((c) => !c.signed_form_i_doc_id && dbValueToWorkflowStage(c.state) !== WORKFLOW_STAGE.APPROVED && dbValueToWorkflowStage(c.state) !== WORKFLOW_STAGE.REJECTED && (c.submitted_at || dbValueToWorkflowStage(c.state) === WORKFLOW_STAGE.SUBMITTED)).length
-    const underReview = claimsList.filter((c) => !!c.signed_form_i_doc_id && dbValueToWorkflowStage(c.state) !== WORKFLOW_STAGE.APPROVED && dbValueToWorkflowStage(c.state) !== WORKFLOW_STAGE.REJECTED).length
+    const approved = claimsList.filter((c) => c.ecl_approval_status === WORKFLOW_STAGE.APPROVED || c.state === WORKFLOW_STAGE.APPROVED).length
+    const pendingUpload = claimsList.filter((c) => !c.signed_form_i_doc_id && c.state !== WORKFLOW_STAGE.APPROVED && c.state !== WORKFLOW_STAGE.REJECTED && (c.submitted_at || c.state === WORKFLOW_STAGE.SUBMITTED)).length
+    const underReview = claimsList.filter((c) => !!c.signed_form_i_doc_id && c.state !== WORKFLOW_STAGE.APPROVED && c.state !== WORKFLOW_STAGE.REJECTED).length
     const paid = claimsList.filter((c) => {
       const ps = paymentStatusByClaimId.get(c.id)?.disbursement_status
       return ps === 'PAID' || ps === 'SETTLED'
@@ -352,7 +352,7 @@ export function CitizenDashboard({
             <ArrowLeft className="h-4 w-4" /> {t('actions.back_to_overview', 'Back to Citizen Overview')}
           </Button>
 
-          <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+          <Badge variant="outline" className="text-xs border-success-300 text-success-700 dark:border-success-700 dark:text-success-300">
             {formIMode === 'wizard' ? t('titles.claim_wizard', 'Form-I Claim Wizard') : formIMode === 'ecl_view' ? t('titles.ecl_view', 'ECL Statutory View') : t('titles.claim_details', 'Form-I Claim Details')}
           </Badge>
         </div>
@@ -389,8 +389,8 @@ export function CitizenDashboard({
           <div className={cn(
             'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium',
             isKycVerified
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300'
-              : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300'
+              ? 'border-success-200 bg-success-50 text-success-700 dark:border-success-900 dark:bg-success-950 dark:text-success-300'
+              : 'border-warning-200 bg-warning-50 text-warning-700 dark:border-warning-900 dark:bg-warning-950 dark:text-warning-300'
           )}>
             <ShieldCheck className="h-4 w-4" />
             {t('status.kyc', 'KYC')}: <span className="font-bold">{currentKycStatus}</span>
@@ -410,14 +410,14 @@ export function CitizenDashboard({
             </div>
           )}
           {caps?.persona === 'PAF_MEMBER' && (
-            <div className="flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs text-teal-700 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-300 font-semibold">
-              <Users className="h-4 w-4 text-teal-600" />
+            <div className="flex items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs text-brand-700 dark:border-brand-800 dark:bg-brand-950 dark:text-brand-300 font-semibold">
+              <Users className="h-4 w-4 text-brand-600" />
               Persona: <span className="font-bold">PAF Family Member</span>
             </div>
           )}
           {caps?.persona === 'PURE_LANDOWNER' && (
-            <div className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-semibold">
-              <Landmark className="h-4 w-4 text-emerald-600" />
+            <div className="flex items-center gap-1.5 rounded-lg border border-success-300 bg-success-50 px-3 py-2 text-xs text-success-700 dark:border-success-800 dark:bg-success-950 dark:text-success-300 font-semibold">
+              <Landmark className="h-4 w-4 text-success-600" />
               Persona: <span className="font-bold">Registered Landowner</span>
             </div>
           )}
@@ -427,7 +427,7 @@ export function CitizenDashboard({
             {t('status.share_register_entries', 'Share register entries')}: <span className="font-semibold ml-1">{loading ? '…' : shareEntries.length}</span>
           </div>
           {hasLandOwner && (
-            <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300">
+            <div className="flex items-center gap-2 rounded-lg border border-info-200 bg-info-50 px-3 py-2 text-xs text-info-700 dark:border-info-900 dark:bg-info-950 dark:text-info-300">
               <MapPin className="h-4 w-4" />
               {t('status.land_record_linked', 'Land record linked')}
             </div>
@@ -442,7 +442,7 @@ export function CitizenDashboard({
 
         {loading ? (
           <div className="flex flex-col items-center justify-center gap-3 py-24">
-            <Loader2 className="h-8 w-8 animate-spin text-emerald-500" />
+            <Loader2 className="h-9 w-8 animate-spin text-success-500" />
             <p className="text-sm text-muted-foreground">Loading your entitlements…</p>
           </div>
         ) : (caps?.persona === 'PURE_NOMINEE' && dualPersonaMode === 'NOMINEE') ? (
@@ -455,7 +455,7 @@ export function CitizenDashboard({
                   <h3 className="text-xs font-bold text-foreground">
                     Active Nominee Profile · Own Land Acquired by ECL?
                   </h3>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     If you own land in an ECL acquisition project, you can submit Form-I without needing a pre-registered share.
                   </p>
                 </div>
@@ -465,9 +465,9 @@ export function CitizenDashboard({
                   size="sm"
                   variant="outline"
                   onClick={() => setDualPersonaMode('LANDOWNER')}
-                  className="h-8 text-xs font-semibold border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                  className="h-9 text-xs font-semibold border-success-600 text-success-700 hover:bg-success-50 dark:hover:bg-success-950/40 cursor-pointer"
                 >
-                  <Landmark className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                  <Landmark className="h-3.5 w-3.5 mr-1 text-success-600" />
                   View Landowner Claims
                 </Button>
                 <Button
@@ -476,7 +476,7 @@ export function CitizenDashboard({
                     setSelectedClaim(null)
                     setFormIMode('wizard')
                   }}
-                  className="h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                  className="h-9 text-xs font-semibold bg-success-600 hover:bg-success-700 text-white cursor-pointer"
                 >
                   <FilePlus2 className="h-3.5 w-3.5 mr-1" />
                   + File Form-I Claim
@@ -506,16 +506,16 @@ export function CitizenDashboard({
         ) : caps?.persona === 'PAF_MEMBER' ? (
           <div className="space-y-6">
             {/* Member Hero Banner */}
-            <div className="relative overflow-hidden rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/70 via-card to-card p-6 shadow-xs dark:border-teal-900/50 dark:from-teal-950/20">
+            <div className="relative overflow-hidden rounded-2xl border border-brand-200/80 bg-gradient-to-br from-info-50/70 via-card to-card p-6 shadow-xs dark:border-brand-900/50 dark:from-info-950/20">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-700 dark:text-teal-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-500/10 px-3 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300">
                       <Users className="h-3.5 w-3.5" />
                       Project Affected Family (PAF) Member
                     </span>
                     {pafFamily?.paf_id && (
-                      <Badge variant="outline" className="border-teal-300 text-teal-700 dark:border-teal-700 dark:text-teal-300 text-xs font-mono">
+                      <Badge variant="outline" className="border-brand-300 text-brand-700 dark:border-brand-700 dark:text-brand-300 text-xs font-mono">
                         PAF ID: {pafFamily.paf_id}
                       </Badge>
                     )}
@@ -538,7 +538,7 @@ export function CitizenDashboard({
                     asChild
                     variant="outline"
                     size="sm"
-                    className="h-8 text-xs border-teal-300 text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40"
+                    className="h-9 text-xs border-brand-300 text-brand-700 hover:bg-brand-50 dark:hover:bg-brand-950/40"
                   >
                     <Link href="/citizen/family">
                       <Users className="h-3.5 w-3.5 mr-1.5" /> View Digital PAF Card
@@ -549,29 +549,29 @@ export function CitizenDashboard({
             </div>
 
             {/* Nomination Eligibility Guidance Banner */}
-            <div className="rounded-xl border border-teal-300/80 bg-gradient-to-r from-teal-50 to-emerald-50 p-5 dark:border-teal-800/80 dark:from-teal-950/40 dark:to-emerald-950/40">
+            <div className="rounded-xl border border-brand-300/80 bg-gradient-to-r from-info-50 to-emerald-50 p-5 dark:border-brand-800/80 dark:from-info-950/40 dark:to-emerald-950/40">
               <div className="flex items-start gap-4">
-                <div className="rounded-xl bg-teal-100 p-2.5 dark:bg-teal-900/40 shrink-0 text-teal-700 dark:text-teal-300">
+                <div className="rounded-xl bg-brand-100 p-2.5 dark:bg-brand-900/40 shrink-0 text-brand-700 dark:text-brand-300">
                   <Sparkles className="h-6 w-6" />
                 </div>
                 <div className="flex-1 space-y-1.5">
-                  <h3 className="text-sm font-bold text-teal-950 dark:text-teal-200">
+                  <h3 className="text-sm font-bold text-brand-950 dark:text-brand-200">
                     Employment Nomination Eligibility (Coal India R&amp;R Policy 2012)
                   </h3>
-                  <p className="text-xs text-teal-800/90 dark:text-teal-300 leading-relaxed">
+                  <p className="text-xs text-brand-800/90 dark:text-brand-300 leading-relaxed">
                     As a registered member of this Project Affected Family, you are eligible to be nominated for permanent
                     ECL employment by your family head (<span className="font-semibold">{pafFamily?.family_head_name || 'Head of Family'}</span>)
                     once eligible acquired land holdings reach or exceed 2.0000 Acres under Statutory Form-A.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-white/80 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-medium text-teal-800 dark:text-teal-200">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" /> Minimum 2.00 Acres Pooling Rule
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/80 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 px-2.5 py-1 text-xs font-medium text-brand-800 dark:text-brand-200">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-brand-600" /> Minimum 2.00 Acres Pooling Rule
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-white/80 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-medium text-teal-800 dark:text-teal-200">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" /> Form-A Deed Execution
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/80 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 px-2.5 py-1 text-xs font-medium text-brand-800 dark:text-brand-200">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-brand-600" /> Form-A Deed Execution
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-white/80 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-medium text-teal-800 dark:text-teal-200">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" /> Category A-1 Medical Fitness
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/80 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 px-2.5 py-1 text-xs font-medium text-brand-800 dark:text-brand-200">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-brand-600" /> Category A-1 Medical Fitness
                     </span>
                   </div>
                 </div>
@@ -583,7 +583,7 @@ export function CitizenDashboard({
               <div className="rounded-xl border border-border bg-card p-4 space-y-1">
                 <p className="text-xs text-muted-foreground">Family Head</p>
                 <p className="text-base font-bold text-foreground truncate">{pafFamily?.family_head_name || '—'}</p>
-                <p className="text-[11px] text-muted-foreground">Category: {pafFamily?.category || 'Land Loser'}</p>
+                <p className="text-xs text-muted-foreground">Category: {pafFamily?.category || 'Land Loser'}</p>
               </div>
 
               <div className="rounded-xl border border-border bg-card p-4 space-y-1">
@@ -591,7 +591,7 @@ export function CitizenDashboard({
                 <p className="text-base font-bold text-foreground">
                   {pafFamily?.members?.length || 0} Members
                 </p>
-                <p className="text-[11px] text-muted-foreground">Digital PAF Census</p>
+                <p className="text-xs text-muted-foreground">Digital PAF Census</p>
               </div>
 
               <div className="rounded-xl border border-border bg-card p-4 space-y-1">
@@ -599,7 +599,7 @@ export function CitizenDashboard({
                 <p className="text-base font-bold text-foreground">
                   {pafFamily?.assets?.length || 0} Assets Recorded
                 </p>
-                <p className="text-[11px] text-muted-foreground">Houses, Trees &amp; Wells</p>
+                <p className="text-xs text-muted-foreground">Houses, Trees &amp; Wells</p>
               </div>
             </div>
 
@@ -608,7 +608,7 @@ export function CitizenDashboard({
               <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-border/60 pb-3">
                   <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                    <Users className="h-4 w-4 text-teal-600" />
+                    <Users className="h-4 w-4 text-brand-600" />
                     Registered Family Members Roster
                   </h3>
                   <Badge variant="outline" className="text-xs">
@@ -626,14 +626,14 @@ export function CitizenDashboard({
                         key={m.member_id || idx}
                         className={cn(
                           'flex items-center justify-between py-2.5 px-3 rounded-lg',
-                          isCurrent ? 'bg-teal-50/60 dark:bg-teal-950/30' : ''
+                          isCurrent ? 'bg-brand-50/60 dark:bg-brand-950/30' : ''
                         )}
                       >
                         <div className="flex items-center gap-3">
                           <div
                             className={cn(
-                              'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold',
-                              isCurrent ? 'bg-teal-600 text-white' : 'bg-muted text-muted-foreground'
+                              'flex h-9 w-7 items-center justify-center rounded-full text-xs font-bold',
+                              isCurrent ? 'bg-brand-600 text-white' : 'bg-muted text-muted-foreground'
                             )}
                           >
                             {m.member_name?.[0] || 'M'}
@@ -642,10 +642,10 @@ export function CitizenDashboard({
                             <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                               {m.member_name}
                               {isCurrent && (
-                                <Badge className="bg-teal-600 text-white text-[9px] px-1 py-0">You</Badge>
+                                <Badge className="bg-brand-600 text-white text-xs px-1 py-0">You</Badge>
                               )}
                             </p>
-                            <p className="text-[11px] text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               {m.relation} • Age: {m.age || '—'} • Gender: {m.gender || '—'}
                             </p>
                           </div>
@@ -668,14 +668,14 @@ export function CitizenDashboard({
             )}
 
             {/* Help & Helpline Section */}
-            <div className="rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 p-5 dark:border-blue-900/40 dark:from-blue-950/20 dark:to-indigo-950/20">
+            <div className="rounded-xl border border-info-100 bg-gradient-to-r from-info-50/80 to-brand-50/50 p-5 dark:border-info-900/40 dark:from-info-950/20 dark:to-brand-950/20">
               <div className="flex items-start gap-4">
-                <div className="rounded-xl bg-blue-100 p-2.5 dark:bg-blue-900/40 shrink-0">
-                  <Info className="h-5 w-5 text-blue-600" />
+                <div className="rounded-xl bg-info-100 p-2.5 dark:bg-info-900/40 shrink-0">
+                  <Info className="h-5 w-5 text-info-600" />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-sm font-bold text-blue-900 dark:text-blue-200">Questions about Nomination?</p>
-                  <p className="text-xs text-blue-700/80 dark:text-blue-400 leading-relaxed">
+                  <p className="text-sm font-bold text-info-900 dark:text-info-200">Questions about Nomination?</p>
+                  <p className="text-xs text-info-700/80 dark:text-info-400 leading-relaxed">
                     For details on nomination criteria, affidavit templates, and pooling procedures, call our toll-free helpline {citizenConfig.contact.tollFreeHelpline} ({citizenConfig.contact.helplineTiming}) or visit your nearest ECL Colliery Land Office.
                   </p>
                 </div>
@@ -686,7 +686,7 @@ export function CitizenDashboard({
           <div className="space-y-6">
             {/* Dual Entitlement Banner & Persona Switcher */}
             {(caps?.persona === 'DUAL' || caps?.persona === 'PURE_NOMINEE') && (
-              <div className="rounded-2xl border border-purple-300/80 bg-gradient-to-r from-purple-50 via-indigo-50/40 to-card p-5 dark:border-purple-900/60 dark:from-purple-950/40 dark:to-card shadow-xs">
+              <div className="rounded-2xl border border-purple-300/80 bg-gradient-to-r from-purple-50 via-brand-50/40 to-card p-5 dark:border-purple-900/60 dark:from-purple-950/40 dark:to-card shadow-xs">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -713,7 +713,7 @@ export function CitizenDashboard({
                       className={cn(
                         'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer',
                         dualPersonaMode === 'LANDOWNER'
-                          ? 'bg-emerald-600 text-white shadow-xs'
+                          ? 'bg-success-600 text-white shadow-xs'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       )}
                     >
@@ -759,19 +759,19 @@ export function CitizenDashboard({
               <div className="space-y-6">
             {/* KYC Upgrade Banner */}
             {!isKycVerified && (
-              <div className="rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-50 to-orange-50 p-5 dark:border-amber-800/60 dark:from-amber-950/40 dark:to-orange-950/40">
+              <div className="rounded-xl border border-warning-300/60 bg-gradient-to-r from-warning-soft to-warning-soft p-5 dark:border-warning-800/60 dark:from-warning-soft dark:to-warning-soft">
                 <div className="flex items-start gap-4">
-                  <div className="rounded-xl bg-amber-100 p-2.5 dark:bg-amber-900/40 shrink-0">
-                    <AlertCircle className="h-6 w-6 text-amber-600" />
+                  <div className="rounded-xl bg-warning-100 p-2.5 dark:bg-warning-900/40 shrink-0">
+                    <AlertCircle className="h-6 w-6 text-warning-600" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-sm font-bold text-amber-900 dark:text-amber-200">Complete Your KYC Verification</h3>
-                    <p className="mt-1 text-xs text-amber-700/90 dark:text-amber-400">
+                    <h3 className="text-sm font-bold text-warning-900 dark:text-warning-200">Complete Your KYC Verification</h3>
+                    <p className="mt-1 text-xs text-warning-700/90 dark:text-warning-400">
                       Your identity is not yet verified. Complete KYC with your PAN card details to unlock Form-I claim filing, employment eligibility checks, and compensation tracking.
                     </p>
                     <Button
                       size="sm"
-                      className="mt-3 bg-amber-600 hover:bg-amber-700 text-white text-xs h-8"
+                      className="mt-3 bg-warning-600 hover:bg-warning-700 text-white text-xs h-9"
                       onClick={() => window.location.href = '/citizen/profile'}
                     >
                       Complete KYC Now <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
@@ -788,7 +788,7 @@ export function CitizenDashboard({
               <div className={cn(
                 'group relative overflow-hidden rounded-xl border p-5 transition-all hover:shadow-md cursor-pointer',
                 isKycVerified
-                  ? 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 hover:border-emerald-300 dark:border-emerald-800 dark:from-emerald-950/40 dark:to-teal-950/40'
+                  ? 'border-success-200 bg-gradient-to-br from-success-soft to-info-50 hover:border-success-300 dark:border-success-800 dark:from-success-soft dark:to-info-950/40'
                   : 'border-border bg-muted/30 opacity-60 cursor-not-allowed'
               )} onClick={() => {
                 if (!isKycVerified) { toast.error('Complete KYC first to file a claim'); return }
@@ -796,8 +796,8 @@ export function CitizenDashboard({
                 setFormIMode('wizard')
               }}>
                 <div className="flex items-start gap-3">
-                  <div className="rounded-lg bg-emerald-100 p-2.5 dark:bg-emerald-900/40 shrink-0">
-                    <FilePlus2 className="h-6 w-6 text-emerald-600" />
+                  <div className="rounded-lg bg-success-100 p-2.5 dark:bg-success-900/40 shrink-0">
+                    <FilePlus2 className="h-6 w-6 text-success-600" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-foreground">File Form-I Claim</p>
@@ -807,16 +807,16 @@ export function CitizenDashboard({
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between">
-                  <Badge variant="outline" className="text-[10px] border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+                  <Badge variant="outline" className="text-xs border-success-300 text-success-700 dark:border-success-700 dark:text-success-300">
                     Form-I • M05
                   </Badge>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-emerald-600 transition-colors" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-success-600 transition-colors" />
                 </div>
               </div>
 
               {/* Track Existing Claims & Payment Progress */}
               <div
-                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-blue-300 dark:hover:border-blue-800 cursor-pointer"
+                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-info-300 dark:hover:border-info-800 cursor-pointer"
                 onClick={() => {
                   if (claimsList.length > 0) {
                     setSelectedPaymentClaimId(claimsList[0].id)
@@ -827,8 +827,8 @@ export function CitizenDashboard({
                 }}
               >
                 <div className="flex items-start gap-3">
-                  <div className="rounded-lg bg-blue-50 p-2.5 dark:bg-blue-950/40 shrink-0">
-                    <BarChart3 className="h-6 w-6 text-blue-600" />
+                  <div className="rounded-lg bg-info-50 p-2.5 dark:bg-info-950/40 shrink-0">
+                    <BarChart3 className="h-6 w-6 text-info-600" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -844,18 +844,18 @@ export function CitizenDashboard({
                 </div>
                 <div className="mt-4 flex items-center justify-between">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-xs">
                       {claimsList.length} claim{claimsList.length !== 1 ? 's' : ''}
                     </Badge>
                     {stats.paid > 0 && (
-                      <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      <Badge variant="outline" className="text-xs bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300">
                         {stats.paid} Disbursed
                       </Badge>
                     )}
                   </div>
-                  <div className="flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+                  <div className="flex items-center gap-1 text-xs font-semibold text-info-600 dark:text-info-400 group-hover:translate-x-0.5 transition-transform">
                     <span>View Payment Progress</span>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-600 transition-colors" />
+                    <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-info-600 transition-colors" />
                   </div>
                 </div>
               </div>
@@ -877,7 +877,7 @@ export function CitizenDashboard({
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between">
-                  <Badge variant="outline" className={cn('text-[10px]', caps?.already_employed ? 'border-purple-300 text-purple-700' : '')}>
+                  <Badge variant="outline" className={cn('text-xs', caps?.already_employed ? 'border-purple-300 text-purple-700' : '')}>
                     {caps?.already_employed ? 'Employed' : 'Form-A Nomination'}
                   </Badge>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-purple-600 transition-colors" />
@@ -886,10 +886,10 @@ export function CitizenDashboard({
 
               {/* Share Register */}
               {shareEntries.length > 0 && (
-                <div className="group relative overflow-hidden rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-yellow-50 p-5 transition-all hover:shadow-md dark:border-amber-800 dark:from-amber-950/40 dark:to-yellow-950/40">
+                <div className="group relative overflow-hidden rounded-xl border border-warning-200 bg-gradient-to-br from-warning-soft to-warning-soft p-5 transition-all hover:shadow-md dark:border-warning-800 dark:from-warning-soft dark:to-warning-soft">
                   <div className="flex items-start gap-3">
-                    <div className="rounded-lg bg-amber-100 p-2.5 dark:bg-amber-900/40 shrink-0">
-                      <Landmark className="h-6 w-6 text-amber-600" />
+                    <div className="rounded-lg bg-warning-100 p-2.5 dark:bg-warning-900/40 shrink-0">
+                      <Landmark className="h-6 w-6 text-warning-600" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-foreground">Share Register</p>
@@ -899,7 +899,7 @@ export function CitizenDashboard({
                     </div>
                   </div>
                   <div className="mt-4">
-                    <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-300">
+                    <Badge variant="outline" className="text-xs border-warning-300 text-warning-700 dark:border-warning-700 dark:text-warning-300">
                       {shareEntries.length} {shareEntries.length === 1 ? 'entry' : 'entries'}
                     </Badge>
                   </div>
@@ -909,11 +909,11 @@ export function CitizenDashboard({
               {/* Nominee / Family Census */}
               <div
                 onClick={() => router.push('/citizen/family')}
-                className="group relative overflow-hidden rounded-xl border border-teal-200/80 bg-gradient-to-br from-teal-50/40 via-card to-card dark:border-teal-900/60 dark:from-teal-950/20 p-5 transition-all hover:shadow-md hover:border-teal-400 dark:hover:border-teal-700 cursor-pointer"
+                className="group relative overflow-hidden rounded-xl border border-brand-200/80 bg-gradient-to-br from-info-50/40 via-card to-card dark:border-brand-900/60 dark:from-info-950/20 p-5 transition-all hover:shadow-md hover:border-brand-400 dark:hover:border-brand-700 cursor-pointer"
               >
                 <div className="flex items-start gap-3">
-                  <div className="rounded-lg bg-teal-100/70 p-2.5 dark:bg-teal-900/40 shrink-0">
-                    <Users className="h-6 w-6 text-teal-600 dark:text-teal-400" />
+                  <div className="rounded-lg bg-brand-100/70 p-2.5 dark:bg-brand-900/40 shrink-0">
+                    <Users className="h-6 w-6 text-brand-600 dark:text-brand-400" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-foreground">Family &amp; Nominees</p>
@@ -923,10 +923,10 @@ export function CitizenDashboard({
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between">
-                  <Badge variant="outline" className="text-[10px] bg-teal-50/80 text-teal-700 border-teal-300 dark:bg-teal-950/60 dark:text-teal-300">
+                  <Badge variant="outline" className="text-xs bg-brand-50/80 text-brand-700 border-brand-300 dark:bg-brand-950/60 dark:text-brand-300">
                     {pafFamily ? `${pafFamily.members?.length || 0} Members (PAF Card)` : 'PAF Census'}
                   </Badge>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-teal-600 transition-colors" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-brand-600 transition-colors" />
                 </div>
               </div>
 
@@ -935,15 +935,15 @@ export function CitizenDashboard({
                 href="/citizen/manual"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-emerald-500/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-500 block"
+                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-success-500/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-success-500 block"
               >
                 <div className="flex items-start gap-3">
-                  <div className="rounded-lg bg-emerald-50 p-2.5 dark:bg-emerald-950/60 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0 group-hover:scale-105 transition-transform">
+                  <div className="rounded-lg bg-success-50 p-2.5 dark:bg-success-950/60 border border-success-500/20 text-success-600 dark:text-success-400 shrink-0 group-hover:scale-105 transition-transform">
                     <BookOpen className="h-6 w-6" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <p className="text-sm font-bold text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                      <p className="text-sm font-bold text-foreground group-hover:text-success-600 dark:group-hover:text-success-400 transition-colors">
                         Help &amp; Guides
                       </p>
                       <ExternalLink className="h-3.5 w-3.5 text-muted-foreground opacity-60 group-hover:opacity-100 transition-opacity" />
@@ -956,12 +956,12 @@ export function CitizenDashboard({
                 <div className="mt-4 flex items-center justify-between">
                   <Badge
                     variant="outline"
-                    className="text-[10px] bg-emerald-50/80 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 flex items-center gap-1 font-semibold"
+                    className="text-xs bg-success-50/80 text-success-700 border-success-300 dark:bg-success-950/60 dark:text-success-300 flex items-center gap-1 font-semibold"
                   >
                     <span>Public Citizen Manual</span>
                     <ExternalLink className="h-2.5 w-2.5" />
                   </Badge>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-success-600 dark:group-hover:text-success-400 transition-colors" />
                 </div>
               </Link>
             </div>
@@ -990,13 +990,13 @@ export function CitizenDashboard({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                    <div className="p-1.5 rounded-lg bg-success-500/10 text-success-600 dark:bg-success-950/40 dark:text-success-400">
                       <FileText className="h-5 w-5" />
                     </div>
                     <div>
                       <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                         {t('claims.my_claims', 'My Form-I Claims')}
-                        <Badge variant="outline" className="text-xs font-semibold border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+                        <Badge variant="outline" className="text-xs font-semibold border-success-300 text-success-700 dark:border-success-700 dark:text-success-300">
                           {claimsList.length} {t('claims.filed', 'Filed')}
                         </Badge>
                       </h2>
@@ -1010,7 +1010,7 @@ export function CitizenDashboard({
                 {isKycVerified && (
                   <Button
                     size="sm"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 gap-1.5 cursor-pointer shadow-sm self-start sm:self-auto px-3.5"
+                    className="bg-success-600 hover:bg-success-700 text-white text-xs h-9 gap-1.5 cursor-pointer shadow-sm self-start sm:self-auto px-3.5"
                     onClick={() => {
                       setSelectedClaim(null)
                       setFormIMode('wizard')
@@ -1025,20 +1025,20 @@ export function CitizenDashboard({
               {claimsList.length > 0 && (
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                   <div className="rounded-lg border border-border/60 bg-card p-3 shadow-2xs">
-                    <p className="text-[11px] font-medium text-muted-foreground">{t('stats.total_claims', 'Total Claims')}</p>
+                    <p className="text-xs font-medium text-muted-foreground">{t('stats.total_claims', 'Total Claims')}</p>
                     <p className="text-lg font-bold text-foreground mt-0.5">{stats.total}</p>
                   </div>
-                  <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20 p-3 shadow-2xs">
-                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">{t('stats.approved', 'Approved')}</p>
-                    <p className="text-lg font-bold text-emerald-800 dark:text-emerald-300 mt-0.5">{stats.approved}</p>
+                  <div className="rounded-lg border border-success-200/80 bg-success-50/50 dark:border-success-900/60 dark:bg-success-950/20 p-3 shadow-2xs">
+                    <p className="text-xs font-medium text-success-700 dark:text-success-400">{t('stats.approved', 'Approved')}</p>
+                    <p className="text-lg font-bold text-success-800 dark:text-success-300 mt-0.5">{stats.approved}</p>
                   </div>
-                  <div className="rounded-lg border border-blue-200/80 bg-blue-50/50 dark:border-blue-900/60 dark:bg-blue-950/20 p-3 shadow-2xs">
-                    <p className="text-[11px] font-medium text-blue-700 dark:text-blue-400">{t('stats.under_review', 'Submitted / In Review')}</p>
-                    <p className="text-lg font-bold text-blue-800 dark:text-blue-300 mt-0.5">{stats.underReview}</p>
+                  <div className="rounded-lg border border-info-200/80 bg-info-50/50 dark:border-info-900/60 dark:bg-info-950/20 p-3 shadow-2xs">
+                    <p className="text-xs font-medium text-info-700 dark:text-info-400">{t('stats.under_review', 'Submitted / In Review')}</p>
+                    <p className="text-lg font-bold text-info-800 dark:text-info-300 mt-0.5">{stats.underReview}</p>
                   </div>
-                  <div className="rounded-lg border border-amber-200/80 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/20 p-3 shadow-2xs">
-                    <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{t('stats.pending_upload', 'Pending Upload')}</p>
-                    <p className="text-lg font-bold text-amber-800 dark:text-amber-300 mt-0.5">{stats.pendingUpload}</p>
+                  <div className="rounded-lg border border-warning-200/80 bg-warning-50/50 dark:border-warning-900/60 dark:bg-warning-950/20 p-3 shadow-2xs">
+                    <p className="text-xs font-medium text-warning-700 dark:text-warning-400">{t('stats.pending_upload', 'Pending Upload')}</p>
+                    <p className="text-lg font-bold text-warning-800 dark:text-warning-300 mt-0.5">{stats.pendingUpload}</p>
                   </div>
                   <div
                     onClick={() => setStatusFilter(statusFilter === 'PAID' ? 'ALL' : 'PAID')}
@@ -1050,7 +1050,7 @@ export function CitizenDashboard({
                     )}
                   >
                     <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-medium text-purple-700 dark:text-purple-400">{t('stats.paid', 'Paid & Settled')}</p>
+                      <p className="text-xs font-medium text-purple-700 dark:text-purple-400">{t('stats.paid', 'Paid & Settled')}</p>
                       <Star className="h-3 w-3 text-purple-600 dark:text-purple-400" />
                     </div>
                     <p className="text-lg font-bold text-purple-800 dark:text-purple-300 mt-0.5">{stats.paid}</p>
@@ -1068,7 +1068,7 @@ export function CitizenDashboard({
                         placeholder={t('search_placeholder', 'Search Claim Code, Land Loser, EPIC...')}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-8 text-xs h-8 bg-card border-border/80"
+                        className="pl-8 text-xs h-9 bg-card border-border/80"
                       />
                       {searchQuery && (
                         <button
@@ -1084,7 +1084,7 @@ export function CitizenDashboard({
                       <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-border/80 bg-card text-foreground cursor-pointer"
+                        className="w-full text-xs font-semibold p-1.5 h-9 rounded-md border border-border/80 bg-card text-foreground cursor-pointer"
                       >
                         <option value="ALL">{t('filter.all', 'All Statuses')}</option>
                         <option value="PENDING_UPLOAD">{t('filter.pending_upload', 'Pending Signed Upload')}</option>
@@ -1104,7 +1104,7 @@ export function CitizenDashboard({
                           setSearchQuery('')
                           setStatusFilter('ALL')
                         }}
-                        className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 cursor-pointer"
+                        className="h-9 px-2 text-xs text-muted-foreground hover:text-destructive-600 cursor-pointer"
                       >
                         {t('filter.reset', 'Reset')}
                       </Button>
@@ -1130,7 +1130,7 @@ export function CitizenDashboard({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="mt-5 gap-2 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                        className="mt-5 gap-2 text-xs border-success-300 text-success-700 hover:bg-success-50 dark:hover:bg-success-950/40 cursor-pointer"
                         onClick={() => {
                           setSelectedClaim(null)
                           setFormIMode('wizard')
@@ -1142,7 +1142,7 @@ export function CitizenDashboard({
                     ) : (
                       <Button
                         size="sm"
-                        className="mt-5 gap-2 text-xs bg-amber-600 hover:bg-amber-700 text-white"
+                        className="mt-5 gap-2 text-xs bg-warning-600 hover:bg-warning-700 text-white"
                         onClick={() => window.location.href = '/'}
                       >
                         <ShieldCheck className="h-4 w-4" />
@@ -1182,38 +1182,38 @@ export function CitizenDashboard({
                                 <div className="font-bold text-xs text-foreground flex items-center gap-1.5 flex-wrap">
                                   <span>{r.claimant_name || fullName}</span>
                                   {r.gender && (
-                                    <span className="text-[10px] text-muted-foreground font-normal">
+                                    <span className="text-xs text-muted-foreground font-normal">
                                       ({r.gender === 'M' ? 'Male' : r.gender === 'F' ? 'Female' : r.gender})
                                     </span>
                                   )}
                                 </div>
                                 {r.father_husband_name && (
-                                  <div className="text-[10px] text-muted-foreground truncate max-w-[200px]">
+                                  <div className="text-xs text-muted-foreground truncate max-w-[200px]">
                                     <span className="font-medium">S/o, D/o, W/o:</span> {r.father_husband_name}
                                   </div>
                                 )}
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   {r.pan_number ? (
-                                    <span className="text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-1 py-0.2 rounded border border-emerald-200 dark:border-emerald-900">
+                                    <span className="text-xs font-mono font-semibold text-success-700 dark:text-success-300 bg-success-50 dark:bg-success-950/40 px-1 py-0.2 rounded border border-success-200 dark:border-success-900">
                                       PAN: {r.pan_number}
                                     </span>
                                   ) : r.pan_number_masked ? (
-                                    <span className="text-[10px] font-mono text-muted-foreground">
+                                    <span className="text-xs font-mono text-muted-foreground">
                                       PAN: {r.pan_number_masked}
                                     </span>
                                   ) : panLast4 ? (
-                                    <span className="text-[10px] font-mono text-muted-foreground">
+                                    <span className="text-xs font-mono text-muted-foreground">
                                       PAN: •••• {panLast4}
                                     </span>
                                   ) : null}
                                   {r.date_of_birth && (
-                                    <span className="text-[10px] text-muted-foreground">
+                                    <span className="text-xs text-muted-foreground">
                                       DOB: {r.date_of_birth}
                                     </span>
                                   )}
                                 </div>
                                 {r.epic_no && (
-                                  <div className="text-[10px] text-muted-foreground font-mono">
+                                  <div className="text-xs text-muted-foreground font-mono">
                                     EPIC: {r.epic_no}
                                   </div>
                                 )}
@@ -1237,7 +1237,7 @@ export function CitizenDashboard({
                             return (
                               <Badge
                                 variant="outline"
-                                className="font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 py-0 h-5"
+                                className="font-mono font-bold text-xs bg-muted-100 dark:bg-muted-800 text-muted-800 dark:text-muted-200 border-muted-300 py-0 h-5"
                               >
                                 {count} {t('table.plots_suffix', 'plot(s)')}
                               </Badge>
@@ -1283,7 +1283,7 @@ export function CitizenDashboard({
                                   }}
                                 />
                                 {payStatus?.total_award ? (
-                                  <span className="text-[10px] font-mono font-medium text-muted-foreground">
+                                  <span className="text-xs font-mono font-medium text-muted-foreground">
                                     ₹{Number(payStatus.total_award).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                                   </span>
                                 ) : null}
@@ -1300,7 +1300,7 @@ export function CitizenDashboard({
                               ? new Date(r.transparency_window_ends_at).getTime()
                               : (r.submitted_at ? new Date(r.submitted_at).getTime() + 21 * 86400000 : (r.entry_ts ? new Date(r.entry_ts).getTime() + 21 * 86400000 : null))
                             if (!twEnds)
-                              return <span className="text-[10px] text-muted-foreground">—</span>
+                              return <span className="text-xs text-muted-foreground">—</span>
                             const days = r.daysRemaining !== null && r.daysRemaining !== undefined
                               ? r.daysRemaining
                               : Math.ceil((twEnds - Date.now()) / 86400000)
@@ -1309,10 +1309,10 @@ export function CitizenDashboard({
                                 variant="outline"
                                 className={
                                   days < 0
-                                    ? 'border-rose-300 bg-rose-100 text-rose-700 text-[10px] py-0 h-5'
+                                    ? 'border-destructive-300 bg-destructive-100 text-destructive-700 text-xs py-0 h-5'
                                     : days < 5
-                                    ? 'border-amber-300 bg-amber-100 text-amber-700 text-[10px] py-0 h-5'
-                                    : 'border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] py-0 h-5'
+                                    ? 'border-warning-300 bg-warning-100 text-warning-700 text-xs py-0 h-5'
+                                    : 'border-success-300 bg-success-50 text-success-700 text-xs py-0 h-5'
                                 }
                               >
                                 <Clock className="mr-1 h-2.5 w-2.5" />
@@ -1334,7 +1334,7 @@ export function CitizenDashboard({
                                     href={`/api/files/download/${r.signed_form_i_doc_id}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="flex items-center gap-1.5 h-7 px-2 text-[11px] border border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:border-emerald-700 dark:hover:bg-emerald-950/40 shadow-2xs font-semibold rounded-md cursor-pointer"
+                                    className="flex items-center gap-1.5 h-9 px-2 text-xs border border-success-600 text-success-700 hover:bg-success-50 dark:text-success-300 dark:border-success-700 dark:hover:bg-success-950/40 shadow-2xs font-semibold rounded-md cursor-pointer"
                                     title={t('actions.view_signed', 'View Signed Form 1')}
                                   >
                                     <Eye className="h-3 w-3" /> {t('actions.view_signed_copy', 'View Signed Form-I Copy')}
@@ -1349,7 +1349,7 @@ export function CitizenDashboard({
                                         setSelectedClaim(r)
                                         setFormIMode('wizard')
                                       }}
-                                      className="h-7 px-2 gap-1 text-[11px] border-amber-600 text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:border-amber-700 dark:hover:bg-amber-950/40 shadow-2xs font-semibold cursor-pointer"
+                                      className="h-9 px-2 gap-1 text-xs border-warning-600 text-warning-700 hover:bg-warning-50 dark:text-warning-300 dark:border-warning-700 dark:hover:bg-warning-950/40 shadow-2xs font-semibold cursor-pointer"
                                       title={t('actions.edit_claim', 'Edit Claim')}
                                     >
                                       <Pencil className="h-3 w-3" /> {t('actions.edit', 'Edit')}
@@ -1359,7 +1359,7 @@ export function CitizenDashboard({
                                       variant="outline"
                                       size="sm"
                                       onClick={() => setUploadingClaim(r)}
-                                      className="h-7 px-2 gap-1 text-[11px] border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:border-emerald-700 dark:hover:bg-emerald-950/40 shadow-2xs font-semibold cursor-pointer"
+                                      className="h-9 px-2 gap-1 text-xs border-success-600 text-success-700 hover:bg-success-50 dark:text-success-300 dark:border-success-700 dark:hover:bg-success-950/40 shadow-2xs font-semibold cursor-pointer"
                                       title={t('actions.upload_signed', 'Upload Signed Form 1')}
                                     >
                                       <UploadCloud className="h-3 w-3" /> {t('actions.upload', 'Upload')}
@@ -1384,7 +1384,7 @@ export function CitizenDashboard({
                                     }
                                     setFormIMode('view')
                                   }}
-                                  className="h-7 px-2 gap-1 text-[11px] border-indigo-600 text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:border-indigo-700 dark:hover:bg-indigo-950/40 shadow-2xs font-medium cursor-pointer"
+                                  className="h-9 px-2 gap-1 text-xs border-info-600 text-info-700 hover:bg-info-50 dark:text-info-300 dark:border-info-700 dark:hover:bg-info-950/40 shadow-2xs font-medium cursor-pointer"
                                   title={t('actions.normal_view', 'Normal View (Review & Certify Summary)')}
                                 >
                                   <Eye className="h-3 w-3" /> {t('actions.view', 'View')}
@@ -1397,7 +1397,7 @@ export function CitizenDashboard({
                                     setSelectedPaymentClaimId(r.id)
                                     setIsPaymentModalOpen(true)
                                   }}
-                                  className="h-7 px-2 gap-1 text-[11px] border-blue-600 text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:border-blue-700 dark:hover:bg-blue-950/40 shadow-2xs font-semibold cursor-pointer"
+                                  className="h-9 px-2 gap-1 text-xs border-info-600 text-info-700 hover:bg-info-50 dark:text-info-300 dark:border-info-700 dark:hover:bg-info-950/40 shadow-2xs font-semibold cursor-pointer"
                                   title={t('actions.track_payment', 'Track Payment Progress')}
                                 >
                                   <Landmark className="h-3 w-3" /> {t('actions.payment_progress', 'Payment Progress')}
@@ -1407,7 +1407,7 @@ export function CitizenDashboard({
                                   href={`/api/claims/${encodeURIComponent(r.id)}/acknowledgment`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="flex items-center gap-1 h-7 px-2 text-[11px] border border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:border-emerald-700 dark:hover:bg-emerald-950/40 shadow-2xs font-semibold rounded-md cursor-pointer"
+                                  className="flex items-center gap-1 h-9 px-2 text-xs border border-success-600 text-success-700 hover:bg-success-50 dark:text-success-300 dark:border-success-700 dark:hover:bg-success-950/40 shadow-2xs font-semibold rounded-md cursor-pointer"
                                   title={t('actions.download_ack', 'Download Claim Acknowledgment Receipt')}
                                 >
                                   <FileText className="h-3 w-3" /> {t('actions.ack_slip', 'Acknowledgment Slip')}
@@ -1430,7 +1430,7 @@ export function CitizenDashboard({
             {shareEntries.length > 0 && (
               <div>
                 <h2 className="flex items-center gap-2 text-base font-bold mb-4">
-                  <Landmark className="h-5 w-5 text-amber-600" />
+                  <Landmark className="h-5 w-5 text-warning-600" />
                   Share Register Entries
                 </h2>
                 <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
@@ -1438,7 +1438,7 @@ export function CitizenDashboard({
                     {shareEntries.map((s, i) => (
                       <div key={s.share_reg_id} className="flex items-center justify-between px-5 py-3">
                         <span className="font-mono text-xs text-muted-foreground">#{i + 1} — {s.share_reg_id}</span>
-                        <Badge variant="outline" className="text-[10px]">{s.share_status}</Badge>
+                        <Badge variant="outline" className="text-xs">{s.share_status}</Badge>
                       </div>
                     ))}
                   </div>
@@ -1447,22 +1447,22 @@ export function CitizenDashboard({
             )}
 
             {/* Help Card */}
-            <div className="rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 p-5 dark:border-blue-900/40 dark:from-blue-950/20 dark:to-indigo-950/20">
+            <div className="rounded-xl border border-info-100 bg-gradient-to-r from-info-50/80 to-brand-50/50 p-5 dark:border-info-900/40 dark:from-info-950/20 dark:to-brand-950/20">
               <div className="flex items-start gap-4">
-                <div className="rounded-xl bg-blue-100 p-2.5 dark:bg-blue-900/40 shrink-0">
-                  <Info className="h-5 w-5 text-blue-600" />
+                <div className="rounded-xl bg-info-100 p-2.5 dark:bg-info-900/40 shrink-0">
+                  <Info className="h-5 w-5 text-info-600" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-blue-900 dark:text-blue-200">Need Help?</p>
-                  <p className="mt-1 text-xs text-blue-700/80 dark:text-blue-400 leading-relaxed">
+                  <p className="text-sm font-bold text-info-900 dark:text-info-200">Need Help?</p>
+                  <p className="mt-1 text-xs text-info-700/80 dark:text-info-400 leading-relaxed">
                     For assistance with your claim, contact your local ECL Unit Office or call the COALRR helpline.
                     Bring your PAN card, Aadhaar, and land documents for verification.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="flex items-center gap-1.5 rounded-md bg-white/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-2.5 py-1 text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                    <span className="flex items-center gap-1.5 rounded-md bg-white/70 dark:bg-info-950/40 border border-info-200 dark:border-info-800 px-2.5 py-1 text-xs font-medium text-info-700 dark:text-info-300">
                       <Phone className="h-3 w-3" /> {citizenConfig.contact.tollFreeHelpline} ({citizenConfig.contact.helplineTiming})
                     </span>
-                    <span className="flex items-center gap-1.5 rounded-md bg-white/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-2.5 py-1 text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                    <span className="flex items-center gap-1.5 rounded-md bg-white/70 dark:bg-info-950/40 border border-info-200 dark:border-info-800 px-2.5 py-1 text-xs font-medium text-info-700 dark:text-info-300">
                       <MapPin className="h-3 w-3" /> Visit nearest ECL Unit Office
                     </span>
                   </div>
@@ -1489,7 +1489,7 @@ export function CitizenDashboard({
         open={!!uploadingClaim}
         onOpenChange={(open) => !open && setUploadingClaim(null)}
       >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-4 bg-white dark:bg-slate-900 border-none">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-4 bg-white dark:bg-muted-900 border-none">
           <DialogTitle className="sr-only">Form-I Document Upload Workspace</DialogTitle>
           {uploadingClaim && (
             <FormIUploadWorkspaceModal

@@ -131,6 +131,7 @@ export const employmentFlow: FlowDefinition = {
       to: EMPLOYMENT_STATES.AREA_VERIFICATION,
       requiredRoles: ['CollieryManager', 'Admin'],
       guards: ['checklistComplete'],
+      requiredChecklistStage: 'UNIT_VERIFICATION',
       metadata: { label: 'Forward to Area Screening Committee', variant: 'primary' },
     },
     {
@@ -139,6 +140,7 @@ export const employmentFlow: FlowDefinition = {
       to: EMPLOYMENT_STATES.HQ_SCREENING,
       requiredRoles: ['AreaLandOfficer', 'AreaPersonnelManager', 'Admin'],
       guards: ['checklistComplete'],
+      requiredChecklistStage: 'AREA_SCRUTINY',
       metadata: { label: 'Forward to HQ 3-Member Committee', variant: 'primary' },
     },
     {
@@ -147,6 +149,7 @@ export const employmentFlow: FlowDefinition = {
       to: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       requiredRoles: ['HQPersonnelOfficer', 'HQLandOfficer', 'GM_LRE', 'Admin'],
       guards: ['checklistComplete'],
+      requiredChecklistStage: 'HQ_SANCTION',
       metadata: { label: 'Publish 21-Day Website Notice', variant: 'primary' },
     },
     {
@@ -155,6 +158,7 @@ export const employmentFlow: FlowDefinition = {
       to: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       requiredRoles: ['HQPersonnelOfficer', 'HQLandOfficer', 'GM_LRE', 'Admin'],
       guards: ['checklistComplete'],
+      requiredChecklistStage: 'HQ_SANCTION',
       metadata: { label: 'Publish 21-Day Website Notice', variant: 'primary' },
     },
     {
@@ -162,7 +166,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       to: EMPLOYMENT_STATES.APPOINTED,
       requiredRoles: ['GM_LRE', 'Admin'],
-      guards: ['eightGatesPass', 'medicalPassed'],
+      guards: ['eightGatesPass', 'medicalPassed', 'jobSerialAllocated'],
       metadata: { label: 'Execute Appointment & Allocate Job Serial', variant: 'primary' },
     },
     {
@@ -170,7 +174,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       to: EMPLOYMENT_STATES.APPOINTED,
       requiredRoles: ['GM_LRE', 'Admin'],
-      guards: ['eightGatesPass', 'medicalPassed'],
+      guards: ['eightGatesPass', 'medicalPassed', 'jobSerialAllocated'],
       metadata: { label: 'Execute Appointment & Allocate Job Serial', variant: 'primary' },
     },
 
