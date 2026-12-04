@@ -31,9 +31,9 @@ export function ClaimStatusBadge({
     return (
       <Badge
         variant="outline"
-        className="bg-purple-100 dark:bg-purple-950/60 text-purple-950 dark:text-purple-200 border-purple-300 dark:border-purple-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+        className="bg-brand-soft dark:bg-brand-foreground-strong/60 text-brand-foreground-strong dark:text-brand-soft border-brand-soft-ring dark:border-brand-foreground-strong font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
       >
-        <CheckCircle2 className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+        <CheckCircle2 className="h-3.5 w-3.5 text-brand dark:text-brand-foreground-strong" />
         {t("registry.status_form3", "FORM III GENERATED")}
       </Badge>
     );
@@ -57,9 +57,9 @@ export function ClaimStatusBadge({
       return (
         <Badge
           variant="outline"
-          className="bg-purple-100 dark:bg-purple-950/60 text-purple-950 dark:text-purple-200 border-purple-300 dark:border-purple-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+          className="bg-brand-soft dark:bg-brand-foreground-strong/60 text-brand-foreground-strong dark:text-brand-soft border-brand-soft-ring dark:border-brand-foreground-strong font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
         >
-          <CheckCircle2 className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+          <CheckCircle2 className="h-3.5 w-3.5 text-brand dark:text-brand-foreground-strong" />
           {t("registry.status_paid", "COMPENSATION PAID")}
         </Badge>
       );
@@ -68,9 +68,9 @@ export function ClaimStatusBadge({
       return (
         <Badge
           variant="outline"
-          className="bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-300 border-purple-300 dark:border-purple-700 font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
+          className="bg-brand-soft/50 dark:bg-brand-foreground-strong/40 text-brand-foreground-strong dark:text-brand-soft border-brand-soft-ring dark:border-brand-foreground-strong font-bold px-2.5 py-0.5 text-xs gap-1 shadow-2xs uppercase"
         >
-          <CheckCircle2 className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+          <CheckCircle2 className="h-3.5 w-3.5 text-brand dark:text-brand-foreground-strong" />
           {t("registry.status_settled", "PAYMENT SETTLED")}
         </Badge>
       );

@@ -63,6 +63,28 @@ export interface RecordCitizenConsentInput {
   user_agent?: string | null
 }
 
+export interface CitizenConsentRecord {
+  id: string
+  citizen_id: string
+  purpose: string
+  consent_text: string
+  ip_address?: string | null
+  user_agent?: string | null
+  granted_at: Date
+}
+
+export interface CitizenClaimBankSummary {
+  bank_name: string | null
+  bank_branch: string | null
+  bank_account_number: string | null
+  bank_ifsc: string | null
+}
+
+export interface CitizenActiveProceedingsResult {
+  hasActiveClaims: boolean
+  hasActiveEmployment: boolean
+}
+
 export interface ICitizenRepository {
   findSessionByToken(token: string): Promise<CitizenSessionRecord | null>
   createSession(data: CreateCitizenSessionInput): Promise<CitizenSessionRecord>
@@ -72,5 +94,20 @@ export interface ICitizenRepository {
   findAccountByMobile(mobileDigits: string): Promise<CitizenAccountRecord | null>
   upsertAccount(data: UpsertCitizenAccountInput): Promise<CitizenAccountRecord>
   recordConsent(data: RecordCitizenConsentInput): Promise<void>
+  findConsentsByCitizenId?(citizenId: string): Promise<CitizenConsentRecord[]>
+  findLatestClaimBankDetails?(citizenId: string, panHash?: string | null): Promise<CitizenClaimBankSummary | null>
+  hasActiveProceedings?(params: {
+    citizenId: string
+    panHash?: string | null
+    ownerId?: string | null
+  }): Promise<CitizenActiveProceedingsResult>
+  withdrawConsents?(citizenId: string): Promise<number>
+  isMobileHashRegisteredToOther?(mobileHash: string, excludeCitizenId: string): Promise<boolean>
+  updateAccountMobile?(params: {
+    citizenId: string
+    mobileNumberEnc: string
+    mobileHash: string
+    updtBy?: string
+  }): Promise<void>
   findLandOwnerByPanHash(panHash: string): Promise<{ owner_id: string } | null>
 }

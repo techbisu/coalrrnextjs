@@ -19,6 +19,8 @@
  */
 
 import { securityConfig } from '@/core/config/security.config'
+import { cacheConfig } from '@/core/config/cache.config'
+import { disconnectRedisSafely, isRedisEnded, isRedisReady } from '@/lib/utils/redis'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -92,26 +94,46 @@ class MemoryStore {
 // ─── Redis backend (production) ─────────────────────────────────────────────
 
 let _redisClient: import('ioredis').Redis | null = null
+let _redisCircuitOpenUntil = 0
 
 async function getRedisClient(): Promise<import('ioredis').Redis | null> {
-  if (!process.env.REDIS_URL) return null
-  if (_redisClient) return _redisClient
+  if (!cacheConfig.redisUrl || cacheConfig.isRedisEnabled === false) return null
 
+  if (_redisClient) {
+    if (isRedisReady(_redisClient)) return _redisClient
+    if (!isRedisEnded(_redisClient)) return null
+    disconnectRedisSafely(_redisClient)
+    _redisClient = null
+  }
+
+  if (Date.now() < _redisCircuitOpenUntil) {
+    return null
+  }
+
+  let candidate: import('ioredis').Redis | null = null
   try {
     const { default: Redis } = await import('ioredis')
-    _redisClient = new Redis(process.env.REDIS_URL, {
+    candidate = new Redis(cacheConfig.redisUrl, {
       lazyConnect: true,
       enableOfflineQueue: false, // fail-fast; don't queue commands when disconnected
-      connectTimeout: 2000,
-      maxRetriesPerRequest: 1,
+      connectTimeout: cacheConfig.redisConnectTimeoutMs,
+      maxRetriesPerRequest: cacheConfig.redisMaxRetriesPerRequest,
     })
-    _redisClient.on('error', () => {
+    candidate.on('error', () => {
       // Silently handle; callers check for null and fall back to memory store
     })
-    await _redisClient.ping()
+    await candidate.connect()
+    if (!isRedisReady(candidate)) {
+      throw new Error(`Redis client not ready (status=${candidate.status})`)
+    }
+    await candidate.ping()
+    _redisClient = candidate
+    _redisCircuitOpenUntil = 0
     return _redisClient
   } catch {
+    disconnectRedisSafely(candidate)
     _redisClient = null
+    _redisCircuitOpenUntil = Date.now() + cacheConfig.redisFailureCooldownMs
     return null
   }
 }
@@ -126,6 +148,7 @@ async function redisCheck(
   windowMs: number,
   maxRequests: number,
 ): Promise<{ count: number; allowed: boolean; remaining: number; resetAt: number } | null> {
+  if (!isRedisReady(redis)) return null
   const now = Date.now()
   const windowKey = `rl:${key}:${Math.floor(now / windowMs)}`
   const resetAt = (Math.floor(now / windowMs) + 1) * windowMs

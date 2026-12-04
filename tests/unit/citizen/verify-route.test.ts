@@ -218,7 +218,7 @@ describe('isCookieSecure() resilience and security policy', () => {
 })
 
 describe('applySessionCookies() helper contract', () => {
-  it('applies HttpOnly session token and non-HttpOnly timestamp cookie', () => {
+  it('applies HttpOnly session token and HttpOnly timestamp cookie', () => {
     const res = NextResponse.json({ ok: true })
     const sess = {
       token: 'test-token-123',
@@ -243,6 +243,6 @@ describe('applySessionCookies() helper contract', () => {
     expect(sessionCookie?.httpOnly).toBe(true)
 
     expect(tsCookie).toBeDefined()
-    expect(tsCookie?.httpOnly).toBe(false)
+    expect(tsCookie?.httpOnly).toBe(true)
   })
 })

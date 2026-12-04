@@ -58,6 +58,7 @@ import { ClaimECLView } from "../claims/ClaimECLView";
 import { Wizard } from "../claims/FormIWizardForm";
 import { formatFixedNumber } from "@/lib/utils/formatters";
 import { WORKFLOW_STAGE } from "@/core/config/workflow-stages";
+import { isCitizenClaimOwner } from "@/shared/utils/claim.utils";
 
 export interface Form2BatchRecord {
   batchId: string;
@@ -146,17 +147,35 @@ export interface PublicNoticeRecord {
 
 import { useAuth } from "@/core/authorization/providers/AuthProvider";
 import { useRole } from "@/core/authorization/hooks/useRole";
+import { ROLE_NAMES } from '@/core/config/rbac.config';
 import { usePermission } from "@/core/authorization/hooks/usePermission";
 import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
 
 export { getDisplayPlotNo, ClaimStatusBadge };
 
+/**
+ * Props for {@link FormIWizardView}.
+ *
+ * @remarks
+ * **DEC-38 Portal Boundary Contract:**
+ * - **Citizen Portal (`/citizen` via `CitizenDashboard`):** Passes `allowApply={true}` alongside
+ *   `citizenProfile`. Claim queries route strictly to `/api/citizen/claims` and staff-only
+ *   Form-II, Form-III, and project queries are disabled (`enabled: false`).
+ * - **Internal ECL Staff Registry (`/claims` via `ClaimsPageClient`):** Must lock
+ *   `allowApply={false}` for registry review, Form-II inquiry, and Form-III allotment only.
+ * - **Authorized Counter-Assisted Desk (`/claims/offline-intake`):** Passes `allowApply={true}`
+ *   without `citizenProfile` under an authenticated enterprise staff session.
+ */
 export interface FormIWizardViewProps {
   initialMode?: "list" | "wizard" | "view" | "ecl_view";
   initialClaim?: Claim | null;
   citizenProfile?: any;
   onBack?: () => void;
   onClaimSubmitted?: (claim: Claim) => void;
+  /**
+   * Controls whether new Form-I intake and draft editing are enabled (DEC-38).
+   * Citizen portal passes `true` with `citizenProfile`; internal `/claims` registry passes `false`.
+   */
   allowApply?: boolean;
 }
 
@@ -182,6 +201,15 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
   )
 }
 
+/**
+ * Shared Form-I Claims Registry & Application View governed by DEC-38 portal separation.
+ *
+ * - In citizen mode (`citizenProfile` present, `tenant_id === "public"`, or `hasRole(ROLE_NAMES.CITIZEN)`),
+ *   claims are fetched from `/api/citizen/claims`, staff-only Form-II/Form-III/project endpoints
+ *   are never queried (`enabled: false`), and client-side privacy filtering uses exact equality.
+ * - In internal ECL staff mode (`allowApply={false}`), self-service claim creation and wizard
+ *   editing remain disabled while staff registry tabs and batch actions remain active.
+ */
 export function FormIWizardView({
   initialMode = "list",
   initialClaim = null,
@@ -194,11 +222,16 @@ export function FormIWizardView({
   const { user } = useAuth();
   const { hasRole, hasAnyRole } = useRole();
   const { hasPermission } = usePermission();
-  const isCitizen = Boolean(citizenProfile) || allowApply === true || user?.tenant_id === "public" || hasRole("citizen");
-  const isAdmin = hasAnyRole(["admin", "Super Administrator", "Super Admin"]);
+  const isStaffUser = Boolean(user && user.tenant_id !== "public" && !hasRole(ROLE_NAMES.CITIZEN));
+  const isCitizen =
+    Boolean(citizenProfile) ||
+    user?.tenant_id === "public" ||
+    hasRole(ROLE_NAMES.CITIZEN) ||
+    (allowApply === true && !isStaffUser);
+  const isAdmin = hasAnyRole([ROLE_NAMES.SUPER_ADMINISTRATOR]);
   const canPublishNotice =
     isAdmin ||
-    hasAnyRole(["AreaLandOfficer", "AreaGeneralManager", "Area Land Officer", "Area General Manager"]) ||
+    hasAnyRole([ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER]) ||
     hasPermission("claim.publish_form_iii") ||
     hasPermission("*");
   const canApply = allowApply !== undefined ? allowApply : isCitizen;
@@ -243,25 +276,28 @@ export function FormIWizardView({
   const [workspaceClaimId, setWorkspaceClaimId] = React.useState<string | null>(null);
 
   const { data: claims, isLoading } = useQuery({
-    queryKey: ["claims"],
-    queryFn: fetchClaims,
+    queryKey: isCitizen ? ["citizen-claims"] : ["claims"],
+    queryFn: () => fetchClaims(isCitizen),
   });
 
   const { data: projects } = useQuery({
     queryKey: ["projects"],
-    queryFn: fetchProjects,
+    queryFn: () => fetchProjects({ enabled: !isCitizen }),
+    enabled: !isCitizen,
   });
 
   // Query Form 2 Batch records from PostgreSQL DB for persistence across page refreshes!
   const { data: dbForm2Batches, refetch: refetchForm2Batches } = useQuery({
     queryKey: ["form2_batches"],
-    queryFn: fetchForm2Batches,
+    queryFn: () => fetchForm2Batches({ enabled: !isCitizen }),
+    enabled: !isCitizen,
   });
 
   // Query Form 3 Batch records from PostgreSQL DB for Tab 3 Allotment Registry
   const { data: dbForm3Batches } = useQuery({
     queryKey: ["form3_batches"],
-    queryFn: fetchForm3Batches,
+    queryFn: () => fetchForm3Batches({ enabled: !isCitizen }),
+    enabled: !isCitizen,
   });
 
   const form3BatchesList = React.useMemo(() => {
@@ -274,11 +310,17 @@ export function FormIWizardView({
     refetch: refetchNotices,
     isLoading: isNoticesLoading,
   } = useQuery({
-    queryKey: ["claims_public_notices"],
+    queryKey: isCitizen ? ["citizen_claims_public_notices"] : ["claims_public_notices"],
     queryFn: async () => {
-      let res = await fetch("/api/citizen/claims/form-iii-batch");
+      if (isCitizen) {
+        const res = await fetch("/api/citizen/claims/form-iii-batch");
+        if (!res.ok) return [];
+        const json = await res.json();
+        return Array.isArray(json.notices) ? (json.notices as PublicNoticeRecord[]) : [];
+      }
+      let res = await fetch("/api/claims/publish-form-iii");
       if (!res.ok) {
-        res = await fetch("/api/claims/publish-form-iii");
+        res = await fetch("/api/citizen/claims/form-iii-batch");
       }
       if (!res.ok) return [];
       const json = await res.json();
@@ -350,42 +392,35 @@ export function FormIWizardView({
   const filteredClaims = React.useMemo(() => {
     if (!claims) return [];
     return claims.filter((c: any) => {
-      // 0. Citizen Privacy Isolation Guard
+      // 0. Citizen Privacy Isolation Guard (strict equality only — never substring .includes())
       if (isCitizen && !isAdmin) {
         const uId = ((citizenProfile as any)?.id || user?.id || "").toLowerCase().trim();
         const uPanHash = ((citizenProfile as any)?.pan_hash || (user as any)?.pan_hash || (user as any)?.aadhaar_hash || "").toLowerCase().trim();
         const uPanNo = ((citizenProfile as any)?.pan_number || (user as any)?.pan_number || "").toUpperCase().trim();
         const uOwnerId = ((citizenProfile as any)?.owner_id || (citizenProfile as any)?.land_owner_id || (user as any)?.owner_id || "").toLowerCase().trim();
+        const uPanLast4 = ((citizenProfile as any)?.pan_last4 || (user as any)?.pan_last4 || (uPanNo ? uPanNo.slice(-4) : "")).trim();
 
-        const cCitizenId = (c.citizen_id || "").toLowerCase().trim();
-        const cEntryBy = (c.entry_by || "").toLowerCase().trim();
-        const cOwnerId = (c.owner_id || "").toLowerCase().trim();
-        const cPanHash = (c.citizen_id_hash || "").toLowerCase().trim();
-        const cMetaStr = typeof c.meta === "string" ? c.meta.toLowerCase() : JSON.stringify(c.meta || {}).toLowerCase();
+        const ownsViaCanonicalIds = isCitizenClaimOwner(c, {
+          id: uId || null,
+          panHash: uPanHash || null,
+          ownerId: uOwnerId || null,
+        });
+        const matchesExactPan = Boolean(
+          uPanNo &&
+            c.pan_number &&
+            String(c.pan_number).toUpperCase().trim() === uPanNo
+        );
 
-        const matchesCitizenId = Boolean(uId && cCitizenId && cCitizenId === uId);
-        const matchesEntryBy = Boolean(uId && cEntryBy && cEntryBy === uId);
-        const matchesOwnerId = Boolean(uOwnerId && cOwnerId && cOwnerId === uOwnerId);
+        // /api/citizen/claims strips raw PAN/hash/owner IDs server-side and returns pan_number_masked
+        const hasRawOwnershipFields = Boolean(
+          c.citizen_id || c.entry_by || c.owner_id || c.citizen_id_hash || c.pan_number || c.meta
+        );
+        const matchesMaskedCitizenDto =
+          !hasRawOwnershipFields &&
+          c.pan_number_masked !== undefined &&
+          (!uPanLast4 || c.pan_number_masked === `•••• ${uPanLast4}`);
 
-        let matchesPanHash = false;
-        if (uPanHash) {
-          if (cPanHash && (cPanHash === uPanHash || uPanHash.includes(cPanHash) || cPanHash.includes(uPanHash))) {
-            matchesPanHash = true;
-          }
-          if (cMetaStr && cMetaStr.includes(uPanHash)) {
-            matchesPanHash = true;
-          }
-        }
-        if (uPanNo) {
-          if (cMetaStr && cMetaStr.includes(uPanNo.toLowerCase())) {
-            matchesPanHash = true;
-          }
-          if (c.pan_number && c.pan_number.toUpperCase().trim() === uPanNo) {
-            matchesPanHash = true;
-          }
-        }
-
-        if (!matchesCitizenId && !matchesEntryBy && !matchesOwnerId && !matchesPanHash) {
+        if (!ownsViaCanonicalIds && !matchesExactPan && !matchesMaskedCitizenDto) {
           return false;
         }
       }
@@ -448,7 +483,7 @@ export function FormIWizardView({
 
       return true;
     });
-  }, [claims, searchQuery, statusFilter, projectFilter, projects, isCitizen, user]);
+  }, [claims, searchQuery, statusFilter, projectFilter, projects, isCitizen, isAdmin, citizenProfile, user, generatedForm2ClaimIds, generatedForm3ClaimIds]);
 
   // Handler for Batch Form 2 Generation (Generates 1 Single Combined Form 2 for all selected claims together!)
   const handleGenerateForm2Batch = async () => {
@@ -733,7 +768,7 @@ export function FormIWizardView({
                     {/* Top Select All Checkbox Badge (Officers/Admin only) */}
                     {!isCitizen && (
                       <div className="self-end">
-                        <label className="flex items-center gap-1.5 text-xs font-bold text-muted-800 dark:text-muted-200 cursor-pointer bg-muted-100 dark:bg-muted-900 border border-muted-300 dark:border-muted-800 px-2.5 h-8 rounded-md hover:bg-muted-200 transition-colors">
+                        <Label className="flex items-center gap-1.5 text-xs font-bold text-muted-800 dark:text-muted-200 cursor-pointer bg-muted-100 dark:bg-muted-900 border border-muted-300 dark:border-muted-800 px-2.5 h-8 rounded-md hover:bg-muted-200 transition-colors">
                           <input
                             type="checkbox"
                             checked={
@@ -749,10 +784,10 @@ export function FormIWizardView({
                                 setSelectedClaimIds([]);
                               }
                             }}
-                            className="h-3.5 w-3.5 rounded border-muted-300 text-brand-600 accent-teal-600 cursor-pointer"
+                            className="h-3.5 w-3.5 rounded border-muted-300 text-brand-600 text-brand-foreground-strong cursor-pointer"
                           />
                           <span>{t("registry.select_all", "Select All")} ({filteredClaims.length})</span>
-                        </label>
+                        </Label>
                       </div>
                     )}
 
@@ -930,7 +965,7 @@ export function FormIWizardView({
                                       setSelectedClaimIds([]);
                                     }
                                   }}
-                                  className="h-3.5 w-3.5 rounded border-muted-300 text-brand-600 accent-teal-600 cursor-pointer"
+                                  className="h-3.5 w-3.5 rounded border-muted-300 text-brand-600 text-brand-foreground-strong cursor-pointer"
                                 />
                               ),
                               align: "center" as const,
@@ -947,7 +982,7 @@ export function FormIWizardView({
                                       );
                                     }
                                   }}
-                                  className="h-3.5 w-3.5 rounded border-muted-300 text-brand-600 accent-teal-600 cursor-pointer"
+                                  className="h-3.5 w-3.5 rounded border-muted-300 text-brand-600 text-brand-foreground-strong cursor-pointer"
                                 />
                               ),
                             },
@@ -1143,7 +1178,7 @@ export function FormIWizardView({
                                   setViewingClaim(r);
                                   setMode("ecl_view");
                                 }}
-                                className="h-7 px-2 gap-1 text-xs border-purple-600 text-purple-700 hover:bg-purple-50 shadow-2xs font-medium"
+                                className="h-7 px-2 gap-1 text-xs border-brand-600 text-brand-foreground-strong hover:bg-brand-soft shadow-2xs font-medium"
                                 title="ECL View (Detailed 5-Section Profile)"
                               >
                                 <FileText className="h-3 w-3" /> ECL View
@@ -1265,8 +1300,8 @@ export function FormIWizardView({
 
                           if (hasForm3) {
                             return (
-                              <Badge className="bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 border-purple-300 dark:border-purple-700 text-xs font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
-                                <CheckCircle2 className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+                              <Badge className="bg-brand-soft dark:bg-brand-foreground-strong/60 text-brand-foreground-strong dark:text-brand-soft border-brand-soft-ring dark:border-brand-foreground-strong text-xs font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
+                                <CheckCircle2 className="h-3 w-3 text-brand dark:text-brand-foreground-strong" />
                                 Form-III Created
                               </Badge>
                             );
@@ -1464,7 +1499,7 @@ export function FormIWizardView({
                                   size="sm"
                                   disabled={isPublishingNotice}
                                   onClick={() => handlePublishNotice(r.batchId)}
-                                  className="h-7 px-2.5 gap-1 text-xs bg-purple-700 hover:bg-purple-800 text-white font-bold shadow-2xs cursor-pointer"
+                                  className="h-7 px-2.5 gap-1 text-xs bg-brand hover:bg-brand-foreground-strong text-white font-bold shadow-2xs cursor-pointer"
                                 >
                                   {isPublishingNotice ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1528,7 +1563,7 @@ export function FormIWizardView({
                             size="sm"
                             disabled={isPublishingNotice}
                             onClick={() => handlePublishNotice(b.batchId)}
-                            className="h-7 text-xs bg-purple-700 hover:bg-purple-800 text-white font-bold cursor-pointer gap-1"
+                            className="h-7 text-xs bg-brand hover:bg-brand-foreground-strong text-white font-bold cursor-pointer gap-1"
                           >
                             <Megaphone className="h-3 w-3" /> Publish Notice ({b.claimCodes.slice(0, 1).join("")})
                           </Button>
@@ -1692,6 +1727,7 @@ export function FormIWizardView({
       {/* Form-I Submission Success Dialog */}
       <FormISubmissionSuccessDialog
         claim={submittedSuccessClaim}
+        isCitizenPortal={isCitizen}
         onClose={() => setSubmittedSuccessClaim(null)}
         onProceedToUpload={(claim) => {
           setSubmittedSuccessClaim(null);

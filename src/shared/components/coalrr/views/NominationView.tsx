@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/utils/formatters'
 import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useRole, usePermission } from '@/core/authorization/hooks'
+import { ROLE_NAMES } from '@/core/config/rbac.config';
 import { employmentConfig } from '@/core/config/employment.config'
 import type { NomineePoolListItem } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { useUiState } from '@/providers/UiStateProvider'
@@ -517,7 +518,7 @@ const POOL_STATUS_STYLES: Record<string, { label: string; className: string }> =
   },
   APPLICATION_SUBMITTED: {
     label: 'APPLICATION SUBMITTED',
-    className: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-300 dark:border-purple-700',
+    className: 'bg-brand-soft/10 text-brand-soft-foreground dark:text-brand-soft border-brand-soft-ring/30'
   },
   CONSUMED: {
     label: 'CONSUMED',
@@ -702,25 +703,6 @@ function EclListView() {
         )
       },
     },
-    {
-      key: 'actions',
-      header: 'Actions',
-      align: 'right',
-      render: (row) => (
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-8 gap-1.5 text-xs font-medium"
-          onClick={(e) => {
-            e.stopPropagation()
-            router.push(`/nomination/${row.pool_id}`)
-          }}
-        >
-          <Eye className="h-3.5 w-3.5" />
-          <span>Inspect Details</span>
-        </Button>
-      ),
-    },
   ]
 
   return (
@@ -743,7 +725,7 @@ function EclListView() {
       {/* Filters Bar */}
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-card p-3">
         {/* Search Input */}
-        <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+        <div className="relative flex-1 sm:max-w-xs">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search nominee or PAN..."
@@ -834,6 +816,20 @@ function EclListView() {
           }}
           searchable={false}
           className="[&_td]:py-3"
+          actions={(row) => (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 text-xs font-medium"
+              onClick={(e) => {
+                e.stopPropagation()
+                router.push(`/nomination/${row.pool_id}`)
+              }}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>Inspect Details</span>
+            </Button>
+          )}
         />
       </SectionCard>
     </div>
@@ -1328,7 +1324,7 @@ export function NominationView() {
   const { hasPermission } = usePermission()
   const { hasRole } = useRole()
   const { nominationView } = useUiState()
-  const isEcl = hasPermission('pool.view') || !hasRole('citizen')
+  const isEcl = hasPermission('pool.view') || !hasRole(ROLE_NAMES.CITIZEN)
 
   // When ECL user is on the list sub-view, show ECL-specific list
   // When on form/tracking, share the same components (data is per-user anyway)

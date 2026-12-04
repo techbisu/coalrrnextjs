@@ -30,8 +30,46 @@ export interface EdgeRateLimitContext {
   hasCitizenSession?: boolean
 }
 
+const globalForEdgeRateLimiter = globalThis as unknown as {
+  __coalrrEdgeRateLimitStore?: Map<string, WindowBucket>
+}
+
+function getGlobalEdgeRateLimitStore(): Map<string, WindowBucket> {
+  if (!globalForEdgeRateLimiter.__coalrrEdgeRateLimitStore) {
+    globalForEdgeRateLimiter.__coalrrEdgeRateLimitStore = new Map<string, WindowBucket>()
+  }
+  return globalForEdgeRateLimiter.__coalrrEdgeRateLimitStore
+}
+
 export class EdgeRateLimiter {
-  private store = new Map<string, WindowBucket>()
+  private get store(): Map<string, WindowBucket> {
+    return getGlobalEdgeRateLimitStore()
+  }
+
+  /**
+   * Prune expired buckets first, then oldest inserted entries if the store
+   * exceeds securityConfig.edgeRateLimiterMaxEntries.
+   */
+  private pruneIfNeeded(now: number): void {
+    const maxEntries = securityConfig.edgeRateLimiterMaxEntries
+    if (this.store.size < maxEntries) return
+
+    for (const [k, bucket] of this.store.entries()) {
+      if (bucket.resetAt <= now) {
+        this.store.delete(k)
+      }
+    }
+
+    if (this.store.size >= maxEntries) {
+      const excess = this.store.size - maxEntries + 1
+      let removed = 0
+      for (const k of this.store.keys()) {
+        this.store.delete(k)
+        removed += 1
+        if (removed >= excess) break
+      }
+    }
+  }
 
   /**
    * Determine rate limit tier for a given pathname and optional session context.
@@ -43,7 +81,11 @@ export class EdgeRateLimiter {
     if (
       pathname.startsWith('/api/auth') ||
       pathname === '/api/users/login' ||
-      pathname.includes('/login')
+      pathname.includes('/login') ||
+      pathname.startsWith('/api/citizen/auth/verify') ||
+      pathname.startsWith('/api/citizen/auth/kyc-lookup') ||
+      pathname.startsWith('/api/citizen/auth/login') ||
+      pathname.startsWith('/api/citizen/nomination/kyc-lookup')
     ) {
       return 'auth'
     }
@@ -80,6 +122,9 @@ export class EdgeRateLimiter {
     const existing = this.store.get(key)
 
     if (!existing || existing.resetAt <= now) {
+      if (!existing) {
+        this.pruneIfNeeded(now)
+      }
       const resetAt = now + windowMs
       this.store.set(key, { count: 1, resetAt })
       return {

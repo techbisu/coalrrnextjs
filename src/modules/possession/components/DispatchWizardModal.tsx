@@ -13,6 +13,7 @@ import {
 } from '@/shared/components/ui/dialog'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
+import { Label } from '@/shared/components/ui/label'
 import { Checkbox } from '@/shared/components/ui/checkbox'
 import { CollapsibleSectionCard } from '@/shared/components/coalrr/CollapsibleSectionCard'
 import { Can } from '@/core/authorization/components/Can'
@@ -405,7 +406,7 @@ export function DispatchWizardModal({
 
             {/* Field Officer Assignment */}
             <div className="space-y-2">
-              <label className="font-semibold block">{t('ui.list.plots_label')}</label>
+              <Label className="font-semibold block">{t('ui.list.plots_label')}</Label>
               <UserSelect
                 roleFilter="surveyor"
                 value={assignedOfficerId}

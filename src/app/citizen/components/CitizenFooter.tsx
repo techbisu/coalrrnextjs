@@ -273,12 +273,12 @@ export function CitizenFooter() {
           {/* Col 4: DPDP Act 2023 Compliance & Legal */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-purple-400" />
+              <ShieldCheck className="h-4 w-4 text-brand" />
               {t('footer.col4_title', 'DPDP Act 2023 Compliance')}
             </h3>
-            <div className="rounded-lg border border-purple-500/20 bg-purple-950/20 p-3 text-xs text-muted-300 leading-relaxed space-y-1.5">
-              <div className="flex items-center gap-1.5 font-semibold text-purple-300">
-                <Lock className="h-3.5 w-3.5 text-purple-400" />
+            <div className="rounded-lg border border-brand/20 bg-brand-foreground-strong/20 p-3 text-xs text-muted-300 leading-relaxed space-y-1.5">
+              <div className="flex items-center gap-1.5 font-semibold text-brand-soft">
+                <Lock className="h-3.5 w-3.5 text-brand" />
                 <span>Statutory Data Privacy Safeguards</span>
               </div>
               <p className="text-[10.5px] text-muted-400">

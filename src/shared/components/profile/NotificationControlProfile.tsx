@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { toggleNotificationPreference, toggleOtpPreference } from '@/app/actions/notification.actions'
+import { Label } from '@/shared/components/ui/label'
 
 interface NotificationControlProps {
   userId: string;
@@ -73,7 +74,7 @@ export function NotificationControlProfile({
               <p className="text-xs text-warning mt-1">Note: OTP is currently disabled globally by administrators.</p>
             )}
           </div>
-          <label className="relative inline-flex items-center cursor-pointer">
+          <Label className="relative inline-flex items-center cursor-pointer">
             <input 
               type="checkbox" 
               className="sr-only peer" 
@@ -82,7 +83,7 @@ export function NotificationControlProfile({
               disabled={isPending}
             />
             <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info/30 dark:peer-focus:ring-info rounded-full peer dark:bg-muted peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-border peer-checked:bg-brand"></div>
-          </label>
+          </Label>
         </div>
 
         {/* SMS Toggle */}
@@ -91,7 +92,7 @@ export function NotificationControlProfile({
             <p className="font-medium text-foreground">SMS Alerts</p>
             <p className="text-sm text-muted-foreground">Receive important updates via SMS.</p>
           </div>
-          <label className="relative inline-flex items-center cursor-pointer">
+          <Label className="relative inline-flex items-center cursor-pointer">
             <input 
               type="checkbox" 
               className="sr-only peer" 
@@ -100,7 +101,7 @@ export function NotificationControlProfile({
               disabled={isPending}
             />
             <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info/30 dark:peer-focus:ring-info rounded-full peer dark:bg-muted peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-border peer-checked:bg-brand"></div>
-          </label>
+          </Label>
         </div>
 
         {/* Email Toggle */}
@@ -109,7 +110,7 @@ export function NotificationControlProfile({
             <p className="font-medium text-foreground">Email Alerts</p>
             <p className="text-sm text-muted-foreground">Receive reports and summaries via Email.</p>
           </div>
-          <label className="relative inline-flex items-center cursor-pointer">
+          <Label className="relative inline-flex items-center cursor-pointer">
             <input 
               type="checkbox" 
               className="sr-only peer" 
@@ -118,7 +119,7 @@ export function NotificationControlProfile({
               disabled={isPending}
             />
             <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info/30 dark:peer-focus:ring-info rounded-full peer dark:bg-muted peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-border peer-checked:bg-brand"></div>
-          </label>
+          </Label>
         </div>
 
       </div>

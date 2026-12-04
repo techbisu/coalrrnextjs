@@ -51,9 +51,9 @@ function touchActivityAsync(sessionId: string, lastActivity: Date): void {
       where: { auth_session_id: sessionId },
       data: { last_activity_at: new Date(now) },
     })
-    .catch(() => {
-      // Silently ignore — a missed touch is non-fatal; the session will just
-      // expire slightly early on the next request. Never surface DB errors here.
+    .catch((err) => {
+      // Non-fatal; debounced warning avoids per-request log spam
+      console.warn('[auth] Non-fatal error updating session last_activity_at:', err)
     })
 }
 
@@ -76,16 +76,32 @@ export const getCurrentUser = cache(async function (): Promise<AuthUser | null> 
   const idleMs = Date.now() - session.last_activity_at.getTime()
   if (idleMs > timeoutMs) {
     // Session timed out due to inactivity — destroy and log
-    await db.auth_session.deleteMany({ where: { token } }).catch(() => {})
-    ;(await cookies()).delete(SESSION_COOKIE)
+    await db.auth_session.deleteMany({ where: { token } }).catch((err) => {
+      console.warn('[auth] Failed to delete idle-expired session from DB:', err)
+    })
+    // Best-effort cookie clear. In Server Component render contexts (e.g.
+    // DashboardLayout) Next.js forbids cookie mutation and throws — that is
+    // expected and harmless: the auth_session row is already deleted above, so
+    // the stale cookie is inert (its token resolves to no session). Route
+    // Handlers and Server Actions clear it successfully on their next response.
+    try {
+      ;(await cookies()).delete(SESSION_COOKIE)
+    } catch {
+      // Intentionally silent — see comment above.
+    }
 
     // Audit the forced logout — fire-and-forget
-    const ipAddress = await getRealIp().catch(() => undefined)
+    const ipAddress = await getRealIp().catch((err) => {
+      console.warn('[auth] Failed to resolve client IP for idle expiry audit:', err)
+      return undefined
+    })
     Audit.logCustomAction({
       activity: 'Session expired (inactivity timeout)',
       userId: session.user_id.toString(),
       ipAddress: ipAddress ?? undefined,
-    }).catch(() => {})
+    }).catch((err) => {
+      console.warn('[auth] Failed to audit idle-expired session:', err)
+    })
 
     return null
   }
@@ -160,7 +176,9 @@ export async function createSession(user_id: string): Promise<AuthUser> {
     userId,
     ipAddress: ipAddress ?? undefined,
     userAgent: userAgent ?? undefined
-  }).catch(() => {})
+  }).catch((err) => {
+    console.warn('[auth] Failed to audit user login:', err)
+  })
 
   return {
     id: userId, tenant_id: u.tenant_id,
@@ -180,7 +198,9 @@ export async function destroySession(): Promise<void> {
     const session = await db.auth_session.findUnique({ where: { token } })
     if (session) {
       userId = session.user_id.toString()
-      await db.auth_session.deleteMany({ where: { token } }).catch(() => {})
+      await db.auth_session.deleteMany({ where: { token } }).catch((err) => {
+        console.warn('[auth] Failed to delete session on logout:', err)
+      })
     }
   }
   cookieStore.delete(SESSION_COOKIE)
@@ -196,7 +216,9 @@ export async function destroySession(): Promise<void> {
       ipAddress: ipAddress ?? undefined,
       userAgent: userAgent ?? undefined
     })
-  } catch (e) {}
+  } catch (err) {
+    console.warn('[auth] Failed to audit user logout:', err)
+  }
 }
 
 

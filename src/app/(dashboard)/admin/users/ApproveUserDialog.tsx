@@ -34,6 +34,7 @@ import {
   rejectUserRegistrationAction,
 } from '@/modules/admin/users/presentation/actions'
 import { inferScopeFromDesignation } from '@/core/config/user-scope.config'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 export interface UnverifiedUserCandidate {
   id: string | number
@@ -109,6 +110,7 @@ interface ApproveUserDialogProps {
 }
 
 export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialogProps) {
+  const t = useAppTranslation('admin')
   const [open, setOpen] = React.useState(false)
   const [selectedRoles, setSelectedRoles] = React.useState<Set<string>>(new Set())
   const [isApproving, setIsApproving] = React.useState(false)
@@ -146,7 +148,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
 
   const handleApprove = async () => {
     if (selectedRoles.size === 0) {
-      toast.error('Please select at least one role to grant before approving.')
+      toast.error(t('users.select_role_error'))
       return
     }
 
@@ -156,11 +158,11 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
       if (res.error) {
         throw new Error(res.error)
       }
-      toast.success(`Official account approved and activated for ${user.name}`)
+      toast.success(t('users.approved_success', { name: user.name }))
       setOpen(false)
       onSuccess?.()
     } catch (err: any) {
-      toast.error(err.message || 'Failed to approve registration')
+      toast.error(err.message || t('users.approve_failed'))
     } finally {
       setIsApproving(false)
     }
@@ -168,7 +170,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
 
   const handleReject = async () => {
     if (!rejectReason.trim()) {
-      toast.error('Please specify a rejection reason for the statutory audit trail.')
+      toast.error(t('users.reject_reason_required'))
       return
     }
 
@@ -178,11 +180,11 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
       if (res.error) {
         throw new Error(res.error)
       }
-      toast.info(`Registration application rejected for ${user.name}`)
+      toast.info(t('users.rejected_success', { name: user.name }))
       setOpen(false)
       onSuccess?.()
     } catch (err: any) {
-      toast.error(err.message || 'Failed to reject registration')
+      toast.error(err.message || t('users.reject_failed'))
     } finally {
       setIsRejecting(false)
     }
@@ -197,7 +199,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
         hour: '2-digit',
         minute: '2-digit',
       })
-    : '—'
+    : t('common.na')
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -207,7 +209,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
         ) : (
           <Button size="sm" variant="outline" className="gap-1.5 text-xs h-8 border-warning/40 text-warning hover:bg-warning/10">
             <UserCheck className="h-3.5 w-3.5" />
-            Review & Approve
+            {t('users.review_approve')}
           </Button>
         )}
       </DialogTrigger>
@@ -219,10 +221,8 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-lg">Review ECL Officer Registration</DialogTitle>
-              <DialogDescription>
-                Verify applicant credentials, posting jurisdiction, and assign operational roles.
-              </DialogDescription>
+              <DialogTitle className="text-lg">{t('users.review_title')}</DialogTitle>
+              <DialogDescription>{t('users.review_desc')}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -245,7 +245,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
                     </Badge>
                   )}
                   <Badge variant="destructive" className="text-xs">
-                    Pending Verification
+                    {t('users.pending_verification')}
                   </Badge>
                 </div>
               </div>
@@ -273,7 +273,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Building className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                 <span>
-                  <strong className="text-foreground">Designation:</strong> {user.designation || 'Not specified'}
+                  <strong className="text-foreground">{user.designation || t('common.not_specified')}</strong>
                 </span>
               </div>
 
@@ -326,10 +326,8 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground">Assign Canonical System Roles</h4>
-                  <p className="text-xs text-muted-foreground">
-                    Select official authorization roles to grant upon activation.
-                  </p>
+                  <h4 className="text-sm font-semibold text-foreground">{t('users.assign_roles')}</h4>
+                  <p className="text-xs text-muted-foreground">{t('users.assign_roles_desc')}</p>
                 </div>
                 <Badge variant="outline" className="text-xs">
                   {selectedRoles.size} selected
@@ -379,16 +377,15 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 space-y-3">
               <div className="flex items-center gap-2 text-destructive">
                 <AlertTriangle className="h-4 w-4" />
-                <h4 className="text-sm font-semibold">Reject Registration Application</h4>
+                <h4 className="text-sm font-semibold">{t('users.reject_title')}</h4>
               </div>
               <p className="text-xs text-muted-foreground">
-                Please provide the justification for rejecting this application. This remark will be permanently logged
-                in the statutory audit trail.
+                {t('users.reject_desc')}
               </p>
               <Textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="e.g., Staff credentials could not be physically verified against ECL HRMS master roll."
+                placeholder={t('users.reject_placeholder')}
                 className="text-xs min-h-[90px] bg-background"
               />
             </div>
@@ -407,7 +404,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
                 disabled={isApproving}
               >
                 <UserX className="h-3.5 w-3.5" />
-                Reject Registration...
+                {t('users.reject_registration')}
               </Button>
 
               <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -418,7 +415,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
                   onClick={() => setOpen(false)}
                   disabled={isApproving}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   type="button"
@@ -428,7 +425,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
                   disabled={isApproving}
                 >
                   {isApproving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                  Approve & Activate Account
+                  {t('users.approve_activate')}
                 </Button>
               </div>
             </>
@@ -441,7 +438,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
                 onClick={() => setIsRejectMode(false)}
                 disabled={isRejecting}
               >
-                Back to Review
+                {t('users.back_to_review')}
               </Button>
               <Button
                 type="button"
@@ -452,7 +449,7 @@ export function ApproveUserDialog({ user, trigger, onSuccess }: ApproveUserDialo
                 disabled={isRejecting}
               >
                 {isRejecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserX className="h-3.5 w-3.5" />}
-                Confirm Rejection
+                {t('users.confirm_rejection')}
               </Button>
             </>
           )}

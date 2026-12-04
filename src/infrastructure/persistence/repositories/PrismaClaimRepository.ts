@@ -358,20 +358,83 @@ export class PrismaClaimRepository implements IClaimRepository {
     return released.count > 0;
   }
 
-  async findByCitizen(criteria: { pan_hash?: string | null; citizen_id?: string | null }): Promise<any[]> {
+  async findByCitizen(criteria: {
+    pan_hash?: string | null;
+    pan_hashes?: string[];
+    citizen_id?: string | null;
+    owner_id?: string | null;
+  }): Promise<any[]> {
     const orConditions: any[] = [];
-    if (criteria.pan_hash) {
-      orConditions.push({ citizen_id_hash: criteria.pan_hash });
-      orConditions.push({ meta: { contains: criteria.pan_hash } });
+    const hashes = new Set<string>();
+    if (criteria.pan_hash) hashes.add(criteria.pan_hash.trim());
+    if (Array.isArray(criteria.pan_hashes)) {
+      for (const h of criteria.pan_hashes) {
+        if (h && h.trim()) hashes.add(h.trim());
+      }
+    }
+    if (hashes.size > 0) {
+      const hashList = Array.from(hashes);
+      orConditions.push({ citizen_id_hash: { in: hashList } });
+      for (const h of hashList) {
+        orConditions.push({ meta: { contains: h } });
+      }
     }
     if (criteria.citizen_id) {
       orConditions.push({ citizen_id: criteria.citizen_id });
+      orConditions.push({ entry_by: criteria.citizen_id });
+    }
+    if (criteria.owner_id) {
+      orConditions.push({ owner_id: criteria.owner_id });
     }
     if (orConditions.length === 0) return [];
-    return db.form_i_claim.findMany({
+
+    const claims = await db.form_i_claim.findMany({
       where: { OR: orConditions },
       include: { form_i_claim_plot: true },
       orderBy: { entry_ts: 'desc' },
+    });
+
+    if (claims.length === 0 || typeof db.file_attachment?.findMany !== 'function') {
+      return claims;
+    }
+
+    const claimIds = claims.map((c) => c.id);
+    const attachments = await db.file_attachment.findMany({
+      where: {
+        entity_id: { in: claimIds },
+        module: { in: ['LAND_LOSER_PHOTO', 'SIGNED_FORM_I'] },
+      },
+      select: { entity_id: true, file_id: true, module: true },
+    });
+    const photoMap = new Map<string, string>();
+    const signedMap = new Map<string, string>();
+    for (const att of attachments) {
+      if (!att.entity_id || !att.file_id) continue;
+      if (att.module === 'LAND_LOSER_PHOTO' && !photoMap.has(att.entity_id)) {
+        photoMap.set(att.entity_id, att.file_id);
+      }
+      if (att.module === 'SIGNED_FORM_I' && !signedMap.has(att.entity_id)) {
+        signedMap.set(att.entity_id, att.file_id);
+      }
+    }
+
+    return claims.map((c) => ({
+      ...c,
+      photo_doc_id: c.photo_doc_id || photoMap.get(c.id) || null,
+      signed_form_i_doc_id: (c as any).signed_form_i_doc_id || signedMap.get(c.id) || null,
+    }));
+  }
+
+  async findCitizenAccountById(citizenId: string): Promise<{
+    id: string;
+    owner_id?: string | null;
+    pan_hash?: string | null;
+    pan_number_enc?: string | null;
+  } | null> {
+    if (!citizenId) return null;
+    return db.account.findUnique({
+      where: { id: citizenId },
+      select: { id: true, owner_id: true, pan_hash: true, pan_number_enc: true },
     });
   }
 

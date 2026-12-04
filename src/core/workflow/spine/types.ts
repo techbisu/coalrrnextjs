@@ -151,9 +151,20 @@ export interface ProcessDTO {
   flowCode: string
   state: string
   claimedBy: number | null
+  claimedByName?: string | null
+  claimedByEmail?: string | null
+  isTerminal?: boolean
   pendingReview: Record<string, unknown> | null
   stateEnteredAt: Date
   createdAt: Date
+  /** Human-readable business code (e.g. proposal_no, claim_code, card_no) */
+  businessCode?: string | null
+  /** Human-readable entity type label (e.g. "Land Acquisition Proposal") */
+  entityTypeLabel?: string
+  /** Human-readable flow code label (e.g. "R&R Plot Allotment") */
+  flowLabel?: string
+  /** Human-readable workflow state label (e.g. "CMD Sanction") */
+  stateLabel?: string
 }
 
 export interface WorkflowActionDTO {

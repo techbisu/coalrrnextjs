@@ -16,6 +16,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
 import { MapPin, Loader2 } from 'lucide-react'
 import { AreaSelect, MineSelect } from '@/shared/components/coalrr/selects'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 const scopeSchema = z.object({
   scopeLevel: z.enum(['HQ', 'AREA', 'UNIT']),
@@ -33,6 +34,7 @@ interface UserScopeDialogProps {
 
 export function UserScopeDialog({ userId, userName, currentScope, onSuccess, trigger }: UserScopeDialogProps) {
   const [open, setOpen] = React.useState(false)
+  const t = useAppTranslation('admin')
   const [saving, setSaving] = React.useState(false)
   
   const form = useForm<z.infer<typeof scopeSchema>>({
@@ -90,20 +92,28 @@ export function UserScopeDialog({ userId, userName, currentScope, onSuccess, tri
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger || (
-          <Button variant="ghost" size="sm" className="h-9 px-2 text-xs gap-1" title="Assign Organizational Scope">
+          <Button variant="ghost" size="sm" className="h-9 px-2 text-xs gap-1" title={t('users.scope_assign_title')}>
             <MapPin className="h-3.5 w-3.5" />
-            Scope
+            {t('users.scope')}
           </Button>
         )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[450px]">
         <DialogHeader>
-          <DialogTitle>Assign Scope</DialogTitle>
+          <DialogTitle>{t('users.scope_title')}</DialogTitle>
           <DialogDescription>
-            Assign organizational scope for <strong>{userName}</strong>.
-            {currentScope?.scopeLevel === 'HQ' && ' (Currently HQ)'}
-            {currentScope?.scopeLevel === 'AREA' && ` (Currently Area: ${currentScope.areaCd})`}
-            {currentScope?.scopeLevel === 'UNIT' && ` (Currently Mine: ${currentScope.mineCd})`}
+            {t('users.scope_desc', { name: userName })}
+            {currentScope?.scopeLevel === 'HQ' && ` (${t('users.current_hq')})`}
+            {currentScope?.scopeLevel === 'AREA' && (
+              <>
+                ( {t('users.current_area', { area: currentScope.areaCd || '' })} )
+              </>
+            )}
+            {currentScope?.scopeLevel === 'UNIT' && (
+              <>
+                ( {t('users.current_mine', { mine: currentScope.mineCd || '' })} )
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -111,15 +121,15 @@ export function UserScopeDialog({ userId, userName, currentScope, onSuccess, tri
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField control={form.control} name="scopeLevel" render={({ field }) => (
               <FormItem>
-                <FormLabel>Scope Level</FormLabel>
+                <FormLabel>{t('users.scope_level')}</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                   <FormControl>
                     <SelectTrigger><SelectValue placeholder="Select level" /></SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="HQ">Headquarters (All Access)</SelectItem>
-                    <SelectItem value="AREA">Area Level</SelectItem>
-                    <SelectItem value="UNIT">Unit / Mine Level</SelectItem>
+                    <SelectItem value="HQ">{t('users.hq')}</SelectItem>
+                    <SelectItem value="AREA">{t('users.area_level')}</SelectItem>
+                    <SelectItem value="UNIT">{t('users.unit_mine_level')}</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />
@@ -129,12 +139,12 @@ export function UserScopeDialog({ userId, userName, currentScope, onSuccess, tri
             {scopeLevel !== 'HQ' && (
               <FormField control={form.control} name="areaCd" render={({ field }) => (
                 <FormItem className="flex flex-col mt-2">
-                  <FormLabel>Area</FormLabel>
+                  <FormLabel>{t('users.area')}</FormLabel>
                   <AreaSelect 
                     ignoreScope
                     value={field.value} 
                     onChange={field.onChange} 
-                    placeholder="Select Area"
+                    placeholder={t('users.select_area')}
                   />
                   <FormMessage />
                 </FormItem>
@@ -144,13 +154,13 @@ export function UserScopeDialog({ userId, userName, currentScope, onSuccess, tri
             {scopeLevel === 'UNIT' && (
               <FormField control={form.control} name="mineCd" render={({ field }) => (
                 <FormItem className="flex flex-col mt-2">
-                  <FormLabel>Mine / Unit</FormLabel>
+                  <FormLabel>{t('users.mine_unit')}</FormLabel>
                   <MineSelect 
                     areaCd={selectedArea}
                     ignoreScope
                     value={field.value} 
                     onChange={field.onChange} 
-                    placeholder="Select Mine"
+                    placeholder={t('users.select_mine')}
                     disabled={!selectedArea}
                   />
                   <FormMessage />
@@ -159,9 +169,11 @@ export function UserScopeDialog({ userId, userName, currentScope, onSuccess, tri
             )}
 
             <DialogFooter>
-              <Button variant="outline" type="button" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
+              <Button variant="outline" type="button" onClick={() => setOpen(false)} disabled={saving}>
+                {t('common.cancel')}
+              </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : 'Confirm Assignment'}
+                {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t('users.saving')}</> : t('users.confirm_assignment')}
               </Button>
             </DialogFooter>
           </form>

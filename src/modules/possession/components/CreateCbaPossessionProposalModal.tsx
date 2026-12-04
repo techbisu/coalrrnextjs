@@ -52,6 +52,15 @@ interface CbaParentProposal {
   }[]
 }
 
+interface CbaProposalCreated {
+  poss_proposal_id: string
+  poss_proposal_ref: string
+  proposal_id: string
+  possession_id: string
+  status: string
+  unlock_gate_warnings?: string[]
+}
+
 interface CreateCbaPossessionProposalModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -69,7 +78,6 @@ export function CreateCbaPossessionProposalModal({
 
   const [selectedParentId, setSelectedParentId] = useState<string>('')
   const [selectedPlotIds, setSelectedPlotIds] = useState<string[]>([])
-  const [proposalNo, setProposalNo] = useState('')
   const [purpose, setPurpose] = useState('Coal Mining, Surface Extraction & Associated Colliery Infrastructure')
   const [targetDate, setTargetDate] = useState(
     new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
@@ -92,12 +100,9 @@ export function CreateCbaPossessionProposalModal({
     return parents.find((p) => p.proposal_id === selectedParentId) || null
   }, [parents, selectedParentId])
 
-  // Auto-generate proposal no when parent is selected
+  // Select parent — canonical PP/<projCd>/<seq> ref is allocated atomically server-side
   const handleSelectParent = (parent: CbaParentProposal) => {
     setSelectedParentId(parent.proposal_id)
-    const year = new Date().getFullYear()
-    const autoNo = `CBA-POSS-${parent.proposal_no ? parent.proposal_no.slice(0, 8) : 'ACQ'}-${year}-${Date.now().toString().slice(-4)}`
-    setProposalNo(autoNo)
 
     // Select pending plots by default
     const pendingIds = parent.plots.filter((p) => p.poss_status !== 'TAKEN').map((p) => p.schedule_id)
@@ -126,8 +131,8 @@ export function CreateCbaPossessionProposalModal({
 
   // Mutation to create proposal
   const createMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedParentId || selectedPlotIds.length === 0 || !proposalNo.trim()) {
+    mutationFn: async (): Promise<CbaProposalCreated> => {
+      if (!selectedParentId || selectedPlotIds.length === 0) {
         throw new Error('Please fill in all mandatory fields before creating the possession proposal.')
       }
 
@@ -137,7 +142,6 @@ export function CreateCbaPossessionProposalModal({
         body: JSON.stringify({
           action: 'create_cba_possession_proposal',
           parent_proposal_id: selectedParentId,
-          proposal_no: proposalNo.trim(),
           purpose_justification: purpose.trim(),
           schedule_ids: selectedPlotIds.map((id) => Number(id)),
           target_possession_date: targetDate || undefined,
@@ -151,9 +155,10 @@ export function CreateCbaPossessionProposalModal({
       if (!res.ok) throw new Error(data.error || 'Failed to create CBA possession proposal')
       return data.data
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: CbaProposalCreated) => {
+      const warnings = data.unlock_gate_warnings || []
       toast.success('CBA Possession Proposal Created!', {
-        description: `Proposal ${data.proposal_no} initialized with ${selectedPlots.length} plots and statutory verification checklist.`,
+        description: `Canonical ref ${data.poss_proposal_ref} allocated for ${selectedPlots.length} plot(s).${warnings.length > 0 ? ` ${warnings.length} gate precondition(s) pending — verify the checklist before dispatch.` : ''}`,
       })
       qc.invalidateQueries({ queryKey: ['possession_list'] })
       qc.invalidateQueries({ queryKey: ['cba_parent_proposals'] })
@@ -360,13 +365,13 @@ export function CreateCbaPossessionProposalModal({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs font-semibold">Possession Proposal Number *</Label>
-                <Input
-                  value={proposalNo}
-                  onChange={(e) => setProposalNo(e.target.value)}
-                  placeholder="e.g. CBA-POSS-EXP-2026-001"
-                  className="h-8 text-xs font-mono"
-                />
+                <Label className="text-xs font-semibold">Canonical Possession Ref (System Allocated)</Label>
+                <div className="h-8 rounded-md border bg-muted/40 px-2.5 flex items-center text-xs font-mono font-semibold text-primary">
+                  PP/{selectedParent?.proj_cd || 'PROJ'}/&lt;auto-seq&gt;
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Allocated atomically from the parent project code on creation — no manual numbering.
+                </p>
               </div>
 
               <div className="space-y-1">
@@ -447,7 +452,7 @@ export function CreateCbaPossessionProposalModal({
               <Button
                 size="sm"
                 onClick={() => createMutation.mutate()}
-                disabled={createMutation.isPending || !proposalNo.trim() || selectedPlotIds.length === 0}
+                disabled={createMutation.isPending || selectedPlotIds.length === 0 || purpose.trim().length < 5}
                 className="gap-1.5 text-xs bg-primary hover:bg-primary/90 font-semibold"
               >
                 {createMutation.isPending ? (

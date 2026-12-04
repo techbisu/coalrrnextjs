@@ -282,17 +282,10 @@ export class UserScopeService {
     }
 
     // 3. Fallbacks based on canonical tier permissions and roles (via auth-user-guards)
-    if (hasPermission(user, TIER_PERMISSION_CODES.BOARD) || hasAnyRole(user, ['Board', 'CMD', 'Director'])) {
-      return {
-        scope_level: 'BOARD',
-        display_text: 'Board Office',
-        badge_label: 'Board Office',
-        sub_label: 'Board of Directors',
-        is_board: true,
-      };
-    }
-
-    if (hasPermission(user, TIER_PERMISSION_CODES.HQ) || hasAnyRole(user, ['GM LRE', 'Director Technical', 'HQ Office'])) {
+    if (
+      hasPermission(user, TIER_PERMISSION_CODES.HQ_OFFICE) ||
+      hasAnyRole(user, [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE])
+    ) {
       return {
         scope_level: 'HQ',
         display_text: 'Headquarters (HQ)',
@@ -301,7 +294,15 @@ export class UserScopeService {
       };
     }
 
-    if (hasPermission(user, TIER_PERMISSION_CODES.AREA) || hasAnyRole(user, ['Area General Manager', 'Area Land Officer', 'Area Office', ROLE_NAMES.AREA_GM, ROLE_NAMES.LAND_OFFICER_LRE])) {
+    if (
+      hasPermission(user, TIER_PERMISSION_CODES.AREA_OFFICE) ||
+      hasAnyRole(user, [
+        ROLE_NAMES.AREA_GENERAL_MANAGER,
+        ROLE_NAMES.AREA_LAND_OFFICER,
+        ROLE_NAMES.AREA_LAND_CELL_MEMBER,
+        ROLE_NAMES.AREA_FINANCE_MANAGER,
+      ])
+    ) {
       return {
         scope_level: 'AREA',
         display_text: 'Area Office',
@@ -310,7 +311,16 @@ export class UserScopeService {
       };
     }
 
-    if (hasPermission(user, TIER_PERMISSION_CODES.UNIT) || hasAnyRole(user, ['Unit Officer', 'Colliery Manager', 'Project Officer', 'Surveyor', 'Land Clerk', ROLE_NAMES.UNIT_OFFICER])) {
+    if (
+      hasPermission(user, TIER_PERMISSION_CODES.UNIT_OFFICE) ||
+      hasAnyRole(user, [
+        ROLE_NAMES.UNIT_SURVEYOR,
+        ROLE_NAMES.COLLIERY_MANAGER,
+        ROLE_NAMES.PROJECT_AGENT,
+        ROLE_NAMES.LAND_CLERK,
+        ROLE_NAMES.UNIT_DEO,
+      ])
+    ) {
       return {
         scope_level: 'UNIT',
         display_text: 'Unit Office',

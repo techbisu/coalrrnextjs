@@ -164,7 +164,7 @@ export function ReviewAdvisoryTaskCard({
 
         {/* Highlighted Recommendation Block (accent border) */}
         {recommendation && (
-          <div className="text-xs p-2.5 rounded-lg border-l-4 border-l-blue-600 bg-info-500/10 border border-info-500/20 text-foreground">
+          <div className="text-xs p-2.5 rounded-lg border-l-4 border-l-brand-600 bg-brand-soft/10 border border-brand/20 text-foreground">
             <span className="font-bold text-info-800 dark:text-info-300 block text-xs uppercase tracking-wider mb-0.5">
               {t('requester_recommendation', 'Requester Recommendation')}:
             </span>

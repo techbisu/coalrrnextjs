@@ -32,6 +32,7 @@ import {
 import { Button } from '@/shared/components/ui/button'
 import { BackButton } from '@/shared/components/ui/back-button'
 import { Badge } from '@/shared/components/ui/badge'
+import { Label } from '@/shared/components/ui/label'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/shared/components/ui/tabs'
 import {
   Dialog,
@@ -364,11 +365,11 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="overview" className="mt-4 focus-visible:outline-none">
+            <TabsContent value="overview" className="mt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
               <PafOverviewTab family={family} t={t} onRefresh={refetch} />
             </TabsContent>
 
-            <TabsContent value="members" className="mt-4 focus-visible:outline-none">
+            <TabsContent value="members" className="mt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
               <PafMembersSection
                 pafId={pafId}
                 members={members}
@@ -378,7 +379,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
               />
             </TabsContent>
 
-            <TabsContent value="assets" className="mt-4 focus-visible:outline-none">
+            <TabsContent value="assets" className="mt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
               <PafAssetsSection
                 pafId={pafId}
                 proposalId={family.proposal_id}
@@ -391,7 +392,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
               />
             </TabsContent>
 
-            <TabsContent value="checklist" className="mt-4 focus-visible:outline-none">
+            <TabsContent value="checklist" className="mt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
               <GenericChecklistWorkspace
                 moduleCode={MODULE_CODES.PAF_CENSUS}
                 checkableType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
@@ -555,7 +556,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
               </div>
 
               <div className="space-y-1.5">
-                <label className="font-medium text-foreground">{t('fields.justification_notes', { defaultMessage: 'Officer Justification Notes *' })}</label>
+                <Label className="font-medium text-foreground">{t('fields.justification_notes', { defaultMessage: 'Officer Justification Notes *' })}</Label>
                 <Textarea
                   value={justificationText}
                   onChange={(e) => setJustificationText(e.target.value)}

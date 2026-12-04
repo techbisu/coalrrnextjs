@@ -9,7 +9,7 @@ import { employmentLedgerTemporalService } from '@/modules/employment/services/E
 const thresholdCalc = new NomineePoolThresholdCalculator()
 
 export async function GET(_req: NextRequest) {
-  const auth = await authorizeApi('employment.view')
+  const auth = await authorizeApi('employment.view', { allowCitizen: false })
   if (!auth.success) return auth.response
 
   try {

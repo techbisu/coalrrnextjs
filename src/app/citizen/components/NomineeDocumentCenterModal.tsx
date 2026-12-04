@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { DocumentUploader, type UploadedDoc } from '@/shared/components/coalrr'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
@@ -44,39 +45,6 @@ interface DocSlot {
   uploadedFileId?: string | null
   uploadedFileName?: string | null
 }
-
-const INITIAL_DOC_SLOTS: DocSlot[] = [
-  {
-    category: 'FORM_A',
-    title: 'Signed Form-A (Nomination Legal Instrument)',
-    subtitle: 'Executed by Candidate, Landowner & 2 Witnesses',
-    sopRequirement: 'Physical wet-ink signed printout of Form-A generated dynamically via DocxEngine, bearing signatures of candidate, landowner, and two independent witnesses.',
-  },
-  {
-    category: 'FORM_V',
-    title: 'Signed Form-V (Nominee Bio-Data)',
-    subtitle: 'Official Application with Attested Photograph',
-    sopRequirement: 'Physical printout of Form-V with candidate passport photograph, candidate signature, and landowner countersignature.',
-  },
-  {
-    category: 'FORM_VI',
-    title: 'Signed Form-VI (Declarations & Witnesses)',
-    subtitle: 'With 2 Permanent ECL Employee Signatures & Stamps',
-    sopRequirement: 'Physical printout of Form-VI bearing signatures & official colliery stamps of two permanent ECL employee witnesses.',
-  },
-  {
-    category: 'AGE_PROOF',
-    title: '10th / Matriculation Certificate (Age Proof)',
-    subtitle: 'Statutory Age Verification Instrument',
-    sopRequirement: 'Madhyamik / Class 10th admit card or passing certificate issued by recognized Board of Secondary Education.',
-  },
-  {
-    category: 'AFFIDAVIT',
-    title: '₹100 Non-Judicial Land Loser Affidavit',
-    subtitle: 'Notarized Lifetime Single-Job & Waiver Affidavit',
-    sopRequirement: 'Executed on ₹100 non-judicial stamp paper affirmed before 1st Class Judicial Magistrate or Executive Magistrate / Notary.',
-  },
-]
 
 function getSlotConfig(
   category: DocSlot['category'],
@@ -118,6 +86,41 @@ function getSlotConfig(
   }
 }
 
+function getInitialDocSlots(t: ReturnType<typeof useAppTranslation>) {
+  return [
+    {
+      category: 'FORM_A' as const,
+      title: t('document_center.form_a_title'),
+      subtitle: t('document_center.form_a_subtitle'),
+      sopRequirement: t('document_center.form_a_sop'),
+    },
+    {
+      category: 'FORM_V' as const,
+      title: t('document_center.form_v_title'),
+      subtitle: t('document_center.form_v_subtitle'),
+      sopRequirement: t('document_center.form_v_sop'),
+    },
+    {
+      category: 'FORM_VI' as const,
+      title: t('document_center.form_vi_title'),
+      subtitle: t('document_center.form_vi_subtitle'),
+      sopRequirement: t('document_center.form_vi_sop'),
+    },
+    {
+      category: 'AGE_PROOF' as const,
+      title: t('document_center.age_proof_title'),
+      subtitle: t('document_center.age_proof_subtitle'),
+      sopRequirement: t('document_center.age_proof_sop'),
+    },
+    {
+      category: 'AFFIDAVIT' as const,
+      title: t('document_center.affidavit_title'),
+      subtitle: t('document_center.affidavit_subtitle'),
+      sopRequirement: t('document_center.affidavit_sop'),
+    },
+  ]
+}
+
 export function NomineeDocumentCenterModal({
   open,
   onOpenChange,
@@ -128,6 +131,9 @@ export function NomineeDocumentCenterModal({
   onOpenFormAUpload,
   onUploadSuccess,
 }: NomineeDocumentCenterModalProps) {
+  const t = useAppTranslation('nominee')
+  const INITIAL_DOC_SLOTS = getInitialDocSlots(t)
+
   const [docSlots, setDocSlots] = useState<DocSlot[]>(() =>
     INITIAL_DOC_SLOTS.map((slot) => {
       if (slot.category === 'FORM_A' && signedFormADocId) {
@@ -186,7 +192,7 @@ export function NomineeDocumentCenterModal({
       }
     }
 
-    toast.success('Document uploaded and attached to application dossier!')
+    toast.success(t('document_center.upload_success'))
     onUploadSuccess?.()
   }
 
@@ -217,7 +223,7 @@ export function NomineeDocumentCenterModal({
       }
     }
 
-    toast.info('Document removed from dossier')
+    toast.info(t('document_center.upload_removed'))
     onUploadSuccess?.()
   }
 
@@ -232,15 +238,15 @@ export function NomineeDocumentCenterModal({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-                <FileCheck2 className="h-5 w-5 text-purple-600" />
-                Statutory Document Center (Form-A, Form-V &amp; Form-VI)
+                <FileCheck2 className="h-5 w-5 text-brand" />
+                {t('document_center.title')}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                Download pre-filled statutory instruments generated dynamically by DocxEngine and upload wet-ink signed copies with required proofs
+                {t('document_center.description')}
               </DialogDescription>
             </div>
             {applicationCode && (
-              <Badge variant="outline" className="text-xs border-purple-300 text-purple-700 dark:border-purple-800 dark:text-purple-300 self-start sm:self-auto font-mono">
+              <Badge variant="outline" className="text-xs border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft self-start sm:self-auto font-mono">
                 {applicationCode}
               </Badge>
             )}
@@ -249,34 +255,33 @@ export function NomineeDocumentCenterModal({
 
         <div className="space-y-6 pt-2">
           {/* ─── SECTION 1: STATUTORY DOCUMENT GENERATION & DOWNLOAD ─── */}
-          <div className="rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50/70 via-card to-card p-5 shadow-xs dark:border-purple-900/50 dark:from-purple-950/20 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-purple-100 dark:border-purple-900/60 pb-3">
+          <div className="rounded-2xl border border-brand-soft-ring/80 bg-gradient-to-br from-brand-soft/70 via-card to-card p-5 shadow-xs dark:border-brand-foreground-strong/50 dark:from-brand-foreground-strong/20 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-soft dark:border-brand-foreground-strong pb-3">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Download className="h-4 w-4 text-purple-600" />
-                  1. Statutory Document Generation (DocxEngine)
+                  <Download className="h-4 w-4 text-brand" />
+                  {t('document_center.section1_title')}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Statutory instruments pre-filled dynamically from official templates via DocxEngine under Coal India R&amp;R Norms
+                  {t('document_center.section1_desc')}
                 </p>
               </div>
               <Badge variant="outline" className="border-success-300 text-success-700 bg-success-50 dark:bg-success-950/40 text-xs self-start sm:self-auto font-semibold">
-                Official DocxEngine Forms
+                {t('document_center.badge_docxengine')}
               </Badge>
             </div>
 
             <div className="rounded-xl border border-border/70 bg-background/80 p-3 text-xs flex items-start gap-3">
-              <AlertCircle className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
+              <AlertCircle className="h-4 w-4 text-brand shrink-0 mt-0.5" />
               <div className="space-y-1 text-muted-foreground leading-relaxed">
                 <p className="font-semibold text-foreground">
-                  Statutory Standard Operating Procedure (SOP §4.1) Instructions:
+                  {t('document_center.sop_instructions')}
                 </p>
                 <ol className="list-decimal pl-4 space-y-0.5">
-                  <li>Download and print Form-A (Nomination Deed), Form-V (Candidate Bio-Data), and Form-VI (Plots Schedule) on legal-size bond paper.</li>
-                  <li>Form-A: Candidate and contributing landowner sign in wet-ink before two independent witnesses.</li>
-                  <li>Form-V: Affix 1 passport-size color photograph of candidate attested across by Gazetted Officer.</li>
-                  <li>Form-VI: Obtain signatures, UM Nos., and colliery seal of two permanent ECL employee witnesses.</li>
-                  <li>Upload all physically executed instruments below to attach to your digital application dossier.</li>
+                  <li>{t('document_center.sop_1')}</li>
+                  <li>{t('document_center.sop_2')}</li>
+                  <li>{t('document_center.sop_3')}</li>
+                  <li>{t('document_center.sop_4')}</li>
                 </ol>
               </div>
             </div>
@@ -284,93 +289,93 @@ export function NomineeDocumentCenterModal({
             {/* 3 Statutory Forms Generated by DocxEngine */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
               {/* Form-A Card */}
-              <div className="rounded-xl border border-purple-200 bg-background/90 p-3.5 space-y-2 dark:border-purple-900/60 flex flex-col justify-between">
+              <div className="rounded-xl border border-brand-soft bg-background/90 p-3.5 space-y-2 dark:border-brand-foreground-strong/60 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground">Form-A (Nomination Instrument)</span>
-                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-xs flex items-center gap-1 font-mono font-semibold">
-                      <Sparkles className="h-2.5 w-2.5 text-purple-600" />
+                    <span className="text-xs font-bold text-foreground">{t('document_center.form_a_card_title')}</span>
+                    <Badge variant="outline" className="border-brand-soft-ring text-brand-soft-foreground bg-brand-soft dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft text-xs flex items-center gap-1 font-mono font-semibold">
+                      <Sparkles className="h-2.5 w-2.5 text-brand" />
                       DocxEngine
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Pre-filled nomination deed linking candidate, landowner &amp; pooled plots (≥ 2.0000 ac)
+                    {t('document_center.form_a_card_desc')}
                   </p>
                 </div>
                 <div className="space-y-1.5 mt-2">
-                  <Button asChild size="sm" className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
+                  <Button asChild size="sm" className="bg-brand hover:bg-brand-foreground-strong text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
                     <a
                       href={`/api/claims/nomination-form-a/download?pool_id=${encodeURIComponent(poolId || effectiveEntityId)}&format=pdf`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      Download Form-A (PDF)
+                      {t('document_center.download_form_a_pdf')}
                     </a>
                   </Button>
-                  <Button asChild size="sm" variant="ghost" className="text-purple-700 hover:text-purple-800 dark:text-purple-300 text-xs h-6 w-full cursor-pointer">
+                  <Button asChild size="sm" variant="ghost" className="text-xs font-medium text-brand-soft-foreground dark:text-brand text-xs h-6 w-full cursor-pointer">
                     <a
                       href={`/api/claims/nomination-form-a/download?pool_id=${encodeURIComponent(poolId || effectiveEntityId)}&format=docx`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Download Word (DOCX)
+                      {t('document_center.download_form_a_docx')}
                     </a>
                   </Button>
                 </div>
               </div>
 
               {/* Form-V Card */}
-              <div className="rounded-xl border border-purple-200 bg-background/90 p-3.5 space-y-2 dark:border-purple-900/60 flex flex-col justify-between">
+              <div className="rounded-xl border border-brand-soft bg-background/90 p-3.5 space-y-2 dark:border-brand-foreground-strong/60 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground">Form-V (Candidate Bio-Data)</span>
-                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-xs flex items-center gap-1 font-mono font-semibold">
-                      <Sparkles className="h-2.5 w-2.5 text-purple-600" />
+                    <span className="text-xs font-bold text-foreground">{t('document_center.form_v_card_title')}</span>
+                    <Badge variant="outline" className="border-brand-soft-ring text-brand-soft-foreground bg-brand-soft dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft text-xs flex items-center gap-1 font-mono font-semibold">
+                      <Sparkles className="h-2.5 w-2.5 text-brand" />
                       DocxEngine
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Pre-populated personal bio-data, educational credentials, and identification marks
+                    {t('document_center.form_v_card_desc')}
                   </p>
                 </div>
                 <div className="mt-2">
-                  <Button asChild size="sm" className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
+                  <Button asChild size="sm" className="bg-brand hover:bg-brand-foreground-strong text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
                     <a
                       href={`/api/employment/documents/download-form-v?pool_id=${encodeURIComponent(effectiveEntityId)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      Download Form-V (PDF)
+                      {t('document_center.download_form_v_pdf')}
                     </a>
                   </Button>
                 </div>
               </div>
 
               {/* Form-VI Card */}
-              <div className="rounded-xl border border-purple-200 bg-background/90 p-3.5 space-y-2 dark:border-purple-900/60 flex flex-col justify-between">
+              <div className="rounded-xl border border-brand-soft bg-background/90 p-3.5 space-y-2 dark:border-brand-foreground-strong/60 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground">Form-VI (Self-Declaration &amp; Plots)</span>
-                    <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-xs flex items-center gap-1 font-mono font-semibold">
-                      <Sparkles className="h-2.5 w-2.5 text-purple-600" />
+                    <span className="text-xs font-bold text-foreground">{t('document_center.form_vi_card_title')}</span>
+                    <Badge variant="outline" className="border-brand-soft-ring text-brand-soft-foreground bg-brand-soft dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft text-xs flex items-center gap-1 font-mono font-semibold">
+                      <Sparkles className="h-2.5 w-2.5 text-brand" />
                       DocxEngine
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Pre-populated plot schedule (≥ 2.0000 ac), affirmations &amp; 2 employee witness sections
+                    {t('document_center.form_vi_card_desc')}
                   </p>
                 </div>
                 <div className="mt-2">
-                  <Button asChild size="sm" className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
+                  <Button asChild size="sm" className="bg-brand hover:bg-brand-foreground-strong text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
                     <a
                       href={`/api/employment/documents/download-form-vi?pool_id=${encodeURIComponent(effectiveEntityId)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      Download Form-VI (PDF)
+                      {t('document_center.download_form_vi_pdf')}
                     </a>
                   </Button>
                 </div>
@@ -383,15 +388,15 @@ export function NomineeDocumentCenterModal({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-2">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <UploadCloud className="h-4 w-4 text-purple-600" />
-                  2. Upload Physically Signed Documents &amp; Proofs
+                  <UploadCloud className="h-4 w-4 text-brand" />
+                  {t('document_center.section2_title')}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Scanned documents must be clear, legally legible, and under 10 MB (PDF, JPG, or PNG)
+                  {t('document_center.section2_desc')}
                 </p>
               </div>
-              <Badge variant="outline" className="text-xs font-semibold border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 self-start sm:self-auto">
-                {uploadedCount} of {docSlots.length} Uploaded
+              <Badge variant="outline" className="text-xs font-semibold border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft self-start sm:self-auto">
+                {t('document_center.uploaded_count', { count: uploadedCount, total: docSlots.length })}
               </Badge>
             </div>
 
@@ -401,10 +406,10 @@ export function NomineeDocumentCenterModal({
                 <CheckCircle2 className="h-5 w-5 text-success-600 shrink-0" />
                 <div>
                   <h4 className="text-xs font-bold text-success-900 dark:text-success-200">
-                    All Statutory Instruments &amp; Proofs Attached
+                    {t('document_center.complete_title')}
                   </h4>
                   <p className="text-xs text-success-800/90 dark:text-success-300">
-                    Your application dossier is complete and ready for physical verification by the ECL Land Cell &amp; Scrutiny Committee.
+                    {t('document_center.complete_desc')}
                   </p>
                 </div>
               </div>
@@ -422,7 +427,7 @@ export function NomineeDocumentCenterModal({
                       'rounded-xl border p-4 shadow-2xs space-y-3 flex flex-col justify-between transition-all',
                       hasUploaded
                         ? 'border-success-300 bg-success-50/40 dark:border-success-900/60 dark:bg-success-950/20'
-                        : 'border-border/80 bg-card hover:border-purple-300 dark:hover:border-purple-800'
+                        : 'border-border/80 bg-card hover:border-brand-soft-ring dark:hover:border-brand-foreground-strong'
                     )}
                   >
                     <div className="space-y-1.5">
@@ -433,14 +438,14 @@ export function NomineeDocumentCenterModal({
                               'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold',
                               hasUploaded
                                 ? 'bg-success-600 text-white'
-                                : 'bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300'
+                                : 'bg-brand-soft text-brand-soft-foreground dark:bg-brand-foreground-strong dark:text-brand-soft'
                             )}
                           >
                             {hasUploaded ? <CheckCircle2 className="h-3.5 w-3.5" /> : index + 1}
                           </span>
                           <div>
                             <h4 className="text-xs font-bold text-foreground">{slot.title}</h4>
-                            <p className="text-xs text-purple-700 dark:text-purple-400 font-medium">
+                            <p className="text-xs text-brand-soft-foreground dark:text-brand font-medium">
                               {slot.subtitle}
                             </p>
                           </div>
@@ -454,7 +459,11 @@ export function NomineeDocumentCenterModal({
                               : 'border-warning-300 text-warning-700 bg-warning-50 dark:bg-warning-950/40'
                           )}
                         >
-                          {hasUploaded ? (slot.category === 'FORM_A' ? 'Signed Copy Attached' : 'Uploaded') : 'Pending'}
+                          {hasUploaded
+                            ? slot.category === 'FORM_A'
+                              ? t('document_center.signed_copy_attached')
+                              : t('document_center.uploaded')
+                            : t('document_center.pending')}
                         </Badge>
                       </div>
 
@@ -503,9 +512,9 @@ export function NomineeDocumentCenterModal({
                           <button
                             type="button"
                             onClick={onOpenFormAUpload}
-                            className="text-xs text-purple-600 hover:text-purple-700 hover:underline dark:text-purple-400 font-medium cursor-pointer"
+                            className="text-xs text-brand hover:text-brand-foreground-strong hover:underline dark:text-brand font-medium cursor-pointer"
                           >
-                            Or upload with witness details &rarr;
+                            {t('document_center.or_upload_witness')}
                           </button>
                         </div>
                       )}
@@ -520,24 +529,24 @@ export function NomineeDocumentCenterModal({
           <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-foreground">
-                Document Dossier Completeness: {uploadedCount} of {docSlots.length} Uploaded
+                {t('document_center.completeness', { count: uploadedCount, total: docSlots.length })}
               </span>
-              <span className="font-bold text-purple-700 dark:text-purple-300">{completionPercentage}%</span>
+              <span className="font-bold text-brand-soft-foreground dark:text-brand-soft">{completionPercentage}%</span>
             </div>
-            <Progress value={completionPercentage} className="h-2 bg-purple-100 dark:bg-purple-950" />
+            <Progress value={completionPercentage} className="h-2 bg-brand-soft dark:bg-brand-foreground-strong" />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border/40 text-xs text-muted-foreground">
               <div className="space-y-0.5">
-                <p className="font-bold text-foreground">Stage 1: Unit Scrutiny</p>
-                <p>Physical certificates verified against Land Acq dockets.</p>
+                <p className="font-bold text-foreground">{t('document_center.stage1_title')}</p>
+                <p>{t('document_center.stage1_desc')}</p>
               </div>
               <div className="space-y-0.5">
-                <p className="font-bold text-foreground">Stage 2: Area Land Cell</p>
-                <p>Genealogical title clearance &amp; legal scrutiny.</p>
+                <p className="font-bold text-foreground">{t('document_center.stage2_title')}</p>
+                <p>{t('document_center.stage2_desc')}</p>
               </div>
               <div className="space-y-0.5">
-                <p className="font-bold text-foreground">Stage 3: Medical Board</p>
-                <p>CMR Standard A-1 underground fitness check at Sanctoria.</p>
+                <p className="font-bold text-foreground">{t('document_center.stage3_title')}</p>
+                <p>{t('document_center.stage3_desc')}</p>
               </div>
             </div>
           </div>
@@ -549,7 +558,7 @@ export function NomineeDocumentCenterModal({
             onClick={() => onOpenChange(false)}
             className="w-full sm:w-auto text-xs"
           >
-            Close Document Center
+            {t('document_center.close')}
           </Button>
         </DialogFooter>
       </DialogContent>

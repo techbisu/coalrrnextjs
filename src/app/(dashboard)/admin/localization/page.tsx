@@ -53,7 +53,7 @@ export default async function AdminLocalizationPage({ searchParams }: Localizati
         </TabsList>
       </div>
 
-        <TabsContent value="translations" className="m-0 focus-visible:outline-none focus-visible:ring-0">
+        <TabsContent value="translations" className="m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
           <TranslationsTab 
             currentModule={currentModule} 
             currentSearch={currentSearch} 
@@ -61,7 +61,7 @@ export default async function AdminLocalizationPage({ searchParams }: Localizati
           />
         </TabsContent>
 
-        <TabsContent value="languages" className="m-0 focus-visible:outline-none focus-visible:ring-0">
+        <TabsContent value="languages" className="m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
           <LanguagesTab />
         </TabsContent>
       </Tabs>

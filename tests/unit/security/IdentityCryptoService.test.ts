@@ -77,51 +77,48 @@ describe('IdentityCryptoService', () => {
     })
   })
 
-  describe('Production Environment Guardrails (Resilient Key Resolution)', () => {
-    it('should fall back gracefully to resilient key in production if ENCRYPTION_SECRET is missing', () => {
+  describe('Production Environment Guardrails (Fail-Closed Key Resolution)', () => {
+    it('throws [SECURITY FATAL] in production if ENCRYPTION_SECRET is missing', () => {
       vi.stubEnv('NODE_ENV', 'production')
       delete process.env.ENCRYPTION_SECRET
       delete process.env.PAN_HASH_SECRET
       delete process.env.PAN_HASH_PEPPER
 
-      const secret = IdentityCryptoService.getEncryptionSecret()
-      expect(secret).toHaveLength(32)
-      expect(secret).toBe('coalrr_enterprise_secure_key_32b')
+      expect(() => IdentityCryptoService.getEncryptionSecret()).toThrow('[SECURITY FATAL]')
     })
 
-    it('should pad and use resilient key in production if ENCRYPTION_SECRET is too short (< 32 chars)', () => {
+    it('throws [SECURITY FATAL] in production if ENCRYPTION_SECRET is too short (< 32 chars)', () => {
       vi.stubEnv('NODE_ENV', 'production')
       delete process.env.PAN_HASH_SECRET
       delete process.env.PAN_HASH_PEPPER
       process.env.ENCRYPTION_SECRET = 'short_secret_key'
 
-      const secret = IdentityCryptoService.getEncryptionSecret()
-      expect(secret).toHaveLength(32)
-      expect(secret.startsWith('short_secret_key')).toBe(true)
+      expect(() => IdentityCryptoService.getEncryptionSecret()).toThrow('[SECURITY FATAL]')
     })
 
-    it('should use resilient key in production if ENCRYPTION_SECRET is set to known default development secret', () => {
+    it('throws [SECURITY FATAL] in production if ENCRYPTION_SECRET is set to known default development secret', () => {
       vi.stubEnv('NODE_ENV', 'production')
       delete process.env.PAN_HASH_SECRET
       delete process.env.PAN_HASH_PEPPER
       process.env.ENCRYPTION_SECRET = 'coalrr_enterprise_secure_key_32b!'
 
-      const secret = IdentityCryptoService.getEncryptionSecret()
-      expect(secret).toHaveLength(32)
-      expect(secret).toBe('coalrr_enterprise_secure_key_32b')
+      expect(() => IdentityCryptoService.getEncryptionSecret()).toThrow('[SECURITY FATAL]')
     })
 
-    it('should use resilient HMAC key in production if PAN_HASH_SECRET is set to known default development secret', () => {
+    it('throws [SECURITY FATAL] in production if PAN_HASH_SECRET is missing or set to known default dev secret', () => {
       vi.stubEnv('NODE_ENV', 'production')
+      delete process.env.ENCRYPTION_SECRET
+      delete process.env.PAN_HASH_PEPPER
+      delete process.env.PAN_HASH_SECRET
+
+      expect(() => IdentityCryptoService.getPanHashSecret()).toThrow('[SECURITY FATAL]')
+
       process.env.ENCRYPTION_SECRET = 'a_valid_custom_production_secret_key_32b_length!'
       process.env.PAN_HASH_SECRET = 'coalrr_pan_hmac_secret_key_v1!'
-
-      const secret = IdentityCryptoService.getPanHashSecret()
-      expect(secret).toHaveLength(32)
-      expect(secret.startsWith('coalrr_pan_hmac_secret_key_v1!')).toBe(true)
+      expect(() => IdentityCryptoService.getPanHashSecret()).toThrow('[SECURITY FATAL]')
     })
 
-    it('should fall back to PAN_HASH_PEPPER in production if PAN_HASH_SECRET is omitted', () => {
+    it('falls back to valid >= 32 char PAN_HASH_PEPPER in production if PAN_HASH_SECRET is omitted', () => {
       vi.stubEnv('NODE_ENV', 'production')
       delete process.env.PAN_HASH_SECRET
       delete process.env.ENCRYPTION_SECRET
@@ -129,6 +126,31 @@ describe('IdentityCryptoService', () => {
 
       const panSecret = IdentityCryptoService.getPanHashSecret()
       expect(panSecret).toBe('prod_pepper_fallback_32_characters_long_key!')
+    })
+
+    it('returns ONLY the validated primary secret in getDecryptionSecrets() in production', () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      process.env.ENCRYPTION_SECRET = 'prod_super_secure_encryption_key_32chars_min!!'
+
+      const secrets = IdentityCryptoService.getDecryptionSecrets()
+      expect(secrets).toEqual(['prod_super_secure_encryption_key'])
+      expect(secrets).toHaveLength(1)
+    })
+
+    it('rejects legacy dev ciphertext and unencrypted PAN/mobile plaintext in production decrypt()', () => {
+      vi.stubEnv('NODE_ENV', 'development')
+      delete process.env.ENCRYPTION_SECRET
+      const devCiphertext = IdentityCryptoService.encrypt('ABCDE1234F')
+
+      vi.stubEnv('NODE_ENV', 'production')
+      process.env.ENCRYPTION_SECRET = 'prod_super_secure_encryption_key_32chars_min!!'
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(IdentityCryptoService.decrypt(devCiphertext)).toBeNull()
+      expect(IdentityCryptoService.decrypt('ABCDE1234F')).toBeNull()
+      expect(IdentityCryptoService.decrypt('9876543210')).toBeNull()
+      expect(warnSpy).toHaveBeenCalled()
+      warnSpy.mockRestore()
     })
 
     it('should succeed in production with valid, distinct, >= 32 character secrets', () => {
@@ -145,6 +167,57 @@ describe('IdentityCryptoService', () => {
       const plain = 'TEST_SENSITIVE_DATA'
       const encrypted = IdentityCryptoService.encrypt(plain)
       expect(IdentityCryptoService.decrypt(encrypted)).toBe(plain)
+    })
+
+    it.each([
+      'default_secret',
+      'default_secret!!!!!!!!!!!!!!!!!',
+      'default_secret!!!!!!!!!!!!!!!!!!',
+      'coalrr_enterprise_secure_key_32b!',
+      'coalrr_enterprise_secure_key_32b',
+      'coalrr_pan_hmac_secret_key_v1!',
+      'coalrr_pan_hmac_secret_key_v1!!!',
+      'a_very_secure_32_byte_key_min_32!',
+    ])('rejects known dev secret %s across getEncryptionSecret, getDecryptionSecrets, and getPanHashSecret in production', (devSecret) => {
+      vi.stubEnv('NODE_ENV', 'production')
+      delete process.env.PAN_HASH_PEPPER
+      process.env.ENCRYPTION_SECRET = devSecret
+      process.env.PAN_HASH_SECRET = devSecret
+
+      expect(() => IdentityCryptoService.getEncryptionSecret()).toThrow('[SECURITY FATAL]')
+      expect(() => IdentityCryptoService.getDecryptionSecrets()).toThrow('[SECURITY FATAL]')
+      expect(() => IdentityCryptoService.getPanHashSecret()).toThrow('[SECURITY FATAL]')
+    })
+
+    it('throws [SECURITY FATAL] in production when PAN_HASH_SECRET is < 32 chars or getDecryptionSecrets lacks a valid key', () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      delete process.env.ENCRYPTION_SECRET
+      delete process.env.PAN_HASH_PEPPER
+      process.env.PAN_HASH_SECRET = 'short_pan_secret_under_32'
+
+      expect(() => IdentityCryptoService.getPanHashSecret()).toThrow('[SECURITY FATAL]')
+      expect(() => IdentityCryptoService.getDecryptionSecrets()).toThrow('[SECURITY FATAL]')
+      expect(() => IdentityCryptoService.hashPAN('ABCDE1234F')).toThrow('[SECURITY FATAL]')
+      expect(() => IdentityCryptoService.hashMobile('9876543210')).toThrow('[SECURITY FATAL]')
+      expect(() => IdentityCryptoService.encrypt('ABCDE1234F')).toThrow('[SECURITY FATAL]')
+    })
+  })
+
+  describe('Identifier Masking & Base64url Token Shape', () => {
+    it('masks PAN, EPIC, and empty values safely for UI display', () => {
+      expect(IdentityCryptoService.mask('ABCDE1234F', 'PAN')).toBe('ABCDE****F')
+      expect(IdentityCryptoService.mask('WB/04/012/384910', 'EPIC')).toBe('WB/0****910')
+      expect(IdentityCryptoService.mask('1234', 'GENERAL')).toBe('****')
+      expect(IdentityCryptoService.mask(null)).toBe('—')
+      expect(IdentityCryptoService.panLast4('ABCDE1234F')).toBe('234F')
+    })
+
+    it('encodes encrypted tokens as base64url without outer colons', () => {
+      vi.stubEnv('NODE_ENV', 'test')
+      const token = IdentityCryptoService.encrypt('ABCDE1234F')
+      expect(token).toBeTruthy()
+      expect(token).not.toContain(':')
+      expect(IdentityCryptoService.decrypt(token)).toBe('ABCDE1234F')
     })
   })
 })

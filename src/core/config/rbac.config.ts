@@ -18,15 +18,45 @@
 /** Wildcard privilege permission. Grants bypass every permission check. */
 export const WILDCARD_PERMISSION = '*'
 
-/** Canonical role names (role.name values — identity keys, not labels). */
+/** Canonical role names (role.name values — identity keys in UPPER_SNAKE_CASE, not labels). */
 export const ROLE_NAMES = {
-  SUPER_ADMIN: 'Super Administrator',
-  DIRECTOR: 'Director',
-  CITIZEN: 'Citizen',
-  AREA_GM: 'Area General Manager',
-  UNIT_OFFICER: 'Unit Officer',
-  LAND_OFFICER_LRE: 'Land Officer LRE',
+  // Unit Tier (tier.unit_office)
+  LAND_CLERK: 'LAND_CLERK',
+  UNIT_SURVEYOR: 'UNIT_SURVEYOR',
+  COLLIERY_MANAGER: 'COLLIERY_MANAGER',
+  PROJECT_AGENT: 'PROJECT_AGENT',
+  UNIT_DEO: 'UNIT_DEO',
+  // Area Tier (tier.area_office)
+  AREA_LAND_OFFICER: 'AREA_LAND_OFFICER',
+  AREA_LAND_CELL_MEMBER: 'AREA_LAND_CELL_MEMBER',
+  AREA_FINANCE_MANAGER: 'AREA_FINANCE_MANAGER',
+  AREA_GENERAL_MANAGER: 'AREA_GENERAL_MANAGER',
+  // HQ L&RE Tier (tier.hq_office)
+  LAND_OFFICER_LRE: 'LAND_OFFICER_LRE',
+  GM_LRE: 'GM_LRE',
+  // System & External
+  SUPER_ADMINISTRATOR: 'SUPER_ADMINISTRATOR',
+  CITIZEN: 'CITIZEN',
 } as const
+
+export type RoleName = (typeof ROLE_NAMES)[keyof typeof ROLE_NAMES]
+
+/** Canonical human display labels for the 13 system roles (role.display_name values). */
+export const ROLE_DISPLAY_NAMES: Record<RoleName, string> = {
+  [ROLE_NAMES.LAND_CLERK]: 'Land Clerk / Revenue Inspector',
+  [ROLE_NAMES.UNIT_SURVEYOR]: 'Unit Surveyor',
+  [ROLE_NAMES.COLLIERY_MANAGER]: 'Colliery / Project Manager',
+  [ROLE_NAMES.PROJECT_AGENT]: 'Project / Colliery Agent',
+  [ROLE_NAMES.UNIT_DEO]: 'Data Entry Operator (DEO)',
+  [ROLE_NAMES.AREA_LAND_OFFICER]: 'Area Land Dealing Officer (ALDO)',
+  [ROLE_NAMES.AREA_LAND_CELL_MEMBER]: 'Area Land Cell Committee Member',
+  [ROLE_NAMES.AREA_FINANCE_MANAGER]: 'Area Finance Manager (AFM)',
+  [ROLE_NAMES.AREA_GENERAL_MANAGER]: 'Area General Manager (AGM)',
+  [ROLE_NAMES.LAND_OFFICER_LRE]: 'Land Officer (L&RE HQ)',
+  [ROLE_NAMES.GM_LRE]: 'General Manager (Land & Revenue HQ)',
+  [ROLE_NAMES.SUPER_ADMINISTRATOR]: 'System Super Administrator',
+  [ROLE_NAMES.CITIZEN]: 'Citizen / Landowner Nominee',
+}
 
 /**
  * Hierarchy tier permission codes (seeded as permission rows, granted per
@@ -35,28 +65,24 @@ export const ROLE_NAMES = {
  *   tier.unit_office  — unit/colliery scope
  *   tier.area_office  — includes unit_office
  *   tier.hq_office    — includes area_office + unit_office
- *   tier.board        — includes hq_office + area_office + unit_office
  */
 export const TIER_PERMISSION_CODES = {
-  UNIT: 'tier.unit_office',
-  AREA: 'tier.area_office',
-  HQ: 'tier.hq_office',
-  BOARD: 'tier.board',
+  UNIT_OFFICE: 'tier.unit_office',
+  AREA_OFFICE: 'tier.area_office',
+  HQ_OFFICE: 'tier.hq_office',
 } as const
 
 export type TierPermissionCode =
   (typeof TIER_PERMISSION_CODES)[keyof typeof TIER_PERMISSION_CODES]
 
-/** Transitive closure for each tier (unit ⊂ area ⊂ hq ⊂ board). */
+/** Transitive closure for each operational tier (unit_office ⊂ area_office ⊂ hq_office). */
 export const TIER_CLOSURE: Record<keyof typeof TIER_PERMISSION_CODES, TierPermissionCode[]> = {
-  UNIT: [TIER_PERMISSION_CODES.UNIT],
-  AREA: [TIER_PERMISSION_CODES.UNIT, TIER_PERMISSION_CODES.AREA],
-  HQ: [TIER_PERMISSION_CODES.UNIT, TIER_PERMISSION_CODES.AREA, TIER_PERMISSION_CODES.HQ],
-  BOARD: [
-    TIER_PERMISSION_CODES.UNIT,
-    TIER_PERMISSION_CODES.AREA,
-    TIER_PERMISSION_CODES.HQ,
-    TIER_PERMISSION_CODES.BOARD,
+  UNIT_OFFICE: [TIER_PERMISSION_CODES.UNIT_OFFICE],
+  AREA_OFFICE: [TIER_PERMISSION_CODES.UNIT_OFFICE, TIER_PERMISSION_CODES.AREA_OFFICE],
+  HQ_OFFICE: [
+    TIER_PERMISSION_CODES.UNIT_OFFICE,
+    TIER_PERMISSION_CODES.AREA_OFFICE,
+    TIER_PERMISSION_CODES.HQ_OFFICE,
   ],
 }
 

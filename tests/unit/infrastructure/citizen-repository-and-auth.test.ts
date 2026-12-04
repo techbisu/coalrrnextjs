@@ -121,6 +121,7 @@ describe('PrismaCitizenRepository Unit Tests', () => {
     const encTarget = IdentityCryptoService.encrypt(targetMobile)
     const encOther = IdentityCryptoService.encrypt('9123456789')
 
+    vi.spyOn(db, '$queryRaw').mockRejectedValueOnce(new Error('column mobile_hash does not exist'))
     const findManySpy = vi.spyOn(db.account, 'findMany').mockResolvedValueOnce([
       {
         id: 'acc-target',
@@ -227,6 +228,7 @@ describe('Citizen Auth Domain Layer (citizen-auth.ts) Clean Architecture Tests',
 
     const encPan = IdentityCryptoService.encrypt('ABCDE1234F')
     const encMobile = IdentityCryptoService.encrypt('9876543210')
+    const upsertSpy = vi.spyOn(Container.citizenRepository, 'upsertAccount')
     const findAccountSpy = vi.spyOn(Container.citizenRepository, 'findAccountById').mockResolvedValueOnce({
       id: 'cit-1',
       owner_id: 'own-1',
@@ -249,6 +251,77 @@ describe('Citizen Auth Domain Layer (citizen-auth.ts) Clean Architecture Tests',
     expect(citizen?.mobile).toBe('9876543210')
     expect(findSessionSpy).toHaveBeenCalledWith('valid-token')
     expect(findAccountSpy).toHaveBeenCalledWith('cit-1')
+    // Valid base64url AES-256-GCM pan_number_enc must NOT trigger auto-heal DB writes on read
+    expect(upsertSpy).not.toHaveBeenCalled()
+  })
+
+  it('getCurrentCitizen auto-heals legacy plaintext PAN via Container.citizenRepository.upsertAccount', async () => {
+    mockCookieStore.get.mockReturnValueOnce({ value: 'valid-token-legacy' })
+    vi.spyOn(Container.citizenRepository, 'findSessionByToken').mockResolvedValueOnce({
+      id: 'sess-legacy',
+      citizen_id: 'cit-legacy',
+      token: 'valid-token-legacy',
+      expires_at: new Date(Date.now() + 100000),
+    })
+    vi.spyOn(Container.citizenRepository, 'findAccountById').mockResolvedValueOnce({
+      id: 'cit-legacy',
+      owner_id: null,
+      pan_hash: 'pan-hash-legacy',
+      full_name: 'Legacy Citizen',
+      kyc_status: 'VERIFIED',
+      status: 'ACTIVE',
+      pan_number_enc: 'ABCDE1234F', // Legacy unencrypted PAN
+      mobile_number_enc: null,
+    })
+    const upsertSpy = vi.spyOn(Container.citizenRepository, 'upsertAccount').mockResolvedValueOnce({
+      id: 'cit-legacy',
+      owner_id: null,
+      pan_hash: 'pan-hash-legacy',
+      full_name: 'Legacy Citizen',
+      kyc_status: 'VERIFIED',
+      status: 'ACTIVE',
+    })
+
+    const citizen = await getCurrentCitizen()
+    expect(citizen?.pan_number).toBe('ABCDE1234F')
+    expect(upsertSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pan_hash: 'pan-hash-legacy',
+        updt_by: 'citizen-auth-autoheal',
+      })
+    )
+  })
+
+  it('getCurrentCitizen enforces server-side sliding inactivity timeout and deletes expired session', async () => {
+    const expiredTs = (Date.now() - 65 * 60 * 1000).toString() // 65 min > 60 min limit
+    mockCookieStore.get.mockImplementation((name: string) => {
+      if (name === CITIZEN_SESSION_COOKIE) return { value: 'idle-expired-token' }
+      if (name === 'coalrr_citizen_session_ts') return { value: expiredTs }
+      return undefined
+    })
+
+    vi.spyOn(Container.citizenRepository, 'findSessionByToken').mockResolvedValueOnce({
+      id: 'sess-idle',
+      citizen_id: 'cit-idle',
+      token: 'idle-expired-token',
+      expires_at: new Date(Date.now() + 100000),
+    })
+    const deleteSpy = vi.spyOn(Container.citizenRepository, 'deleteSessionByToken').mockResolvedValueOnce()
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const citizen = await getCurrentCitizen()
+    expect(citizen).toBeNull()
+    expect(deleteSpy).toHaveBeenCalledWith('idle-expired-token')
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      CITIZEN_SESSION_COOKIE,
+      '',
+      expect.objectContaining({ maxAge: 0, path: '/', httpOnly: true })
+    )
+    expect(warnSpy).toHaveBeenCalledWith(
+      '[citizen-auth] Citizen session expired due to inactivity',
+      expect.objectContaining({ citizen_id: 'cit-idle' })
+    )
+    warnSpy.mockRestore()
   })
 
   it('createCitizenSessionToken delegates persistence to Container.citizenRepository and isolates audit errors', async () => {
@@ -265,18 +338,28 @@ describe('Citizen Auth Domain Layer (citizen-auth.ts) Clean Architecture Tests',
     expect(createSessionSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('destroyCitizenSession delegates session token deletion to Container.citizenRepository', async () => {
+  it('destroyCitizenSession delegates session token deletion to Container.citizenRepository and expires both cookies', async () => {
     mockCookieStore.get.mockReturnValueOnce({ value: 'token-to-delete' })
     const deleteSpy = vi.spyOn(Container.citizenRepository, 'deleteSessionByToken').mockResolvedValueOnce()
 
     await destroyCitizenSession()
     expect(deleteSpy).toHaveBeenCalledWith('token-to-delete')
-    expect(mockCookieStore.delete).toHaveBeenCalledWith(CITIZEN_SESSION_COOKIE)
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      CITIZEN_SESSION_COOKIE,
+      '',
+      expect.objectContaining({ maxAge: 0, path: '/', httpOnly: true })
+    )
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'coalrr_citizen_session_ts',
+      '',
+      expect.objectContaining({ maxAge: 0, path: '/', httpOnly: true })
+    )
   })
 
   it('bindCitizenAccount links land_owner, upserts account, and handles consent failure non-blockingly (F-07)', async () => {
     const pan = 'ABCDE1234F'
     const panHash = IdentityCryptoService.hashPAN(pan)!
+    vi.spyOn(Container.citizenRepository, 'findAccountByPanHash').mockResolvedValueOnce(null)
     vi.spyOn(Container.citizenRepository, 'findLandOwnerByPanHash').mockResolvedValueOnce({
       owner_id: 'owner-linked-id',
     })

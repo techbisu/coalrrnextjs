@@ -47,6 +47,7 @@ describe('LockPossessionUseCase', () => {
         proposal_no: 'PROP-CBA-01',
         acq_mode_id: ACQ_MODE_ID.CBA,
         deed_reg_no: null,
+        gazette_s11_ref: 'GAZETTE-S11-2026-001',
       }),
       findProposalAcqMode: vi.fn().mockResolvedValue(ACQ_MODE_ID.CBA),
       lockRecord: vi.fn().mockImplementation(async (id, data) => ({
@@ -169,6 +170,7 @@ describe('LockPossessionUseCase', () => {
     (mockRepo.findProposalById as any).mockResolvedValue({
       proposal_id: proposalId,
       acq_mode_id: ACQ_MODE_ID.CBA,
+      gazette_s11_ref: 'GAZETTE-S11-2026-001',
     });
 
     const result = await useCase.execute({
@@ -192,6 +194,12 @@ describe('LockPossessionUseCase', () => {
         message: 'FORM_IV_POSSESSION template missing or inactive',
       })
     );
+
+    (mockRepo.findProposalById as any).mockResolvedValue({
+      proposal_id: proposalId,
+      acq_mode_id: ACQ_MODE_ID.CBA,
+      gazette_s11_ref: 'GAZETTE-S11-2026-001',
+    });
 
     const result = await useCase.execute({
       possession_id: 'POSS-REC-001',
@@ -220,6 +228,7 @@ describe('LockPossessionUseCase', () => {
       collector_signed: true,
       collector_signed_name: 'District Collector',
       collector_proof_file_id: 'proof-pdf-rft',
+      payment_recorded: true,
     });
 
     expect(missingMemoResult.isFailure).toBe(true);
@@ -233,6 +242,7 @@ describe('LockPossessionUseCase', () => {
       collector_signed_name: 'District Collector',
       collector_proof_file_id: 'proof-pdf-rft',
       collector_memo_no: 'LA/RFCTLARR/2026/88',
+      payment_recorded: true,
     });
 
     expect(successResult.isSuccess).toBe(true);

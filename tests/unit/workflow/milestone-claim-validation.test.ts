@@ -371,7 +371,7 @@ describe('Milestone Workflow Claim Validation (BR-30 Desk Exclusivity)', () => {
         {
           entity_type: entityType,
           entity_id: entityId,
-          milestone_type: 'SEC_4_NOTIFIED',
+          milestone_type: 'SECTION_4_NOTIFICATION',
           authority: 'Ministry of Coal',
           proof_document_id: 'doc-d10',
           user_id: '42',
@@ -388,7 +388,7 @@ describe('Milestone Workflow Claim Validation (BR-30 Desk Exclusivity)', () => {
       vi.mocked((db as any).process.findFirst).mockResolvedValue({
         id: 'proc-d11',
         flow_code: 'LAND_SCHEDULE_CBA',
-        state: 'GazetteS4Pending',
+        state: 'GAZETTE_S4_PENDING',
         is_terminal: false,
         claimed_by: 42,
       })

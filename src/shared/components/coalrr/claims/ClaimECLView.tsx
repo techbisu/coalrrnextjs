@@ -376,7 +376,7 @@ export function ClaimECLView({
       </div>
 
       {/* Section 2: Land & Plot Schedule */}
-      <div className="rounded-lg border border-border bg-card p-3 space-y-2.5 shadow-2xs border-l-4 border-l-blue-600">
+      <div className="rounded-lg border border-border bg-card p-3 space-y-2.5 shadow-2xs border-l-4 border-l-brand-600">
         <div className="flex items-center justify-between border-b pb-1.5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 dark:text-muted-100 flex items-center gap-2">
             <div className="p-1 rounded bg-info-100 dark:bg-info-950 text-info-700 dark:text-info-300">
@@ -701,10 +701,10 @@ export function ClaimECLView({
       </div>
 
       {/* Section 4: Statutory Declarations */}
-      <div className="rounded-lg border border-border bg-card p-3 space-y-2.5 shadow-2xs border-l-4 border-l-purple-600">
+      <div className="rounded-lg border border-border bg-card p-3 space-y-2.5 shadow-2xs border-l-4 border-l-brand-600">
         <div className="flex items-center justify-between border-b pb-1.5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 dark:text-muted-100 flex items-center gap-2">
-            <div className="p-1 rounded bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
+            <div className="p-1 rounded bg-brand-soft dark:bg-brand-foreground-strong/40 text-brand-foreground-strong dark:text-brand-soft">
               <FileCheck className="h-3.5 w-3.5" />
             </div>
             4. Statutory Declarations (Questions 9, 11 - 15)

@@ -171,7 +171,7 @@ export function StageSectionCard({
               defaultValue={generatedForms.length > 0 ? 'generated' : 'operational'}
               className="space-y-4"
             >
-              <TabsList className="grid w-full grid-cols-2 p-1 bg-muted/60 rounded-xl">
+              <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-2 p-1 bg-muted/60 rounded-xl">
                 <TabsTrigger
                   value="generated"
                   className="rounded-lg text-xs font-semibold py-2 data-[state=active]:bg-card data-[state=active]:shadow-sm"
@@ -186,7 +186,7 @@ export function StageSectionCard({
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="generated" className="mt-0 focus-visible:outline-none">
+              <TabsContent value="generated" className="mt-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
                 <GeneratedFormsSection
                   items={generatedForms}
                   onOpenWorkspace={openDocWorkspace}
@@ -198,7 +198,7 @@ export function StageSectionCard({
                 />
               </TabsContent>
 
-              <TabsContent value="operational" className="mt-0 focus-visible:outline-none">
+              <TabsContent value="operational" className="mt-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
                 <OperationalChecklistSection
                   items={operationalItems}
                   checkableType={checkableType}

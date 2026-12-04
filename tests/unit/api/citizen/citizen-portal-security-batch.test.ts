@@ -38,12 +38,28 @@ vi.mock('@/lib/citizen-auth', () => ({
 }))
 
 vi.mock('@/core/authorization/middleware/authorize', () => ({
-  authorizeApi: vi.fn().mockImplementation(async () => {
+  authorizeApi: vi.fn().mockImplementation(async (_perm, opts?: { allowCitizen?: boolean }) => {
+    if (mockCurrentCitizen && opts?.allowCitizen) {
+      return {
+        success: true,
+        user: {
+          id: mockCurrentCitizen.id,
+          name: mockCurrentCitizen.full_name,
+          pan_hash: mockCurrentCitizen.pan_hash,
+          pan_last4: mockCurrentCitizen.pan_last4,
+          owner_id: mockCurrentCitizen.owner_id ?? null,
+          tenant_id: 'public',
+          roles: ['citizen'],
+          is_citizen: true,
+        },
+      }
+    }
     if (mockCurrentUser) {
-      return { success: true, user: mockCurrentUser }
+      return { success: true, user: { ...mockCurrentUser, is_citizen: false } }
     }
     return { success: true, user: null }
   }),
+  isCitizenAuthUser: vi.fn((user: any) => user?.is_citizen === true),
 }))
 
 vi.mock('@/lib/db', () => ({
@@ -506,7 +522,8 @@ describe('Citizen Portal Security, Entitlement Validation & Privacy Batch (3.1, 
       expect(item.pan_number).toBeUndefined()
     })
 
-    it('GET /api/claims in citizen context strips cleartext bank account and PAN', async () => {
+    it('GET /api/claims in citizen context uses DB-level findByCitizen and strips cleartext bank account and PAN', async () => {
+      const { claimRepository } = await import('@/infrastructure/di/Container')
       mockCurrentCitizen = {
         id: 'cit-200',
         full_name: 'Citizen 200',
@@ -515,33 +532,23 @@ describe('Citizen Portal Security, Entitlement Validation & Privacy Batch (3.1, 
       }
       mockCurrentUser = null
 
-      mockGetClaimsUseCase.execute.mockResolvedValue(
-        Ok([
-          {
-            id: 'claim-200',
-            claim_code: 'CLM-200',
-            citizen_id_hash: 'pan-hash-200',
-            pan_number: 'CITIZ9988X',
-            bank_account_number: '111122223333',
-            meta: JSON.stringify({ pan: 'CITIZ9988X', note: 'test' }),
-          },
-        ])
-      )
-
-      vi.mocked(db.form_i_claim.findMany).mockResolvedValue([
+      vi.mocked(claimRepository.findByCitizen).mockResolvedValue([
         {
           id: 'claim-200',
+          claim_code: 'CLM-200',
           citizen_id_hash: 'pan-hash-200',
+          pan_number: 'CITIZ9988X',
           bank_account_number: '111122223333',
-        } as any,
+          meta: JSON.stringify({ pan: 'CITIZ9988X', note: 'test' }),
+        },
       ])
 
-      const req = new NextRequest('http://localhost:3000/api/claims', {
-        headers: { referer: 'http://localhost:3000/citizen/claims' },
-      })
+      const req = new NextRequest('http://localhost:3000/api/claims')
 
       const res = await claimsGet(req)
       expect(res.status).toBe(200)
+      expect(claimRepository.findByCitizen).toHaveBeenCalledTimes(1)
+      expect(mockGetClaimsUseCase.execute).not.toHaveBeenCalled()
 
       const data = await res.json()
       const item = data[0]

@@ -175,9 +175,13 @@ export function FormIUploadWorkspaceModal({
 
   // Save/Submit Signed Document
   const handleSaveSignedDocument = async () => {
-    const docIdToSave = signedDoc[0]?.id || signedDoc[0]?.file_name;
+    const docIdToSave = signedDoc[0]?.id?.trim();
     if (!docIdToSave) {
-      toast.error("Please upload the signed Form-I document first");
+      toast.error(
+        signedDoc.length > 0
+          ? "Uploaded file is missing a persisted file ID. Please re-upload the signed Form-I document."
+          : "Please upload the signed Form-I document first"
+      );
       return;
     }
     try {

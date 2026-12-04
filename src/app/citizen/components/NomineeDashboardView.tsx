@@ -50,6 +50,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { NomineeApplicationWizardView } from './NomineeApplicationWizardView'
 import { NomineeDocumentCenterModal } from './NomineeDocumentCenterModal'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 export interface NomineeDashboardViewProps {
   citizen: {
@@ -73,6 +74,7 @@ export function NomineeDashboardView({
   onOpenFormIClaim,
   onRefresh,
 }: NomineeDashboardViewProps) {
+  const t = useAppTranslation('citizen')
   const [selectedPoolIndex, setSelectedPoolIndex] = useState(0)
 
   // Modals
@@ -167,11 +169,11 @@ export function NomineeDashboardView({
   // Upload physically signed Form-A handler
   const handleUploadSignedFormA = async () => {
     if (!uploadFile) {
-      toast.error('Please select the scanned signed Form-A document')
+      toast.error(t('nominee.select_form_a'))
       return
     }
     if (!activePool?.pool_id) {
-      toast.error('No active nomination pool found')
+      toast.error(t('nominee.no_active_pool'))
       return
     }
 
@@ -189,7 +191,7 @@ export function NomineeDashboardView({
       })
       const uploadData = await uploadRes.json()
       if (!uploadRes.ok || !uploadData.file_id) {
-        throw new Error(uploadData.error || 'Failed to upload document')
+        throw new Error(uploadData.error || t('nominee.upload_failed'))
       }
 
       const patchRes = await fetch('/api/claims/nomination-form-a', {
@@ -207,15 +209,15 @@ export function NomineeDashboardView({
 
       if (!patchRes.ok) {
         const patchData = await patchRes.json().catch(() => ({}))
-        throw new Error(patchData.error || 'Failed to link signed document')
+        throw new Error(patchData.error || t('nominee.link_failed'))
       }
 
-      toast.success('Physically signed Form-A and witness details successfully attached!')
+      toast.success(t('nominee.form_a_attached'))
       setFormAUploadOpen(false)
       setUploadFile(null)
       onRefresh?.()
     } catch (err: any) {
-      toast.error(err.message || 'Submission failed')
+      toast.error(err.message || t('nominee.submission_failed'))
     } finally {
       setIsUploading(false)
     }
@@ -231,11 +233,11 @@ export function NomineeDashboardView({
             onClick={() => setIsApplicationWizardOpen(false)}
             className="gap-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
           >
-            <ArrowLeft className="h-4 w-4" /> Back to Nominee Dashboard
+            <ArrowLeft className="h-4 w-4" /> {t('nominee.back_to_dashboard')}
           </Button>
 
-          <Badge variant="outline" className="text-xs border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300">
-            Form-V &amp; VI Employment Wizard
+          <Badge variant="outline" className="text-xs border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft">
+            {t('nominee.employment_wizard')}
           </Badge>
         </div>
 
@@ -264,7 +266,7 @@ export function NomineeDashboardView({
       {nomineePools.length > 1 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <span className="text-xs font-semibold text-muted-foreground shrink-0">
-            Select Nomination:
+            {t('nominee.select_nomination')}
           </span>
           {nomineePools.map((p, idx) => (
             <button
@@ -273,7 +275,7 @@ export function NomineeDashboardView({
               className={cn(
                 'rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer shrink-0',
                 selectedPoolIndex === idx
-                  ? 'border-purple-600 bg-purple-50 text-purple-900 font-bold dark:bg-purple-950/60 dark:text-purple-200 dark:border-purple-500'
+                  ? 'border-brand-600 bg-brand-soft text-brand-foreground-strong font-bold dark:bg-brand-foreground-strong/60 dark:text-brand-soft dark:border-brand-500'
                   : 'border-border bg-card text-muted-foreground hover:bg-muted'
               )}
             >
@@ -289,7 +291,7 @@ export function NomineeDashboardView({
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-warning-600 shrink-0" />
             <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
-              Form-A Signed Copy Pending Upload
+              {t('nominee.form_a_pending')}
             </h3>
             <Badge variant="outline" className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs ml-auto">
               {pendingFormAPools.length} Pool(s) Pending
@@ -309,26 +311,26 @@ export function NomineeDashboardView({
                     }}
                     className="text-xs font-semibold text-warning-700 hover:text-warning-900 dark:text-warning-300 underline underline-offset-2 cursor-pointer"
                   >
-                    Upload Now
+                    {t('nominee.upload_now')}
                   </button>
                 </div>
               ))
             }
           </div>
           <p className="text-xs text-warning-800/80 dark:text-warning-300/80">
-            Employment application cannot proceed until all nomination pools have a signed Form-A copy attached.
+            {t('nominee.form_a_required')}
           </p>
         </div>
       )}
 
       {/* ─── 1. CANDIDATE HERO CARD ─── */}
-      <div className="relative overflow-hidden rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50/70 via-card to-card p-6 shadow-xs dark:border-purple-900/50 dark:from-purple-950/20">
+      <div className="relative overflow-hidden rounded-2xl border border-brand-soft-ring/80 bg-gradient-to-br from-brand-soft/70 via-card to-card p-6 shadow-xs dark:border-brand-foreground-strong/50 dark:from-brand-foreground-strong/20">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-700 dark:text-purple-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft/10 px-3 py-1 text-xs font-semibold text-brand-soft-foreground dark:text-brand-soft">
                 <Briefcase className="h-3.5 w-3.5" />
-                Employment Nominee Candidate
+                {t('nominee.employment_candidate')}
               </span>
               <Badge
                 variant="outline"
@@ -342,10 +344,10 @@ export function NomineeDashboardView({
                 )}
               >
                 {isAppointed
-                  ? 'Official Appointment Cleared'
+                  ? t('nominee.appointment_cleared')
                   : thresholdMet
-                  ? `Threshold Cleared (${pooledAcreage.toFixed(2)} / ${minRequiredAcreage.toFixed(2)} Acres)`
-                  : `Pooling In Progress (${pooledAcreage.toFixed(2)} / ${minRequiredAcreage.toFixed(2)} Acres)`}
+                  ? t('nominee.threshold_cleared', { pooled: pooledAcreage.toFixed(2), required: minRequiredAcreage.toFixed(2) })
+                  : t('nominee.pooling_in_progress', { pooled: pooledAcreage.toFixed(2), required: minRequiredAcreage.toFixed(2) })}
               </Badge>
             </div>
 
@@ -368,35 +370,35 @@ export function NomineeDashboardView({
             {/* Metadata Pills */}
             <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
               <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
-                <p className="text-xs text-muted-foreground">Colliery Project</p>
+                <p className="text-xs text-muted-foreground">{t('nominee.colliery_project')}</p>
                 <p className="font-semibold text-foreground truncate text-xs sm:text-sm">
-                  {activePool?.project_name || activePool?.proj_cd || activeApp?.proj_cd || 'ECL Colliery'}
+                  {activePool?.project_name || activePool?.proj_cd || activeApp?.proj_cd || t('common.not_specified')}
                 </p>
               </div>
 
               <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
-                <p className="text-xs text-muted-foreground">Pooled Land Holding</p>
+                <p className="text-xs text-muted-foreground">{t('nominee.pooled_land')}</p>
                 <p className="font-bold text-foreground text-xs sm:text-sm">
                   {pooledAcreage.toFixed(4)} Acres
                 </p>
               </div>
 
               <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
-                <p className="text-xs text-muted-foreground">Application Code</p>
+                <p className="text-xs text-muted-foreground">{t('nominee.application_code')}</p>
                 <p className="font-mono font-semibold text-foreground truncate text-xs sm:text-sm">
-                  {activeApp?.application_code || (thresholdMet ? 'In Scrutiny' : 'Pooling Stage')}
+                  {activeApp?.application_code || (thresholdMet ? t('nominee.in_scrutiny') : t('nominee.pooling_stage'))}
                 </p>
               </div>
 
               <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
-                <p className="text-xs text-muted-foreground">Job Serial Number</p>
+                <p className="text-xs text-muted-foreground">{t('nominee.job_serial')}</p>
                 <p className="font-mono font-bold text-xs sm:text-sm truncate">
                   {activeApp?.job_serial_code ? (
                     <span className="text-success-700 dark:text-success-300 flex items-center gap-1">
                       <Lock className="h-3 w-3 shrink-0" /> {activeApp.job_serial_code}
                     </span>
                   ) : (
-                    <span className="text-muted-foreground italic">Pending Sanction</span>
+                    <span className="text-muted-foreground italic">{t('nominee.pending_sanction')}</span>
                   )}
                 </p>
               </div>
@@ -404,18 +406,18 @@ export function NomineeDashboardView({
           </div>
 
           {/* Acreage Meter Gauge */}
-          <div className="w-full max-w-xs shrink-0 rounded-xl border border-purple-200 bg-background/90 p-4 shadow-2xs dark:border-purple-900/60">
+          <div className="w-full max-w-xs shrink-0 rounded-xl border border-brand-soft bg-background/90 p-4 shadow-2xs dark:border-brand-foreground-strong/60">
             <div className="flex items-center justify-between text-xs mb-2">
-              <span className="font-medium text-muted-foreground">Statutory Acreage Meter</span>
-              <span className="font-bold text-purple-700 dark:text-purple-300">
+              <span className="font-medium text-muted-foreground">{t('nominee.statutory_acreage')}</span>
+              <span className="font-bold text-brand-soft-foreground dark:text-brand-soft">
                 {acreagePercent}%
               </span>
             </div>
-            <Progress value={acreagePercent} className="h-2.5 bg-purple-100 dark:bg-purple-950" />
+            <Progress value={acreagePercent} className="h-2.5 bg-brand-soft dark:bg-brand-foreground-strong" />
             <div className="mt-2.5 flex items-center justify-between text-xs text-muted-foreground">
-              <span>Required: {minRequiredAcreage.toFixed(2)} Acres</span>
+              <span>{t('nominee.required_acres', { value: minRequiredAcreage.toFixed(2) })}</span>
               <span className={cn('font-semibold', thresholdMet ? 'text-success-600' : 'text-warning-600')}>
-                {thresholdMet ? 'Requirement Met' : `${(minRequiredAcreage - pooledAcreage).toFixed(2)} Acres Remaining`}
+                {thresholdMet ? t('nominee.requirement_met') : t('nominee.acres_remaining', { value: (minRequiredAcreage - pooledAcreage).toFixed(2) })}
               </span>
             </div>
           </div>
@@ -431,10 +433,10 @@ export function NomineeDashboardView({
             </div>
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-foreground">
-                Do you also own land acquired by Eastern Coalfields Limited?
+                {t('nominee.land_ownership_question')}
               </h3>
               <p className="text-xs sm:text-xs text-muted-foreground mt-0.5">
-                Nominees who also hold an ownership share in acquired land can file a statutory Form-I claim directly with their Title Deed / Parcha — no prior share registration or PAN pre-entry required.
+                {t('nominee.land_ownership_desc')}
               </p>
             </div>
           </div>
@@ -443,7 +445,7 @@ export function NomineeDashboardView({
             onClick={onOpenFormIClaim}
             className="h-9 px-4 text-xs font-semibold bg-success-600 hover:bg-success-700 text-white shadow-xs shrink-0 cursor-pointer"
           >
-            + File Form-I Claim
+            {t('nominee.file_form_i_claim')}
           </Button>
         </div>
       )}
@@ -458,14 +460,10 @@ export function NomineeDashboardView({
               </div>
               <div className="space-y-1">
                 <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
-                  Mandatory Nominee Persona Action Required
+                  {t('nominee.persona_action_required')}
                 </h3>
                 <p className="text-xs text-warning-900 dark:text-warning-300 leading-relaxed">
-                  Nomination goal reached (2.0000 Acres). Candidate{' '}
-                  <span className="font-semibold text-foreground">
-                    {activePool?.nominee_name || 'Nominee Candidate'}
-                  </span>{' '}
-                  (PAN: •••• {activePool?.nominee_pan_last4 || citizen.pan_last4 || '••••'}) must log into their own separate Citizen Account to submit the official Employment Application.
+                  {t('nominee.persona_action_desc', { name: activePool?.nominee_name || 'Nominee Candidate' })}
                 </p>
               </div>
             </div>
@@ -473,7 +471,7 @@ export function NomineeDashboardView({
               variant="outline"
               className="text-xs shrink-0 self-start sm:self-auto border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 font-semibold"
             >
-              Candidate Login Required
+              {t('nominee.candidate_login_required')}
             </Badge>
           </div>
         </div>
@@ -489,14 +487,14 @@ export function NomineeDashboardView({
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
-                    Form-A Signed Copy Required
+                    {t('nominee.form_a_required_title')}
                   </h3>
                   <Badge variant="outline" className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs">
-                    Action Required
+                    {t('nominee.action_required')}
                   </Badge>
                 </div>
                 <p className="text-xs text-warning-900 dark:text-warning-300 leading-relaxed">
-                  Complete Form-A upload first before starting the application. A physically signed and witnessed Form-A copy must be attached to the nomination pool to unlock the Employment Application (Form-V &amp; VI).
+                  {t('nominee.form_a_first_desc')}
                 </p>
               </div>
             </div>
@@ -505,7 +503,7 @@ export function NomineeDashboardView({
               className="bg-warning-600 hover:bg-warning-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
             >
               <UploadCloud className="h-4 w-4" />
-              Upload Signed Form-A
+              {t('nominee.upload_signed_form_a')}
             </Button>
           </div>
         </div>
@@ -521,14 +519,14 @@ export function NomineeDashboardView({
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
-                    All Nomination Pools Require Signed Form-A
+                    {t('nominee.all_pools_require_form_a')}
                   </h3>
                   <Badge variant="outline" className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs">
-                    {pendingFormAPools.length} Pending
+                    {pendingFormAPools.length} {t('nominee.pending')}
                   </Badge>
                 </div>
                 <p className="text-xs text-warning-900 dark:text-warning-300 leading-relaxed">
-                  All nomination pools must have a signed Form-A uploaded first before starting the Employment Application (Form-V &amp; VI). Please upload the remaining {pendingFormAPools.length} Form-A document(s) above.
+                  {t('nominee.all_pools_desc', { count: pendingFormAPools.length })}
                 </p>
               </div>
             </div>
@@ -537,7 +535,7 @@ export function NomineeDashboardView({
               className="bg-warning-600/50 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-not-allowed"
             >
               <Lock className="h-4 w-4" />
-              Start Application (Form-V &amp; VI)
+              {t('nominee.start_application', { forms: 'Form-V & VI' })}
             </Button>
           </div>
         </div>
@@ -553,9 +551,9 @@ export function NomineeDashboardView({
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-success-950 dark:text-success-200">
-                    Statutory Threshold Met (2.00+ Acres)
+                    {t('nominee.threshold_met')}
                   </h3>
-                  <Badge className="bg-success-600 text-white text-xs">Ready to Apply</Badge>
+                  <Badge className="bg-success-600 text-white text-xs">{t('nominee.ready_to_apply')}</Badge>
                 </div>
                 <p className="text-xs text-success-900 dark:text-success-300 leading-relaxed">
                   You are eligible to submit your Employment Application (Form-V &amp; Form-VI) under Coal India R&amp;R Policy 2012 norms.
@@ -566,7 +564,7 @@ export function NomineeDashboardView({
               onClick={() => setIsApplicationWizardOpen(true)}
               className="bg-success-600 hover:bg-success-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
             >
-              Start Application (Form-V &amp; VI)
+              {t('nominee.start_application', { forms: 'Form-V & VI' })}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
@@ -574,26 +572,26 @@ export function NomineeDashboardView({
       )}
 
       {hasSubmittedApp && (
-        <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-5 shadow-xs dark:border-purple-900/50 dark:bg-purple-950/20">
+        <div className="rounded-2xl border border-brand-soft bg-brand-soft/60 p-5 shadow-xs dark:border-brand-foreground-strong/50 dark:bg-brand-foreground-strong/20">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="rounded-xl bg-purple-100 p-2.5 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 shrink-0">
+              <div className="rounded-xl bg-brand-soft p-2.5 text-brand-soft-foreground dark:bg-brand-foreground-strong/40 dark:text-brand-soft shrink-0">
                 <FileCheck2 className="h-5 w-5" />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-foreground">
-                    Application Submitted ({activeApp?.application_code || activePool?.applications?.[0]?.application_code || 'EMP/APP/001'})
+                    {t('nominee.application_submitted', { code: activeApp?.application_code || activePool?.applications?.[0]?.application_code || 'EMP/APP/001' })}
                   </h3>
                   <Badge
                     variant="outline"
-                    className="border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 text-xs"
+                    className="border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft text-xs"
                   >
-                    {activeApp?.state || activePool?.applications?.[0]?.state || 'SUBMITTED'}
+                    {activeApp?.state || activePool?.applications?.[0]?.state || t('common.submitted')}
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Submitted on {activeApp?.entry_ts ? new Date(activeApp.entry_ts).toLocaleDateString() : 'Recent'}. Physical verification and scrutiny underway at ECL Land Cell.
+                  {t('nominee.submitted_on', { date: activeApp?.entry_ts ? new Date(activeApp.entry_ts).toLocaleDateString() : t('common.recent') })}. {t('nominee.verification_underway')}
                 </p>
               </div>
             </div>
@@ -601,7 +599,7 @@ export function NomineeDashboardView({
               <Button
                 variant="outline"
                 onClick={() => setIsDocumentCenterOpen(true)}
-                className="border-purple-300 text-purple-700 hover:bg-purple-100 dark:hover:bg-purple-950/50 text-xs h-9 gap-1.5"
+                className="border-brand-soft-ring text-brand-soft-foreground hover:bg-brand-soft dark:hover:bg-brand-foreground-strong/50 text-xs h-9 gap-1.5"
               >
                 <FileText className="h-4 w-4" />
                 Document Center (Form-V / VI)
@@ -616,14 +614,14 @@ export function NomineeDashboardView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
           <div>
             <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-purple-600" />
-              Statutory Application Progress Tracker
+              <CheckCircle2 className="h-5 w-5 text-brand" />
+              {t('nominee.statutory_progress_tracker')}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Real-time milestone progression across ECL Unit, Area, Headquarters, and Medical Board
+              {t('nominee.progress_tracker_desc')}
             </p>
           </div>
-          <Badge variant="outline" className="text-xs self-start sm:self-auto border-purple-300 text-purple-700 dark:border-purple-800 dark:text-purple-300">
+          <Badge variant="outline" className="text-xs self-start sm:self-auto border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft">
             Standard Operating Procedure (SOP §4.2)
           </Badge>
         </div>
@@ -633,33 +631,33 @@ export function NomineeDashboardView({
           {[
             {
               step: 1,
-              title: 'Nominated',
-              subtitle: 'Form-A Land Pooling',
-              desc: 'Landowner Form-A nomination & 2.00 Acre threshold',
+              title: t('nominee.step1_title'),
+              subtitle: t('nominee.step1_subtitle'),
+              desc: t('nominee.step1_desc'),
             },
             {
               step: 2,
-              title: 'Scrutiny Passed',
-              subtitle: 'Unit & Area Office',
-              desc: 'Title verification & land loser lineage clearance',
+              title: t('nominee.step2_title'),
+              subtitle: t('nominee.step2_subtitle'),
+              desc: t('nominee.step2_desc'),
             },
             {
               step: 3,
-              title: 'Medical Board',
-              subtitle: 'Colliery Hospital',
-              desc: 'Medical Fitness Standard A-1 examination',
+              title: t('nominee.step3_title'),
+              subtitle: t('nominee.step3_subtitle'),
+              desc: t('nominee.step3_desc'),
             },
             {
               step: 4,
-              title: 'Form-C Sanctioned',
-              subtitle: 'CMD & HQ Approval',
-              desc: '21-day public notice cleared & statutory sanction',
+              title: t('nominee.step4_title'),
+              subtitle: t('nominee.step4_subtitle'),
+              desc: t('nominee.step4_desc'),
             },
             {
               step: 5,
-              title: 'Appointed',
-              subtitle: 'Permanent Employment',
-              desc: 'Official Appointment Letter & locked Job Serial',
+              title: t('nominee.step5_title'),
+              subtitle: t('nominee.step5_subtitle'),
+              desc: t('nominee.step5_desc'),
             },
           ].map((s) => {
             const status = getStepStatus(s.step)
@@ -671,7 +669,7 @@ export function NomineeDashboardView({
                   status === 'completed'
                     ? 'border-success-300 bg-success-50/50 dark:border-success-900/60 dark:bg-success-950/20'
                     : status === 'current'
-                    ? 'border-purple-400 bg-purple-50/60 shadow-xs dark:border-purple-800 dark:bg-purple-950/30'
+                    ? 'border-brand-500 bg-brand-soft/60 shadow-xs dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/30'
                     : 'border-border/60 bg-muted/20 opacity-70'
                 )}
               >
@@ -682,7 +680,7 @@ export function NomineeDashboardView({
                       status === 'completed'
                         ? 'bg-success-600 text-white'
                         : status === 'current'
-                        ? 'bg-purple-600 text-white animate-pulse'
+                        ? 'bg-brand text-white animate-pulse'
                         : 'bg-muted text-muted-foreground'
                     )}
                   >
@@ -695,17 +693,17 @@ export function NomineeDashboardView({
                       status === 'completed'
                         ? 'border-success-300 text-success-700 dark:border-success-800 dark:text-success-300'
                         : status === 'current'
-                        ? 'border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 font-bold'
+                        ? 'border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft font-bold'
                         : 'border-border text-muted-foreground'
                     )}
                   >
-                    {status === 'completed' ? 'Cleared' : status === 'current' ? 'In Progress' : 'Pending'}
+                    {status === 'completed' ? t('common.cleared') : status === 'current' ? t('common.in_progress') : t('common.pending')}
                   </Badge>
                 </div>
 
                 <div>
                   <h3 className="text-xs font-bold text-foreground">{s.title}</h3>
-                  <p className="text-xs font-medium text-purple-700 dark:text-purple-400">{s.subtitle}</p>
+                  <p className="text-xs font-medium text-brand-soft-foreground dark:text-brand">{s.subtitle}</p>
                   <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2 leading-tight">
                     {s.desc}
                   </p>
@@ -723,9 +721,9 @@ export function NomineeDashboardView({
             <Lock className="h-5 w-5 text-muted-foreground" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-foreground">Sections 2–4 Unlocked After Application</h3>
+            <h3 className="text-sm font-semibold text-foreground">{t('nominee.sections_unlocked')}</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              The Statutory Checklist, Medical Board status, and Appointment Order sections will appear once you submit your Employment Application (Form-V & VI).
+              {t('nominee.sections_unlocked_desc')}
             </p>
           </div>
         </div>
@@ -737,24 +735,24 @@ export function NomineeDashboardView({
           <div className="space-y-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-purple-100 p-2.5 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 shrink-0">
+                <div className="rounded-xl bg-brand-soft p-2.5 text-brand-soft-foreground dark:bg-brand-foreground-strong/40 dark:text-brand-soft shrink-0">
                   <FileText className="h-5 w-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-bold text-foreground">
-                      1. Form-A Physical Execution
+                      {t('nominee.form_a_physical_execution')}
                     </h3>
                     <Badge
                       variant="outline"
-                      className="border-purple-300 text-purple-700 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 text-xs flex items-center gap-1 font-mono font-semibold"
+                      className="border-brand-soft-ring text-brand-soft-foreground bg-brand-soft dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft text-xs flex items-center gap-1 font-mono font-semibold"
                     >
-                      <Sparkles className="h-3 w-3 text-purple-600" />
-                      DocxEngine
+                      <Sparkles className="h-3 w-3 text-brand" />
+                      {t('nominee.docx_engine')}
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Pre-filled statutory nomination deed generated dynamically from Form-A-Template.docx
+                    {t('nominee.form_a_prefilled_desc')}
                   </p>
                 </div>
               </div>
@@ -767,12 +765,12 @@ export function NomineeDashboardView({
                     : 'border-warning-300 bg-warning-50 text-warning-700 dark:bg-warning-950/60 dark:text-warning-300'
                 )}
               >
-                {activePool?.signed_form_a_doc_id ? 'Signed Copy Attached' : 'Awaiting Physical Upload'}
+                {activePool?.signed_form_a_doc_id ? t('nominee.signed_copy_attached') : t('nominee.awaiting_physical_upload')}
               </Badge>
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Download the official pre-filled Form-A generated dynamically by DocxEngine (<code className="text-xs font-mono font-medium text-purple-700 dark:text-purple-300">Form-A-Template.docx</code>), print on legal paper, affix candidate and landowner
+              Download the official pre-filled Form-A generated dynamically by DocxEngine (<code className="text-xs font-mono font-medium text-brand-soft-foreground dark:text-brand">Form-A-Template.docx</code>), print on legal paper, affix candidate and landowner
               wet-ink signatures along with two independent witnesses, and upload the signed copy.
             </p>
 
@@ -806,13 +804,13 @@ export function NomineeDashboardView({
                   </a>
                 </Button>
 
-                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 cursor-pointer border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-300">
+                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 cursor-pointer border-brand-soft-ring text-brand-soft-foreground hover:bg-brand-soft dark:border-brand-foreground-strong dark:text-brand-soft">
                   <a
                     href={`/api/employment/documents/download-acknowledgment?application_id=${encodeURIComponent(activeApp?.application_id || activeApp?.id || '')}&pool_id=${encodeURIComponent(activePool?.pool_id || activeApp?.pool_id || '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <FileText className="h-3.5 w-3.5 text-purple-600" /> Acknowledgment Slip (PDF)
+                    <FileText className="h-3.5 w-3.5 text-brand" /> Acknowledgment Slip (PDF)
                   </a>
                 </Button>
 
@@ -830,7 +828,7 @@ export function NomineeDashboardView({
                   size="sm"
                   variant="outline"
                   onClick={() => setIsDocumentCenterOpen(true)}
-                  className="h-9 text-xs gap-1.5 border-purple-300 text-purple-700 hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer"
+                  className="h-9 text-xs gap-1.5 border-brand-soft-ring text-brand-soft-foreground hover:bg-brand-soft dark:hover:bg-brand-foreground-strong/40 cursor-pointer"
                 >
                   <FileText className="h-3.5 w-3.5" /> Document Center
                 </Button>
@@ -838,7 +836,7 @@ export function NomineeDashboardView({
                 <Button
                   size="sm"
                   onClick={() => setFormAUploadOpen(true)}
-                  className="h-9 text-xs bg-purple-600 hover:bg-purple-700 text-white gap-1.5 ml-auto cursor-pointer"
+                  className="h-9 text-xs bg-brand hover:bg-brand-foreground-strong text-white gap-1.5 ml-auto cursor-pointer"
                 >
                   <UploadCloud className="h-3.5 w-3.5" />
                   {activePool.signed_form_a_doc_id ? 'Replace Signed Copy' : 'Upload Signed Copy'}
@@ -1103,7 +1101,7 @@ export function NomineeDashboardView({
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
-              <UploadCloud className="h-5 w-5 text-purple-600" />
+              <UploadCloud className="h-5 w-5 text-brand" />
               Upload Physically Signed Form-A
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -1124,13 +1122,13 @@ export function NomineeDashboardView({
                   if (f) setUploadFile(f)
                 }}
               />
-              <label htmlFor="form-a-file-input" className="cursor-pointer space-y-2 block">
-                <UploadCloud className="mx-auto h-9 w-8 text-purple-600" />
+              <Label htmlFor="form-a-file-input" className="cursor-pointer space-y-2 block">
+                <UploadCloud className="mx-auto h-9 w-8 text-brand" />
                 <p className="font-semibold text-foreground">
                   {uploadFile ? uploadFile.name : 'Select scanned signed Form-A document'}
                 </p>
-                <p className="text-xs text-muted-foreground">PDF, PNG, or JPG up to 10 MB</p>
-              </label>
+              </Label>
+              <p className="text-xs text-muted-foreground">PDF, PNG, or JPG up to 10 MB</p>
             </div>
 
             {/* Witness 1 */}
@@ -1194,7 +1192,7 @@ export function NomineeDashboardView({
               size="sm"
               disabled={isUploading || !uploadFile}
               onClick={handleUploadSignedFormA}
-              className="bg-purple-600 hover:bg-purple-700 text-white gap-1.5"
+              className="bg-brand hover:bg-brand-foreground-strong text-white gap-1.5"
             >
               {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
               Upload &amp; Attach Form-A

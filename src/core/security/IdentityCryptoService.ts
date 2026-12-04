@@ -4,9 +4,11 @@ import { env } from '@/core/config/env'
 const KNOWN_DEV_SECRETS = new Set([
   'default_secret',
   'default_secret!!!!!!!!!!!!!!!!!',
+  'default_secret!!!!!!!!!!!!!!!!!!',
   'coalrr_enterprise_secure_key_32b!',
   'coalrr_enterprise_secure_key_32b',
   'coalrr_pan_hmac_secret_key_v1!',
+  'coalrr_pan_hmac_secret_key_v1!!!',
   'a_very_secure_32_byte_key_min_32!',
 ])
 
@@ -31,13 +33,9 @@ export class IdentityCryptoService {
 
     if (isProd) {
       if (!raw || raw.length < 32 || KNOWN_DEV_SECRETS.has(raw)) {
-        if (!warnedDevEncryption) {
-          warnedDevEncryption = true
-          console.warn(
-            '[SECURITY ALERT] ENCRYPTION_SECRET is missing, too short, or using default in production. Operating with resilient key to prevent citizen data loss.'
-          )
-        }
-        return (raw || 'coalrr_enterprise_secure_key_32b!').padEnd(32, '!').substring(0, 32)
+        throw new Error(
+          '[SECURITY FATAL] ENCRYPTION_SECRET must be at least 32 characters and not a default dev secret in production.'
+        )
       }
       return raw.substring(0, 32)
     }
@@ -57,7 +55,7 @@ export class IdentityCryptoService {
 
   /**
    * Resolves the HMAC secret for deterministic hashing (PAN, Mobile, etc.).
-   * In production (`NODE_ENV === 'production'`), falls back gracefully if missing to prevent auth lockouts.
+   * In production (`NODE_ENV === 'production'`), fails fast if missing, too short, or default dev secret.
    */
   static getPanHashSecret(): string {
     const isProd = process.env.NODE_ENV === 'production'
@@ -65,13 +63,9 @@ export class IdentityCryptoService {
 
     if (isProd) {
       if (!raw || raw.length < 32 || KNOWN_DEV_SECRETS.has(raw)) {
-        if (!warnedDevPanHash) {
-          warnedDevPanHash = true
-          console.warn(
-            '[SECURITY ALERT] PAN_HASH_SECRET is missing, too short, or using default in production. Operating with resilient HMAC key.'
-          )
-        }
-        return (raw || 'coalrr_pan_hmac_secret_key_v1!').padEnd(32, '!')
+        throw new Error(
+          '[SECURITY FATAL] PAN_HASH_SECRET must be at least 32 characters and not a default dev secret in production.'
+        )
       }
       return raw
     }
@@ -91,11 +85,15 @@ export class IdentityCryptoService {
 
   /**
    * Resolves list of candidate encryption secrets for decryption.
-   * Tests the primary secret first, followed by candidate secrets and historical keys
-   * to guarantee seamless decryption of historical, seeded, or rotated records across environments.
+   * In production, strictly returns only the validated primary secret (fail-closed).
+   * In non-production environments, appends legacy dev candidate keys for local/test compatibility.
    */
   static getDecryptionSecrets(): string[] {
     const primary = IdentityCryptoService.getEncryptionSecret()
+
+    if (process.env.NODE_ENV === 'production') {
+      return [primary]
+    }
 
     const candidates = [
       primary,
@@ -114,8 +112,8 @@ export class IdentityCryptoService {
    */
   static encrypt(plainText: string | null | undefined): string | null {
     if (!plainText || !plainText.trim()) return null
+    const secret = IdentityCryptoService.getEncryptionSecret()
     try {
-      const secret = IdentityCryptoService.getEncryptionSecret()
       const iv = crypto.randomBytes(IV_LENGTH)
       const cipher = crypto.createCipheriv('aes-256-gcm', Buffer.from(secret), iv)
       let encrypted = cipher.update(plainText.trim(), 'utf8', 'base64')
@@ -138,24 +136,32 @@ export class IdentityCryptoService {
   static decrypt(cipherToken: string | null | undefined): string | null {
     if (!cipherToken || !cipherToken.trim()) return null
     const cleanToken = cipherToken.trim()
+    const isProd = process.env.NODE_ENV === 'production'
 
-    // Graceful fallback: If already plain 10-char PAN or phone number, return directly
-    if (/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanToken) || /^\d{10}$/.test(cleanToken)) {
+    // Legacy plaintext fallback strictly restricted to non-production for 10-char PAN or 10-digit mobile
+    if (!isProd && (/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanToken) || /^\d{10}$/.test(cleanToken))) {
       return cleanToken
     }
 
+    // Resolve decryption keys outside try/catch so production key validation errors fail fast
+    const secrets = IdentityCryptoService.getDecryptionSecrets()
+
     try {
       const raw = Buffer.from(cleanToken, 'base64url').toString('utf8')
-      const [ivBase64, authTagBase64, encryptedText] = raw.split(':')
+      const parts = raw.split(':')
+      if (parts.length !== 3) {
+        console.warn('[IdentityCryptoService] Malformed encrypted token structure during decrypt')
+        return null
+      }
+
+      const [ivBase64, authTagBase64, encryptedText] = parts
       if (!ivBase64 || !authTagBase64 || !encryptedText) {
-        // Not a standard 3-part encrypted token; return if cleanToken matches valid format
-        if (/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanToken)) return cleanToken
+        console.warn('[IdentityCryptoService] Incomplete encrypted token components during decrypt')
         return null
       }
 
       const iv = Buffer.from(ivBase64, 'base64')
       const authTag = Buffer.from(authTagBase64, 'base64')
-      const secrets = IdentityCryptoService.getDecryptionSecrets()
 
       for (const secret of secrets) {
         try {
@@ -171,9 +177,13 @@ export class IdentityCryptoService {
         }
       }
 
+      console.warn('[IdentityCryptoService] Decryption failed: GCM auth tag verification failed')
       return null
-    } catch {
-      // Return null on decryption error or non-encrypted legacy values
+    } catch (err) {
+      console.warn(
+        '[IdentityCryptoService] Decryption failed with error:',
+        err instanceof Error ? err.message : String(err)
+      )
       return null
     }
   }

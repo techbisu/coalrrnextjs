@@ -24,13 +24,13 @@ vi.mock('@/lib/db', () => {
   }
 
   const userRoles: Record<number, string[]> = {
-    101: ['Surveyor'],
+    101: [ROLE_NAMES.UNIT_SURVEYOR],
     102: ['Colliery Manager'],
-    201: ['Area Land Officer', 'AreaLandOfficer'],
-    202: ['Area General Manager', 'AreaGeneralManager'],
-    301: ['Surveyor'],
-    302: ['Area General Manager', 'AreaGeneralManager'],
-    401: ['GM LRE', 'GMLre'],
+    201: ['Area Land Officer', ROLE_NAMES.AREA_LAND_OFFICER],
+    202: ['Area General Manager', ROLE_NAMES.AREA_GENERAL_MANAGER],
+    301: [ROLE_NAMES.UNIT_SURVEYOR],
+    302: ['Area General Manager', ROLE_NAMES.AREA_GENERAL_MANAGER],
+    401: ['GM LRE', ROLE_NAMES.GM_LRE],
     402: ['Director Technical', 'DirectorTechnical'],
   }
 
@@ -130,6 +130,7 @@ vi.mock('@/lib/db', () => {
   }
 })
 
+import { ROLE_NAMES } from '@/core/config/rbac.config';
 import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
 import {
   resolveTierForRole,
@@ -151,22 +152,32 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
 
   describe('Workflow Mapping Configuration Invariants', () => {
     it('correctly maps operational roles to routing tiers and levels', () => {
+      // Canonical UPPER_SNAKE_CASE roles (M110) + legacy Title Case aliases
+      expect(resolveTierForRole(ROLE_NAMES.UNIT_SURVEYOR)).toBe('unit')
       expect(resolveTierForRole('Surveyor')).toBe('unit')
       expect(resolveTierForRole('Colliery Manager')).toBe('unit')
-      expect(resolveTierForRole('Land Clerk')).toBe('unit')
-      expect(resolveTierForRole('Unit Office')).toBe('unit')
+      expect(resolveTierForRole(ROLE_NAMES.COLLIERY_MANAGER)).toBe('unit')
+      expect(resolveTierForRole(ROLE_NAMES.PROJECT_AGENT)).toBe('unit')
+      expect(resolveTierForRole(ROLE_NAMES.LAND_CLERK)).toBe('unit')
+      expect(resolveTierForRole(ROLE_NAMES.UNIT_DEO)).toBe('unit')
 
+      expect(resolveTierForRole(ROLE_NAMES.AREA_LAND_OFFICER)).toBe('area')
       expect(resolveTierForRole('Area Land Officer')).toBe('area')
-      expect(resolveTierForRole('Area General Manager')).toBe('area')
-      expect(resolveTierForRole('Area Finance Manager')).toBe('area')
-      expect(resolveTierForRole('Area Office')).toBe('area')
+      expect(resolveTierForRole(ROLE_NAMES.AREA_GENERAL_MANAGER)).toBe('area')
+      expect(resolveTierForRole(ROLE_NAMES.AREA_FINANCE_MANAGER)).toBe('area')
+      expect(resolveTierForRole(ROLE_NAMES.AREA_LAND_CELL_MEMBER)).toBe('area')
 
+      expect(resolveTierForRole(ROLE_NAMES.LAND_OFFICER_LRE)).toBe('hq')
+      expect(resolveTierForRole('Land Officer LRE')).toBe('hq')
+      expect(resolveTierForRole(ROLE_NAMES.GM_LRE)).toBe('hq')
       expect(resolveTierForRole('GM LRE')).toBe('hq')
-      expect(resolveTierForRole('Director Technical')).toBe('hq')
-      expect(resolveTierForRole('CMD')).toBe('hq')
-      expect(resolveTierForRole('HQ Office')).toBe('hq')
+      expect(resolveTierForRole(ROLE_NAMES.SUPER_ADMINISTRATOR)).toBe('hq')
 
-      expect(resolveTierForRole('Board')).toBe('board')
+      // Offline authorities (Director Technical / CMD / Board) are removed from
+      // the routing registry per DEC-56 — resolveTierForRole returns null.
+      expect(resolveTierForRole('Director Technical')).toBe(null)
+      expect(resolveTierForRole('CMD')).toBe(null)
+      expect(resolveTierForRole('Board')).toBe(null)
     })
 
     it('identifies peer vs level-up transitions correctly', () => {
@@ -275,7 +286,7 @@ describe('Universal Multi-Tier Routing Service (Plan 8.01)', { timeout: 20000 },
       expect(route.targetState).toBe('CROSS_COLLIERY_VERIFICATION')
       expect(route.scopeMode).toBe('MULTI_TARGET')
       expect(route.desks).toHaveLength(1)
-      expect(route.desks[0].role).toBe('Surveyor') // Canonical role, NOT AdjacentCollierySurveyor
+      expect(route.desks[0].role).toBe(ROLE_NAMES.UNIT_SURVEYOR) // Canonical role, NOT AdjacentCollierySurveyor
       expect(route.desks[0].scope).toEqual({ level: 'UNIT', areaCd: '4999', mineCd: 'M999' })
       expect(route.desks[0].assignees.map(a => a.userId)).toContain(301)
       expect(route.desks[0].assignees[0].name).toBe('Adjacent Surveyor M999')

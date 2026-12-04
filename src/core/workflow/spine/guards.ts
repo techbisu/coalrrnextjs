@@ -301,16 +301,101 @@ export const GUARDS: Record<string, GuardFn> = {
 
   /**
    * 6. antiDuplicationSigned
-   * Verifies that anti-duplication affidavit / scrutiny clearance is signed.
+   * HARDENED: DB-backed, fail-closed, BR-12 AFM role
    */
   antiDuplicationSigned: async (ctx: GuardContext): Promise<GuardResult> => {
-    if (ctx.meta?.antiDuplicationSigned === false) {
+    try {
+      const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
+
+      // 1. Resolve signature rules for the anti-duplication certificate template
+      const ANTI_DUPLICATION_TEMPLATE_CODE = 'ANTI_DUPLICATION_CERT'
+      let sigRules: any[] = []
+      if (client?.document_template_signature?.findMany) {
+        sigRules = await client.document_template_signature.findMany({
+          where: {
+            template_code: ANTI_DUPLICATION_TEMPLATE_CODE,
+            is_required: true,
+          },
+          orderBy: { display_order: 'asc' },
+        })
+      }
+
+      // 2. Find the anti-duplication document instance
+      let doc: any = null
+      if (client?.document_instance?.findFirst) {
+        doc = await client.document_instance.findFirst({
+          where: {
+            template_code: ANTI_DUPLICATION_TEMPLATE_CODE,
+            application_id: ctx.entityId,
+          },
+          orderBy: { updt_ts: 'desc' },
+        })
+      }
+
+      if (!doc) {
+        return {
+          passed: false,
+          reason: 'BR-3: Anti-duplication certificate document instance not found — all 4 scrutiny roles must sign',
+        }
+      }
+
+      const sigs = Array.isArray(doc.signature_data_json) ? doc.signature_data_json : []
+
+      // 3. If signature rules are seeded, verify each required role has signed
+      if (sigRules.length > 0) {
+        const distinctPerms = Array.from(
+          new Set(sigRules.map((r) => r.sig_permission))
+        )
+        for (const perm of distinctPerms) {
+          const isSigned = sigs.some((s: any) => {
+            const sPerm = String(s.sig_permission || s.permission || s.role || '').trim().toLowerCase()
+            const hasSignedAt =
+              Boolean(s.signed_at || s.signedAt || s.timestamp || s.entry_ts)
+            return sPerm === perm && hasSignedAt
+          })
+          if (!isSigned) {
+            return {
+              passed: false,
+              reason: `BR-3: Anti-duplication certificate missing signature for role '${perm}'`,
+            }
+          }
+        }
+        return { passed: true }
+      }
+
+      // 4. Fallback: verify the 4 mandatory roles directly per BR-12
+      const MANDATORY_ANTI_DUP_ROLES: ReadonlySet<string> = new Set([
+        'COLLIERY_SURVEYOR',
+        'COLLIERY_MANAGER',
+        'AREA_REVENUE_OFFICER',
+        'AREA_FINANCE_MANAGER',
+      ])
+
+      function normalizeRoleKey(value: string | undefined | null): string {
+        if (!value) return ''
+        return String(value).trim().toLowerCase().replace(/[-_]/g, '')
+      }
+
+      const signedRoles = new Set(
+        sigs.map((s: any) => normalizeRoleKey(s.sig_permission || s.permission || s.role || ''))
+      )
+      const missingRoles = Array.from(MANDATORY_ANTI_DUP_ROLES).filter(
+        (role) => !signedRoles.has(normalizeRoleKey(role))
+      )
+      if (missingRoles.length > 0) {
+        return {
+          passed: false,
+          reason: `BR-3: Anti-duplication certificate missing signatures for roles: ${missingRoles.join(', ')}`,
+        }
+      }
+
+      return { passed: true }
+    } catch (err: any) {
       return {
         passed: false,
-        reason: 'BR-3: Anti-duplication undertaking is missing or not signed',
+        reason: `BR-3: Anti-duplication guard evaluation failed: ${err.message}`,
       }
     }
-    return { passed: true }
   },
 
   /**

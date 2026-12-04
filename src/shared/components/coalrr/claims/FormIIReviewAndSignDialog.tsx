@@ -419,13 +419,13 @@ export function FormIIReviewAndSignDialog({
                     id="ack"
                     checked={acknowledged}
                     onChange={(e) => setAcknowledged(e.target.checked)}
-                    className="mt-0.5 rounded border-muted-300 text-info-600 focus:ring-indigo-500 cursor-pointer"
+                    className="mt-0.5 rounded border-muted-300 text-info-600 focus:ring-brand-foreground-strong cursor-pointer"
                   />
-                  <label htmlFor="ack" className="cursor-pointer select-none">
+                  <Label htmlFor="ack" className="cursor-pointer select-none">
                     I, as the designated Unit / Colliery Manager, certify under statutory authority that the tenancy
                     particulars and land schedules compiled herein have been verified against official records and
                     are hereby recommended for Form-III 21-day public notice publication.
-                  </label>
+                  </Label>
                 </div>
               </div>
             )}

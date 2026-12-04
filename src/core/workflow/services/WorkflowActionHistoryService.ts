@@ -33,7 +33,10 @@ export class WorkflowActionHistoryService {
 
     const processId = proc?.id || '00000000-0000-0000-0000-000000000000'
     const trimmed = (input.comments || '').trim()
-    const justification = trimmed.length >= 20 ? trimmed : `Recorded action ${input.action}`
+    if (trimmed.length < 20) {
+      throw new Error('BR-29: Justification must be at least 20 characters')
+    }
+    const justification = trimmed
 
     if (!input.userId || isNaN(Number(input.userId))) {
       throw new Error('ACTOR_REQUIRED: Valid numeric userId is mandatory to record workflow action')

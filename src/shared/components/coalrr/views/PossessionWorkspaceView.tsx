@@ -21,12 +21,10 @@ import { toast } from 'sonner'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import {
   MapPin,
-  ShieldCheck,
   Send,
   Lock,
   Camera,
   CheckCircle2,
-  XCircle,
   FileCheck,
   Building,
   Loader2,
@@ -42,6 +40,8 @@ import { FieldInspectionModal } from '@/modules/possession/components/FieldInspe
 import { RecordCollectorSignModal } from '@/modules/possession/components/RecordCollectorSignModal'
 import { SignLockPossessionModal } from '@/modules/possession/components/SignLockPossessionModal'
 import { DirectPossessionModal } from '@/modules/possession/components/DirectPossessionModal'
+import { GateConsoleCard } from '@/modules/possession/components/GateConsoleCard'
+import { PossessionChecklistDrawer } from '@/modules/possession/components/PossessionChecklistDrawer'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import {
   UnlockGateStatus,
@@ -81,6 +81,7 @@ export function PossessionWorkspaceView({
   const [collectorSignModalOpen, setCollectorSignModalOpen] = useState(false)
   const [signLockModalOpen, setSignLockModalOpen] = useState(false)
   const [directPossessionModalOpen, setDirectPossessionModalOpen] = useState(false)
+  const [checklistDrawerOpen, setChecklistDrawerOpen] = useState(false)
   const qc = useQueryClient()
 
   // Canonical RBAC Hooks
@@ -294,67 +295,23 @@ export function PossessionWorkspaceView({
 
         {/* RIGHT 4 COLUMNS: STICKY SIDEBAR */}
         <div className="lg:col-span-4 space-y-6">
-          {/* Unlock Gate Status Card */}
-          <Card className="border-border bg-card shadow-sm">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-primary" /> {t('ui.workspace.gate_card_title')}
-                </span>
-                {gateStatus?.can_dispatch ? (
-                  <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
-                    Unlocked
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs ">
-                    Blocked
-                  </Badge>
-                )}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">M4 Award:</span>
-                <span className="font-medium flex items-center justify-end gap-1">
-                  {gateStatus?.award_published ? <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden /> : <XCircle className="h-3.5 w-3.5 text-destructive" aria-hidden />}
-                  {gateStatus?.award_published ? t('ui.overview.badge_published') : t('ui.overview.badge_pending')}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">21-Day Window:</span>
-                <span className="font-medium flex items-center justify-end gap-1">
-                  {gateStatus?.window_cleared ? <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden /> : <XCircle className="h-3.5 w-3.5 text-destructive" aria-hidden />}
-                  {gateStatus?.window_cleared ? t('ui.workspace.gate_window_expired') : t('ui.workspace.gate_window_active')}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Grievances:</span>
-                <span className="font-medium">
-                  <span className="flex items-center gap-1">
-                    {(gateStatus?.active_grievance_count ?? 0) === 0 ? <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden /> : <XCircle className="h-3.5 w-3.5 text-destructive" aria-hidden />}
-                    {(gateStatus?.active_grievance_count ?? 0) === 0 ? '0 Open' : `${gateStatus?.active_grievance_count} Open`}
-                  </span>
-                </span>
-              </div>
+          {/* 7-Point Dispatch Gate Console (Plan 14.08) */}
+          <GateConsoleCard gateStatus={gateStatus} compact />
 
-              {!isTerminal && !isSimplifiedFlow && (
-                <div className="pt-2 border-t space-y-2">
-                  <Can permission="possession.dispatch">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setDispatchModalOpen(true)}
-                      disabled={!gateStatus?.can_dispatch}
-                      className="w-full text-xs gap-1.5"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      {t('ui.workspace.btn_dispatch_wizard')}
-                    </Button>
-                  </Can>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          {/* CBA Checklist quick access (Plan 14.08) — drawer keeps tab context */}
+          {gateStatus?.acq_mode_id === ACQ_MODE_ID.CBA && !isTerminal && (
+            <Can permission="possession.dispatch">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setChecklistDrawerOpen(true)}
+                className="w-full text-xs justify-start gap-2 border-primary/50 text-primary hover:bg-primary/5"
+              >
+                <ListChecks className="h-3.5 w-3.5" />
+                Open Statutory Checklist
+              </Button>
+            </Can>
+          )}
 
           {/* Quick Desk Action Panel with Canonical RBAC */}
           {!isTerminal && (
@@ -365,6 +322,22 @@ export function PossessionWorkspaceView({
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
+                {/* CBA formal dispatch wizard — gated on full 7-point clearance */}
+                {gateStatus?.acq_mode_id === ACQ_MODE_ID.CBA && (
+                  <Can permission="possession.dispatch">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setDispatchModalOpen(true)}
+                      disabled={!gateStatus?.can_dispatch}
+                      className="w-full text-xs justify-start gap-2"
+                    >
+                      <Send className="h-3.5 w-3.5 text-primary" />
+                      {t('ui.workspace.btn_dispatch_wizard')}
+                    </Button>
+                  </Can>
+                )}
+
                 {(gateStatus?.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE || gateStatus?.acq_mode_id === ACQ_MODE_ID.RFCTLARR) && (
                   <Can permission="possession.dispatch">
                     <Button
@@ -551,6 +524,14 @@ export function PossessionWorkspaceView({
           }}
         />
       )}
+
+      {/* CBA Statutory Checklist Drawer (Plan 14.08) */}
+      <PossessionChecklistDrawer
+        open={checklistDrawerOpen}
+        onOpenChange={setChecklistDrawerOpen}
+        proposalId={proposalId}
+        proposalCode={effectiveProposalCode}
+      />
     </div>
   )
 }

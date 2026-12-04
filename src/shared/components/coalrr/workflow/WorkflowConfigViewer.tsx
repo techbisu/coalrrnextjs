@@ -439,10 +439,10 @@ export function WorkflowConfigViewer() {
                           <Badge
                             className={`text-xs font-semibold ${
                               isSection
-                                ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30'
-                                : isEvent
-                                ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30'
-                                : 'bg-muted text-muted-foreground'
+                                                              ? 'bg-brand-soft/15 text-brand-foreground-strong dark:text-brand-soft border-brand-soft-ring/30'
+                                                              : isEvent
+                                                              ? 'bg-info-soft/15 text-info-soft-foreground dark:text-info-soft border-info-soft/30'
+                                                              : 'bg-muted text-muted-foreground'
                             }`}
                           >
                             {r.completionSource}

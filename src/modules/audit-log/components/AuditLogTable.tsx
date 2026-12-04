@@ -80,23 +80,6 @@ export const AuditLogTable = ({ data, onPageChange, currentPage, totalRecords, l
         </div>
       ),
     },
-    {
-      key: 'details',
-      header: '',
-      render: (log) => (
-        <div className="flex justify-end pr-4">
-          <Button 
-            variant="ghost" 
-            size="sm"
-            onClick={() => setSelectedLog(log)}
-            className="text-muted-foreground hover:text-success dark:hover:text-success hover:bg-success-soft dark:hover:bg-success/10 h-8 font-medium transition-colors"
-          >
-            <Eye className="mr-2 w-4 h-4" />
-            View Details
-          </Button>
-        </div>
-      ),
-    }
   ];
 
   return (
@@ -112,6 +95,17 @@ export const AuditLogTable = ({ data, onPageChange, currentPage, totalRecords, l
         onPageChange={onPageChange}
         searchable={false}
         pageSize={20}
+        actions={(log) => (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSelectedLog(log)}
+            className="text-muted-foreground hover:text-success dark:hover:text-success hover:bg-success-soft dark:hover:bg-success/10 h-8 font-medium transition-colors"
+          >
+            <Eye className="mr-2 w-4 h-4" />
+            View Details
+          </Button>
+        )}
       />
       <AuditDetailModal 
         isOpen={!!selectedLog} 

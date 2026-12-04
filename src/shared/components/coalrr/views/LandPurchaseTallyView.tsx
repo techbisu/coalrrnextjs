@@ -8,6 +8,7 @@ import { formatINR } from '@/lib/utils/formatters';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { Badge } from '@/shared/components/ui/badge';
+import { Label } from '@/shared/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
 import { Download, RefreshCw, Search, ShieldCheck, MapPin, Users, Briefcase, Home, ChevronRight, FileSpreadsheet, Coins, CheckCircle2, LandPlot } from 'lucide-react';
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation';
@@ -378,9 +379,9 @@ export function LandPurchaseTallyView() {
       <SectionCard title={t('filters.title', 'Cadastral & Reconciliation Filters')}>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2">
           <div>
-            <label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
+            <Label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
               {t('filters.proposal', 'Proposal')}
-            </label>
+            </Label>
             <Select value={selectedProposalId || 'ALL'} onValueChange={setSelectedProposalId}>
               <SelectTrigger className="h-9 text-xs">
                 <SelectValue placeholder="All Proposals" />
@@ -401,9 +402,9 @@ export function LandPurchaseTallyView() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
+            <Label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
               {t('filters.financial_status', 'Financial Status')}
-            </label>
+            </Label>
             <Select value={financialStatus} onValueChange={setFinancialStatus}>
               <SelectTrigger className="h-9 text-xs">
                 <SelectValue placeholder="All Statuses" />
@@ -419,9 +420,9 @@ export function LandPurchaseTallyView() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
+            <Label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
               {t('filters.employment_status', 'Employment Benefit')}
-            </label>
+            </Label>
             <Select value={employmentStatus} onValueChange={setEmploymentStatus}>
               <SelectTrigger className="h-9 text-xs">
                 <SelectValue placeholder="All Employment Statuses" />
@@ -437,9 +438,9 @@ export function LandPurchaseTallyView() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
+            <Label className="text-xs font-semibold text-muted-700 dark:text-muted-300 block mb-1">
               {t('filters.search', 'Search Plot / Owner / Nominee')}
-            </label>
+            </Label>
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-400" />
               <Input

@@ -12,14 +12,18 @@ import { ROLE_NAMES } from './rbac.config';
 
 /**
  * Roles allowed to record statutory milestones.
- * MUST use canonical role.name values (ROLE_NAMES) — the DB stores
- * display-style names ('Super Administrator'), not snake_case codes.
+ * MUST use canonical UPPER_SNAKE_CASE role.name values (ROLE_NAMES).
  */
 export const MILESTONE_ALLOWED_ROLES = [
-  ROLE_NAMES.SUPER_ADMIN,
-  ROLE_NAMES.AREA_GM,
-  ROLE_NAMES.UNIT_OFFICER,
+  ROLE_NAMES.SUPER_ADMINISTRATOR,
+  ROLE_NAMES.GM_LRE,
   ROLE_NAMES.LAND_OFFICER_LRE,
+  ROLE_NAMES.AREA_GENERAL_MANAGER,
+  ROLE_NAMES.AREA_LAND_OFFICER,
+  ROLE_NAMES.UNIT_SURVEYOR,
+  ROLE_NAMES.COLLIERY_MANAGER,
+  ROLE_NAMES.PROJECT_AGENT,
+  ROLE_NAMES.LAND_CLERK,
 ] as const;
 
 export type MilestoneAllowedRole = (typeof MILESTONE_ALLOWED_ROLES)[number];
@@ -102,28 +106,28 @@ export function getSeedMilestoneDefinitions() {
       id: 'RNR_SCREENING_COMMITTEE',
       label: 'Area R&R Screening Committee Recommendation',
       category: 'LEGAL',
-      required_roles: ['AreaRevenueOfficer', 'AreaSurveyor', 'GeneralManager', 'Admin'],
+      required_roles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.SUPER_ADMINISTRATOR],
       requires: [],
     },
     {
       id: 'RNR_DIRECTOR_CONSENT',
       label: 'Director (Personnel) Administrative Sanction for R&R',
       category: 'TECHNICAL',
-      required_roles: ['DirectorPersonnel', 'GeneralManager', 'GMLre', 'Admin'],
+      required_roles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.SUPER_ADMINISTRATOR],
       requires: [],
     },
     {
       id: 'RNR_CMD_SANCTION',
       label: 'CMD Executive Sanction Order for R&R Award',
       category: 'FINANCIAL',
-      required_roles: ['CMD', 'GeneralManager', 'GMLre', 'Admin'],
+      required_roles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
       requires: [],
     },
     {
       id: 'RNR_BOARD_APPROVAL',
       label: 'Corporate Board Resolution for Rehabilitation & Resettlement',
       category: 'FINANCIAL',
-      required_roles: ['DirectorPersonnel', 'DirectorFinance', 'CMD', 'Admin'],
+      required_roles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
       requires: [],
     },
   ];
@@ -140,14 +144,14 @@ export function getSeedMilestoneDefinitions() {
       id: 'RNR_CMD_SANCTION',
       label: 'CMD Administrative Sanction for Resettlement Colony',
       category: 'FINANCIAL',
-      required_roles: ['GM LRE', ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMIN],
+      required_roles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
       requires: [],
     },
     {
       id: 'RNR_BOARD_APPROVAL',
       label: 'Corporate Board Resolution for Resettlement Colony',
       category: 'FINANCIAL',
-      required_roles: ['GM LRE', ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMIN],
+      required_roles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
       requires: [],
     },
   ];

@@ -7,6 +7,7 @@ import { CardContent } from '@/shared/components/ui/card'
 import { Button } from '@/shared/components/ui/button'
 import { Plus, Trash2, Paperclip, Pencil, Download, CheckCircle2, Clock, XCircle, AlertCircle, FileUp, Lock } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
+import { Label } from '@/shared/components/ui/label'
 import {
   Dialog,
   DialogContent,
@@ -619,14 +620,14 @@ export function ManualMilestonePanel({
 
           <form onSubmit={handleSubmit} className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <label htmlFor="milestone-type" className="text-xs font-semibold text-foreground">
+              <Label htmlFor="milestone-type" className="text-xs font-semibold text-foreground">
                 {t('milestones_ui.type_label', { defaultValue: 'Milestone Type' })}
-              </label>
+              </Label>
               <select
                 id="milestone-type"
                 value={selectedType}
                 onChange={(e) => setFormData({ ...formData, milestone_type: e.target.value })}
-                className="h-8 w-full rounded-md border border-input bg-background px-3 text-xs"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
                 {displayOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -641,16 +642,16 @@ export function ManualMilestonePanel({
 
             {selectedType === 'OTHER_MILESTONE' && (
               <div className="space-y-1.5">
-                <label htmlFor="milestone-custom-title" className="text-xs font-semibold text-foreground">
+                <Label htmlFor="milestone-custom-title" className="text-xs font-semibold text-foreground">
                   {t('milestones_ui.custom_label', { defaultValue: 'Custom Milestone Title' })}
-                </label>
+                </Label>
                 <input
                   id="milestone-custom-title"
                   type="text"
                   placeholder={t('milestones_ui.custom_ph', { defaultValue: 'e.g. Environmental Clearance NOC' })}
                   value={formData.custom_title}
                   onChange={(e) => setFormData({ ...formData, custom_title: e.target.value })}
-                  className="h-8 w-full rounded-md border border-input bg-background px-3 text-xs"
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   required
                 />
               </div>
@@ -658,9 +659,9 @@ export function ManualMilestonePanel({
 
             {/* Lifecycle Stage / Outcome Selector */}
             <div className="space-y-1.5">
-              <label htmlFor="milestone-outcome" className="text-xs font-semibold text-foreground">
+              <Label htmlFor="milestone-outcome" className="text-xs font-semibold text-foreground">
                 {t('milestones_ui.status_lifecycle', { defaultValue: 'Milestone Lifecycle State' })}
-              </label>
+              </Label>
               <select
                 id="milestone-outcome"
                 value={formData.outcome}
@@ -683,27 +684,27 @@ export function ManualMilestonePanel({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="milestone-authority" className="text-xs font-semibold text-foreground">
+              <Label htmlFor="milestone-authority" className="text-xs font-semibold text-foreground">
                 {t('milestones_ui.authority_label', { defaultValue: 'Competent Authority / Recipient' })}
-              </label>
+              </Label>
               <input
                 id="milestone-authority"
                 type="text"
                 placeholder={t('milestones_ui.authority_ph', { defaultValue: 'e.g. Ministry of Coal / State Revenue Dept / District Magistrate' })}
                 value={formData.authority}
                 onChange={(e) => setFormData({ ...formData, authority: e.target.value })}
-                className="h-8 w-full rounded-md border border-input bg-background px-3 text-xs"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                 required
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label htmlFor="milestone-reference-no" className="text-xs font-semibold text-foreground">
+                <Label htmlFor="milestone-reference-no" className="text-xs font-semibold text-foreground">
                   {formData.outcome === 'IN_PROGRESS'
                     ? t('milestones_ui.dispatch_memo_label', { defaultValue: 'Dispatch Memo Reference No.' })
                     : t('milestones_ui.ref_label', { defaultValue: 'Statutory Reference / Gazette No.' })}
-                </label>
+                </Label>
                 <input
                   id="milestone-reference-no"
                   type="text"
@@ -720,11 +721,11 @@ export function ManualMilestonePanel({
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="milestone-date" className="text-xs font-semibold text-foreground">
+                <Label htmlFor="milestone-date" className="text-xs font-semibold text-foreground">
                   {formData.outcome === 'IN_PROGRESS'
                     ? t('milestones_ui.dispatch_date_label', { defaultValue: 'Dispatch Date' })
                     : t('milestones_ui.effective_date_label', { defaultValue: 'Effective / Gazette Date' })}
-                </label>
+                </Label>
                 <input
                   id="milestone-date"
                   type="date"
@@ -734,21 +735,21 @@ export function ManualMilestonePanel({
                       ? setFormData({ ...formData, dispatch_date: e.target.value })
                       : setFormData({ ...formData, received_date: e.target.value })
                   }
-                  className="h-8 w-full rounded-md border border-input bg-background px-3 text-xs"
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                 />
               </div>
             </div>
 
             {/* INTEGRATED DOCUMENT UPLOAD DROPZONE */}
             <div className="space-y-1.5 pt-1">
-              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <FileUp className="h-3.5 w-3.5 text-primary" />
                 <span>
                   {formData.outcome === 'IN_PROGRESS'
                     ? t('milestones_ui.upload_dispatch_copy', { defaultValue: 'Physical Dispatch Memo / Courier Receipt (Dropzone)' })
                     : t('milestones_ui.upload_gazette_copy', { defaultValue: 'Published Gazette Notification / Signed Approval Copy (Dropzone)' })}
                 </span>
-              </label>
+              </Label>
 
               <DocumentUploader
                 checklist_item_key="MILESTONE_STATUTORY_DOCUMENT"
@@ -778,9 +779,9 @@ export function ManualMilestonePanel({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="milestone-remarks" className="text-xs font-semibold text-foreground">
+              <Label htmlFor="milestone-remarks" className="text-xs font-semibold text-foreground">
                 {t('milestones_ui.remarks_label', { defaultValue: 'Statutory Remarks & Notes' })}
-              </label>
+              </Label>
               <textarea
                 id="milestone-remarks"
                 rows={2}

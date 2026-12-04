@@ -1,13 +1,29 @@
 'use client'
 
 import * as React from 'react'
+import { Label } from '@/shared/components/ui/label'
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableEmpty,
 } from '@/shared/components/ui/table'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
-import { ChevronLeft, ChevronRight, ChevronsUpDown, ArrowUpDown, Search, Inbox } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  ArrowUpDown,
+  Search,
+  Inbox,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
+
+export type ColumnPriority = 1 | 2 | 3 | 4 | 5
 
 export interface Column<T> {
   key: string
@@ -16,6 +32,8 @@ export interface Column<T> {
   sortable?: boolean
   className?: string
   align?: 'left' | 'right' | 'center'
+  /** 1 = always visible, 5 = first hidden as viewport shrinks */
+  priority?: ColumnPriority
 }
 
 export interface DataTableProps<T> {
@@ -38,6 +56,29 @@ export interface DataTableProps<T> {
   searchQuery?: string
   headerAction?: React.ReactNode
   showRecordCount?: boolean
+  /** Render action buttons for each row. Always rendered as a sticky right column. */
+  actions?: (row: T) => React.ReactNode
+  actionsWidth?: number // default 132
+  stickyActions?: boolean // default true
+  density?: 'compact' | 'comfortable' // default compact
+}
+
+const DENSITY_ROW_HEIGHT = {
+  compact: 'py-2.5',
+  comfortable: 'py-3',
+} as const
+
+const DENSITY_HEADER_HEIGHT = {
+  compact: 'h-10',
+  comfortable: 'h-12',
+} as const
+
+const PRIORITY_HIDE_CLASSES: Record<ColumnPriority, string> = {
+  1: '', // always visible
+  2: 'md:hidden',
+  3: 'lg:hidden',
+  4: 'xl:hidden',
+  5: '2xl:hidden',
 }
 
 export function DataTable<T>({
@@ -60,6 +101,10 @@ export function DataTable<T>({
   searchQuery = '',
   headerAction,
   showRecordCount = true,
+  actions,
+  actionsWidth = 132,
+  stickyActions = true,
+  density = 'compact',
 }: DataTableProps<T>) {
   const [sort, setSort] = React.useState<{ key: string; dir: 'asc' | 'desc' } | null>(initialSort ?? null)
   const [query, setQuery] = React.useState(searchQuery)
@@ -142,6 +187,12 @@ export function DataTable<T>({
     )
   }
 
+  const rowHeight = DENSITY_ROW_HEIGHT[density]
+  const headerHeight = DENSITY_HEADER_HEIGHT[density]
+
+  const dataColumns = columns.filter((c) => c.key !== '__actions__')
+  const hasActions = Boolean(actions)
+
   return (
     <div className={cn('space-y-3', className)}>
       {(searchable || headerAction) && (
@@ -174,14 +225,15 @@ export function DataTable<T>({
       <div className="rounded-lg border border-border/60 overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow className="bg-muted/40 hover:bg-muted/40">
-              {columns.map((c) => (
+            <TableRow className={cn('bg-muted/40', headerHeight)}>
+              {dataColumns.map((c) => (
                 <TableHead
                   key={c.key}
                   className={cn(
-                    'h-10 text-xs font-semibold uppercase tracking-wide text-muted-foreground',
+                    'text-xs font-semibold uppercase tracking-wide text-muted-foreground',
                     c.align === 'right' && 'text-right',
                     c.align === 'center' && 'text-center',
+                    PRIORITY_HIDE_CLASSES[c.priority ?? 3],
                     c.className,
                   )}
                 >
@@ -206,28 +258,40 @@ export function DataTable<T>({
                   )}
                 </TableHead>
               ))}
+              {hasActions && stickyActions && (
+                <TableHead
+                  className={cn(
+                    'sticky right-0 z-10 bg-card border-l border-border/60 shadow-[-8px_0_12px_-12px_rgba(0,0,0,0.25)]',
+                    `w-[${actionsWidth}px]`,
+                    'text-right',
+                  )}
+                >
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={`skeleton-${i}`}>
-                  {columns.map((c) => (
+                  {dataColumns.map((c) => (
                     <TableCell key={c.key}>
                       <div className="h-4 w-full max-w-[120px] animate-pulse rounded bg-muted" />
                     </TableCell>
                   ))}
+                  {hasActions && stickyActions && (
+                    <TableCell
+                      className="sticky right-0 z-10 bg-card border-l border-border/60 shadow-[-8px_0_12px_-12px_rgba(0,0,0,0.25)]"
+                    />
+                  )}
                 </TableRow>
               ))
             ) : paged.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 text-center">
-                  <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                    <Inbox className="h-8 w-8 opacity-50" />
-                    <p className="text-sm">{emptyMessage}</p>
-                  </div>
-                </TableCell>
-              </TableRow>
+              <TableEmpty
+                message={emptyMessage}
+                icon={<Inbox className="h-10 w-10 opacity-40" />}
+              />
             ) : (
               paged.map((row, idx) => (
                 <TableRow
@@ -236,22 +300,37 @@ export function DataTable<T>({
                   className={cn(
                     'transition-colors',
                     idx % 2 === 1 && 'bg-muted/20',
-                    onRowClick && 'cursor-pointer hover:bg-warning-soft dark:hover:bg-warning-soft/30',
+                    onRowClick &&
+                      'cursor-pointer hover:bg-warning-soft dark:hover:bg-warning-soft/30',
                   )}
                 >
-                  {columns.map((c) => (
+                  {dataColumns.map((c) => (
                     <TableCell
                       key={c.key}
                       className={cn(
-                        'py-2.5 text-sm',
-                        c.align === 'right' && 'text-right tabular-nums',
+                        `${rowHeight} text-sm`,
+                        c.align === 'right' && 'text-right tabular-nums font-mono',
                         c.align === 'center' && 'text-center',
+                        PRIORITY_HIDE_CLASSES[c.priority ?? 3],
                         c.className,
                       )}
                     >
                       {c.render ? c.render(row) : String((row as Record<string, unknown>)?.[c.key] ?? '')}
                     </TableCell>
                   ))}
+                  {hasActions && stickyActions && (
+                    <TableCell
+                      className={cn(
+                        `${rowHeight} text-right`,
+                        'sticky right-0 z-10 bg-card border-l border-border/60 shadow-[-8px_0_12px_-12px_rgba(0,0,0,0.25)]',
+                        `w-[${actionsWidth}px]`,
+                      )}
+                    >
+                      <div className="flex justify-end gap-1 px-2">
+                        {actions!(row)}
+                      </div>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             )}
@@ -262,7 +341,7 @@ export function DataTable<T>({
       {!loading && (serverSide ? totalRecords > 0 : sorted.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
-            <label htmlFor="datatable-page-size" className="sr-only">Rows per page</label>
+            <Label htmlFor="datatable-page-size" className="sr-only">Rows per page</Label>
             <span aria-hidden>Rows per page</span>
             <select
               id="datatable-page-size"

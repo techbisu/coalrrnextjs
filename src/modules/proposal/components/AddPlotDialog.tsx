@@ -108,7 +108,7 @@ function MasterSelect({
         onChange(val ? Number(val) : undefined)
       }}
       disabled={isLoading}
-      className={className || "h-8 w-full rounded border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"}
+      className={className || "h-8 w-full rounded border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"}
     >
       <option value="">{isLoading ? 'Loading options...' : (placeholder || 'Select Land Type...')}</option>
       {options.map((opt) => (
@@ -1031,7 +1031,7 @@ export function AddPlotDialog({
                                   onChange={(e) => field.onChange(e.target.value)}
                                   onBlur={field.onBlur}
                                   name={field.name}
-                                  className="h-8 w-full rounded border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                                  className="h-8 w-full rounded border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                                 >
                                   {USE_PURPOSES.map(p => (
                                     <option key={p.value} value={p.value}>{p.label}</option>

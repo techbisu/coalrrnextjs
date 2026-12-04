@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ROLE_NAMES } from '@/core/config/rbac.config';
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { PAYROLL_DP_STATES, payrollDpFlow } from '@/core/workflow/flows/payrollDp.flow'
 import { PAYROLL_STATES, payrollFlow } from '@/core/workflow/flows/payroll.flow'
@@ -79,7 +80,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       expect(summary.currentState.stateCode).toBe(PAYROLL_DP_STATES.DRAFTING)
       expect(summary.currentState.label).toBe('Draft Compensation Roll (Direct Purchase)')
       expect(summary.currentState.phaseCategory).toBe('initial')
-      expect(summary.currentState.color).toContain('bg-slate-100')
+      expect(summary.currentState.color).toContain('bg-muted-100')
     })
 
     it('resolves ApcVetting with amber review badge and AreaRevenueOfficer desk', async () => {
@@ -107,8 +108,8 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       expect(summary.currentState.stateCode).toBe('APC_VETTING')
       expect(summary.currentState.label).toBe('Area Purchase Committee (APC) Vetting')
       expect(summary.currentState.phaseCategory).toBe('vetting')
-      expect(summary.currentState.color).toContain('bg-amber-100')
-      expect(summary.holder.desks).toContain('AreaRevenueOfficer')
+      expect(summary.currentState.color).toContain('bg-warning-100')
+      expect(summary.holder.desks).toContain(ROLE_NAMES.AREA_LAND_OFFICER)
       expect(summary.claim?.isClaimed).toBe(true)
       expect(summary.claim?.claimedBy).toBe(42)
       expect(summary.claim?.claimantName).toBe('Officer Rajesh Kumar')
@@ -134,8 +135,8 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       expect(summary.currentState.stateCode).toBe('SANCTION_APPROVED')
       expect(summary.currentState.label).toBe('General Manager Sanction Approved')
       expect(summary.currentState.phaseCategory).toBe('approved')
-      expect(summary.currentState.color).toContain('bg-emerald-100')
-      expect(summary.holder.desks).toContain('GeneralManager')
+      expect(summary.currentState.color).toContain('bg-success-100')
+      expect(summary.holder.desks).toContain(ROLE_NAMES.AREA_GENERAL_MANAGER)
     })
 
     it('resolves PaymentReady terminal disbursal state with emerald badge', async () => {
@@ -158,8 +159,8 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       expect(summary.currentState.stateCode).toBe('PAYMENT_READY')
       expect(summary.currentState.label).toBe('Payment Ready (AFM Disbursal Authorization)')
       expect(summary.currentState.phaseCategory).toBe('disbursement')
-      expect(summary.currentState.color).toContain('bg-emerald-100')
-      expect(summary.holder.desks).toContain('AreaFinanceManager')
+      expect(summary.currentState.color).toContain('bg-success-100')
+      expect(summary.holder.desks).toContain(ROLE_NAMES.AREA_FINANCE_MANAGER)
     })
 
     it('resolves Rejected state with rose badge', async () => {
@@ -182,7 +183,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
       expect(summary.currentState.stateCode).toBe('REJECTED')
       expect(summary.currentState.label).toBe('Direct Purchase Payroll Rejected')
       expect(summary.currentState.phaseCategory).toBe('rejected')
-      expect(summary.currentState.color).toContain('bg-rose-100')
+      expect(summary.currentState.color).toContain('bg-destructive-100')
     })
 
     it('resolves DP flow from DB record if process record is not yet created', async () => {
@@ -207,15 +208,15 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
     const router = new TransitionRouter()
 
     it('resolves correct tier permissions for all DP operational roles', async () => {
-      expect(resolveTierForRole('Surveyor')).toBe('unit')
-      expect(resolveTierForRole('AreaRevenueOfficer')).toBe('area')
-      expect(resolveTierForRole('GeneralManager')).toBe('area')
-      expect(resolveTierForRole('AreaFinanceManager')).toBe('area')
+      expect(resolveTierForRole(ROLE_NAMES.UNIT_SURVEYOR)).toBe('unit')
+      expect(resolveTierForRole(ROLE_NAMES.AREA_LAND_OFFICER)).toBe('area')
+      expect(resolveTierForRole(ROLE_NAMES.AREA_GENERAL_MANAGER)).toBe('area')
+      expect(resolveTierForRole(ROLE_NAMES.AREA_FINANCE_MANAGER)).toBe('area')
 
-      await expect(roleTier('Surveyor')).resolves.toBe('unit')
-      await expect(roleTier('AreaRevenueOfficer')).resolves.toBe('area')
-      await expect(roleTier('GeneralManager')).resolves.toBe('area')
-      await expect(roleTier('AreaFinanceManager')).resolves.toBe('area')
+      await expect(roleTier(ROLE_NAMES.UNIT_SURVEYOR)).resolves.toBe('unit')
+      await expect(roleTier(ROLE_NAMES.AREA_LAND_OFFICER)).resolves.toBe('area')
+      await expect(roleTier(ROLE_NAMES.AREA_GENERAL_MANAGER)).resolves.toBe('area')
+      await expect(roleTier(ROLE_NAMES.AREA_FINANCE_MANAGER)).resolves.toBe('area')
     })
 
     it('resolves route for forward transition from Drafting to ApcVetting', async () => {
@@ -260,7 +261,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
 
       expect(route.machineCode).toBe('COMPENSATION_PAYROLL_DP')
       expect(route.targetState).toBe('APC_VETTING')
-      expect(route.desks[0].role).toBe('AreaRevenueOfficer')
+      expect(route.desks[0].role).toBe(ROLE_NAMES.AREA_LAND_OFFICER)
       expect(route.desks[0].scope.level).toBe('AREA')
       expect(route.desks[0].assignees.length).toBeGreaterThan(0)
       expect(route.desks[0].assignees[0].name).toBe('ARO Officer')
@@ -308,7 +309,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
 
       expect(route.machineCode).toBe('COMPENSATION_PAYROLL_DP')
       expect(route.targetState).toBe('SANCTION_APPROVED')
-      expect(route.desks[0].role).toBe('GeneralManager')
+      expect(route.desks[0].role).toBe(ROLE_NAMES.AREA_GENERAL_MANAGER)
       expect(route.desks[0].scope.level).toBe('AREA')
       expect(route.desks[0].assignees[0].name).toBe('GM Coal Field')
     })
@@ -323,7 +324,7 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
         {
           to_phase: PAYROLL_DP_STATES.APC_VETTING,
           actor_user_id: 101,
-          actor_role: 'AreaRevenueOfficer',
+          actor_role: ROLE_NAMES.AREA_LAND_OFFICER,
         },
       ] as any)
 
@@ -424,19 +425,19 @@ describe('Module 4 Workflow UI/UX Integration (Direct Purchase & Statutory)', { 
     it('contains clean labels, icons and badge styling for DP states', () => {
       expect(DEFAULT_STATE_META.APC_VETTING).toBeDefined()
       expect(DEFAULT_STATE_META.APC_VETTING.label).toBe('APC Vetting')
-      expect(DEFAULT_STATE_META.APC_VETTING.color).toContain('bg-amber-100')
+      expect(DEFAULT_STATE_META.APC_VETTING.color).toContain('bg-warning-100')
 
       expect(DEFAULT_STATE_META.SANCTION_APPROVED).toBeDefined()
       expect(DEFAULT_STATE_META.SANCTION_APPROVED.label).toBe('Sanction Approved')
-      expect(DEFAULT_STATE_META.SANCTION_APPROVED.color).toContain('bg-emerald-100')
+      expect(DEFAULT_STATE_META.SANCTION_APPROVED.color).toContain('bg-success-100')
 
       expect(DEFAULT_STATE_META.PAYMENT_READY).toBeDefined()
       expect(DEFAULT_STATE_META.PAYMENT_READY.label).toBe('Payment Ready')
-      expect(DEFAULT_STATE_META.PAYMENT_READY.color).toContain('bg-emerald-100')
+      expect(DEFAULT_STATE_META.PAYMENT_READY.color).toContain('bg-success-100')
 
       expect(DEFAULT_STATE_META.REJECTED).toBeDefined()
       expect(DEFAULT_STATE_META.REJECTED.label).toBe('Rejected')
-      expect(DEFAULT_STATE_META.REJECTED.color).toContain('bg-rose-100')
+      expect(DEFAULT_STATE_META.REJECTED.color).toContain('bg-destructive-100')
     })
   })
 })

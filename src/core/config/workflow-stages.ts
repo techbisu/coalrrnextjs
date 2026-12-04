@@ -131,6 +131,7 @@ export type WorkflowStage =
   | 'SKIPPED'
   | 'PENDING'
   | 'FULFILLED'
+  | 'SATISFIED'
   | 'VOIDED'
   | 'EXPIRED'
   | 'AUTO_SATISFIED'
@@ -260,6 +261,7 @@ export const WORKFLOW_STAGE: Readonly<Record<WorkflowStage, WorkflowStage>> = {
   SKIPPED: 'SKIPPED',
   PENDING: 'PENDING',
   FULFILLED: 'FULFILLED',
+  SATISFIED: 'SATISFIED',
   VOIDED: 'VOIDED',
   EXPIRED: 'EXPIRED',
   AUTO_SATISFIED: 'AUTO_SATISFIED',

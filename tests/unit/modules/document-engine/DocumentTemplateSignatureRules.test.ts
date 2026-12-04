@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { DOCUMENT_TEMPLATE_SIGNATURES } from '../../../../prisma/seed/document_template_signature.seed'
 import { CANONICAL_PERMS, roleDefinitions } from '../../../../prisma/seed/role.seed'
 import { DocumentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import type { IDocumentTemplateRepository } from '@/modules/document-engine/domain/IDocumentTemplateRepository'
 
 /**
@@ -67,7 +68,13 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
         } else {
           expect(sig.workflow_state, `Template ${sig.template_code} must have canonical workflow_state`).not.toBeNull()
           expect(
-            ['Drafting', 'UnitSubmitted', 'AreaVetting', 'HqVetting', 'BoardEscalation'].includes(sig.workflow_state!),
+            [
+              WORKFLOW_STAGE.DRAFTING,
+              WORKFLOW_STAGE.UNIT_SUBMITTED,
+              WORKFLOW_STAGE.AREA_VETTING,
+              WORKFLOW_STAGE.HQ_VETTING,
+              WORKFLOW_STAGE.BOARD_ESCALATION,
+            ].includes(sig.workflow_state!),
             `Template ${sig.template_code} has non-canonical workflow_state: ${sig.workflow_state}`
           ).toBe(true)
         }
@@ -181,8 +188,8 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
       const resolver = new DocumentSignatureRequirementResolver(repo)
 
       // Initial state in Drafting: only Stage 1 (Clerk & Surveyor) are required (totalRequired = 2)
-      // Manager is in UnitSubmitted (downstream stage)
-      const res1 = await resolver.resolve('FORM_I', [], 'DRAFTING')
+      // Manager is in UNIT_SUBMITTED (downstream stage)
+      const res1 = await resolver.resolve('FORM_I', [], WORKFLOW_STAGE.DRAFTING)
       expect(res1.hasSignatureRules).toBe(true)
       expect(res1.allRules).toHaveLength(3)
       expect(res1.totalRequired).toBe(2)
@@ -207,7 +214,7 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
           signer_name: 'Babu Lal',
         },
       ]
-      const res2 = await resolver.resolve('FORM_I', appliedAfterClerk, 'DRAFTING')
+      const res2 = await resolver.resolve('FORM_I', appliedAfterClerk, WORKFLOW_STAGE.DRAFTING)
       expect(res2.completedCount).toBe(1)
       expect(res2.nextPendingRule?.sig_permission).toBe('form_i.sign.surveyor')
       const surveyorPerms = roleDefinitions['Surveyor'].permissions
@@ -222,13 +229,13 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
           signer_name: 'S. K. Verma',
         },
       ]
-      const res3 = await resolver.resolve('FORM_I', appliedAfterSurveyor, 'DRAFTING')
+      const res3 = await resolver.resolve('FORM_I', appliedAfterSurveyor, WORKFLOW_STAGE.DRAFTING)
       expect(res3.completedCount).toBe(2)
       expect(res3.allCurrentStageSatisfied).toBe(true)
       expect(res3.fullyCompleted).toBe(false) // Downstream Manager signature still pending!
 
-      // Step 4: Advance to UnitSubmitted stage -> Colliery Manager is required
-      const res4 = await resolver.resolve('FORM_I', appliedAfterSurveyor, 'UnitSubmitted')
+      // Step 4: Advance to UNIT_SUBMITTED stage -> Colliery Manager is required
+      const res4 = await resolver.resolve('FORM_I', appliedAfterSurveyor, WORKFLOW_STAGE.UNIT_SUBMITTED)
       expect(res4.totalRequired).toBe(1)
       expect(res4.completedCount).toBe(0)
       expect(res4.nextPendingRule?.sig_permission).toBe('form_i.sign.colliery_manager')
@@ -246,7 +253,7 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
           signer_name: 'Dr. A. Roy',
         },
       ]
-      const res5 = await resolver.resolve('FORM_I', appliedAll, 'UnitSubmitted')
+      const res5 = await resolver.resolve('FORM_I', appliedAll, WORKFLOW_STAGE.UNIT_SUBMITTED)
       expect(res5.completedCount).toBe(1)
       expect(res5.fullyCompleted).toBe(true)
       expect(res5.allCurrentStageSatisfied).toBe(true)
@@ -257,7 +264,7 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
       const repo = createMockRepo()
       const resolver = new DocumentSignatureRequirementResolver(repo)
 
-      const res = await resolver.resolve('FORM_IV_POSSESSION', [], 'UnitSubmitted')
+      const res = await resolver.resolve('FORM_IV_POSSESSION', [], WORKFLOW_STAGE.UNIT_SUBMITTED)
       expect(res.hasSignatureRules).toBe(true)
       expect(res.allRules).toHaveLength(4)
       expect(res.allRules.map((r) => r.sig_permission)).toEqual([
@@ -266,7 +273,7 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
         'form_iv_possession.sign.area_land_officer',
         'form_iv_possession.sign.area_gm',
       ])
-      // In UnitSubmitted, Manager and Agent are required (totalRequired = 2)
+      // In UNIT_SUBMITTED, Manager and Agent are required (totalRequired = 2)
       expect(res.totalRequired).toBe(2)
     })
 
@@ -274,7 +281,7 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
       const repo = createMockRepo()
       const resolver = new DocumentSignatureRequirementResolver(repo)
 
-      const res = await resolver.resolve('FORM_V', [], 'Drafting')
+      const res = await resolver.resolve('FORM_V', [], WORKFLOW_STAGE.DRAFTING)
       expect(res.hasSignatureRules).toBe(true)
       expect(res.allRules).toHaveLength(3)
       expect(res.allRules.map((r) => r.sig_permission)).toEqual([
@@ -282,7 +289,7 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
         'form_v.sign.colliery_manager',
         'form_v.sign.area_land_officer',
       ])
-      // In Drafting, only Land Clerk is required (totalRequired = 1)
+      // In DRAFTING, only Land Clerk is required (totalRequired = 1)
       expect(res.totalRequired).toBe(1)
     })
 
@@ -290,7 +297,7 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
       const repo = createMockRepo()
       const resolver = new DocumentSignatureRequirementResolver(repo)
 
-      const res = await resolver.resolve('FORM_D', [], 'Drafting')
+      const res = await resolver.resolve('FORM_D', [], WORKFLOW_STAGE.DRAFTING)
       expect(res.hasSignatureRules).toBe(true)
       expect(res.allRules).toHaveLength(5)
       expect(res.allRules.map((r) => r.sig_permission)).toEqual([
@@ -300,7 +307,7 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
         'form_d.sign.area_land_officer',
         'form_d.sign.area_finance_manager',
       ])
-      // In Drafting, only Surveyor is required (totalRequired = 1)
+      // In DRAFTING, only Surveyor is required (totalRequired = 1)
       expect(res.totalRequired).toBe(1)
     })
 
@@ -308,14 +315,14 @@ describe('Statutory Document Template Signatures & Role Permissions (Strict ECL 
       const repo = createMockRepo()
       const resolver = new DocumentSignatureRequirementResolver(repo)
 
-      const res = await resolver.resolve('ATTESTATION_FORM', [], 'AreaVetting')
+      const res = await resolver.resolve('ATTESTATION_FORM', [], WORKFLOW_STAGE.AREA_VETTING)
       expect(res.hasSignatureRules).toBe(true)
       expect(res.allRules).toHaveLength(2)
       expect(res.allRules.map((r) => r.sig_permission)).toEqual([
         'attestation_form.sign.area_land_officer',
         'attestation_form.sign.area_gm',
       ])
-      // In AreaVetting, both Area Land Officer and Area GM are required (totalRequired = 2)
+      // In AREA_VETTING, both Area Land Officer and Area GM are required (totalRequired = 2)
       expect(res.totalRequired).toBe(2)
     })
   })

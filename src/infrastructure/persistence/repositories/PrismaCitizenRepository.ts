@@ -6,9 +6,14 @@ import {
   CreateCitizenSessionInput,
   UpsertCitizenAccountInput,
   RecordCitizenConsentInput,
+  CitizenConsentRecord,
+  CitizenClaimBankSummary,
+  CitizenActiveProceedingsResult,
 } from '@/domain/repositories/ICitizenRepository'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { CLAIM_INACTIVE_STATES } from '@/core/config/claims.config'
+import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 
 export class PrismaCitizenRepository implements ICitizenRepository {
   async findSessionByToken(token: string): Promise<CitizenSessionRecord | null> {
@@ -174,6 +179,131 @@ export class PrismaCitizenRepository implements ICitizenRepository {
         consent_text: data.consent_text,
         ip_address: data.ip_address ?? undefined,
         user_agent: data.user_agent ?? undefined,
+      },
+    })
+  }
+
+  async findConsentsByCitizenId(citizenId: string): Promise<CitizenConsentRecord[]> {
+    if (!citizenId) return []
+    const rows = await db.consent.findMany({
+      where: { citizen_id: citizenId },
+      orderBy: { granted_at: 'desc' },
+    })
+    return rows as unknown as CitizenConsentRecord[]
+  }
+
+  async findLatestClaimBankDetails(
+    citizenId: string,
+    panHash?: string | null
+  ): Promise<CitizenClaimBankSummary | null> {
+    if (!citizenId && !panHash) return null
+    const orConditions: Array<Record<string, unknown>> = []
+    if (citizenId) orConditions.push({ citizen_id: citizenId })
+    if (panHash) orConditions.push({ citizen_id_hash: panHash })
+
+    const claim = await db.form_i_claim.findFirst({
+      where: { OR: orConditions },
+      orderBy: { entry_ts: 'desc' },
+      select: {
+        bank_name: true,
+        bank_branch: true,
+        bank_account_number: true,
+        bank_ifsc: true,
+      },
+    })
+    return claim as CitizenClaimBankSummary | null
+  }
+
+  async hasActiveProceedings(params: {
+    citizenId: string
+    panHash?: string | null
+    ownerId?: string | null
+  }): Promise<CitizenActiveProceedingsResult> {
+    const claimOwnerOr: Array<Record<string, unknown>> = [
+      { citizen_id: params.citizenId },
+      { entry_by: params.citizenId },
+    ]
+    if (params.panHash) claimOwnerOr.push({ citizen_id_hash: params.panHash })
+    if (params.ownerId) claimOwnerOr.push({ owner_id: params.ownerId })
+
+    const activeClaim =
+      typeof db.form_i_claim?.findFirst === 'function'
+        ? await db.form_i_claim.findFirst({
+            where: {
+              OR: claimOwnerOr,
+              AND: [
+                {
+                  OR: [
+                    { state: null },
+                    { state: { notIn: [...CLAIM_INACTIVE_STATES] } },
+                  ],
+                },
+              ],
+            },
+            select: { id: true },
+          })
+        : null
+
+    let hasActiveEmployment = false
+    const empOr: Array<Record<string, unknown>> = []
+    if (params.panHash) empOr.push({ nominee_pan_hash: params.panHash })
+    if (params.ownerId) empOr.push({ nominee_owner_id: params.ownerId })
+
+    if (empOr.length > 0 && typeof db.application?.findFirst === 'function') {
+      const activeEmp = await db.application.findFirst({
+        where: {
+          OR: empOr,
+          state: {
+            notIn: [EMPLOYMENT_STATES.APPOINTED, EMPLOYMENT_STATES.REJECTED],
+          },
+        },
+        select: { application_id: true },
+      })
+      hasActiveEmployment = Boolean(activeEmp)
+    }
+
+    return {
+      hasActiveClaims: Boolean(activeClaim),
+      hasActiveEmployment,
+    }
+  }
+
+  async withdrawConsents(citizenId: string): Promise<number> {
+    if (!citizenId) return 0
+    const res = await db.consent.deleteMany({
+      where: { citizen_id: citizenId },
+    })
+    return res.count ?? 0
+  }
+
+  async isMobileHashRegisteredToOther(
+    mobileHash: string,
+    excludeCitizenId: string
+  ): Promise<boolean> {
+    if (!mobileHash) return false
+    const existing = await db.account.findFirst({
+      where: {
+        mobile_hash: mobileHash,
+        id: { not: excludeCitizenId },
+      },
+      select: { id: true },
+    })
+    return Boolean(existing)
+  }
+
+  async updateAccountMobile(params: {
+    citizenId: string
+    mobileNumberEnc: string
+    mobileHash: string
+    updtBy?: string
+  }): Promise<void> {
+    await db.account.update({
+      where: { id: params.citizenId },
+      data: {
+        mobile_number_enc: params.mobileNumberEnc,
+        mobile_hash: params.mobileHash,
+        updt_ts: nowEpoch(),
+        updt_by: params.updtBy ?? 'citizen-profile-self',
       },
     })
   }

@@ -44,7 +44,7 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
             )}
           </div>
           <CardDescription className="text-xs">
-            Every GPS waypoint captured offline by the mobile application is checked against the authoritative project boundary polygon.
+            {t('ui.workspace.evidence_desc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -62,7 +62,7 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
                     {t('ui.workspace.tab_evidence')}
                   </span>
                   <Badge variant="outline" className="text-xs font-mono">
-                    {t('ui.list.kpi_possessed', { count: gpsPoints.length })}
+                    {t('ui.workspace.waypoints_count', { count: gpsPoints.length })}
                   </Badge>
                 </div>
                 <GISMapViewer
@@ -84,10 +84,10 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
                 <thead className="border-b bg-muted/40 text-muted-foreground font-semibold">
                   <tr>
                     <th className="py-2 px-3">#</th>
-                    <th className="py-2 px-3">Latitude</th>
-                    <th className="py-2 px-3">Longitude</th>
-                    <th className="py-2 px-3">Accuracy (m)</th>
-                    <th className="py-2 px-3">Timestamp</th>
+                    <th className="py-2 px-3">{t('ui.workspace.col_lat')}</th>
+                    <th className="py-2 px-3">{t('ui.workspace.col_lon')}</th>
+                    <th className="py-2 px-3">{t('ui.workspace.col_accuracy')}</th>
+                    <th className="py-2 px-3">{t('ui.workspace.col_timestamp')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60 font-mono">
@@ -96,9 +96,9 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
                       <td className="py-2 px-3">{i + 1}</td>
                       <td className="py-2 px-3">{pt.lat.toFixed(6)}</td>
                       <td className="py-2 px-3">{pt.lon.toFixed(6)}</td>
-                      <td className="py-2 px-3">{pt.accuracy_m ? `±${pt.accuracy_m}m` : 'N/A'}</td>
+                      <td className="py-2 px-3">{pt.accuracy_m ? `±${pt.accuracy_m}m` : t('ui.workspace.value_na')}</td>
                       <td className="py-2 px-3">
-                        {pt.ts ? new Date(pt.ts * 1000).toLocaleTimeString() : 'N/A'}
+                        {pt.ts ? new Date(pt.ts * 1000).toLocaleTimeString() : t('ui.workspace.value_na')}
                       </td>
                     </tr>
                   ))}
@@ -117,17 +117,17 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
             <div>
               <CardTitle className="text-sm font-bold flex items-center gap-2">
                 <Camera className="h-4 w-4 text-primary" />
-                Site Boundary & Demolition Photos
+                {t('ui.workspace.photo_card_title')}
               </CardTitle>
               <CardDescription className="text-xs">
-                Watermarked photographs showing cleared boundary pillars, vacated dwellings, and site condition.
+                {t('ui.workspace.photo_card_desc')}
               </CardDescription>
             </div>
             {possession && (
               <EntityFileManagerTrigger
                 entityType="possession_record"
                 entityId={possession.possession_id}
-                label="Manage Possession Photos"
+                label={t('ui.workspace.manage_photos')}
               />
             )}
           </div>
@@ -135,7 +135,7 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
         <CardContent>
           <div className="flex items-center justify-between rounded-lg border border-border/70 p-4 bg-muted/20">
             <div className="space-y-1">
-              <span className="text-xs font-semibold text-foreground">{t('ui.workspace.tab_evidence')}</span>
+              <span className="text-xs font-semibold text-foreground">{t('ui.workspace.photo_section_label')}</span>
               <p className="text-xs text-muted-foreground">
                 {photoIds.length > 0
                   ? `${t('ui.workspace.kpi_possessed', { count: photoIds.length })}`
@@ -143,7 +143,7 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
               </p>
             </div>
             <Badge variant="secondary" className="font-mono text-xs">
-              {photoIds.length} Files
+              {t('ui.workspace.files_count', { count: photoIds.length })}
             </Badge>
           </div>
         </CardContent>

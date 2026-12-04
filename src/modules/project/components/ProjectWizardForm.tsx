@@ -423,7 +423,7 @@ export function ProjectWizardForm({
 
           {/* Combo Mine Toggle */}
           <div className="sm:col-span-2 rounded-md border p-3 bg-card space-y-3">
-            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <Label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
               <input
                 type="checkbox"
                 checked={isCombo}
@@ -434,7 +434,7 @@ export function ProjectWizardForm({
                 <Layers className="h-3.5 w-3.5 text-info" />
                 <strong>Combined / Combo Mines Project</strong> (Spans multiple colliery units under 1 PR Report)
               </span>
-            </label>
+            </Label>
 
             {isCombo && (
               <div className="pt-2 border-t space-y-1">

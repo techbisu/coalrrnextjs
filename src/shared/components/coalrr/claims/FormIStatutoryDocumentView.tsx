@@ -175,7 +175,7 @@ export function FormIStatutoryDocumentView({
         <div className="grid grid-cols-4 gap-4 items-start pt-1">
           <div className="col-span-3 space-y-2">
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-muted-900">
+              <span className="font-bold text-muted-900">
                 1. Name of the land loser:
               </span>
               <span className="font-semibold underline uppercase text-muted-950">
@@ -184,7 +184,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-muted-900">
+              <span className="font-bold text-muted-900">
                 2. Name of the Father/Husband:
               </span>
               <span className="underline font-semibold">
@@ -193,7 +193,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-muted-900">
+              <span className="font-bold text-muted-900">
                 2a. Date of Birth:
               </span>
               <span className="underline font-mono">
@@ -202,7 +202,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-muted-900">
+              <span className="font-bold text-muted-900">
                 3. Present & Permanent Address:
               </span>
               <span className="underline leading-tight">
@@ -212,7 +212,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-muted-900">
+              <span className="font-bold text-muted-900">
                 4. PAN No & Voter (EPIC) Card:
               </span>
               <span className="font-mono font-bold text-success-800">
@@ -225,7 +225,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-muted-900">
+              <span className="font-bold text-muted-900">
                 5. Occupation:
               </span>
               <span className="underline">
@@ -234,7 +234,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-muted-900">
+              <span className="font-bold text-muted-900">
                 6. Gender, Nationality & Religion:
               </span>
               <span>
@@ -244,7 +244,7 @@ export function FormIStatutoryDocumentView({
             </div>
 
             <div className="flex gap-2">
-              <span className="font-bold min-w-[220px] text-muted-900">
+              <span className="font-bold text-muted-900">
                 7. Whether he/she is belonging in S.C/S.T or OBC community:
               </span>
               <span className="font-semibold text-muted-900">

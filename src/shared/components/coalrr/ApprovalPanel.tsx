@@ -37,15 +37,25 @@ export interface ApprovalPanelProps {
   className?: string
 }
 
+// Canonical role display labels (Plan 14.10 — replaces hardcoded legacy map).
+// Keys are UPPER_SNAKE_CASE role.name values per rbac.config ROLE_NAMES.
 const ROLE_LABELS: Record<string, string> = {
+  LAND_CLERK: 'Land Clerk / Revenue Inspector',
+  UNIT_SURVEYOR: 'Unit Surveyor',
+  COLLIERY_MANAGER: 'Colliery / Project Manager',
+  PROJECT_AGENT: 'Project / Colliery Agent',
+  UNIT_DEO: 'Data Entry Operator (DEO)',
+  AREA_LAND_OFFICER: 'Area Land Dealing Officer (ALDO)',
+  AREA_LAND_CELL_MEMBER: 'Area Land Cell Committee Member',
+  AREA_FINANCE_MANAGER: 'Area Finance Manager (AFM)',
+  AREA_GENERAL_MANAGER: 'Area General Manager (AGM)',
+  LAND_OFFICER_LRE: 'Land Officer (L&RE HQ)',
+  GM_LRE: 'General Manager (Land & Revenue HQ)',
+  SUPER_ADMINISTRATOR: 'System Super Administrator',
+  CITIZEN: 'Citizen / Landowner Nominee',
+  // Legacy aliases retained for timeline_event rows recorded pre-M110
   unit_office: 'Unit Office',
   area_office: 'Area Office',
-  gm_planning: 'GM (Planning)',
-  gm_finance: 'GM (Finance)',
-  gm_safety: 'GM (Safety)',
-  director: 'Director',
-  cmd: 'CMD',
-  board: 'Board of Directors',
 }
 
 const REVIEW_STATUS = {

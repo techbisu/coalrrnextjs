@@ -6,6 +6,7 @@ import { db } from '@/lib/db'
 import { FormIIResolver } from '@/modules/document-engine/application/resolvers/FormIIResolver'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasAnyRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
+import { ROLE_NAMES } from '@/core/config/rbac.config'
 import { randomUUID } from 'crypto'
 import { CLAIM_STATES, CLAIM_MATCH_STATUS } from '@/core/config/claims.config'
 
@@ -75,8 +76,8 @@ export async function POST(req: NextRequest) {
     if (!auth.success) return auth.response
 
     const user = auth.user
-    if (!isPrivileged(user) && !hasAnyRole(user, ['UnitManager', 'Admin', 'Super Administrator'])) {
-      return forbidden('Only Unit Managers or Administrators can sign Form-II')
+    if (!isPrivileged(user) && !hasAnyRole(user, [ROLE_NAMES.COLLIERY_MANAGER, ROLE_NAMES.SUPER_ADMINISTRATOR])) {
+      return forbidden('Only Colliery Managers or Administrators can sign Form-II')
     }
 
     const body = await readJson<any>(req)
@@ -117,9 +118,9 @@ export async function POST(req: NextRequest) {
     await resolver.resolve(claim.id, form_data ? { form_data } : undefined)
 
     const signatureEntry = {
-      signer: user?.name || user?.email || 'Unit Manager',
+      signer: user?.name || user?.email || 'Colliery Manager',
       signer_id: user?.id ? String(user.id) : 'sys-unit-mgr',
-      role: 'UNIT_MANAGER',
+      role: ROLE_NAMES.COLLIERY_MANAGER,
       signed_at: new Date().toISOString(),
       permission: 'claim.sign_form_ii',
       remarks: remarks.trim(),

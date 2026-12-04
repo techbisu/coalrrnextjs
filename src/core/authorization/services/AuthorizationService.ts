@@ -3,11 +3,12 @@ import { IRoleRepository } from '../interfaces/IRoleRepository'
 import { PermissionCache } from '../cache/PermissionCache'
 import { CachedPermissions } from '../types'
 import { isPrivileged } from '@/core/authorization/privilege'
+import * as authUserGuards from '@/core/authorization/utils/auth-user-guards'
 import { WILDCARD_PERMISSION, ROLE_NAMES } from '@/core/config/rbac.config'
 
 export class AuthorizationService {
   /** Exact identity-key constant (role.name) — A9 pin; never display_name. */
-  public static readonly SUPER_ADMIN_ROLE = ROLE_NAMES.SUPER_ADMIN
+  public static readonly SUPER_ADMIN_ROLE = ROLE_NAMES.SUPER_ADMINISTRATOR
   /** Wildcard permission constant. Privilege = holding it. */
   public static readonly WILDCARD_PERMISSION = WILDCARD_PERMISSION
 
@@ -58,12 +59,12 @@ export class AuthorizationService {
 
   async hasRole(user_id: string, role: string): Promise<boolean> {
     const roles = await this.getUserRoles(user_id)
-    return roles.includes(role)
+    return authUserGuards.hasRole({ roles }, role)
   }
 
   async hasAnyRole(user_id: string, rolesToCheck: string[]): Promise<boolean> {
     const roles = await this.getUserRoles(user_id)
-    return rolesToCheck.some(r => roles.includes(r))
+    return authUserGuards.hasAnyRole({ roles }, rolesToCheck)
   }
 
   /**

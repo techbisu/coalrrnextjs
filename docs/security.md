@@ -40,30 +40,38 @@ Injected on all non-static responses to mitigate clickjacking, MIME-sniffing, XS
 - Rejects unrecognised or spoofed hosts immediately with `400 Bad Request`.
 
 ### 2.3 Edge Sliding-Window Rate Limiting (`EdgeRateLimiter.ts`)
-- In-memory sliding-window algorithm executing in Edge runtime without Redis or native Node.js dependency overhead.
+- In-memory sliding-window algorithm executing in Edge runtime without Redis or native Node.js dependency overhead, backed by `globalThis.__coalrrEdgeRateLimitStore` and bounded by `securityConfig.edgeRateLimiterMaxEntries` (`RL_EDGE_MAX_ENTRIES ?? 10_000`) with expired-first eviction.
 - Tier-aware limit enforcement:
-  - **Auth Tier (`/api/auth/*`, `/api/users/login`)**: Strict rate limit (default: 5 requests / min) protecting against credential stuffing, brute-force OTP verification, and enumeration.
-  - **Citizen Tier (`/api/citizen/*`)**: Moderate rate limit (default: 60 requests / min).
-  - **Unauthenticated / API Tier (`/api/*`)**: Protected baseline rate limit (default: 30 requests / min).
+  - **Auth Tier (`/api/auth/*`, `/api/users/login`, `*/login`, `/api/citizen/auth/verify`, `/api/citizen/auth/kyc-lookup`, `/api/citizen/auth/login`, `/api/citizen/nomination/kyc-lookup`)**: Strict rate limit (`securityConfig.rateLimiter.auth`: default 5 requests / min in production, 30 / min in dev) protecting against credential stuffing, brute-force OTP verification, and KYC enumeration.
+  - **Upload Tier (`/api/upload/*`)**: Upload rate limit (`securityConfig.rateLimiter.upload`: default 20 requests / min in production, 100 / min in dev).
+  - **Citizen Tier (`/api/citizen/*`)**: Moderate rate limit (`securityConfig.rateLimiter.citizen`: default 120 requests / min in production, 1000 / min in dev).
+  - **Enterprise / Unauthenticated API Tiers**: `enterprise` (default 300 / min prod) and `unauthenticated` (`/api/*`, default 60 / min prod).
 - Breaches immediately return `429 Too Many Requests` with RFC-compliant headers:
   - `Retry-After`: seconds until the active window resets.
   - `X-RateLimit-Limit`: configured tier maximum.
   - `X-RateLimit-Remaining`: `0`.
   - `X-RateLimit-Reset`: unix epoch timestamp.
 
-### 2.4 Session Inactivity Tracking (Sliding Window Timeout)
-- Inspects active auth cookies (`coalrr_session` for enterprise, `coalrr_citizen_session` for citizens).
-- Reads the last activity timestamp from the companion cookie (`coalrr_session_ts` or embedded format).
+### 2.4 Session Inactivity Tracking & Dual-Cookie Realm Isolation
+- Inspects active auth cookies (`coalrr_session` for enterprise, `coalrr_citizen_session` for citizens). When both cookies are present simultaneously, `src/proxy.ts` resolves the active realm deterministically via `isCitizenPath(pathname)` without merging identities, and cleans up expired secondary realm cookies.
+- Reads the last activity timestamp from the companion `httpOnly: true` cookie (`coalrr_session_ts` / `coalrr_citizen_session_ts`).
+- `src/lib/citizen-auth.ts` wraps `getCurrentCitizen` in React `cache()`, enforces the same server-side sliding idle timeout against DB/cookie timestamps, refreshes `last_activity_at` using `securityConfig.sessionActivityDebounceMs`, and validates AES-256-GCM tokens via `base64url` structure before legacy plaintext PAN auto-heal.
 - Compares idle duration against `authConfig.idleTimeout`:
   - **Enterprise**: 30 minutes (`AUTH_TIMEOUT_ENTERPRISE_MIN`).
   - **Citizen**: 60 minutes (`AUTH_TIMEOUT_CITIZEN_MIN`).
-- **Timeout Breach**:
+- **Timeout Breach & Logout Hygiene**:
+  - Logs structured `console.warn('[proxy] Session expired due to inactivity', { realm, pathname })` before clearing cookies.
   - API Routes: Responds with `401 Unauthorized` (`{ error: 'Unauthorized', message: 'Session expired due to inactivity' }`).
-  - Page Routes: Redirects to `/auth/login?expired=1` (or `/citizen/login?expired=1`).
-  - Automatically deletes `coalrr_session`, `coalrr_citizen_session`, and `coalrr_session_ts` with `Max-Age=0`.
-- **Active Session**: Automatically updates and refreshes the `coalrr_session_ts` cookie on the outgoing response.
+  - Page Routes: Redirects to `/?expired=1` (or `/citizen/login?expired=1` / `/citizen?expired=1`).
+  - Automatically deletes session and timestamp cookies with `Max-Age=0` (`clearCitizenCookiesOnResponse()` on `POST /api/citizen/auth/logout` and `DELETE /api/citizen/profile`).
+- **Active Session**: Automatically refreshes the active realm's `*_ts` cookie on non-logout outgoing responses (`LOGOUT_PATHS` excluded so logout cookies are never resurrected).
 
-### 2.5 Route Matcher & Static Asset Bypass
+### 2.5 Fail-Closed Production Cryptography (`IdentityCryptoService.ts`)
+- **Production Secret Guards (`NODE_ENV === 'production'`)**: `ENCRYPTION_SECRET` and `PAN_HASH_SECRET` (or `PAN_HASH_PEPPER`) MUST each be configured, at least 32 characters long, and distinct from `KNOWN_DEV_SECRETS`. Otherwise `IdentityCryptoService.getEncryptionSecret()` and `getPanHashSecret()` throw `[SECURITY FATAL]` immediately (fail-closed, zero fallback).
+- **Production Decryption Isolation**: `getDecryptionSecrets()` returns strictly `[primary]` in production (legacy dev candidate keys and plaintext PAN/mobile fallback in `decrypt()` are restricted to non-production environments only).
+- **Structured Failure Logging**: Malformed tokens and AES-256-GCM authentication tag mismatches emit structured `console.warn` logs without exposing raw secrets or plaintext PII.
+
+### 2.6 Route Matcher & Static Asset Bypass
 Configured via Next.js standard regex to bypass static assets, images, and fonts from middleware evaluation. The `proxy.ts` matcher guarantees all `/api/:path*` routes receive security headers and edge rate limiting.
 ```ts
 export const config = {

@@ -192,11 +192,19 @@ function createMockPrisma() {
     $queryRaw: vi.fn(async () => []),
     manual_milestone: {
       findFirst: vi.fn(async ({ where }: any) => {
+        const matchesFilter = (val: any, filter: any) => {
+          if (!filter) return true
+          if (typeof filter === 'object' && Array.isArray(filter.in)) {
+            return filter.in.includes(val)
+          }
+          return val === filter
+        }
         return (
           manualMilestones.find((m) => {
-            if (where?.entity_id && m.entity_id !== where.entity_id) return false
-            if (where?.milestone_type && m.milestone_type !== where.milestone_type) return false
-            if (where?.outcome && m.outcome !== where.outcome) return false
+            if (!matchesFilter(m.entity_id, where?.entity_id)) return false
+            if (!matchesFilter(m.entity_type, where?.entity_type)) return false
+            if (!matchesFilter(m.milestone_type, where?.milestone_type)) return false
+            if (!matchesFilter(m.outcome, where?.outcome)) return false
             return true
           }) ?? null
         )
@@ -367,6 +375,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
         user: mockAreaOfficerUser,
         justification: 'Dispatching to adjacent colliery surveyor for boundary reconciliation.',
+        meta: { cross_colliery_cds: ['ADJ-MINE-01'] },
       })
       expect(step3.isSuccess).toBe(true)
       expect(step3.value!.toState).toBe(LA_DP_STATES.CROSS_COLLIERY_VERIFICATION)
@@ -626,7 +635,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: proposalId,
-          milestone_type: 'SEC_4_NOTIFIED',
+          milestone_type: 'SECTION_4_NOTIFICATION',
           outcome: 'COMPLETED',
         },
       })
@@ -671,7 +680,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: s7Proc,
-          milestone_type: 'SEC_7_NOTIFIED',
+          milestone_type: 'SECTION_7_NOTIFICATION',
           outcome: 'COMPLETED',
         },
       })
@@ -701,7 +710,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: s9Proc,
-          milestone_type: 'SEC_9_NOTIFIED',
+          milestone_type: 'SECTION_9_NOTIFICATION',
           outcome: 'COMPLETED',
         },
       })
@@ -731,7 +740,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: s11Proc,
-          milestone_type: 'SEC_11_NOTIFIED',
+          milestone_type: 'SECTION_11_NOTIFICATION',
           outcome: 'COMPLETED',
         },
       })
@@ -861,7 +870,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: cbaPropId,
-          milestone_type: 'SEC_9_NOTIFIED',
+          milestone_type: 'SECTION_9_NOTIFICATION',
           outcome: 'COMPLETED',
         },
       })

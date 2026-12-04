@@ -465,13 +465,13 @@ export function NomineeApplicationWizardView({
       <div className="rounded-2xl border border-border/70 bg-card p-6 sm:p-8 shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-5">
           <div className="flex items-start gap-3.5">
-            <div className="rounded-xl bg-purple-100 p-2.5 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 shrink-0">
+            <div className="rounded-xl bg-brand-soft p-2.5 text-brand-soft-foreground dark:bg-brand-foreground-strong/40 dark:text-brand-soft shrink-0">
               <Briefcase className="h-6 w-6" />
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
                 Land Loser Employment Application Wizard
-                <Badge className="bg-purple-600 text-white text-xs">Form-V &amp; VI</Badge>
+                <Badge className="bg-brand text-white text-xs">Form-V &amp; VI</Badge>
               </h1>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Statutory Form-V (Nominee Bio-Data) &amp; Form-VI (Declarations &amp; Permanent Employee Witnesses) · CIL R&amp;R Policy 2012
@@ -516,7 +516,7 @@ export function NomineeApplicationWizardView({
 
         {isLoadingPrefill ? (
           <div className="flex flex-col items-center justify-center py-24 space-y-3">
-            <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+            <Loader2 className="h-8 w-8 animate-spin text-brand" />
             <p className="text-xs font-medium text-muted-foreground">
               Retrieving verified citizen identity &amp; nomination pool records…
             </p>
@@ -538,16 +538,16 @@ export function NomineeApplicationWizardView({
                 {/* ─── STEP 1: CANDIDATE BIO-DATA (FORM-V) ─── */}
                 {currentStep === 0 && (
                   <div className="space-y-5 animate-in fade-in-50 duration-200">
-                    <div className="rounded-xl border border-purple-200/80 bg-purple-50/50 p-3.5 dark:border-purple-900/50 dark:bg-purple-950/20 text-xs flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-purple-900 dark:text-purple-200">
-                        <Sparkles className="h-4 w-4 text-purple-600 shrink-0" />
+                    <div className="rounded-xl border border-brand-soft-ring/80 bg-brand-soft/50 p-3.5 dark:border-brand-foreground-strong/50 dark:bg-brand-foreground-strong/20 text-xs flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-brand-foreground-strong dark:text-brand-soft">
+                        <Sparkles className="h-4 w-4 text-brand shrink-0" />
                         <span>
                           {prefillMeta?.is_paf
                             ? 'Auto-populated from Project PAF Census & Landowner Registry'
                             : 'Auto-populated from Verified Citizen Profile'}
                         </span>
                       </div>
-                      <Badge variant="outline" className="border-purple-300 text-purple-700 text-xs">
+                      <Badge variant="outline" className="border-brand-soft-ring text-brand-soft-foreground text-xs">
                         Form-V Bio-Data
                       </Badge>
                     </div>
@@ -1106,14 +1106,14 @@ export function NomineeApplicationWizardView({
                 {/* ─── STEP 3: PERMANENT ECL EMPLOYEE WITNESSES (FORM-VI) ─── */}
                 {currentStep === 2 && (
                   <div className="space-y-5 animate-in fade-in-50 duration-200">
-                    <div className="rounded-xl border border-purple-200/80 bg-purple-50/50 p-3.5 dark:border-purple-900/50 dark:bg-purple-950/20 text-xs flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-purple-900 dark:text-purple-200">
-                        <Users className="h-4 w-4 text-purple-600 shrink-0" />
+                    <div className="rounded-xl border border-brand-soft-ring/80 bg-brand-soft/50 p-3.5 dark:border-brand-foreground-strong/50 dark:bg-brand-foreground-strong/20 text-xs flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-brand-foreground-strong dark:text-brand-soft">
+                        <Users className="h-4 w-4 text-brand shrink-0" />
                         <span>
                           SOP Form-VI Mandate: Two permanent ECL employees must identify and witness candidate credentials.
                         </span>
                       </div>
-                      <Badge variant="outline" className="border-purple-300 text-purple-700 text-xs">
+                      <Badge variant="outline" className="border-brand-soft-ring text-brand-soft-foreground text-xs">
                         2 Witnesses Required
                       </Badge>
                     </div>
@@ -1122,7 +1122,7 @@ export function NomineeApplicationWizardView({
                     <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
                       <div className="flex items-center justify-between border-b border-border/50 pb-2">
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-700 text-xs font-bold">1</span>
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft text-brand-soft-foreground text-xs font-bold">1</span>
                           Permanent ECL Employee Witness 1
                         </h4>
                         <span className="text-xs text-muted-foreground">Permanent Colliery Staff</span>
@@ -1191,7 +1191,7 @@ export function NomineeApplicationWizardView({
                     <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
                       <div className="flex items-center justify-between border-b border-border/50 pb-2">
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-700 text-xs font-bold">2</span>
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft text-brand-soft-foreground text-xs font-bold">2</span>
                           Permanent ECL Employee Witness 2
                         </h4>
                         <span className="text-xs text-muted-foreground">Permanent Colliery Staff</span>
@@ -1275,10 +1275,10 @@ export function NomineeApplicationWizardView({
                     <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
                       <div className="flex items-center justify-between border-b border-border/60 pb-2">
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <User className="h-4 w-4 text-purple-600" />
+                          <User className="h-4 w-4 text-brand" />
                           Candidate Bio-Data Summary (Form-V)
                         </h4>
-                        <Badge variant="outline" className="text-xs border-purple-300 text-purple-700">
+                        <Badge variant="outline" className="text-xs border-brand-soft-ring text-brand-soft-foreground">
                           {formData.form_v?.nominee_gender === 'M' ? 'Male' : formData.form_v?.nominee_gender === 'F' ? 'Female' : 'Transgender'} • {formData.form_v?.marital_status}
                         </Badge>
                       </div>
@@ -1350,13 +1350,13 @@ export function NomineeApplicationWizardView({
                       {/* Close Relative Sub-Section */}
                       <div className="pt-3 border-t border-border/60">
                         {hasRelative && formData.form_v?.relative_ecl_employee?.name ? (
-                          <div className="rounded-lg border border-purple-200/80 bg-purple-50/40 dark:border-purple-900/40 dark:bg-purple-950/20 p-3 space-y-2">
+                          <div className="rounded-lg border border-brand-soft-ring/80 bg-brand-soft/40 dark:border-brand-foreground-strong/40 dark:bg-brand-foreground-strong/20 p-3 space-y-2">
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                                <Building2 className="h-3.5 w-3.5 text-purple-600" />
+                                <Building2 className="h-3.5 w-3.5 text-brand" />
                                 Close Relative Employed in ECL
                               </span>
-                              <Badge variant="outline" className="text-xs border-purple-300 text-purple-700">
+                              <Badge variant="outline" className="text-xs border-brand-soft-ring text-brand-soft-foreground">
                                 {formData.form_v.relative_ecl_employee.relationship || 'Relative'}
                               </Badge>
                             </div>
@@ -1389,7 +1389,7 @@ export function NomineeApplicationWizardView({
                     <div className="rounded-xl border border-border/80 bg-card p-4 space-y-4">
                       <div className="flex items-center justify-between border-b border-border/60 pb-2">
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <FileCheck2 className="h-4 w-4 text-purple-600" />
+                          <FileCheck2 className="h-4 w-4 text-brand" />
                           Declarations &amp; Plot Schedule (Form-VI)
                         </h4>
                         <Badge variant="outline" className="text-xs border-success-300 text-success-700 bg-success-50/50 dark:bg-success-950/20">
@@ -1517,7 +1517,7 @@ export function NomineeApplicationWizardView({
                     {/* Summary Card 3: Employee Witnesses */}
                     <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
                       <h4 className="text-xs font-bold text-foreground flex items-center gap-2 border-b border-border/60 pb-2">
-                        <Users className="h-4 w-4 text-purple-600" />
+                        <Users className="h-4 w-4 text-brand" />
                         Permanent ECL Employee Witnesses
                       </h4>
 
@@ -1541,15 +1541,15 @@ export function NomineeApplicationWizardView({
                     </div>
 
                     {/* ─── STATUTORY PHYSICAL EXECUTION PROTOCOL (CIL SOP MANDATE) ─── */}
-                    <div className="rounded-xl border border-purple-200 bg-gradient-to-r from-purple-50/70 via-indigo-50/40 to-purple-50/70 dark:border-purple-900/50 dark:from-purple-950/30 dark:via-indigo-950/20 dark:to-purple-950/30 p-4 space-y-3">
-                      <div className="flex items-center justify-between border-b border-purple-200/60 dark:border-purple-800/60 pb-2">
+                    <div className="rounded-xl border border-brand-soft bg-gradient-to-r from-brand-soft/70 via-brand-soft/40 to-brand-soft/70 dark:border-brand-foreground-strong/50 dark:from-brand-foreground-strong/30 dark:via-brand-foreground-strong/20 dark:to-brand-foreground-strong/30 p-4 space-y-3">
+                      <div className="flex items-center justify-between border-b border-brand-soft-ring/60 dark:border-brand-foreground-strong/60 pb-2">
                         <div className="flex items-center gap-2">
-                          <FileSignature className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                          <h4 className="text-xs font-bold text-purple-950 dark:text-purple-200">
+                          <FileSignature className="h-4 w-4 text-brand dark:text-brand-foreground-strong" />
+                          <h4 className="text-xs font-bold text-brand-foreground-strong dark:text-brand-soft">
                             Statutory Physical Execution Protocol (CIL SOP Mandate)
                           </h4>
                         </div>
-                        <Badge variant="outline" className="border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 text-xs bg-purple-100/50 dark:bg-purple-900/30">
+                        <Badge variant="outline" className="border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft text-xs bg-brand-soft/50 dark:bg-brand-foreground-strong/30">
                           Wet-Ink Signature Required
                         </Badge>
                       </div>
@@ -1557,30 +1557,30 @@ export function NomineeApplicationWizardView({
                         Under Coal India Land Loser Employment Guidelines, digital intake submission must be followed by physical execution of statutory forms:
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-1">
-                        <div className="rounded-lg border border-purple-200/70 dark:border-purple-900/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
-                          <div className="flex items-center gap-1.5 font-bold text-xs text-purple-900 dark:text-purple-300">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-xs text-purple-700 dark:text-purple-300">A</span>
+                        <div className="rounded-lg border border-brand-soft-ring/70 dark:border-brand-foreground-strong/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
+                          <div className="flex items-center gap-1.5 font-bold text-xs text-brand-foreground-strong dark:text-brand-soft">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft dark:bg-brand-foreground-strong/60 text-xs text-brand-soft-foreground dark:text-brand-soft">A</span>
                             <span>Download Forms</span>
                           </div>
                           <p className="text-xs text-muted-foreground">Download pre-filled Form-V and Form-VI generated by DocxEngine.</p>
                         </div>
-                        <div className="rounded-lg border border-purple-200/70 dark:border-purple-900/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
-                          <div className="flex items-center gap-1.5 font-bold text-xs text-purple-900 dark:text-purple-300">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-xs text-purple-700 dark:text-purple-300">B</span>
+                        <div className="rounded-lg border border-brand-soft-ring/70 dark:border-brand-foreground-strong/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
+                          <div className="flex items-center gap-1.5 font-bold text-xs text-brand-foreground-strong dark:text-brand-soft">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft dark:bg-brand-foreground-strong/60 text-xs text-brand-soft-foreground dark:text-brand-soft">B</span>
                             <span>Print on Bond</span>
                           </div>
                           <p className="text-xs text-muted-foreground">Print both generated forms clearly on standard legal bond paper.</p>
                         </div>
-                        <div className="rounded-lg border border-purple-200/70 dark:border-purple-900/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
-                          <div className="flex items-center gap-1.5 font-bold text-xs text-purple-900 dark:text-purple-300">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-xs text-purple-700 dark:text-purple-300">C</span>
+                        <div className="rounded-lg border border-brand-soft-ring/70 dark:border-brand-foreground-strong/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
+                          <div className="flex items-center gap-1.5 font-bold text-xs text-brand-foreground-strong dark:text-brand-soft">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft dark:bg-brand-foreground-strong/60 text-xs text-brand-soft-foreground dark:text-brand-soft">C</span>
                             <span>Wet-Ink Sign</span>
                           </div>
                           <p className="text-xs text-muted-foreground">Affix manual signatures (Candidate signature, Colliery Employee Witnesses signatures).</p>
                         </div>
-                        <div className="rounded-lg border border-purple-200/70 dark:border-purple-900/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
-                          <div className="flex items-center gap-1.5 font-bold text-xs text-purple-900 dark:text-purple-300">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/60 text-xs text-purple-700 dark:text-purple-300">D</span>
+                        <div className="rounded-lg border border-brand-soft-ring/70 dark:border-brand-foreground-strong/40 bg-white/70 dark:bg-card/70 p-2.5 space-y-1">
+                          <div className="flex items-center gap-1.5 font-bold text-xs text-brand-foreground-strong dark:text-brand-soft">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft dark:bg-brand-foreground-strong/60 text-xs text-brand-soft-foreground dark:text-brand-soft">D</span>
                             <span>Upload Scans</span>
                           </div>
                           <p className="text-xs text-muted-foreground">Upload the physically signed scans in the Statutory Document Center to complete the submission dossier.</p>
@@ -1593,7 +1593,7 @@ export function NomineeApplicationWizardView({
                       <div className="flex items-center justify-between border-b border-border/60 pb-2">
                         <div>
                           <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                            <FileText className="h-4 w-4 text-purple-600" />
+                            <FileText className="h-4 w-4 text-brand" />
                             Live Statutory Document Previews
                           </h4>
                           <p className="text-xs text-muted-foreground mt-0.5">
@@ -1606,9 +1606,9 @@ export function NomineeApplicationWizardView({
                       </div>
 
                       {/* Clarified Statutory Pre-filled Document Notice Banner */}
-                      <div className="rounded-lg border border-purple-200/80 bg-purple-50/60 dark:border-purple-900/50 dark:bg-purple-950/20 p-3 text-xs space-y-1">
-                        <div className="flex items-center gap-1.5 font-bold text-purple-900 dark:text-purple-200">
-                          <Info className="h-4 w-4 text-purple-600 shrink-0" />
+                      <div className="rounded-lg border border-brand-soft-ring/80 bg-brand-soft/60 dark:border-brand-foreground-strong/50 dark:bg-brand-foreground-strong/20 p-3 text-xs space-y-1">
+                        <div className="flex items-center gap-1.5 font-bold text-brand-foreground-strong dark:text-brand-soft">
+                          <Info className="h-4 w-4 text-brand shrink-0" />
                           <span>Statutory Pre-filled Document Notice</span>
                         </div>
                         <p className="text-xs text-muted-foreground leading-relaxed">
@@ -1618,14 +1618,14 @@ export function NomineeApplicationWizardView({
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {/* Form-V Trigger Card */}
-                        <div className="rounded-xl border border-purple-200/80 bg-purple-50/30 dark:border-purple-900/40 dark:bg-purple-950/20 p-3.5 flex flex-col justify-between space-y-3">
+                        <div className="rounded-xl border border-brand-soft-ring/80 bg-brand-soft/30 dark:border-brand-foreground-strong/40 dark:bg-brand-foreground-strong/20 p-3.5 flex flex-col justify-between space-y-3">
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                                <FileText className="h-4 w-4 text-purple-600 shrink-0" />
+                                <FileText className="h-4 w-4 text-brand shrink-0" />
                                 Form-V (Bio-Data)
                               </span>
-                              <Badge className="text-xs bg-purple-600 hover:bg-purple-700 text-white font-medium">
+                              <Badge className="text-xs bg-brand hover:bg-brand-foreground-strong text-white font-medium">
                                 Live PDF
                               </Badge>
                             </div>
@@ -1640,7 +1640,7 @@ export function NomineeApplicationWizardView({
                               variant={previewDoc === 'form-v' ? 'default' : 'outline'}
                               className={cn(
                                 'text-xs h-8 flex-1 flex items-center justify-center gap-1.5',
-                                previewDoc === 'form-v' ? 'bg-purple-600 hover:bg-purple-700 text-white' : 'border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300'
+                                previewDoc === 'form-v' ? 'bg-brand hover:bg-brand-foreground-strong text-white' : 'border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft'
                               )}
                               onClick={() => {
                                 if (!effectivePoolId) {
@@ -1734,12 +1734,12 @@ export function NomineeApplicationWizardView({
 
                       {/* In-Wizard Expandable Preview Drawer */}
                       {previewDoc && (
-                        <div className="rounded-xl border border-purple-300 dark:border-purple-800 bg-background shadow-sm overflow-hidden animate-in fade-in-50 zoom-in-95 duration-200">
+                        <div className="rounded-xl border border-brand-soft-ring dark:border-brand-foreground-strong bg-background shadow-sm overflow-hidden animate-in fade-in-50 zoom-in-95 duration-200">
                           {/* Header */}
                           <div className="bg-muted/40 px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               {previewDoc === 'form-v' ? (
-                                <FileText className="h-4 w-4 text-purple-600" />
+                                <FileText className="h-4 w-4 text-brand" />
                               ) : (
                                 <FileCheck2 className="h-4 w-4 text-info-600" />
                               )}
@@ -1798,8 +1798,8 @@ export function NomineeApplicationWizardView({
                           </div>
 
                           {/* Pre-filled Notice Banner */}
-                          <div className="bg-purple-500/10 border-b border-purple-500/20 px-3.5 py-2 text-xs text-purple-900 dark:text-purple-200 flex items-center gap-2">
-                            <Info className="h-3.5 w-3.5 text-purple-600 shrink-0" />
+                          <div className="bg-brand-500/10 border-b border-brand-500/20 px-3.5 py-2 text-xs text-brand-foreground-strong dark:text-brand-soft flex items-center gap-2">
+                            <Info className="h-3.5 w-3.5 text-brand shrink-0" />
                             <span>
                               <strong>Statutory Pre-filled Document Notice:</strong> This preview is generated from official nomination pool data recorded in the system. Upon clicking &apos;Submit Application&apos;, all your newly entered bio-data, relative details, and witness declarations will be irrevocably compiled into your official Form-V &amp; Form-VI dossiers.
                             </span>
@@ -1844,14 +1844,14 @@ export function NomineeApplicationWizardView({
             <div className="flex items-center justify-between border-b border-border pb-3 mb-3">
               <div className="flex items-center gap-2.5">
                 {previewDoc === 'form-v' ? (
-                  <FileText className="h-5 w-5 text-purple-600" />
+                  <FileText className="h-5 w-5 text-brand" />
                 ) : (
                   <FileCheck2 className="h-5 w-5 text-info-600" />
                 )}
                 <div>
                   <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                     {previewDoc === 'form-v' ? 'Live Preview: Form-V (Candidate Bio-Data)' : 'Live Preview: Form-VI (Declarations & Witnesses)'}
-                    <Badge className="text-xs bg-purple-600 text-white">Live PDF</Badge>
+                    <Badge className="text-xs bg-brand hover:bg-brand-foreground-strong text-white">Live PDF</Badge>
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     Manual wet-ink signature required: After download, print and physically sign before uploading scanned copy.
@@ -1862,7 +1862,7 @@ export function NomineeApplicationWizardView({
                 <Button
                   type="button"
                   size="sm"
-                  className="text-xs h-8 gap-1.5 bg-purple-600 hover:bg-purple-700 text-white"
+                  className="text-xs h-8 gap-1.5 bg-brand hover:bg-brand-foreground-strong text-white"
                   onClick={() => {
                     const url = `/api/employment/documents/download-${previewDoc}?pool_id=${encodeURIComponent(effectivePoolId)}`
                     window.open(url, '_blank')

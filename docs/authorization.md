@@ -84,6 +84,40 @@ Auth failures use the shared `src/app/api/_lib.ts` helpers:
 - Never `500` or `200` for an auth decision; `serverError` details stay
   server-side (no stack/PII leakage).
 
+## Dual-Realm API Authorization (`authorizeApi` & `CITIZEN_CAPABILITIES`, DEC-61)
+
+COALRR serves two isolated authentication realms (`coalrr_session` for internal
+enterprise staff and `coalrr_citizen_session` for external citizens per `DEC-3`):
+
+- **Fail-closed default (`allowCitizen: false`):** `authorizeApi(permission, options)`
+  in `src/core/authorization/middleware/authorize.ts` rejects citizen-only
+  sessions with `403 Forbidden` unless the route explicitly opts in with
+  `{ allowCitizen: true }`. `authorizeModuleApi()` is strictly staff-only and
+  always rejects citizen sessions with `403`.
+- **Dual-realm opt-in (`{ allowCitizen: true }`):** Citizen sessions are
+  evaluated strictly against `CITIZEN_CAPABILITIES`
+  (`src/core/authorization/config/citizen-capabilities.config.ts`) using OR
+  semantics (`perms.some(p => p !== '*' && citizenAllowedPerms.includes(p))`).
+  Wildcard `'*'` is never granted to citizens, and `CITIZEN_CAPABILITIES`
+  excludes enterprise-wide browse strings (`project.view`, `employment.view`,
+  `disbursement.view`) in favor of citizen-scoped grants
+  (`citizen.claims.view`, `citizen.documents.view`, `citizen.employment.view.own`,
+  `citizen.disbursement.view.own`).
+- **Zero header trust & dual-cookie isolation:** HTTP headers (`Referer`,
+  `X-Pathname`) are never inspected for realm or permission decisions. When
+  both `coalrr_citizen_session` and `coalrr_session` coexist, `authorizeApi()`
+  logs a security warning and never merges or elevates identities.
+- **Mandatory ownership enforcement:** Dual-realm routes (`GET /api/claims`,
+  `GET/PATCH/PUT /api/claims/[id]`, `GET /api/claims/land-loser/lookup`,
+  `/api/document-engine/workspace`, `/api/document-engine/generate`,
+  `GET /api/claims/[id]/acknowledgment`) must enforce claimant ownership via
+  `isCitizenClaimOwner()` (`src/shared/utils/claim.utils.ts`) and template/PAN
+  scoping (`isCitizenPermittedTemplate()` in
+  `src/core/config/document-engine.config.ts`) whenever
+  `isCitizenAuthUser(auth.user)` is true. Staff-only enumeration routes
+  (`/api/employment`, `/api/disbursement/orders`, `/api/document-engine/instances`,
+  `/api/projects`, `/api/projects/[id]`) enforce `{ allowCitizen: false }`.
+
 ## Org-scope enforcement (Phase 4)
 
 `ScopeEnforcement` (`src/core/authorization/services/ScopeEnforcement.ts`):

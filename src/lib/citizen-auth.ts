@@ -5,7 +5,9 @@
 import { cookies, headers } from 'next/headers'
 import type { NextResponse } from 'next/server'
 import { randomUUID } from 'crypto'
+import { cache } from 'react'
 import { authConfig } from '@/core/config/auth.config'
+import { securityConfig } from '@/core/config/security.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { Audit } from '@/core/audit/services/AuditService'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
@@ -14,6 +16,41 @@ import { nowEpoch } from '@/shared/utils/epoch'
 
 export const CITIZEN_SESSION_COOKIE = authConfig.cookies.citizenSession
 const CITIZEN_SESSION_TTL_MS = 24 * 60 * 60 * 1000 // 24h — citizen sessions are shorter-lived than employee ones
+const RAW_PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
+
+function isValidEncryptedToken(token: string): boolean {
+  try {
+    const decoded = Buffer.from(token.trim(), 'base64url').toString('utf8')
+    const parts = decoded.split(':')
+    return parts.length === 3 && Boolean(parts[0] && parts[1] && parts[2])
+  } catch {
+    return false
+  }
+}
+
+export function getExpiredCitizenCookieOpts() {
+  return {
+    maxAge: 0,
+    path: '/',
+    expires: new Date(0),
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: isCookieSecure(),
+  }
+}
+
+export function clearCitizenCookiesOnResponse<T extends NextResponse>(response: T): T {
+  const expiredOpts = getExpiredCitizenCookieOpts()
+  response.cookies.set(CITIZEN_SESSION_COOKIE, '', expiredOpts)
+  response.cookies.set(authConfig.cookies.citizenSessionTimestamp, '', expiredOpts)
+  return response
+}
+
+function clearCitizenCookies(cookieStore: Awaited<ReturnType<typeof cookies>>): void {
+  const expiredOpts = getExpiredCitizenCookieOpts()
+  cookieStore.set(CITIZEN_SESSION_COOKIE, '', expiredOpts)
+  cookieStore.set(authConfig.cookies.citizenSessionTimestamp, '', expiredOpts)
+}
 
 export function isCookieSecure(): boolean {
   if (process.env.COOKIE_SECURE !== undefined) {
@@ -44,13 +81,103 @@ export interface CitizenAuthUser {
 }
 
 /** Resolve the current citizen from the citizen session cookie (null when absent/expired). */
-export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | null> {
+export const getCurrentCitizen = cache(async function (): Promise<CitizenAuthUser | null> {
   const cookieStore = await cookies()
   const token = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
   if (!token) return null
 
   const session = await Container.citizenRepository.findSessionByToken(token)
-  if (!session || session.expires_at < new Date()) return null
+  if (!session) return null
+
+  // 1. Hard expiry check (absolute TTL)
+  if (session.expires_at < new Date()) {
+    await Container.citizenRepository.deleteSessionByToken(token).catch((err) => {
+      console.warn('[citizen-auth] Failed to delete expired citizen session:', err)
+    })
+    return null
+  }
+
+  // 2. Server-side sliding inactivity timeout check
+  const tsCookieRaw = cookieStore.get(authConfig.cookies.citizenSessionTimestamp)?.value
+  const parsedCookieTs = tsCookieRaw ? Number(tsCookieRaw) : NaN
+  const sessionWithActivity = session as typeof session & {
+    last_activity_at?: Date | number | string | null
+    updt_ts?: Date | number | string | null
+  }
+  const rawActivity =
+    sessionWithActivity.last_activity_at ??
+    sessionWithActivity.updt_ts ??
+    (!Number.isNaN(parsedCookieTs) && parsedCookieTs > 0 ? parsedCookieTs : null) ??
+    session.entry_ts ??
+    null
+
+  const lastActivityMs =
+    rawActivity instanceof Date
+      ? rawActivity.getTime()
+      : typeof rawActivity === 'number'
+      ? rawActivity
+      : typeof rawActivity === 'string'
+      ? Number(rawActivity)
+      : null
+
+  if (lastActivityMs !== null && !Number.isNaN(lastActivityMs)) {
+    const maxIdleMs = authConfig.idleTimeout.citizenMinutes * 60 * 1000
+    const idleMs = Date.now() - lastActivityMs
+
+    if (idleMs > maxIdleMs) {
+      await Container.citizenRepository.deleteSessionByToken(token).catch((err) => {
+        console.warn('[citizen-auth] Failed to delete idle-expired citizen session:', err)
+      })
+      try {
+        clearCitizenCookies(cookieStore)
+      } catch (err) {
+        console.warn('[citizen-auth] Unable to clear citizen cookies on idle expiry:', err)
+      }
+      console.warn('[citizen-auth] Citizen session expired due to inactivity', {
+        citizen_id: session.citizen_id,
+        idle_ms: idleMs,
+        max_idle_ms: maxIdleMs,
+      })
+      try {
+        const ipAddress = await getRealIp().catch((err) => {
+          console.warn('[citizen-auth] Failed to resolve IP for idle expiry audit:', err)
+          return undefined
+        })
+        await Audit.logCustomAction({
+          activity: 'Citizen session expired (inactivity timeout)',
+          userId: session.citizen_id,
+          ipAddress: ipAddress ?? undefined,
+        }).catch((err) => {
+          console.warn('[citizen-auth] Failed to audit citizen idle expiry:', err)
+        })
+      } catch (err) {
+        console.warn('[citizen-auth] Unexpected error during citizen idle expiry audit:', err)
+      }
+      return null
+    }
+
+    if (idleMs >= securityConfig.sessionActivityDebounceMs) {
+      const repoWithTouch = Container.citizenRepository as typeof Container.citizenRepository & {
+        touchSession?: (sessionId: string) => Promise<void>
+      }
+      if (typeof repoWithTouch.touchSession === 'function') {
+        repoWithTouch.touchSession(session.id).catch((err) => {
+          console.warn('[citizen-auth] Failed to touch citizen session activity:', err)
+        })
+      } else {
+        import('@/lib/db')
+          .then(({ db }) =>
+            db.session.update({
+              where: { id: session.id },
+              data: { expires_at: session.expires_at },
+            })
+          )
+          .catch((err) => {
+            console.warn('[citizen-auth] Failed to touch citizen session activity:', err)
+          })
+      }
+    }
+  }
 
   const account = await Container.citizenRepository.findAccountById(session.citizen_id)
   if (!account || account.status !== 'ACTIVE') return null
@@ -59,7 +186,8 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
   if (account.pan_number_enc) {
     try {
       plainPan = IdentityCryptoService.decrypt(account.pan_number_enc)
-    } catch {
+    } catch (err) {
+      console.warn('[citizen-auth] Failed to decrypt citizen PAN:', err)
       plainPan = null
     }
   }
@@ -76,30 +204,39 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
       if (owner?.pan_last4) {
         pan_last4 = owner.pan_last4
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[citizen-auth] Failed fallback pan_last4 lookup from land_owner:', err)
+    }
   }
 
   let plainMobile: string | null = null
   if (account.mobile_number_enc) {
     try {
       plainMobile = IdentityCryptoService.decrypt(account.mobile_number_enc)
-    } catch {
+    } catch (err) {
+      console.warn('[citizen-auth] Failed to decrypt citizen mobile:', err)
       plainMobile = null
     }
   }
 
-  // Auto-heal: If plainPan was decrypted from raw or alternate key but pan_number_enc was unencrypted
-  if (plainPan && !account.pan_number_enc?.includes(':')) {
+  // Auto-heal: Only re-encrypt if stored pan_number_enc is plaintext PAN lacking base64url iv:authTag:ciphertext structure
+  const storedPanEnc = account.pan_number_enc?.trim()
+  if (plainPan && storedPanEnc && RAW_PAN_REGEX.test(storedPanEnc) && !isValidEncryptedToken(storedPanEnc)) {
     try {
       const freshEnc = IdentityCryptoService.encrypt(plainPan)
       if (freshEnc) {
-        const { db } = await import('@/lib/db')
-        await db.account.update({
-          where: { id: account.id },
-          data: { pan_number_enc: freshEnc }
+        await Container.citizenRepository.upsertAccount({
+          pan_hash: account.pan_hash,
+          pan_number_enc: freshEnc,
+          kyc_status: account.kyc_status,
+          status: account.status,
+          updt_ts: nowEpoch(),
+          updt_by: 'citizen-auth-autoheal',
         })
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[citizen-auth] Failed to auto-heal plaintext PAN encryption:', err)
+    }
   }
 
   return {
@@ -117,7 +254,7 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
     status: account.status,
     owner_id: account.owner_id,
   }
-}
+})
 
 /**
  * Create a citizen session DB record and return the token + cookie options
@@ -159,11 +296,13 @@ export async function createCitizenSessionToken(citizen_id: string): Promise<{
       userId: citizen_id,
       ipAddress: ipAddress ?? undefined,
       userAgent: h.get('user-agent') ?? undefined,
-    }).catch(() => {
+    }).catch((err) => {
       // Non-blocking: audit failure does not break citizen login
+      console.warn('[citizen-auth] Non-fatal audit logging failure on citizen login:', err)
     })
-  } catch {
-    // Non-blocking: header retrieval or audit error gracefully ignored
+  } catch (err) {
+    // Non-blocking: header retrieval or audit error logged as warning
+    console.warn('[citizen-auth] Non-fatal error preparing citizen login audit:', err)
   }
 
   const cookieOpts = {
@@ -205,7 +344,10 @@ export function applySessionCookies<T extends NextResponse>(
   response.cookies.set(sess.cookieName, sess.token, sess.cookieOpts)
   response.cookies.set(sess.timestampCookieName, Date.now().toString(), {
     ...sess.cookieOpts,
-    httpOnly: false, // Activity timestamp is client-readable for idle timeout monitoring
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: isCookieSecure(),
   })
   return response
 }
@@ -221,7 +363,10 @@ export async function createCitizenSession(citizen_id: string): Promise<void> {
   cookieStore.set(sess.cookieName, sess.token, sess.cookieOpts)
   cookieStore.set(sess.timestampCookieName, Date.now().toString(), {
     ...sess.cookieOpts,
-    httpOnly: false,
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: isCookieSecure(),
   })
 }
 
@@ -231,10 +376,11 @@ export async function destroyCitizenSession(): Promise<void> {
   const token = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
   if (token) {
     // F-07: Non-blocking session destruction in DB
-    await Container.citizenRepository.deleteSessionByToken(token).catch(() => {})
+    await Container.citizenRepository.deleteSessionByToken(token).catch((err) => {
+      console.warn('[citizen-auth] Non-fatal error deleting citizen session on logout:', err)
+    })
   }
-  cookieStore.delete(CITIZEN_SESSION_COOKIE)
-  cookieStore.delete(authConfig.cookies.citizenSessionTimestamp)
+  clearCitizenCookies(cookieStore)
 }
 
 /**
@@ -270,7 +416,8 @@ export async function bindCitizenAccount(opts: {
     if (existingAccount.mobile_number_enc) {
       try {
         existingMobile = IdentityCryptoService.decrypt(existingAccount.mobile_number_enc)
-      } catch {
+      } catch (err) {
+        console.warn('[citizen-auth] Failed to decrypt existing mobile during KYC binding:', err)
         existingMobile = null
       }
     }
@@ -321,10 +468,11 @@ export async function bindCitizenAccount(opts: {
         user_agent: h.get('user-agent') ?? undefined,
       }).catch((e) => {
         // Non-blocking: log warning but continue without aborting KYC
-        console.warn('Citizen consent record non-fatal error:', e)
+        console.warn('[citizen-auth] Citizen consent record non-fatal error:', e)
       })
-    } catch {
+    } catch (err) {
       // Guard against unexpected runtime error
+      console.warn('[citizen-auth] Unexpected error recording citizen consent:', err)
     }
 
     // F-07: Non-blocking audit logging
@@ -332,9 +480,12 @@ export async function bindCitizenAccount(opts: {
       activity: 'Citizen KYC binding & Consent (PAN + verified mobile)',
       userId: account.id,
       ipAddress: ipAddress ?? undefined,
-    }).catch(() => {})
-  } catch {
+    }).catch((err) => {
+      console.warn('[citizen-auth] Non-fatal audit logging failure during KYC binding:', err)
+    })
+  } catch (err) {
     // Non-blocking: outer error guard
+    console.warn('[citizen-auth] Non-fatal error in KYC consent/audit block:', err)
   }
 
   return { account }

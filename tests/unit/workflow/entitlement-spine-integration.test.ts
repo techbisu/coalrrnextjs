@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ROLE_NAMES } from '@/core/config/rbac.config';
 import { AdvanceCompensationPayrollUseCase } from '@/application/use-cases/payrolls/AdvanceCompensationPayrollUseCase'
 import { AdvanceRnrPayrollUseCase } from '@/application/use-cases/rnr-payrolls/AdvanceRnrPayrollUseCase'
 import { AdvanceDisbursementUseCase } from '@/application/use-cases/disbursement/AdvanceDisbursementUseCase'
@@ -242,8 +243,66 @@ function createMockPrisma() {
       findMany: vi.fn(async () => []),
       findFirst: vi.fn(async () => null),
     },
+    document_template_signature: {
+      findMany: vi.fn(async ({ where }: any) => {
+        if (where?.template_code === 'DISBURSEMENT_ORDER') {
+          return [
+            {
+              sig_permission: 'disbursement.approve_finance',
+              workflow_state: 'FINANCE_APPROVED',
+              is_required: true,
+              display_order: 1,
+            },
+          ]
+        }
+        return []
+      }),
+    },
+    document_instance: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        if (where?.template_code === 'ANTI_DUPLICATION_CERT' && where?.application_id === 'PAY-001') {
+          const signedAt = new Date().toISOString()
+          return {
+            id: 'doc-anti-dup-pay-001',
+            template_code: 'ANTI_DUPLICATION_CERT',
+            application_id: 'PAY-001',
+            signature_data_json: [
+              { role: 'COLLIERY_SURVEYOR', signed_at: signedAt },
+              { role: 'COLLIERY_MANAGER', signed_at: signedAt },
+              { role: 'AREA_REVENUE_OFFICER', signed_at: signedAt },
+              { role: 'AREA_FINANCE_MANAGER', signed_at: signedAt },
+            ],
+          }
+        }
+        if (where?.template_code === 'DISBURSEMENT_ORDER' && where?.application_id === 'BATCH-REL-01') {
+          return {
+            id: 'doc-disb-rel-01',
+            template_code: 'DISBURSEMENT_ORDER',
+            application_id: 'BATCH-REL-01',
+            signature_data_json: [
+              { sig_permission: 'disbursement.approve_finance', signed_at: new Date().toISOString() },
+            ],
+          }
+        }
+        return null
+      }),
+    },
     $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(client)),
     $queryRaw: vi.fn(async (strings: any, ...values: any[]) => {
+      const sqlText = Array.isArray(strings) ? strings.join(' ') : String(strings ?? '')
+      if (sqlText.includes('disbursement.order')) {
+        return [
+          {
+            order_id: values[0] || 'BATCH-REL-01',
+            status: 'FINANCE_APPROVED',
+            title_converged: true,
+            possession_converged: true,
+            award_converged: true,
+            demarcation_converged: true,
+            beneficiary_account_verified: true,
+          },
+        ]
+      }
       const id = values[0]
       if (id && processes.has(id)) {
         return [processes.get(id)]
@@ -280,7 +339,7 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
       payrollId: 'PAY-001',
       action: 'submit_unit',
       toState: PAYROLL_STATES.UNIT_SUBMITTED,
-      user: { id: 10, roles: ['Surveyor'] },
+      user: { id: 10, roles: [ROLE_NAMES.UNIT_SURVEYOR] },
       justification: 'Calculating baseline land valuation entitlements with fractional shares',
       meta: {
         antiDuplicationSigned: true,
@@ -308,12 +367,22 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
       },
     })
 
-    // Only 2 signatures present (Surveyor & Land Officer)
+    // Only 2 signatures present (Surveyor & Manager)
+    mockPrisma.client.document_instance.findFirst.mockResolvedValueOnce({
+      id: 'doc-anti-dup-incomplete',
+      template_code: 'ANTI_DUPLICATION_CERT',
+      application_id: 'PAY-001',
+      signature_data_json: [
+        { role: 'COLLIERY_SURVEYOR', signed_at: new Date().toISOString() },
+        { role: 'COLLIERY_MANAGER', signed_at: new Date().toISOString() },
+      ],
+    })
+
     const result = await useCase.execute({
       payrollId: 'PAY-001',
       action: 'submit_unit',
       toState: PAYROLL_STATES.UNIT_SUBMITTED,
-      user: { id: 20, roles: ['Surveyor'] },
+      user: { id: 20, roles: [ROLE_NAMES.UNIT_SURVEYOR] },
       justification: 'Sanctioning compensation roll without project officer counter-signature',
       meta: {
         anti_duplication_signatures: ['SURVEYOR', 'LAND_OFFICER'],
@@ -321,7 +390,7 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
     })
 
     expect(result.isFailure).toBe(true)
-    expect(result.error).toContain('ANTI_DUPLICATION_REQUIRED')
+    expect(result.error).toContain('BR-3:')
   })
 
   it('successfully reaches UnitSubmitted when all 4 statutory anti-dup signatures are verified', async () => {
@@ -339,7 +408,7 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
       payrollId: 'PAY-001',
       action: 'submit_unit',
       toState: PAYROLL_STATES.UNIT_SUBMITTED,
-      user: { id: 20, roles: ['Surveyor'] },
+      user: { id: 20, roles: [ROLE_NAMES.UNIT_SURVEYOR] },
       justification: 'Sanctioning compensation roll with all 4 anti-duplication signatures verified',
       meta: {
         anti_duplication_signatures: [
@@ -392,7 +461,7 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
       payrollId: 'PAY-001',
       action: 'publish_award',
       toState: PAYROLL_STATES.AWARD_PUBLISHED,
-      user: { id: 1, roles: ['CMD'] },
+      user: { id: 1, roles: [ROLE_NAMES.GM_LRE] },
       justification: 'Publishing formal compensation award following CMD administrative sanction approval',
     })
 
@@ -443,7 +512,7 @@ describe('AdvanceRnrPayrollUseCase (Module 9 Integration)', () => {
       payrollId: 'RNR-001',
       action: 'sanction_cmd',
       toState: RNR_PAYROLL_STATES.CMD_SANCTION,
-      user: { id: 20, roles: ['CMD', 'Admin'] },
+      user: { id: 20, roles: [ROLE_NAMES.SUPER_ADMINISTRATOR] },
       justification: 'Attempting R&R desk sanction without verified anti-duplication undertaking',
       meta: { antiDuplicationSigned: false },
     })
@@ -467,7 +536,7 @@ describe('AdvanceRnrPayrollUseCase (Module 9 Integration)', () => {
       payrollId: 'RNR-001',
       action: 'sanction_cmd',
       toState: RNR_PAYROLL_STATES.CMD_SANCTION,
-      user: { id: 20, roles: ['CMD', 'Admin'] },
+      user: { id: 20, roles: [ROLE_NAMES.SUPER_ADMINISTRATOR] },
       justification: 'Sanctioning R&R allowance payout with verified anti-duplication certificate',
       meta: { antiDuplicationSigned: true },
     })
@@ -485,8 +554,8 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
 
   const convergedCandidate: ConvergenceCandidateInput = {
     claim_id: 'CLM-001',
-    award_state: 'AwardPublished',
-    claim_state: 'PaymentEligible',
+    award_state: 'AWARD_PUBLISHED',
+    claim_state: 'PAYMENT_ELIGIBLE',
     possession_status: 'SIGNED_LOCKED',
     census_state: 'LOCKED',
     has_active_encroachments: false,
@@ -503,8 +572,8 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
 
   const encumberedCandidate: ConvergenceCandidateInput = {
     claim_id: 'CLM-003',
-    award_state: 'AwardPublished',
-    claim_state: 'PaymentEligible',
+    award_state: 'AWARD_PUBLISHED',
+    claim_state: 'PAYMENT_ELIGIBLE',
     possession_status: 'SIGNED_LOCKED',
     census_state: 'LOCKED',
     has_active_encroachments: true, // Pillar 3 active encroachment blocker!
@@ -514,8 +583,8 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
 
   const directPurchaseCandidate: ConvergenceCandidateInput = {
     claim_id: 'CLM-004',
-    award_state: 'AwardPublished',
-    claim_state: 'PaymentEligible',
+    award_state: 'AWARD_PUBLISHED',
+    claim_state: 'PAYMENT_ELIGIBLE',
     census_state: 'LOCKED',
     is_direct_purchase: true, // Possession bypassed for Mode 6
   }
@@ -572,7 +641,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
       batchId: 'BATCH-001',
       action: 'VERIFY_CONVERGENCE',
       toState: DISBURSEMENT_STATES.PILLARS_CONVERGED,
-      user: { id: 15, roles: ['FinanceManager'] },
+      user: { id: 15, roles: [ROLE_NAMES.AREA_FINANCE_MANAGER] },
       justification: 'Auditing 4-way convergence before payment release to state treasury',
       meta: { candidate: unconvergedCandidateMissingPillars },
     })
@@ -602,7 +671,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
       batchId: 'BATCH-001',
       action: 'VERIFY_CONVERGENCE',
       toState: DISBURSEMENT_STATES.PILLARS_CONVERGED,
-      user: { id: 15, roles: ['FinanceManager'] },
+      user: { id: 15, roles: [ROLE_NAMES.AREA_FINANCE_MANAGER] },
       justification: 'Auditing convergence for parcel undergoing active eviction proceedings',
       meta: { candidate: encumberedCandidate },
     })
@@ -631,7 +700,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
       batchId: 'BATCH-001',
       action: 'VERIFY_CONVERGENCE',
       toState: DISBURSEMENT_STATES.PILLARS_CONVERGED,
-      user: { id: 15, roles: ['FinanceManager'] },
+      user: { id: 15, roles: [ROLE_NAMES.AREA_FINANCE_MANAGER] },
       justification: '100% convergence achieved across award, claim, possession and census pillars',
       meta: { candidate: convergedCandidate },
     })
@@ -660,7 +729,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
       batchId: 'BATCH-DP-01',
       action: 'VERIFY_CONVERGENCE',
       toState: DISBURSEMENT_STATES.PILLARS_CONVERGED,
-      user: { id: 15, roles: ['FinanceManager'] },
+      user: { id: 15, roles: [ROLE_NAMES.AREA_FINANCE_MANAGER] },
       justification: 'Direct Purchase deed executed; possession bypassed per statutory property law',
       meta: { candidate: directPurchaseCandidate },
     })
@@ -681,7 +750,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
         entity_type: 'DISBURSEMENT',
         entity_id: 'BATCH-REL-01',
         flow_code: 'DISBURSEMENT',
-        state: DISBURSEMENT_STATES.PILLARS_CONVERGED,
+        state: DISBURSEMENT_STATES.FINANCE_APPROVED,
       },
     })
 
@@ -717,7 +786,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
       batchId: 'BATCH-REL-01',
       action: 'RELEASE_FUNDS',
       toState: DISBURSEMENT_STATES.RELEASED,
-      user: { id: 99, roles: ['AreaFinanceManager'] },
+      user: { id: 99, roles: [ROLE_NAMES.AREA_FINANCE_MANAGER] },
       justification: 'Authorizing electronic batch transmission to SBI colliery payment gateway',
       meta: { lines: releaseLines },
     })
@@ -736,7 +805,7 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
       batchId: 'BATCH-REL-01',
       action: 'RELEASE_FUNDS',
       toState: DISBURSEMENT_STATES.RELEASED,
-      user: { id: 99, roles: ['AreaFinanceManager'] },
+      user: { id: 99, roles: [ROLE_NAMES.AREA_FINANCE_MANAGER] },
       justification: 'Re-transmitting release authorization to verify cryptographic idempotency',
       meta: { lines: releaseLines },
       processId: res1.value!.action.processId,
@@ -783,7 +852,7 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
       applicationId: 'EMP-APP-001',
       action: 'FORWARD',
       toState: EMPLOYMENT_STATES.UNIT_VERIFICATION,
-      user: { id: 10, roles: ['CollieryManager'] },
+      user: { id: 10, roles: [ROLE_NAMES.COLLIERY_MANAGER] },
       justification: 'Attempting PAN verification on candidate with prior lifetime job consumption',
       meta: {
         pan: 'ABCDE1234F',
@@ -810,7 +879,7 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
       applicationId: 'EMP-APP-ACTOR-01',
       action: 'FORWARD',
       toState: EMPLOYMENT_STATES.THRESHOLD_MET,
-      user: { id: undefined as any, roles: ['Surveyor'] },
+      user: { id: undefined as any, roles: [ROLE_NAMES.UNIT_SURVEYOR] },
       justification: 'Attempting employment workflow advance without a valid numeric actor ID',
     })
     expect(resMissing.isFailure).toBe(true)
@@ -820,7 +889,7 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
       applicationId: 'EMP-APP-ACTOR-01',
       action: 'FORWARD',
       toState: EMPLOYMENT_STATES.THRESHOLD_MET,
-      user: { id: 'officer-abc' as any, roles: ['Surveyor'] },
+      user: { id: 'officer-abc' as any, roles: [ROLE_NAMES.UNIT_SURVEYOR] },
       justification: 'Attempting employment workflow advance with a non-numeric actor ID',
     })
     expect(resNonNumeric.isFailure).toBe(true)
@@ -843,7 +912,7 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
       applicationId: 'EMP-APP-002',
       action: 'APPOINT',
       toState: EMPLOYMENT_STATES.APPOINTED,
-      user: { id: 20, roles: ['GM_LRE'] },
+      user: { id: 20, roles: [ROLE_NAMES.GM_LRE] },
       justification: 'Attempting transition to APPOINTED with caller meta serial instead of appoint_nominee',
       meta: {
         projCd: 'KJD',
@@ -960,7 +1029,7 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
       applicationId: 'EMP-APP-002',
       action: 'APPOINT',
       toState: EMPLOYMENT_STATES.APPOINTED,
-      user: { id: 20, roles: ['GM_LRE'] },
+      user: { id: 20, roles: [ROLE_NAMES.GM_LRE] },
       justification: 'Allocating permanent corporate employment serial number under project lock',
       meta: {
         post_title: 'Mining Sirdar',
@@ -1007,7 +1076,7 @@ describe('AdvancePafCensusWorkflowUseCase (Module 7 Integration)', () => {
       pafId: 'PAF-001',
       action: 'CLASSIFY_HOMESTEAD',
       toState: PAF_CENSUS_STATES.HOMESTEAD_CLASSIFIED,
-      user: { id: 10, roles: ['RevenueOfficer'] },
+      user: { id: 10, roles: [ROLE_NAMES.AREA_LAND_OFFICER] },
       justification: 'Attempting to classify agricultural-only land loser family as Displaced',
       meta: {
         classification: 'DISPLACED',
@@ -1034,7 +1103,7 @@ describe('AdvancePafCensusWorkflowUseCase (Module 7 Integration)', () => {
       pafId: 'PAF-002',
       action: 'APPROVE_FINAL',
       toState: PAF_CENSUS_STATES.FINAL_CENSUS_APPROVED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      user: { id: 20, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER] },
       justification: 'Sanctioning final census roll while citizen grievance hearings are pending',
       meta: {
         unresolvedObjectionsCount: 3,
@@ -1061,7 +1130,7 @@ describe('AdvancePafCensusWorkflowUseCase (Module 7 Integration)', () => {
       pafId: 'PAF-003',
       action: 'APPROVE_FINAL',
       toState: PAF_CENSUS_STATES.FINAL_CENSUS_APPROVED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      user: { id: 20, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER] },
       justification: 'Sanctioning final census roll with 100% citizen objections formally disposed',
       meta: {
         unresolvedObjectionsCount: 0,
@@ -1105,7 +1174,7 @@ describe('AdvanceRnrAllotmentUseCase (Module 9 Allotment Integration)', () => {
       allotmentId: 'ALLOT-001',
       action: 'SANCTION',
       toState: RNR_ALLOTMENT_STATES.SANCTIONED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      user: { id: 20, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER] },
       justification: 'Attempting colony plot allotment to family suffering only land loss',
       meta: {
         isDisplaced: false, // Ineligible for housing plot!
@@ -1131,7 +1200,7 @@ describe('AdvanceRnrAllotmentUseCase (Module 9 Allotment Integration)', () => {
       allotmentId: 'ALLOT-002',
       action: 'SANCTION',
       toState: RNR_ALLOTMENT_STATES.SANCTIONED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      user: { id: 20, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER] },
       justification: 'Attempting duplicate colony plot allotment to previously housed family',
       meta: {
         pafId: 'PAF-888',
@@ -1159,7 +1228,7 @@ describe('AdvanceRnrAllotmentUseCase (Module 9 Allotment Integration)', () => {
       allotmentId: 'ALLOT-003',
       action: 'SANCTION',
       toState: RNR_ALLOTMENT_STATES.SANCTIONED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      user: { id: 20, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER] },
       justification: 'Sanctioning resettlement colony plot allotment order for displaced family',
       meta: {
         pafId: 'PAF-999',
@@ -1206,7 +1275,7 @@ describe('AdvanceClaimWorkflowUseCase (Module 3 Integration)', () => {
       claimId: 'CLM-INH-001',
       action: 'SCRUTINIZE_TITLE',
       toState: CLAIMS_STATES.TITLE_SCRUTINY_PENDING,
-      user: { id: 8, roles: ['LegalOfficer'] },
+      user: { id: 8, roles: [ROLE_NAMES.AREA_LAND_OFFICER] },
       justification: 'Attempting title scrutiny on inherited claim lacking succession proof',
       meta: {
         ownership_source: 'INHERITED',
@@ -1233,7 +1302,7 @@ describe('AdvanceClaimWorkflowUseCase (Module 3 Integration)', () => {
       claimId: 'CLM-PAN-001',
       action: 'APPROVE_COMPENSATION',
       toState: CLAIMS_STATES.APPROVED_FOR_COMPENSATION,
-      user: { id: 20, roles: ['GeneralManager'] },
+      user: { id: 20, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER] },
       justification: 'Approving compensation award with conflicting claimant and owner PAN records',
       meta: {
         claimant_pan_hash: '1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff',
@@ -1260,7 +1329,7 @@ describe('AdvanceClaimWorkflowUseCase (Module 3 Integration)', () => {
       claimId: 'CLM-OK-001',
       action: 'APPROVE_COMPENSATION',
       toState: CLAIMS_STATES.APPROVED_FOR_COMPENSATION,
-      user: { id: 20, roles: ['GeneralManager'] },
+      user: { id: 20, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER] },
       justification: 'Sanctioning Form-I claim for statutory award disbursement after successful hearing',
       meta: {
         ownership_source: 'PURCHASED',

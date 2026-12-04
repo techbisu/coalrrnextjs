@@ -1224,7 +1224,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                         <Badge variant="secondary" className={cn(
                           "text-xs font-semibold px-1.5 py-0",
                           row.owner_type === "CITIZEN" && "bg-info-50 text-info-700 dark:bg-info-950 dark:text-info-300",
-                          row.owner_type === "GOVT_DEPARTMENT" && "bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
+                          row.owner_type === "GOVT_DEPARTMENT" && "bg-brand-soft text-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft",
                           row.owner_type === "FOREST_DEPARTMENT" && "bg-success-50 text-success-700 dark:bg-success-950 dark:text-success-300",
                           row.owner_type === "PATTA_HOLDER" && "bg-warning-50 text-warning-700 dark:bg-warning-950 dark:text-warning-300"
                         )}>
@@ -1237,7 +1237,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
                           "text-xs font-semibold px-2 py-0.5",
                           row.share_status === "UNCLAIMED" && "bg-warning-100 text-warning-800 dark:bg-warning-900/40 dark:text-warning-300 border border-warning-300/40",
                           row.share_status === "CLAIMED" && "bg-success-100 text-success-800 dark:bg-success-900/40 dark:text-success-300 border border-success-300/40",
-                          row.share_status === "AUTO_CLAIMED" && "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 border border-purple-300/40",
+                          row.share_status === "AUTO_CLAIMED" && "bg-brand-soft text-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft border border-brand-soft-ring/40",
                           row.share_status === "CONFIRMED" && "bg-info-100 text-info-800 dark:bg-info-900/40 dark:text-info-300 border border-info-300/40"
                         )}>
                           {row.share_status}

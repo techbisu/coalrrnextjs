@@ -115,19 +115,28 @@ describe('UserScopeService', () => {
       expect(details.badge_label).toBe('ECL Corporate HQ')
     })
 
-    it('resolves Board level user to show Board Office', () => {
+    it('resolves LAND_OFFICER_LRE role without org scope to HQ (never AREA)', () => {
       const details = UserScopeService.resolveScopeDetails({
-        roles: ['Director'],
-        permissions: ['tier.board'],
+        roles: ['LAND_OFFICER_LRE'],
+        permissions: ['tier.hq_office'],
       })
-      expect(details.scope_level).toBe('BOARD')
-      expect(details.display_text).toBe('Board Office')
-      expect(details.is_board).toBe(true)
+      expect(details.scope_level).toBe('HQ')
+      expect(details.display_text).toBe('Headquarters (HQ)')
+      expect(details.badge_label).toBe('ECL Corporate HQ')
     })
 
-    it('resolves Super Administrator with wildcard permission to Corporate HQ', () => {
+    it('denies offline/unrecognized roles without operational scope or tier permissions (no BOARD fallback)', () => {
       const details = UserScopeService.resolveScopeDetails({
-        roles: ['Super Administrator'],
+        roles: ['Director'],
+        permissions: [],
+      })
+      expect(details.scope_level).toBe('DENY')
+      expect(details.is_board).toBeUndefined()
+    })
+
+    it('resolves SUPER_ADMINISTRATOR with wildcard permission to Corporate HQ', () => {
+      const details = UserScopeService.resolveScopeDetails({
+        roles: ['SUPER_ADMINISTRATOR'],
         permissions: ['*'],
       })
       expect(details.scope_level).toBe('SYSTEM')

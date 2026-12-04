@@ -43,13 +43,6 @@ export const CONVERGENCE_PILLARS = {
   DEED_NOT_REGISTERED: 'DEED_NOT_REGISTERED',
 } as const
 
-const PUBLISHED_AWARD_STATES = new Set([
-  'AWARD_PUBLISHED',
-  'AWARD_GENERATED',
-  'PUBLISHED',
-  'APPROVED',
-])
-
 export class ConvergenceService implements IConvergenceService {
   constructor(
     private readonly repository?: IConvergenceRepository,
@@ -104,9 +97,17 @@ export class ConvergenceService implements IConvergenceService {
       pillar3Reason = RFCTLARR_PILLAR3_REASON
     }
 
-    // Pillar 1: Award Published
+    // Pillar 1: Award Published (normalize to handle PascalCase from tests/legacy rows)
+    const normalizeAwardState = (state?: string | null): string =>
+      String(state || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+    const PUBLISHED_AWARD_STATE_KEYS = new Set([
+      'AWARDPUBLISHED',
+      'AWARDGENERATED',
+      'PUBLISHED',
+      'APPROVED',
+    ])
     const awardState = candidate.award_state?.trim() || ''
-    const awardPublished = PUBLISHED_AWARD_STATES.has(awardState)
+    const awardPublished = PUBLISHED_AWARD_STATE_KEYS.has(normalizeAwardState(awardState))
 
     // Pillar 2: Claim Payment Eligible
     const claimState = candidate.claim_state?.trim() || ''

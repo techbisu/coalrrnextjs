@@ -12,6 +12,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ROLE_NAMES } from '@/core/config/rbac.config';
 import { MODULE_CODES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { payrollFlow } from '@/core/workflow/flows/payroll.flow'
@@ -253,7 +254,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'FORWARD',
       toState: PAYROLL_DP_STATES.APC_VETTING,
       actorId: 101,
-      actorRoles: ['Surveyor'],
+      actorRoles: [ROLE_NAMES.UNIT_SURVEYOR],
       justification: 'Attempting forward transition without title search clearance verification',
       meta: { titleSearchCleared: false, checklistComplete: true },
     })
@@ -266,7 +267,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'FORWARD',
       toState: PAYROLL_DP_STATES.APC_VETTING,
       actorId: 101,
-      actorRoles: ['Surveyor'],
+      actorRoles: [ROLE_NAMES.UNIT_SURVEYOR],
       justification: 'Legal title clearance report verified by panel advocate and surveyor',
       meta: { titleSearchCleared: true, checklistComplete: true },
     })
@@ -279,7 +280,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'FORWARD',
       toState: PAYROLL_DP_STATES.SANCTION_APPROVED,
       actorId: 102,
-      actorRoles: ['AreaRevenueOfficer', 'GeneralManager'],
+      actorRoles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER],
       justification: 'Attempting GM sanction without attached APC minutes resolution',
       meta: { apcMinutesAttached: false, checklistComplete: true },
     })
@@ -292,7 +293,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'FORWARD',
       toState: PAYROLL_DP_STATES.SANCTION_APPROVED,
       actorId: 102,
-      actorRoles: ['AreaRevenueOfficer', 'GeneralManager'],
+      actorRoles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER],
       justification: 'Area Purchase Committee meeting conducted and minutes resolution approved',
       meta: { apcMinutesAttached: true, checklistComplete: true },
     })
@@ -305,7 +306,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'FORWARD',
       toState: PAYROLL_DP_STATES.PAYMENT_READY,
       actorId: 103,
-      actorRoles: ['AreaFinanceManager', 'GeneralManager'],
+      actorRoles: [ROLE_NAMES.AREA_FINANCE_MANAGER, ROLE_NAMES.AREA_GENERAL_MANAGER],
       justification: 'Attempting payment ready disbursal prior to deed registration execution',
       meta: { deedExecuted: false, checklistComplete: true },
     })
@@ -318,7 +319,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'FORWARD',
       toState: PAYROLL_DP_STATES.PAYMENT_READY,
       actorId: 103,
-      actorRoles: ['AreaFinanceManager', 'GeneralManager'],
+      actorRoles: [ROLE_NAMES.AREA_FINANCE_MANAGER, ROLE_NAMES.AREA_GENERAL_MANAGER],
       justification: 'Sale deed executed and registered at Sub-Registrar office, ready for disbursal',
       meta: { deedExecuted: true, checklistComplete: true },
     })
@@ -341,7 +342,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'submit_apc',
       toState: PAYROLL_DP_STATES.APC_VETTING,
       actorId: 101,
-      actorRoles: ['Surveyor'],
+      actorRoles: [ROLE_NAMES.UNIT_SURVEYOR],
       justification: 'Forwarding to APC vetting with title search report verified and certified',
       meta: { titleSearchCleared: true, checklistComplete: true },
     })
@@ -352,7 +353,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'RETURN',
       toState: PAYROLL_DP_STATES.DRAFTING,
       actorId: 102,
-      actorRoles: ['AreaRevenueOfficer'],
+      actorRoles: [ROLE_NAMES.AREA_LAND_OFFICER],
       justification: 'Discrepancy identified in khatiyan share breakdown, returning for drafting recalculation',
     })
     expect(returnToDraft.isSuccess).toBe(true)
@@ -364,7 +365,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'submit_apc',
       toState: PAYROLL_DP_STATES.APC_VETTING,
       actorId: 101,
-      actorRoles: ['Surveyor'],
+      actorRoles: [ROLE_NAMES.UNIT_SURVEYOR],
       justification: 'Re-submitting to APC vetting after rectifying khatiyan share calculations',
       meta: { titleSearchCleared: true, checklistComplete: true },
     })
@@ -374,7 +375,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'approve_apc',
       toState: PAYROLL_DP_STATES.SANCTION_APPROVED,
       actorId: 102,
-      actorRoles: ['AreaRevenueOfficer', 'GeneralManager'],
+      actorRoles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER],
       justification: 'APC rates and minutes approved, forwarding for GM sanction confirmation',
       meta: { apcMinutesAttached: true, checklistComplete: true },
     })
@@ -385,7 +386,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'RETURN',
       toState: PAYROLL_DP_STATES.APC_VETTING,
       actorId: 103,
-      actorRoles: ['GeneralManager'],
+      actorRoles: [ROLE_NAMES.AREA_GENERAL_MANAGER],
       justification: 'GM review requires committee clarification regarding tree valuation component',
     })
     expect(returnToApc.isSuccess).toBe(true)
@@ -407,7 +408,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'submit_apc',
       toState: PAYROLL_DP_STATES.APC_VETTING,
       actorId: 101,
-      actorRoles: ['Surveyor'],
+      actorRoles: [ROLE_NAMES.UNIT_SURVEYOR],
       justification: 'Submitting proposal to APC with completed title search and encumbrance check',
       meta: { titleSearchCleared: true, checklistComplete: true },
     })
@@ -418,7 +419,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
       action: 'REJECT',
       toState: PAYROLL_DP_STATES.REJECTED,
       actorId: 102,
-      actorRoles: ['AreaRevenueOfficer', 'GeneralManager'],
+      actorRoles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER],
       justification: 'Direct purchase proposal rejected due to irreconcilable ownership dispute',
     })
     expect(rejectResult.isSuccess).toBe(true)
@@ -488,7 +489,7 @@ describe('AdvanceCompensationPayrollUseCase with Direct Purchase Lifecycle', () 
       toState: PAYROLL_DP_STATES.APC_VETTING,
       user: {
         id: 1,
-        roles: ['Surveyor'],
+        roles: [ROLE_NAMES.UNIT_SURVEYOR],
         permissions: ['payroll.advance'],
       },
       justification: 'Advancing direct purchase payroll to Area Purchase Committee vetting stage',
@@ -534,7 +535,7 @@ describe('AdvanceCompensationPayrollUseCase with Direct Purchase Lifecycle', () 
       toState: PAYROLL_DP_STATES.PAYMENT_READY,
       user: {
         id: 2,
-        roles: ['AreaFinanceManager', 'GeneralManager'],
+        roles: [ROLE_NAMES.AREA_FINANCE_MANAGER, ROLE_NAMES.AREA_GENERAL_MANAGER],
         permissions: ['payroll.advance'],
       },
       justification: 'Sale deed successfully registered, marking direct purchase payment ready for disbursal',

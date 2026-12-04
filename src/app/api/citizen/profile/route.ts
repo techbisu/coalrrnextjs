@@ -1,66 +1,76 @@
 // GET /api/citizen/profile — Retrieve profile details, KYC status, masked Aadhaar/PAN, verified bank & DPDP consents
-// DELETE /api/citizen/profile — Withdraw DPDP consent
-import { ok, badRequest, notFound, serverError, unauthorized } from '@/app/api/_lib'
+// DELETE /api/citizen/profile — Withdraw DPDP consent (with statutory retention lock & session destruction)
+import { ok, badRequest, serverError, unauthorized } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
-import { getCurrentCitizen } from '@/lib/citizen-auth'
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentCitizen, destroyCitizenSession, clearCitizenCookiesOnResponse } from '@/lib/citizen-auth'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { Container } from '@/core/di/Container'
+import { getRealIp } from '@/core/audit/utils/getRealIp'
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   try {
-    const citizen = await getCurrentCitizen().catch(() => null)
-    const empUser = await getCurrentUser().catch(() => null)
-    const activeCitizen = citizen || empUser
+    // Strictly authenticate via citizen realm only — never fall back to enterprise staff user (DEC-3)
+    const citizen = await getCurrentCitizen().catch((err) => {
+      console.warn('[GET /api/citizen/profile] Failed to resolve citizen session:', err)
+      return null
+    })
 
-    if (!activeCitizen) {
+    if (!citizen) {
       return unauthorized('Citizen authentication required to view profile')
     }
 
-    const account = await db.account.findUnique({
-      where: { id: activeCitizen.id },
-    })
+    const account = await Container.citizenRepository.findAccountById(citizen.id)
 
-    // Fetch DPDP consent records
-    const consents = await db.consent.findMany({
-      where: { citizen_id: activeCitizen.id },
-      orderBy: { granted_at: 'desc' },
-    })
+    const consents = Container.citizenRepository.findConsentsByCitizenId
+      ? await Container.citizenRepository.findConsentsByCitizenId(citizen.id)
+      : []
 
-    // Fetch latest claim to display bank details if present
-    const latestClaim = await db.form_i_claim.findFirst({
-      where: {
-        OR: [
-          { citizen_id: activeCitizen.id },
-          ...(account?.pan_hash ? [{ citizen_id_hash: account.pan_hash }] : []),
-        ],
-      },
-      orderBy: { entry_ts: 'desc' },
-      select: {
-        bank_name: true,
-        bank_branch: true,
-        bank_account_number: true,
-        bank_ifsc: true,
-      },
-    })
+    const latestClaim = Container.citizenRepository.findLatestClaimBankDetails
+      ? await Container.citizenRepository.findLatestClaimBankDetails(
+          citizen.id,
+          account?.pan_hash || citizen.pan_hash
+        )
+      : null
 
-    // Decrypt mobile and PAN if encrypted
+    // Decrypt mobile and PAN if encrypted — log structured warnings on failure
     let plainMobile: string | null = null
     if (account?.mobile_number_enc) {
       try {
         plainMobile = IdentityCryptoService.decrypt(account.mobile_number_enc)
-      } catch {}
+        if (!plainMobile) {
+          console.warn('[GET /api/citizen/profile] Failed to decrypt citizen mobile:', {
+            citizen_id: citizen.id,
+            reason: 'decrypt_returned_null',
+          })
+        }
+      } catch (err) {
+        console.warn('[GET /api/citizen/profile] Failed to decrypt citizen mobile:', {
+          citizen_id: citizen.id,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      }
     }
 
     let plainPan: string | null = null
     if (account?.pan_number_enc) {
       try {
         plainPan = IdentityCryptoService.decrypt(account.pan_number_enc)
-      } catch {}
+        if (!plainPan) {
+          console.warn('[GET /api/citizen/profile] Failed to decrypt citizen PAN:', {
+            citizen_id: citizen.id,
+            reason: 'decrypt_returned_null',
+          })
+        }
+      } catch (err) {
+        console.warn('[GET /api/citizen/profile] Failed to decrypt citizen PAN:', {
+          citizen_id: citizen.id,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      }
     }
 
-    const panLast4 = plainPan ? plainPan.slice(-4) : (activeCitizen as any).pan_last4 || '••••'
-    const maskedPan = plainPan ? `XXXX-XXXX-XXXX-${panLast4}` : `XXXX-XXXX-XXXX-${panLast4}`
+    const panLast4 = plainPan ? plainPan.slice(-4) : citizen.pan_last4 || '••••'
+    const maskedPan = `XXXX-XXXX-XXXX-${panLast4}`
 
     const rawBankAcct = latestClaim?.bank_account_number || ''
     const bankLast4 = rawBankAcct ? rawBankAcct.slice(-4) : ''
@@ -69,12 +79,12 @@ export async function GET(req: NextRequest) {
     return ok({
       success: true,
       profile: {
-        id: activeCitizen.id,
-        full_name: account?.full_name || (activeCitizen as any).full_name || 'Citizen',
-        father_husband_name: (account as any)?.father_husband_name || null,
-        gender: (account as any)?.gender || null,
-        date_of_birth: (account as any)?.date_of_birth || null,
-        kyc_status: account?.kyc_status || 'VERIFIED',
+        id: citizen.id,
+        full_name: account?.full_name || citizen.full_name || 'Citizen',
+        father_husband_name: account?.father_husband_name || citizen.father_husband_name || null,
+        gender: account?.gender || citizen.gender || null,
+        date_of_birth: account?.date_of_birth || citizen.date_of_birth || null,
+        kyc_status: account?.kyc_status || citizen.kyc_status || 'VERIFIED',
         masked_pan: maskedPan,
         pan_last4: panLast4,
         masked_mobile: plainMobile ? `${plainMobile.slice(0, 2)}••••••${plainMobile.slice(-2)}` : '••••••••••',
@@ -99,17 +109,47 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+export async function DELETE(_req: NextRequest) {
   try {
-    const citizen = await getCurrentCitizen().catch(() => null)
+    const citizen = await getCurrentCitizen().catch((err) => {
+      console.warn('[DELETE /api/citizen/profile] Failed to resolve citizen session:', err)
+      return null
+    })
     if (!citizen) return unauthorized('Authentication required')
 
-    // Delete DPDP consents upon explicit withdrawal request
-    await db.consent.deleteMany({
-      where: { citizen_id: citizen.id },
-    })
+    // Statutory retention lock: block DPDP consent withdrawal while active proceedings exist
+    if (Container.citizenRepository.hasActiveProceedings) {
+      const proceedings = await Container.citizenRepository.hasActiveProceedings({
+        citizenId: citizen.id,
+        panHash: citizen.pan_hash,
+        ownerId: citizen.owner_id,
+      })
 
-    return ok({ success: true, message: 'DPDP consent withdrawn successfully' })
+      if (proceedings.hasActiveClaims || proceedings.hasActiveEmployment) {
+        return badRequest(
+          'Cannot withdraw DPDP consent while active Form-I claims or employment proceedings exist (statutory retention lock).'
+        )
+      }
+    }
+
+    if (Container.citizenRepository.withdrawConsents) {
+      await Container.citizenRepository.withdrawConsents(citizen.id)
+    }
+
+    try {
+      const ipAddress = await getRealIp()
+      await Container.auditService.logCustomAction({
+        activity: 'Citizen withdrew DPDP consent and terminated session',
+        userId: citizen.id,
+        ipAddress: ipAddress ?? undefined,
+      })
+    } catch (auditErr) {
+      console.warn('[DELETE /api/citizen/profile] Non-fatal audit logging failure:', auditErr)
+    }
+
+    await destroyCitizenSession()
+    const res = ok({ success: true, message: 'DPDP consent withdrawn successfully' })
+    return clearCitizenCookiesOnResponse(res)
   } catch (err: any) {
     console.error('[DELETE /api/citizen/profile] Error:', err)
     return serverError('Failed to withdraw consent', err.message)

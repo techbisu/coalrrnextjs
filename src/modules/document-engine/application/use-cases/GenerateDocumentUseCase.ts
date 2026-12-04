@@ -294,6 +294,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           generated_docx_path: savedDocxFileId,
           pdf_file_id: savedPdfFileId,
           pdf_fingerprint: fingerprint,
+          document_fingerprint: fingerprint,
           pdf_status: 'READY',
           pdf_generated_ts: nowEpoch(),
           pdf_error_details: null,

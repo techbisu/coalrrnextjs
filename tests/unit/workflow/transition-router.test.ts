@@ -73,21 +73,21 @@ vi.mock('@/lib/db', () => {
           const roleNames = where.role?.in ? where.role.in : [where.role?.name].filter(Boolean)
           const isUnitMatch = roleNames.some((r: string) =>
             [
-              'Surveyor',
+              ROLE_NAMES.UNIT_SURVEYOR,
               'Colliery Manager',
               'Project Agent',
-              'UnitOffice',
+              ROLE_NAMES.COLLIERY_MANAGER,
               'Unit Office',
               'Unit Officer',
               'AdjacentCollierySurveyor',
-              'Unit Surveyor',
+              ROLE_NAMES.UNIT_SURVEYOR,
               'Colliery Surveyor',
             ].includes(r)
           )
           if (isUnitMatch) {
             return [{ model_id: '1' }, { model_id: '3' }, { model_id: '4' }] // holders on both mines
           }
-          if (roleNames.some((r: string) => r === 'AreaLandOfficer' || r === 'Area Land Officer')) return [{ model_id: '2' }]
+          if (roleNames.some((r: string) => r === ROLE_NAMES.AREA_LAND_OFFICER || r === 'Area Land Officer')) return [{ model_id: '2' }]
           return []
         }),
       },
@@ -108,13 +108,14 @@ vi.mock('@/lib/db', () => {
       timeline_event: { findMany: vi.fn(async () => []) },
       process_instance: { findFirst: vi.fn(async () => ({ id: 'inst-1' })) },
       $queryRawUnsafe: vi.fn(async (_sql: string, role: string) => {
-        if (role === 'AreaLandOfficer' || role === 'Area Land Officer') return [{ tier: 'tier.area_office' }]
+        if (role === ROLE_NAMES.AREA_LAND_OFFICER || role === 'Area Land Officer') return [{ tier: 'tier.area_office' }]
         return [{ tier: 'tier.unit_office' }]
       }),
     },
   }
 })
 
+import { ROLE_NAMES } from '@/core/config/rbac.config';
 import { TransitionRouter, roleTier, usersForDesk } from '@/core/workflow/services/TransitionRouter'
 const clearWorkflowAuthorityCaches = () => { }
 
@@ -136,7 +137,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
     })
     expect(route.machineCode).toBe('LAND_SCHEDULE_CBA')
     expect(route.targetGroups).toEqual(['UNIT_SUBMITTED'])
-    expect(route.desks.map(d => d.role).sort()).toEqual(['UnitOffice'])
+    expect(route.desks.map(d => d.role).sort()).toEqual([ROLE_NAMES.COLLIERY_MANAGER])
     for (const desk of route.desks) {
       expect(desk.scope).toEqual({ level: 'UNIT', areaCd: '4101', mineCd: '4103' })
       expect(desk.scopeMode).toBe('SAME_TIER')
@@ -158,7 +159,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
       actorUserId: 2,
     })
     expect(route.desks).toHaveLength(1)
-    expect(route.desks[0].role).toBe('AreaLandOfficer')
+    expect(route.desks[0].role).toBe(ROLE_NAMES.AREA_LAND_OFFICER)
     expect(route.desks[0].scopeMode).toBe('LEVEL_UP')
     expect(route.desks[0].scope).toEqual({ level: 'AREA', areaCd: '4101', mineCd: null })
     expect(route.desks[0].assignees.map(a => a.userId)).toEqual([2])
@@ -194,7 +195,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
   it('RETURN: last forward-INTO actor is pinned as the top suggestion', async () => {
     const { db } = await import('@/lib/db')
       ; (db.timeline_event.findMany as any).mockResolvedValueOnce([
-        { to_phase: 'AREA_VETTING', actor_user_id: 2, actor_role: 'AreaLandOfficer' },
+        { to_phase: 'AREA_VETTING', actor_user_id: 2, actor_role: ROLE_NAMES.AREA_LAND_OFFICER },
       ])
     const route = await router.resolveReturnRoute({
       entityId: 'p1',
@@ -202,10 +203,10 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
       actorUserId: 3,
     })
     expect(route.scopeMode).toBe('RETURN')
-    expect(route.suggestions[0]).toEqual({ userId: 2, name: 'Area LO 4101', role: 'AreaLandOfficer' })
+    expect(route.suggestions[0]).toEqual({ userId: 2, name: 'Area LO 4101', role: ROLE_NAMES.AREA_LAND_OFFICER })
     // Full computed desk set stays intact — the pin is display parity only.
     expect(route.desks).toHaveLength(1)
-    expect(route.desks[0].role).toBe('AreaLandOfficer')
+    expect(route.desks[0].role).toBe(ROLE_NAMES.AREA_LAND_OFFICER)
   })
 
   it('dispatch from AreaVetting to CrossCollieryVerification resolves as MULTI_TARGET to adjacent colliery surveyor(s)', async () => {
@@ -217,7 +218,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
     })
     expect(route.targetState).toBe('CROSS_COLLIERY_VERIFICATION')
     expect(route.scopeMode).toBe('MULTI_TARGET')
-    expect(['Surveyor', 'AdjacentCollierySurveyor']).toContain(route.desks[0].role)
+    expect(route.desks[0].role).toBe(ROLE_NAMES.UNIT_SURVEYOR)
     expect(route.desks[0].scope).toEqual({ level: 'UNIT', areaCd: '4999', mineCd: 'M999' })
     expect(route.desks[0].assignees.map(a => a.userId)).toEqual([4])
     expect(route.assignees.map(a => a.userId)).toEqual([4])
@@ -232,7 +233,7 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
     expect(route.targetState).toBe('AREA_VETTING')
     expect(route.scopeMode).toBe('RETURN')
     expect(route.desks).toHaveLength(1)
-    expect(route.desks[0].role).toBe('AreaLandOfficer')
+    expect(route.desks[0].role).toBe(ROLE_NAMES.AREA_LAND_OFFICER)
     expect(route.desks[0].scope).toEqual({ level: 'AREA', areaCd: '4101', mineCd: null })
     expect(route.desks[0].assignees.map(a => a.userId)).toEqual([2])
   })
@@ -301,11 +302,11 @@ describe('TransitionRouter (Section 4.1)', { timeout: 20000 }, () => {
     }
     try {
       await expect(
-        usersForDesk('Surveyor', { level: 'UNIT', areaCd: '4101', mineCd: '4103' }),
+        usersForDesk(ROLE_NAMES.UNIT_SURVEYOR, { level: 'UNIT', areaCd: '4101', mineCd: '4103' }),
       ).rejects.toThrow('Prisma timeout')
       expect(errorSpy).toHaveBeenCalledWith(
         'TransitionRouter: usersForDesk tier role lookup failed',
-        expect.objectContaining({ role: 'Surveyor' }),
+        expect.objectContaining({ role: ROLE_NAMES.UNIT_SURVEYOR }),
       )
     } finally {
       delete (db as any).role

@@ -669,7 +669,7 @@ export function DocumentWorkspaceModal({
                               isSigned
                                 ? "border-success-300 bg-success-50/40 shadow-emerald-100/50"
                                 : isUnlocked && canCurrentUserSign
-                                  ? "border-info-400 bg-info-50/40 shadow-blue-100/50 ring-2 ring-blue-500/20"
+                                  ? "border-info-400 bg-info-50/40 shadow-info-100/50 ring-2 ring-info-500/20"
                                   : isUnlocked
                                     ? "border-muted-300 bg-muted-50/60"
                                     : "border-muted-200 bg-muted-100/70 opacity-75",

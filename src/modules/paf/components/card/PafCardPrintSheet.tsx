@@ -259,7 +259,7 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
             </span>
           </div>
 
-          <div className="grid grid-cols-2 divide-x divide-slate-200 p-3.5 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 divide-x divide-slate-200 p-3.5 gap-4 text-xs">
             {/* Left Panel: Primary Beneficiary Details */}
             <div className="space-y-2 pr-2">
               <div>
@@ -351,7 +351,7 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
             The particulars above are certified to correspond with the official Census Roster of Project Affected Families.
           </p>
 
-          <div className="grid grid-cols-3 gap-6 pt-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6">
             <div className="border-t border-dashed border-muted-400 pt-1.5 text-center">
               <div className="font-bold text-xs text-muted-800 uppercase">SURVEY / CENSUS OFFICER</div>
               <div className="text-[8.5px] text-muted-500">Eastern Coalfields Limited</div>

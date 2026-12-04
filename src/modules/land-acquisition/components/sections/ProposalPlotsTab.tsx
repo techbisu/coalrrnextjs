@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { hasPermission } from '@/core/authorization/utils/auth-user-guards'
-import { UniversalDataTable, type UniversalColumn } from '@/shared/components/coalrr'
+import { DataTable, type Column } from '@/shared/components/coalrr'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent } from '@/shared/components/ui/card'
@@ -43,7 +43,6 @@ import {
   formatMouzaWithJl,
 } from '@/shared/utils/plot.utils'
 import { ANNEXURE_META, ScheduleDetail, ScheduleItem } from '../../types'
-import type { Column } from '@/shared/components/coalrr'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/components/ui/tooltip'
 import { PlotScheduleManager } from '@/modules/proposal/components/PlotScheduleManager'
@@ -226,11 +225,11 @@ export function ProposalPlotsTab({
     })
   }, [schedule.items, activeTab])
 
-  const columns: UniversalColumn<ScheduleItem>[] = [
+  const columns: Column<ScheduleItem>[] = [
     {
       key: 'plot_number',
       header: t('plots.col_plot', 'Plot No. & Mouza'),
-      weight: 1.0,
+      priority: 1,
       sortable: true,
       render: (r) => {
         const displayPlot = formatPlotHumanReadable({
@@ -262,7 +261,7 @@ export function ProposalPlotsTab({
     {
       key: 'land_type',
       header: t('plots.col_land'),
-      weight: 1.2,
+      priority: 2,
       render: (r) => {
         if (r.land_types_breakdown && r.land_types_breakdown.length > 0) {
           return (
@@ -289,7 +288,7 @@ export function ProposalPlotsTab({
     {
       key: 'total_ror_area',
       header: t('plots.col_gross'),
-      weight: 1.4,
+      priority: 2,
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -305,7 +304,7 @@ export function ProposalPlotsTab({
     {
       key: 'previously_purchased_area',
       header: t('plots.col_prior'),
-      weight: 1.6,
+      priority: 3,
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -327,7 +326,7 @@ export function ProposalPlotsTab({
     {
       key: 'available_area',
       header: t('plots.col_net'),
-      weight: 1.8,
+      priority: 4,
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -347,9 +346,8 @@ export function ProposalPlotsTab({
     {
       key: 'annexure_state',
       header: t('plots.col_state'),
-      weight: 2.0,
+      priority: 5,
       align: 'center',
-      hidden: false,
       render: (r) => {
         const T = Number(r.total_ror_area || Number(r.area_acres || 0))
         const P = Number(r.previously_purchased_area || 0)
@@ -706,18 +704,16 @@ export function ProposalPlotsTab({
               </div>
             </div>
 
-            <UniversalDataTable
+            <DataTable
               columns={columns}
               data={displayedItems}
               getRowId={(r) => r.id}
               pageSize={10}
               showRecordCount={true}
               emptyMessage={t('plots.empty')}
-              actionRenderer={plotActionRenderer}
-              viewRenderer={plotViewRenderer}
-              actionHeader={t('plots.col_actions')}
-              actionWidth="140px"
-              showAllColumnsBreakpoint="lg"
+              actions={plotActionRenderer}
+              actionsWidth={140}
+              stickyActions={true}
             />
           </div>
         </CardContent>

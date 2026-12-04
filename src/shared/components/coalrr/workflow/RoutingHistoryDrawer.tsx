@@ -154,7 +154,7 @@ export function RoutingHistoryDrawer({
         )
       case 'ESCALATE':
         return (
-          <Badge className="bg-purple-600 hover:bg-purple-700 text-white gap-1 text-xs font-semibold">
+          <Badge className="bg-brand hover:bg-brand-foreground-strong text-white gap-1 text-xs font-semibold">
             <AlertTriangle className="h-3 w-3" />
             {t('action_escalate', 'ESCALATE')}
           </Badge>
@@ -175,7 +175,7 @@ export function RoutingHistoryDrawer({
         )
       case 'RE_EXECUTE':
         return (
-          <Badge className="bg-cyan-600 hover:bg-cyan-700 text-white gap-1 text-xs font-semibold">
+          <Badge className="bg-info-600 hover:bg-info-strong text-white gap-1 text-xs font-semibold">
             <RefreshCw className="h-3 w-3" />
             {t('action_re_execute', 'RE-EXECUTE')}
           </Badge>
@@ -297,9 +297,9 @@ export function RoutingHistoryDrawer({
                             : actionType === 'RETURN'
                             ? 'border-warning-600'
                             : actionType === 'ESCALATE'
-                            ? 'border-purple-600'
+                            ? 'border-brand-600'
                             : actionType === 'RE_EXECUTE'
-                            ? 'border-cyan-600'
+                            ? 'border-info-600'
                             : 'border-info-600'
                         }`}
                       />
@@ -411,7 +411,7 @@ export function RoutingHistoryDrawer({
 
                       {/* Superseded Entry Link */}
                       {item.supersedes_id && (
-                        <div className="mt-2 text-xs bg-cyan-500/10 border border-cyan-500/20 p-2 rounded-lg text-cyan-800 dark:text-cyan-300 flex items-center justify-between">
+                        <div className="mt-2 text-xs bg-info-soft/10 border border-info-soft/20 p-2 rounded-lg text-info-strong dark:text-info-soft flex items-center justify-between">
                           <span>{t('corrects_action', 'Corrects and supersedes prior dispatch')}</span>
                           <button
                             type="button"
@@ -534,7 +534,7 @@ export function RoutingHistoryDrawer({
                               setReExecuteAction(item)
                               setIsReExecuteOpen(true)
                             }}
-                            className="h-7 text-xs gap-1.5 text-cyan-700 dark:text-cyan-300 border-cyan-500/30 hover:bg-cyan-500/10"
+                            className="h-7 text-xs gap-1.5 text-info-soft-foreground dark:text-info-soft border-info-soft/30 hover:bg-info-soft/10"
                           >
                             <RefreshCw className="h-3 w-3" />
                             <span>{t('re_execute_route', 'Re-Execute Route')}</span>

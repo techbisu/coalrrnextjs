@@ -20,7 +20,7 @@ const InputGroupInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttrib
     <input
       ref={ref}
       className={cn(
-        "flex h-full w-full bg-transparent px-3 py-2 placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-full w-full bg-transparent px-3 py-2 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
@@ -50,7 +50,7 @@ const InputGroupSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLAtt
     <select
       ref={ref}
       className={cn(
-        "h-full bg-transparent px-2 text-sm focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer appearance-none",
+        "h-full bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer appearance-none",
         className
       )}
       {...props}
@@ -64,7 +64,7 @@ const InputGroupButton = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAtt
     <button
       ref={ref}
       className={cn(
-        "flex h-full items-center justify-center px-3 hover:bg-muted/80 focus-visible:outline-none",
+        "flex h-full items-center justify-center px-3 hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         className
       )}
       {...props}

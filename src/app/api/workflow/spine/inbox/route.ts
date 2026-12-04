@@ -25,10 +25,12 @@ export async function GET(req: NextRequest) {
 
     const userId = auth.user.id ? Number(auth.user.id) : undefined
     const userRoles = auth.user.roles ?? []
+    const userPermissions = auth.user.permissions ?? []
 
     const result = await getInboxUseCase.execute({
       userId,
       userRoles,
+      userPermissions,
       moduleCode: parsed.data.moduleCode,
       state: parsed.data.state,
       claimedOnly: parsed.data.claimedOnly,

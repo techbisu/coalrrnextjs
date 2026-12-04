@@ -6,10 +6,14 @@
 
 import { IUseCase, Result, Ok, Fail } from '@/core'
 import type { ProcessDTO } from '@/core/workflow/spine/types'
+import { resolveFlow } from '@/core/workflow/spine/registry'
+import { RoleHierarchyResolver } from '@/core/authorization/services/RoleHierarchyResolver'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 export interface GetInboxRequest {
   userId?: number
   userRoles?: string[]
+  userPermissions?: string[]
   moduleCode?: string
   state?: string
   claimedOnly?: boolean
@@ -23,6 +27,34 @@ export interface GetInboxResponse {
   page: number
   pageSize: number
   totalPages: number
+}
+
+function isRoleAllowedForProcess(
+  proc: any,
+  userRoles: string[],
+  userPermissions: string[] = []
+): boolean {
+  if (isPrivileged({ roles: userRoles, permissions: userPermissions })) return true
+  const roles = (userRoles || []).filter(Boolean).map(String)
+  if (roles.length === 0 && userPermissions.length === 0) return true
+
+  let flow: any = null
+  try { flow = resolveFlow(proc.flow_code) } catch { return true }
+  if (!flow) return true
+
+  const stateDef = flow.states?.[proc.state]
+  if (
+    stateDef?.assignedRole &&
+    RoleHierarchyResolver.satisfiesAnyRole(roles, [String(stateDef.assignedRole)], userPermissions)
+  ) {
+    return true
+  }
+
+  const outgoing = (flow.transitions || []).filter((t: any) => t.from === proc.state)
+  if (outgoing.length === 0) return false
+  return outgoing.some((t: any) =>
+    RoleHierarchyResolver.satisfiesAnyRole(roles, t.requiredRoles ?? [], userPermissions)
+  )
 }
 
 export class GetInboxUseCase implements IUseCase<GetInboxRequest, GetInboxResponse> {
@@ -49,6 +81,7 @@ export class GetInboxUseCase implements IUseCase<GetInboxRequest, GetInboxRespon
       const where: any = {}
 
       if (request.moduleCode) {
+        // DB-level prefix filter (mock-compatible); refined to exact-ish in-memory below
         where.flow_code = { startsWith: request.moduleCode }
       }
 
@@ -59,7 +92,9 @@ export class GetInboxUseCase implements IUseCase<GetInboxRequest, GetInboxRespon
       if (request.claimedOnly && request.userId) {
         where.claimed_by = request.userId
       } else if (request.userId) {
-        where.OR = [{ claimed_by: request.userId }, { claimed_by: null }]
+        where.OR = where.OR
+          ? [...where.OR, { claimed_by: request.userId }, { claimed_by: null }]
+          : [{ claimed_by: request.userId }, { claimed_by: null }]
       }
 
       const [rows, total] = await Promise.all([
@@ -68,32 +103,79 @@ export class GetInboxUseCase implements IUseCase<GetInboxRequest, GetInboxRespon
           skip,
           take: pageSize,
           orderBy: { state_entered_at: 'desc' },
+          include: { claimed_by_user: { select: { user_id: true, name: true, email: true } } },
         }),
         client.process.count({ where }),
       ])
 
-      const items: ProcessDTO[] = rows.map((r: any) => ({
-        id: String(r.id),
-        entityType: String(r.entity_type),
-        entityId: String(r.entity_id),
-        flowCode: String(r.flow_code),
-        state: String(r.state),
-        claimedBy: r.claimed_by !== null && r.claimed_by !== undefined ? Number(r.claimed_by) : null,
-        pendingReview: r.pending_review
-          ? typeof r.pending_review === 'string'
-            ? JSON.parse(r.pending_review)
-            : r.pending_review
-          : null,
-        stateEnteredAt: r.state_entered_at instanceof Date ? r.state_entered_at : new Date(r.state_entered_at),
-        createdAt: r.created_at instanceof Date ? r.created_at : new Date(r.created_at),
-      }))
+      // Exact-ish module matching: == moduleCode OR startsWith moduleCode_ (avoids prefix collisions)
+      let moduleFilteredRows = rows
+      if (request.moduleCode) {
+        const mc = String(request.moduleCode)
+        moduleFilteredRows = rows.filter((r: any) => {
+          const fc = String(r.flow_code)
+          return fc === mc || fc.startsWith(mc + '_')
+        })
+      }
 
+      let filteredRows = moduleFilteredRows
+      const userRoles = request.userRoles || []
+      const userPermissions = request.userPermissions || []
+      const isDeskTasks = !request.claimedOnly && request.userId !== undefined
+
+      // Role-aware filtering for the unclaimed desk queue
+      if (isDeskTasks) {
+        filteredRows = moduleFilteredRows.filter((r: any) => {
+          if (r.claimed_by !== null && r.claimed_by !== undefined) {
+            // claimed items: only show if claimed by me
+            return Number(r.claimed_by) === Number(request.userId)
+          }
+          return isRoleAllowedForProcess(r, userRoles, userPermissions)
+        })
+      }
+
+      const items: ProcessDTO[] = filteredRows.map((r: any) => {
+        const entityType = String(r.entity_type)
+        const entityId = String(r.entity_id)
+        const flowCode = String(r.flow_code)
+        const state = String(r.state)
+        const flow = resolveFlow(flowCode)
+        const stateDef = flow?.states?.[state]
+
+        const isTerminal = Boolean(stateDef?.isTerminal)
+
+        return {
+          id: String(r.id),
+          entityType,
+          entityId,
+          flowCode,
+          state,
+          claimedBy: r.claimed_by !== null && r.claimed_by !== undefined ? Number(r.claimed_by) : null,
+          claimedByName: r.claimed_by_user?.name ?? null,
+          claimedByEmail: r.claimed_by_user?.email ?? null,
+          isTerminal,
+          pendingReview: r.pending_review
+            ? typeof r.pending_review === 'string'
+              ? JSON.parse(r.pending_review)
+              : r.pending_review
+            : null,
+          stateEnteredAt: r.state_entered_at instanceof Date ? r.state_entered_at : new Date(r.state_entered_at),
+          createdAt: r.created_at instanceof Date ? r.created_at : new Date(r.created_at),
+          // Enriched fields (best-effort; fall back to raw codes)
+          businessCode: null,
+          entityTypeLabel: entityType,
+          flowLabel: flow?.flowCode ?? flowCode,
+          stateLabel: stateDef?.label ?? state,
+        }
+      })
+
+      const effectiveTotal = (request.moduleCode && !isDeskTasks) ? moduleFilteredRows.length : (isDeskTasks ? filteredRows.length : total)
       return Ok({
         items,
-        total,
+        total: effectiveTotal,
         page,
         pageSize,
-        totalPages: Math.ceil(total / pageSize) || 1,
+        totalPages: Math.ceil(effectiveTotal / pageSize) || 1,
       })
     } catch (err: any) {
       return Fail(`GET_INBOX_FAILED: ${err.message}`)

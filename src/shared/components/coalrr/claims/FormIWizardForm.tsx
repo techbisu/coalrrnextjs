@@ -1323,7 +1323,7 @@ export function Wizard({
               hmacVerified={true}
             />
             {/* Authenticated Citizen Verified Identity Card (Clean, Soft Light Theme) */}
-            <div className="rounded-xl border border-border bg-gradient-to-r from-emerald-50/60 via-slate-50/50 to-blue-50/60 dark:from-slate-900/50 dark:via-slate-900/30 dark:to-slate-900/50 p-4 sm:p-5 shadow-xs">
+            <div className="rounded-xl border border-border bg-gradient-to-r from-brand-soft/60 via-slate-50/50 to-brand-soft/60 dark:from-slate-900/50 dark:via-slate-900/30 dark:to-slate-900/50 p-4 sm:p-5 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-3 mb-4">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success-100 text-success-700 dark:bg-success-950 dark:text-success-300 border border-success-200 dark:border-success-800">
@@ -2041,10 +2041,10 @@ export function Wizard({
 
                     <div>
                       <div className="flex items-center justify-between pb-1 h-5">
-                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                        <Label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                           <span>{t("wizard.permanent_address", "Permanent Address *")}</span> <span className="text-destructive font-bold text-xs leading-none">*</span>
-                        </label>
-                        <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+                        </Label>
+                        <Label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={form.same_as_present}
@@ -2061,7 +2061,7 @@ export function Wizard({
                             className="h-3.5 w-3.5 rounded border-border text-success-600 accent-emerald-600"
                           />
                           <span>{t("wizard.same_as_present", "Same as Present")}</span>
-                        </label>
+                        </Label>
                       </div>
                       <textarea
                         rows={2}
@@ -2411,17 +2411,17 @@ export function Wizard({
                     <thead>
                       <tr className="bg-muted/60 text-muted-foreground uppercase text-xs font-bold tracking-wider border-b border-border">
                         <th className="p-2.5 text-center w-10">#</th>
-                        <th className="p-2.5 min-w-[220px]">
+                        <th className="p-2.5">
                           {t("wizard.plot_and_mouza", "Plot No & Mouza (Selected)")}
                         </th>
-                        <th className="p-2.5 min-w-[200px]">
+                        <th className="p-2.5">
                           <span>{t("wizard.khatian_number", "Khatian Type & No")}</span> <span className="text-destructive font-bold text-sm">*</span>
                         </th>
                         <th className="p-2.5 min-w-[140px]">
                           <span>{t("wizard.own_share_col", "Own Share (Acres)")}</span> <span className="text-destructive font-bold text-sm">*</span>
                         </th>
                         <th className="p-2.5 min-w-[130px]">{t("wizard.total_ror_col", "Total ROR Area")}</th>
-                        <th className="p-2.5 min-w-[320px]">
+                        <th className="p-2.5">
                           {t("wizard.opted_monetary_col", "Opted Monetary Compensation in Lieu of Employment")}
                         </th>
                         <th className="p-2.5 text-center w-12">{t("wizard.remove_col", "Remove")}</th>
@@ -2462,10 +2462,10 @@ export function Wizard({
                               {entry.slices && entry.slices.length > 0 && (
                                 <div className="mb-2 space-y-1">
                                   <div className="flex items-center justify-between">
-                                    <label className="text-xs font-bold text-success-800 dark:text-success-300 uppercase tracking-wider flex items-center gap-1">
+                                    <Label className="text-xs font-bold text-success-800 dark:text-success-300 uppercase tracking-wider flex items-center gap-1">
                                       <Users className="w-3 h-3 text-success-600" />
                                       Registered Share ({entry.slices.length}):
-                                    </label>
+                                    </Label>
                                     {entry.owner_name && (
                                       <span className="text-xs text-muted-foreground font-sans truncate max-w-[120px]">
                                         {entry.owner_name}
@@ -2607,7 +2607,7 @@ export function Wizard({
                             </td>
 
                             <td className="p-2.5">
-                              <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer text-success-900 dark:text-success-300">
+                              <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer text-success-900 dark:text-success-300">
                                 <input
                                   type="checkbox"
                                   checked={
@@ -2625,7 +2625,7 @@ export function Wizard({
                                 <span className="font-semibold text-success-800 dark:text-success-300 leading-tight">
                                   {t("wizard.opted_monetary_note", "Agreed to accept 'One Time Monetary Compensation in lieu of employment' against this land")}
                                 </span>
-                              </label>
+                              </Label>
                             </td>
 
                             <td className="p-2.5 text-center">
@@ -2895,8 +2895,8 @@ export function Wizard({
                       <thead>
                         <tr className="bg-muted/60 text-muted-foreground uppercase text-xs font-bold tracking-wider border-b border-border">
                           <th className="p-2.5 text-center w-12">Status</th>
-                          <th className="p-2.5 min-w-[220px]">Document Type</th>
-                          <th className="p-2.5 min-w-[220px]">
+                          <th className="p-2.5">Document Type</th>
+                          <th className="p-2.5">
                             File Name & Size
                           </th>
                           <th className="p-2.5 text-center min-w-[100px]">
@@ -3023,7 +3023,7 @@ export function Wizard({
                   {t("wizard.q9_label", "9. If any compensation has been received earlier for these plots of lands from ECL or any other Authority by him/her or his/her family? If so, give details:")}
                 </Label>
                 <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q9"
@@ -3034,8 +3034,8 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.yes", "YES")}</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  </Label>
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q9"
@@ -3050,7 +3050,7 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.no", "NO")}</span>
-                  </label>
+                  </Label>
                 </div>
                 {form.prior_compensation_received && (
                   <Input
@@ -3072,7 +3072,7 @@ export function Wizard({
                   {t("wizard.q11_label", "11. If any part of these plots was included in another employment in ECL? If so, give details:")}
                 </Label>
                 <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q11"
@@ -3083,8 +3083,8 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.yes", "YES")}</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  </Label>
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q11"
@@ -3099,7 +3099,7 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.no", "NO")}</span>
-                  </label>
+                  </Label>
                 </div>
                 {form.prior_employment_linked && (
                   <Input
@@ -3121,7 +3121,7 @@ export function Wizard({
                   {t("wizard.q12_label", "12. Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:")}
                 </Label>
                 <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q12"
@@ -3135,8 +3135,8 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.yes", "YES")}</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  </Label>
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q12"
@@ -3157,7 +3157,7 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.no", "NO")}</span>
-                  </label>
+                  </Label>
                 </div>
 
                 {form.is_free_from_disputes ? (
@@ -3389,7 +3389,7 @@ export function Wizard({
                   {t("wizard.q13_label", "13. Whether these plots/lands are presently free from any encumbrances? If not, give details:")}
                 </Label>
                 <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q13"
@@ -3404,8 +3404,8 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.yes", "YES")}</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  </Label>
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q13"
@@ -3416,7 +3416,7 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.no", "NO")}</span>
-                  </label>
+                  </Label>
                 </div>
                 {!form.is_free_from_encumbrances && (
                   <Input
@@ -3435,7 +3435,7 @@ export function Wizard({
                   {t("wizard.q14_label", "14. Whether he/she has able to handover peaceful and encumbrance-free possession of above lands to the ECL? If not, give reasons:")}
                 </Label>
                 <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q14"
@@ -3450,8 +3450,8 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.yes", "YES")}</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                  </Label>
+                  <Label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
                       type="radio"
                       name="q14"
@@ -3462,7 +3462,7 @@ export function Wizard({
                       className="accent-emerald-600"
                     />
                     <span>{t("wizard.no", "NO")}</span>
-                  </label>
+                  </Label>
                 </div>
                 {!form.can_handover_possession && (
                   <Input
@@ -3520,7 +3520,7 @@ export function Wizard({
                           : "Employment Nomination Retained — Contributes towards Form-V Nominee Pool eligibility (≥ 2.0000 ac)."}
                       </p>
                     </div>
-                    <label className="flex items-center gap-2 cursor-pointer shrink-0">
+                    <Label className="flex items-center gap-2 cursor-pointer shrink-0">
                       <input
                         type="checkbox"
                         checked={Boolean(pe.opted_monetary_in_lieu_of_employment)}
@@ -3532,7 +3532,7 @@ export function Wizard({
                       <span className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                         Opt for Cash Payout
                       </span>
-                    </label>
+                    </Label>
                   </div>
                 ))}
               </div>
@@ -4166,7 +4166,7 @@ export function Wizard({
             </div>
 
             <div className="rounded-lg border-2 border-success-600/40 bg-success-50/40 p-4 space-y-2">
-              <label className="flex items-start gap-2.5 cursor-pointer">
+              <Label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.certified_accurate}
@@ -4179,7 +4179,7 @@ export function Wizard({
                   <strong>{t("wizard.cert_title")}:</strong>{" "}
                   {t("wizard.cert_text")}
                 </span>
-              </label>
+              </Label>
             </div>
 
             {submitting && (

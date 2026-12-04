@@ -10,6 +10,31 @@ const envSchema = z.object({
   DATABASE_IDLE_TIMEOUT_MS: z.string().optional(),
   DEBUG_PRISMA: z.string().optional(),
   REDIS_URL: z.string().url().optional(),
+  NEXT_PHASE: z.string().optional(),
+  CONFIG_CACHE_TTL_MS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().default(300_000)
+  ),
+  CONFIG_CACHE_L1_MAX_ENTRIES: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().default(500)
+  ),
+  REDIS_CONNECT_TIMEOUT_MS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().default(2_000)
+  ),
+  REDIS_MAX_RETRIES_PER_REQUEST: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().nonnegative().default(1)
+  ),
+  REDIS_FAILURE_COOLDOWN_MS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().default(30_000)
+  ),
+  REDIS_LOG_THROTTLE_MS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().positive().default(60_000)
+  ),
   DOCUMENT_GENERATION_LEASE_DURATION_MS: z.coerce.number().int().positive().default(120_000),
   DOCUMENT_GENERATION_LEASE_RENEW_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
   BULLMQ_LOCK_DURATION_MS: z.coerce.number().int().positive().default(30_000),

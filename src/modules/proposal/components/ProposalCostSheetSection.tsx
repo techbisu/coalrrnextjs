@@ -469,7 +469,7 @@ export function ProposalCostSheetSection({
                   {costDistribution.rehab > 0 && (
                     <div
                       style={{ width: `${costDistribution.rehab}%` }}
-                      className="bg-purple-600 transition-all"
+                      className="bg-brand transition-all"
                       title={`R&R Package: ${costDistribution.rehab}%`}
                     />
                   )}
@@ -497,7 +497,7 @@ export function ProposalCostSheetSection({
                     <span>Reg & Mutation ({costDistribution.statutory}%)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-purple-600" />
+                    <span className="h-2 w-2 rounded-full bg-brand" />
                     <span>R&R Package ({costDistribution.rehab}%)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -595,7 +595,7 @@ export function ProposalCostSheetSection({
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5 hover:bg-muted/30 transition-colors space-y-1.5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
-                  <Users className="h-3.5 w-3.5 text-purple-600" />
+                  <Users className="h-3.5 w-3.5 text-brand" />
                   05. R&R / Rehabilitation Package
                 </span>
                 <span className="text-xs font-mono font-medium">
@@ -1011,7 +1011,7 @@ export function ProposalCostSheetSection({
                         <td className="py-3 px-4 font-mono font-medium">04</td>
                         <td className="py-3 px-4">
                           <div className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Users className="h-3.5 w-3.5 text-purple-600" />
+                            <Users className="h-3.5 w-3.5 text-brand" />
                             R&R / Rehabilitation Package (total_rehab_cost_est)
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5">
@@ -1032,7 +1032,7 @@ export function ProposalCostSheetSection({
                             className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                           />
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-purple-600 dark:text-purple-400">
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-brand dark:text-brand-foreground-strong">
                           {formatINR(form.total_rehab_cost_est)}
                         </td>
                       </tr>

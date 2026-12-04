@@ -81,7 +81,7 @@ export function PossessionOverviewTab({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-muted-foreground">Awaiting physical survey / vacation</span>
+            <span className="text-xs text-muted-foreground">{t('ui.overview.kpi_pending_desc')}</span>
           </CardContent>
         </Card>
 
@@ -118,7 +118,7 @@ export function PossessionOverviewTab({
             {t('ui.overview.gate_title')}
           </CardTitle>
           <CardDescription className="text-xs">
-            Physical possession field teams cannot be deployed until statutory publication, public transparency, and dispute clearances pass.
+            {t('ui.overview.gate_card_desc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -130,11 +130,11 @@ export function PossessionOverviewTab({
               </div>
               {gateStatus?.award_published ? (
                 <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
-                  Published
+                  {t('ui.overview.badge_published')}
                 </Badge>
               ) : (
                 <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs ">
-                  Pending
+                  {t('ui.overview.badge_pending')}
                 </Badge>
               )}
             </div>
@@ -142,15 +142,15 @@ export function PossessionOverviewTab({
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/70 bg-muted/30">
               <div className="space-y-0.5">
                 <span className="text-xs font-semibold">{t('ui.overview.gate_window')}</span>
-                <p className="text-xs text-muted-foreground">Form-III website & notice board</p>
+                <p className="text-xs text-muted-foreground">{t('ui.overview.gate_window_desc')}</p>
               </div>
               {gateStatus?.window_cleared ? (
                 <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
-                  Cleared
+                  {t('ui.overview.badge_window_cleared')}
                 </Badge>
               ) : (
                 <Badge variant="outline" className="border-warning text-brand-foreground-strong bg-warning-soft text-xs ">
-                  Active Window
+                  {t('ui.overview.badge_window_active')}
                 </Badge>
               )}
             </div>
@@ -158,15 +158,15 @@ export function PossessionOverviewTab({
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/70 bg-muted/30">
               <div className="space-y-0.5">
                 <span className="text-xs font-semibold">{t('ui.overview.gate_grievances')}</span>
-                <p className="text-xs text-muted-foreground">Claims dispute & objection count</p>
+                <p className="text-xs text-muted-foreground">{t('ui.overview.gate_grievance_desc')}</p>
               </div>
               {(gateStatus?.active_grievance_count ?? 0) === 0 ? (
                 <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
-                  0 Disputes
+                  {t('ui.overview.badge_grievances_none')}
                 </Badge>
               ) : (
                 <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs ">
-                  {gateStatus?.active_grievance_count} Open Disputes
+                  {t('ui.overview.badge_grievances_open', { count: gateStatus?.active_grievance_count ?? 0 })}
                 </Badge>
               )}
             </div>
@@ -204,10 +204,10 @@ export function PossessionOverviewTab({
             <table className="w-full text-xs text-left">
               <thead className="bg-muted/40 text-muted-foreground font-semibold border-b">
                 <tr>
-                  <th className="py-2.5 px-3">Plot No</th>
-                  <th className="py-2.5 px-3">Mouza & J.L. No</th>
-                  <th className="py-2.5 px-3">Area (Acres)</th>
-                  <th className="py-2.5 px-3">Possession Status</th>
+                  <th className="py-2.5 px-3">{t('ui.overview.col_plot_no')}</th>
+                  <th className="py-2.5 px-3">{t('ui.overview.col_mouza')}</th>
+                  <th className="py-2.5 px-3">{t('ui.overview.col_area')}</th>
+                  <th className="py-2.5 px-3">{t('ui.overview.col_status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60 font-mono">

@@ -1,6 +1,7 @@
 import 'server-only'
 import { db } from '@/lib/db'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { ROLE_NAMES } from '@/core/config/rbac.config'
 import { PAF_FAMILY_FLOW_CODE } from '@/core/workflow/flows/paf.flow'
 import {
   ROUTING_TIERS,
@@ -345,11 +346,12 @@ export async function usersForDesk(
   if (
     role === 'AdjacentCollierySurveyor' ||
     role === 'Surveyor' ||
-    canonicalTitle === 'Surveyor'
+    canonicalTitle === ROLE_NAMES.UNIT_SURVEYOR
   ) {
     matchingRoleNames = Array.from(
       new Set([
         ...matchingRoleNames,
+        ROLE_NAMES.UNIT_SURVEYOR,
         'Surveyor',
         'Unit Surveyor',
         'Colliery Surveyor',
@@ -360,13 +362,15 @@ export async function usersForDesk(
   } else if (
     role === 'Colliery Manager' ||
     role === 'CollieryManager' ||
-    canonicalTitle === 'Colliery Manager' ||
+    canonicalTitle === ROLE_NAMES.COLLIERY_MANAGER ||
     role === 'Project Agent' ||
-    canonicalTitle === 'Project Agent'
+    canonicalTitle === ROLE_NAMES.PROJECT_AGENT
   ) {
     matchingRoleNames = Array.from(
       new Set([
         ...matchingRoleNames,
+        ROLE_NAMES.COLLIERY_MANAGER,
+        ROLE_NAMES.PROJECT_AGENT,
         'Colliery Manager',
         'CollieryManager',
         'Project Agent',
@@ -382,6 +386,10 @@ export async function usersForDesk(
     matchingRoleNames = Array.from(
       new Set([
         ...matchingRoleNames,
+        ROLE_NAMES.UNIT_SURVEYOR,
+        ROLE_NAMES.COLLIERY_MANAGER,
+        ROLE_NAMES.PROJECT_AGENT,
+        ROLE_NAMES.LAND_CLERK,
         'Surveyor',
         'Unit Surveyor',
         'Colliery Surveyor',
@@ -499,7 +507,7 @@ export async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | n
   // First, check single typed workflow mapping configuration
   const mapped = resolveTierForRole(role)
   if (mapped) {
-    return mapped === 'board' ? 'hq' : mapped
+    return mapped
   }
 
   // Second, query Prisma model relations without raw SQL
@@ -529,7 +537,7 @@ export async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | n
         const pName = rhp.permission?.name
         if (pName === ROUTING_TIERS.UNIT) return 'unit'
         if (pName === ROUTING_TIERS.AREA) return 'area'
-        if (pName === ROUTING_TIERS.HQ || pName === ROUTING_TIERS.BOARD) return 'hq'
+        if (pName === ROUTING_TIERS.HQ) return 'hq'
       }
     }
   } catch (error) {

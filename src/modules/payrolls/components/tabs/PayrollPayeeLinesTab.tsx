@@ -262,40 +262,6 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
         <PayeeBankCell line={r} onOpen={() => setBankModalLine(r)} />
       ),
     },
-    {
-      key: '_actions',
-      header: t('col_actions', 'Actions'),
-      align: 'right',
-      render: (r) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 text-muted-foreground hover:text-primary"
-            onClick={() => setInspectLine(r)}
-            title={t('inspect_title_attr', 'Inspect statutory formula & rate breakdown')}
-          >
-            <Info className="h-3.5 w-3.5" />
-          </Button>
-          {isDrafting ? (
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7 text-muted-foreground hover:text-destructive"
-              onClick={() => setLineToDelete(r)}
-              disabled={deleteLine.isPending}
-              title={t('remove_line_title', 'Remove payee line')}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          ) : (
-            <span title={t('locked_title', 'Locked after drafting stage')}>
-              <Lock className="h-3 w-3 text-muted-foreground/30" />
-            </span>
-          )}
-        </div>
-      ),
-    },
   ]
 
   const lines = payroll.lines || []
@@ -333,6 +299,35 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
           getRowId={(r) => r.id}
           pageSize={10}
           emptyMessage={t('payees_empty', 'No payees added to this compensation payroll yet.')}
+          actions={(r) => (
+            <div className="flex items-center justify-end gap-1">
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 text-muted-foreground hover:text-primary"
+                onClick={() => setInspectLine(r)}
+                title={t('inspect_title_attr', 'Inspect statutory formula & rate breakdown')}
+              >
+                <Info className="h-3.5 w-3.5" />
+              </Button>
+              {isDrafting ? (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                  onClick={() => setLineToDelete(r)}
+                  disabled={deleteLine.isPending}
+                  title={t('remove_line_title', 'Remove payee line')}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              ) : (
+                <span title={t('locked_title', 'Locked after drafting stage')}>
+                  <Lock className="h-3 w-3 text-muted-foreground/30" />
+                </span>
+              )}
+            </div>
+          )}
         />
 
         {lines.length > 0 && (

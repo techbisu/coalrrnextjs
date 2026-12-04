@@ -9,6 +9,7 @@ import {
   DialogDescription,
 } from '@/shared/components/ui/dialog'
 import { Badge } from '@/shared/components/ui/badge'
+import { Label } from '@/shared/components/ui/label'
 import { Button } from '@/shared/components/ui/button'
 import {
   CheckCircle2,
@@ -73,7 +74,7 @@ export const DISBURSEMENT_STATE_META: Record<
   },
   SETTLED: {
     label: 'Payment Settled',
-    badgeColor: 'bg-purple-50 text-purple-800 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800',
+    badgeColor: 'bg-brand-soft text-brand-foreground-strong border-brand-soft-ring dark:bg-brand-foreground-strong/40 dark:text-brand-soft dark:border-brand-foreground-strong',
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
     description: 'Bank reconciliation completed & bank ledger updated',
     step: 4,
@@ -247,9 +248,9 @@ export function CitizenPaymentProgressDialog({
         {/* Claim Selector if citizen holds multiple claims */}
         {claims.length > 1 && (
           <div className="space-y-1.5 pt-2">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               {t('payment.select_claim', 'Select Claim')}
-            </label>
+            </Label>
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {claims.map((claim) => {
                 const isSelected = claim.id === selectedClaimId

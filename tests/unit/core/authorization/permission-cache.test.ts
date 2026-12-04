@@ -11,7 +11,12 @@ vi.mock('@/lib/auth', () => ({
   getCurrentUser: vi.fn(),
 }))
 
+vi.mock('@/lib/citizen-auth', () => ({
+  getCurrentCitizen: vi.fn().mockResolvedValue(null),
+}))
+
 vi.mock('@/infrastructure/di/Container', () => ({
+  Container: {},
   authService: {
     can: vi.fn(),
     canAny: vi.fn(),

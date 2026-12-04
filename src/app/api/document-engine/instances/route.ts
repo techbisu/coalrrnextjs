@@ -16,7 +16,7 @@ import { ok, badRequest, serverError } from '@/app/api/_lib'
  */
 export async function GET(request: NextRequest) {
   try {
-    const auth = await authorizeApi('project.view')
+    const auth = await authorizeApi('project.view', { allowCitizen: false })
     if (!auth.success) return auth.response
 
     const { searchParams } = new URL(request.url)

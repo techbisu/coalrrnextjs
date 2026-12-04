@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
-import { UniversalDataTable, UniversalColumn } from '@/shared/components/coalrr/UniversalDataTable';
+import { DataTable, type Column } from '@/shared/components/coalrr';
 
 interface TestItem {
   id: string;
@@ -11,30 +11,30 @@ interface TestItem {
   net_area: number;
 }
 
-describe('UniversalDataTable column ordering and responsiveness', () => {
-  const columns: UniversalColumn<TestItem>[] = [
+describe('DataTable column ordering and responsiveness', () => {
+  const columns: Column<TestItem>[] = [
     {
       key: 'plot_number',
       header: 'Plot No. & Mouza',
-      weight: 1.0,
+      priority: 1,
       render: (r) => <span>{r.plot_number}</span>,
     },
     {
       key: 'land_type',
       header: 'Land Type',
-      weight: 1.2,
+      priority: 1,
       render: (r) => <span>{r.land_type}</span>,
     },
     {
       key: 'gross_area',
       header: 'Gross Area',
-      weight: 1.4,
+      priority: 2,
       render: (r) => <span>{r.gross_area} Ac</span>,
     },
     {
       key: 'net_area',
       header: 'Net Area',
-      weight: 1.8,
+      priority: 3,
       render: (r) => <span>{r.net_area} Ac</span>,
     },
   ];
@@ -51,7 +51,7 @@ describe('UniversalDataTable column ordering and responsiveness', () => {
 
   it('preserves the declared column order with Plot No. & Mouza in the first position', () => {
     render(
-      <UniversalDataTable
+      <DataTable
         columns={columns}
         data={mockData}
         getRowId={(r) => r.id}
@@ -71,7 +71,7 @@ describe('UniversalDataTable column ordering and responsiveness', () => {
 
   it('renders table data rows correctly under their respective columns', () => {
     render(
-      <UniversalDataTable
+      <DataTable
         columns={columns}
         data={mockData}
         getRowId={(r) => r.id}

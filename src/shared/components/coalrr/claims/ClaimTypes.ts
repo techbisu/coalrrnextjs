@@ -130,10 +130,74 @@ export interface PlotEntry {
   opted_monetary_in_lieu?: boolean;
 }
 
-export async function fetchClaims(): Promise<Claim[]> {
-  const r = await fetch("/api/claims");
+function normalizeClaimRecord(raw: any): Claim {
+  const plots = Array.isArray(raw?.plots)
+    ? raw.plots
+    : Array.isArray(raw?.form_i_claim_plot)
+    ? raw.form_i_claim_plot
+    : [];
+  const computedShare = plots.reduce(
+    (acc: number, p: any) =>
+      acc +
+      Number(
+        p?.own_share_acres ?? p?.share_area_acres ?? p?.share_acres ?? 0
+      ),
+    0
+  );
+  const submittedAt = raw?.submitted_at ?? null;
+  const entryTs = raw?.entry_ts ?? submittedAt ?? new Date().toISOString();
+  const twEndsAt =
+    raw?.transparency_window_ends_at ??
+    (submittedAt
+      ? new Date(new Date(submittedAt).getTime() + 21 * 86400000).toISOString()
+      : null);
+
+  return {
+    ...raw,
+    plots,
+    plot_count: raw?.plot_count ?? (plots.length > 0 ? plots.length : 1),
+    own_share_acres:
+      raw?.own_share_acres !== undefined && raw?.own_share_acres !== null
+        ? raw.own_share_acres
+        : computedShare,
+    plot_id: raw?.plot_id ?? plots[0]?.id ?? "",
+    plot_number: raw?.plot_number ?? plots[0]?.plot_no ?? "",
+    mouza: raw?.mouza ?? plots[0]?.mouza ?? "",
+    land_type: raw?.land_type ?? "",
+    opted_monetary_in_lieu_of_employment:
+      raw?.opted_monetary_in_lieu_of_employment ??
+      raw?.opted_monetary_in_lieu ??
+      false,
+    submitted_at: submittedAt,
+    transparency_window_ends_at: twEndsAt,
+    daysRemaining:
+      raw?.daysRemaining !== undefined
+        ? raw.daysRemaining
+        : twEndsAt
+        ? Math.ceil((new Date(twEndsAt).getTime() - Date.now()) / 86400000)
+        : null,
+    entry_ts: entryTs,
+  };
+}
+
+/**
+ * Fetches Form-I claims scoped strictly to the caller's portal realm:
+ * - Citizen portal (`isCitizen = true`): queries `/api/citizen/claims` (PII-minimized, owner-scoped).
+ * - Internal ECL staff (`isCitizen = false`): queries `/api/claims` (staff registry).
+ */
+export async function fetchClaims(isCitizen = false): Promise<Claim[]> {
+  const endpoint = isCitizen ? "/api/citizen/claims" : "/api/claims";
+  const r = await fetch(endpoint);
   if (!r.ok) throw new Error("Failed to load claims");
-  return r.json();
+  const json = await r.json();
+  const list = Array.isArray(json)
+    ? json
+    : Array.isArray(json?.data)
+    ? json.data
+    : Array.isArray(json?.claims)
+    ? json.claims
+    : [];
+  return list.map(normalizeClaimRecord);
 }
 
 export interface PlotFilterParams {
@@ -159,7 +223,16 @@ export async function fetchPlots(filters?: PlotFilterParams): Promise<PlotItem[]
   return r.json();
 }
 
-export async function fetchProjects(): Promise<any[]> {
+export interface StaffQueryOptions {
+  /** Must remain `false` in citizen portal views (`allowCitizen: false` on backend). */
+  enabled?: boolean;
+}
+
+/**
+ * Staff-only project list query (`/api/projects` enforces `allowCitizen: false`).
+ */
+export async function fetchProjects(options?: StaffQueryOptions): Promise<any[]> {
+  if (options?.enabled === false) return [];
   const r = await fetch("/api/projects");
   if (!r.ok) return [];
   const json = await r.json();
@@ -167,14 +240,22 @@ export async function fetchProjects(): Promise<any[]> {
   return Array.isArray(list) ? list : [];
 }
 
-export async function fetchForm2Batches(): Promise<any[]> {
+/**
+ * Staff-only Form-II inquiry batch query (`/api/document-engine/instances` enforces `allowCitizen: false`).
+ */
+export async function fetchForm2Batches(options?: StaffQueryOptions): Promise<any[]> {
+  if (options?.enabled === false) return [];
   const r = await fetch("/api/document-engine/instances?template_code=FORM_II");
   if (!r.ok) return [];
   const json = await r.json();
   return Array.isArray(json.data) ? json.data : [];
 }
 
-export async function fetchForm3Batches(): Promise<any[]> {
+/**
+ * Staff-only Form-III allotment batch query (`/api/document-engine/instances` enforces `allowCitizen: false`).
+ */
+export async function fetchForm3Batches(options?: StaffQueryOptions): Promise<any[]> {
+  if (options?.enabled === false) return [];
   const r = await fetch("/api/document-engine/instances?template_code=FORM_III");
   if (!r.ok) return [];
   const json = await r.json();

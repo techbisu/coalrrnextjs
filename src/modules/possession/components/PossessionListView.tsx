@@ -197,63 +197,6 @@ export function PossessionListView() {
         </span>
       ),
     },
-    {
-      key: 'actions',
-      header: t('ui.list.col_actions'),
-      align: 'right',
-      render: (row) => {
-        const isDpOrRfctlarr = row.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE || row.acq_mode_id === ACQ_MODE_ID.RFCTLARR
-        const hasPendingPlots = row.plots_possessed < row.total_plots
-
-        return (
-          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-            {isDpOrRfctlarr && hasPendingPlots && (
-              <Can permission="possession.dispatch">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs gap-1 border-success/40 text-success hover:bg-success-soft hover:text-success"
-                  onClick={() => {
-                    setSelectedProposalForDirect(row)
-                    setDirectPossessionModalOpen(true)
-                  }}
-                  title="Direct physical possession without extra proposal"
-                >
-                  <Stamp className="h-3 w-3" /> {t('ui.list.btn_direct')}
-                </Button>
-              </Can>
-            )}
-
-            {/* CBA formal dispatch — acts on THIS row only (never rows[0]). */}
-            {row.acq_mode_id === ACQ_MODE_ID.CBA && hasPendingPlots && (
-              <Can permission="possession.dispatch">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs gap-1 border-primary/40 text-primary"
-                  onClick={() => {
-                    setSelectedProposalForDispatch(row.proposal_id)
-                    setDispatchModalOpen(true)
-                  }}
-                  title="Dispatch field team for this CBA proposal"
-                >
-                  <Send className="h-3 w-3" /> Dispatch
-                </Button>
-              </Can>
-            )}
-
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs gap-1"
-              onClick={() => router.push(`/possession/${row.proposal_id}`)}
-            >
-              Open <ExternalLink className="h-3 w-3" />
-            </Button>
-          </div>
-        )
-      },
-    },
   ]
 
   const totalPlotsOverall = rows.reduce((s, r) => s + r.total_plots, 0)
@@ -391,9 +334,60 @@ export function PossessionListView() {
         data={filteredData}
         getRowId={(r) => r.proposal_id}
         loading={isLoading}
-        emptyMessage="{t('ui.list.empty')}"
+        emptyMessage={t('ui.list.empty')}
         onRowClick={(r) => router.push(`/possession/${r.proposal_id}`)}
         pageSize={10}
+        actions={(row) => {
+          const isDpOrRfctlarr = row.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE || row.acq_mode_id === ACQ_MODE_ID.RFCTLARR
+          const hasPendingPlots = row.plots_possessed < row.total_plots
+          return (
+            <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+              {isDpOrRfctlarr && hasPendingPlots && (
+                <Can permission="possession.dispatch">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs gap-1 border-success/40 text-success hover:bg-success-soft hover:text-success"
+                    onClick={() => {
+                      setSelectedProposalForDirect(row)
+                      setDirectPossessionModalOpen(true)
+                    }}
+                    title="Direct physical possession without extra proposal"
+                  >
+                    <Stamp className="h-3 w-3" /> {t('ui.list.btn_direct')}
+                  </Button>
+                </Can>
+              )}
+
+              {/* CBA formal dispatch — acts on THIS row only (never rows[0]). */}
+              {row.acq_mode_id === ACQ_MODE_ID.CBA && hasPendingPlots && (
+                <Can permission="possession.dispatch">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs gap-1 border-primary/40 text-primary"
+                    onClick={() => {
+                      setSelectedProposalForDispatch(row.proposal_id)
+                      setDispatchModalOpen(true)
+                    }}
+                    title="Dispatch field team for this CBA proposal"
+                  >
+                    <Send className="h-3 w-3" /> Dispatch
+                  </Button>
+                </Can>
+              )}
+
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs gap-1"
+                onClick={() => router.push(`/possession/${row.proposal_id}`)}
+              >
+                Open <ExternalLink className="h-3 w-3" />
+              </Button>
+            </div>
+          )
+        }}
       />
 
       {/* Modal 1: Direct Physical Possession Modal */}

@@ -41,6 +41,8 @@ export function RoleFormDialog({ mode, initialData, onSuccess, trigger }: {
 
   const form = useForm<z.infer<typeof roleSchema>>({
     resolver: zodResolver(roleSchema),
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
     defaultValues: {
       name: initialData?.name || '',
       display_name: initialData?.display_name || '',
@@ -110,9 +112,19 @@ export function RoleFormDialog({ mode, initialData, onSuccess, trigger }: {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Role Key</FormLabel>
+                  <FormLabel>Role Key (UPPER_SNAKE_CASE)</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. system_admin" {...field} disabled={mode === 'edit'} />
+                    <Input
+                      placeholder="e.g. UNIT_SURVEYOR"
+                      {...field}
+                      onChange={(e) => {
+                        const normalized = e.target.value
+                          .toUpperCase()
+                          .replace(/[^A-Z0-9_]+/g, '_')
+                        field.onChange(normalized)
+                      }}
+                      disabled={mode === 'edit'}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -126,12 +138,16 @@ export function RoleFormDialog({ mode, initialData, onSuccess, trigger }: {
                   <FormLabel>Display Name</FormLabel>
                   <FormControl>
                     <Input 
-                      placeholder="e.g. System Administrator" 
+                      placeholder="e.g. Unit Surveyor" 
                       {...field} 
                       onChange={(e) => {
                         field.onChange(e)
                         if (mode === 'create') {
-                          const autoName = e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+                          const autoName = e.target.value
+                            .trim()
+                            .toUpperCase()
+                            .replace(/[^A-Z0-9]+/g, '_')
+                            .replace(/^_+|_+$/g, '')
                           form.setValue('name', autoName, { shouldValidate: true })
                         }
                       }}

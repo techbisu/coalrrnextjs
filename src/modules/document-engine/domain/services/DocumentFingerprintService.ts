@@ -26,23 +26,17 @@ export interface DocumentFingerprintCalculationInput {
 }
 
 export class DocumentFingerprintService {
-  /**
-   * Computes SHA-256 hex digest of a UTF-8 string.
-   */
+  /** Computes SHA-256 hex digest of a UTF-8 string. */
   static sha256(content: string): string {
     return createHash('sha256').update(content, 'utf8').digest('hex');
   }
 
-  /**
-   * Deterministically serializes values with sorted keys.
-   */
+  /** Deterministically serializes values with sorted keys. */
   static canonicalize(obj: any): string {
     return canonicalizeJson(obj);
   }
 
-  /**
-   * Derives a deterministic version hash for the document template.
-   */
+  /** Derives a deterministic version hash for the document template. */
   static computeTemplateVersionHash(template: {
     template_code: string;
     storage_path?: string | null;
@@ -59,9 +53,7 @@ export class DocumentFingerprintService {
     return this.sha256(raw);
   }
 
-  /**
-   * Computes SHA-256 digest of resolved data fields & tables.
-   */
+  /** Computes SHA-256 digest of resolved data fields & tables. */
   static computeResolverPayloadHash(resolvedData: {
     fields?: Record<string, any>;
     tables?: Record<string, any[]>;
@@ -69,8 +61,7 @@ export class DocumentFingerprintService {
     return this.sha256(this.canonicalize(resolvedData || {}));
   }
 
-  /**
-   * Computes the canonical document fingerprint:
+  /** Computes the canonical document fingerprint:
    * SHA-256(T_code || T_ver_hash || D_form || S_sigs || R_state || L_status || P_resolver_hash)
    */
   static computeFingerprint(input: DocumentFingerprintCalculationInput): string {
@@ -84,5 +75,13 @@ export class DocumentFingerprintService {
       input.resolverPayloadHash,
     ];
     return this.sha256(parts.join('||'));
+  }
+
+  /** Verifies the stored document fingerprint against a recomputed one.
+   * Returns true if the fingerprint is valid (no drift/tampering).
+   */
+  static verifySignatureIntegrity(storedFingerprint: string, input: DocumentFingerprintCalculationInput): boolean {
+    const computed = this.computeFingerprint(input);
+    return computed === storedFingerprint;
   }
 }

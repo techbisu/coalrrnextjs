@@ -6,34 +6,40 @@ export async function seedUsers(db: PrismaClient) {
   console.log('Seeding users across Unit, Area, and HQ roles...')
   const hash = crypto.createHash('sha256').update('demo1234').digest('hex');
   const users = [
-    // ── 4 Unit Roles ────────────────────────────────────────────────────────
-    { email: 'landclerk@coalrr.gov.in', name: 'Land Clerk', designation: 'Land Clerk / Rev. Inspector', tenant_id: 'ecl' },
+    // ── Unit Users (tier.unit_office) ───────────────────────────────────────
+    { email: 'landclerk@coalrr.gov.in', name: 'Land Clerk', designation: 'Land Clerk', tenant_id: 'ecl' },
     { email: 'unit@coalrr.gov.in', name: 'Biswajit Nandi', designation: 'Unit Surveyor', tenant_id: 'ecl' },
     { email: 'manager@coalrr.gov.in', name: 'Colliery Manager', designation: 'Colliery Manager', tenant_id: 'ecl' },
-    { email: 'agent@coalrr.gov.in', name: 'Project Agent', designation: 'Colliery Agent', tenant_id: 'ecl' },
+    { email: 'agent@coalrr.gov.in', name: 'Project Agent', designation: 'Project Agent', tenant_id: 'ecl' },
 
-    // ── 3 Area Roles ────────────────────────────────────────────────────────
-    { email: 'area@coalrr.gov.in', name: 'Area Land Officer', designation: 'Area Land Dealing Officer', tenant_id: 'ecl' },
-    { email: 'landcell@coalrr.gov.in', name: 'Area Land Cell Member', designation: 'Land Cell Committee Member', tenant_id: 'ecl' },
+    // ── Area Users (tier.area_office) ───────────────────────────────────────
+    { email: 'area@coalrr.gov.in', name: 'Area Land Officer', designation: 'Area Land Officer', tenant_id: 'ecl' },
+    { email: 'landcell@coalrr.gov.in', name: 'Area Land Cell Member', designation: 'Area Land Cell Member', tenant_id: 'ecl' },
     { email: 'areagm@coalrr.gov.in', name: 'Area General Manager', designation: 'Area General Manager', tenant_id: 'ecl' },
 
-    // ── 5 HQ Roles ──────────────────────────────────────────────────────────
-    { email: 'landofficer.lre@coalrr.gov.in', name: 'Land Officer LRE', designation: 'Land Officer (L&RE HQ)', tenant_id: 'ecl' },
-    { email: 'gm.lre@coalrr.gov.in', name: 'GM LRE', designation: 'General Manager (L&RE HQ)', tenant_id: 'ecl' },
-    { email: 'gm.planning@coalrr.gov.in', name: 'GM Planning', designation: 'General Manager (Planning HQ)', tenant_id: 'ecl' },
-    { email: 'gm.finance@coalrr.gov.in', name: 'GM Finance', designation: 'General Manager (Finance HQ)', tenant_id: 'ecl' },
-    { email: 'gm.safety@coalrr.gov.in', name: 'GM Safety', designation: 'General Manager (Safety HQ)', tenant_id: 'ecl' },
+    // ── HQ L&RE Users (tier.hq_office — ADR DEC-56: L&RE Dept & GM LRE only) ─
+    { email: 'landofficer.lre@coalrr.gov.in', name: 'Land Officer LRE', designation: 'Land Officer (L&RE)', tenant_id: 'ecl' },
+    { email: 'gm.lre@coalrr.gov.in', name: 'GM LRE', designation: 'General Manager (L&RE)', tenant_id: 'ecl' },
 
-    // ── Apex & Admin Roles ──────────────────────────────────────────────────
-    // Apex authorities (CMD, Board, Functional Directors) are strictly offline with zero interactive accounts (DEC-40, AGENTS.md).
-    { email: 'superadmin@coalrr.in', name: 'System Super Admin', designation: 'Super Admin', tenant_id: 'ecl' },
+    // ── System Administrator ────────────────────────────────────────────────
+    // Offline authorities (CMD, Board, Functional Directors, non-LRE GMs) have ZERO interactive accounts.
+    { email: 'superadmin@coalrr.in', name: 'System Super Admin', designation: 'General Manager (L&RE)', tenant_id: 'ecl' },
   ];
 
-  // Offline Apex Authority Invariant (DEC-40, AGENTS.md):
-  // Corporate apex authorities (CMD, Board, Functional Directors) have ZERO interactive login accounts.
-  // Deactivate any legacy cmd interactive account if present.
+  // Offline Authority Invariant (ADR DEC-56, AGENTS.md):
+  // Corporate apex & non-LRE authorities have ZERO interactive login accounts.
+  // Deactivate any legacy cmd or non-LRE HQ interactive accounts if present.
   await db.user.updateMany({
-    where: { email: 'cmd@coalrr.gov.in' },
+    where: {
+      email: {
+        in: [
+          'cmd@coalrr.gov.in',
+          'gm.planning@coalrr.gov.in',
+          'gm.finance@coalrr.gov.in',
+          'gm.safety@coalrr.gov.in',
+        ],
+      },
+    },
     data: { is_active: false, updt_ts: new Date() },
   }).catch(() => null);
 

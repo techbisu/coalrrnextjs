@@ -11,35 +11,33 @@
  * - Universal Naming (DEC-6)
  */
 
+import { ROLE_NAMES, TIER_PERMISSION_CODES } from './rbac.config'
+
 export const ROUTING_TIERS = {
-  UNIT: 'tier.unit_office',
-  AREA: 'tier.area_office',
-  HQ: 'tier.hq_office',
-  BOARD: 'tier.board',
+  UNIT: TIER_PERMISSION_CODES.UNIT_OFFICE,
+  AREA: TIER_PERMISSION_CODES.AREA_OFFICE,
+  HQ: TIER_PERMISSION_CODES.HQ_OFFICE,
 } as const
 
 export type RoutingTier = (typeof ROUTING_TIERS)[keyof typeof ROUTING_TIERS]
-export type RoutingLevel = 'UNIT' | 'AREA' | 'HQ' | 'BOARD'
+export type RoutingLevel = 'UNIT' | 'AREA' | 'HQ'
 
 export const TIER_PERM_TO_LEVEL: Record<RoutingTier, RoutingLevel> = {
   [ROUTING_TIERS.UNIT]: 'UNIT',
   [ROUTING_TIERS.AREA]: 'AREA',
   [ROUTING_TIERS.HQ]: 'HQ',
-  [ROUTING_TIERS.BOARD]: 'BOARD',
 }
 
 export const LEVEL_TO_TIER_PERM: Record<RoutingLevel, RoutingTier> = {
   UNIT: ROUTING_TIERS.UNIT,
   AREA: ROUTING_TIERS.AREA,
   HQ: ROUTING_TIERS.HQ,
-  BOARD: ROUTING_TIERS.BOARD,
 }
 
 export const TIER_HIERARCHY_RANK: Record<RoutingLevel, number> = {
   UNIT: 1,
   AREA: 2,
   HQ: 3,
-  BOARD: 4,
 }
 
 export interface OperationalRoleDefinition {
@@ -52,10 +50,11 @@ export interface OperationalRoleDefinition {
 export const CANONICAL_OPERATIONAL_ROLES: readonly OperationalRoleDefinition[] = [
   // UNIT Tier
   {
-    canonicalRole: 'Surveyor',
+    canonicalRole: ROLE_NAMES.UNIT_SURVEYOR,
     tier: ROUTING_TIERS.UNIT,
     level: 'UNIT',
     aliases: [
+      ROLE_NAMES.UNIT_SURVEYOR,
       'Surveyor',
       'Unit Surveyor',
       'Colliery Surveyor',
@@ -65,53 +64,63 @@ export const CANONICAL_OPERATIONAL_ROLES: readonly OperationalRoleDefinition[] =
       'AdjacentCollierySurveyor',
       'Adjacent Surveyor',
       'AdjacentSurveyor',
+      'Unit Officer',
+      'UnitOfficer',
     ],
   },
   {
-    canonicalRole: 'Colliery Manager',
+    canonicalRole: ROLE_NAMES.COLLIERY_MANAGER,
     tier: ROUTING_TIERS.UNIT,
     level: 'UNIT',
-    aliases: ['Colliery Manager', 'CollieryManager', 'Mine Manager', 'MineManager'],
+    aliases: [ROLE_NAMES.COLLIERY_MANAGER, 'Colliery Manager', 'CollieryManager', 'Mine Manager', 'MineManager'],
   },
   {
-    canonicalRole: 'Project Agent',
+    canonicalRole: ROLE_NAMES.PROJECT_AGENT,
     tier: ROUTING_TIERS.UNIT,
     level: 'UNIT',
-    aliases: ['Project Agent', 'ProjectAgent', 'Project Officer', 'ProjectOfficer'],
+    aliases: [ROLE_NAMES.PROJECT_AGENT, 'Project Agent', 'ProjectAgent', 'Project Officer', 'ProjectOfficer'],
   },
   {
-    canonicalRole: 'Land Clerk',
+    canonicalRole: ROLE_NAMES.LAND_CLERK,
     tier: ROUTING_TIERS.UNIT,
     level: 'UNIT',
-    aliases: ['Land Clerk', 'LandClerk', 'Clerk', 'Unit Clerk'],
+    aliases: [ROLE_NAMES.LAND_CLERK, 'Land Clerk', 'LandClerk', 'Clerk', 'Unit Clerk', 'Revenue Inspector'],
   },
   {
-    canonicalRole: 'Unit Office',
+    canonicalRole: ROLE_NAMES.UNIT_DEO,
     tier: ROUTING_TIERS.UNIT,
     level: 'UNIT',
-    aliases: ['Unit Office', 'UnitOffice', 'Unit Officer', 'UnitOfficer'],
+    aliases: [ROLE_NAMES.UNIT_DEO, 'Unit DEO', 'Deo', 'DEO'],
   },
 
   // AREA Tier
   {
-    canonicalRole: 'Area Land Officer',
+    canonicalRole: ROLE_NAMES.AREA_LAND_OFFICER,
     tier: ROUTING_TIERS.AREA,
     level: 'AREA',
     aliases: [
+      ROLE_NAMES.AREA_LAND_OFFICER,
       'Area Land Officer',
       'AreaLandOfficer',
-      'Area Land Cell Member',
-      'AreaLandCellMember',
+      'Area Officer',
+      'AreaOfficer',
       'Area Revenue Officer',
       'AreaRevenueOfficer',
       'ARO',
     ],
   },
   {
-    canonicalRole: 'Area General Manager',
+    canonicalRole: ROLE_NAMES.AREA_LAND_CELL_MEMBER,
+    tier: ROUTING_TIERS.AREA,
+    level: 'AREA',
+    aliases: [ROLE_NAMES.AREA_LAND_CELL_MEMBER, 'Area Land Cell Member', 'AreaLandCellMember'],
+  },
+  {
+    canonicalRole: ROLE_NAMES.AREA_GENERAL_MANAGER,
     tier: ROUTING_TIERS.AREA,
     level: 'AREA',
     aliases: [
+      ROLE_NAMES.AREA_GENERAL_MANAGER,
       'Area General Manager',
       'AreaGeneralManager',
       'Area GM',
@@ -126,121 +135,55 @@ export const CANONICAL_OPERATIONAL_ROLES: readonly OperationalRoleDefinition[] =
     ],
   },
   {
-    canonicalRole: 'Area Finance Manager',
+    canonicalRole: ROLE_NAMES.AREA_FINANCE_MANAGER,
     tier: ROUTING_TIERS.AREA,
     level: 'AREA',
-    aliases: ['Area Finance Manager', 'AreaFinanceManager', 'Area FM', 'AreaFM'],
-  },
-  {
-    canonicalRole: 'Area Office',
-    tier: ROUTING_TIERS.AREA,
-    level: 'AREA',
-    aliases: ['Area Office', 'AreaOffice', 'Area Officer', 'AreaOfficer'],
-  },
-  {
-    canonicalRole: 'Area Personnel Manager',
-    tier: ROUTING_TIERS.AREA,
-    level: 'AREA',
-    aliases: [
-      'Area Personnel Manager',
-      'AreaPersonnelManager',
-      'Area PM',
-      'AreaPM',
-      'APM',
-    ],
+    aliases: [ROLE_NAMES.AREA_FINANCE_MANAGER, 'Area Finance Manager', 'AreaFinanceManager', 'Area FM', 'AreaFM'],
   },
 
-  // HQ Tier
+  // HQ L&RE Tier
   {
-    canonicalRole: 'GM LRE',
-    tier: ROUTING_TIERS.HQ,
-    level: 'HQ',
-    aliases: ['GM LRE', 'GMLre', 'GM Lre', 'GM_LRE', 'Land Officer LRE', 'LandOfficerLRE'],
-  },
-  {
-    canonicalRole: 'HQ Personnel Officer',
+    canonicalRole: ROLE_NAMES.LAND_OFFICER_LRE,
     tier: ROUTING_TIERS.HQ,
     level: 'HQ',
     aliases: [
-      'HQ Personnel Officer',
-      'HQPersonnelOfficer',
-      'Personnel Officer',
-      'PersonnelOfficer',
-      'HQ Personnel Manager',
-      'HQPersonnelManager',
-    ],
-  },
-  {
-    canonicalRole: 'HQ Land Officer',
-    tier: ROUTING_TIERS.HQ,
-    level: 'HQ',
-    aliases: [
+      ROLE_NAMES.LAND_OFFICER_LRE,
+      'Land Officer LRE',
+      'LandOfficerLRE',
+      'Land Officer (L&RE)',
       'HQ Land Officer',
       'HQLandOfficer',
-      'HQ Revenue Officer',
-      'HQRevenueOfficer',
     ],
   },
   {
-    canonicalRole: 'GM Planning',
+    canonicalRole: ROLE_NAMES.GM_LRE,
     tier: ROUTING_TIERS.HQ,
     level: 'HQ',
-    aliases: ['GM Planning', 'GMPlanning'],
-  },
-  {
-    canonicalRole: 'GM Finance',
-    tier: ROUTING_TIERS.HQ,
-    level: 'HQ',
-    aliases: ['GM Finance', 'GMFinance'],
-  },
-  {
-    canonicalRole: 'GM Safety',
-    tier: ROUTING_TIERS.HQ,
-    level: 'HQ',
-    aliases: ['GM Safety', 'GMSafety'],
-  },
-  {
-    canonicalRole: 'Director Technical',
-    tier: ROUTING_TIERS.HQ,
-    level: 'HQ',
-    aliases: ['Director Technical', 'DirectorTechnical', 'DT'],
-  },
-  {
-    canonicalRole: 'CMD',
-    tier: ROUTING_TIERS.HQ,
-    level: 'HQ',
-    aliases: ['CMD', 'Chairman and Managing Director'],
-  },
-  {
-    canonicalRole: 'HQ Office',
-    tier: ROUTING_TIERS.HQ,
-    level: 'HQ',
-    aliases: ['HQ Office', 'HQOffice', 'HQ Officer', 'HQOfficer'],
-  },
-  {
-    canonicalRole: 'System',
-    tier: ROUTING_TIERS.HQ,
-    level: 'HQ',
-    aliases: ['System', 'system'],
+    aliases: [
+      ROLE_NAMES.GM_LRE,
+      'GM LRE',
+      'GMLre',
+      'GM Lre',
+      'General Manager (L&RE)',
+    ],
   },
 
-  // BOARD Tier
+  // System Admin
   {
-    canonicalRole: 'Board',
-    tier: ROUTING_TIERS.BOARD,
-    level: 'BOARD',
-    aliases: ['Board', 'board', 'Board of Directors'],
-  },
-  {
-    canonicalRole: 'Company Secretary',
-    tier: ROUTING_TIERS.BOARD,
-    level: 'BOARD',
-    aliases: ['Company Secretary', 'CompanySecretary', 'CS'],
+    canonicalRole: ROLE_NAMES.SUPER_ADMINISTRATOR,
+    tier: ROUTING_TIERS.HQ,
+    level: 'HQ',
+    aliases: [ROLE_NAMES.SUPER_ADMINISTRATOR, 'Super Administrator', 'SuperAdministrator', 'Admin', 'System'],
   },
 ] as const
 
 export function normalizeRoleKey(role: string): string {
-  return role.toLowerCase().replace(/[\s\-_]+/g, '').replace(/officer$/, 'office')
+  return role
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .toUpperCase()
+    .replace(/[\s\-]+/g, '_')
 }
 
 const ROLE_LOOKUP_MAP = new Map<string, OperationalRoleDefinition>()
@@ -365,40 +308,39 @@ export const WORKFLOW_STATE_TO_DOC_PHASE: Record<string, Record<string, string>>
 }
 
 /**
- * Resolves tier level ('unit' | 'area' | 'hq' | 'board' | null) for an operational role name.
+ * Resolves tier level ('unit' | 'area' | 'hq' | null) for an operational role name.
  */
-export function resolveTierForRole(role: string): 'unit' | 'area' | 'hq' | 'board' | null {
+export function resolveTierForRole(role: string): 'unit' | 'area' | 'hq' | null {
   if (!role) return null
   const key = normalizeRoleKey(role)
   const def = ROLE_LOOKUP_MAP.get(key)
   if (def) {
-    return def.level.toLowerCase() as 'unit' | 'area' | 'hq' | 'board'
+    return def.level.toLowerCase() as 'unit' | 'area' | 'hq'
   }
   if (
-    key.includes('adjacentcolliery') ||
-    key.includes('adjacentsurveyor') ||
-    key.includes('colliery') ||
-    key.includes('unit') ||
-    key.includes('clerk')
+    key.includes('ADJACENT_COLLIERY') ||
+    key.includes('ADJACENT_SURVEYOR') ||
+    key.includes('COLLIERY') ||
+    key.includes('UNIT') ||
+    key.includes('CLERK') ||
+    key.includes('SURVEYOR')
   ) {
     return 'unit'
   }
-  if (key.includes('area')) return 'area'
+  if (key.includes('AREA')) return 'area'
   if (
-    key.includes('hq') ||
-    key === 'cmd' ||
-    key.includes('director') ||
-    key.startsWith('gm') ||
-    key === 'system'
+    key.includes('HQ') ||
+    key.includes('LRE') ||
+    key === 'SUPER_ADMINISTRATOR' ||
+    key === 'SYSTEM'
   ) {
     return 'hq'
   }
-  if (key === 'board' || key.includes('secretary')) return 'board'
   return null
 }
 
 /**
- * Resolves tier level enum ('UNIT' | 'AREA' | 'HQ' | 'BOARD' | null).
+ * Resolves tier level enum ('UNIT' | 'AREA' | 'HQ' | null).
  */
 export function resolveTierLevelForRole(role: string): RoutingLevel | null {
   const tier = resolveTierForRole(role)
@@ -414,7 +356,7 @@ export function resolveTierPermissionForRole(role: string): RoutingTier | null {
 }
 
 /**
- * Resolves the canonical operational title for a role (e.g. 'Surveyor' for 'Unit Surveyor').
+ * Resolves the canonical operational role key for a role (e.g. 'UNIT_SURVEYOR' for 'Unit Surveyor').
  */
 export function resolveCanonicalRoleTitle(role: string): string {
   if (!role) return role
@@ -460,7 +402,6 @@ export function isLevelUpTransition(
     area_office: 2,
     hq: 3,
     hq_office: 3,
-    board: 4,
   }
   const normFrom = fromTier.toLowerCase().replace('tier.', '')
   const normTo = toTier.toLowerCase().replace('tier.', '')
@@ -505,7 +446,8 @@ export function resolveModeFromAcqModeId(modeId: number | string | null | undefi
 }
 
 /**
- * Extracts mode prefix from state or phase string (e.g. 'cba_' from 'cba_preparation').
+ * Extracts mode prefix from a mode-scoped phase string (e.g. 'cba_' from 'cba_preparation').
+ * Returns null for canonical UPPER_SNAKE_CASE workflow states (e.g. 'UNIT_SUBMITTED', 'AREA_VETTING').
  */
 export function extractModePrefix(state: string | null | undefined): string | null {
   if (!state) return null
@@ -514,10 +456,6 @@ export function extractModePrefix(state: string | null | undefined): string | nu
     if (normalized.startsWith(prefix)) {
       return prefix
     }
-  }
-  const firstUnderscore = normalized.indexOf('_')
-  if (firstUnderscore > 0) {
-    return normalized.substring(0, firstUnderscore + 1)
   }
   return null
 }

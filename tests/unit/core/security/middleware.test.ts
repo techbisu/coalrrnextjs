@@ -320,7 +320,7 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
 
       const res = middleware(req)
       expect(res.status).toBe(307) // NextResponse.redirect default
-      expect(res.headers.get('location')).toContain('/auth/login?expired=1')
+      expect(res.headers.get('location')).toContain('/?expired=1')
 
       const cookiesHeader = res.headers.get('set-cookie') || ''
       expect(cookiesHeader).toContain(authConfig.cookies.session)

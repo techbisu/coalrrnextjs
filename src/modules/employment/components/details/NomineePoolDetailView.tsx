@@ -59,7 +59,7 @@ const POOL_STATUS_STYLES: Record<string, { label: string; className: string }> =
   APPLICATION_SUBMITTED: {
     label: 'Application Submitted',
     className:
-      'bg-purple-500/10 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800',
+      'bg-brand-soft/10 text-brand-foreground-strong border-brand-soft-ring dark:bg-brand-foreground-strong/40 dark:text-brand-soft dark:border-brand-foreground-strong',
   },
   CONSUMED: {
     label: 'Consumed (Appointed)',

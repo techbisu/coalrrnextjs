@@ -73,3 +73,146 @@ export function isPaymentEligibleClaimState(state?: string | null): boolean {
 export function isClaimInactive(state?: string | null): boolean {
   return (CLAIM_INACTIVE_STATES as readonly string[]).includes(String(state || '').trim())
 }
+
+export interface CitizenClaimOwnershipActor {
+  id?: string | null
+  panHash?: string | null
+  panHashes?: readonly string[]
+  ownerId?: string | null
+}
+
+/**
+ * Builds a normalized ownership actor from a citizen auth session user.
+ * Accepts an optional PAN-hashing function so this shared utility stays free of Node-only imports.
+ */
+export function buildCitizenClaimActor(
+  user: {
+    id?: string | number | null
+    pan_hash?: string | null
+    pan_number?: string | null
+    owner_id?: string | null
+  },
+  hashPan?: (pan: string) => string | null
+): CitizenClaimOwnershipActor {
+  const panHashes = new Set<string>()
+  if (user.pan_hash) {
+    const h = user.pan_hash.toLowerCase().trim()
+    if (h) panHashes.add(h)
+  }
+  if (user.pan_number && hashPan) {
+    const canonical = hashPan(user.pan_number.trim().toUpperCase())
+    if (canonical) panHashes.add(canonical.toLowerCase().trim())
+  }
+  return {
+    id: user.id != null ? String(user.id) : null,
+    panHash: user.pan_hash ?? null,
+    panHashes: Array.from(panHashes),
+    ownerId: user.owner_id ?? null,
+  }
+}
+
+/**
+ * Canonical ownership predicate for citizen-realm access to `claims.form_i_claim`.
+ * Reused across GET/PATCH/PUT `/api/claims/[id]`, `/api/claims`, and `UpdateDraftClaimUseCase`.
+ * Compares normalized non-empty identifiers strictly by equality (never substring).
+ */
+export function isCitizenClaimOwner(
+  claim: {
+    citizen_id?: string | null
+    citizen_id_hash?: string | null
+    entry_by?: string | null
+    owner_id?: string | null
+    meta?: unknown
+  } | null | undefined,
+  actor: CitizenClaimOwnershipActor | null | undefined
+): boolean {
+  if (!claim || !actor) return false
+
+  const norm = (v?: string | null) => String(v || '').trim().toLowerCase()
+  const actorId = norm(actor.id)
+  const actorOwnerId = norm(actor.ownerId)
+  const allowedHashes = new Set<string>()
+  const primaryHash = norm(actor.panHash)
+  if (primaryHash) allowedHashes.add(primaryHash)
+  for (const h of actor.panHashes ?? []) {
+    const nh = norm(h)
+    if (nh) allowedHashes.add(nh)
+  }
+
+  const claimCitizenId = norm(claim.citizen_id)
+  const claimEntryBy = norm(claim.entry_by)
+  const claimOwnerId = norm(claim.owner_id)
+  const claimPanHash = norm(claim.citizen_id_hash)
+
+  if (claimPanHash && allowedHashes.has(claimPanHash)) return true
+  if (actorId && (claimCitizenId === actorId || claimEntryBy === actorId)) return true
+  if (actorOwnerId && claimOwnerId && claimOwnerId === actorOwnerId) return true
+
+  return false
+}
+
+/**
+ * Strips plaintext PAN, bank account number, and encrypted identity blobs from
+ * a claim DTO before returning it to a citizen-realm caller (BR-14 / DPDP minimization).
+ */
+export function sanitizeClaimForCitizen<T extends Record<string, any>>(
+  claim: T,
+  fallbackPanLast4?: string | null
+): T {
+  const rawBankAcct = String(claim.bank_account_number || claim.account_number || '')
+  const rawPan = String(claim.pan_number || claim.panNumber || '')
+  const panLast4 =
+    claim.pan_last4 || (rawPan ? rawPan.slice(-4) : fallbackPanLast4 || '')
+  const acctLast4 = rawBankAcct ? rawBankAcct.slice(-4) : ''
+
+  const sanitized: Record<string, any> = {
+    ...claim,
+    pan_number_masked: panLast4 ? `•••• ${panLast4}` : (claim.pan_number_masked || ''),
+    account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
+    bank_account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
+  }
+
+  delete sanitized.pan_number
+  delete sanitized.panNumber
+  delete sanitized.bank_account_number
+  delete sanitized.account_number
+  delete sanitized.pan_number_enc
+  delete sanitized.epic_no_enc
+  delete sanitized.epic_no
+
+  if (sanitized.citizen_account && typeof sanitized.citizen_account === 'object') {
+    const { pan_number_enc: _p, mobile_number_enc: _m, ...safeAcc } = sanitized.citizen_account
+    sanitized.citizen_account = safeAcc
+  }
+
+  if (sanitized.land_owner && typeof sanitized.land_owner === 'object') {
+    const {
+      pan_number_enc: _p,
+      epic_no_enc: _e,
+      bank_account_number: _b,
+      ...safeOwner
+    } = sanitized.land_owner
+    sanitized.land_owner = safeOwner
+  }
+
+  if (sanitized.meta && typeof sanitized.meta === 'string') {
+    try {
+      const metaObj = JSON.parse(sanitized.meta)
+      if (metaObj && typeof metaObj === 'object' && 'pan' in metaObj) {
+        delete metaObj.pan
+        sanitized.meta = JSON.stringify(metaObj)
+      }
+    } catch (err) {
+      console.warn('[claim.utils] Malformed meta JSON encountered while sanitizing claim:', {
+        claimId: claim.id,
+        error: err instanceof Error ? err.message : String(err),
+      })
+      sanitized.meta = null
+    }
+  } else if (sanitized.meta && typeof sanitized.meta === 'object' && 'pan' in sanitized.meta) {
+    const { pan: _pan, ...restMeta } = sanitized.meta
+    sanitized.meta = restMeta
+  }
+
+  return sanitized as T
+}

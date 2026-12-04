@@ -1,37 +1,26 @@
 ---
-updated: 2026-11-17T22:15:00+05:30
+updated: 2026-12-03T21:50:00+05:30
 ---
 
 # Project State
 
 ## Current Position
 
-**Milestone:** citizen-acknowledgments-and-receipts
-**Phase:** 13 (Citizen Acknowledgment Receipts for Form-I Claims & Form-V Employment Applications)
+**Milestone:** portal-separation-and-security-hardening
+**Phase:** 15 (Portal Separation, Cross-Citizen IDOR Closure, Fail-Closed Session/Crypto & Authorization Hardening)
 **Status:** complete
-**Plan:** Plans 13.01–13.04 executed, Chromium service integrated, and verified
+**Plan:** Plans 15.01–15.05 complete across Waves 1–4 (`VERIFICATION.md` passed 6/6 must-haves)
 
 ## Last Action
 
-Phase 13 Citizen Acknowledgment Receipts completed:
-- Implemented `ChromiumPdfService` (`src/lib/engines/pdf/ChromiumPdfService.ts`) providing cross-platform headless Chromium/Chrome/Edge HTML-to-PDF rendering with concurrency limiter and cleanup.
-- Integrated `renderHtmlToPdf` into `PdfService` top-level export (`src/lib/engines/pdf/index.ts`).
-- Implemented `ClaimAcknowledgmentPdfService` (`src/modules/claims/application/services/ClaimAcknowledgmentPdfService.ts`) with official CIL/ECL header, QR verification code, claimant bio-data, acquisition project/area details, itemized claimed plots schedule, and physical scrutiny notice.
-- Implemented `NomineeAcknowledgmentPdfService` (`src/modules/employment/application/services/NomineeAcknowledgmentPdfService.ts`) with ECL Personnel/L&RE header, QR verification code, candidate bio-data, nomination pool quota status ($\ge 2.0000$ acres), itemized contributing plots schedule, and mandatory 2 ECL witness execution instructions.
-- Implemented dual-authorized API download endpoints:
-  - `GET /api/claims/[id]/acknowledgment` (supporting `inline=true`, enterprise staff & citizen claimant dual-auth).
-  - `GET /api/employment/documents/download-acknowledgment` (supporting `inline=true`, `application_id`/`pool_id` routing, enterprise staff & candidate/contributing landowner dual-auth).
-- Wired download actions into citizen UI:
-  - `FormISubmissionSuccessDialog.tsx` & `CitizenDashboard.tsx` (claim table actions).
-  - `NomineeSubmissionSuccessDialog.tsx` & `NomineeDashboardView.tsx` (action cards).
-- Created automated Vitest test suites:
-  - `tests/unit/claims/ClaimAcknowledgment.test.ts`.
-  - `tests/unit/employment/NomineeAcknowledgment.test.ts`.
-- Reconciled Phase 13 in `.gsd/ROADMAP.md` (100% complete).
+Completed **Phase 15 Wave 4 — Plan 15.05** (`End-to-End Portal Separation, IDOR & Auth Verification Suite`) and verified all Phase 15 deliverables (`15.01`–`15.05`):
+- Extended `tests/unit/security/IdentityCryptoService.test.ts` (25 tests) and `tests/unit/core/authorization/authorize-api.test.ts` (16 tests), and created `tests/unit/auth/session-and-ratelimit-hardening.test.ts` (14 tests), `tests/unit/citizen/portal-separation-idor.test.ts` (12 tests), and `tests/unit/citizen/citizen-endpoints-hardening.test.ts` (8 tests).
+- Verified `npx tsc --noEmit --pretty false` has 0 errors across `src/` and `tests/` (exit code 1 solely due to 3 pre-existing uncommitted `prisma/seed/*` syntax errors).
+- Verified clean 59-file / 575-test Phase 15 Vitest sweep (`0 failed, 0 skipped`) across `security/`, `auth/`, `core/security/`, `core/authorization/` (non-seed-importing), `citizen/`, `claims/`, `document-engine/`, `citizen-repository-and-auth.test.ts`, and `docs/`, plus documented `05-SUMMARY.md` and `VERIFICATION.md`.
 
 ## Next Steps
 
-1. Review Module 2 and Module 3 handoff in live runtime environment or proceed to Module 4 Compensation Payroll lifecycle tasks as scheduled.
+1. Resume Phase 14 Waves 4–6 (`14.06`–`14.10`) as scheduled (and resolve the pre-existing uncommitted syntax errors in `prisma/seed/role.seed.ts` and `prisma/seed/statutory_compliance_checklist.seed.ts` plus `schema-memory-fresh.test.ts` count assertions when touching seeds/schema memory).
 
 ## Active Decisions
 

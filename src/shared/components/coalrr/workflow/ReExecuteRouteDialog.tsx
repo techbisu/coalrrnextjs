@@ -134,7 +134,7 @@ export function ReExecuteRouteDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-sm font-bold text-cyan-800 dark:text-cyan-300">
+          <DialogTitle className="flex items-center gap-2 text-sm font-bold text-brand-foreground-strong dark:text-brand-soft">
             <RefreshCw className="h-4 w-4" />
             {t('re_execute_title', 'Re-Execute & Correct Route')}
           </DialogTitle>
@@ -284,7 +284,7 @@ export function ReExecuteRouteDialog({
               size="sm"
               onClick={handleSubmit}
               disabled={!isJustificationValid || reExecuteMutation.isPending}
-              className="bg-cyan-600 hover:bg-cyan-700 text-white text-xs gap-1.5 shadow-xs font-semibold"
+              className="bg-brand hover:bg-brand-foreground-strong text-white text-xs gap-1.5 shadow-xs font-semibold"
             >
               {reExecuteMutation.isPending ? (
                 <>

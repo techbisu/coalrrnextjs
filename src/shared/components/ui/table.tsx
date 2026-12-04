@@ -2,6 +2,8 @@
 
 import * as React from "react"
 
+import { Inbox } from "lucide-react"
+
 import { cn } from "@/lib/utils"
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
@@ -104,13 +106,41 @@ function TableCaption({
   )
 }
 
+/**
+ * TableEmpty — shared empty state for all data tables.
+ * Icon + message + optional CTA, matched heights so pagination/footer
+ * never jump when a table goes empty.
+ */
+function TableEmpty({
+  message,
+  cta,
+  icon,
+}: {
+  message: string
+  cta?: React.ReactNode
+  icon?: React.ReactNode
+}) {
+  return (
+    <TableRow>
+      <TableCell colSpan={999} className="h-48 text-center">
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          {icon || <Inbox className="h-10 w-10 opacity-40" />}
+          <p className="text-sm font-medium">{message}</p>
+          {cta && <div className="mt-2">{cta}</div>}
+        </div>
+      </TableCell>
+    </TableRow>
+  )
+}
+
 export {
   Table,
   TableHeader,
   TableBody,
   TableFooter,
-  TableHead,
   TableRow,
+  TableHead,
   TableCell,
   TableCaption,
+  TableEmpty,
 }

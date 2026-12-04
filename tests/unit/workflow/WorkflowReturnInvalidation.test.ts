@@ -14,6 +14,12 @@ vi.mock('@/core/audit/services/AuditService', () => ({
   },
 }))
 
+vi.mock('@/core/workflow/services/SealDossierUseCase', () => ({
+  sealDossierUseCase: {
+    assertMutationAllowed: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: true }),
+  },
+}))
+
 describe('WorkflowReturnInvalidationService — Backward Transition Invalidation (D9, K16)', () => {
   let mockDb: any
   let service: WorkflowReturnInvalidationService
@@ -122,10 +128,11 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
       processInstanceId: 'pi_01',
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       entityId: 'prop_01',
-      fromPhase: 'UnitVerification',
+      fromPhase: 'UNIT_SUBMITTED',
       toPhase: 'DRAFTING',
       workflowCode: 'WF_CBA',
       actorUserId: 'actor_lead_1',
+      justification: 'Returning proposal to drafting for plot discrepancy correction.',
     })
 
     expect(res.isSuccess).toBe(true)
@@ -235,10 +242,11 @@ describe('WorkflowReturnInvalidationService — Backward Transition Invalidation
         processInstanceId: `pi_${entity.id}`,
         entityType: entity.type,
         entityId: entity.id,
-        fromPhase: 'ReviewPending',
+        fromPhase: 'AREA_VETTING',
         toPhase: 'DRAFTING',
         workflowCode: entity.wf,
         actorUserId: 'admin_sys',
+        justification: 'Returning submission to drafting for statutory artifact rectification.',
       })
 
       expect(res.isSuccess).toBe(true)

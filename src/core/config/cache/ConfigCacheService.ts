@@ -14,17 +14,41 @@
 import 'server-only'
 import { db } from '@/lib/db'
 import Redis from 'ioredis'
+import { cacheConfig } from '@/core/config/cache.config'
+import { disconnectRedisSafely, isRedisEnded, isRedisReady } from '@/lib/utils/redis'
 
 interface CacheEntry<T> {
   data: T
   expiresAt: number
 }
 
-export class ConfigCacheService {
-  private static l1Cache = new Map<string, CacheEntry<any>>()
-  private static redisClient: Redis | null = null
-  private static readonly TTL_MS = 300_000 // 5 Minutes TTL
+interface ConfigCacheGlobalState {
+  l1Cache: Map<string, CacheEntry<unknown>>
+  redisClient: Redis | null
+  isExternalTestClient: boolean
+  connectPromise: Promise<void> | null
+  lastConnectAttemptAt: number
+  circuitOpenUntil: number
+  lastWarnAt: number
+}
 
+const globalForConfigCache = globalThis as unknown as {
+  __coalrrConfigCacheState?: ConfigCacheGlobalState
+}
+
+function createInitialState(): ConfigCacheGlobalState {
+  return {
+    l1Cache: new Map<string, CacheEntry<unknown>>(),
+    redisClient: null,
+    isExternalTestClient: false,
+    connectPromise: null,
+    lastConnectAttemptAt: 0,
+    circuitOpenUntil: 0,
+    lastWarnAt: 0,
+  }
+}
+
+export class ConfigCacheService {
   /**
    * Mode-prefix rules for the LAND_SCHEDULE machine family (mirrors the
    * acquisition-mode filters in GetChecklistStatusUseCase): which
@@ -36,30 +60,171 @@ export class ConfigCacheService {
     LAND_SCHEDULE_RFCTLARR: ['RFCTLARR_'],
   }
 
+  private static getState(): ConfigCacheGlobalState {
+    if (!globalForConfigCache.__coalrrConfigCacheState) {
+      globalForConfigCache.__coalrrConfigCacheState = createInitialState()
+    }
+    return globalForConfigCache.__coalrrConfigCacheState
+  }
+
+  private static warnThrottled(message: string, err?: unknown): void {
+    const state = this.getState()
+    const now = Date.now()
+    if (state.lastWarnAt !== 0 && now - state.lastWarnAt < cacheConfig.redisLogThrottleMs) {
+      return
+    }
+    state.lastWarnAt = now
+    const detail = err instanceof Error ? err.message : err ? String(err) : undefined
+    console.warn(
+      detail
+        ? `[ConfigCacheService] ${message}: ${detail} (using L1 fallback)`
+        : `[ConfigCacheService] ${message} (using L1 fallback)`
+    )
+  }
+
+  private static tripCircuitBreaker(reason: string, err?: unknown): void {
+    const state = this.getState()
+    state.circuitOpenUntil = Date.now() + cacheConfig.redisFailureCooldownMs
+    this.warnThrottled(reason, err)
+  }
+
   /**
-   * Safe getter for Redis client in production environment
+   * Safe getter/initializer for the L2 Redis client in production runtime.
+   * Does not throw and never triggers commands while unready.
    */
   private static getRedis(): Redis | null {
-    if (process.env.NODE_ENV === 'production' && !this.redisClient && process.env.REDIS_URL) {
+    const state = this.getState()
+    if (state.isExternalTestClient) {
+      return state.redisClient
+    }
+
+    if (!cacheConfig.isRedisEnabled || !cacheConfig.redisUrl) {
+      return null
+    }
+
+    if (state.redisClient && isRedisEnded(state.redisClient)) {
+      disconnectRedisSafely(state.redisClient)
+      state.redisClient = null
+      state.connectPromise = null
+    }
+
+    if (!state.redisClient) {
       try {
-        const client = new Redis(process.env.REDIS_URL, {
-          maxRetriesPerRequest: 1,
+        const client = new Redis(cacheConfig.redisUrl, {
+          maxRetriesPerRequest: cacheConfig.redisMaxRetriesPerRequest,
           enableOfflineQueue: false,
-          connectTimeout: 2000,
+          connectTimeout: cacheConfig.redisConnectTimeoutMs,
           lazyConnect: true,
         })
-        client.on('error', (err) => {
-          // Prevent unhandled error events from crashing or spamming stdout
-          if (process.env.NODE_ENV !== 'production') {
-            console.warn('[ConfigCacheService] Redis client error:', err.message)
-          }
-        })
-        this.redisClient = client
+        if (typeof client.on === 'function') {
+          client.on('ready', () => {
+            const current = this.getState()
+            current.circuitOpenUntil = 0
+            current.connectPromise = null
+            current.lastConnectAttemptAt = 0
+          })
+          client.on('error', (err) => {
+            this.tripCircuitBreaker('Redis client error', err)
+          })
+          client.on('end', () => {
+            this.getState().connectPromise = null
+          })
+        }
+        state.redisClient = client
       } catch (err) {
-        console.warn('[ConfigCacheService] Redis initialization failed, falling back to L1 cache:', err)
+        this.tripCircuitBreaker('Redis initialization failed', err)
+        return null
       }
     }
-    return this.redisClient
+
+    return state.redisClient
+  }
+
+  /**
+   * Returns a Redis client ONLY when circuit breaker is closed and `client.status === 'ready'`.
+   * If the lazy client is in `'wait'`, kicks off a single background `connect()` without blocking
+   * or issuing commands on an unwriteable stream.
+   */
+  private static getReadyRedis(now: number): Redis | null {
+    const state = this.getState()
+    if (now < state.circuitOpenUntil) {
+      return null
+    }
+
+    const client = this.getRedis()
+    if (!client) {
+      return null
+    }
+
+    if (isRedisReady(client)) {
+      return client
+    }
+
+    if (isRedisEnded(client)) {
+      this.tripCircuitBreaker('Redis connection ended (status=end)')
+      return null
+    }
+
+    if (
+      client.status === 'wait' &&
+      !state.connectPromise &&
+      (state.lastConnectAttemptAt === 0 ||
+        now - state.lastConnectAttemptAt >= cacheConfig.redisConnectTimeoutMs) &&
+      typeof client.connect === 'function'
+    ) {
+      state.lastConnectAttemptAt = now
+      state.connectPromise = Promise.resolve(client.connect())
+        .then(() => undefined)
+        .catch((err) => {
+          this.tripCircuitBreaker('Redis connect failed', err)
+        })
+        .finally(() => {
+          this.getState().connectPromise = null
+        })
+
+      if (isRedisReady(client)) {
+        return client
+      }
+    }
+
+    this.warnThrottled(`Redis not ready (status=${client.status ?? 'unknown'})`)
+    return null
+  }
+
+  private static getFromL1<T>(key: string, now: number): T | undefined {
+    const { l1Cache } = this.getState()
+    const entry = l1Cache.get(key)
+    if (!entry) return undefined
+
+    if (now >= entry.expiresAt) {
+      l1Cache.delete(key)
+      return undefined
+    }
+
+    // Refresh insertion order for LRU eviction when cache approaches l1MaxEntries
+    l1Cache.delete(key)
+    l1Cache.set(key, entry)
+    return entry.data as T
+  }
+
+  private static setInL1<T>(key: string, data: T, now: number): void {
+    const { l1Cache } = this.getState()
+    l1Cache.delete(key)
+
+    if (l1Cache.size >= cacheConfig.l1MaxEntries) {
+      for (const [existingKey, existingEntry] of l1Cache.entries()) {
+        if (now >= existingEntry.expiresAt) {
+          l1Cache.delete(existingKey)
+        }
+      }
+      while (l1Cache.size >= cacheConfig.l1MaxEntries) {
+        const oldestKey = l1Cache.keys().next().value
+        if (oldestKey === undefined) break
+        l1Cache.delete(oldestKey)
+      }
+    }
+
+    l1Cache.set(key, { data, expiresAt: now + cacheConfig.ttlMs })
   }
 
   /**
@@ -172,46 +337,59 @@ export class ConfigCacheService {
     })
   }
 
-
   /**
    * Generic Multi-Tiered Fetch (L1 Memory -> L2 Redis -> DB Fallback)
    */
   private static async fetchWithCache<T>(key: string, dbFallback: () => Promise<T>): Promise<T> {
     const now = Date.now()
-    
-    // Check L1 In-Memory Cache
-    const l1 = this.l1Cache.get(key)
-    if (l1 && now < l1.expiresAt) {
-      return l1.data as T
+
+    // 1. Check L1 In-Memory Cache
+    const l1 = this.getFromL1<T>(key, now)
+    if (l1 !== undefined) {
+      return l1
     }
 
-    // Check L2 Redis Cache (if production & connected)
-    const redis = this.getRedis()
+    // 2. Check L2 Redis Cache (only when ready and circuit breaker is closed)
+    const redis = this.getReadyRedis(now)
     if (redis) {
       try {
         const cached = await redis.get(key)
-        if (cached) {
-          const parsed = JSON.parse(cached) as T
-          this.l1Cache.set(key, { data: parsed, expiresAt: now + this.TTL_MS })
-          return parsed
+        if (cached !== null && cached !== undefined) {
+          try {
+            const parsed = JSON.parse(cached) as T
+            this.setInL1(key, parsed, now)
+            return parsed
+          } catch (parseErr) {
+            this.warnThrottled(`Redis payload parse failed for key ${key}`, parseErr)
+          }
         }
       } catch (err) {
-        console.warn(`[ConfigCacheService] Redis get failed for key ${key}:`, err)
+        this.tripCircuitBreaker(`Redis get failed for key ${key}`, err)
       }
     }
 
-    // Database Fallback
+    // 3. Database / Registry Fallback
     const freshData = await dbFallback()
-    
-    // Write back to L1
-    this.l1Cache.set(key, { data: freshData, expiresAt: now + this.TTL_MS })
 
-    // Write back to L2 Redis asynchronously
-    if (redis) {
-      try {
-        await redis.set(key, JSON.stringify(freshData), 'EX', Math.floor(this.TTL_MS / 1000))
-      } catch (err) {
-        console.warn(`[ConfigCacheService] Redis set failed for key ${key}:`, err)
+    // 4. Write back to L1
+    const writeNow = Date.now()
+    this.setInL1(key, freshData, writeNow)
+
+    // 5. Write back to L2 Redis only if still ready and circuit remains closed
+    const writableRedis = this.getReadyRedis(writeNow)
+    if (writableRedis) {
+      const serialized = JSON.stringify(freshData)
+      if (serialized !== undefined) {
+        try {
+          await writableRedis.set(
+            key,
+            serialized,
+            'EX',
+            Math.max(1, Math.floor(cacheConfig.ttlMs / 1000))
+          )
+        } catch (err) {
+          this.tripCircuitBreaker(`Redis set failed for key ${key}`, err)
+        }
       }
     }
 
@@ -222,29 +400,71 @@ export class ConfigCacheService {
    * Invalidate cached config key or pattern (call when admin mutates rules/transitions)
    */
   static async invalidatePattern(pattern: string): Promise<void> {
+    const { l1Cache } = this.getState()
+
     // Flush matching entries from L1
-    for (const key of Array.from(this.l1Cache.keys())) {
+    for (const key of Array.from(l1Cache.keys())) {
       if (key.includes(pattern)) {
-        this.l1Cache.delete(key)
+        l1Cache.delete(key)
       }
     }
 
-    // Flush from L2 Redis
-    const redis = this.getRedis()
-    if (redis) {
-      try {
-        const keys = await redis.keys(`config:*${pattern}*`)
+    // Flush from L2 Redis only when ready and circuit is closed
+    const redis = this.getReadyRedis(Date.now())
+    if (!redis) return
+
+    const matchPattern = `config:*${pattern}*`
+    try {
+      if (typeof redis.scan === 'function') {
+        let cursor = '0'
+        let iterations = 0
+        const maxScanIterations = 1000
+        do {
+          const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', matchPattern, 'COUNT', 100)
+          cursor = nextCursor
+          if (keys.length > 0) {
+            await redis.del(...keys)
+          }
+          iterations++
+        } while (cursor !== '0' && iterations < maxScanIterations)
+      } else if (typeof redis.keys === 'function') {
+        const keys = await redis.keys(matchPattern)
         if (keys.length > 0) {
           await redis.del(...keys)
         }
-      } catch (err) {
-        console.warn(`[ConfigCacheService] Redis invalidation failed for pattern ${pattern}:`, err)
       }
+    } catch (err) {
+      this.tripCircuitBreaker(`Redis invalidation failed for pattern ${pattern}`, err)
     }
   }
 
   /** Clear all cached configuration entries */
   static clearAll(): void {
-    this.l1Cache.clear()
+    this.getState().l1Cache.clear()
+  }
+
+  /** Current L1 entry count (diagnostics & tests) */
+  static getL1Size(): number {
+    return this.getState().l1Cache.size
+  }
+
+  /** Test hook: inject a mock Redis client without mutating global env */
+  static setRedisClientForTesting(client: Redis | null): void {
+    const state = this.getState()
+    state.redisClient = client
+    state.isExternalTestClient = client !== null
+    state.connectPromise = null
+    state.lastConnectAttemptAt = 0
+    state.circuitOpenUntil = 0
+    state.lastWarnAt = 0
+  }
+
+  /** Test hook: reset L1 cache, Redis client, circuit breaker, and throttle state */
+  static resetForTesting(): void {
+    const state = this.getState()
+    if (!state.isExternalTestClient) {
+      disconnectRedisSafely(state.redisClient)
+    }
+    globalForConfigCache.__coalrrConfigCacheState = createInitialState()
   }
 }

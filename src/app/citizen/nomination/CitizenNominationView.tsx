@@ -380,7 +380,7 @@ export function CitizenNominationView({
                 <ShieldCheck className="h-4 w-4" />
                 Coal India R&amp;R Policy 2012
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft/10 px-2.5 py-0.5 text-xs font-medium text-brand-soft-foreground dark:text-brand-soft">
                 M10 Employment Module
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-warning-500/10 px-2.5 py-0.5 text-xs font-medium text-warning-700 dark:text-warning-300">
@@ -418,23 +418,23 @@ export function CitizenNominationView({
 
         {/* Nominee Candidate Notification Banner (Dual-Role Support) */}
         {candidatePools.length > 0 && (
-          <div className="mt-6 rounded-xl border border-purple-300 bg-purple-50/80 p-4 dark:border-purple-800 dark:bg-purple-950/40">
+          <div className="mt-6 rounded-xl border border-brand-soft-ring bg-brand-soft/80 p-4 dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40">
             <div className="flex items-start gap-3">
-              <div className="rounded-lg bg-purple-100 p-2 dark:bg-purple-900/60 shrink-0 text-purple-700 dark:text-purple-300">
+              <div className="rounded-lg bg-brand-soft p-2 dark:bg-brand-foreground-strong/60 shrink-0 text-brand-soft-foreground dark:text-brand-soft">
                 <Briefcase className="h-5 w-5" />
               </div>
               <div className="flex-1 text-xs">
-                <p className="font-bold text-purple-900 dark:text-purple-200">
+                <p className="font-bold text-brand-foreground-strong dark:text-brand-soft">
                   You are a Nominated Candidate in {candidatePools.length} Employment Application{candidatePools.length > 1 ? 's' : ''}!
                 </p>
-                <p className="text-purple-700 dark:text-purple-400 mt-0.5">
+                <p className="text-xs font-medium text-brand-soft-foreground dark:text-brand mt-0.5">
                   A contributing landowner has designated your name under Statutory Form-A. You can review the details, download pre-filled Form-A, and upload your signed copy.
                 </p>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => setActiveMainTab('list')}
-                  className="mt-2.5 h-9 text-xs border-purple-400 text-purple-700 hover:bg-purple-100 dark:hover:bg-purple-900/50"
+                  className="mt-2.5 h-9 text-xs border-brand-soft-ring text-brand-soft-foreground hover:bg-brand-soft dark:hover:bg-brand-foreground-strong/50"
                 >
                   <Eye className="h-3.5 w-3.5 mr-1" /> View My Candidate Nominations
                 </Button>
@@ -446,7 +446,7 @@ export function CitizenNominationView({
 
       {/* Main Tabs */}
       <Tabs value={activeMainTab} onValueChange={(val: any) => setActiveMainTab(val)} className="w-full space-y-6">
-        <TabsList className="grid grid-cols-1 sm:grid-cols-2 w-full sm:w-auto sm:min-w-[480px] lg:max-w-xl h-auto p-1.5 gap-1.5 bg-muted/60 border border-border/70 rounded-xl shadow-2xs">
+        <TabsList className="grid grid-cols-1 sm:grid-cols-2 w-full sm:w-auto lg:max-w-xl h-auto p-1.5 gap-1.5 bg-muted/60 border border-border/70 rounded-xl shadow-2xs">
           <TabsTrigger
             value="wizard"
             className="h-10 px-4 text-xs sm:text-sm font-semibold rounded-lg data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
@@ -464,7 +464,7 @@ export function CitizenNominationView({
         </TabsList>
 
         {/* ─── TAB 1: 4-STEP WIZARD ─── */}
-        <TabsContent value="wizard" className="space-y-6 focus-visible:outline-none">
+        <TabsContent value="wizard" className="space-y-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
           {/* Stepper Header */}
           <div className="rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-xs">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -683,10 +683,10 @@ export function CitizenNominationView({
 
               {/* Fast selector from PAF Census */}
               {initialFamilyMembers.length > 0 && (
-                <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-4 dark:border-purple-800 dark:bg-purple-950/20 space-y-2">
+                <div className="rounded-xl border border-brand-soft bg-brand-soft/50 p-4 dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/20 space-y-2">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4 text-purple-600" />
+                    <p className="text-xs font-bold text-brand-foreground-strong dark:text-brand-soft flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4 text-brand" />
                       Quick Fill from PAF Family Census ({initialFamilyMembers.length} Members Registered):
                     </p>
                   </div>
@@ -698,7 +698,7 @@ export function CitizenNominationView({
                         variant="outline"
                         size="sm"
                         onClick={() => handleSelectFamilyMember(m.member_id || m.id)}
-                        className="h-9 text-xs bg-background/80 hover:bg-purple-100 border-purple-300 dark:border-purple-700"
+                        className="h-9 text-xs bg-background/80 hover:bg-brand-soft border-brand-soft-ring dark:border-brand-foreground-strong"
                       >
                         {m.member_name || m.name} ({m.relation || m.relationship || 'Dependent'})
                       </Button>
@@ -837,13 +837,13 @@ export function CitizenNominationView({
                     onChange={(e) => setDeclarationAccepted(e.target.checked)}
                     className="h-4 w-4 mt-0.5 rounded border-border text-success-600 focus:ring-success-500"
                   />
-                  <label htmlFor="declaration" className="text-muted-foreground leading-relaxed cursor-pointer">
+                  <Label htmlFor="declaration" className="text-muted-foreground leading-relaxed cursor-pointer">
                     I, <strong>{citizen.full_name}</strong>, hereby solemnly declare that the land particulars
                     pooled ({formatNumber(selectedTotalAcres, 4)} Acres) have been acquired by Eastern Coalfields
                     Limited, and I freely designate <strong>{nomineeName || '[Nominee Name]'}</strong> as my official
                     nominee under Statutory Form-A. I confirm no other family member has obtained employment against
                     this specific pooled acreage.
-                  </label>
+                  </Label>
                 </div>
               </div>
 
@@ -1036,7 +1036,7 @@ export function CitizenNominationView({
         </TabsContent>
 
         {/* ─── TAB 2: SUBMITTED NOMINATIONS LIST ─── */}
-        <TabsContent value="list" className="space-y-6 focus-visible:outline-none">
+        <TabsContent value="list" className="space-y-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
           <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
               <div>
@@ -1102,7 +1102,7 @@ export function CitizenNominationView({
                               {nom.relationship_with_landloser}
                             </Badge>
                             {isNomineeRole ? (
-                              <Badge className="text-xs bg-purple-600 text-white">
+                              <Badge className="text-xs bg-brand text-white">
                                 You are Nominee
                               </Badge>
                             ) : (

@@ -111,13 +111,13 @@ export function NomineeSubmissionSuccessDialog({
   return (
     <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
       <DialogContent
-        className="max-w-xl p-0 max-h-[90vh] overflow-y-auto bg-white dark:bg-muted-900 border border-purple-200/80 dark:border-purple-900/60 shadow-2xl rounded-2xl"
+        className="max-w-xl p-0 max-h-[90vh] overflow-y-auto bg-white dark:bg-muted-900 border border-brand-soft-ring/80 dark:border-brand-foreground-strong/60 shadow-2xl rounded-2xl"
         showCloseButton={true}
       >
         {/* Top Decorative Header Banner */}
-        <div className="relative bg-gradient-to-br from-purple-600 via-indigo-600 to-purple-700 px-6 pt-7 pb-6 text-white text-center overflow-hidden">
+        <div className="relative bg-gradient-to-br from-brand via-brand-foreground-strong to-brand-foreground-strong px-6 pt-7 pb-6 text-white text-center overflow-hidden">
           <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-white/10 blur-xl pointer-events-none" />
-          <div className="absolute -bottom-8 -left-8 w-24 h-24 rounded-full bg-purple-400/20 blur-lg pointer-events-none" />
+          <div className="absolute -bottom-8 -left-8 w-24 h-24 rounded-full bg-brand/20 blur-lg pointer-events-none" />
 
           {/* Hero Icon Badge */}
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 shadow-lg text-white">
@@ -125,7 +125,7 @@ export function NomineeSubmissionSuccessDialog({
           </div>
 
           <DialogHeader className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 self-center rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-purple-100 border border-white/20 backdrop-blur-xs mx-auto mb-1">
+            <div className="inline-flex items-center gap-1.5 self-center rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-brand-soft border border-white/20 backdrop-blur-xs mx-auto mb-1">
               <Sparkles className="h-3 w-3 text-warning-300" />
               <span>
                 {t(
@@ -142,7 +142,7 @@ export function NomineeSubmissionSuccessDialog({
               )}
             </DialogTitle>
 
-            <DialogDescription className="text-xs sm:text-sm text-purple-100/90 max-w-md mx-auto text-center font-normal">
+            <DialogDescription className="text-xs sm:text-sm text-brand-soft/90 max-w-md mx-auto text-center font-normal">
               {t(
                 "success_dialog.desc",
                 "Your application has been officially recorded in the ECL Land Loser Employment repository."
@@ -164,17 +164,17 @@ export function NomineeSubmissionSuccessDialog({
                   )}
                 </span>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <code className="font-mono text-base font-extrabold text-purple-700 dark:text-purple-400 tracking-wide">
+                  <code className="font-mono text-base font-extrabold text-brand-foreground-strong dark:text-brand tracking-wide">
                     {application.application_code}
                   </code>
                   <button
                     type="button"
                     onClick={handleCopyCode}
-                    className="p-1 rounded-md text-muted-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-muted-800 transition-colors cursor-pointer"
+                    className="p-1 rounded-md text-muted-500 hover:text-brand hover:bg-brand-soft dark:hover:bg-muted-800 transition-colors cursor-pointer"
                     title={t("success_dialog.copy_tooltip", "Copy Application Code")}
                   >
                     {copied ? (
-                      <Check className="h-3.5 w-3.5 text-purple-600" />
+                      <Check className="h-3.5 w-3.5 text-brand" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -184,9 +184,9 @@ export function NomineeSubmissionSuccessDialog({
 
               <Badge
                 variant="outline"
-                className="bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 border-purple-300 dark:border-purple-700 font-bold px-2.5 py-0.5 text-xs gap-1 uppercase"
+                className="bg-brand-soft dark:bg-brand-foreground-strong/60 text-brand-foreground-strong dark:text-brand-soft border-brand-soft-ring dark:border-brand-foreground-strong font-bold px-2.5 py-0.5 text-xs gap-1 uppercase"
               >
-                <CheckCircle2 className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-brand dark:text-brand-foreground-strong" />
                 <span>
                   {t(
                     `state.${application.state || "SUBMITTED"}`,
@@ -232,7 +232,7 @@ export function NomineeSubmissionSuccessDialog({
           </div>
 
           {/* 4-Step Statutory Action Guide */}
-          <div className="rounded-xl border border-info-200/80 dark:border-info-900/50 bg-gradient-to-br from-indigo-50/80 via-purple-50/40 to-indigo-50/60 dark:from-indigo-950/30 dark:via-purple-950/20 dark:to-indigo-950/30 p-3.5 space-y-2.5">
+          <div className="rounded-xl border border-info-200/80 dark:border-info-900/50 bg-gradient-to-br from-info-soft/80 via-brand-soft/40 to-info-soft/60 dark:from-info-strong/30 dark:via-brand-foreground-strong/20 dark:to-info-strong/30 p-3.5 space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-bold text-info-950 dark:text-info-200">
               <ShieldCheck className="h-4 w-4 text-info-600 dark:text-info-400 shrink-0" />
               <span>
@@ -323,9 +323,9 @@ export function NomineeSubmissionSuccessDialog({
             type="button"
             variant="outline"
             onClick={handleDownloadAcknowledgment}
-            className="w-full h-9 text-xs font-semibold border-purple-300 dark:border-purple-800 text-purple-900 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-950/40 gap-2 cursor-pointer shadow-xs mb-1"
+            className="w-full h-9 text-xs font-semibold border-brand-soft-ring dark:border-brand-foreground-strong text-brand-foreground-strong dark:text-brand-soft hover:bg-brand-soft dark:hover:bg-brand-foreground-strong/40 gap-2 cursor-pointer shadow-xs mb-1"
           >
-            <FileText className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+            <FileText className="h-4 w-4 text-brand dark:text-brand-foreground-strong" />
             <span>{t("success_dialog.btn_download_ack", "Download Acknowledgment Slip (PDF)")}</span>
           </Button>
 
@@ -335,9 +335,9 @@ export function NomineeSubmissionSuccessDialog({
               type="button"
               variant="outline"
               onClick={() => handleDownloadDoc("form-v")}
-              className="w-full h-9 text-xs font-medium border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-950/40 gap-1.5 cursor-pointer"
+              className="w-full h-9 text-xs font-medium border-brand-soft-ring dark:border-brand-foreground-strong text-brand-foreground-strong dark:text-brand-soft hover:bg-brand-soft dark:hover:bg-brand-foreground-strong/40 gap-1.5 cursor-pointer"
             >
-              <FileText className="h-3.5 w-3.5 text-purple-600" />
+              <FileText className="h-3.5 w-3.5 text-brand" />
               <span>{t("success_dialog.btn_download_form_v", "Download Pre-filled Form-V (PDF)")}</span>
             </Button>
 
@@ -357,7 +357,7 @@ export function NomineeSubmissionSuccessDialog({
             <Button
               type="button"
               onClick={() => onProceedToUpload(application)}
-              className="w-full h-10 text-xs sm:text-sm font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-md gap-2 cursor-pointer transition-all"
+              className="w-full h-10 text-xs sm:text-sm font-bold bg-gradient-to-r from-brand via-brand-foreground-strong hover:from-brand-foreground-strong hover:to-brand-foreground-strong text-white shadow-md gap-2 cursor-pointer transition-all"
             >
               <UploadCloud className="h-4 w-4" />
               <span>

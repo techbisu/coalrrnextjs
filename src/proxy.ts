@@ -59,6 +59,21 @@ const INTERNAL_STAFF_ROUTES = [
   '/workflows',
 ] as const
 
+const LOGOUT_PATHS = new Set([
+  '/api/citizen/auth/logout',
+  '/api/auth/logout',
+  '/api/users/logout',
+])
+
+function isCitizenPath(pathname: string): boolean {
+  return (
+    pathname === '/citizen' ||
+    pathname.startsWith('/citizen/') ||
+    pathname === '/api/citizen' ||
+    pathname.startsWith('/api/citizen/')
+  )
+}
+
 function isInternalStaffRoute(pathname: string): boolean {
   if (pathname === '/') return true
   return INTERNAL_STAFF_ROUTES.some(
@@ -78,14 +93,32 @@ function isCookieSecure(): boolean {
 }
 
 /**
+ * Clear authentication and activity cookies for a specific realm with Max-Age=0.
+ */
+function clearRealmCookies(res: NextResponse, realm: 'citizen' | 'staff'): void {
+  const expiredOpts = {
+    maxAge: 0,
+    path: '/',
+    expires: new Date(0),
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: isCookieSecure(),
+  }
+  if (realm === 'citizen') {
+    res.cookies.set(authConfig.cookies.citizenSession, '', expiredOpts)
+    res.cookies.set(authConfig.cookies.citizenSessionTimestamp, '', expiredOpts)
+  } else {
+    res.cookies.set(authConfig.cookies.session, '', expiredOpts)
+    res.cookies.set(authConfig.cookies.sessionTimestamp, '', expiredOpts)
+  }
+}
+
+/**
  * Clear all authentication and activity cookies with Max-Age=0.
  */
 function clearAuthCookies(res: NextResponse): void {
-  const expiredOpts = { maxAge: 0, path: '/', expires: new Date(0) }
-  res.cookies.set(authConfig.cookies.session, '', expiredOpts)
-  res.cookies.set(authConfig.cookies.citizenSession, '', expiredOpts)
-  res.cookies.set(authConfig.cookies.sessionTimestamp, '', expiredOpts)
-  res.cookies.set(authConfig.cookies.citizenSessionTimestamp, '', expiredOpts)
+  clearRealmCookies(res, 'staff')
+  clearRealmCookies(res, 'citizen')
 }
 
 /**
@@ -118,6 +151,18 @@ function getSessionTimestamp(req: NextRequest, isCitizen: boolean): number | nul
   return null
 }
 
+function isRealmIdleExpired(req: NextRequest, realm: 'citizen' | 'staff'): boolean {
+  const sessionTimestamp = getSessionTimestamp(req, realm === 'citizen')
+  if (!sessionTimestamp) return false
+
+  const idleTimeoutMinutes =
+    realm === 'citizen'
+      ? authConfig.idleTimeout.citizenMinutes
+      : authConfig.idleTimeout.enterpriseMinutes
+  const maxIdleMs = idleTimeoutMinutes * 60 * 1000
+  return Date.now() - sessionTimestamp > maxIdleMs
+}
+
 export function proxy(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl
 
@@ -138,63 +183,79 @@ export function proxy(req: NextRequest): NextResponse {
     return SecurityHeadersStage.apply(req, csrfCheck.response)
   }
 
-  // 4. Session Inactivity Tracking
+  // 4. Session Inactivity Tracking & Deterministic Dual-Cookie Realm Resolution
   const sessionCookie = req.cookies.get(authConfig.cookies.session)?.value
   const citizenCookie = req.cookies.get(authConfig.cookies.citizenSession)?.value
-  const hasActiveSession = Boolean(sessionCookie || citizenCookie)
-  const isCitizen = Boolean(citizenCookie && !sessionCookie)
-  const isStaff = Boolean(sessionCookie && !citizenCookie)
+  const bothCookiesPresent = Boolean(sessionCookie && citizenCookie)
+  const activeRealm: 'citizen' | 'staff' | null = bothCookiesPresent
+    ? isCitizenPath(pathname)
+      ? 'citizen'
+      : 'staff'
+    : citizenCookie
+    ? 'citizen'
+    : sessionCookie
+    ? 'staff'
+    : null
+  const hasActiveSession = activeRealm !== null
+  const isCitizen = activeRealm === 'citizen'
+  const isStaff = activeRealm === 'staff'
 
-  if (hasActiveSession) {
-    const sessionTimestamp = getSessionTimestamp(req, isCitizen)
-    if (sessionTimestamp) {
-      const idleTimeoutMinutes = isCitizen
-        ? authConfig.idleTimeout.citizenMinutes
-        : authConfig.idleTimeout.enterpriseMinutes
-      const maxIdleMs = idleTimeoutMinutes * 60 * 1000
-      const idleMs = Date.now() - sessionTimestamp
+  if (activeRealm && isRealmIdleExpired(req, activeRealm)) {
+    console.warn('[proxy] Session expired due to inactivity', {
+      realm: activeRealm,
+      pathname,
+    })
 
-      if (idleMs > maxIdleMs) {
-        // Session expired due to inactivity
-        let response: NextResponse
+    let response: NextResponse
 
-        if (pathname.startsWith('/api/')) {
-          response = NextResponse.json(
-            {
-              error: 'Unauthorized',
-              message: 'Session expired due to inactivity',
-            },
-            { status: 401 }
-          )
-        } else {
-          const redirectUrl = new URL(
-            isCitizen
-              ? '/?portal=public&expired=1'
-              : '/?expired=1',
-            req.url
-          )
-          response = NextResponse.redirect(redirectUrl)
-        }
-
-        // Clear active session and timestamp cookies with Max-Age=0
-        clearAuthCookies(response)
-
-        return SecurityHeadersStage.apply(req, response)
-      }
+    if (pathname.startsWith('/api/')) {
+      response = NextResponse.json(
+        {
+          error: 'Unauthorized',
+          message: 'Session expired due to inactivity',
+        },
+        { status: 401 }
+      )
+    } else {
+      const redirectUrl = new URL(
+        isCitizen
+          ? '/?portal=public&expired=1'
+          : '/?expired=1',
+        req.url
+      )
+      response = NextResponse.redirect(redirectUrl)
     }
+
+    // Clear active session and timestamp cookies with Max-Age=0
+    clearAuthCookies(response)
+
+    return SecurityHeadersStage.apply(req, response)
+  }
+
+  const secondaryRealm: 'citizen' | 'staff' | null = bothCookiesPresent
+    ? activeRealm === 'citizen'
+      ? 'staff'
+      : 'citizen'
+    : null
+  const secondaryExpired = secondaryRealm ? isRealmIdleExpired(req, secondaryRealm) : false
+  if (secondaryExpired && secondaryRealm) {
+    console.warn('[proxy] Secondary realm session expired due to inactivity', {
+      realm: secondaryRealm,
+      pathname,
+    })
   }
 
   // 5. Strict Realm Routing (DEC-3 & DEC-38 Separation)
   // Ensure public assets and API routes (/api/**) are never intercepted by UI page redirects.
   if (!pathname.startsWith('/api/')) {
-    // When isCitizen is true (has coalrr_citizen_session and no coalrr_session):
+    // When isCitizen is true (has citizen session active for this route):
     // If pathname === '/' or targets internal dashboard/staff routes, redirect immediately to /citizen
     if (isCitizen && isInternalStaffRoute(pathname)) {
       const redirectRes = NextResponse.redirect(new URL('/citizen', req.url))
       return SecurityHeadersStage.apply(req, redirectRes)
     }
 
-    // When an enterprise staff user has sessionCookie && !citizenCookie and requests /citizen or /citizen/:path*
+    // When an enterprise staff user is active and requests /citizen or /citizen/:path*
     // (except unauthenticated public assets and public citizen manual), redirect to /
     if (
       isStaff &&
@@ -208,7 +269,7 @@ export function proxy(req: NextRequest): NextResponse {
 
   // 6. Rate Limiting on sensitive routes & APIs
   const rateLimitTier = edgeRateLimiter.getTierForPath(pathname, {
-    hasEnterpriseSession: Boolean(sessionCookie),
+    hasEnterpriseSession: isStaff,
     hasCitizenSession: isCitizen,
   })
 
@@ -251,13 +312,25 @@ export function proxy(req: NextRequest): NextResponse {
     },
   })
 
-  // Sliding window: refresh activity timestamp for active sessions
-  if (hasActiveSession) {
-    const targetTimestampCookie = isCitizen
-      ? authConfig.cookies.citizenSessionTimestamp
-      : authConfig.cookies.sessionTimestamp
+  if (secondaryExpired && secondaryRealm) {
+    clearRealmCookies(response, secondaryRealm)
+  }
+
+  // Sliding window: refresh activity timestamp for active sessions (never on logout routes or cleared cookies)
+  const isLogoutRoute = LOGOUT_PATHS.has(pathname)
+  const activeSessionCookieName = isCitizen
+    ? authConfig.cookies.citizenSession
+    : authConfig.cookies.session
+  const activeTimestampCookieName = isCitizen
+    ? authConfig.cookies.citizenSessionTimestamp
+    : authConfig.cookies.sessionTimestamp
+  const hasClearedActiveCookie =
+    response.cookies.get(activeSessionCookieName)?.value === '' ||
+    response.cookies.get(activeTimestampCookieName)?.value === ''
+
+  if (hasActiveSession && !isLogoutRoute && !hasClearedActiveCookie) {
     response.cookies.set({
-      name: targetTimestampCookie,
+      name: activeTimestampCookieName,
       value: Date.now().toString(),
       path: '/',
       httpOnly: true,

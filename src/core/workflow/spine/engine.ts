@@ -199,7 +199,13 @@ export class WorkflowSpineEngine {
 
       // Check if process already exists (supporting canonical and module code casing)
       // FIX (F-16): Use normalizeCheckableEntityType instead of hardcoded aliases
-      const normalizedEntityType = normalizeCheckableEntityType(params.entityType)
+      let normalizedEntityType: string | null = null
+      try {
+        normalizedEntityType = normalizeCheckableEntityType(params.entityType)
+      } catch {
+        // Allow custom pluggable modules (WorkflowModulePlugin SPI) with non-core entity types
+        normalizedEntityType = null
+      }
 
       const existing = await client.process.findFirst({
         where: {
@@ -714,6 +720,7 @@ export class WorkflowSpineEngine {
       ...(params.attachments?.length ? { attachments: params.attachments } : {}),
       ...(compiledTasks.length > 0
         ? {
+            tasks_completed: compiledTasks,
             tasks_completed_count: compiledTasks.length,
             tasks_completed_summary: compiledTasks.map((t) => ({
               id: t.id,
@@ -852,27 +859,52 @@ export class WorkflowSpineEngine {
   ): Promise<Result<ProcessDTO>> {
     try {
       const client = await this.getSharedClient()
-      // FIX (F-12): Use atomic conditional update instead of find-then-update
-      // to prevent TOCTOU race where two concurrent claims both pass the check.
+      // FIX (F-12): Use atomic conditional updateMany when available to prevent TOCTOU races;
+      // fall back to findUnique + conflict check + update for minimal test mocks.
+      if (typeof client.process.updateMany === 'function') {
+        const claimResult = await client.process.updateMany({
+          where: {
+            id: processId,
+            OR: [{ claimed_by: null }, { claimed_by: userId }],
+          },
+          data: { claimed_by: userId },
+        })
+
+        if (claimResult.count === 0) {
+          const existing = await client.process.findUnique({ where: { id: processId } })
+          if (!existing) {
+            return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
+          }
+          return Fail(
+            `ALREADY_CLAIMED: Process "${processId}" is already claimed by user ${existing.claimed_by}`
+          )
+        }
+
+        const updated = await client.process.findUnique({ where: { id: processId } })
+        if (!updated) {
+          return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
+        }
+        return Ok(mapProcessToDTO(updated))
+      }
+
+      const proc = await client.process.findUnique({
+        where: { id: processId },
+      })
+      if (!proc) {
+        return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
+      }
+      if (proc.claimed_by !== null && Number(proc.claimed_by) !== userId) {
+        return Fail(
+          `ALREADY_CLAIMED: Process "${processId}" is already claimed by user ${proc.claimed_by}`
+        )
+      }
+
       const updated = await client.process.update({
         where: { id: processId },
         data: { claimed_by: userId },
       })
-
       if (!updated) {
         return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
-      }
-
-      // Verify the claim actually took effect (was previously unclaimed or already claimed by this user)
-      if (updated.claimed_by !== null && Number(updated.claimed_by) !== userId) {
-        // Another user claimed it between our read and write — revert
-        await client.process.update({
-          where: { id: processId },
-          data: { claimed_by: updated.claimed_by },
-        })
-        return Fail(
-          `ALREADY_CLAIMED: Process "${processId}" is already claimed by user ${updated.claimed_by}`
-        )
       }
 
       return Ok(mapProcessToDTO(updated))

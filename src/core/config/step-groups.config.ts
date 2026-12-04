@@ -7,6 +7,7 @@
  * Conforms strictly to AGENTS.md rules and config-management.md requirements.
  */
 import { ACQ_MODE_ID, MODULE_CODES, type CanonicalModuleCode } from './module-codes.config'
+import { ROLE_NAMES, TIER_PERMISSION_CODES } from './rbac.config'
 
 export interface StatutoryStageConfig {
   code: string
@@ -109,18 +110,18 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
       requiredForTransition: 'AREA_VETTING',
       description: 'Reconciliation signatures from Purchasing Colliery and Adjacent Colliery management teams.',
       steps: [
-        { stepKey: 'pur_land_clerk', stepLabel: 'Purchasing Land Clerk', stepOrder: 1, requiredRole: 'land_clerk', isMandatory: true },
-        { stepKey: 'pur_surveyor', stepLabel: 'Purchasing Survey Officer', stepOrder: 2, requiredRole: 'surveyor', isMandatory: true },
-        { stepKey: 'pur_manager', stepLabel: 'Purchasing Colliery Manager', stepOrder: 3, requiredRole: 'colliery_manager', isMandatory: true },
-        { stepKey: 'pur_agent', stepLabel: 'Purchasing Project Agent', stepOrder: 4, requiredRole: 'project_agent', isMandatory: true },
-        { stepKey: 'pur_area_officer', stepLabel: 'Purchasing Area Land Officer', stepOrder: 5, requiredRole: 'area_land_officer', isMandatory: true },
-        { stepKey: 'pur_area_gm', stepLabel: 'Purchasing Area GM', stepOrder: 6, requiredRole: 'area_gm', isMandatory: true },
-        { stepKey: 'adj_land_clerk', stepLabel: 'Adjacent Land Clerk', stepOrder: 7, requiredRole: 'land_clerk', isMandatory: true },
-        { stepKey: 'adj_surveyor', stepLabel: 'Adjacent Survey Officer', stepOrder: 8, requiredRole: 'surveyor', isMandatory: true },
-        { stepKey: 'adj_manager', stepLabel: 'Adjacent Colliery Manager', stepOrder: 9, requiredRole: 'colliery_manager', isMandatory: true },
-        { stepKey: 'adj_agent', stepLabel: 'Adjacent Project Agent', stepOrder: 10, requiredRole: 'project_agent', isMandatory: true },
-        { stepKey: 'adj_area_officer', stepLabel: 'Adjacent Area Land Officer', stepOrder: 11, requiredRole: 'area_land_officer', isMandatory: true },
-        { stepKey: 'adj_area_gm', stepLabel: 'Adjacent Area GM', stepOrder: 12, requiredRole: 'area_gm', isMandatory: true },
+        { stepKey: 'pur_land_clerk', stepLabel: 'Purchasing Land Clerk', stepOrder: 1, requiredRole: ROLE_NAMES.LAND_CLERK, isMandatory: true },
+        { stepKey: 'pur_surveyor', stepLabel: 'Purchasing Survey Officer', stepOrder: 2, requiredRole: ROLE_NAMES.UNIT_SURVEYOR, isMandatory: true },
+        { stepKey: 'pur_manager', stepLabel: 'Purchasing Colliery Manager', stepOrder: 3, requiredRole: ROLE_NAMES.COLLIERY_MANAGER, isMandatory: true },
+        { stepKey: 'pur_agent', stepLabel: 'Purchasing Project Agent', stepOrder: 4, requiredRole: ROLE_NAMES.PROJECT_AGENT, isMandatory: true },
+        { stepKey: 'pur_area_officer', stepLabel: 'Purchasing Area Land Officer', stepOrder: 5, requiredRole: ROLE_NAMES.AREA_LAND_OFFICER, isMandatory: true },
+        { stepKey: 'pur_area_gm', stepLabel: 'Purchasing Area GM', stepOrder: 6, requiredRole: ROLE_NAMES.AREA_GENERAL_MANAGER, isMandatory: true },
+        { stepKey: 'adj_land_clerk', stepLabel: 'Adjacent Land Clerk', stepOrder: 7, requiredRole: ROLE_NAMES.LAND_CLERK, isMandatory: true },
+        { stepKey: 'adj_surveyor', stepLabel: 'Adjacent Survey Officer', stepOrder: 8, requiredRole: ROLE_NAMES.UNIT_SURVEYOR, isMandatory: true },
+        { stepKey: 'adj_manager', stepLabel: 'Adjacent Colliery Manager', stepOrder: 9, requiredRole: ROLE_NAMES.COLLIERY_MANAGER, isMandatory: true },
+        { stepKey: 'adj_agent', stepLabel: 'Adjacent Project Agent', stepOrder: 10, requiredRole: ROLE_NAMES.PROJECT_AGENT, isMandatory: true },
+        { stepKey: 'adj_area_officer', stepLabel: 'Adjacent Area Land Officer', stepOrder: 11, requiredRole: ROLE_NAMES.AREA_LAND_OFFICER, isMandatory: true },
+        { stepKey: 'adj_area_gm', stepLabel: 'Adjacent Area GM', stepOrder: 12, requiredRole: ROLE_NAMES.AREA_GENERAL_MANAGER, isMandatory: true },
       ],
     },
     FORM_XXII_SIGNATURES: {
@@ -129,9 +130,9 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
       requiredForTransition: 'HQ_PARALLEL_VETTING',
       description: 'Scrutiny and vetting signatures from Area Land Cell for forwarding to Headquarter.',
       steps: [
-        { stepKey: 'area_cell_member', stepLabel: 'Area Land Cell Member', stepOrder: 1, requiredRole: 'area_land_cell_member', isMandatory: true },
-        { stepKey: 'area_land_officer', stepLabel: 'Area Land Officer', stepOrder: 2, requiredRole: 'area_land_officer', isMandatory: true },
-        { stepKey: 'area_gm', stepLabel: 'Area General Manager', stepOrder: 3, requiredRole: 'area_gm', isMandatory: true },
+        { stepKey: 'area_cell_member', stepLabel: 'Area Land Cell Member', stepOrder: 1, requiredRole: ROLE_NAMES.AREA_LAND_CELL_MEMBER, isMandatory: true },
+        { stepKey: 'area_land_officer', stepLabel: 'Area Land Officer', stepOrder: 2, requiredRole: ROLE_NAMES.AREA_LAND_OFFICER, isMandatory: true },
+        { stepKey: 'area_gm', stepLabel: 'Area General Manager', stepOrder: 3, requiredRole: ROLE_NAMES.AREA_GENERAL_MANAGER, isMandatory: true },
       ],
     },
   },
@@ -142,9 +143,9 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
       requiredForTransition: 'UNIT_SCRUTINY',
       description: 'Verification of Aadhaar, Educational Certificates, and Relationship Proofs.',
       steps: [
-        { stepKey: 'identity_verified', stepLabel: 'Aadhaar & Identity Verified', stepOrder: 1, requiredRole: 'land_clerk', isMandatory: true },
-        { stepKey: 'education_verified', stepLabel: 'Educational Certificate Verified', stepOrder: 2, requiredRole: 'unit_office', isMandatory: true },
-        { stepKey: 'land_title_verified', stepLabel: 'Land Ownership Link Verified', stepOrder: 3, requiredRole: 'surveyor', isMandatory: true },
+        { stepKey: 'identity_verified', stepLabel: 'Aadhaar & Identity Verified', stepOrder: 1, requiredRole: ROLE_NAMES.LAND_CLERK, isMandatory: true },
+        { stepKey: 'education_verified', stepLabel: 'Educational Certificate Verified', stepOrder: 2, requiredRole: TIER_PERMISSION_CODES.UNIT_OFFICE, isMandatory: true },
+        { stepKey: 'land_title_verified', stepLabel: 'Land Ownership Link Verified', stepOrder: 3, requiredRole: ROLE_NAMES.UNIT_SURVEYOR, isMandatory: true },
       ],
     },
     COMMITTEE_APPROVAL: {
@@ -153,9 +154,9 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
       requiredForTransition: 'SCREENING_PASSED',
       description: 'Signatures from 3-member Area Screening Committee.',
       steps: [
-        { stepKey: 'member_1_sign', stepLabel: 'Screening Officer Signature', stepOrder: 1, requiredRole: 'area_land_officer', isMandatory: true },
-        { stepKey: 'member_2_sign', stepLabel: 'Personnel Manager Signature', stepOrder: 2, requiredRole: 'area_office', isMandatory: true },
-        { stepKey: 'chairman_sign', stepLabel: 'Area GM Approval Signature', stepOrder: 3, requiredRole: 'area_gm', isMandatory: true },
+        { stepKey: 'member_1_sign', stepLabel: 'Screening Officer Signature', stepOrder: 1, requiredRole: ROLE_NAMES.AREA_LAND_OFFICER, isMandatory: true },
+        { stepKey: 'member_2_sign', stepLabel: 'Personnel Manager Signature', stepOrder: 2, requiredRole: TIER_PERMISSION_CODES.AREA_OFFICE, isMandatory: true },
+        { stepKey: 'chairman_sign', stepLabel: 'Area GM Approval Signature', stepOrder: 3, requiredRole: ROLE_NAMES.AREA_GENERAL_MANAGER, isMandatory: true },
       ],
     },
   },
@@ -166,9 +167,9 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
       requiredForTransition: 'APPROVAL_PENDING',
       description: 'Pre-audit calculations, land rate verification, and finance budget check.',
       steps: [
-        { stepKey: 'calc_verified', stepLabel: 'Valuation & Calculation Audit', stepOrder: 1, requiredRole: 'area_land_officer', isMandatory: true },
-        { stepKey: 'beneficiary_verified', stepLabel: 'Bank & Beneficiary Account Audit', stepOrder: 2, requiredRole: 'area_office', isMandatory: true },
-        { stepKey: 'budget_verified', stepLabel: 'Finance Budget Concurrence', stepOrder: 3, requiredRole: 'gm_finance', isMandatory: true },
+        { stepKey: 'calc_verified', stepLabel: 'Valuation & Calculation Audit', stepOrder: 1, requiredRole: ROLE_NAMES.AREA_LAND_OFFICER, isMandatory: true },
+        { stepKey: 'beneficiary_verified', stepLabel: 'Bank & Beneficiary Account Audit', stepOrder: 2, requiredRole: TIER_PERMISSION_CODES.AREA_OFFICE, isMandatory: true },
+        { stepKey: 'budget_verified', stepLabel: 'Finance Budget Concurrence', stepOrder: 3, requiredRole: ROLE_NAMES.AREA_FINANCE_MANAGER, isMandatory: true },
       ],
     },
   },
@@ -182,21 +183,21 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
       requiredForTransition: 'PAF_FIELDSURVEY',
       description: 'Stepper form completion by field surveyor.',
       steps: [
-        { stepKey: 'family_head_entry',   stepLabel: 'Family Head Details Entry',           stepOrder: 1, requiredRole: 'surveyor',          isMandatory: true },
-        { stepKey: 'pan_capture',         stepLabel: 'PAN Card Capture & Upload',           stepOrder: 2, requiredRole: 'surveyor',          isMandatory: true },
-        { stepKey: 'members_entry',       stepLabel: 'Family Members Entry',                stepOrder: 3, requiredRole: 'surveyor',          isMandatory: true },
-        { stepKey: 'assets_entry',        stepLabel: 'Assets Entry (Structures/Trees/Crops)', stepOrder: 4, requiredRole: 'surveyor',       isMandatory: true },
-        { stepKey: 'socioeconomic_entry', stepLabel: 'CL-3 Socio-Economic Survey',          stepOrder: 5, requiredRole: 'surveyor',          isMandatory: true },
+        { stepKey: 'family_head_entry',   stepLabel: 'Family Head Details Entry',           stepOrder: 1, requiredRole: ROLE_NAMES.UNIT_SURVEYOR, isMandatory: true },
+        { stepKey: 'pan_capture',         stepLabel: 'PAN Card Capture & Upload',           stepOrder: 2, requiredRole: ROLE_NAMES.UNIT_SURVEYOR, isMandatory: true },
+        { stepKey: 'members_entry',       stepLabel: 'Family Members Entry',                stepOrder: 3, requiredRole: ROLE_NAMES.UNIT_SURVEYOR, isMandatory: true },
+        { stepKey: 'assets_entry',        stepLabel: 'Assets Entry (Structures/Trees/Crops)', stepOrder: 4, requiredRole: ROLE_NAMES.UNIT_SURVEYOR, isMandatory: true },
+        { stepKey: 'socioeconomic_entry', stepLabel: 'CL-3 Socio-Economic Survey',          stepOrder: 5, requiredRole: ROLE_NAMES.UNIT_SURVEYOR, isMandatory: true },
       ],
     },
     PAF_AREA_VERIFICATION: {
       groupCode: 'PAF_VERIFICATION',
       groupLabel: 'Area Officer Verification',
       requiredForTransition: 'PAF_VERIFICATION',
-      description: 'PAN visual verification and asset spot check by area_land_officer.',
+      description: 'PAN visual verification and asset spot check by Area Land Dealing Officer.',
       steps: [
-        { stepKey: 'pan_visual_verify', stepLabel: 'PAN Card Visual Verification', stepOrder: 1, requiredRole: 'area_land_officer', isMandatory: true },
-        { stepKey: 'asset_spot_check',  stepLabel: 'Asset Spot Check',             stepOrder: 2, requiredRole: 'area_land_officer', isMandatory: false },
+        { stepKey: 'pan_visual_verify', stepLabel: 'PAN Card Visual Verification', stepOrder: 1, requiredRole: ROLE_NAMES.AREA_LAND_OFFICER, isMandatory: true },
+        { stepKey: 'asset_spot_check',  stepLabel: 'Asset Spot Check',             stepOrder: 2, requiredRole: ROLE_NAMES.AREA_LAND_OFFICER, isMandatory: false },
       ],
     },
     PAF_LOCK: {
@@ -205,7 +206,7 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
       requiredForTransition: 'PAF_LOCKED',
       description: 'Final census lock by Area GM.',
       steps: [
-        { stepKey: 'gm_final_lock', stepLabel: 'Area GM Final Lock Approval', stepOrder: 1, requiredRole: 'area_gm', isMandatory: true },
+        { stepKey: 'gm_final_lock', stepLabel: 'Area GM Final Lock Approval', stepOrder: 1, requiredRole: ROLE_NAMES.AREA_GENERAL_MANAGER, isMandatory: true },
       ],
     },
   },

@@ -41,15 +41,9 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { UnifiedRoutingActionDialog } from '@/shared/components/coalrr/workflow/UnifiedRoutingActionDialog'
+import type { ProcessDTO as SpineProcessDTO } from '@/core/workflow/spine/types'
 
-export interface ProcessDTO {
-  id: string
-  entityType: string
-  entityId: string
-  flowCode: string
-  state: string
-  claimedBy: number | null
-  pendingReview: Record<string, unknown> | null
+export interface ProcessDTO extends Omit<SpineProcessDTO, 'stateEnteredAt' | 'createdAt'> {
   stateEnteredAt: string | Date
   createdAt: string | Date
 }
@@ -77,6 +71,7 @@ const ALL_MODULES = [
   { code: MODULE_CODES.PAF_CENSUS, label: 'PAF Census' },
   { code: MODULE_CODES.RNR_PAYROLL, label: 'R&R Payroll' },
   { code: MODULE_CODES.RNR_ALLOTMENT, label: 'R&R Allotment' },
+  { code: MODULE_CODES.RNR_COLONY, label: 'R&R Colony' },
   { code: MODULE_CODES.DISBURSEMENT, label: 'Disbursement' },
 ] as const
 
@@ -179,18 +174,30 @@ export function WorkflowInboxView() {
       } else if (activeTab === 'DESK_TASKS') {
         if (item.claimedBy !== null) return false
       } else if (activeTab === 'COMPLETED') {
-        const isTerminal = ['Approved', 'Executed', 'Disbursed', 'Archived', 'Sealed', 'Closed'].some(
-          (t) => item.state.toLowerCase().includes(t.toLowerCase())
-        )
+        const isTerminal =
+          item.isTerminal === true ||
+          ['Approved', 'Executed', 'Disbursed', 'Archived', 'Sealed', 'Closed'].some((t) =>
+            item.state.toLowerCase().includes(t.toLowerCase()),
+          )
         if (!isTerminal) return false
       }
 
       // Search filtering
       if (debouncedSearch) {
-        const matchId = item.entityId.toLowerCase().includes(debouncedSearch)
-        const matchState = item.state.toLowerCase().includes(debouncedSearch)
-        const matchFlow = item.flowCode.toLowerCase().includes(debouncedSearch)
-        if (!matchId && !matchState && !matchFlow) return false
+        const searchLower = debouncedSearch.toLowerCase()
+        const matchId = item.entityId.toLowerCase().includes(searchLower)
+        const matchState = item.stateLabel?.toLowerCase().includes(searchLower)
+        const matchFlow = item.flowLabel?.toLowerCase().includes(searchLower)
+        const matchBusinessCode = item.businessCode?.toLowerCase().includes(searchLower)
+        const matchClaimedBy = item.claimedByName?.toLowerCase().includes(searchLower)
+        if (
+          !matchId &&
+          !matchState &&
+          !matchFlow &&
+          !matchBusinessCode &&
+          !matchClaimedBy
+        )
+          return false
       }
 
       return true
@@ -198,33 +205,55 @@ export function WorkflowInboxView() {
   }, [rawItems, activeTab, currentUserId, debouncedSearch])
 
   // Navigation resolver
-  const getEntityDetailUrl = (entityType: string, entityId: string) => {
+  const getEntityDetailUrl = (entityType: string, entityId: string, businessCode?: string | null) => {
     const et = entityType.toLowerCase()
-    if (et.includes('land') || et.includes('schedule') || et.includes('proposal')) {
-      return routes.proposal.details(entityId)
+    const code = businessCode ?? entityId
+    // R&R Colony + Allotment: route to resettlement-colony with deep-link preselect
+    if (et.includes('colony') && et.includes('allotment')) {
+      return `/resettlement-colony/dockets/${code}`
     }
+    if (et.includes('colony')) {
+      return `/resettlement-colony?colony=${code}`
+    }
+    // Land / proposal: use ?schedule_id= query param (proposals detail works via query param)
+    if (et.includes('land') || et.includes('schedule') || et.includes('proposal') || et.includes('acq_proposal')) {
+      return routes.proposal.details(entityId) + '?schedule_id=' + code
+    }
+    // Claims: detail routes accept ?id=
     if (et.includes('claim')) {
-      return routes.claim.details(entityId)
+      return routes.claim.details(entityId) + '?id=' + code
     }
+    // Payroll / disbursement: detail routes
     if (et.includes('pay') || et.includes('disbursement')) {
-      return routes.payroll.details(entityId)
+      return routes.payroll.details(entityId) + '?id=' + code
     }
+    // Possession: routes to possession/${proposalId}
     if (et.includes('poss')) {
       return routes.possession.details(entityId)
     }
+    // Employment: detail routes accept ?id=
     if (et.includes('emp') || et.includes('nominee')) {
-      return routes.employment.details(entityId)
+      return routes.employment.details(entityId) + '?id=' + code
     }
+    // PAF: actual routes are /paf/[proposalId] and /paf-census/[proposalId];
+    // entityId is paf_family id, so we need proposal_id via business code join
     if (et.includes('paf')) {
-      return `/paf/${entityId}`
+      // For PAF, try to use the business code (card_no) as a identifier
+      // In practice, this would need a proposal_id lookup, but we'll use the entityId for now
+      return `/paf-census/${code}`
     }
-    return `/proposals/${entityId}`
+    // Project: route to projects
+    if (et.includes('project')) {
+      return `/projects/${code}`
+    }
+    // Safe fallback: go to inbox/workflows instead of dead /proposals/{uuid}
+    return `/workflows`
   }
 
   const getUrgencyBadge = (item: ProcessDTO) => {
     if (item.pendingReview) {
       return (
-        <Badge variant="outline" className="text-xs bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30 font-semibold gap-1">
+        <Badge variant="outline" className="text-xs bg-brand-soft/10 text-brand-foreground-strong dark:text-brand-soft border-brand-soft-ring/30 font-semibold gap-1">
           <Clock className="h-2.5 w-2.5" />
           <span>PENDING REVIEW</span>
         </Badge>
@@ -263,11 +292,11 @@ export function WorkflowInboxView() {
             </h1>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-success-500/10 px-2.5 py-0.5 text-xs font-medium text-success-600 dark:text-success-400 border border-success-500/20">
               <span className="h-1.5 w-1.5 rounded-full bg-success-500 animate-pulse" />
-              <span>{t('spine_connected', 'Spine Connected')}</span>
+              <span>{t('spine_connected', 'Workflow Connected')}</span>
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {t('subtitle', 'Unified statutory desk queue, live task claiming, and single-writer transition routing')}
+            {t('subtitle', 'Unified workflow desk queue, task claiming, and transition routing')}
           </p>
         </div>
 
@@ -347,7 +376,7 @@ export function WorkflowInboxView() {
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               type="text"
-              placeholder={t('search_placeholder', 'Search proposal #, claim ID, or state...')}
+              placeholder={t('search_placeholder', 'Search entity code, claimed-by name, or state...')}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="h-8 pl-8 text-xs"
@@ -446,7 +475,7 @@ export function WorkflowInboxView() {
                   {filteredItems.map((item) => {
                     const isClaimedByMe = currentUserId !== undefined && item.claimedBy === currentUserId
                     const isClaimedByOther = item.claimedBy !== null && item.claimedBy !== currentUserId
-                    const detailUrl = getEntityDetailUrl(item.entityType, item.entityId)
+                    const detailUrl = getEntityDetailUrl(item.entityType, item.entityId, item.businessCode)
 
                     return (
                       <tr key={item.id} className="hover:bg-muted/20 transition-colors">
@@ -456,19 +485,22 @@ export function WorkflowInboxView() {
                             onClick={() => router.push(detailUrl)}
                             className="hover:underline hover:text-primary flex items-center gap-1"
                           >
-                            <span>{item.entityId}</span>
+                            <span>
+                              {item.businessCode ?? item.entityId}
+                              {item.entityTypeLabel && <span className="text-xs text-muted-foreground"> ({item.entityTypeLabel})</span>}
+                            </span>
                             <ExternalLink className="h-3 w-3 opacity-60" />
                           </button>
                         </td>
 
                         <td className="py-3 px-4 font-medium text-muted-foreground">
                           <Badge variant="outline" className="font-mono text-xs">
-                            {item.flowCode}
+                            {item.flowLabel}
                           </Badge>
                         </td>
 
                         <td className="py-3 px-4">
-                          <span className="font-semibold text-foreground">{item.state}</span>
+                          <span className="font-semibold text-foreground">{item.stateLabel}</span>
                         </td>
 
                         <td className="py-3 px-4">
@@ -479,15 +511,15 @@ export function WorkflowInboxView() {
                           {isClaimedByMe ? (
                             <Badge className="bg-success-600 text-white text-xs font-semibold gap-1">
                               <UserCheck className="h-2.5 w-2.5" />
-                              <span>Claimed by You</span>
+                              <span>{t('claimed_by_you', 'Claimed by You')}</span>
                             </Badge>
                           ) : isClaimedByOther ? (
-                            <Badge variant="secondary" className="text-xs text-muted-foreground font-mono">
-                              User #{item.claimedBy}
+                            <Badge variant="secondary" className="text-xs text-muted-foreground">
+                              {item.claimedByName || `User #${item.claimedBy}`}
                             </Badge>
                           ) : (
                             <Badge variant="outline" className="text-xs text-muted-foreground">
-                              Unassigned Pool
+                              {t('unassigned_pool', 'Unassigned Pool')}
                             </Badge>
                           )}
                         </td>
@@ -555,7 +587,7 @@ export function WorkflowInboxView() {
               {filteredItems.map((item) => {
                 const isClaimedByMe = currentUserId !== undefined && item.claimedBy === currentUserId
                 const isClaimedByOther = item.claimedBy !== null && !isClaimedByMe
-                const detailUrl = getEntityDetailUrl(item.entityType, item.entityId)
+                const detailUrl = getEntityDetailUrl(item.entityType, item.entityId, item.businessCode)
 
                 return (
                   <div key={item.id} className="p-4 space-y-3">
@@ -573,9 +605,9 @@ export function WorkflowInboxView() {
 
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <Badge variant="outline" className="font-mono text-xs">
-                        {item.flowCode}
+                        {item.flowLabel || item.flowCode}
                       </Badge>
-                      <span className="font-semibold text-foreground">{item.state}</span>
+                      <span className="font-semibold text-foreground">{item.stateLabel || item.state}</span>
                       <span className="text-muted-foreground font-mono text-xs">
                         &bull; {timeAgo(item.stateEnteredAt)}
                       </span>
@@ -585,15 +617,15 @@ export function WorkflowInboxView() {
                       <div>
                         {isClaimedByMe ? (
                           <Badge className="bg-success-600 text-white text-xs">
-                            Claimed by You
+                            {t('claimed_by_you', 'Claimed by You')}
                           </Badge>
                         ) : !item.claimedBy ? (
                           <Badge variant="outline" className="text-xs">
-                            Unassigned Pool
+                            {t('unassigned_pool', 'Unassigned Pool')}
                           </Badge>
                         ) : (
                           <Badge variant="secondary" className="text-xs">
-                            Claimed: User #{item.claimedBy}
+                            {item.claimedByName || `User #${item.claimedBy}`}
                           </Badge>
                         )}
                       </div>

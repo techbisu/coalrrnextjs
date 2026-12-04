@@ -45,6 +45,15 @@ export const DOCUMENT_TEMPLATES = {
 
 export type DocumentTemplateCode = keyof typeof DOCUMENT_TEMPLATES
 
+export const CITIZEN_PERMITTED_TEMPLATES: readonly string[] = [
+  DOCUMENT_TEMPLATES.FORM_I,
+] as const
+
+export function isCitizenPermittedTemplate(templateCode?: string | null): boolean {
+  if (!templateCode) return false
+  return CITIZEN_PERMITTED_TEMPLATES.includes(templateCode.trim().toUpperCase())
+}
+
 export const DOCUMENT_INSTANCE_GENERATION_STATUS = {
   QUEUED: 'QUEUED',
   GENERATING: 'GENERATING',

@@ -1,13 +1,13 @@
 ---
-milestone: checklist-service-remediation
-version: 1.1.0
-updated: 2026-10-28T16:10:00+05:30
+milestone: portal-separation-and-security-hardening
+version: 1.2.0
+updated: 2026-12-03T21:50:00+05:30
 ---
 
-# Roadmap: Checklist Service Gap Remediation
+# Roadmap: COALRR Enterprise & Citizen Platform
 
-> **Current Phase:** 5 - Verification, Audit Persistence, & Cross-Module Reuse
-> **Status:** ✅ Complete
+> **Current Phase:** 15 - Portal Separation, Cross-Citizen IDOR Closure, Fail-Closed Session/Crypto & Authorization Hardening
+> **Status:** ✅ Complete (Plans 15.01–15.05 Complete & Verified)
 
 ## Must-Haves (from SPEC)
 
@@ -200,6 +200,41 @@ updated: 2026-10-28T16:10:00+05:30
 
 ---
 
+### Phase 14: M5 Physical Possession Production Remediation & Dual-Mode Streamlining
+**Status:** 🚧 In Progress (Waves 1–5 Complete, Wave 6 Planned)
+**Objective:** Execute M101 SQL remediation for `possession.possession_proposal`, `possession.record`, durable `possession.encroachment`, 7-point `check_unlock_gate`, and Mode 2 RFCTLARR §38 `check_convergence`; reconcile 7-state FSM and real Form-IV generation; deliver canonical CBA `PP/<projCd>/<seq>` + 8-item runtime checklist dispatch gate; and modernize DP/RFCTLARR 4-step UI and CBA modals.
+**Requirements:** M5-M101-DDL, M5-GATE-CONVERGENCE, M5-7STATE-FSM, M5-FORM-IV-EVENTBUS, M5-CBA-PROPOSAL-CHECKLIST, M5-4STEP-UI-CLEANUP
+**Depends on:** Phase 8, Phase 9
+
+**Plans:**
+- [x] Plan 14.01: M101 SQL Migration, Canonical Checklist Rules & Milestone Definition Parity (Wave 1)
+- [x] Plan 14.02: M5 Repository Gate/BR-33 Remediation & M8 RFCTLARR §38 Convergence Inversion (Wave 2)
+- [x] Plan 14.03: 7-State Machine Reconciliation, Spine Guard Fixes & Stage Progress UI (Wave 2)
+- [x] Plan 14.04: Real Form-IV Certificate Generation, Conditional DP Skip & POSSESSION_VERIFIED EventBus Wiring (Wave 3)
+- [x] Plan 14.05: CBA Possession Proposal (PP/<projCd>/<seq>) & 8-Item Runtime Verification Checklist Dispatch Gate (Wave 3)
+- [x] Plan 14.06: Streamlined 4-Step DP/RFCTLARR Use Cases, Shared Schemas, Geodesic Verification, DI & API (Wave 4)
+- [x] Plan 14.07: SimplifiedPossessionFlow 4-Step Stepper & PossessionWorkspaceView Mode Bifurcation (Wave 5)
+- [x] Plan 14.08: CBA Formal Proposal Alignment, 7-Point Gate Console & PossessionChecklistDrawer (Wave 5)
+- [x] Plan 14.09: StateBadge Lifecycle Colours, Retire Mobile Mock & Purge List/Tab Stubs (Wave 5)
+- [ ] Plan 14.10: CBA Modal Stub Purge, Full i18n Translations, Documentation & Final Verification (Wave 6)
+
+---
+
+### Phase 15: Portal Separation, Cross-Citizen IDOR Closure, Fail-Closed Session/Crypto & Authorization Hardening
+**Status:** ✅ Complete
+**Objective:** Enforce fail-closed production cryptography (`IdentityCryptoService`), repair citizen/staff session lifecycle and proxy/rate-limiter security (`citizen-auth.ts`, `auth.ts`, `EdgeRateLimiter.ts`, `proxy.ts`), reconcile `authorizeApi` dual-realm semantics and `CITIZEN_CAPABILITIES`, close cross-citizen IDOR (`PATCH/PUT /api/claims/[id]`) and un-scoped enumeration across `/api/employment`, `/api/disbursement/orders`, `/api/document-engine/instances`, and `/api/projects`, harden citizen profile/mobile-change/logout/lookup/doc-engine routes, clean up shared UI portal boundaries (`FormIWizardView`, `ClaimTypes`, `CitizenDashboard`), record `DEC-61`, and verify with an end-to-end automated security test suite.
+**Requirements:** SEC-CRYPTO-FAILCLOSED, SEC-SESSION-PROXY-RATELIMIT, SEC-AUTHZ-IDOR-ENUM, SEC-CITIZEN-ENDPOINTS, SEC-UI-BOUNDARY-DEC61, SEC-VERIFICATION-SUITE
+**Depends on:** Phase 9, Phase 13
+
+**Plans:**
+- [x] Plan 15.01: Session Core, Crypto Fail-Closed, Proxy & Rate Limiting (Wave 1)
+- [x] Plan 15.02: Authorization Middleware, `/api/claims` & Cross-Citizen IDOR Closure (Wave 1)
+- [x] Plan 15.03: Citizen Auth/Profile Endpoints & Citizen Lookup/DocEngine Separation (Wave 2)
+- [x] Plan 15.04: Shared UI Components Cleanup & Architectural Decision Record (`DEC-61`) (Wave 3)
+- [x] Plan 15.05: End-to-End Portal Separation, IDOR & Auth Verification Suite (Wave 4)
+
+---
+
 ## Progress Summary
 
 | Phase | Status | Plans | Complete |
@@ -217,3 +252,5 @@ updated: 2026-10-28T16:10:00+05:30
 | 11 | ✅ | 3/3 | 100% |
 | 12 | ✅ | 4/4 | 100% |
 | 13 | ✅ | 4/4 | 100% |
+| 14 | 🚧 | 9/10 | 90% |
+| 15 | ✅ | 5/5 | 100% |

@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { MapPin, Building2, ShieldCheck, Landmark } from 'lucide-react'
+import { MapPin, Building2, ShieldCheck } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { UserScopeService, type UserScopeDetails } from '@/core/authorization/services/UserScopeService'
@@ -38,14 +38,9 @@ export function UserScopeBadge({ scope, user, compact = false, className }: User
           chipClass: 'border-info-500/30 bg-info-500/10 text-info-700 dark:text-info-300',
           tooltip: `Operational Scope: ${details.display_text} (Area Level)`,
         }
-      case 'BOARD':
-        return {
-          Icon: Landmark,
-          iconClass: 'text-purple-600 dark:text-purple-400',
-          chipText: 'Board',
-          chipClass: 'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300',
-          tooltip: `Operational Scope: ${details.display_text} (Board Office)`,
-        }
+      // 'BOARD' scope removed (Plan 14.10 / DEC-56): Board/CMD are offline
+      // authorities — never interactive users. Stale BOARD rows fall through
+      // to the default (SYSTEM) rendering below.
       case 'SYSTEM':
         return {
           Icon: ShieldCheck,

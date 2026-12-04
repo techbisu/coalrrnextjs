@@ -4,7 +4,10 @@ import { isPrivileged } from '@/core/authorization/privilege';
 import {
   WILDCARD_PERMISSION,
   TIER_PERMISSION_CODES,
+  ROLE_NAMES,
 } from '@/core/config/rbac.config';
+
+const norm = (s: string) => s.replace(/[-_\s]+/g, '').toLowerCase();
 
 /**
  * RoleHierarchyResolver
@@ -18,10 +21,10 @@ import {
  *                           its real assignee — A8).
  *  - Tier codes           → satisfied by HOLDING the corresponding `tier.*`
  *                           permission (tiers are permissions — A7):
- *                           `unit_office`, `area_office`, `hq_office`, `board`
+ *                           `unit_office`, `area_office`, `hq_office`
  *                           (+ short forms `unit`, `area`, `hq`).
  *  - Office-routing codes → EXACT equality on normalized `role.name`
- *                           (e.g. `gm_lre` matches role `GM LRE` only).
+ *                           (e.g. `gm_lre` matches role `GM_LRE` only).
  *                           This is routing semantics, not authorization (A8).
  *
  * `permissions` is optional for call sites that only have role names; tier and
@@ -33,7 +36,6 @@ export class RoleHierarchyResolver {
     requiredRole: string | null | undefined,
     permissions?: string[] | null
   ): boolean {
-    const norm = (s: string) => s.replace(/[-_\s]+/g, '').toLowerCase();
     const rawReq = (requiredRole ?? '').trim();
     const normReq = norm(rawReq);
     if (!normReq || normReq === 'all') return true;
@@ -45,57 +47,73 @@ export class RoleHierarchyResolver {
     const roleName = (subjectRole ?? '').trim();
     const normSubject = norm(roleName);
 
-    // Tier requirements resolve through tier.* permission holding (A7) or unit/area/hq role affiliation.
+    // Tier requirements resolve through tier.* permission holding (A7) or canonical tier role affiliation.
     if (
       normReq === 'unitoffice' ||
       normReq === 'unit' ||
-      normReq === norm(TIER_PERMISSION_CODES.UNIT)
+      normReq === norm(TIER_PERMISSION_CODES.UNIT_OFFICE)
     ) {
-      if ((permissions ?? []).includes(TIER_PERMISSION_CODES.UNIT)) return true;
-      const unitRoles = ['unitoffice', 'unitofficer', 'collierymanager', 'projectagent', 'projectofficer', 'surveyor', 'landclerk'];
+      if ((permissions ?? []).includes(TIER_PERMISSION_CODES.UNIT_OFFICE)) return true;
+      const unitRoles = [
+        'unitoffice',
+        norm(ROLE_NAMES.LAND_CLERK),
+        norm(ROLE_NAMES.UNIT_SURVEYOR),
+        norm(ROLE_NAMES.COLLIERY_MANAGER),
+        norm(ROLE_NAMES.PROJECT_AGENT),
+        norm(ROLE_NAMES.UNIT_DEO),
+        'surveyor',
+        'projectofficer',
+      ];
       return unitRoles.includes(normSubject);
     }
     if (
       normReq === 'areaoffice' ||
       normReq === 'area' ||
-      normReq === norm(TIER_PERMISSION_CODES.AREA)
+      normReq === norm(TIER_PERMISSION_CODES.AREA_OFFICE)
     ) {
-      if ((permissions ?? []).includes(TIER_PERMISSION_CODES.AREA)) return true;
-      const areaRoles = ['areaoffice', 'arealandofficer', 'areageneralmanager', 'areafinancemanager', 'areapersonalmanager', 'areagm'];
+      if ((permissions ?? []).includes(TIER_PERMISSION_CODES.AREA_OFFICE)) return true;
+      const areaRoles = [
+        'areaoffice',
+        norm(ROLE_NAMES.AREA_LAND_OFFICER),
+        norm(ROLE_NAMES.AREA_LAND_CELL_MEMBER),
+        norm(ROLE_NAMES.AREA_FINANCE_MANAGER),
+        norm(ROLE_NAMES.AREA_GENERAL_MANAGER),
+        'areapersonnelmanager',
+        'areagm',
+      ];
       return areaRoles.includes(normSubject);
     }
     if (
       normReq === 'hqoffice' ||
       normReq === 'hq' ||
-      normReq === norm(TIER_PERMISSION_CODES.HQ)
+      normReq === norm(TIER_PERMISSION_CODES.HQ_OFFICE)
     ) {
-      if ((permissions ?? []).includes(TIER_PERMISSION_CODES.HQ)) return true;
-      const hqRoles = ['hqoffice', 'gmlre', 'directortechnical', 'cmd', 'director'];
+      if ((permissions ?? []).includes(TIER_PERMISSION_CODES.HQ_OFFICE)) return true;
+      const hqRoles = [
+        'hqoffice',
+        norm(ROLE_NAMES.LAND_OFFICER_LRE),
+        norm(ROLE_NAMES.GM_LRE),
+      ];
       return hqRoles.includes(normSubject);
-    }
-    if (
-      normReq === 'board' ||
-      normReq === norm(TIER_PERMISSION_CODES.BOARD)
-    ) {
-      if ((permissions ?? []).includes(TIER_PERMISSION_CODES.BOARD)) return true;
-      const boardRoles = ['board', 'cmd', 'director'];
-      return boardRoles.includes(normSubject);
     }
 
     // Administrator matching:
-    // If requirement is 'admin' or 'superadmin' or 'super administrator',
-    // satisfied by holding wildcard permission (isPrivileged) OR possessing the Super Administrator role.
+    // If requirement is 'admin' or 'superadmin' or 'super administrator' or 'SUPER_ADMINISTRATOR',
+    // satisfied by holding wildcard permission (isPrivileged) OR possessing the SUPER_ADMINISTRATOR role.
     if (
       normReq === 'admin' ||
       normReq === 'superadmin' ||
-      normReq === 'superadministrator'
+      normReq === norm(ROLE_NAMES.SUPER_ADMINISTRATOR)
     ) {
       if (isPrivileged({ permissions: permissions ?? null })) return true;
-      return normSubject === 'superadministrator' || normSubject === 'admin';
+      return (
+        normSubject === norm(ROLE_NAMES.SUPER_ADMINISTRATOR) ||
+        normSubject === 'superadmin' ||
+        normSubject === 'admin'
+      );
     }
 
     // Office-routing requirements: exact normalized role.name equality (A8).
-    // `gm_lre` ⇔ 'GM LRE'; `gm_planning` ⇔ 'GM Planning'; `land_clerk` ⇔ `Land Clerk` ⇔ `LandClerk`
     return !!normSubject && normSubject === normReq;
   }
 
@@ -111,22 +129,21 @@ export class RoleHierarchyResolver {
     if (!requiredRoles || requiredRoles.length === 0) return true;
     if (isPrivileged({ permissions: permissions ?? null })) return true;
     const roles = subjectRoles ?? [];
-    const norm = (s: string) => s.replace(/[-_\s]+/g, '').toLowerCase();
     return requiredRoles.some((reqRole) => {
       const normReq = norm(reqRole);
       // Tier code can be satisfied by permission or role even if subjectRoles is empty
       if (
         reqRole.startsWith('tier.') ||
-        ['unitoffice', 'areaoffice', 'hqoffice', 'board', 'unit', 'area', 'hq'].includes(
+        ['unitoffice', 'areaoffice', 'hqoffice', 'unit', 'area', 'hq'].includes(
           normReq
         )
       ) {
         if (RoleHierarchyResolver.matches(null, reqRole, permissions)) return true;
         if (roles.some((r) => RoleHierarchyResolver.matches(r, reqRole, permissions))) return true;
       }
-      // Admin requirement can be satisfied by wildcard permissions or admin role
+      // Admin requirement can be satisfied by wildcard permissions or SUPER_ADMINISTRATOR role
       if (
-        ['admin', 'superadmin', 'superadministrator', '*'].includes(normReq)
+        ['admin', 'superadmin', norm(ROLE_NAMES.SUPER_ADMINISTRATOR), '*'].includes(normReq)
       ) {
         return (
           RoleHierarchyResolver.matches(roles[0], reqRole, permissions) ||

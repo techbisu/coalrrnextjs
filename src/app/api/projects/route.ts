@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 
 // Force recompile after M53 annexure column alignment: 2026-09-23T13:24:00
 import { NextResponse } from 'next/server'
-import { authorizeApi } from '@/authorization/middleware/authorize'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { serverError, ok } from '../_lib'
 import type { NextRequest } from 'next/server'
 import { validateBody, validateQuery } from '@/application/middleware/validation'
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Authorization
-    const auth = await authorizeApi('project.view')
+    const auth = await authorizeApi('project.view', { allowCitizen: false })
     if (!auth.success) return auth.response
     const userScope = auth.user.scope
 
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Authorization
-    const auth = await authorizeApi('project.create')
+    const auth = await authorizeApi('project.create', { allowCitizen: false })
     if (!auth.success) return auth.response
 
     // Validation

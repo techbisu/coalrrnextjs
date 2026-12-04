@@ -134,7 +134,7 @@ export function GenericWorkflowWorkspace({
               </TabsList>
 
               {tabs.map((tab) => (
-                <TabsContent key={tab.id} value={tab.id} className="mt-4 focus-visible:outline-none">
+                <TabsContent key={tab.id} value={tab.id} className="mt-4 focus-visible:ring-2 focus-visible:ring-brand-ring">
                   {tab.content}
                 </TabsContent>
               ))}
@@ -176,7 +176,7 @@ export function GenericWorkflowWorkspace({
             </TabsList>
 
             {tabs.map((tab) => (
-              <TabsContent key={tab.id} value={tab.id} className="mt-4 focus-visible:outline-none">
+              <TabsContent key={tab.id} value={tab.id} className="mt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
                 {tab.content}
               </TabsContent>
             ))}

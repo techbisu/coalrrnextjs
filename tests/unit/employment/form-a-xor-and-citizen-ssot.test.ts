@@ -70,25 +70,31 @@ describe('Citizen Capabilities SSoT Verification (3.8)', () => {
     expect(citizenRole.permissions).toEqual([...CITIZEN_CAPABILITIES])
   })
 
-  it('contains all mandatory statutory citizen portal permissions', () => {
+  it('contains all mandatory statutory citizen portal permissions and excludes broad staff view permissions', () => {
     const required = [
       'claim.view',
       'claim.create',
       'claim.submit',
       'claim.edit',
+      'citizen.claims.view',
       'document.view',
       'document.generate',
       'document.save',
-      'project.view',
+      'citizen.documents.view',
       'pool.view.own',
       'citizen.formA.submit',
-      'employment.view',
+      'citizen.employment.view.own',
       'employment.apply',
       'employment.form_v.submit',
-      'disbursement.view',
+      'citizen.disbursement.view.own',
     ]
     for (const perm of required) {
       expect(CITIZEN_CAPABILITIES).toContain(perm)
+    }
+
+    const forbiddenBroadPerms = ['project.view', 'employment.view', 'disbursement.view']
+    for (const perm of forbiddenBroadPerms) {
+      expect(CITIZEN_CAPABILITIES).not.toContain(perm)
     }
   })
 })

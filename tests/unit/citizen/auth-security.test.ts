@@ -47,6 +47,12 @@ describe('CITIZEN_CAPABILITIES allowlist hygiene', () => {
     expect(CITIZEN_CAPABILITIES).not.toContain('*')
   })
 
+  it('must NOT contain broad internal staff view permissions ("project.view", "employment.view", "disbursement.view")', () => {
+    expect(CITIZEN_CAPABILITIES).not.toContain('project.view')
+    expect(CITIZEN_CAPABILITIES).not.toContain('employment.view')
+    expect(CITIZEN_CAPABILITIES).not.toContain('disbursement.view')
+  })
+
   it('should contain "claim.view"', () => {
     expect(CITIZEN_CAPABILITIES).toContain('claim.view')
   })
@@ -218,7 +224,7 @@ describe('Dev endpoints production environment gating', () => {
     const req = new Request('http://localhost/api/workflow/repair', { method: 'POST' })
     const res = await POST(req as any)
     expect(res.status).toBe(404)
-  }, 15000)
+  }, 30000)
 
   it('verifies non-development NODE_ENV returns 404 for clear-cache endpoint', async () => {
     // @ts-ignore

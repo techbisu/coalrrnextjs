@@ -356,7 +356,13 @@ export class SectionRegistry {
             const direct = entity.checklist_submissions.find(
               (s: any) => s.checklist_code === code || s.chk_code === code || s.checklist_requirement_rule?.chk_code === code
             )
-            if (direct?.status === WORKFLOW_STAGE.SUBMITTED || direct?.status === WORKFLOW_STAGE.VERIFIED || direct?.status === WORKFLOW_STAGE.APPROVED || direct?.status === WORKFLOW_STAGE.SATISFIED) return true
+            if (
+              direct &&
+              (direct.status === WORKFLOW_STAGE.SUBMITTED ||
+                direct.status === WORKFLOW_STAGE.VERIFIED ||
+                direct.status === WORKFLOW_STAGE.APPROVED ||
+                direct.status === WORKFLOW_STAGE.SATISFIED)
+            ) return true
 
             // 2. Harmonized rule-based match for database submissions
             const submittedCodes = new Set(

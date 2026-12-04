@@ -1,8 +1,9 @@
-// POST /api/citizen/auth/logout — destroy the citizen session
+// POST /api/citizen/auth/logout — destroy the citizen session and emit explicit expired Set-Cookie headers
 import { ok } from '@/app/api/_lib'
-import { destroyCitizenSession } from '@/lib/citizen-auth'
+import { destroyCitizenSession, clearCitizenCookiesOnResponse } from '@/lib/citizen-auth'
 
 export async function POST() {
   await destroyCitizenSession()
-  return ok({ success: true })
+  const res = ok({ success: true })
+  return clearCitizenCookiesOnResponse(res)
 }

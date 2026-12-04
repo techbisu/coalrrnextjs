@@ -3,6 +3,7 @@ import { downloadFileUseCase, prepareFileDownloadUseCase, Container } from '@/in
 import { PrepareFileDownloadUseCase } from '@/modules/file-management/application/use-cases/PrepareFileDownloadUseCase'
 import { getCurrentUser } from '@/lib/auth'
 import { verifyAndScopeDownloadToken } from '@/core/authorization/utils/signed-token'
+import { ROLE_NAMES } from '@/core/config/rbac.config'
 
 export async function HEAD(request: Request, { params }: { params: Promise<{ fileId: string }> }) {
   const file_id = (await params).fileId
@@ -94,7 +95,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         user = {
           id: citizen.id,
           name: citizen.full_name,
-          roles: ['citizen'],
+          roles: [ROLE_NAMES.CITIZEN],
           permissions: ['document.view', 'document.download_docx', 'document.generate', 'claim.view'],
         }
       }

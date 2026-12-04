@@ -48,7 +48,18 @@ export interface IClaimRepository {
   create(data: any): Promise<any>
   update(id: string, data: any): Promise<any>
   findByIdsOrCodes(ids: string[]): Promise<any[]>
-  findByCitizen(criteria: { pan_hash?: string | null; citizen_id?: string | null }): Promise<any[]>
+  findByCitizen(criteria: {
+    pan_hash?: string | null
+    pan_hashes?: string[]
+    citizen_id?: string | null
+    owner_id?: string | null
+  }): Promise<any[]>
+  findCitizenAccountById?(citizenId: string): Promise<{
+    id: string
+    owner_id?: string | null
+    pan_hash?: string | null
+    pan_number_enc?: string | null
+  } | null>
   certifyPlots(
     claimId: string,
     plotIds: string[],

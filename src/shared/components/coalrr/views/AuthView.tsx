@@ -834,7 +834,7 @@ export function AuthView() {
                           </div>
                         </div>
 
-                        <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer select-none rounded-lg p-2 hover:bg-muted/40 transition">
+                        <Label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer select-none rounded-lg p-2 hover:bg-muted/40 transition">
                           <input
                             type="checkbox"
                             checked={citConfirmed}
@@ -844,7 +844,7 @@ export function AuthView() {
                           <span className="text-xs leading-relaxed">
                             {t('dpdp_declaration', 'I declare under DPDP Act that the PAN, Date of Birth, and mobile number provided are true, correct, and belong to me.')}
                           </span>
-                        </label>
+                        </Label>
 
                         <Captcha purpose="public-register-step3" onVerified={() => setCitStep3Captcha(true)} />
 

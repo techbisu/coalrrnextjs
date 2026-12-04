@@ -10,6 +10,7 @@
 
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { ROLE_NAMES } from '@/core/config/rbac.config'
 import type { FlowDefinition } from '../spine/types'
 
 const P = WORKFLOW_STAGE
@@ -40,45 +41,45 @@ export const possessionFlow: FlowDefinition = {
     [POSSESSION_STATES.AWAITING_DISPATCH]: {
       code: POSSESSION_STATES.AWAITING_DISPATCH,
       label: 'Awaiting Field Team Dispatch',
-      assignedRole: 'Colliery Surveyor',
+      assignedRole: ROLE_NAMES.UNIT_SURVEYOR,
       isInitial: true,
       phase_category: 'INITIAL',
     },
     [POSSESSION_STATES.DISPATCHED]: {
       code: POSSESSION_STATES.DISPATCHED,
       label: 'Field Team Dispatched',
-      assignedRole: 'Field Officer',
+      assignedRole: ROLE_NAMES.UNIT_SURVEYOR,
       phase_category: 'EXECUTION',
     },
     [POSSESSION_STATES.CAPTURED]: {
       code: POSSESSION_STATES.CAPTURED,
       label: 'Field Inspection Captured',
-      assignedRole: 'Field Officer',
+      assignedRole: ROLE_NAMES.UNIT_SURVEYOR,
       phase_category: 'EXECUTION',
     },
     [POSSESSION_STATES.GEOTAG_VERIFIED]: {
       code: POSSESSION_STATES.GEOTAG_VERIFIED,
       label: 'Geodesic Boundary Verified',
-      assignedRole: 'Colliery Surveyor',
+      assignedRole: ROLE_NAMES.UNIT_SURVEYOR,
       phase_category: 'VERIFICATION',
     },
     [POSSESSION_STATES.SIGNED_LOCKED]: {
       code: POSSESSION_STATES.SIGNED_LOCKED,
       label: 'Possession Sealed & Locked',
-      assignedRole: 'Mine Manager',
+      assignedRole: ROLE_NAMES.COLLIERY_MANAGER,
       isTerminal: true,
       phase_category: 'COMPLETED',
     },
     [POSSESSION_STATES.INCOMPLETE]: {
       code: POSSESSION_STATES.INCOMPLETE,
       label: 'Possession Incomplete (Structure / Landowner)',
-      assignedRole: 'Field Officer',
+      assignedRole: ROLE_NAMES.UNIT_SURVEYOR,
       phase_category: 'ESCALATION',
     },
     [POSSESSION_STATES.REJECTED]: {
       code: POSSESSION_STATES.REJECTED,
       label: 'Geodesic Capture Rejected — Re-survey Required',
-      assignedRole: 'Field Officer',
+      assignedRole: ROLE_NAMES.UNIT_SURVEYOR,
       phase_category: 'REJECTED',
     },
   },

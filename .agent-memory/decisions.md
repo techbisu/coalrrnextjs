@@ -1332,3 +1332,40 @@ possession milestones present) — `db/migrations/README.md` was stale, not the 
 - **Consequences**:
   - Eliminates runtime casing impedance mismatch and semantic collisions between `WORKFLOW_STATES` and `WORKFLOW_STAGE`.
   - Enables clean deletion of `dbValueToWorkflowStage` / `workflowStageToDbValue` and all 19 call sites in Step 2.
+
+
+---
+
+### DEC-61: Dual-Realm Authorization Policy, Controlled Portal Component Sharing & Fail-Closed Session/Crypto Guarantees
+- **Date**: 2026-12-03
+- **Status**: **RATIFIED & IMPLEMENTED** (Phase 15 Plans `15.01`–`15.04`: `IdentityCryptoService.ts`, `citizen-auth.ts`, `EdgeRateLimiter.ts`, `proxy.ts`, `authorize.ts`, `citizen-capabilities.config.ts`, `ClaimTypes.ts`, `FormIWizardView.tsx`, `CitizenDashboard.tsx`, `FormIUploadWorkspaceModal.tsx`, `FormISubmissionSuccessDialog.tsx`)
+- **Context**:
+  1. Citizen and enterprise staff realms share a single Next.js deployment and selected UI components (`FormIWizardView`, `FormIUploadWorkspaceModal`, `FormISubmissionSuccessDialog`). Historically, `authorizeApi()` lacked an explicit citizen opt-in boundary, `CITIZEN_CAPABILITIES` included broad enterprise browse permissions (`project.view`, `employment.view`, `disbursement.view`), `/api/claims` branched on spoofable `Referer` headers, and shared UI modules fired staff-only batch/project fetches or used substring `.includes()` PAN/hash filters.
+  2. In production, `IdentityCryptoService` fell back to known dev secrets and multi-key decryption loops, `citizen-auth.ts` lacked server-side idle expiry and ran unnecessary PAN auto-heal writes due to base64 vs `base64url` mismatch, `EdgeRateLimiter` lacked `'auth'`-tier protection on citizen OTP/KYC verification routes and bounded cache eviction, and `proxy.ts` risked dual-cookie ambiguity and logout timestamp cookie resurrection.
+- **Decision**:
+  1. **Dual-Realm `authorizeApi(permission, { allowCitizen })` Contract (`src/core/authorization/middleware/authorize.ts`)**:
+     - `authorizeApi(perms, options)` defaults to `allowCitizen: false` (fail-closed: citizen-only sessions receive `403 Forbidden` on all staff-only endpoints).
+     - Endpoints serving both realms MUST explicitly opt in via `{ allowCitizen: true }`. Citizen permission arrays are evaluated as consistent OR-grants (`perms.some(p => p !== '*' && citizenAllowedPerms.includes(p))`) strictly against `CITIZEN_CAPABILITIES`, never matching wildcard `'*'`.
+     - HTTP headers (`Referer`, `X-Pathname`) are NEVER trusted for realm or permission resolution. When both `coalrr_citizen_session` and `coalrr_session` are present simultaneously, a structured security warning is logged and identities are never merged or elevated.
+     - `authorizeModuleApi(moduleCode, action)` is strictly staff-only (`403 Forbidden` for citizen sessions).
+  2. **Tightened `CITIZEN_CAPABILITIES` & Mandatory Resource-Owner Enforcement**:
+     - Removed enterprise-wide browse strings (`project.view`, `employment.view`, `disbursement.view`) from `CITIZEN_CAPABILITIES` (`src/core/authorization/config/citizen-capabilities.config.ts`), replacing them with citizen-scoped capabilities (`citizen.claims.view`, `citizen.documents.view`, `citizen.employment.view.own`, `citizen.disbursement.view.own`).
+     - `GET /api/claims` performs DB-level ownership filtering (`claimRepository.findByCitizen`) and PII stripping (`sanitizeClaimForCitizen`).
+     - `GET`/`PATCH`/`PUT /api/claims/[id]` and `UpdateDraftClaimUseCase` enforce `isCitizenClaimOwner()`, `.strict()` `updateDraftClaimSchema.safeParse()`, and draft-state / one-time `signed_form_i_doc_id` attachment guards (blocking mutations when `ecl_approval_status === 'APPROVED'` or non-draft).
+     - `GET /api/claims/land-loser/lookup` (`{ allowCitizen: true }`) restricts citizen callers strictly to `authType === 'pan'` matching their own verified PAN/hash (`403` otherwise).
+     - `/api/document-engine/workspace` and `/api/document-engine/generate` (`{ allowCitizen: true }`) restrict citizen callers to `CITIZEN_PERMITTED_TEMPLATES` (`DOCUMENT_TEMPLATES.FORM_I` via `isCitizenPermittedTemplate()`) and verified claim ownership (`isCitizenClaimOwner()`).
+     - `GET /api/claims/[id]/acknowledgment` separates staff `authorizeApi(..., { allowCitizen: false })` from `getCurrentCitizen()` + `isCitizenClaimOwner()`.
+     - Staff enumeration lockdowns (`{ allowCitizen: false }`) enforced on `/api/employment`, `/api/disbursement/orders`, `/api/document-engine/instances`, `/api/projects`, and `/api/projects/[id]`.
+     - Citizen self-service profile (`GET/DELETE /api/citizen/profile`, `POST /api/citizen/profile/mobile-change`, `POST /api/citizen/auth/logout`) enforces strict `getCurrentCitizen()`, DPDP active-proceeding retention lock on consent withdrawal, real OTP + `mobile_hash` uniqueness checks (zero `'123456'` dev bypass), and `clearCitizenCookiesOnResponse()` (`maxAge: 0`).
+  3. **Fail-Closed Session, Cryptography, Edge Proxy & Rate-Limiting Guarantees**:
+     - `IdentityCryptoService` throws `[SECURITY FATAL]` in `NODE_ENV === 'production'` if `ENCRYPTION_SECRET` or `PAN_HASH_SECRET` is missing, `< 32` chars, or matches `KNOWN_DEV_SECRETS`; `getDecryptionSecrets()` returns only `[primary]` in production; plaintext fallback in `decrypt()` is restricted to `!isProd`.
+     - `src/lib/citizen-auth.ts` wraps `getCurrentCitizen` in React `cache()`, validates existing ciphertext via `base64url` `isValidEncryptedToken()` before auto-healing legacy raw PANs, enforces server-side sliding idle timeout (`authConfig.idleTimeout.citizenMinutes`) with debounced `last_activity_at` updates (`securityConfig.sessionActivityDebounceMs`), sets `httpOnly: true` on `coalrr_citizen_session_ts`, expires cookies with `maxAge: 0`, and logs DB/audit failures via `console.warn`.
+     - `EdgeRateLimiter` pins its backing bucket map to `globalThis.__coalrrEdgeRateLimitStore` bounded by `securityConfig.edgeRateLimiterMaxEntries` (`RL_EDGE_MAX_ENTRIES ?? 10_000`) and classifies `/api/citizen/auth/verify`, `/api/citizen/auth/kyc-lookup`, `/api/citizen/auth/login`, and `/api/citizen/nomination/kyc-lookup` under the strict `'auth'` tier.
+     - `src/proxy.ts` resolves dual-cookie collisions deterministically via `isCitizenPath(pathname)`, cleans up expired secondary realm cookies, emits structured inactivity expiry warnings, and skips activity timestamp cookie refresh on logout paths (`LOGOUT_PATHS`).
+  4. **Controlled Portal Component Sharing (`DEC-38` Parity)**:
+     - `FormIWizardView` documents the `allowApply` portal boundary (`DEC-38`), routes citizen queries via `fetchClaims(true)` to `/api/citizen/claims` (with distinct `['citizen-claims']` queryKey), sets `enabled: !isCitizen` on staff-only `fetchProjects`, `fetchForm2Batches`, and `fetchForm3Batches` queries, and replaces substring `.includes()` PAN/hash filtering with exact equality via `isCitizenClaimOwner`.
+     - `CitizenDashboard` queries `fetchClaims(true)`, routes unverified CTA buttons to `/citizen/profile`, and passes `citizenProfile?.id` (never `fullName`) as `citizen.id` to `NomineeDashboardView`.
+     - `FormIUploadWorkspaceModal` requires a persisted `signedDoc[0]?.id` (removing the `file_name` fallback), and `FormISubmissionSuccessDialog` supports explicit `isCitizenPortal` context and URL-encoded acknowledgment download with visible toast error feedback.
+- **Consequences**:
+  - Eliminates cross-realm privilege escalation, IDOR paths, and substring PAN collisions across both API routes and shared React views.
+  - Guarantees fail-closed production cryptography and deterministic dual-cookie/logout session hygiene.

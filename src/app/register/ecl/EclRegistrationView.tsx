@@ -1282,7 +1282,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
           </div>
 
           {/* Declaration Checkbox */}
-          <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer select-none rounded-lg p-2 hover:bg-muted/40 transition">
+          <Label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer select-none rounded-lg p-2 hover:bg-muted/40 transition">
             <input
               type="checkbox"
               checked={declared}
@@ -1292,7 +1292,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
             <span className="text-xs leading-relaxed">
               I solemnly affirm that the details entered above belong to my official service records at Eastern Coalfields Limited.
             </span>
-          </label>
+          </Label>
 
           <div className="flex gap-2 pt-1">
             <Button

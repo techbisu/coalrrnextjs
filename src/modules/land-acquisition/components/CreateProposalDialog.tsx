@@ -37,7 +37,7 @@ function SpecialLandFlagInput({
 }) {
   const t = useAppTranslation('land_acquisition')
   return (
-    <label className="flex flex-col gap-1.5 rounded border p-2 text-xs cursor-pointer hover:bg-muted/50 transition">
+    <Label className="flex flex-col gap-1.5 rounded border p-2 text-xs cursor-pointer hover:bg-muted/50 transition">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-foreground">{label}</span>
         <Switch
@@ -47,7 +47,7 @@ function SpecialLandFlagInput({
         />
       </div>
       <p className="text-xs text-muted-foreground">{helpText}</p>
-    </label>
+    </Label>
   )
 }
 
@@ -372,7 +372,7 @@ export function CreateProposalDialog({
                                     {(projects ?? [])
                                       .filter(p => p.id !== form.project_id)
                                       .map(p => (
-                                        <label key={p.id} className="inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs cursor-pointer hover:bg-muted/50 transition">
+                                        <Label key={p.id} className="inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs cursor-pointer hover:bg-muted/50 transition">
                                           <input
                                             type="checkbox"
                                             checked={form.adjacent_collieries.includes(p.id)}
@@ -385,7 +385,7 @@ export function CreateProposalDialog({
                                             className="h-3 w-3 rounded border-border text-brand focus:ring-brand"
                                           />
                                           <span>{p.name} ({p.mine_cd})</span>
-                                        </label>
+                                        </Label>
                                       ))}
                                     {(projects ?? []).filter(p => p.id !== form.project_id).length === 0 && (
                                       <span className="text-xs text-muted-foreground">No other projects available</span>

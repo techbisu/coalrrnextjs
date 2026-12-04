@@ -13,9 +13,9 @@ const buttonVariants = cva(
       variant: {
         // Brand accent (COALRR amber) — one accent for interactive emphasis.
         default:
-          "bg-brand text-brand-foreground shadow-xs hover:bg-brand/90 focus-visible:ring-brand/40",
+          "bg-brand text-brand-foreground shadow-xs hover:bg-brand/90 focus-visible:ring-brand-foreground-strong/60",
         brand:
-          "bg-brand text-brand-foreground shadow-xs hover:bg-brand/90 focus-visible:ring-brand/40",
+          "bg-brand text-brand-foreground shadow-xs hover:bg-brand/90 focus-visible:ring-brand-foreground-strong/60",
         destructive:
           "bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         outline:
@@ -25,6 +25,12 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-brand underline-offset-4 hover:underline",
+        success:
+          "bg-success-solid text-success-foreground shadow-xs hover:bg-success-solid/90 focus-visible:ring-success-solid/60 dark:bg-success-solid/90 dark:text-success-foreground",
+        info:
+          "bg-info-solid text-info-foreground shadow-xs hover:bg-info-solid/90 focus-visible:ring-info-solid/60 dark:bg-info-solid/90 dark:text-info-foreground",
+        warning:
+          "bg-warning-solid text-warning-foreground shadow-xs hover:bg-warning-solid/90 focus-visible:ring-warning-solid/60 dark:bg-warning-solid/90 dark:text-warning-foreground",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

@@ -32,7 +32,8 @@ describe('Validation Schemas Single Source of Truth', () => {
 
   it('validates permissionSchema and roleSchema', () => {
     expect(permissionSchema.safeParse({ name: 'test.perm', display_name: 'Test Permission' }).success).toBe(true)
-    expect(roleSchema.safeParse({ name: 'TestRole', display_name: 'Test Role', is_system: false }).success).toBe(true)
+    expect(roleSchema.safeParse({ name: 'TEST_ROLE', display_name: 'Test Role', is_system: false }).success).toBe(true)
+    expect(roleSchema.safeParse({ name: 'TestRole', display_name: 'Test Role', is_system: false }).success).toBe(false)
   })
 
   it('validates PlotScheduleSchema and Step1PlotSchema', () => {

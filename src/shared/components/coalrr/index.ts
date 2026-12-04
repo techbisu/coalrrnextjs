@@ -125,9 +125,6 @@ export type { ReadinessStatusCardProps } from './workflow/ReadinessStatusCard'
 export { StatutoryDeclarationDialog } from './proposals/StatutoryDeclarationDialog'
 export type { StatutoryDeclarationDialogProps } from './proposals/StatutoryDeclarationDialog'
 
-export { UniversalDataTable } from './UniversalDataTable';
-export type { UniversalColumn, UniversalDataTableProps } from './UniversalDataTable';
-
 export {
   GenericWorkflowHeroHeader,
   GenericWorkflowKpiStrip,

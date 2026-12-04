@@ -7,7 +7,6 @@ import { Audit } from '@/core/audit/services/AuditService'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 import { CLAIM_STATES } from '@/core/config/claims.config'
 import { randomUUID } from 'crypto'
-import { generateDocumentInstanceUseCase } from '@/infrastructure/di/modules/document-engine.di'
 
 export interface DomainEventHandlerResult {
   handled: boolean
@@ -760,6 +759,7 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
               entry_by: userId,
             },
           })
+          const { generateDocumentInstanceUseCase } = await import('@/infrastructure/di/modules/document-engine.di')
           await generateDocumentInstanceUseCase.execute({
             instanceId,
             userId,

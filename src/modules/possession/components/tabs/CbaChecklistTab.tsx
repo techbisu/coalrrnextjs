@@ -68,7 +68,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
     queryKey: ['cba_checklist', proposalId],
     queryFn: async () => {
       const r = await fetch(`/api/possession?proposal_id=${proposalId}&action=cba_checklist`)
-      if (!r.ok) throw new Error('Failed to load CBA checklist')
+      if (!r.ok) throw new Error(t('ui.cba.error_load'))
       return r.json()
     },
   })
@@ -106,14 +106,14 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
       return data
     },
     onSuccess: () => {
-      toast.success('Checklist Item Verified', {
-        description: `Rule ${editingItem?.chk_code} updated to ${modalStatus}.`,
+      toast.success(t('ui.cba.toast_success_title'), {
+        description: t('ui.cba.toast_success_desc', { code: editingItem?.chk_code ?? '', status: modalStatus }),
       })
       qc.invalidateQueries({ queryKey: ['cba_checklist', proposalId] })
       setEditingItem(null)
     },
     onError: (err: any) => {
-      toast.error('Verification Error', { description: err.message })
+      toast.error(t('ui.cba.toast_error_title'), { description: err.message })
     },
   })
 
@@ -129,7 +129,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
   if (isLoading) {
     return (
       <div className="flex items-center justify-center p-12 text-xs text-muted-foreground gap-2">
-        <Loader2 className="h-5 w-5 animate-spin text-primary" /> Loading statutory CBA checklist...
+        <Loader2 className="h-5 w-5 animate-spin text-primary" /> {t('ui.cba.loading')}
       </div>
     )
   }
@@ -146,13 +146,13 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
               </div>
               <div>
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  {t('ui.overview.gate_card_title', { defaultValue: 'Statutory CBA Act Verification Checklist' })}
+                  {t('ui.cba.title')}
                   <Badge variant="outline" className="text-xs font-mono uppercase bg-primary/5 text-primary border-primary/20">
-                    {t('ui.overview.gate_card_title', { defaultValue: 'CBA Act 1957 (Sections 9, 10, 11, 12)' })}
+                    {t('ui.cba.scope')}
                   </Badge>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  {t('ui.overview.gate_card_desc', { defaultValue: 'Statutory prerequisites mandated prior to physical possession of coal-bearing land.' })}
+                  {t('ui.cba.desc')}
                 </CardDescription>
               </div>
             </div>
@@ -160,7 +160,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
             <div className="text-right">
               <span className="text-xl font-bold font-mono text-foreground">{progressPercent}%</span>
               <span className="text-xs text-muted-foreground block">
-                {verifiedCount} of {totalCount} verified
+                {t('ui.cba.progress', { verified: verifiedCount, total: totalCount })}
               </span>
             </div>
           </div>
@@ -173,14 +173,14 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
             <div className="p-2.5 rounded-md bg-success-soft border border-success/30 text-success text-xs flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>
-                All mandatory statutory clearances satisfied. This CBA possession proposal is fully verified for field handover.
+                {t('ui.cba.all_clear')}
               </span>
             </div>
           ) : (
             <div className="p-2.5 rounded-md bg-warning-soft border border-warning/30 text-warning text-xs flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>
-                Mandatory statutory clearances pending. Complete checklist verifications before signing the Form-IV handover.
+                {t('ui.cba.pending_block')}
               </span>
             </div>
           )}
@@ -191,9 +191,9 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Statutory Verification Items (9 Rules)
+            {t('ui.cba.items_title')}
           </h3>
-          <span className="text-xs text-muted-foreground">Proposal: {proposalCode}</span>
+          <span className="text-xs text-muted-foreground">{t('ui.cba.proposal', { code: proposalCode })}</span>
         </div>
 
         <div className="grid grid-cols-1 gap-3">
@@ -220,11 +220,11 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
                       <h4 className="text-xs font-bold text-foreground">{item.title}</h4>
                       {item.is_mandatory ? (
                         <Badge variant="outline" className="text-xs border-destructive/40 text-destructive bg-destructive-soft">
-                          Mandatory
+                          {t('ui.cba.badge_mandatory')}
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-xs text-muted-foreground">
-                          Conditional
+                          {t('ui.cba.badge_conditional')}
                         </Badge>
                       )}
                     </div>
@@ -235,17 +235,17 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-mono text-muted-foreground">
                         {item.document_reference && (
                           <span className="flex items-center gap-1">
-                            <FileText className="h-3 w-3 text-primary" /> Ref: {item.document_reference}
+                            <FileText className="h-3 w-3 text-primary" /> {t('ui.cba.ref', { ref: item.document_reference })}
                           </span>
                         )}
                         {item.document_date && (
                           <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" /> Date: {item.document_date}
+                            <Clock className="h-3 w-3" /> {t('ui.cba.date', { date: item.document_date })}
                           </span>
                         )}
                         {item.verified_by && (
                           <span className="flex items-center gap-1">
-                            <ShieldCheck className="h-3 w-3 text-success" /> Verified by: {item.verified_by}
+                            <ShieldCheck className="h-3 w-3 text-success" /> {t('ui.cba.verified_by', { name: item.verified_by })}
                           </span>
                         )}
                       </div>
@@ -255,15 +255,15 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
                   <div className="flex items-center gap-2 shrink-0">
                     {isVerified ? (
                       <Badge variant="outline" className="border-success text-success bg-success-soft text-xs gap-1">
-                        <CheckCircle2 className="h-3 w-3" /> Verified
+                        <CheckCircle2 className="h-3 w-3" /> {t('ui.cba.badge_verified')}
                       </Badge>
                     ) : isNa ? (
                       <Badge variant="outline" className="text-muted-foreground text-xs">
-                        N/A
+                                                  {t('ui.cba.badge_na')}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="border-warning text-warning bg-warning-soft text-xs gap-1">
-                        <Clock className="h-3 w-3" /> Pending
+                        <Clock className="h-3 w-3" /> {t('ui.cba.badge_pending')}
                       </Badge>
                     )}
 
@@ -274,7 +274,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
                         onClick={() => openVerifyModal(item)}
                         className="h-7 text-xs gap-1"
                       >
-                        <Edit3 className="h-3 w-3" /> Verify
+                        <Edit3 className="h-3 w-3" /> {t('ui.cba.btn_verify')}
                       </Button>
                     </Can>
                   </div>
@@ -292,7 +292,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
             <DialogHeader>
               <DialogTitle className="text-base font-bold flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                {t('ui.overview.gate_card_title', { defaultValue: 'Verify Statutory Requirement' })}
+                {t('ui.cba.dialog_title')}
               </DialogTitle>
               <DialogDescription className="text-xs">
                 {editingItem.title} ({editingItem.chk_code})
@@ -301,7 +301,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
 
             <div className="space-y-3.5 py-2 text-xs">
               <div className="space-y-1">
-                <Label className="text-xs font-semibold">{t('ui.overview.gate_card_title', { defaultValue: 'Verification Compliance Status *' })}</Label>
+                <Label className="text-xs font-semibold">{t('ui.cba.status_label')}</Label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <Button
                     type="button"
@@ -310,7 +310,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
                     onClick={() => setModalStatus('VERIFIED')}
                     className="h-8 text-xs font-semibold"
                   >
-                    Verified
+                    {t('ui.cba.status_verified')}
                   </Button>
                   <Button
                     type="button"
@@ -319,7 +319,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
                     onClick={() => setModalStatus('NOT_APPLICABLE')}
                     className="h-8 text-xs"
                   >
-                    Not Applicable
+                    {t('ui.cba.status_not_applicable')}
                   </Button>
                   <Button
                     type="button"
@@ -328,23 +328,23 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
                     onClick={() => setModalStatus('REJECTED')}
                     className="h-8 text-xs"
                   >
-                    Rejected
+                    {t('ui.cba.status_rejected')}
                   </Button>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-semibold">Gazette / Order / Reference Number</Label>
+                <Label className="text-xs font-semibold">{t('ui.cba.ref_label')}</Label>
                 <Input
                   value={docRef}
                   onChange={(e) => setDocRef(e.target.value)}
-                  placeholder="e.g. S.O. 1284(E) / Gazette No. 41"
+                  placeholder={t('ui.cba.ref_placeholder')}
                   className="h-8 text-xs font-mono"
                 />
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-semibold">Notification / Endorsement Date</Label>
+                <Label className="text-xs font-semibold">{t('ui.cba.date_label')}</Label>
                 <Input
                   type="date"
                   value={docDate}
@@ -354,7 +354,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-semibold">Verifying Officer Name</Label>
+                <Label className="text-xs font-semibold">{t('ui.cba.officer_label')}</Label>
                 <Input
                   value={verifiedBy}
                   onChange={(e) => setVerifiedBy(e.target.value)}
@@ -363,11 +363,11 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-semibold">Compliance Remarks</Label>
+                <Label className="text-xs font-semibold">{t('ui.cba.remarks_label')}</Label>
                 <Textarea
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  placeholder="Record verification notes, gazette citations, or boundary checks."
+                  placeholder={t('ui.cba.remarks_placeholder')}
                   className="text-xs h-16 resize-none"
                 />
               </div>
@@ -375,7 +375,7 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
 
             <DialogFooter className="flex items-center justify-end gap-2 pt-2 border-t">
               <Button variant="ghost" size="sm" onClick={() => setEditingItem(null)} className="text-xs">
-                Cancel
+                {t('ui.cba.btn_cancel')}
               </Button>
               <Button
                 size="sm"
@@ -385,11 +385,11 @@ export function CbaChecklistTab({ proposalId, proposalCode }: CbaChecklistTabPro
               >
                 {updateMutation.isPending ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />                     {t('ui.cba.btn_saving')}
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Save Verification
+                    <CheckCircle2 className="h-3.5 w-3.5" />                     {t('ui.cba.btn_save')}
                   </>
                 )}
               </Button>

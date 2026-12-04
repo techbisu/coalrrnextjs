@@ -184,7 +184,7 @@ function getColonyStatusBadgeClass(status: string): string {
     return 'border-destructive/40 bg-destructive/10 text-destructive'
   }
   if (st === RNR_COLONY_STATES.HQ_VETTING) {
-    return 'border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-300'
+    return 'border-brand-600/40 bg-brand-soft/10 text-brand-foreground-strong dark:text-brand-soft'
   }
   if (st === RNR_COLONY_STATES.AREA_VETTING) {
     return 'border-info-500/40 bg-info-500/10 text-info-700 dark:text-info-300'
@@ -755,10 +755,12 @@ export function ResettlementColonyView() {
               <p className="text-success-800/90 dark:text-success-300">
                 {t(
                   'colony.draft_docket_banner_desc',
+                  {
+                    paf_id: createdDraftDocket.paf_id,
+                    plot_no: createdDraftDocket.plot_no,
+                  },
                   'PAF {paf_id} / Plot {plot_no} is in DRAFT. Open the docket to advance verification, earmark the plot, sanction, and hand over possession.'
-                )
-                  .replace('{paf_id}', createdDraftDocket.paf_id)
-                  .replace('{plot_no}', createdDraftDocket.plot_no)}
+                )}
               </p>
             </div>
           </div>
@@ -1012,10 +1014,10 @@ export function ResettlementColonyView() {
 
               {/* Offline Milestones Panel during HQ_VETTING */}
               {isHqVetting && (
-                <Card className="border-purple-500/30 bg-card shadow-none">
+                <Card className="border-brand-soft-ring/30 bg-card shadow-none">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2">
-                      <Award className="h-4 w-4 text-purple-600" />
+                      <Award className="h-4 w-4 text-brand" />
                       {t(
                         'colony.hq_milestones_title',
                         'Offline Apex Sanctions (CMD Sanction / Corporate Board)'
@@ -1129,11 +1131,11 @@ export function ResettlementColonyView() {
                 className={cn(
                   'px-2.5 py-1 rounded-md font-medium transition-all flex items-center gap-1.5',
                   plotFilter === 'HANDED_OVER'
-                    ? 'bg-purple-600 text-white shadow-xs font-semibold'
-                    : 'text-purple-600 dark:text-purple-400 hover:text-purple-700'
+                    ? 'bg-brand text-white shadow-xs font-semibold'
+                    : 'text-brand dark:text-brand-foreground-strong hover:text-brand-foreground-strong'
                 )}
               >
-                <span className="h-2 w-2 rounded-full bg-purple-500 inline-block" />
+                <span className="h-2 w-2 rounded-full bg-brand-600 inline-block" />
                 {t('colony.status_handed_over', 'Handed Over')}
               </button>
             </div>
@@ -1201,7 +1203,7 @@ export function ResettlementColonyView() {
                       'border-success-500/20 bg-success-50/20 dark:bg-success-950/10 opacity-75 cursor-not-allowed',
                     isReserved && 'border-warning-500/40 bg-warning-50/40 dark:bg-warning-950/20',
                     isAllotted && 'border-info-500/40 bg-info-50/40 dark:bg-info-950/20',
-                    isHandedOver && 'border-purple-500/40 bg-purple-50/40 dark:bg-purple-950/20'
+                    isHandedOver && 'border-brand-soft-ring/40 bg-brand-soft/40 dark:bg-brand-foreground-strong/20'
                   )}
                 >
                   <div>
@@ -1225,7 +1227,7 @@ export function ResettlementColonyView() {
                           isAllotted &&
                             'border-info-500 text-info-700 dark:text-info-300 bg-info-100/50 dark:bg-info-900/40',
                           isHandedOver &&
-                            'border-purple-500 text-purple-700 dark:text-purple-300 bg-purple-100/50 dark:bg-purple-900/40'
+                            'border-brand-soft-ring text-brand-foreground-strong dark:text-brand-soft bg-brand-soft/50 dark:bg-brand-foreground-strong/40'
                         )}
                       >
                         {plot.status}
@@ -1265,7 +1267,7 @@ export function ResettlementColonyView() {
                                   'text-xs uppercase font-semibold',
                                   isReserved && 'text-warning-800 dark:text-warning-300',
                                   isAllotted && 'text-info-800 dark:text-info-300',
-                                  isHandedOver && 'text-purple-800 dark:text-purple-300'
+                                  isHandedOver && 'text-brand-foreground-strong dark:text-brand-soft'
                                 )}
                               >
                                 {isReserved
@@ -1519,18 +1521,21 @@ export function ResettlementColonyView() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <UserCheck className="h-5 w-5 text-success-600" />
-              {t('colony.pairing_modal_title', 'Initiate Allotment Docket for Plot {plot_no}').replace(
-                '{plot_no}',
-                selectedPlotForPairing?.plot_no ?? ''
+              {t(
+                'colony.pairing_modal_title',
+                { plot_no: selectedPlotForPairing?.plot_no ?? '' },
+                'Initiate Allotment Docket for Plot {plot_no}'
               )}
             </DialogTitle>
             <DialogDescription className="text-xs">
               {t(
                 'colony.pairing_modal_desc',
+                {
+                  colony_name: activeColony?.colony_name ?? '',
+                  area_sqm: String(selectedPlotForPairing?.area_sqm ?? 100),
+                },
                 'Create a DRAFT resettlement allotment docket in {colony_name} ({area_sqm} m²) from the verified R&R candidate pipeline.'
-              )
-                .replace('{colony_name}', activeColony?.colony_name ?? '')
-                .replace('{area_sqm}', String(selectedPlotForPairing?.area_sqm ?? 100))}
+              )}
             </DialogDescription>
           </DialogHeader>
 

@@ -1,29 +1,41 @@
 // POST /api/citizen/profile/mobile-change — Request or Verify Mobile Change with OTP
 // Stage 1: Send OTP to new mobile (action: 'send_otp')
 // Stage 2: Verify OTP and update mobile in citizen.account (action: 'verify_otp')
-import { ok, badRequest, notFound, serverError, unauthorized } from '@/app/api/_lib'
+import { ok, badRequest, serverError, unauthorized, readJson } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
-import { generateAndSendOTP } from '@/lib/otp'
-import { createHash } from 'crypto'
+import { generateAndSendOTP, verifyOTP } from '@/lib/otp'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
-import { citizenMobileChangeSchema } from '@/shared/schemas/citizen-profile.schema'
+import {
+  citizenMobileChangeSendOtpSchema,
+  citizenMobileChangeVerifyOtpSchema,
+} from '@/shared/schemas/citizen-profile.schema'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
+import { Container } from '@/core/di/Container'
 
 export async function POST(req: NextRequest) {
   try {
-    const citizen = await getCurrentCitizen().catch(() => null)
+    const citizen = await getCurrentCitizen().catch((err) => {
+      console.warn('[POST /api/citizen/profile/mobile-change] Failed to resolve citizen session:', err)
+      return null
+    })
     if (!citizen) return unauthorized('Authentication required to change mobile number')
 
-    const body = await req.json().catch(() => ({}))
-    const { action, new_mobile, otp } = body || {}
+    const body = await readJson<Record<string, unknown>>(req)
+    if (!body || typeof body !== 'object') {
+      return badRequest('Request payload is required')
+    }
+
+    const action = body.action
 
     if (action === 'send_otp') {
-      if (!new_mobile || !/^[6-9]\d{9}$/.test(new_mobile)) {
-        return badRequest('Please provide a valid 10-digit Indian mobile number')
+      const parsed = citizenMobileChangeSendOtpSchema.safeParse(body)
+      if (!parsed.success) {
+        return badRequest('Please provide a valid 10-digit Indian mobile number', parsed.error.format())
       }
 
+      const { new_mobile } = parsed.data
       const ip = (await getRealIp()) || undefined
       await generateAndSendOTP(
         null,
@@ -40,50 +52,70 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'verify_otp') {
-      const parsed = citizenMobileChangeSchema.safeParse({ new_mobile, otp })
+      const parsed = citizenMobileChangeVerifyOtpSchema.safeParse(body)
       if (!parsed.success) {
         return badRequest('Invalid mobile or OTP format', parsed.error.format())
       }
 
-      // Check OTP in otp_session table
-      const otpHash = createHash('sha256').update(otp).digest('hex')
-      const session = await db.otp_session.findFirst({
+      const { new_mobile, otp } = parsed.data
+      const ip = (await getRealIp()) || undefined
+
+      const otpSession = await db.otp_session.findFirst({
         where: {
           contact_value: new_mobile,
           purpose: 'CITIZEN_MOBILE_CHANGE',
-          otp_hash: otpHash,
           expires_at: { gt: new Date() },
           is_used: false,
         },
         orderBy: { entry_ts: 'desc' },
       })
 
-      // In dev or test environments, allow 123456 as standard testing bypass
-      const isDevBypass = process.env.NODE_ENV !== 'production' && otp === '123456'
-
-      if (!session && !isDevBypass) {
+      if (!otpSession) {
         return badRequest('Invalid or expired OTP')
       }
 
-      if (session) {
-        await db.otp_session.update({
-          where: { id: session.id },
-          data: { is_used: true },
+      const otpResult = await verifyOTP(otpSession.id, otp, { ipAddress: ip })
+      if (!otpResult.success) {
+        return badRequest(otpResult.error || 'Invalid or expired OTP')
+      }
+
+      const mobile_number_enc = IdentityCryptoService.encrypt(new_mobile)
+      if (!mobile_number_enc) {
+        return serverError('Failed to encrypt mobile number')
+      }
+      const mobile_hash = IdentityCryptoService.hashMobile(new_mobile)
+      if (!mobile_hash) {
+        return serverError('Failed to hash mobile number')
+      }
+
+      if (Container.citizenRepository.isMobileHashRegisteredToOther) {
+        const collision = await Container.citizenRepository.isMobileHashRegisteredToOther(
+          mobile_hash,
+          citizen.id
+        )
+        if (collision) {
+          return badRequest('This mobile number is already registered to another citizen account')
+        }
+      }
+
+      if (Container.citizenRepository.updateAccountMobile) {
+        await Container.citizenRepository.updateAccountMobile({
+          citizenId: citizen.id,
+          mobileNumberEnc: mobile_number_enc,
+          mobileHash: mobile_hash,
+          updtBy: 'citizen-profile-self',
         })
       }
 
-      // Update citizen account
-      const mobile_number_enc = IdentityCryptoService.encrypt(new_mobile)
-      const mobile_hash = IdentityCryptoService.hashMobile(new_mobile)
-
-      await db.account.update({
-        where: { id: citizen.id },
-        data: {
-          mobile_number_enc,
-          mobile_hash,
-          updt_by: 'citizen-profile-self',
-        },
-      })
+      try {
+        await Container.auditService.logCustomAction({
+          activity: 'Citizen updated registered mobile number',
+          userId: citizen.id,
+          ipAddress: ip,
+        })
+      } catch (auditErr) {
+        console.warn('[POST /api/citizen/profile/mobile-change] Non-fatal audit logging failure:', auditErr)
+      }
 
       return ok({
         success: true,

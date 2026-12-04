@@ -130,6 +130,12 @@ export const securityConfig = {
   },
 
   /**
+   * Maximum number of buckets retained in the in-memory EdgeRateLimiter store
+   * before pruning expired/oldest entries to prevent unbounded memory growth.
+   */
+  edgeRateLimiterMaxEntries: Number(process.env.RL_EDGE_MAX_ENTRIES ?? 10_000),
+
+  /**
    * Rate limiter tiers — consumed by upgraded RateLimiter.
    * windowMs and maxRequests per tier.
    */

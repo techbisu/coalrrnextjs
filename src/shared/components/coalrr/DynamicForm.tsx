@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { createDynamicZodSchema, evaluateConditions } from '@/modules/document-engine/application/utils/validation'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
+import { Label } from '@/shared/components/ui/label'
 import { z } from 'zod'
 
 interface DynamicFormProps {
@@ -103,9 +104,9 @@ export function DynamicForm({
 
         return (
           <div key={field.field_key} className="flex flex-col space-y-1">
-            <label className="text-xs font-semibold text-foreground">
+            <Label className="text-xs font-semibold text-foreground">
               {field.label} {field.is_required && <span className="text-destructive">*</span>}
-            </label>
+            </Label>
             {isSelect ? (
               <select
                 {...form.register(field.field_key)}
@@ -140,7 +141,7 @@ export function DynamicForm({
               />
             )}
             {form.formState.errors[field.field_key] && (
-              <span className="text-destructive text-xs font-medium">
+              <span className="text-destructive text-xs font-medium" role="alert">
                 {form.formState.errors[field.field_key]?.message as string}
               </span>
             )}

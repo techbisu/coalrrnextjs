@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { randomUUID } from 'crypto'
+import { bengaliTranslations } from './translations.bn'
+import { possessionUiTranslations } from './translations.possession-ui'
 
 export async function seedTranslations(db: PrismaClient) {
   console.log('Seeding translations (simplified)...')
@@ -16,6 +18,15 @@ export async function seedTranslations(db: PrismaClient) {
   if (!hiLang) {
     hiLang = await db.language.create({
       data: { language_id: randomUUID(), code: 'hi', name: 'Hindi', native_name: 'हिन्दी', is_default: false, updt_ts: new Date() }
+    })
+  }
+
+  // Bengali is part of the supported language set; sort_order 3 keeps the
+  // switcher order as English (1) -> Hindi (2) -> Bengali (3).
+  let bnLang = await db.language.findUnique({ where: { code: 'bn' } })
+  if (!bnLang) {
+    bnLang = await db.language.create({
+      data: { language_id: 'BN', code: 'bn', name: 'Bengali', native_name: 'বাংলা', direction: 'LTR', is_default: false, is_active: true, sort_order: 3, updt_ts: new Date() }
     })
   }
 
@@ -46,7 +57,7 @@ export async function seedTranslations(db: PrismaClient) {
         loading: { en: 'Loading COALRR…', hi: 'लोड हो रहा है…' },
         logout: { en: 'Logout' },
         menu: { en: 'Menu' },
-        version: { en: 'Version' },
+        version: { en: 'Version', hi: 'संस्करण' },
       },
       // Global 404 page (src/app/not-found.tsx) — flat keys resolved via common namespace
       not_found_title: { en: 'Page not found', hi: 'पृष्ठ नहीं मिला' },
@@ -315,21 +326,21 @@ export async function seedTranslations(db: PrismaClient) {
       },
     },
     project_master: {
-      lock_error: { en: 'Failed to lock baseline' },
-      lock_success: { en: 'Baseline LOCKED for "{name}".' },
-      lock_baseline_title: { en: 'Lock Baseline' },
-      lock_baseline_desc: { en: 'This action is irreversible. Once locked, the project baseline (land limit, budget ceiling, employment quota) becomes immutable and downstream modules bind to it.' },
-      irreversible_op: { en: 'Irreversible operation' },
-      lock_confirm_prompt: { en: 'You are about to lock the baseline for ' },
-      lock_type_confirm: { en: 'Type the project name exactly as shown below to confirm.' },
+      lock_error: { en: 'Failed to lock baseline', hi: 'बेसलाइन लॉक करने में विफल' },
+      lock_success: { en: 'Baseline LOCKED for "{name}".', hi: 'बेसलाइन "{name}" के लिए लॉक हो गई।' },
+      lock_baseline_title: { en: 'Lock Baseline', hi: 'बेसलाइन लॉक करें' },
+      lock_baseline_desc: { en: 'This action is irreversible. Once locked, the project baseline (land limit, budget ceiling, employment quota) becomes immutable and downstream modules bind to it.', hi: 'यह संक्रिया अपरिवर्तनीय है। एक बार लॉक होने पर, परियोजना बेसलाइन (भूमि सीमा, बजट छत, रोजगार कोटा) अपरिवर्तनीय हो जाती है और डाउनस्ट्रीम मॉड्यूल इससे बंध जाते हैं।' },
+      irreversible_op: { en: 'Irreversible operation', hi: 'अपरिवर्तनीय संक्रिया' },
+      lock_confirm_prompt: { en: 'You are about to lock the baseline for ', hi: 'आप बेसलाइन लॉक करने वाले हैं ' },
+      lock_type_confirm: { en: 'Type the project name exactly as shown below to confirm.', hi: 'पुष्टि करने के लिए नीचे दिखाए गए अनुसार परियोजना का नाम टाइप करें।' },
       type_name_to_confirm: { en: 'Type the project name to confirm' },
-      name_matches: { en: 'Name matches — ready to lock.' },
+      name_matches: { en: 'Name matches — ready to lock.', hi: 'नाम मेल खाता है — लॉक करने के लिए तैयार।' },
       expected: { en: 'Expected:' },
-      lock_baseline_btn: { en: 'Lock Baseline' },
+      lock_baseline_btn: { en: 'Lock Baseline', hi: 'बेसलाइन लॉक करें' },
       area_compliance: { en: 'Area Compliance' },
-      save_error: { en: 'Failed to save project' },
-      update_success: { en: 'Project updated.' },
-      create_success: { en: 'Project "{name}" created as draft.' },
+      save_error: { en: 'Failed to save project', hi: 'परियोजना सहेजने में विफल' },
+      update_success: { en: 'Project updated.', hi: 'परियोजना अपडेट हो गई।' },
+      create_success: { en: 'Project "{name}" created as draft.', hi: 'परियोजना "{name}" ड्राफ्ट के रूप में बनाई गई।' },
       edit_baseline: { en: 'Edit Project Baseline' },
       edit_baseline_desc: { en: 'Update draft baseline details. Once locked, these fields become immutable.' },
       new_project_desc: { en: 'Create a new draft project baseline. The baseline can be edited until it is locked.' },
@@ -356,9 +367,9 @@ export async function seedTranslations(db: PrismaClient) {
         state: { en: 'State' },
         statePlaceholder: { en: 'Select State...' },
         area: { en: 'Area' },
-        areaPlaceholder: { en: 'Select Area...' },
+        areaPlaceholder: { en: 'Select Area...', hi: 'क्षेत्र चुनें...' },
         mine: { en: 'Mine / Colliery' },
-        minePlaceholder: { en: 'Select Mine...' },
+        minePlaceholder: { en: 'Select Mine...', hi: 'खदान चुनें...' },
         landLimitAcres: { en: 'Land limit (acres)' },
         landLimitPlaceholder: { en: '450.0000' },
         employmentQuota: { en: 'Employment quota' },
@@ -367,46 +378,46 @@ export async function seedTranslations(db: PrismaClient) {
         landBudgetPlaceholder: { en: '0' },
         rrBudget: { en: 'R&R Budget (INR)' },
         rrBudgetPlaceholder: { en: '0' },
-        approvalDate: { en: 'Approval Date *' },
-        approvalDatePlaceholder: { en: 'Select approval date' },
-        boardRef: { en: 'Board Ref / File No *' },
-        boardRefPlaceholder: { en: 'e.g. CIL/BOARD/2026/01' },
+        approvalDate: { en: 'Approval Date *', hi: 'अनुमोदन तिथि *' },
+        approvalDatePlaceholder: { en: 'Select approval date', hi: 'अनुमोदन तिथि चुनें' },
+        boardRef: { en: 'Board Ref / File No *', hi: 'बोर्ड संदर्भ / फ़ाइल संख्या *' },
+        boardRefPlaceholder: { en: 'e.g. CIL/BOARD/2026/01', hi: 'उदा. सीआईएल/बोर्ड/2026/01' },
         initialBaselineDoc: { en: 'Initial Baseline Approval Document (Form-I / Board Resolution) *' },
-        proposedArea: { en: 'Proposed Additional Area (Acres)' },
-        proposedAreaPlaceholder: { en: 'e.g. 50' },
-        proposedJobs: { en: 'Proposed Additional Jobs' },
-        proposedJobsPlaceholder: { en: 'e.g. 10' },
-        boardApprovalDate: { en: 'Board Approval Date *' },
-        dgmsStatus: { en: 'DGMS Clearance Status' },
-        envStatus: { en: 'Environment Clearance Status' },
-        forestStatus: { en: 'Forest Clearance Status' },
-        selectStatus: { en: 'Select status...' },
-        formXXIIDoc: { en: 'Form-XXII Approved Document *' }
+        proposedArea: { en: 'Proposed Additional Area (Acres)', hi: 'प्रस्तावित अतिरिक्त क्षेत्रफल (एकड़)' },
+        proposedAreaPlaceholder: { en: 'e.g. 50', hi: 'उदा. 50' },
+        proposedJobs: { en: 'Proposed Additional Jobs', hi: 'प्रस्तावित अतिरिक्त नौकरियां' },
+        proposedJobsPlaceholder: { en: 'e.g. 10', hi: 'उदा. 10' },
+        boardApprovalDate: { en: 'Board Approval Date *', hi: 'बोर्ड अनुमोदन तिथि *' },
+        dgmsStatus: { en: 'DGMS Clearance Status', hi: 'डीजीएमएस मंजूरी स्थिति' },
+        envStatus: { en: 'Environment Clearance Status', hi: 'पर्यावरण मंजूरी स्थिति' },
+        forestStatus: { en: 'Forest Clearance Status', hi: 'वन मंजूरी स्थिति' },
+        selectStatus: { en: 'Select status...', hi: 'स्थिति चुनें...' },
+        formXXIIDoc: { en: 'Form-XXII Approved Document *', hi: 'फॉर्म-XXII अनुमोदित दस्तावेज़ *' },
       },
-      form_xxii_error: { en: 'Failed to load Form-XXII approvals' },
-      form_xxii_title: { en: 'Board Deviation Approvals (Form-XXII)' },
-      form_xxii_desc: { en: 'Proposals that exceeded project limits and received formal Board approval' },
+      form_xxii_error: { en: 'Failed to load Form-XXII approvals', hi: 'फॉर्म-XXII अनुमोदन लोड करने में विफल' },
+      form_xxii_title: { en: 'Board Deviation Approvals (Form-XXII)', hi: 'बोर्ड विचलन अनुमोदन (फॉर्म-XXII)' },
+      form_xxii_desc: { en: 'Proposals that exceeded project limits and received formal Board approval', hi: 'वे प्रस्ताव जो परियोजना सीमाओं से आगे बढ़ गए और उन्हें औपचारिक बोर्ड अनुमोदन प्राप्त हुआ' },
       simulate_form_xxii: { en: 'Simulate Form-XXII' },
-      title: { en: 'Project Master' },
-      no_projects_desc: { en: 'No projects yet — create one to get started.' },
-      new_project: { en: 'New Project' },
-      baseline_locked: { en: 'Baseline Locked' },
-      draft_status: { en: 'Draft — not locked' },
-      colliery_code: { en: 'Colliery code' },
-      switch_project: { en: 'Switch project:' },
-      baseline_not_locked_title: { en: 'Baseline not locked' },
-      baseline_not_locked_desc: { en: 'This project is still in draft. Downstream modules (Form-I claims, compensation payrolls, Form-D ledger) cannot bind to an unlocked baseline. Lock it to enable acquisition workflows.' },
+      title: { en: 'Project Master', hi: 'परियोजना मास्टर' },
+      no_projects_desc: { en: 'No projects yet — create one to get started.', hi: 'अभी कोई परियोजना नहीं है — शुरू करने के लिए एक बनाएं।' },
+      new_project: { en: 'New Project', hi: 'नई परियोजना' },
+      baseline_locked: { en: 'Baseline Locked', hi: 'बेसलाइन लॉक' },
+      draft_status: { en: 'Draft — not locked', hi: 'ड्राफ्ट — लॉक नहीं' },
+      colliery_code: { en: 'Colliery code', hi: 'कोलियरी कोड' },
+      switch_project: { en: 'Switch project:', hi: 'परियोजना बदलें:' },
+      baseline_not_locked_title: { en: 'Baseline not locked', hi: 'बेसलाइन लॉक नहीं' },
+      baseline_not_locked_desc: { en: 'This project is still in draft. Downstream modules (Form-I claims, compensation payrolls, Form-D ledger) cannot bind to an unlocked baseline. Lock it to enable acquisition workflows.', hi: 'यह परियोजना अभी ड्राफ्ट में है। डाउनस्ट्रीम मॉड्यूल (फॉर्म-I दावे, मुआवज़ा पेरोल, फॉर्म-D लेजर) एक अनलॉक बेसलाइन से बंधे नहीं हो सकते। अर्जन वर्कफ़्लो सक्षम करने के लिए इसे लॉक करें।' },
       stats: {
-        land_limit: { en: 'Land Limit' },
-        budget_ceiling: { en: 'Budget Ceiling' },
-        utilized_pct: { en: 'utilized {pct}%' },
-        statutory_jobs: { en: 'statutory jobs' },
-        employment_quota: { en: 'Employment Quota' },
-        plots_registered: { en: 'Plots Registered' },
+        land_limit: { en: 'Land Limit', hi: 'भूमि सीमा' },
+        budget_ceiling: { en: 'Budget Ceiling', hi: 'बजट छत' },
+        utilized_pct: { en: 'utilized {pct}%', hi: '{pct}% उपयोगित' },
+        statutory_jobs: { en: 'statutory jobs', hi: 'वैधानिक रोजगार' },
+        employment_quota: { en: 'Employment Quota', hi: 'रोजगार कोटा' },
+        plots_registered: { en: 'Plots Registered', hi: 'पंजीकृत भूखंड' },
       },
       map: {
-        title: { en: 'Project Boundary & Plots' },
-        desc: { en: 'PostGIS-style geometry viewer with statutory land-type color coding' },
+        title: { en: 'Project Boundary & Plots', hi: 'परियोजना सीमा एवं भूखंड' },
+        desc: { en: 'PostGIS-style geometry viewer with statutory land-type color coding', hi: 'वैधानिक भूमि-प्रकार रंग कोडिंग के साथ पोस्टजीआईएस शैली ज्यामिति दर्शक' },
       },
       clearances: {
         title: { en: 'Statutory Clearances' },
@@ -425,11 +436,11 @@ export async function seedTranslations(db: PrismaClient) {
         }
       },
       budget_compliance: {
-        title: { en: 'Budget Compliance' },
-        desc: { en: 'WithinProjectBaseline guard — payslips cannot exceed ceiling' },
-        disbursed: { en: 'Disbursed vs. ceiling' },
-        within_baseline: { en: 'Within baseline — {pct}% utilized, headroom for {count} active payroll(s).' },
-        breach_warning: { en: 'Approaching ceiling — baseline breach will route payrolls to Board Escalation.' },
+        title: { en: 'Budget Compliance', hi: 'बजट अनुपालन' },
+        desc: { en: 'WithinProjectBaseline guard — payslips cannot exceed ceiling', hi: 'WithinProjectBaseline गार्ड — पर्ची छत से अधिक नहीं हो सकतीं' },
+        disbursed: { en: 'Disbursed vs. ceiling', hi: 'वितरित बनाम छत' },
+        within_baseline: { en: 'Within baseline — {pct}% utilized, headroom for {count} active payroll(s).', hi: 'बेसलाइन के भीतर — {pct}% उपयोगित, {count} सक्रिय पेरोल(ों) के लिए स्थान है।' },
+        breach_warning: { en: 'Approaching ceiling — baseline breach will route payrolls to Board Escalation.', hi: 'छत के करीब — बेसलाइन उल्लंघन पेरोलों को बोर्ड एस्केलेशन पर भेजेगा।' },
       },
       employment_compliance: {
         title: { en: 'Employment Compliance', hi: 'रोजगार अनुपालन' },
@@ -698,18 +709,21 @@ export async function seedTranslations(db: PrismaClient) {
       },
     },
     documentUploader: {
-          title: { en: 'Upload Documents' },
+          title: { en: 'Upload Documents', hi: 'दस्तावेज़ अपलोड करें' },
           description: { en: 'Drag and drop files here, or click to browse.' },
-          btn_browse: { en: 'Browse Files' },
-          btn_done: { en: 'Done' },
+          btn_browse: { en: 'Browse Files', hi: 'फ़ाइलें ब्राउज़ करें' },
+          btn_done: { en: 'Done', hi: 'समाप्त' },
           btn_upload: { en: 'Upload' },
           btn_cancel: { en: 'Cancel' },
           constraints: { en: 'Supported formats: PDF, DOCX, JPG, PNG (up to 10MB)' },
           uploading: { en: 'Uploading...' },
-          success: { en: 'Upload successful' },
+          success: { en: 'Upload successful', hi: 'अपलोड सफल' },
           scanning: { en: 'Scanning for viruses...' },
           clean: { en: 'Clean' },
-        },
+          desc: { en: 'Upload a new file or search from your previously uploaded documents.', hi: 'एक नई फ़ाइल अपलोड करें या पहले से अपलोड की गई फ़ाइलों में से खोजें।' },
+          drag_drop: { en: 'Drag & drop files here, or click to select files', hi: 'यहां फ़ाइलें खींचें और छोड़ें, या फ़ाइलें चुनने के लिए क्लिक करें' },
+          error_size: { en: 'File size exceeds the allowed limit.', hi: 'फ़ाइल आकार अनुमत सीमा से अधिक है।' }
+          },
         document_engine: {
           document: {
             generated: { en: 'Document generated successfully', hi: 'दस्तावेज़ सफलतापूर्वक तैयार हुआ' },
@@ -753,20 +767,19 @@ export async function seedTranslations(db: PrismaClient) {
           },
         },
         roles: {
-      land_clerk: { en: 'Land Clerk / Revenue Inspector', hi: 'भूमि लिपिक / राजस्व निरीक्षक' },
-      surveyor: { en: 'Unit Surveyor', hi: 'इकाई सर्वेक्षक' },
-      colliery_manager: { en: 'Colliery / Project Manager', hi: 'कोलियरी / परियोजना प्रबंधक' },
-      project_agent: { en: 'Project / Colliery Agent', hi: 'परियोजना / कोलियरी एजेंट' },
-      area_land_officer: { en: 'Area Land Dealing Officer (ALDO)', hi: 'क्षेत्रीय भूमि अधिकारी' },
-      area_land_cell_member: { en: 'Area Land Cell Committee Member', hi: 'क्षेत्रीय भूमि सेल सदस्य' },
-      area_gm: { en: 'Area General Manager (AGM)', hi: 'क्षेत्रीय महाप्रबंधक' },
-      land_officer_lre: { en: 'Land Officer (L&RE HQ)', hi: 'भूमि अधिकारी (मुख्यालय)' },
-      gm_lre: { en: 'General Manager (Land & Revenue HQ)', hi: 'महाप्रबंधक (भूमि एवं राजस्व)' },
-      gm_planning: { en: 'General Manager (Planning HQ)', hi: 'महाप्रबंधक (योजना)' },
-      gm_finance: { en: 'General Manager (Finance HQ)', hi: 'महाप्रबंधक (वित्त)' },
-      gm_safety: { en: 'General Manager (Safety HQ)', hi: 'महाप्रबंधक (सुरक्षा)' },
-      director: { en: 'Director / CMD', hi: 'निदेशक / सीएमडी' },
-      super_admin: { en: 'System Super Administrator', hi: 'सिस्टम सुपर प्रशासक' },
+      LAND_CLERK: { en: 'Land Clerk / Revenue Inspector', hi: 'भूमि लिपिक / राजस्व निरीक्षक' },
+      UNIT_SURVEYOR: { en: 'Unit Surveyor', hi: 'इकाई सर्वेक्षक' },
+      COLLIERY_MANAGER: { en: 'Colliery / Project Manager', hi: 'कोलियरी / परियोजना प्रबंधक' },
+      PROJECT_AGENT: { en: 'Project / Colliery Agent', hi: 'परियोजना / कोलियरी एजेंट' },
+      UNIT_DEO: { en: 'Data Entry Operator (DEO)', hi: 'डेटा एंट्री ऑपरेटर (DEO)' },
+      AREA_LAND_OFFICER: { en: 'Area Land Dealing Officer (ALDO)', hi: 'क्षेत्रीय भूमि अधिकारी' },
+      AREA_LAND_CELL_MEMBER: { en: 'Area Land Cell Committee Member', hi: 'क्षेत्रीय भूमि सेल सदस्य' },
+      AREA_FINANCE_MANAGER: { en: 'Area Finance Manager (AFM)', hi: 'क्षेत्रीय वित्त प्रबंधक (AFM)' },
+      AREA_GENERAL_MANAGER: { en: 'Area General Manager (AGM)', hi: 'क्षेत्रीय महाप्रबंधक' },
+      LAND_OFFICER_LRE: { en: 'Land Officer (L&RE HQ)', hi: 'भूमि अधिकारी (मुख्यालय)' },
+      GM_LRE: { en: 'General Manager (Land & Revenue HQ)', hi: 'महाप्रबंधक (भूमि एवं राजस्व)' },
+      SUPER_ADMINISTRATOR: { en: 'System Super Administrator', hi: 'सिस्टम सुपर प्रशासक' },
+      CITIZEN: { en: 'Citizen / Landowner Nominee', hi: 'नागरिक / भू-स्वामी नामिती' },
     },
     forms: {
       form_iv: {
@@ -892,10 +905,11 @@ export async function seedTranslations(db: PrismaClient) {
       'tab_valuations': { en: 'Valuations', hi: 'मूल्यांकन' },
       'tab_antidup': { en: 'Anti-Dup (CL-1.1)', hi: 'दोहराव-रोधी (CL-1.1)' },
       'actor_perspective': { en: 'Active Actor Perspective', hi: 'Active Actor Perspective' },
-      'role_opt_unit_office': { en: 'Unit Office / Surveyor', hi: 'Unit Office / Surveyor' },
-      'role_opt_area_office': { en: 'Area Land Officer / AGM', hi: 'Area Land Officer / AGM' },
-      'role_opt_gm_planning': { en: 'GM (Planning)', hi: 'GM (Planning)' },
-      'role_opt_gm_finance': { en: 'GM (Finance)', hi: 'GM (Finance)' },
+      'role_opt_unit_office': { en: 'Unit Office / Surveyor', hi: 'इकाई कार्यालय / सर्वेक्षक' },
+      'role_opt_area_office': { en: 'Area Land Officer / AGM', hi: 'क्षेत्रीय भूमि अधिकारी / एजीएम' },
+      'role_opt_area_finance_manager': { en: 'Area Finance Manager (AFM)', hi: 'क्षेत्रीय वित्त प्रबंधक (AFM)' },
+      'role_opt_land_officer_lre': { en: 'Land Officer (L&RE HQ)', hi: 'भूमि अधिकारी (L&RE मुख्यालय)' },
+      'role_opt_gm_lre': { en: 'GM (L&RE HQ)', hi: 'महाप्रबंधक (L&RE मुख्यालय)' },
       'cmd_sanction_granted': { en: 'CMD Sanction Granted', hi: 'CMD Sanction Granted' },
       'cmd_sanction_desc': { en: 'Issue official Gazette award number and launch 60-day public objection / payout window.', hi: 'Issue official Gazette award number and launch 60-day public objection / payout window.' },
       'publishing_award': { en: 'Publishing Award...', hi: 'Publishing Award...' },
@@ -1847,7 +1861,9 @@ export async function seedTranslations(db: PrismaClient) {
     "registered": {
       "en": "Registered Date",
       "hi": "पंजीकरण तिथि"
-    }
+    },
+    "metadata.nominee_pool_detail": { "en": "Nominee Pool Detail", "hi": "नामिती पूल विवरण" },
+    "wizard_edit_title": { "en": "Edit PAF Census Record", "hi": "पीएएफ जनगणना रिकॉर्ड संपादित करें" }
   },
   "common": {
     "metadata_title": {
@@ -1901,7 +1917,20 @@ export async function seedTranslations(db: PrismaClient) {
     "captcha.new_challenge": {
       "en": "Get a new challenge",
       "hi": "नई चुनौती प्राप्त करें"
-    }
+    },
+    "cancel": { "en": "Cancel", "hi": "रद्द करें" },
+    "close": { "en": "Close", "hi": "बंद करें" },
+    "delete": { "en": "Delete", "hi": "हटाएं" },
+    "edit": { "en": "Edit", "hi": "संपादित करें" },
+    "loading_approvals": { "en": "Loading approvals…", "hi": "अनुमोदन लोड हो रहे हैं…" },
+    "saving": { "en": "Saving…", "hi": "सहेजा जा रहा है…" },
+    "shell.navigation": { "en": "Navigation", "hi": "नेविगेशन" },
+    "uploaded": { "en": "Uploaded", "hi": "अपलोड किया गया" },
+    "view_proposal": { "en": "View Proposal →", "hi": "प्रस्ताव देखें →" },
+    "yes": { "en": "Yes", "hi": "हां" },
+    "no": { "en": "No", "hi": "नहीं" },
+    "pending": { "en": "Pending", "hi": "लंबित" },
+    "pdf": { "en": "PDF", "hi": "पीडीएफ" }
   },
   "citizen": {
     "actions.back_to_overview": {
@@ -2079,7 +2108,105 @@ export async function seedTranslations(db: PrismaClient) {
     "footer.line2": {
       "en": "Footer Line2",
       "hi": "Footer Line2"
-    }
+    },
+    "actions.ack_slip": { "en": "Acknowledgment Slip", "hi": "स्वीकारोक्ति पर्ची" },
+    "actions.download_ack": { "en": "Download Acknowledgment", "hi": "स्वीकारोक्ति डाउनलोड करें" },
+    "actions.logging_out": { "en": "Logging out…", "hi": "लॉगआउट हो रहा है…" },
+    "actions.payment_progress": { "en": "Payment Progress", "hi": "भुगतान प्रगति" },
+    "actions.track_payment": { "en": "Track Payment", "hi": "भुगतान ट्रैक करें" },
+    "actions.view_signed": { "en": "View Signed", "hi": "हस्ताक्षरित देखें" },
+    "actions.view_signed_copy": { "en": "View Signed Copy", "hi": "हस्ताक्षरित प्रति देखें" },
+    "filter.paid": { "en": "Paid", "hi": "भुगतान किया गया" },
+    "footer.aria_label": { "en": "Statutory Citizen Portal Footer", "hi": "वैधानिक नागरिक पोर्टल फ़ुटर" },
+    "footer.citizen_charter": { "en": "Citizen Charter", "hi": "नागरिक चार्टर" },
+    "footer.col1_desc": { "en": "COALRR provides an immutable digital registry for Coal Bearing Areas (A&D) Act 1957 land acquisition, rehabilitation, census verification, and compensation management.", "hi": "COALRR कोयला बियरिंग क्षेत्र (अधिग्रहण एवं विकास) अधिनियम 1957 भूमि अधिग्रहण, पुनर्वास, जनगणना सत्यापन और मुआवज़ा प्रबंधन के लिए एक अपरिवर्तनीय डिजिटल रजिस्ट्री प्रदान करता है।" },
+    "footer.col1_title": { "en": "Statutory Land Mandate", "hi": "वैधानिक भूमि आदेश" },
+    "footer.col2_title": { "en": "Quick Links", "hi": "त्वरित लिंक" },
+    "footer.col3_title": { "en": "Resources", "hi": "संसाधन" },
+    "footer.col4_title": { "en": "Support", "hi": "सहायता" },
+    "footer.helpline_title": { "en": "Helpline", "hi": "हेल्पलाइन" },
+    "footer.link_cpgrams": { "en": "CPGRAMS", "hi": "सीपीग्राम्स" },
+    "footer.link_dashboard": { "en": "Dashboard", "hi": "डैशबोर्ड" },
+    "footer.link_family": { "en": "Family", "hi": "परिवार" },
+    "footer.link_rnr": { "en": "R&R", "hi": "आरएंडआर" },
+    "footer.privacy_policy": { "en": "Privacy Policy", "hi": "गोपनीयता नीति" },
+    "footer.terms_of_service": { "en": "Terms of Service", "hi": "सेवा की शर्तें" },
+    "payment.account_and_ifsc": { "en": "Account & IFSC", "hi": "खाता और आईएफएससी" },
+    "payment.bank_name": { "en": "Beneficiary Bank", "hi": "लाभार्थी बैंक" },
+    "payment.beneficiary": { "en": "Beneficiary", "hi": "लाभार्थी" },
+    "payment.current_status": { "en": "Disbursement Status", "hi": "वितरण स्थिति" },
+    "payment.lifecycle_timeline": { "en": "Lifecycle Timeline", "hi": "जीवनचक्र समयरेखा" },
+    "payment.modal_subtitle": { "en": "Track your payment status and disbursement details", "hi": "अपने भुगतान की स्थिति और वितरण विवरण ट्रैक करें" },
+    "payment.modal_title": { "en": "Payment Progress", "hi": "भुगतान प्रगति" },
+    "payment.net_award": { "en": "Net Award", "hi": "शुद्ध पुरस्कार" },
+    "payment.order_ref": { "en": "Order Reference", "hi": "ऑर्डर संदर्भ" },
+    "payment.pending_gen": { "en": "Pending Generation", "hi": "जनरेशन लंबित" },
+    "payment.refresh": { "en": "Refresh", "hi": "रिफ्रेश करें" },
+    "payment.refreshing": { "en": "Refreshing…", "hi": "रिफ्रेश हो रहा है…" },
+    "payment.release_date": { "en": "Release Date", "hi": "रिलीज़ तिथि" },
+    "payment.rtgs_urn": { "en": "RTGS URN", "hi": "आरटीजीएस यूआरएन" },
+    "payment.select_claim": { "en": "Select Claim", "hi": "दावा चुनें" },
+    "payment.settlement_date": { "en": "Settlement Date", "hi": "निपटान तिथि" },
+    "payment.statutory_notice": { "en": "Statutory Notice", "hi": "वैधानिक नोटिस" },
+    "payment.transaction_details": { "en": "Transaction Details", "hi": "लेन-देन विवरण" },
+    "stats.paid": { "en": "Paid", "hi": "भुगतान किया गया" },
+    "table.payment_progress": { "en": "Payment Progress", "hi": "भुगतान प्रगति" },
+    "locker.title": { "en": "Statutory Document Locker", "hi": "वैधानिक दस्तावेज़ लॉकर" },
+    "locker.desc": { "en": "Download digitally signed and certified statutory copies for your verified land claims", "hi": "अपने सत्यापित भूमि दावों के लिए डिजिटली हस्ताक्षरित और प्रमाणित वैधानिक प्रतियां डाउनलोड करें" },
+    "locker.claim_singular": { "en": "Claim", "hi": "दावा" },
+    "locker.claim_plural": { "en": "Claims", "hi": "दावे" },
+    "locker.claim_label": { "en": "Claim #{code}", "hi": "दावा #{code}" },
+    "locker.form_i.title": { "en": "Form-I Claim Copy", "hi": "फॉर्म-I दावा प्रति" },
+    "locker.form_i.subtitle": { "en": "Original filing", "hi": "मूल दाखिल" },
+    "locker.form_ii.title": { "en": "Form-II Scrutiny", "hi": "फॉर्म-II जांच" },
+    "locker.form_ii.subtitle": { "en": "Title report", "hi": "शीर्षक रिपोर्ट" },
+    "locker.form_iii.title": { "en": "Form-III Notice", "hi": "फॉर्म-III नोटिस" },
+    "locker.form_iii.subtitle": { "en": "21-day statutory notice", "hi": "21-दिन वैधानिक नोटिस" },
+    "locker.form_iv.title": { "en": "Form-IV Certificate", "hi": "फॉर्म-IV प्रमाणपत्र" },
+    "locker.form_iv.subtitle": { "en": "Demarcation & handover", "hi": "सीमांकन और हस्तांतरण" },
+    "locker.award.title": { "en": "Award Calculation", "hi": "पुरस्कार गणना" },
+    "locker.award.subtitle": { "en": "Solatium & compensation", "hi": "सांत्वना एवं मुआवजा" },
+    "locker.payment.title": { "en": "Payment Advice Slip", "hi": "भुगतान सलाह पर्ची" },
+    "locker.payment.subtitle": { "en": "Bank UTR acknowledgment", "hi": "बैंक यूटीआर स्वीकारोक्ति" },
+    "paf.modal.title": { "en": "PAF Census & Family Roster — {name}", "hi": "पीएएफ जनगणना एवं परिवार रोस्टर — {name}" },
+    "paf.modal.desc": { "en": "Project Affected Family (PAF) census, statutory member roster, verified assets & digital identification card.", "hi": "परियोजना प्रभावित परिवार (पीएएफ) जनगणना, वैधानिक सदस्य रोस्टर, सत्यापित संपत्तियां एवं डिजिटल पहचान पत्र।" },
+    "paf.print_pdf": { "en": "Print / Save PDF", "hi": "प्रिंट / पीडीएफ सहेजें" },
+    "paf.locked": { "en": "LOCKED", "hi": "लॉक" },
+    "paf.paf_id": { "en": "PAF Identification", "hi": "पीएएफ पहचान" },
+    "paf.category": { "en": "Census Category", "hi": "जनगणना श्रेणी" },
+    "paf.family_head": { "en": "Family Head", "hi": "परिवार मुखिया" },
+    "paf.colliery": { "en": "Colliery / Mine", "hi": "कोलियरी / खदान" },
+    "paf.tab_roster": { "en": "Family Roster ({count})", "hi": "परिवार रोस्टर ({count})" },
+    "paf.tab_card": { "en": "Digital PAF Card", "hi": "डिजिटल पीएएफ कार्ड" },
+    "paf.tab_print": { "en": "A4 Docket", "hi": "ए4 डॉकेट" },
+    "paf.roster_title": { "en": "Statutory Family Members & Nominees ({count})", "hi": "वैधानिक परिवार सदस्य एवं नामिती ({count})" },
+    "paf.roster_verified": { "en": "Verified under CL-3 R&R Census", "hi": "सीएल-3 आरएंडआर जनगणना के तहत सत्यापित" },
+    "paf.table.member_name": { "en": "Member Name", "hi": "सदस्य नाम" },
+    "paf.table.relationship": { "en": "Relationship", "hi": "संबंध" },
+    "paf.table.age": { "en": "Age", "hi": "आयु" },
+    "paf.table.gender": { "en": "Gender", "hi": "लिंग" },
+    "paf.table.aadhaar": { "en": "Aadhaar (Last 4)", "hi": "आधार (अंतिम 4)" },
+    "paf.table.dependency": { "en": "Dependency", "hi": "निर्भरता" },
+    "paf.table.nominee_role": { "en": "Nominee Role", "hi": "नामिती भूमिका" },
+    "paf.years": { "en": "yrs", "hi": "वर्ष" },
+    "paf.male": { "en": "Male", "hi": "पुरुष" },
+    "paf.female": { "en": "Female", "hi": "महिला" },
+    "paf.dependent": { "en": "Dependent", "hi": "आश्रित" },
+    "paf.independent": { "en": "Independent", "hi": "स्वतंत्र" },
+    "paf.assets_title": { "en": "Field-Surveyed & Verified Assets ({count})", "hi": "क्षेत्र-रिपोर्ट और सत्यापित संपत्तियां ({count})" },
+    "paf.assets_locked": { "en": "Locked for R&R award determination", "hi": "आरएंडआर पुरस्कार निर्धारण के लिए लॉक" },
+    "paf.quantity": { "en": "Quantity", "hi": "मात्रा" },
+    "paf.card_credential": { "en": "Official CR-80 PVC credential issued under ECL Land & R&R Policy.", "hi": "ईसीएल भूमि और आरएंडआर नीति के तहत जारी आधिकारिक सीआर-80 पीवीसी क्रेडेंशियल।" },
+    "paf.print_card": { "en": "Print / Save Card", "hi": "कार्ड प्रिंट / सहेजें" },
+    "possession.title": { "en": "Cadastral Plot Possession Status", "hi": "कadastral भूखंड कब्ज़ा स्थिति" },
+    "possession.desc": { "en": "Physical demarcation & Section 11/14 statutory mutation readiness", "hi": "भौतिक सीमांकन एवं धारा 11/14 वैधानिक परिवर्तन तत्परता" },
+    "possession.survey": { "en": "Cadastral Survey", "hi": "कadastral सर्वेक्षण" },
+    "possession.pillars": { "en": "Demarcation Pillars", "hi": "सीमांकन स्तंभ" },
+    "possession.encroachment": { "en": "Encroachment Gate", "hi": "अतिक्रमण गेट" },
+    "possession.mutation": { "en": "S-11 Mutation Ready", "hi": "एस-11 उत्परिवर्तन तैयार" },
+    "possession.ready": { "en": "READY", "hi": "तैयार" },
+    "possession.pending": { "en": "PENDING", "hi": "लंबित" },
+    "possession.form_iv_date": { "en": "Form-IV Handover Date:", "hi": "फॉर्म-IV हस्तांतरण तिथि:" }
   },
   "land_acquisition": {
     "kpi.proposed_employment": {
@@ -2097,7 +2224,10 @@ export async function seedTranslations(db: PrismaClient) {
     "detail.download_dossier": {
       "en": "Download Proposal Dossier (ZIP)",
       "hi": "प्रस्ताव फ़ाइल डाउनलोड करें (ZIP)"
-    }
+    },
+    "action_forward_proposal": { "en": "Forward Proposal", "hi": "प्रस्ताव आगे भेजें" },
+    "cancel": { "en": "Cancel", "hi": "रद्द करें" },
+    "title": { "en": "Land Acquisition", "hi": "भूमि अधिग्रहण" }
   },
 "paf_census": {
     "actions.add_asset": {
@@ -4189,7 +4319,8 @@ export async function seedTranslations(db: PrismaClient) {
     "terminal_card.print_form_xi": {
       "en": "Print Form-XI Public Notice",
       "hi": "प्रिंट"
-    }
+    },
+    "wizard_records": { "en": "Records", "hi": "रिकॉर्ड" }
   },
   "project_master": {
     "employment_compliance.proposed": {
@@ -4197,7 +4328,33 @@ export async function seedTranslations(db: PrismaClient) {
       "hi": "प्रस्तावित रोज़गार कोटा"
     }
   },
+  "workflow": {
+    "show_less": { "en": "Show less", "hi": "कम दिखाएं" },
+    "show_details": { "en": "Show details", "hi": "विवरण दिखाएं" },
+    "tasks": { "en": "tasks", "hi": "कार्य" },
+    "attachments": { "en": "attachments", "hi": "संलग्नक" },
+    "has_justification": { "en": "remarks", "hi": "टिप्पणी" },
+    "pending_work_items": { "en": "Pending Work & Action Items", "hi": "लंबित कार्य एवं कार्रवाई" },
+    "all_prereqs_complete": { "en": "All active stage prerequisites complete! You may execute available workflow transitions.", "hi": "सभी सक्रिय चरण पूर्वापेक्षाएँ पूर्ण! आप उपलब्ध वर्कफ़्लो संक्रमण निष्पादित कर सकते हैं।" },
+    "available_transition_actions": { "en": "Available Workflow Transition Actions", "hi": "उपलब्ध वर्कफ़्लो संक्रमण कार्रवाइयाँ" },
+    "assigned_official_role": { "en": "Assigned Official / Role:", "hi": "नियुक्त अधिकारी / भूमिका:" },
+    "current_stage": { "en": "Current Stage", "hi": "वर्तमान चरण" },
+    "dossier_seal_certified": { "en": "Case Dossier Sealed", "hi": "प्रकरण डॉज़ियर सीलबंद" },
+    "spine_connected": { "en": "Workflow Connected", "hi": "वर्कफ़्लो जुड़ा" },
+    "completed": { "en": "Completed", "hi": "पूर्ण" },
+    "action_flagged_incomplete": { "en": "Flagged Incomplete", "hi": "अपूर्ण चिह्नित" },
+    "preview_document": { "en": "Preview in new tab", "hi": "नए टैब में पूर्वावलोकन" },
+    "download_document": { "en": "Download", "hi": "डाउनलोड" },
+    "supporting_attachments": { "en": "Supporting Documents", "hi": "सहायक दस्तावेज़" },
+    "action_forward": { "en": "Forward", "hi": "आगे भेजें" },
+    "ready": { "en": "Ready", "hi": "तैयार" }
+  },
   "workflow_inbox": {
+    "claimed_by_you": { "en": "Claimed by You", "hi": "आपके द्वारा दावा किया गया" },
+    "unassigned_pool": { "en": "Unassigned Pool", "hi": "अनियुक्त पूल" },
+    "spine_connected": { "en": "Workflow Connected", "hi": "वर्कफ़्लो जुड़ा" },
+    "subtitle": { "en": "Unified workflow desk queue, task claiming, and transition routing", "hi": "एकीकृत वर्कफ़्लो डेस्क कतार, कार्य दावा और संक्रमण रूटिंग" },
+    "title": { "en": "Workflow Dynamic Inbox", "hi": "वर्कफ़्लो डायनामिक इनबॉक्स" },
     "all_required_must_be_checked": {
       "en": "All mandatory checklist items must be verified.",
       "hi": "All mandatory checklist items must be verified."
@@ -4540,6 +4697,7 @@ export async function seedTranslations(db: PrismaClient) {
       "en": "SUBMITTED FORM 1",
       "hi": "स्थिति प्रस्तुत"
     },
+    "registry.status_paid": { "en": "Compensation Paid", "hi": "मुआवज़ा भुगतान किया गया" },
     "registry.status_pending_upload": {
       "en": "PENDING SIGNED FORM-I UPLOAD",
       "hi": "स्थिति लंबित अपलोड"
@@ -5089,7 +5247,46 @@ export async function seedTranslations(db: PrismaClient) {
     "view.action_open": {
       "en": "Open Task",
       "hi": "देखें खोलें"
-    }
+    },
+    "view.active_payrolls": { "en": "Active Payrolls", "hi": "सक्रिय पेरोल" },
+    "view.active_payrolls_desc": { "en": "Active compensation payrolls", "hi": "सक्रिय मुआवज़ा पेरोल" },
+    "view.alert_grievances": { "en": "Grievance Alerts", "hi": "शिकायत अलर्ट" },
+    "view.alert_pending_reviews": { "en": "Pending Reviews Alert", "hi": "लंबित समीक्षा अलर्ट" },
+    "view.alert_sla": { "en": "SLA Alerts", "hi": "एसएलए अलर्ट" },
+    "view.alerts_desc": { "en": "System-wide alerts", "hi": "सिस्टम-वाइड अलर्ट" },
+    "view.alerts_title": { "en": "Alerts", "hi": "अलर्ट" },
+    "view.budget_desc": { "en": "Budget overview", "hi": "बजट अवलोकन" },
+    "view.budget_title": { "en": "Budget", "hi": "बजट" },
+    "view.col_code": { "en": "Code", "hi": "कोड" },
+    "view.col_created": { "en": "Created", "hi": "बनाया गया" },
+    "view.col_landowners": { "en": "Landowners", "hi": "भूमिस्वामी" },
+    "view.col_project": { "en": "Project", "hi": "परियोजना" },
+    "view.col_state": { "en": "State", "hi": "राज्य" },
+    "view.col_total_award": { "en": "Total Award", "hi": "कुल पुरस्कार" },
+    "view.days_left": { "en": "Days Left", "hi": "बचे दिन" },
+    "view.grievances_desc": { "en": "Grievances", "hi": "शिकायतें" },
+    "view.grievances_none": { "en": "No grievances", "hi": "कोई शिकायत नहीं" },
+    "view.grievances_title": { "en": "Grievances", "hi": "शिकायतें" },
+    "view.kpi_employment": { "en": "Employment", "hi": "रोजगार" },
+    "view.kpi_form1": { "en": "Form-I Claims", "hi": "फॉर्म-I दावे" },
+    "view.kpi_ledger": { "en": "Ledger", "hi": "बहीखाता" },
+    "view.kpi_ledger_sub": { "en": "Total Disbursed", "hi": "कुल वितरित" },
+    "view.kpi_payrolls": { "en": "Payrolls", "hi": "पेरोल" },
+    "view.kpi_plots": { "en": "Plots", "hi": "भूखंड" },
+    "view.kpi_projects": { "en": "Projects", "hi": "परियोजनाएं" },
+    "view.kpi_projects_sub": { "en": "Active Projects", "hi": "सक्रिय परियोजनाएं" },
+    "view.land_type_desc": { "en": "Land type breakdown", "hi": "भूमि प्रकार का विवरण" },
+    "view.land_type_title": { "en": "Land Type", "hi": "भूमि प्रकार" },
+    "view.loading_tasks": { "en": "Loading tasks…", "hi": "कार्य लोड हो रहे हैं…" },
+    "view.of_total": { "en": "of total", "hi": "कुल में से" },
+    "view.open_builder": { "en": "Open Builder", "hi": "बिल्डर खोलें" },
+    "view.overview_desc": { "en": "Cross-module KPIs, SLA countdowns, and pending approvals", "hi": "क्रॉस-मॉड्यूल केपीआई, एसएलए डाउनटाइम और लंबित अनुमोदन" },
+    "view.overview_title": { "en": "Overview", "hi": "अवलोकन" },
+    "view.plots": { "en": "Plots", "hi": "भूखंड" },
+    "view.recent_ledger": { "en": "Recent Ledger", "hi": "हाल का लेज़र" },
+    "view.recent_ledger_desc": { "en": "Recent payment ledger entries", "hi": "हाल के भुगतान लेज़र प्रविष्टियां" },
+    "view.remaining": { "en": "Remaining", "hi": "शेष" },
+    "view.unit_acres": { "en": "Unit Acres", "hi": "यूनिट एकड़" }
   },
   "employment": {
     "appointment_confirmed": {
@@ -5301,7 +5498,10 @@ export async function seedTranslations(db: PrismaClient) {
     "formvi.xor_desc": {
       "en": "Formvi XOR Description",
       "hi": "Formvi XOR Description"
-    }
+    },
+    "back": { "en": "Back", "hi": "वापस" },
+    "next": { "en": "Next", "hi": "अगला" },
+    "title": { "en": "Employment Application Wizard", "hi": "रोजगार आवेदन विज़ार्ड" }
   },
   "possession": {
     "no_coords_title": {
@@ -5335,7 +5535,9 @@ export async function seedTranslations(db: PrismaClient) {
     "error.no_plot_schedule": {
       "en": "No land schedule plots found for this proposal. Please ensure schedule plots are configured before recording field inspection.",
       "hi": "इस प्रस्ताव के लिए कोई भूमि अनुसूची भूखंड नहीं मिला। कृपया फ़ील्ड निरीक्षण रिकॉर्ड करने से पहले सुनिश्चित करें कि अनुसूची भूखंड कॉन्फ़िगर किए गए हैं।"
-    }
+    },
+    "ui.collector_sign.title": { "en": "Record Collector Signature", "hi": "कलेक्टर हस्ताक्षर रिकॉर्ड करें" },
+    "ui.dispatch.title": { "en": "Dispatch Wizard", "hi": "डिस्पैच विज़ार्ड" }
   },
   "rnr": {
     "colony.page_title": {
@@ -5781,17 +5983,414 @@ export async function seedTranslations(db: PrismaClient) {
     "validation.deed_reg_no_required": {
       "en": "Registered deed number is required to close allotment",
       "hi": "आवंटन बंद करने के लिए पंजीकृत विलेख संख्या आवश्यक है"
+    },
+    "validation.role_name_min_length": {
+      "en": "Role key must be at least 2 characters",
+      "hi": "भूमिका कुंजी कम से कम 2 अक्षरों की होनी चाहिए"
+    },
+    "validation.role_name_upper_snake_case": {
+      "en": "Role key must be UPPER_SNAKE_CASE (e.g. UNIT_SURVEYOR)",
+      "hi": "भूमिका कुंजी UPPER_SNAKE_CASE प्रारूप में होनी चाहिए (जैसे UNIT_SURVEYOR)"
+    },
+    "validation.display_name_min_length": {
+      "en": "Display Name must be at least 2 characters",
+      "hi": "प्रदर्शन नाम कम से कम 2 अक्षरों का होना चाहिए"
     }
+  },
+  "admin": {
+    "roles.manage_permissions": { "en": "Manage Permissions", "hi": "अनुमतियाँ प्रबंधित करें" },
+    "roles.manage_permissions_desc": { "en": "Select the permissions this role should have. Changes apply immediately on save.", "hi": "इस भूमिका के लिए अनुमतियाँ चुनें। परिवर्तन सहेजने पर तुरंत प्रभावी होंगे।" },
+    "roles.permissions_btn": { "en": "Permissions", "hi": "अनुमतियाँ" },
+    "roles.permissions_selected": { "en": "permission(s) selected", "hi": "अनुमति(यां) चयनित" },
+    "roles.save_permissions": { "en": "Save Permissions", "hi": "अनुमतियाँ सहेजें" },
+    "profile.metadata_title": { "en": "User Profile | COALRR", "hi": "उपयोगकर्ता प्रोफ़ाइल | COALRR" },
+    "roles.delete_confirm": { "en": "Are you sure you want to delete this role?", "hi": "क्या आप वाकई इस भूमिका को हटाना चाहते हैं?" },
+    "roles.deleted": { "en": "Role deleted", "hi": "भूमिका हटा दी गई" },
+    "roles.title": { "en": "Roles & Permissions", "hi": "भूमिकाएँ एवं अनुमतियाँ" },
+    "roles.desc": { "en": "Manage system roles, granular permissions, and group assignments.", "hi": "सिस्टम भूमिकाएँ, सूक्ष्म अनुमतियाँ और समूह असाइनमेंट प्रबंधित करें।" },
+    "roles.tab": { "en": "Roles", "hi": "भूमिकाएँ" },
+    "roles.section.title": { "en": "System Roles", "hi": "सिस्टम भूमिकाएँ" },
+    "roles.table.name": { "en": "Role Name", "hi": "भूमिका नाम" },
+    "roles.table.display_name": { "en": "Display Name", "hi": "प्रदर्शन नाम" },
+    "roles.table.guard": { "en": "Guard", "hi": "गार्ड" },
+    "roles.table.description": { "en": "Description", "hi": "विवरण" },
+    "roles.table.system_role": { "en": "System Role", "hi": "सिस्टम भूमिका" },
+    "roles.table.created": { "en": "Created", "hi": "बनाया गया" },
+    "permissions.delete_confirm": { "en": "Are you sure you want to delete this permission?", "hi": "क्या आप वाकई इस अनुमति को हटाना चाहते हैं?" },
+    "permissions.deleted": { "en": "Permission deleted", "hi": "अनुमति हटा दी गई" },
+    "permissions.tab": { "en": "Permissions", "hi": "अनुमतियाँ" },
+    "permissions.section.title": { "en": "Granular Permissions", "hi": "सूक्ष्म अनुमतियाँ" },
+    "permissions.table.permission_key": { "en": "Permission Key", "hi": "अनुमति कुंजी" },
+    "permissions.table.display_name": { "en": "Display Name", "hi": "प्रदर्शन नाम" },
+    "permissions.table.module": { "en": "Module", "hi": "मॉड्यूल" },
+    "permissions.table.group": { "en": "Group", "hi": "समूह" },
+    "permissions.table.description": { "en": "Description", "hi": "विवरण" },
+    "users.delete_confirm": { "en": "Are you sure you want to delete this user?", "hi": "क्या आप वाकई इस उपयोगकर्ता को हटाना चाहते हैं?" },
+    "users.deleted": { "en": "User deleted", "hi": "उपयोगकर्ता हटा दिया गया" },
+    "users.disabled": { "en": "User disabled", "hi": "उपयोगकर्ता अक्षम किया गया" },
+    "users.activated": { "en": "User activated", "hi": "उपयोगकर्ता सक्रिय किया गया" },
+    "users.title": { "en": "User Management", "hi": "उपयोगकर्ता प्रबंधन" },
+    "users.desc": { "en": "Manage system users, roles, and access.", "hi": "सिस्टम उपयोगकर्ता, भूमिकाएँ और पहुँच प्रबंधित करें।" },
+    "users.table.name": { "en": "Name", "hi": "नाम" },
+    "users.table.eis_id": { "en": "EIS / Emp ID", "hi": "ईआईएस / कर्मचारी आईडी" },
+    "users.table.username": { "en": "Username", "hi": "उपयोगकर्ता नाम" },
+    "users.table.email": { "en": "Email", "hi": "ईमेल" },
+    "users.table.mobile": { "en": "Mobile", "hi": "मोबाइल" },
+    "users.table.role": { "en": "Role", "hi": "भूमिका" },
+    "users.table.designation": { "en": "Designation", "hi": "पदनाम" },
+    "users.table.tenant": { "en": "Tenant / Organization", "hi": "टenant / संगठन" },
+    "users.table.status": { "en": "Status", "hi": "स्थिति" },
+    "users.status.online": { "en": "Online", "hi": "ऑनलाइन" },
+    "users.status.unverified": { "en": "Unverified", "hi": "असत्यापित" },
+    "users.status.active": { "en": "Active", "hi": "सक्रिय" },
+    "users.status.disabled": { "en": "Disabled", "hi": "अक्षम" },
+    "users.aria.toggle_status": { "en": "Toggle active status", "hi": "सक्रिय स्थिति टॉगल करें" },
+    "users.tabs.verified": { "en": "Verified", "hi": "सत्यापित" },
+    "users.tabs.unverified": { "en": "Unverified", "hi": "असत्यापित" },
+    "users.stats.total": { "en": "Total Users", "hi": "कुल उपयोगकर्ता" },
+    "users.stats.registered": { "en": "Registered accounts", "hi": "पंजीकृत खाते" },
+    "users.stats.verified": { "en": "Verified / Active", "hi": "सत्यापित / सक्रिय" },
+    "users.stats.approved": { "en": "Approved users", "hi": "अनुमोदित उपयोगकर्ता" },
+    "users.stats.pending": { "en": "Pending Verification", "hi": "सत्यापन लंबित" },
+    "users.stats.awaiting": { "en": "Awaiting approval", "hi": "अनुमोदन की प्रतीक्षा" },
+    "common.na": { "en": "N/A", "hi": "लागू नहीं" },
+    "users.access": { "en": "Access", "hi": "पहुँच" },
+    "users.access_manage": { "en": "Manage Access — {name}", "hi": "पहुँच प्रबंधित करें — {name}" },
+    "users.access_desc": { "en": "Assign roles or direct permissions to this user. Role-based permissions inherit automatically.", "hi": "इस उपयोगकर्ता को भूमिकाएँ या सीधी अनुमतियाँ असाइन करें। भूमिका-आधारित अनुमतियाँ स्वचालित रूप से विरासत में मिलती हैं।" },
+    "users.tab_roles": { "en": "Roles", "hi": "भूमिकाएँ" },
+    "users.tab_permissions": { "en": "Direct Permissions", "hi": "सीधी अनुमतियाँ" },
+    "users.no_roles": { "en": "No roles found.", "hi": "कोई भूमिका नहीं मिली।" },
+    "users.system": { "en": "System", "hi": "सिस्टम" },
+    "users.role_selected": { "en": "{count} role selected", "hi": "{count} भूमिका चयनित" },
+    "users.permission_selected": { "en": "{count} permission selected", "hi": "{count} अनुमति चयनित" },
+    "users.save_roles": { "en": "Save Roles", "hi": "भूमिकाएँ सहेजें" },
+    "users.save_permissions": { "en": "Save Permissions", "hi": "अनुमतियाँ सहेजें" },
+    "users.saving": { "en": "Saving…", "hi": "सहेजा जा रहा है…" },
+    "users.roles_updated": { "en": "Roles updated for {name}", "hi": "{name} के लिए भूमिकाएँ अपडेट की गईं" },
+    "users.permissions_updated": { "en": "Permissions updated for {name}", "hi": "{name} के लिए अनुमतियाँ अपडेट की गईं" },
+    "users.review_approve": { "en": "Review & Approve", "hi": "समीक्षा और अनुमोदन" },
+    "users.review_title": { "en": "Review ECL Officer Registration", "hi": "ईसीएल अधिकारी पंजीकरण की समीक्षा" },
+    "users.review_desc": { "en": "Verify applicant credentials, posting jurisdiction, and assign operational roles.", "hi": "आवेदक के क्रेडेंशियल, पोस्टिंग अधिकार क्षेत्र और परिचालन भूमिकाएँ सत्यापित करें।" },
+    "users.pending_verification": { "en": "Pending Verification", "hi": "सत्यापन लंबित" },
+    "users.assign_roles": { "en": "Assign Canonical System Roles", "hi": "मानक सिस्टम भूमिकाएँ असाइन करें" },
+    "users.assign_roles_desc": { "en": "Select official authorization roles to grant upon activation.", "hi": "सक्रियण पर आधिकारिक प्राधिकरण भूमिकाएँ चुनें।" },
+    "users.reject_title": { "en": "Reject Registration Application", "hi": "पंजीकरण आवेदन अस्वीकार करें" },
+    "users.reject_desc": { "en": "Please provide the justification for rejecting this application. This remark will be permanently logged in the statutory audit trail.", "hi": "कृपया इस आवेदन को अस्वीकार करने का औचित्य प्रदान करें। यह टिप्पणी स्थायी रूप से वैधानिक ऑडिट ट्रेल में लॉग की जाएगी।" },
+    "users.reject_placeholder": { "en": "e.g., Staff credentials could not be physically verified against ECL HRMS master roll.", "hi": "उदा., कर्मचारी क्रेडेंशियल ईसीएल एचआरएमएस मास्टर रोल के खिलाफ भौतिक रूप से सत्यापित नहीं किए जा सके।" },
+    "users.reject_registration": { "en": "Reject Registration...", "hi": "पंजीकरण अस्वीकार करें..." },
+    "users.approve_activate": { "en": "Approve & Activate Account", "hi": "खाता अनुमोदित और सक्रिय करें" },
+    "users.back_to_review": { "en": "Back to Review", "hi": "समीक्षा पर वापस" },
+    "users.confirm_rejection": { "en": "Confirm Rejection", "hi": "अस्वीकार करें पुष्टि करें" },
+    "users.select_role_error": { "en": "Please select at least one role to grant before approving.", "hi": "अनुमोदन करने से पहले कम से कम एक भूमिका चुनें।" },
+    "users.approved_success": { "en": "Official account approved and activated for {name}", "hi": "{name} के लिए आधिकारिक खाता अनुमोदित और सक्रिय किया गया" },
+    "users.approve_failed": { "en": "Failed to approve registration", "hi": "पंजीकरण को अनुमोदित करने में विफल" },
+    "users.reject_reason_required": { "en": "Please specify a rejection reason for the statutory audit trail.", "hi": "कृपया वैधानिक ऑडिट ट्रेल के लिए अस्वीकृति का कारण निर्दिष्ट करें।" },
+    "users.reject_failed": { "en": "Failed to reject registration", "hi": "पंजीकरण को अस्वीकार करने में विफल" },
+    "users.rejected_success": { "en": "Registration application rejected for {name}", "hi": "{name} के लिए पंजीकरण आवेदन अस्वीकृत कर दिया गया" },
+    "common.not_specified": { "en": "Not specified", "hi": "निर्दिष्ट नहीं" },
+    "users.scope": { "en": "Scope", "hi": "स्कोप" },
+    "users.scope_assign_title": { "en": "Assign Organizational Scope", "hi": "संगठनात्मक स्कोप असाइन करें" },
+    "users.scope_title": { "en": "Assign Scope", "hi": "स्कोप असाइन करें" },
+    "users.scope_desc": { "en": "Assign organizational scope for {name}.", "hi": "{name} के लिए संगठनात्मक स्कोप असाइन करें।" },
+    "users.current_hq": { "en": "Currently HQ", "hi": "वर्तमान में मुख्यालय" },
+    "users.current_area": { "en": "Currently Area: {area}", "hi": "वर्तमान में क्षेत्र: {area}" },
+    "users.current_mine": { "en": "Currently Mine: {mine}", "hi": "वर्तमान में खदान: {mine}" },
+    "users.scope_level": { "en": "Scope Level", "hi": "स्कोप स्तर" },
+    "users.hq": { "en": "Headquarters (All Access)", "hi": "मुख्यालय (सभी पहुंच)" },
+    "users.area_level": { "en": "Area Level", "hi": "क्षेत्र स्तर" },
+    "users.unit_mine_level": { "en": "Unit / Mine Level", "hi": "यूनिट / खदान स्तर" },
+    "users.area": { "en": "Area", "hi": "क्षेत्र" },
+    "users.mine_unit": { "en": "Mine / Unit", "hi": "खदान / यूनिट" },
+    "users.select_area": { "en": "Select Area", "hi": "क्षेत्र चुनें" },
+    "users.select_mine": { "en": "Select Mine", "hi": "खदान चुनें" },
+    "users.confirm_assignment": { "en": "Confirm Assignment", "hi": "असाइनमेंट पुष्टि करें" },
+    "nominee.select_form_a": { "en": "Please select the scanned signed Form-A document", "hi": "कृपया स्कैन किए गए हस्ताक्षरित फॉर्म-A दस्तावेज़ चुनें" },
+    "nominee.no_active_pool": { "en": "No active nomination pool found", "hi": "कोई सक्रिय नामांकन पूल नहीं मिला" },
+    "nominee.upload_failed": { "en": "Failed to upload document", "hi": "दस्तावेज़ अपलोड करने में विफल" },
+    "nominee.link_failed": { "en": "Failed to link signed document", "hi": "हस्ताक्षरित दस्तावेज़ लिंक करने में विफल" },
+    "nominee.form_a_attached": { "en": "Physically signed Form-A and witness details successfully attached!", "hi": "भौतिक रूप से हस्ताक्षरित फॉर्म-A और गवाह विवरण सफलतापूर्वक संलग्न किए गए!" },
+    "nominee.submission_failed": { "en": "Submission failed", "hi": "जमा करने में विफल" },
+    "nominee.back_to_dashboard": { "en": "Back to Nominee Dashboard", "hi": "नामांकित डैशबोर्ड पर वापस जाएं" },
+    "nominee.employment_wizard": { "en": "Form-V & VI Employment Wizard", "hi": "फॉर्म-V और VI रोजगार विज़ार्ड" },
+    "nominee.select_nomination": { "en": "Select Nomination:", "hi": "नामांकन चुनें:" },
+    "nominee.form_a_pending": { "en": "Form-A Signed Copy Pending Upload", "hi": "फॉर्म-A हस्ताक्षरित प्रति अपलोड लंबित" },
+    "nominee.upload_now": { "en": "Upload Now", "hi": "अभी अपलोड करें" },
+    "nominee.form_a_required": { "en": "Employment application cannot proceed until all nomination pools have a signed Form-A copy attached.", "hi": "सभी नामांकन पूलों में हस्ताक्षरित फॉर्म-A प्रति संलग्न होने तक रोजगार आवेदन आगे नहीं बढ़ सकता।" },
+    "nominee.employment_candidate": { "en": "Employment Nominee Candidate", "hi": "रोजगार नामांकित उम्मीदवार" },
+    "nominee.appointment_cleared": { "en": "Official Appointment Cleared", "hi": "आधिकारिक नियुक्ति मंजूर" },
+    "nominee.threshold_cleared": { "en": "Threshold Cleared ({pooled} / {required} Acres)", "hi": "सीमा मंजूर ({pooled} / {required} एकड़)" },
+    "nominee.pooling_in_progress": { "en": "Pooling In Progress ({pooled} / {required} Acres)", "hi": "पूलिंग प्रगति पर है ({pooled} / {required} एकड़)" },
+    "nominee.colliery_project": { "en": "Colliery Project", "hi": "कोलियरी परियोजना" },
+    "nominee.pooled_land": { "en": "Pooled Land Holding", "hi": "पूल की गई भूमि होल्डिंग" },
+    "nominee.application_code": { "en": "Application Code", "hi": "आवेदन कोड" },
+    "nominee.job_serial": { "en": "Job Serial Number", "hi": "नौकरी क्रम संख्या" },
+    "nominee.pending_sanction": { "en": "Pending Sanction", "hi": "अनुमोदन लंबित" },
+    "nominee.statutory_acreage": { "en": "Statutory Acreage Meter", "hi": "वैधानिक एकड़ मीटर" },
+    "nominee.required_acres": { "en": "Required: {value} Acres", "hi": "आवश्यक: {value} एकड़" },
+    "nominee.requirement_met": { "en": "Requirement Met", "hi": "आवश्यकता पूरी हुई" },
+    "nominee.acres_remaining": { "en": "{value} Acres Remaining", "hi": "{value} एकड़ शेष" },
+    "nominee.land_ownership_question": { "en": "Do you also own land acquired by Eastern Coalfields Limited?", "hi": "क्या आप पूर्वी कोलफील्ड्स लिमिटेड द्वारा अधिग्रहित भूमि के मालिक भी हैं?" },
+    "nominee.land_ownership_desc": { "en": "Nominees who also hold an ownership share in acquired land can file a statutory Form-I claim directly with their Title Deed / Parcha — no prior share registration or PAN pre-entry required.", "hi": "जो नामांकित व्यक्ति अधिग्रहित भूमि में स्वामित्व हिस्सेदारी रखते हैं, वे अपने शीर्षक विलेख / पर्चा के साथ सीधे फॉर्म-I दावा दायर कर सकते हैं — किसी पूर्व शेयर पंजीकरण या PAN पूर्व-एंट्री की आवश्यकता नहीं है।" },
+    "nominee.file_form_i_claim": { "en": "+ File Form-I Claim", "hi": "+ फॉर्म-I दावा दाखिल करें" },
+    "nominee.persona_action_required": { "en": "Mandatory Nominee Persona Action Required", "hi": "अनिवार्य नामांकित व्यक्ति व्यक्तित्व कार्रवाई आवश्यक" },
+    "nominee.persona_action_desc": { "en": "Nomination goal reached (2.0000 Acres). Candidate {name} must log into their own separate Citizen Account to submit the official Employment Application.", "hi": "नामांकन लक्ष्य पूरा हुआ (2.0000 एकड़)। उम्मीदवार {name} को आधिकारिक रोजगार आवेदन जमा करने के लिए अपने अलग नागरिक खाते में लॉग इन करना होगा।" },
+    "nominee.candidate_login_required": { "en": "Candidate Login Required", "hi": "उम्मीदवार लॉगिन आवश्यक" },
+    "nominee.form_a_required_title": { "en": "Form-A Signed Copy Required", "hi": "फॉर्म-A हस्ताक्षरित प्रति आवश्यक" },
+    "nominee.action_required": { "en": "Action Required", "hi": "कार्रवाई आवश्यक" },
+    "nominee.form_a_first_desc": { "en": "Complete Form-A upload first before starting the application. A physically signed and witnessed Form-A copy must be attached to the nomination pool to unlock the Employment Application (Form-V & VI).", "hi": "आवेदन शुरू करने से पहले पहले फॉर्म-A अपलोड पूरा करें। नामांकन पूल को रोजगार आवेदन (फॉर्म-V और VI) अनलॉक करने के लिए एक भौतिक रूप से हस्ताक्षरित और गवाहित फॉर्म-A प्रति संलग्न की जानी चाहिए।" },
+    "nominee.upload_signed_form_a": { "en": "Upload Signed Form-A", "hi": "हस्ताक्षरित फॉर्म-A अपलोड करें" },
+    "nominee.all_pools_require_form_a": { "en": "All Nomination Pools Require Signed Form-A", "hi": "सभी नामांकन पूलों को हस्ताक्षरित फॉर्म-A की आवश्यकता है" },
+    "nominee.pending": { "en": "Pending", "hi": "लंबित" },
+    "nominee.all_pools_desc": { "en": "All nomination pools must have a signed Form-A uploaded first before starting the Employment Application (Form-V & VI). Please upload the remaining {count} Form-A document(s) above.", "hi": "रोजगार आवेदन (फॉर्म-V और VI) शुरू करने से पहले सभी नामांकन पूलों में हस्ताक्षरित फॉर्म-A अपलोड होना चाहिए। कृपया ऊपर शेष {count} फॉर्म-A दस्तावेज़ अपलोड करें।" },
+    "nominee.start_application": { "en": "Start Application ({forms})", "hi": "आवेदन शुरू करें ({forms})" },
+    "nominee.threshold_met": { "en": "Statutory Threshold Met (2.00+ Acres)", "hi": "वैधानिक सीमा पूरी हुई (2.00+ एकड़)" },
+    "nominee.ready_to_apply": { "en": "Ready to Apply", "hi": "आवेदन करने के लिए तैयार" },
+    "nominee.application_submitted": { "en": "Application Submitted ({code})", "hi": "आवेदन जमा किया गया ({code})" },
+    "nominee.submitted_on": { "en": "Submitted on {date}", "hi": "{date} को जमा किया गया" },
+    "nominee.verification_underway": { "en": "Physical verification and scrutiny underway at ECL Land Cell.", "hi": "ईसीएल भूमि सेल पर भौतिक सत्यापन और जांच जारी है।" },
+    "nominee.statutory_progress_tracker": { "en": "Statutory Application Progress Tracker", "hi": "वैधानिक आवेदन प्रगति ट्रैकर" },
+    "nominee.progress_tracker_desc": { "en": "Real-time milestone progression across ECL Unit, Area, Headquarters, and Medical Board", "hi": "ईसीएल यूनिट, क्षेत्र, मुख्यालय और मेडिकल बोर्ड में वास्तविक समय में मील के पत्थर की प्रगति" },
+    "nominee.step1_title": { "en": "Nominated", "hi": "नामांकित" },
+    "nominee.step1_subtitle": { "en": "Form-A Land Pooling", "hi": "फॉर्म-A भूमि पूलिंग" },
+    "nominee.step1_desc": { "en": "Landowner Form-A nomination & 2.00 Acre threshold", "hi": "भूमिस्वामी फॉर्म-A नामांकन और 2.00 एकड़ सीमा" },
+    "nominee.step2_title": { "en": "Scrutiny Passed", "hi": "जांच पारित" },
+    "nominee.step2_subtitle": { "en": "Unit & Area Office", "hi": "यूनिट और क्षेत्र कार्यालय" },
+    "nominee.step2_desc": { "en": "Title verification & land loser lineage clearance", "hi": "शीर्षक सत्यापन और भूमि हारे वंशावली मंजूरी" },
+    "nominee.step3_title": { "en": "Medical Board", "hi": "चिकित्सा बोर्ड" },
+    "nominee.step3_subtitle": { "en": "Colliery Hospital", "hi": "कोलियरी अस्पताल" },
+    "nominee.step3_desc": { "en": "Medical Fitness Standard A-1 examination", "hi": "चिकित्सा फिटनेस मानक ए-1 परीक्षा" },
+    "nominee.step4_title": { "en": "Form-C Sanctioned", "hi": "फॉर्म-C मंजूर" },
+    "nominee.step4_subtitle": { "en": "CMD & HQ Approval", "hi": "सीएमडी और मुख्यालय अनुमोदन" },
+    "nominee.step4_desc": { "en": "21-day public notice cleared & statutory sanction", "hi": "21-दिवसीय सार्वजनिक सूचना मंजूर और वैधानिक स्वीकृति" },
+    "nominee.step5_title": { "en": "Appointed", "hi": "नियुक्त" },
+    "nominee.step5_subtitle": { "en": "Permanent Employment", "hi": "स्थायी रोजगार" },
+    "nominee.step5_desc": { "en": "Official Appointment Letter & locked Job Serial", "hi": "आधिकारिक नियुक्ति पत्र और लॉक किया गया जॉब सीरियल" },
+    "nominee.sections_unlocked": { "en": "Sections 2–4 Unlocked After Application", "hi": "आवेदन के बाद अनुभाग 2-4 अनलॉक" },
+    "nominee.sections_unlocked_desc": { "en": "The Statutory Checklist, Medical Board status, and Appointment Order sections will appear once you submit your Employment Application (Form-V & VI).", "hi": "आपके रोजगार आवेदन (फॉर्म-V और VI) जमा करने के बाद वैधानिक चेकलिस्ट, चिकित्सा बोर्ड स्थिति और नियुक्ति आदेश अनुभाग दिखाई देंगे।" },
+    "nominee.form_a_physical_execution": { "en": "1. Form-A Physical Execution", "hi": "1. फॉर्म-A भौतिक निष्पादन" },
+    "nominee.docx_engine": { "en": "DocxEngine", "hi": "डॉक्सएंजिन" },
+    "nominee.form_a_prefilled_desc": { "en": "Pre-filled statutory nomination deed generated dynamically from Form-A-Template.docx", "hi": "फॉर्म-ए-टेम्पलेट.docx से गतिशील रूप से उत्पन्न पूर्व-भरा वैधानिक नामांकन विलेख" },
+    "nominee.signed_copy_attached": { "en": "Signed Copy Attached", "hi": "हस्ताक्षरित प्रति संलग्न" },
+    "nominee.awaiting_physical_upload": { "en": "Awaiting Physical Upload", "hi": "भौतिक अपलोड की प्रतीक्षा" },
+    "nominee.docx_template": { "en": "Form-A-Template.docx", "hi": "फॉर्म-ए-टेम्पलेट.docx" },
+    "nominee.form_a_downloaded": { "en": "Form-A Digitally Archived", "hi": "फॉर्म-A डिजिटल रूप से संग्रहीत" },
+    "nominee.view_uploaded_copy": { "en": "View Uploaded Copy", "hi": "अपलोड की गई प्रति देखें" },
+    "nominee.download_form_a_pdf": { "en": "Download Form-A (PDF)", "hi": "फॉर्म-A डाउनलोड करें (पीडीएफ)" },
+    "nominee.acknowledgment_slip": { "en": "Acknowledgment Slip (PDF)", "hi": "स्वीकारोक्ति पर्ची (पीडीएफ)" },
+    "nominee.download_form_a_docx": { "en": "Download Form-A (Word/DOCX)", "hi": "फॉर्म-A डाउनलोड करें (वर्ड/डॉक्यूएक्स)" },
+    "nominee.document_center": { "en": "Document Center", "hi": "दस्तावेज़ केंद्र" },
+    "nominee.replace_signed_copy": { "en": "Replace Signed Copy", "hi": "हस्ताक्षरित प्रति बदलें" },
+    "nominee.upload_signed_copy": { "en": "Upload Signed Copy", "hi": "हस्ताक्षरित प्रति अपलोड करें" },
+    "nominee.no_nomination_pool": { "en": "No nomination pool record linked", "hi": "कोई नामांकन पूल रिकॉर्ड लिंक नहीं है" },
+    "nominee.candidate_statutory_checklist": { "en": "2. Candidate Statutory Checklist", "hi": "2. उम्मीदवार वैधानिक चेकलिस्ट" },
+    "nominee.checklist_desc": { "en": "Mandatory statutory certificates required for ECL Colliery intake", "hi": "ईसीएल कोलियरी सेवन के लिए अनिवार्य वैधानिक प्रमाणपत्र" },
+    "nominee.checklist_cert_desc": { "en": "Ensure your Age proof, Land Loser Affidavit, and Character certificates comply with ECL Human Resource statutory standards before the scrutiny deadline.", "hi": "जांच की अंतिम तिथि से पहले अपनी आयु प्रमाण, भूमि हारे हलफनामा और चरित्र प्रमाणपत्र ईसीएल मानव संसाधन वैधानिक मानकों का अनुपालन सुनिश्चित करें।" },
+    "nominee.review_requirements": { "en": "Review requirements & guidelines", "hi": "आवश्यकताओं और दिशानिर्देशों की समीक्षा करें" },
+    "nominee.view_checklist_details": { "en": "View Checklist Details", "hi": "चेकलिस्ट विवरण देखें" },
+    "nominee.medical_board_fitness": { "en": "3. Medical Board & Fitness Status", "hi": "3. चिकित्सा बोर्ड और फिटनेस स्थिति" },
+    "nominee.medical_exam_desc": { "en": "Coal Mines Regulations Medical Examination (Standard A-1)", "hi": "कोयला खदान विनियमन चिकित्सा परीक्षा (मानक ए-1)" },
+    "nominee.fit_standard_a1": { "en": "Fit Standard A-1", "hi": "मानक ए-1 फिट" },
+    "nominee.board_schedule_scheduled": { "en": "Board Schedule Scheduled", "hi": "बोर्ड शेड्यूल निर्धारित" },
+    "nominee.medical_exam_requirement": { "en": "Candidates must undergo statutory initial medical examination at the designated Colliery Central Hospital (Sanctoria / Kalla) under Form-O of the Coal Mines Regulations.", "hi": "उम्मीदवारों को नामित कोलियरी केंद्रीय अस्पताल (सैंटोरिया / कल्ला) में कोयला खदान विनियमनों के तहत फॉर्म-ओ में वैधानिक प्रारंभिक चिकित्सा परीक्षा से गुजरना होगा।" },
+    "nominee.designated_hospital": { "en": "Designated Hospital:", "hi": "नामित अस्पताल:" },
+    "nominee.standard_required": { "en": "Standard Required:", "hi": "आवश्यक मानक:" },
+    "nominee.board_schedule": { "en": "Board Schedule:", "hi": "बोर्ड शेड्यूल:" },
+    "nominee.appointment_order_job_serial": { "en": "4. Appointment Order & Job Serial", "hi": "4. नियुक्ति आदेश और जॉब सीरियल" },
+    "nominee.appointment_sanction_desc": { "en": "Official Appointment Sanction and Locked Entitlement Serial", "hi": "आधिकारिक नियुक्ति मंजूरी और लॉक किया गया पात्रता सीरियल" },
+    "nominee.sanctioned_issued": { "en": "Sanctioned & Issued", "hi": "मंजूर और जारी" },
+    "nominee.queue_position_active": { "en": "Queue Position Active", "hi": "कतार स्थिति सक्रिय" },
+    "nominee.permanent_job_serial": { "en": "Permanent Job Serial:", "hi": "स्थायी जॉब सीरियल:" },
+    "nominee.cadre_designation": { "en": "Cadre & Designation:", "hi": "कैडर और पदनाम:" },
+    "nominee.sanction_authority": { "en": "Sanction Authority:", "hi": "मंजूरी प्राधिकरण:" },
+    "nominee.appointment_letter_desc": { "en": "Following 21-day transparent website publication with zero sustained objections and Chairman-cum-Managing Director (CMD) sanction, your permanent serial number and official appointment letter will be issued here.", "hi": "अध्यक्ष-सह-प्रबंध निदेशक (सीएमडी) मंजूरी के बाद 21-दिवसीय पारदर्शी वेबसाइट प्रकाशन के साथ शून्य स्थायी आपत्तियों के बाद, आपका स्थायी सीरियल नंबर और आधिकारिक नियुक्ति पत्र यहां जारी किया जाएगा।" },
+    "nominee.download_appointment_order": { "en": "Download Official Appointment Order (PDF)", "hi": "आधिकारिक नियुक्ति आदेश डाउनलोड करें (पीडीएफ)" },
+    "nominee.gate_status": { "en": "Gate Status: Awaiting HQ Sanction", "hi": "गेट स्थिति: मुख्यालय मंजूरी की प्रतीक्षा" },
+    "nominee.sop_step_5": { "en": "SOP Step 5", "hi": "एसओपी चरण 5" },
+    "nominee.helpline_cell": { "en": "Employment Assistance Cell", "hi": "रोजगार सहायता सेल" },
+    "nominee.candidate_support": { "en": "For candidate support, call toll-free {helpline} ({timing})", "hi": "उम्मीदवार सहायता के लिए, टोल-फ्री {helpline} ({समय}) पर कॉल करें" },
+    "nominee.upload_signed_form_a_modal": { "en": "Upload Physically Signed Form-A", "hi": "भौतिक रूप से हस्ताक्षरित फॉर्म-A अपलोड करें" },
+    "nominee.attach_form_a_desc": { "en": "Attach the scanned Form-A legal instrument signed by Candidate ({name}), Landowner, and 2 independent witnesses.", "hi": "उम्मीदवार ({name}), भूमिस्वामी और 2 स्वतंत्र गवाहों द्वारा हस्ताक्षरित फॉर्म-A कानूनी उपकरण की स्कैन की गई प्रति संलग्न करें।" },
+    "nominee.select_scanned_form_a": { "en": "Select scanned signed Form-A document", "hi": "स्कैन किए गए हस्ताक्षरित फॉर्म-A दस्तावेज़ का चयन करें" },
+    "nominee.pdf_png_jpg_limit": { "en": "PDF, PNG, or JPG up to 10 MB", "hi": "10 एमबी तक पीडीएफ, पीएनजी या जेपीजी" },
+    "nominee.witness1_name": { "en": "Witness 1 Name", "hi": "गवाह 1 का नाम" },
+    "nominee.witness_full_name": { "en": "Full Name", "hi": "पूरा नाम" },
+    "nominee.witness1_contact": { "en": "Witness 1 Contact / Aadhaar", "hi": "गवाह 1 संपर्क / आधार" },
+    "nominee.witness_phone_last4": { "en": "Phone or Last 4", "hi": "फोन या अंतिम 4" },
+    "nominee.witness2_name": { "en": "Witness 2 Name", "hi": "गवाह 2 का नाम" },
+    "nominee.witness2_contact": { "en": "Witness 2 Contact / Aadhaar", "hi": "गवाह 2 संपर्क / आधार" },
+    "nominee.cancel": { "en": "Cancel", "hi": "रद्द करें" },
+    "nominee.upload_attach_form_a": { "en": "Upload & Attach Form-A", "hi": "फॉर्म-A अपलोड और संलग्न करें" },
+    "nominee.candidate_statutory_intake_checklist": { "en": "Candidate Statutory Intake Checklist", "hi": "उम्मीदवार वैधानिक सेवन चेकलिस्ट" },
+    "nominee.every_document_required": { "en": "Every document required for physical scrutiny at ECL Personnel Office", "hi": "ईसीएल कार्मिक कार्यालय में भौतिक जांच के लिए आवश्यक प्रत्येक दस्तावेज़" },
+    "nominee.matriculation_certificate": { "en": "Matriculation / Class 10th Certificate", "hi": "मैट्रिकुलेशन / कक्षा 10 वीं प्रमाणपत्र" },
+    "nominee.matriculation_verified": { "en": "Verified", "hi": "सत्यापित" },
+    "nominee.matriculation_desc": { "en": "Serves as conclusive proof of age and minimum educational qualification.", "hi": "आयु और न्यूनतम शैक्षणिक योग्यता का निर्णायक प्रमाण के रूप में कार्य करता है।" },
+    "nominee.land_loser_affidavit": { "en": "Land Loser Non-Employment Affidavit", "hi": "भूमि हारे गैर-रोजगार हलफनामा" },
+    "nominee.land_loser_affidavit_desc": { "en": "Executed on ₹100 Non-Judicial Stamp Paper declaring no other family member has obtained employment against this holding.", "hi": "₹100 गैर-न्यायिक स्टैम्प पेपर पर निष्पादित, घोषणा करता है कि इस होल्डिंग के खिलाफ कोई अन्य परिवार के सदस्य ने रोजगार प्राप्त नहीं किया है।" },
+    "nominee.police_verification_form": { "en": "Police Verification Form", "hi": "पुलिस सत्यापन फॉर्म" },
+    "nominee.pending_station_report": { "en": "Pending Station Report", "hi": "स्टेशन रिपोर्ट लंबित" },
+    "nominee.police_verification_desc": { "en": "Character & Antecedents certificate verified by local Police Station.", "hi": "स्थानीय पुलिस स्टेशन द्वारा सत्यापित चरित्र और पूर्ववृत्त प्रमाणपत्र।" },
+    "nominee.medical_fitness_a1": { "en": "Medical Fitness Standard A-1", "hi": "चिकित्सा फिटनेस मानक ए-1" },
+    "nominee.medical_fitness_fit": { "en": "Fit for Underground", "hi": "भूगर्भीय कार्य के लिए फिट" },
+    "nominee.medical_clearance_desc": { "en": "Clearance certificate from ECL Central Hospital Medical Board.", "hi": "ईसीएल केंद्रीय अस्पताल चिकित्सा बोर्ड से मंजूरी प्रमाणपत्र।" },
+    "nominee.close_checklist": { "en": "Close Checklist", "hi": "चेकलिस्ट बंद करें" },
+    "nominee.colliery_medical_board": { "en": "Colliery Medical Board Examination Instructions", "hi": "कोलियरी चिकित्सा बोर्ड परीक्षा निर्देश" },
+    "nominee.medical_board_protocol": { "en": "Protocol for Candidate Initial Medical Examination under CMR 2017", "hi": "सीएमआर 2017 के तहत उम्मीदवार प्रारंभिक चिकित्सा परीक्षा के लिए प्रोटोकॉल" },
+    "nominee.reporting_venue_timings": { "en": "Reporting Venue & Timings", "hi": "रिपोर्टिंग स्थान और समय" },
+    "nominee.reporting_venue_desc": { "en": "ECL Central Hospital, Sanctoria, P.O. Dishergarh, Dist. Paschim Bardhaman, West Bengal. Reporting time: 08:30 AM sharp on scheduled examination date.", "hi": "ईसीएल केंद्रीय अस्पताल, सैंटोरिया, पो. दिशेरगढ़, जिला पश्चिम बर्धमान, पश्चिम बंगाल। रिपोर्टिंग समय: निर्धारित परीक्षा तिथि पर सुबह 08:30 बजे।" },
+    "nominee.requirements_bring": { "en": "Requirements to bring on the day:", "hi": "दिन के लिए लाने वाली आवश्यकताएं:" },
+    "nominee.pan_aadhaar": { "en": "Original PAN Card and Aadhaar Card.", "hi": "मूल पैन कार्ड और आधार कार्ड।" },
+    "nominee.passport_photos": { "en": "4 recent passport-size color photographs.", "hi": "4 हाल के पासपोर्ट आकार की रंगीन तस्वीरें।" },
+    "nominee.form_a_receipt": { "en": "Pre-filled Form-A nomination receipt.", "hi": "पूर्व-भरा फॉर्म-A नामांकन रसीद।" },
+    "nominee.fasting_state": { "en": "Candidate must report in fasting state (12 hours) for blood and sugar testing.", "hi": "उम्मीदवार को रक्त और शर्करा परीक्षण के लिए उपवास की स्थिति (12 घंटे) में रिपोर्ट करना होगा।" },
+    "nominee.understood": { "en": "Understood", "hi": "समझ गया" },
+
+        // Document Center (NomineeDocumentCenterModal)
+        "nominee.document_center.title": { "en": "Document Center", "hi": "दस्तावेज़ केंद्र" },
+        "nominee.document_center.description": { "en": "Generate statutory forms and upload signed copies for scrutiny readiness", "hi": "वैधानिक फॉर्म उत्पन्न करें और जांच की तैयारी के लिए हस्ताक्षरित प्रतियां अपलोड करें" },
+        "nominee.document_center.form_a_title": { "en": "Form-A (Nomination Deed)", "hi": "फॉर्म-A (नामांकन विलेख)" },
+        "nominee.document_center.form_a_subtitle": { "en": "Statutory nomination instrument pre-filled from Form-A-Template.docx", "hi": "फॉर्म-ए-टेम्पलेट.docx से पूर्व-भरा वैधानिक नामांकन उपकरण" },
+        "nominee.document_center.form_a_sop": { "en": "Download → Print → Execute with Candidate, Landowner & 2 Witnesses → Scan & Upload", "hi": "डाउनलोड करें → प्रिंट करें → उम्मीदवार, भूमिस्वामी और 2 गवाहों के साथ निष्पादित करें → स्कैन करें और अपलोड करें" },
+        "nominee.document_center.form_v_title": { "en": "Form-V (Candidate Bio-Data)", "hi": "फॉर्म-V (उम्मीदवार बायो-डेटा)" },
+        "nominee.document_center.form_v_subtitle": { "en": "Pre-populated personal bio-data, educational credentials, and identification marks", "hi": "पूर्व-भरा व्यक्तिगत बायो-डेटा, शैक्षणिक योग्यता और पहचान चिह्न" },
+        "nominee.document_center.form_v_sop": { "en": "Review pre-filled data → Print → Sign → Scan & Upload", "hi": "पूर्व-भरे डेटा की समीक्षा करें → प्रिंट करें → हस्ताक्षर करें → स्कैन करें और अपलोड करें" },
+        "nominee.document_center.form_vi_title": { "en": "Form-VI (Self-Declaration & Plots)", "hi": "फॉर्म-VI (स्व-घोषणा और प्लॉट)" },
+        "nominee.document_center.form_vi_subtitle": { "en": "Pre-populated plot schedule, self-declaration & 2 employee witness section", "hi": "पूर्व-भरा प्लॉट शेड्यूल, स्व-घोषणा और 2 कर्मचारी गवाह अनुभाग" },
+        "nominee.document_center.form_vi_sop": { "en": "Verify plot details → Print → Self-declare & Witness signatures → Scan & Upload", "hi": "प्लॉट विवरण सत्यापित करें → प्रिंट करें → स्व-घोषणा और गवाह हस्ताक्षर → स्कैन करें और अपलोड करें" },
+        "nominee.document_center.age_proof_title": { "en": "Age Proof (Matric/Class 10th)", "hi": "आयु प्रमाण (मैट्रिक/कक्षा 10वीं)" },
+        "nominee.document_center.age_proof_subtitle": { "en": "Conclusive proof of age and minimum educational qualification", "hi": "आयु और न्यूनतम शैक्षणिक योग्यता का निर्णायक प्रमाण" },
+        "nominee.document_center.age_proof_sop": { "en": "Upload scanned Matriculation/Class 10th certificate (original or attested copy)", "hi": "मैट्रिकुलेशन/कक्षा 10वीं प्रमाणपत्र की स्कैन की गई प्रति अपलोड करें (मूल या सत्यापित प्रति)" },
+        "nominee.document_center.affidavit_title": { "en": "Land Loser Non-Employment Affidavit", "hi": "भूमि हारे गैर-रोजगार हलफनामा" },
+        "nominee.document_center.affidavit_subtitle": { "en": "Executed on ₹100 Non-Judicial Stamp Paper", "hi": "₹100 गैर-न्यायिक स्टैम्प पेपर पर निष्पादित" },
+        "nominee.document_center.affidavit_sop": { "en": "Declare no other family member has obtained employment against this holding → Notarize → Upload", "hi": "घोषित करें कि इस होल्डिंग के खिलाफ कोई अन्य परिवार सदस्य रोजगार प्राप्त नहीं किया → नोटरी कराएं → अपलोड करें" },
+        "nominee.document_center.section1_title": { "en": "Statutory Document Generation & Download", "hi": "वैधानिक दस्तावेज़ निर्माण और डाउनलोड" },
+        "nominee.document_center.section1_desc": { "en": "Generate fresh pre-filled statutory forms via DocxEngine. Download PDF/DOCX, execute physically, then return here to upload.", "hi": "DocxEngine के माध्यम से नए पूर्व-भरे वैधानिक फॉर्म उत्पन्न करें। PDF/DOCX डाउनलोड करें, भौतिक रूप से निष्पादित करें, फिर यहां लौटकर अपलोड करें।" },
+        "nominee.document_center.section2_title": { "en": "Upload Signed Statutory Documents", "hi": "हस्ताक्षरित वैधानिक दस्तावेज़ अपलोड करें" },
+        "nominee.document_center.section2_desc": { "en": "Attach physically executed & scanned copies. All 5 slots must be complete for scrutiny readiness.", "hi": "भौतिक रूप से निष्पादित और स्कैन की गई प्रतियां संलग्न करें। जांच की तैयारी के लिए सभी 5 स्लॉट पूरे होने चाहिए।" },
+        "nominee.document_center.badge_docxengine": { "en": "DocxEngine Generated", "hi": "DocxEngine निर्मित" },
+        "nominee.document_center.sop_instructions": { "en": "Standard Operating Procedure for Document Completion", "hi": "दस्तावेज़ पूर्णता के लिए मानक संचालन प्रक्रिया" },
+        "nominee.document_center.sop_1": { "en": "Click 'Download' on each form card to generate a fresh pre-filled PDF/DOCX via DocxEngine", "hi": "प्रत्येक फॉर्म कार्ड पर 'डाउनलोड' पर क्लिक करके DocxEngine के माध्यम से एक नया पूर्व-भरा PDF/DOCX उत्पन्न करें" },
+        "nominee.document_center.sop_2": { "en": "Print the form and execute it physically with all required signatures (Candidate, Landowner, Witnesses)", "hi": "फॉर्म प्रिंट करें और सभी आवश्यक हस्ताक्षरों (उम्मीदवार, भूमिस्वामी, गवाह) के साथ भौतिक रूप से निष्पादित करें" },
+        "nominee.document_center.sop_3": { "en": "Scan the executed document clearly (PDF/PNG/JPG, max 10 MB) and upload using the uploader in each slot", "hi": "निष्पादित दस्तावेज़ को स्पष्ट रूप से स्कैन करें (PDF/PNG/JPG, अधिकतम 10 एमबी) और प्रत्येक स्लॉट में अपलोडर का उपयोग करके अपलोड करें" },
+        "nominee.document_center.sop_4": { "en": "When all 5 slots show green checkmarks, the dossier is Scrutiny-Ready — Area Office can proceed with physical verification", "hi": "जब सभी 5 स्लॉट हरे चेकमार्क दिखाते हैं, तो डोजियर जांच-तैयार होता है — क्षेत्र कार्यालय भौतिक सत्यापन के साथ आगे बढ़ सकता है" },
+        "nominee.document_center.form_a_card_title": { "en": "Form-A (Nomination Deed)", "hi": "फॉर्म-A (नामांकन विलेख)" },
+        "nominee.document_center.form_a_card_desc": { "en": "Statutory nomination instrument generated from Form-A-Template.docx", "hi": "फॉर्म-ए-टेम्पलेट.docx से उत्पन्न वैधानिक नामांकन उपकरण" },
+        "nominee.document_center.form_v_card_title": { "en": "Form-V (Candidate Bio-Data)", "hi": "फॉर्म-V (उम्मीदवार बायो-डेटा)" },
+        "nominee.document_center.form_v_card_desc": { "en": "Pre-populated bio-data, education, and identification marks", "hi": "पूर्व-भरा बायो-डेटा, शिक्षा और पहचान चिह्न" },
+        "nominee.document_center.form_vi_card_title": { "en": "Form-VI (Self-Declaration & Plots)", "hi": "फॉर्म-VI (स्व-घोषणा और प्लॉट)" },
+        "nominee.document_center.form_vi_card_desc": { "en": "Pre-populated plot schedule with self-declaration & witness section", "hi": "स्व-घोषणा और गवाह अनुभाग के साथ पूर्व-भरा प्लॉट शेड्यूल" },
+        "nominee.document_center.download_form_a_pdf": { "en": "Download Form-A (PDF)", "hi": "फॉर्म-A डाउनलोड करें (पीडीएफ)" },
+        "nominee.document_center.download_form_a_docx": { "en": "Download Form-A (Word/DOCX)", "hi": "फॉर्म-A डाउनलोड करें (वर्ड/डॉक्यूएक्स)" },
+        "nominee.document_center.download_form_v_pdf": { "en": "Download Form-V (PDF)", "hi": "फॉर्म-V डाउनलोड करें (पीडीएफ)" },
+        "nominee.document_center.download_form_vi_pdf": { "en": "Download Form-VI (PDF)", "hi": "फॉर्म-VI डाउनलोड करें (पीडीएफ)" },
+        "nominee.document_center.uploaded_count": { "en": "{count} of {total} uploaded", "hi": "{total} में से {count} अपलोड हो चुके" },
+        "nominee.document_center.complete_title": { "en": "Dossier Complete — Scrutiny Ready", "hi": "डोजियर पूर्ण — जांच के लिए तैयार" },
+        "nominee.document_center.complete_desc": { "en": "All 5 statutory document slots are filled. Area Office can now proceed with physical scrutiny.", "hi": "सभी 5 वैधानिक दस्तावेज़ स्लॉट भरे गए हैं। क्षेत्र कार्यालय अब भौतिक जांच के साथ आगे बढ़ सकता है।" },
+        "nominee.document_center.signed_copy_attached": { "en": "Signed Copy Attached", "hi": "हस्ताक्षरित प्रति संलग्न" },
+        "nominee.document_center.uploaded": { "en": "Uploaded", "hi": "अपलोड हो चुका" },
+        "nominee.document_center.pending": { "en": "Pending", "hi": "लंबित" },
+        "nominee.document_center.or_upload_witness": { "en": "Or upload via Witness-Assisted Form-A workflow", "hi": "या गवाह-सहायता फॉर्म-A कार्यप्रवाह के माध्यम से अपलोड करें" },
+        "nominee.document_center.completeness": { "en": "Completeness: {count}/{total} documents", "hi": "पूर्णता: {total} में से {count} दस्तावेज़" },
+        "nominee.document_center.stage1_title": { "en": "1. Generate & Execute", "hi": "1. उत्पन्न और निष्पादित" },
+        "nominee.document_center.stage1_desc": { "en": "Download forms, print, physically sign with all parties", "hi": "फॉर्म डाउनलोड करें, प्रिंट करें, सभी पक्षों के साथ भौतिक रूप से हस्ताक्षर करें" },
+        "nominee.document_center.stage2_title": { "en": "2. Scan & Upload", "hi": "2. स्कैन और अपलोड" },
+        "nominee.document_center.stage2_desc": { "en": "Scan executed documents, upload to each slot", "hi": "निष्पादित दस्तावेज़ स्कैन करें, प्रत्येक स्लॉट पर अपलोड करें" },
+        "nominee.document_center.stage3_title": { "en": "3. Scrutiny Ready", "hi": "3. जांच के लिए तैयार" },
+        "nominee.document_center.stage3_desc": { "en": "All slots complete → Area Office physical verification", "hi": "सभी स्लॉट पूर्ण → क्षेत्र कार्यालय भौतिक सत्यापन" },
+        "nominee.document_center.close": { "en": "Close", "hi": "बंद करें" },
+            "nominee.document_center.upload_success": { "en": "Document uploaded successfully", "hi": "दस्तावेज़ सफलतापूर्वक अपलोड हो गया" },
+            "nominee.document_center.upload_removed": { "en": "Document removed", "hi": "दस्तावेज़ हटा दिया गया" },
+
+          },
+          "auth": {
+    "reset.confirm_password": { "en": "Confirm Password", "hi": "पासवर्ड की पुष्टि करें" },
+    "reset.create_new_password": { "en": "Create New Password", "hi": "नया पासवर्ड बनाएं" },
+    "reset.enter_new_password": { "en": "Enter New Password", "hi": "नया पासवर्ड दर्ज करें" },
+    "reset.invalid_token": { "en": "Invalid or expired reset token", "hi": "अमान्य या समाप्त रीसेट टोकन" },
+    "reset.new_password": { "en": "New Password", "hi": "नया पासवर्ड" },
+    "reset.password_reset_success": { "en": "Password reset successful", "hi": "पासवर्ड रीसेट सफल" },
+    "reset.password_reset_success_desc": { "en": "Your password has been reset successfully. You can now log in with your new password.", "hi": "आपका पासवर्ड सफलतापूर्वक रीसेट हो गया है। अब आप अपने नए पासवर्ड से लॉग इन कर सकते हैं।" },
+    "reset.password_too_short": { "en": "Password is too short", "hi": "पासवर्ड बहुत छोटा है" },
+    "reset.passwords_mismatch": { "en": "Passwords do not match", "hi": "पासवर्ड मेल नहीं खाते" },
+    "reset.redirecting": { "en": "Redirecting...", "hi": "रिडायरेक्ट हो रहा है..." },
+    "reset.reset_failed": { "en": "Password reset failed", "hi": "पासवर्ड रीसेट विफल" },
+    "reset.return_to_login": { "en": "Return to login", "hi": "लॉगिन पर वापस जाएं" },
+    "reset.update_password": { "en": "Update Password", "hi": "पासवर्ड अपडेट करें" }
+  },
+  "error": {
+    "title": { "en": "Error", "hi": "त्रुटि" },
+    "try_again": { "en": "Try again", "hi": "पुनः प्रयास करें" }
+  },
+  "payment_ledger": {
+    "title": { "en": "Payment Ledger", "hi": "भुगतान लेज़र" }
+  },
+  "land_purchase_tally": {
+    "title": { "en": "Land Purchase Tally & Benefit Reconciliation", "hi": "भूमि खरीद टैली एवं लाभ समन्वय" }
   }
 }
 
-  const langs: Record<string, string> = { en: enLang.language_id, hi: hiLang.language_id }
+  const langs: Record<string, string> = { en: enLang.language_id, hi: hiLang.language_id, bn: bnLang.language_id }
+
+  // Bengali values must never contain Devanagari letters or signs (mixed-script
+  // corruption). U+0964/U+0965 (danda / double danda) are shared sentence
+  // terminators used by Bengali too, so they are excluded from the check.
+  const DEVANAGARI_RANGE = /[\u0900-\u0963\u0966-\u097F]/
+  const assertBengaliScript = (moduleName: string, key: string, langCode: string, value: string) => {
+    if (langCode === 'bn' && DEVANAGARI_RANGE.test(value)) {
+      throw new Error(
+        `[translations.seed] Bengali value for ${moduleName}.${key} contains Devanagari characters: "${value}"`
+      )
+    }
+  }
+
+  // Bengali rows (possession workspace + corrected nav labels). Same upsert
+  // semantics as en/hi so re-seeding is idempotent.
+  for (const [moduleName, keys] of Object.entries(bengaliTranslations)) {
+    for (const [key, value] of Object.entries(keys)) {
+      assertBengaliScript(moduleName, key, 'bn', value)
+      await db.translation.upsert({
+        where: { module_key_language_id: { module: moduleName, key, language_id: langs.bn } },
+        update: { value, updt_ts: new Date() },
+        create: {
+          translation_id: randomUUID(),
+          module: moduleName,
+          key,
+          language_id: langs.bn,
+          value,
+          updt_ts: new Date(),
+        },
+      })
+    }
+  }
+
+  // Possession workspace tabs call `t('ui.overview.*')` and friends with
+  // `useAppTranslation('possession')`, which resolves to module 'possession' +
+  // key 'ui.*'. The live rows for this module were imported with the module name
+  // repeated inside the key, so these rows add the shape the components use.
+  for (const [key, values] of Object.entries(possessionUiTranslations)) {
+    for (const [langCode, val] of Object.entries(values)) {
+      assertBengaliScript('possession', key, langCode, val)
+      await db.translation.upsert({
+        where: { module_key_language_id: { module: 'possession', key, language_id: langs[langCode] } },
+        update: { value: val, updt_ts: new Date() },
+        create: {
+          translation_id: randomUUID(),
+          module: 'possession',
+          key,
+          language_id: langs[langCode],
+          value: val,
+          updt_ts: new Date(),
+        },
+      })
+    }
+  }
 
   // Merge additional translations into the flatKeys processing
   for (const [moduleName, keys] of Object.entries(additionalTranslations)) {
     for (const [key, values] of Object.entries(keys)) {
       for (const [langCode, val] of Object.entries(values)) {
         if (langs[langCode]) {
+          assertBengaliScript(moduleName, key, langCode, val as string)
           await db.translation.upsert({
             where: { module_key_language_id: { module: moduleName, key: key, language_id: langs[langCode] } },
             update: { value: val as string, updt_ts: new Date() },
@@ -5829,6 +6428,7 @@ export async function seedTranslations(db: PrismaClient) {
     for (const { key, values } of flatKeys) {
       for (const [langCode, val] of Object.entries(values)) {
         if (langs[langCode]) {
+          assertBengaliScript(moduleName, key, langCode, val as string)
           await db.translation.upsert({
             where: { module_key_language_id: { module: moduleName, key: key, language_id: langs[langCode] } },
             update: { value: val as string, updt_ts: new Date() },

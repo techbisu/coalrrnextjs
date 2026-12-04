@@ -26,6 +26,7 @@ import {
 } from '@/shared/components/ui/dialog'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { Input } from '@/shared/components/ui/input'
+import { Label } from '@/shared/components/ui/label'
 import { Separator } from '@/shared/components/ui/separator'
 import { Users, Plus, Loader2, AlertCircle, CheckCircle2, Lock, UploadCloud, Printer } from 'lucide-react'
 import { PafCardModal } from '@/modules/paf/components/card'
@@ -217,39 +218,6 @@ export function PafCensusView() {
       header: t('registry.col_created', { defaultMessage: 'Registered' }),
       render: (f) => <span className="text-xs text-muted-foreground">{timeAgo(f.entry_ts)}</span>,
     },
-    {
-      key: 'actions',
-      header: t('registry.col_actions', { defaultMessage: 'Actions' }),
-      align: 'right',
-      render: (f) => (
-        <div className="flex items-center justify-end gap-1.5">
-          {f.census_state === 'LOCKED' && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs gap-1 px-2.5 border-primary/30 text-primary hover:bg-primary/10"
-              onClick={(e) => {
-                e.stopPropagation()
-                setSelectedCardFamily(f)
-                setCardModalOpen(true)
-              }}
-              title={t('card.print_tooltip', { defaultMessage: 'Print / Download PAF Identity Card' })}
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t('card.action_card', { defaultMessage: 'Card' })}</span>
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 text-xs px-2"
-            onClick={() => router.push(`/paf-census/${f.proposal_id || selectedProposal}/families/${f.paf_id}`)}
-          >
-            {t('registry.view', { defaultMessage: 'View' })}
-          </Button>
-        </div>
-      ),
-    },
   ]
 
   const activeProposalObj = proposals.find((p) => p.id === selectedProposal)
@@ -311,9 +279,9 @@ export function PafCensusView() {
 
               <div className="space-y-4 py-2">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground">
+                  <Label className="text-xs font-semibold text-foreground">
                     {t('import.upload_file_label', { defaultMessage: 'Upload Agency Survey File (CSV / JSON)' })}
-                  </label>
+                  </Label>
                   <DocumentUploader
                     checklist_item_key="paf_agency_survey_data"
                     label={t('import.upload_file_label', { defaultMessage: 'Upload Agency Survey File (CSV / JSON)' })}
@@ -339,7 +307,7 @@ export function PafCensusView() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">{t('import.file_id_label', { defaultMessage: 'Or Enter File ID Directly' })}</label>
+                  <Label className="text-xs font-medium text-foreground">{t('import.file_id_label', { defaultMessage: 'Or Enter File ID Directly' })}</Label>
                   <Input
                     placeholder={t('import.file_id_placeholder', { defaultMessage: 'Enter uploaded file UUID (optional)' })}
                     value={importFileId}
@@ -349,7 +317,7 @@ export function PafCensusView() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">{t('import.raw_data_label', { defaultMessage: 'Or Paste CSV / JSON Data' })}</label>
+                  <Label className="text-xs font-medium text-foreground">{t('import.raw_data_label', { defaultMessage: 'Or Paste CSV / JSON Data' })}</Label>
                   <Textarea
                     placeholder="head_name,pan,category,gender&#10;Ram Kumar,ABCDE1234F,LANDOWNER,M"
                     value={importRawData}
@@ -473,6 +441,34 @@ export function PafCensusView() {
             emptyMessage={t('registry.no_records', { defaultMessage: 'No PAF records found for this proposal.' })}
             searchable={true}
             pageSize={10}
+            actions={(f) => (
+              <div className="flex items-center justify-end gap-1.5">
+                {f.census_state === 'LOCKED' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs gap-1 px-2.5 border-primary/30 text-primary hover:bg-primary/10"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setSelectedCardFamily(f)
+                      setCardModalOpen(true)
+                    }}
+                    title={t('card.print_tooltip', { defaultMessage: 'Print / Download PAF Identity Card' })}
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">{t('card.action_card', { defaultMessage: 'Card' })}</span>
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs px-2"
+                  onClick={() => router.push(`/paf-census/${f.proposal_id || selectedProposal}/families/${f.paf_id}`)}
+                >
+                  {t('registry.view', { defaultMessage: 'View' })}
+                </Button>
+              </div>
+            )}
           />
         </SectionCard>
       )}

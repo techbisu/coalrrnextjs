@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { NAV_ITEMS } from '@/lib/constants/navigation'
 import { hasPermission } from '@/core/authorization/utils/auth-user-guards'
+import { ROLE_NAMES } from '@/core/config/rbac.config'
 import {
   baseViewPerms,
   unitOperatorPerms,
@@ -40,11 +41,11 @@ describe('Workflow Inbox Navigation & RBAC Authorization Guard', () => {
     expect(hqApproverPerms).toContain('workflow.view')
   })
 
-  it('allows Unit Officer role with seeded permissions to see Workflow Inbox in sidebar', () => {
+  it('allows UNIT_SURVEYOR role with seeded permissions to see Workflow Inbox in sidebar', () => {
     const user = {
       tenant_id: 'ecl',
-      roles: ['Unit Officer'],
-      permissions: roleDefinitions['Unit Officer'].permissions,
+      roles: [ROLE_NAMES.UNIT_SURVEYOR],
+      permissions: roleDefinitions[ROLE_NAMES.UNIT_SURVEYOR].permissions,
     }
 
     const visible = filterVisibleNav(user)
@@ -53,8 +54,13 @@ describe('Workflow Inbox Navigation & RBAC Authorization Guard', () => {
     expect(workflowItem?.key).toBe('workflow-inbox')
   })
 
-  it('allows all operational unit-level roles (Surveyor, Land Clerk, Colliery Manager, Project Agent) to see Workflow Inbox', () => {
-    const unitRoles = ['Surveyor', 'Land Clerk', 'Colliery Manager', 'Project Agent']
+  it('allows all operational unit-level roles (UNIT_SURVEYOR, LAND_CLERK, COLLIERY_MANAGER, PROJECT_AGENT) to see Workflow Inbox', () => {
+    const unitRoles = [
+      ROLE_NAMES.UNIT_SURVEYOR,
+      ROLE_NAMES.LAND_CLERK,
+      ROLE_NAMES.COLLIERY_MANAGER,
+      ROLE_NAMES.PROJECT_AGENT,
+    ]
 
     for (const role of unitRoles) {
       const user = {
@@ -72,7 +78,7 @@ describe('Workflow Inbox Navigation & RBAC Authorization Guard', () => {
   it('allows unit-level user holding tier.unit_office to see Workflow Inbox even if session lacks workflow.view', () => {
     const unitUser = {
       tenant_id: 'ecl',
-      roles: ['Surveyor'],
+      roles: [ROLE_NAMES.UNIT_SURVEYOR],
       permissions: ['tier.unit_office', 'project.view'],
     }
 
@@ -81,8 +87,13 @@ describe('Workflow Inbox Navigation & RBAC Authorization Guard', () => {
     expect(workflowItem).toBeDefined()
   })
 
-  it('allows Area-level roles (Area Land Officer, AGM, Area Finance Manager) to see Workflow Inbox', () => {
-    const areaRoles = ['Area Land Officer', 'Area General Manager', 'Area Finance Manager', 'Area Land Cell Member']
+  it('allows Area-level roles (AREA_LAND_OFFICER, AREA_GENERAL_MANAGER, AREA_FINANCE_MANAGER, AREA_LAND_CELL_MEMBER) to see Workflow Inbox', () => {
+    const areaRoles = [
+      ROLE_NAMES.AREA_LAND_OFFICER,
+      ROLE_NAMES.AREA_GENERAL_MANAGER,
+      ROLE_NAMES.AREA_FINANCE_MANAGER,
+      ROLE_NAMES.AREA_LAND_CELL_MEMBER,
+    ]
 
     for (const role of areaRoles) {
       const user = {
@@ -97,8 +108,8 @@ describe('Workflow Inbox Navigation & RBAC Authorization Guard', () => {
     }
   })
 
-  it('allows HQ-level roles (Land Officer LRE, GM Planning, GM Finance, GM Safety) to see Workflow Inbox', () => {
-    const hqRoles = ['Land Officer LRE', 'GM Planning', 'GM Finance', 'GM Safety']
+  it('allows HQ L&RE roles (LAND_OFFICER_LRE, GM_LRE) to see Workflow Inbox', () => {
+    const hqRoles = [ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.GM_LRE]
 
     for (const role of hqRoles) {
       const user = {

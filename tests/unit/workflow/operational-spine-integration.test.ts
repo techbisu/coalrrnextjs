@@ -11,6 +11,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ROLE_NAMES } from '@/core/config/rbac.config';
 import { AdvanceProjectWorkflowUseCase } from '@/application/use-cases/project/AdvanceProjectWorkflowUseCase'
 import { AdvancePossessionWorkflowUseCase } from '@/application/use-cases/possession/AdvancePossessionWorkflowUseCase'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
@@ -148,7 +149,7 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
       projectId: 'PRJ-TEST-001',
       action: 'FORWARD',
       toState: PROJECT_MASTER_STATES.REVIEW_PENDING,
-      user: { id: 101, roles: ['ProjectOfficer'] },
+      user: { id: 101, roles: [ROLE_NAMES.PROJECT_AGENT] },
       justification: 'Short comment',
     })
 
@@ -206,7 +207,7 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
       projectId: 'PRJ-TEST-001',
       action: 'FORWARD',
       toState: PROJECT_MASTER_STATES.APPROVED,
-      user: { id: 1, roles: ['GeneralManager'], permissions: ['tier.area_office'] },
+      user: { id: 1, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER], permissions: ['tier.area_office'] },
       justification: 'Sanctioning project baseline approval following formal review',
     })
 
@@ -232,7 +233,7 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
       projectId: 'PRJ-TEST-001',
       action: 'FORWARD',
       toState: PROJECT_MASTER_STATES.REVIEW_PENDING,
-      user: { id: 10, roles: ['ProjectOfficer'] },
+      user: { id: 10, roles: [ROLE_NAMES.PROJECT_AGENT] },
       justification: 'Submitting finalized project boundary and estimate for Area GM review',
     })
     expect(step1.isSuccess).toBe(true)
@@ -243,7 +244,7 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
       projectId: 'PRJ-TEST-001',
       action: 'FORWARD',
       toState: PROJECT_MASTER_STATES.APPROVED,
-      user: { id: 20, roles: ['GeneralManager'], permissions: ['tier.area_office'] },
+      user: { id: 20, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER], permissions: ['tier.area_office'] },
       justification: 'Sanctioning project baseline approval following comprehensive review',
     })
     expect(step2.isSuccess).toBe(true)
@@ -254,7 +255,7 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
       projectId: 'PRJ-TEST-001',
       action: 'FORWARD',
       toState: PROJECT_MASTER_STATES.ACTIVE,
-      user: { id: 10, roles: ['ProjectOfficer'] },
+      user: { id: 10, roles: [ROLE_NAMES.PROJECT_AGENT] },
       justification: 'Activating operational mining boundary following administrative approval',
     })
     expect(step3.isSuccess).toBe(true)
@@ -265,7 +266,7 @@ describe('AdvanceProjectWorkflowUseCase (Module 1 Integration)', () => {
       projectId: 'PRJ-TEST-001',
       action: 'FORWARD',
       toState: PROJECT_MASTER_STATES.CLOSED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      user: { id: 20, roles: [ROLE_NAMES.AREA_GENERAL_MANAGER] },
       justification: 'Project successfully completed and formally decommissioned and closed',
     })
     expect(step4.isSuccess).toBe(true)

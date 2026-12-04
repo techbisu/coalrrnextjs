@@ -46,12 +46,12 @@ export function PossessionDocumentsTab({
             {possession?.form_ii_instance_id ? (
               <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
                 <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
-                Verified in M3 (Signed)
+                {t('ui.documents.badge_verified_m3')}
               </Badge>
             ) : (
               <Badge variant="outline" className="border-warning bg-warning-soft text-brand-foreground-strong text-xs">
                 <Info className="mr-1 h-3.5 w-3.5 text-warning" />
-                Pending in M3
+                {t('ui.documents.badge_pending_m3')}
               </Badge>
             )}
           </div>
@@ -59,9 +59,9 @@ export function PossessionDocumentsTab({
         <CardContent className="space-y-3">
           <div className="rounded-lg border border-border/70 p-4 bg-muted/20 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-xs font-semibold text-foreground">M3 Upstream Instance ID</span>
+              <span className="text-xs font-semibold text-foreground">{t('ui.documents.instance_id_label')}</span>
               <p className="text-xs font-mono text-muted-foreground">
-                {possession?.form_ii_instance_id || 'Referenced from M3 Title Scrutiny dossier'}
+                {possession?.form_ii_instance_id || t('ui.documents.instance_id_fallback')}
               </p>
             </div>
             {possession?.form_ii_instance_id && (
@@ -76,14 +76,14 @@ export function PossessionDocumentsTab({
                 }}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                Preview Form-II
+                {t('ui.documents.btn_preview_form_ii')}
               </Button>
             )}
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/30 p-2 rounded border border-border/50">
             <Info className="h-3.5 w-3.5 text-primary shrink-0" />
             <span>
-              <strong>Statutory Boundary:</strong> M5 does not generate Form-II. It verifies certified completion by Land Clerk, Surveyor, Mine Manager, and Project Officer prior to field dispatch.
+              <strong>{t('ui.documents.boundary_title')}</strong> {t('ui.documents.boundary_desc')}
             </span>
           </div>
         </CardContent>
@@ -128,13 +128,13 @@ export function PossessionDocumentsTab({
         <CardContent>
           <div className="rounded-lg border border-border/70 p-4 bg-muted/20 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-xs font-semibold text-foreground">Publication Traceability Reference</span>
+              <span className="text-xs font-semibold text-foreground">{t('ui.documents.form_iii_ref_label')}</span>
               <p className="text-xs font-mono text-muted-foreground">
                 {possession?.form_iii_publication_id || '—'}
               </p>
             </div>
             <Badge variant="secondary" className="text-xs">
-              Public Objection Period Expired
+              {t('ui.documents.badge_objection_expired')}
             </Badge>
           </div>
         </CardContent>
@@ -156,11 +156,11 @@ export function PossessionDocumentsTab({
             {possession?.status === 'SIGNED_LOCKED' ? (
               <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
                 <ShieldCheck className="mr-1 h-3.5 w-3.5 text-success" />
-                Signed & Locked (Immutable)
+                {t('ui.documents.badge_signed_locked')}
               </Badge>
             ) : (
               <Badge variant="outline" className="border-warning text-brand-foreground-strong bg-warning-soft text-xs">
-                M5 Generated Document
+                {t('ui.documents.badge_m5_generated')}
               </Badge>
             )}
           </div>
@@ -173,16 +173,16 @@ export function PossessionDocumentsTab({
                 <span className="text-xs font-semibold">{t('ui.documents.manager_signature')}</span>
                 {possession?.manager_signed ? (
                   <Badge variant="outline" className="text-success-soft-foreground border-success bg-success-soft text-xs ">
-                    Signed
+                    {t('ui.documents.badge_signed')}
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-brand-foreground-strong border-warning bg-warning-soft text-xs ">
-                    Pending
+                    {t('ui.documents.badge_pending')}
                   </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                Signatory: {possession?.manager_signed_by || 'Awaiting Mine Manager sign-off'}
+                {t('ui.documents.manager_signatory', { name: possession?.manager_signed_by || t('ui.documents.manager_signatory_fallback') })}
               </p>
             </div>
 
@@ -201,7 +201,7 @@ export function PossessionDocumentsTab({
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                Collector Name: {possession?.collector_signed_name || 'Recorded upon physical return'}
+                {t('ui.documents.collector_name', { name: possession?.collector_signed_name || t('ui.documents.collector_name_fallback') })}
               </p>
             </div>
           </div>
@@ -218,7 +218,7 @@ export function PossessionDocumentsTab({
           {possession?.form_iv_instance_id && (
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/60 bg-muted/20">
               <div className="space-y-0.5">
-                <span className="text-xs font-medium">Form-IV Document Instance</span>
+                <span className="text-xs font-medium">{t('ui.documents.form_iv_instance_label')}</span>
                 <p className="text-xs font-mono text-muted-foreground">{possession.form_iv_instance_id}</p>
               </div>
               <Button

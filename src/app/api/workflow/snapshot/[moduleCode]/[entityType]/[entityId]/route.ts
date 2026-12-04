@@ -37,16 +37,20 @@ export async function GET(
     ];
 
     const { RoleHierarchyResolver } = await import('@/core/authorization/services/RoleHierarchyResolver');
+    const { ROLE_NAMES, TIER_PERMISSION_CODES } = await import('@/core/config/rbac.config');
     const userPerms = authUser?.permissions || [];
     const matchingRole = userRoleCandidates.find((r) =>
-      RoleHierarchyResolver.matches(r, 'gm_lre', userPerms) ||
-      RoleHierarchyResolver.matches(r, 'area_office', userPerms) ||
-      RoleHierarchyResolver.matches(r, 'gm_planning', userPerms) ||
-      RoleHierarchyResolver.matches(r, 'gm_finance', userPerms) ||
-      RoleHierarchyResolver.matches(r, 'board', userPerms)
+      RoleHierarchyResolver.matches(r, ROLE_NAMES.GM_LRE, userPerms) ||
+      RoleHierarchyResolver.matches(r, ROLE_NAMES.LAND_OFFICER_LRE, userPerms) ||
+      RoleHierarchyResolver.matches(r, TIER_PERMISSION_CODES.AREA_OFFICE, userPerms)
     );
 
-    const userRole = requestedRole || matchingRole || userRoleCandidates.find((r) => r && r !== 'unit_office') || userRoleCandidates[0] || 'unit_office';
+    const userRole =
+      requestedRole ||
+      matchingRole ||
+      userRoleCandidates.find((r) => r && r !== TIER_PERMISSION_CODES.UNIT_OFFICE) ||
+      userRoleCandidates[0] ||
+      ROLE_NAMES.UNIT_SURVEYOR;
     const userId = authUser?.id;
     const numericUserId = userId && !isNaN(Number(userId)) ? Number(userId) : undefined;
     const userName = authUser?.name;

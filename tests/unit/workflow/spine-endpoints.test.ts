@@ -225,7 +225,7 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
 
     expect(createRes.isSuccess).toBe(true)
     if (!createRes.isSuccess) return
-    expect(createRes.value.state).toBe('Draft')
+    expect(createRes.value.state).toBe('DRAFT')
     expect(createRes.value.flowCode).toBe('PROJECT_MASTER')
 
     // Fetch existing
@@ -295,7 +295,7 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     expect(readinessRes.isSuccess).toBe(true)
     if (!readinessRes.isSuccess) return
     expect(readinessRes.value.processId).toBe(procRes.value.id)
-    expect(readinessRes.value.state).toBe('Drafting')
+    expect(readinessRes.value.state).toBe('DRAFTING')
     expect(readinessRes.value.gates).toBeDefined()
     expect(Array.isArray(readinessRes.value.gates)).toBe(true)
   })
@@ -347,7 +347,7 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     await engine.route({
       processId: procId,
       action: 'FORWARD',
-      toState: 'ReviewPending',
+      toState: 'REVIEW_PENDING',
       actorId: 101,
       actorRoles: ['ProjectOfficer'],
       justification: 'Project baseline ready and reviewed for administrative clearance.',
@@ -363,8 +363,8 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     if (!historyRes.isSuccess) return
     expect(historyRes.value).toHaveLength(1)
     expect(historyRes.value[0].action).toBe('FORWARD')
-    expect(historyRes.value[0].fromState).toBe('Draft')
-    expect(historyRes.value[0].toState).toBe('ReviewPending')
+    expect(historyRes.value[0].fromState).toBe('DRAFT')
+    expect(historyRes.value[0].toState).toBe('REVIEW_PENDING')
     expect(historyRes.value[0].actorId).toBe(101)
     expect(historyRes.value[0].actorName).toBe('John Doe')
   })
@@ -450,7 +450,7 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
 
     expect(routesRes.isSuccess).toBe(true)
     if (!routesRes.isSuccess) return
-    expect(routesRes.value.process.state).toBe('Drafting')
+    expect(routesRes.value.process.state).toBe('DRAFTING')
     expect(routesRes.value.routes.length).toBeGreaterThan(0)
     expect(routesRes.value.routes[0].action).toBe('submit_unit')
   })
@@ -467,7 +467,7 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     expect(readinessRes.isSuccess).toBe(true)
     if (!readinessRes.isSuccess) return
     expect(readinessRes.value.flowCode).toBe('RNR_PAYROLL')
-    expect(readinessRes.value.state).toBe('Drafting')
+    expect(readinessRes.value.state).toBe('DRAFTING')
   })
 
   it('GetInboxUseCase: retrieves paged inbox items with role/scope filtering', async () => {

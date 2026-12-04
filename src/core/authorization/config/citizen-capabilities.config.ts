@@ -16,21 +16,20 @@
 // Each entry must be a fully-qualified, non-wildcard permission string.
 // ─────────────────────────────────────────────────────────────────────────────
 export const CITIZEN_CAPABILITIES = [
-  // ── Project & General ──────────────────────────────────────────────────
-  'project.view',
-
   // ── Claim Lifecycle (M3) — citizens may only view, submit, or withdraw their OWN claims ──
   'claim.view',
   'claim.create',
   'claim.submit',
   'claim.edit',
   'claim.withdraw',
+  'citizen.claims.view',
 
   // ── Document Access (M11) — only own-document download, NO admin/sign/delete ───────────
   'document.view',
   'document.generate',
   'document.save',
   'document.download.own',
+  'citizen.documents.view',
 
   // ── Grievance (M3-G) ──────────────────────────────────────────────────
   'grievance.submit',
@@ -42,13 +41,13 @@ export const CITIZEN_CAPABILITIES = [
   'citizen.formA.submit',
   'citizen.pool.view.own',
 
-  // ── Employment Verification (M10) ──────────────────────────────────────
-  'employment.view',
+  // ── Employment Verification (M10) — own applications only ──────────────
+  'citizen.employment.view.own',
   'employment.apply',
   'employment.form_v.submit',
 
-  // ── Payment / Compensation Tracking (M4) — view only ──────────────────
-  'disbursement.view',
+  // ── Payment / Compensation Tracking (M4) — own payment status only ──────
+  'citizen.disbursement.view.own',
 ] as const
 
 export type CitizenCapability = (typeof CITIZEN_CAPABILITIES)[number]

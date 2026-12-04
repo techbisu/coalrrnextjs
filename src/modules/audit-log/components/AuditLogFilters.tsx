@@ -34,7 +34,7 @@ export const AuditLogFilters = ({ filters, onFilterChange, onSearch }: any) => {
           aria-label="Filter by start date"
           value={localFilters.activity_type}
           onChange={(e) => setLocalFilters(p => ({ ...p, activity_type: e.target.value }))}
-          className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus:ring-0 p-0 text-sm"
+          className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-ring p-0 text-sm"
         />
       </div>
 
@@ -46,7 +46,7 @@ export const AuditLogFilters = ({ filters, onFilterChange, onSearch }: any) => {
           aria-label="Filter by end date"
           value={localFilters.table_name}
           onChange={(e) => setLocalFilters(p => ({ ...p, table_name: e.target.value }))}
-          className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus:ring-0 p-0 text-sm"
+          className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-ring p-0 text-sm"
         />
       </div>
       
@@ -58,7 +58,7 @@ export const AuditLogFilters = ({ filters, onFilterChange, onSearch }: any) => {
           aria-label="Filter by user"
           value={localFilters.action_by}
           onChange={(e) => setLocalFilters(p => ({ ...p, action_by: e.target.value }))}
-          className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus:ring-0 p-0 text-sm"
+          className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-ring p-0 text-sm"
         />
       </div>
 

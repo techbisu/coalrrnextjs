@@ -15,9 +15,11 @@ import {
 import { Button } from '@/shared/components/ui/button'
 import { Checkbox } from '@/shared/components/ui/checkbox'
 import { Badge } from '@/shared/components/ui/badge'
+import { Label } from '@/shared/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { Loader2, KeyRound, ShieldCheck, ShieldAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 interface Role {
   id?: string
@@ -53,6 +55,7 @@ export function UserAccessDialog({
   trigger,
   onSuccess,
 }: UserAccessDialogProps) {
+  const t = useAppTranslation('admin')
   const [open, setOpen] = React.useState(false)
   const [selectedRoles, setSelectedRoles] = React.useState<Set<string>>(new Set())
   const [selectedPerms, setSelectedPerms] = React.useState<Set<string>>(new Set())
@@ -129,7 +132,10 @@ export function UserAccessDialog({
       const json = await res.json()
       if (!res.ok || json.error) throw new Error(json.error ?? 'Failed to save roles')
     },
-    onSuccess: () => { toast.success(`Roles updated for ${userName}`); onSuccess?.() },
+    onSuccess: () => {
+      toast.success(t('users.roles_updated', { name: userName }))
+      onSuccess?.()
+    },
     onError: (e: any) => toast.error(e.message),
   })
 
@@ -144,7 +150,10 @@ export function UserAccessDialog({
       const json = await res.json()
       if (!res.ok || json.error) throw new Error(json.error ?? 'Failed to save permissions')
     },
-    onSuccess: () => { toast.success(`Direct permissions updated for ${userName}`); onSuccess?.() },
+    onSuccess: () => {
+      toast.success(t('users.permissions_updated', { name: userName }))
+      onSuccess?.()
+    },
     onError: (e: any) => toast.error(e.message),
   })
 
@@ -184,28 +193,28 @@ export function UserAccessDialog({
         {trigger || (
           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1">
             <ShieldAlert className="h-3.5 w-3.5" />
-            Access
+            {t('users.access')}
           </Button>
         )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>Manage Access — {userName}</DialogTitle>
-          <DialogDescription>
-            Assign roles or direct permissions to this user. Role-based permissions inherit automatically.
-          </DialogDescription>
+          <DialogTitle>{t('users.access_manage', { name: userName })}</DialogTitle>
+          <DialogDescription>{t('users.access_desc')}</DialogDescription>
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid w-full grid-cols-2 mb-3">
+          <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-2 mb-3">
             <TabsTrigger value="roles" className="gap-2">
-              <ShieldCheck className="h-4 w-4" /> Roles
+              <ShieldCheck className="h-4 w-4" />
+              {t('users.tab_roles')}
               {selectedRoles.size > 0 && (
                 <Badge variant="secondary" className="h-4 px-1 text-xs ">{selectedRoles.size}</Badge>
               )}
             </TabsTrigger>
             <TabsTrigger value="permissions" className="gap-2">
-              <KeyRound className="h-4 w-4" /> Direct Permissions
+              <KeyRound className="h-4 w-4" />
+              {t('users.tab_permissions')}
               {selectedPerms.size > 0 && (
                 <Badge variant="secondary" className="h-4 px-1 text-xs ">{selectedPerms.size}</Badge>
               )}
@@ -223,7 +232,7 @@ export function UserAccessDialog({
                 {allRoles.map((role, idx) => {
                   const roleId = getRoleId(role) || `role-${idx}`
                   return (
-                    <label key={roleId} className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-muted/30 transition-colors">
+                    <Label key={roleId} className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-muted/30 transition-colors">
                       <Checkbox
                         checked={selectedRoles.has(roleId)}
                         onCheckedChange={() => toggleRole(roleId)}
@@ -233,16 +242,20 @@ export function UserAccessDialog({
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-semibold">{role.display_name || role.name}</p>
                           {role.is_system && (
-                            <Badge variant="outline" className="text-xs h-4 px-1">System</Badge>
+                            <Badge variant="outline" className="text-xs h-4 px-1">
+                              {t('users.system')}
+                            </Badge>
                           )}
                         </div>
                         <p className="text-xs font-mono text-muted-foreground">{role.name}</p>
                       </div>
-                    </label>
+                    </Label>
                   )
                 })}
                 {allRoles.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-8">No roles found.</p>
+                  <p className="text-sm text-muted-foreground text-center py-8">
+                    {t('users.no_roles')}
+                  </p>
                 )}
               </div>
             )}
@@ -275,7 +288,7 @@ export function UserAccessDialog({
                       {perms.map((p, idx) => {
                         const permId = getPermId(p) || `perm-${idx}`
                         return (
-                          <label key={`${module || 'general'}-${permId}`} className="flex items-start gap-3 px-4 py-2 cursor-pointer hover:bg-muted/30 transition-colors">
+                          <Label key={`${module || 'general'}-${permId}`} className="flex items-start gap-3 px-4 py-2 cursor-pointer hover:bg-muted/30 transition-colors">
                             <Checkbox
                               checked={selectedPerms.has(permId)}
                               onCheckedChange={() => togglePerm(permId)}
@@ -287,7 +300,7 @@ export function UserAccessDialog({
                                 <p className="text-xs text-muted-foreground mt-0.5">{p.display_name}</p>
                               )}
                             </div>
-                          </label>
+                          </Label>
                         )
                       })}
                     </div>
@@ -302,21 +315,39 @@ export function UserAccessDialog({
           {activeTab === 'roles' ? (
             <>
               <span className="text-xs text-muted-foreground mr-auto">
-                {selectedRoles.size} role{selectedRoles.size !== 1 ? 's' : ''} selected
+                {selectedRoles.size} {t('users.role_selected', { count: selectedRoles.size })}
               </span>
-              <Button variant="outline" onClick={() => setOpen(false)} disabled={isSaving}>Cancel</Button>
+              <Button variant="outline" onClick={() => setOpen(false)} disabled={isSaving}>
+                {t('common.cancel')}
+              </Button>
               <Button onClick={() => saveRoles()} disabled={isSaving || isLoadingRoles}>
-                {savingRoles ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : 'Save Roles'}
+                {savingRoles ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {t('users.saving')}
+                  </>
+                ) : (
+                  t('users.save_roles')
+                )}
               </Button>
             </>
           ) : (
             <>
               <span className="text-xs text-muted-foreground mr-auto">
-                {selectedPerms.size} direct permission{selectedPerms.size !== 1 ? 's' : ''} selected
+                {selectedPerms.size} {t('users.permission_selected', { count: selectedPerms.size })}
               </span>
-              <Button variant="outline" onClick={() => setOpen(false)} disabled={isSaving}>Cancel</Button>
+              <Button variant="outline" onClick={() => setOpen(false)} disabled={isSaving}>
+                {t('common.cancel')}
+              </Button>
               <Button onClick={() => savePerms()} disabled={isSaving || isLoadingPerms}>
-                {savingPerms ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : 'Save Permissions'}
+                {savingPerms ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {t('users.saving')}
+                  </>
+                ) : (
+                  t('users.save_permissions')
+                )}
               </Button>
             </>
           )}

@@ -156,7 +156,7 @@ describe('Milestone Lifecycle & CBA Notification Staircase Suite', () => {
       const res = await progression.handleMilestoneCompleted({
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop-cba-101',
-        milestoneType: 'SEC_4_NOTIFIED',
+        milestoneType: 'SECTION_4_NOTIFICATION',
         referenceNo: 'GSR-420(E)',
         documentId: 'doc-gazette-s4',
         userId: 12,
@@ -205,7 +205,7 @@ describe('Milestone Lifecycle & CBA Notification Staircase Suite', () => {
       const res = await progression.handleMilestoneCompleted({
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop-cba-102',
-        milestoneType: 'SEC_7_NOTIFIED',
+        milestoneType: 'SECTION_7_NOTIFICATION',
         referenceNo: 'SO-789(E)',
         userId: 15,
       })
@@ -246,7 +246,7 @@ describe('Milestone Lifecycle & CBA Notification Staircase Suite', () => {
       const res = await progression.handleMilestoneCompleted({
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop-cba-103',
-        milestoneType: 'SEC_9_NOTIFIED',
+        milestoneType: 'SECTION_9_NOTIFICATION',
         referenceNo: 'SO-999(E)',
         userId: 20,
       })
@@ -287,7 +287,7 @@ describe('Milestone Lifecycle & CBA Notification Staircase Suite', () => {
       const res = await progression.handleMilestoneCompleted({
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop-cba-104',
-        milestoneType: 'SEC_11_NOTIFIED',
+        milestoneType: 'SECTION_11_NOTIFICATION',
         referenceNo: 'SO-1111(E)',
         userId: 25,
       })

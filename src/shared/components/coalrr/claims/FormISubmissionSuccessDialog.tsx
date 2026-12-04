@@ -15,28 +15,46 @@ import {
   Copy,
   Check,
   FileText,
-  PenTool,
   ArrowRight,
   ShieldCheck,
   Sparkles,
-  Download,
+  Loader2,
 } from "lucide-react";
 
+/**
+ * Props for {@link FormISubmissionSuccessDialog}.
+ *
+ * @remarks
+ * Shared between the citizen portal (`isCitizenPortal={true}`) and authorized
+ * counter-assisted intake (`isCitizenPortal={false}`). Uses safe claim ID URL
+ * encoding and visible error feedback for acknowledgment downloads.
+ */
 export interface FormISubmissionSuccessDialogProps {
   claim: Claim | null;
   open?: boolean;
   onClose: () => void;
   onProceedToUpload: (claim: Claim) => void;
+  /** Marks whether the dialog is rendered inside the public citizen portal (`/citizen`). */
+  isCitizenPortal?: boolean;
+  /** Optional override handler for downloading the statutory acknowledgment receipt. */
+  onDownloadAcknowledgment?: (claim: Claim) => Promise<void> | void;
 }
 
+/**
+ * Displays statutory confirmation after Form-I submission with safe acknowledgment
+ * PDF download and transition into the signed Form-I upload workspace.
+ */
 export function FormISubmissionSuccessDialog({
   claim,
   open,
   onClose,
   onProceedToUpload,
+  isCitizenPortal = false,
+  onDownloadAcknowledgment,
 }: FormISubmissionSuccessDialogProps) {
   const t = useAppTranslation("form_i_claim");
   const [copied, setCopied] = React.useState(false);
+  const [isDownloadingAck, setIsDownloadingAck] = React.useState(false);
 
   const isOpen = open !== undefined ? open : Boolean(claim);
 
@@ -54,10 +72,56 @@ export function FormISubmissionSuccessDialog({
     }
   };
 
-  const handleDownloadAcknowledgment = (e: React.MouseEvent) => {
+  const handleDownloadAcknowledgment = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!claim?.id) return;
-    window.open(`/api/claims/${encodeURIComponent(claim.id)}/acknowledgment`, '_blank', 'noopener,noreferrer');
+    if (!claim?.id) {
+      toast.error(
+        t(
+          "success_dialog.ack_missing_id",
+          "Unable to download acknowledgment: claim identifier is missing."
+        )
+      );
+      return;
+    }
+
+    try {
+      setIsDownloadingAck(true);
+      if (onDownloadAcknowledgment) {
+        await onDownloadAcknowledgment(claim);
+        return;
+      }
+
+      const url = `/api/claims/${encodeURIComponent(claim.id)}/acknowledgment`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(
+          errBody?.error ||
+            errBody?.message ||
+            `Failed to download acknowledgment receipt (${res.status})`
+        );
+      }
+
+      const blob = await res.blob();
+      const objectUrl = window.URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = `Claim_Acknowledgment_${claim.claim_code || claim.id}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      window.URL.revokeObjectURL(objectUrl);
+    } catch (err: any) {
+      toast.error(
+        err?.message ||
+          t(
+            "success_dialog.ack_download_failed",
+            "Failed to download acknowledgment receipt. Please try again."
+          )
+      );
+    } finally {
+      setIsDownloadingAck(false);
+    }
   };
 
   return (
@@ -67,7 +131,7 @@ export function FormISubmissionSuccessDialog({
         showCloseButton={true}
       >
         {/* Top Decorative Header Banner */}
-        <div className="relative bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 px-6 pt-7 pb-6 text-white text-center">
+        <div className="relative bg-gradient-to-br from-brand via-brand-foreground-strong to-brand px-6 pt-7 pb-6 text-white text-center">
           <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-white/10 blur-xl pointer-events-none" />
           <div className="absolute -bottom-8 -left-8 w-24 h-24 rounded-full bg-success-400/20 blur-lg pointer-events-none" />
 
@@ -150,7 +214,7 @@ export function FormISubmissionSuccessDialog({
           </div>
 
           {/* Next Steps Guidance Banner */}
-          <div className="rounded-xl border border-info-200/80 dark:border-info-900/50 bg-gradient-to-br from-blue-50/80 via-indigo-50/40 to-blue-50/60 dark:from-blue-950/30 dark:via-indigo-950/20 dark:to-blue-950/30 p-3.5 space-y-2">
+          <div className="rounded-xl border border-info-200/80 dark:border-info-900/50 bg-gradient-to-br from-info-soft/80 via-info-soft/40 to-info-soft/60 dark:from-info-strong/30 dark:via-info-strong/20 dark:to-info-strong/30 p-3.5 space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-info-900 dark:text-info-200">
               <ShieldCheck className="h-4 w-4 text-info-600 dark:text-info-400 shrink-0" />
               <span>{t("success_dialog.next_steps_title", "Next Step: Statutory Document & Signed Copy Upload")}</span>
@@ -184,10 +248,15 @@ export function FormISubmissionSuccessDialog({
             <Button
               type="button"
               variant="outline"
+              disabled={isDownloadingAck}
               onClick={handleDownloadAcknowledgment}
               className="w-full h-9 text-xs font-semibold border-success-300 dark:border-success-800 text-success-800 dark:text-success-200 hover:bg-success-50 dark:hover:bg-success-950/40 gap-2 cursor-pointer shadow-xs"
             >
-              <FileText className="h-4 w-4 text-success-600 dark:text-success-400" />
+              {isDownloadingAck ? (
+                <Loader2 className="h-4 w-4 animate-spin text-success-600 dark:text-success-400" />
+              ) : (
+                <FileText className="h-4 w-4 text-success-600 dark:text-success-400" />
+              )}
               <span>{t("success_dialog.btn_download_ack", "Download Acknowledgment Receipt (PDF)")}</span>
             </Button>
 
@@ -207,7 +276,9 @@ export function FormISubmissionSuccessDialog({
               onClick={onClose}
               className="w-full h-9 text-xs font-semibold text-muted-700 dark:text-muted-300 hover:bg-muted-100 dark:hover:bg-muted-800 cursor-pointer"
             >
-              {t("success_dialog.btn_dashboard", "Go to Dashboard (Upload Later)")}
+              {isCitizenPortal
+                ? t("success_dialog.btn_citizen_dashboard", "Return to Citizen Dashboard (Upload Later)")
+                : t("success_dialog.btn_dashboard", "Go to Dashboard (Upload Later)")}
             </Button>
           </div>
         </div>

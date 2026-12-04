@@ -5,6 +5,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/shared/components/ui
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Download, FileText, CheckCircle2, ShieldCheck, Clock, Award, CreditCard, Compass } from 'lucide-react'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 export interface ClaimDocRecord {
   id: string
@@ -19,6 +20,7 @@ export interface CitizenDocumentLockerCardProps {
 }
 
 export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardProps) {
+  const t = useAppTranslation('citizen')
   if (!claims || claims.length === 0) return null
 
   return (
@@ -30,14 +32,14 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <CardTitle className="text-base font-semibold">Statutory Document Locker</CardTitle>
+              <CardTitle className="text-base font-semibold">{t('locker.title')}</CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Download digitally signed and certified statutory copies for your verified land claims
+                {t('locker.desc')}
               </p>
             </div>
           </div>
           <Badge variant="outline" className="text-xs font-mono bg-background">
-            {claims.length} {claims.length === 1 ? 'Claim' : 'Claims'}
+            {claims.length} {claims.length === 1 ? t('locker.claim_singular') : t('locker.claim_plural')}
           </Badge>
         </div>
       </CardHeader>
@@ -50,7 +52,7 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-2">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-sm text-foreground">
-                  Claim #{claim.claim_code}
+                  {t('locker.claim_label', { code: claim.claim_code })}
                 </span>
                 <Badge variant="secondary" className="text-xs">
                   {claim.state}
@@ -65,8 +67,8 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                 <div className="flex items-center gap-2">
                   <FileText className="h-4 w-4 text-primary shrink-0" />
                   <div>
-                    <p className="text-xs font-medium leading-none">Form-I Claim Copy</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Original filing</p>
+                    <p className="text-xs font-medium leading-none">{t('locker.form_i.title')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('locker.form_i.subtitle')}</p>
                   </div>
                 </div>
                 <Button
@@ -76,7 +78,7 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                   asChild
                 >
                   <a href={`/api/claims/${claim.id}/download?format=pdf`} download>
-                    <Download className="h-3 w-3" /> PDF
+                    <Download className="h-3 w-3" /> {t('common.pdf')}
                   </a>
                 </Button>
               </div>
@@ -86,8 +88,8 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-success-600 shrink-0" />
                   <div>
-                    <p className="text-xs font-medium leading-none">Form-II Scrutiny</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Title report</p>
+                    <p className="text-xs font-medium leading-none">{t('locker.form_ii.title')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('locker.form_ii.subtitle')}</p>
                   </div>
                 </div>
                 <Button
@@ -107,8 +109,8 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-warning-600 shrink-0" />
                   <div>
-                    <p className="text-xs font-medium leading-none">Form-III Notice</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">21-day statutory notice</p>
+                    <p className="text-xs font-medium leading-none">{t('locker.form_iii.title')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('locker.form_iii.subtitle')}</p>
                   </div>
                 </div>
                 <Button
@@ -118,7 +120,7 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                   asChild
                 >
                   <a href={`/api/citizen/claims/${claim.id}/form-iii`} download>
-                    <Download className="h-3 w-3" /> PDF
+                    <Download className="h-3 w-3" /> {t('common.pdf')}
                   </a>
                 </Button>
               </div>
@@ -126,10 +128,10 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
               {/* Form-IV Possession Certificate */}
               <div className="flex items-center justify-between p-2.5 rounded-md border border-border/50 bg-muted/20">
                 <div className="flex items-center gap-2">
-                  <Compass className="h-4 w-4 text-purple-600 shrink-0" />
+                  <Compass className="h-4 w-4 text-brand shrink-0" />
                   <div>
-                    <p className="text-xs font-medium leading-none">Form-IV Certificate</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Demarcation & handover</p>
+                    <p className="text-xs font-medium leading-none">{t('locker.form_iv.title')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('locker.form_iv.subtitle')}</p>
                   </div>
                 </div>
                 <Button
@@ -139,7 +141,7 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                   asChild
                 >
                   <a href={`/api/citizen/claims/${claim.id}/form-iv`} download>
-                    <Download className="h-3 w-3" /> PDF
+                    <Download className="h-3 w-3" /> {t('common.pdf')}
                   </a>
                 </Button>
               </div>
@@ -149,8 +151,8 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                 <div className="flex items-center gap-2">
                   <Award className="h-4 w-4 text-info-600 shrink-0" />
                   <div>
-                    <p className="text-xs font-medium leading-none">Award Calculation</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Solatium & compensation</p>
+                    <p className="text-xs font-medium leading-none">{t('locker.award.title')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('locker.award.subtitle')}</p>
                   </div>
                 </div>
                 <Button
@@ -160,7 +162,7 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                   asChild
                 >
                   <a href={`/api/citizen/claims/${claim.id}/award`} download>
-                    <Download className="h-3 w-3" /> PDF
+                    <Download className="h-3 w-3" /> {t('common.pdf')}
                   </a>
                 </Button>
               </div>
@@ -170,8 +172,8 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                 <div className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-brand-600 shrink-0" />
                   <div>
-                    <p className="text-xs font-medium leading-none">Payment Advice Slip</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Bank UTR acknowledgment</p>
+                    <p className="text-xs font-medium leading-none">{t('locker.payment.title')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('locker.payment.subtitle')}</p>
                   </div>
                 </div>
                 <Button
@@ -181,7 +183,7 @@ export function CitizenDocumentLockerCard({ claims }: CitizenDocumentLockerCardP
                   asChild
                 >
                   <a href={`/api/citizen/claims/${claim.id}/payment-receipt`} download>
-                    <Download className="h-3 w-3" /> PDF
+                    <Download className="h-3 w-3" /> {t('common.pdf')}
                   </a>
                 </Button>
               </div>

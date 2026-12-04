@@ -182,3 +182,128 @@ export const approveClaimSchema = z.object({
 
 export type ApproveClaimInput = z.infer<typeof approveClaimSchema>
 
+const draftPlotItemSchema = z.object({
+  id: z.string().optional(),
+  plot_id: z.union([z.string(), z.number()]).optional(),
+  plot_schedule_id: z.union([z.string(), z.number()]).optional(),
+  plot_no: z.string().optional(),
+  mouza_name: z.string().optional(),
+  state_lgd: z.string().optional(),
+  mouza_lgd: z.string().optional(),
+  khatian_no: z.string().optional(),
+  khatian_type: z.string().optional(),
+  own_share_acres: z.union([z.string(), z.number()]).optional(),
+  total_ror_area: z.union([z.string(), z.number()]).optional().nullable(),
+  link_deed_no: z.string().optional().nullable(),
+  deed_reg_no: z.string().optional().nullable(),
+  deed_date: z.string().optional().nullable(),
+  deed_seller_name: z.string().optional().nullable(),
+  ownership_date: z.string().optional().nullable(),
+  transferor_name: z.string().optional().nullable(),
+  share_reg_id: z.string().optional().nullable(),
+  owner_name: z.string().optional().nullable(),
+  slices: z.array(z.unknown()).optional(),
+  opted_monetary_in_lieu: z.union([z.boolean(), z.number(), z.string()]).optional(),
+  opted_monetary_in_lieu_of_employment: z.union([z.boolean(), z.number(), z.string()]).optional(),
+})
+
+/**
+ * Strict field allowlist for PATCH / PUT `/api/claims/[id]` (draft claim step updates
+ * and signed Form-I upload).
+ *
+ * SECURITY: `.strict()` rejects any unknown or privileged fields such as `citizen_id`,
+ * `citizen_id_hash`, `pan_hash`, `state`, `ecl_approval_status`, `entry_by`, `owner_id`,
+ * `share_reg_id`, `proposal_id`, `claim_code`, `match_status`, `match_score`, `meta`.
+ */
+export const updateDraftClaimSchema = z
+  .object({
+    claimant_name: z.string().trim().min(1, { message: 'validation.required' }).optional(),
+    father_husband_name: z.string().trim().min(1, { message: 'validation.required' }).optional(),
+    present_address: z.string().optional(),
+    permanent_address: z.string().optional(),
+    same_as_present: z.boolean().optional(),
+    occupation: z.string().optional(),
+    gender: z.string().optional(),
+    date_of_birth: z.string().optional().nullable(),
+    nationality: z.string().optional(),
+    religion: z.string().optional(),
+    caste_category: z.string().optional(),
+    primary_mobile_no: z.string().optional().nullable(),
+    epic_no: z.string().optional().nullable(),
+    epicNo: z.string().optional().nullable(),
+    authType: z.enum(['pan', 'aadhaar', 'epic']).optional(),
+    panNumber: z.string().optional().nullable(),
+    aadhaarNumber: z.string().optional().nullable(),
+
+    state_lgd: z.string().optional().nullable(),
+    state_name: z.string().optional().nullable(),
+    district_lgd: z.string().optional().nullable(),
+    district_name: z.string().optional().nullable(),
+    block_lgd: z.string().optional().nullable(),
+    block_name: z.string().optional().nullable(),
+    mouza_lgd: z.string().optional().nullable(),
+    village_lgd: z.string().optional().nullable(),
+    village_name: z.string().optional().nullable(),
+    ps_lgd: z.string().optional().nullable(),
+    ps_name: z.string().optional().nullable(),
+    pincode: z.string().optional().nullable(),
+
+    photo_doc_id: z.string().optional().nullable(),
+    magistrate_affidavit_doc_id: z.string().optional().nullable(),
+    passbook_doc_id: z.string().optional().nullable(),
+    title_deed_doc_id: z.string().optional().nullable(),
+    caste_certificate_doc_id: z.string().optional().nullable(),
+    signed_form_i_doc_id: z.string().trim().min(1, { message: 'validation.required' }).optional(),
+    dispute_doc_id: z.string().optional().nullable(),
+    dispute_doc_type: z.string().optional().nullable(),
+
+    plot_id: z.string().optional().nullable(),
+    khatian_no: z.string().optional().nullable(),
+    own_share_acres: z.union([z.string(), z.number()]).optional(),
+    total_claim_share_acres: z.union([z.string(), z.number()]).optional(),
+    plot_entries: z.array(draftPlotItemSchema).optional(),
+    plots: z.array(draftPlotItemSchema).optional(),
+
+    bank_name: z.string().optional().nullable(),
+    bank_branch: z.string().optional().nullable(),
+    bank_account_number: z.string().optional().nullable(),
+    bank_ifsc: z.string().optional().nullable(),
+
+    prior_compensation_received: z.boolean().optional(),
+    prior_compensation_details: z.string().optional().nullable(),
+    prior_employment_linked: z.boolean().optional(),
+    prior_employment_details: z.string().optional().nullable(),
+    is_free_from_disputes: z.boolean().optional(),
+    dispute_details: z.string().optional().nullable(),
+    is_free_from_encumbrances: z.boolean().optional(),
+    encumbrance_details: z.string().optional().nullable(),
+    can_handover_possession: z.boolean().optional(),
+    possession_reason: z.string().optional().nullable(),
+    possession_handover_reasons: z.string().optional().nullable(),
+    opted_monetary_in_lieu_of_employment: z.boolean().optional(),
+    monetary_opt_reason: z.string().optional().nullable(),
+
+    link_deed_no: z.string().optional().nullable(),
+    deed_reg_no: z.string().optional().nullable(),
+    deed_date: z.string().optional().nullable(),
+    deed_seller_name: z.string().optional().nullable(),
+    ownership_date: z.string().optional().nullable(),
+    transferor_name: z.string().optional().nullable(),
+    ownership_source: z
+      .enum([
+        CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER,
+        CLAIM_OWNERSHIP_SOURCES.INHERITED,
+        CLAIM_OWNERSHIP_SOURCES.POST_NOTIFICATION_TRANSFEREE,
+        CLAIM_OWNERSHIP_SOURCES.UNREGISTERED_CLAIMANT,
+      ])
+      .optional(),
+    false_claim_declaration_accepted: z.boolean().optional(),
+    certified_accurate: z.boolean().optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'validation.required',
+  })
+
+export type UpdateDraftClaimInput = z.infer<typeof updateDraftClaimSchema>
+

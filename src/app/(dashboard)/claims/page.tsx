@@ -32,7 +32,7 @@ export default async function ClaimsPage({
   const initialMode = sp.mode === 'ecl_view' || sp.mode === 'view' ? sp.mode : 'list'
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-4">
       {/* DEC-38 Strict Realm Isolation Statutory Banner */}
       <div
         data-testid="dec38-realm-isolation-banner"

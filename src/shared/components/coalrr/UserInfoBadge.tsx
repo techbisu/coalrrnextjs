@@ -33,17 +33,30 @@ function getInitials(name?: string): string {
     .toUpperCase()
 }
 
+// Canonical role display labels (Plan 14.10 — replaces hardcoded legacy map).
+// Keys are UPPER_SNAKE_CASE role.name values per rbac.config ROLE_NAMES;
+// matching is case-insensitive to also resolve legacy Title Case rows.
+const CANONICAL_ROLE_LABELS: Record<string, string> = {
+  land_clerk: 'Land Clerk / Revenue Inspector',
+  unit_surveyor: 'Unit Surveyor',
+  colliery_manager: 'Colliery / Project Manager',
+  project_agent: 'Project / Colliery Agent',
+  unit_deo: 'Data Entry Operator (DEO)',
+  area_land_officer: 'Area Land Dealing Officer (ALDO)',
+  area_land_cell_member: 'Area Land Cell Committee Member',
+  area_finance_manager: 'Area Finance Manager (AFM)',
+  area_general_manager: 'Area General Manager (AGM)',
+  land_officer_lre: 'Land Officer (L&RE HQ)',
+  gm_lre: 'General Manager (Land & Revenue HQ)',
+  super_administrator: 'System Super Administrator',
+  citizen: 'Citizen / Landowner Nominee',
+}
+
 function formatRoleLabel(roleStr?: string): string {
   if (!roleStr) return 'Officer'
-  const lower = roleStr.toLowerCase()
-  if (lower === 'unit_office') return 'Unit Office'
-  if (lower === 'unit_surveyor') return 'Unit Surveyor'
-  if (lower === 'land_clerk') return 'Land Clerk'
-  if (lower === 'area_office') return 'Area Nodal Officer'
-  if (lower === 'gm_planning' || lower === 'lre') return 'GM (Planning / LRE)'
-  if (lower === 'gm_finance') return 'GM (Finance)'
-  if (lower === 'director') return 'Director (Technical)'
-  if (lower === 'cmd') return 'CMD'
+  const normalized = roleStr.toLowerCase().replace(/[\s_-]+/g, '_')
+  const canonical = CANONICAL_ROLE_LABELS[normalized]
+  if (canonical) return canonical
   return roleStr
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (l) => l.toUpperCase())

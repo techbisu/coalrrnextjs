@@ -13,7 +13,7 @@ import { disbursementConfig } from '@/core/config/disbursement.config'
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await authorizeApi('disbursement.view')
+    const auth = await authorizeApi('disbursement.view', { allowCitizen: false })
     if (!auth.success) return auth.response
 
     const { searchParams } = new URL(req.url)
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await authorizeApi('disbursement.create')
+    const auth = await authorizeApi('disbursement.create', { allowCitizen: false })
     if (!auth.success) return auth.response
 
     const body = await readJson<Record<string, unknown>>(req)

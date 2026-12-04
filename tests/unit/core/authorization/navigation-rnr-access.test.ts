@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { NAV_ITEMS } from '@/lib/constants/navigation'
 import { hasPermission } from '@/core/authorization/utils/auth-user-guards'
+import { ROLE_NAMES } from '@/core/config/rbac.config'
 import {
   roleDefinitions,
   baseViewPerms,
@@ -47,20 +48,20 @@ describe('M07 R&R Asset Proposal Navigation & RBAC Guard', () => {
     expect(hqApproverPerms).toContain('rnr.award.publish')
   })
 
-  it('allows Unit Officer role with seeded permissions to see M07 in sidebar', () => {
-    const unitOfficerDef = roleDefinitions['Unit Officer']
-    expect(unitOfficerDef).toBeDefined()
-    expect(unitOfficerDef.permissions).toContain('rnr.view')
-    expect(unitOfficerDef.permissions).toContain('rnr.create')
-    expect(unitOfficerDef.permissions).toContain('rnr.assemble')
+  it('allows UNIT_SURVEYOR role with seeded permissions to see M07 in sidebar', () => {
+    const unitSurveyorDef = roleDefinitions[ROLE_NAMES.UNIT_SURVEYOR]
+    expect(unitSurveyorDef).toBeDefined()
+    expect(unitSurveyorDef.permissions).toContain('rnr.view')
+    expect(unitSurveyorDef.permissions).toContain('rnr.create')
+    expect(unitSurveyorDef.permissions).toContain('rnr.assemble')
 
-    const unitOfficerUser = {
+    const unitSurveyorUser = {
       tenant_id: 'ecl',
-      roles: ['Unit Officer'],
-      permissions: unitOfficerDef.permissions,
+      roles: [ROLE_NAMES.UNIT_SURVEYOR],
+      permissions: unitSurveyorDef.permissions,
     }
 
-    const visible = filterVisibleNav(unitOfficerUser)
+    const visible = filterVisibleNav(unitSurveyorUser)
     const m7Item = visible.find((item) => item.key === 'rnr-asset')
 
     expect(m7Item).toBeDefined()
@@ -68,8 +69,13 @@ describe('M07 R&R Asset Proposal Navigation & RBAC Guard', () => {
     expect(m7Item?.module).toBe('M07')
   })
 
-  it('allows operational unit roles (Surveyor, Land Clerk, Colliery Manager, Project Agent) to see M07 with seeded permissions', () => {
-    const unitRoles = ['Surveyor', 'Land Clerk', 'Colliery Manager', 'Project Agent']
+  it('allows operational unit roles (UNIT_SURVEYOR, LAND_CLERK, COLLIERY_MANAGER, PROJECT_AGENT) to see M07 with seeded permissions', () => {
+    const unitRoles = [
+      ROLE_NAMES.UNIT_SURVEYOR,
+      ROLE_NAMES.LAND_CLERK,
+      ROLE_NAMES.COLLIERY_MANAGER,
+      ROLE_NAMES.PROJECT_AGENT,
+    ]
 
     for (const role of unitRoles) {
       const def = roleDefinitions[role]
@@ -90,8 +96,8 @@ describe('M07 R&R Asset Proposal Navigation & RBAC Guard', () => {
     }
   })
 
-  it('allows Area roles (Area Land Officer, Area GM, Area Officer) to see M07 with seeded permissions', () => {
-    const areaRoles = ['Area Land Officer', 'Area General Manager', 'Area Officer']
+  it('allows Area roles (AREA_LAND_OFFICER, AREA_GENERAL_MANAGER) to see M07 with seeded permissions', () => {
+    const areaRoles = [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER]
 
     for (const role of areaRoles) {
       const def = roleDefinitions[role]
@@ -111,8 +117,8 @@ describe('M07 R&R Asset Proposal Navigation & RBAC Guard', () => {
     }
   })
 
-  it('allows HQ roles (Land Officer LRE, GM LRE, GM Planning) to see M07 with seeded permissions', () => {
-    const hqRoles = ['Land Officer LRE', 'GM LRE', 'GM Planning']
+  it('allows HQ L&RE roles (LAND_OFFICER_LRE, GM_LRE) to see M07 with seeded permissions', () => {
+    const hqRoles = [ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.GM_LRE]
 
     for (const role of hqRoles) {
       const def = roleDefinitions[role]
@@ -134,12 +140,12 @@ describe('M07 R&R Asset Proposal Navigation & RBAC Guard', () => {
   })
 
   it('hides M07 for users without rnr.view and without wildcard', () => {
-    const citizenDef = roleDefinitions['Citizen']
+    const citizenDef = roleDefinitions[ROLE_NAMES.CITIZEN]
     expect(citizenDef.permissions).not.toContain('rnr.view')
 
     const restrictedUser = {
       tenant_id: 'ecl',
-      roles: ['Citizen'],
+      roles: [ROLE_NAMES.CITIZEN],
       permissions: citizenDef.permissions,
     }
 

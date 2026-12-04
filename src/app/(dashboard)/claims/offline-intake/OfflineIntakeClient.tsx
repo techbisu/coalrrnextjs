@@ -19,7 +19,7 @@ export default function OfflineIntakeClient({
   const router = useRouter()
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <Link href="/claims">
           <Button variant="outline" size="sm" className="gap-2">

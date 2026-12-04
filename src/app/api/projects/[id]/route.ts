@@ -16,7 +16,7 @@ type Ctx = { params: Promise<{ id: string }> }
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await authorizeApi('project.view')
+    const auth = await authorizeApi('project.view', { allowCitizen: false })
     if (!auth.success) return auth.response
 
     const { id } = await ctx.params
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await authorizeApi('project.edit')
+    const auth = await authorizeApi('project.edit', { allowCitizen: false })
     if (!auth.success) return auth.response
 
     const { id } = await ctx.params
@@ -73,7 +73,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 
 export async function DELETE(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await authorizeApi('project.delete')
+    const auth = await authorizeApi('project.delete', { allowCitizen: false })
     if (!auth.success) return auth.response
 
     const { id } = await ctx.params

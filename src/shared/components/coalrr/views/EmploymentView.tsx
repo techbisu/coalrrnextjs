@@ -554,7 +554,7 @@ export function EmploymentView() {
                     state={selected.state}
                     label="Download Dossier (.ZIP)"
                     size="sm"
-                    className="h-7 text-xs gap-1.5 font-medium border-purple-300 dark:border-purple-800 text-purple-900 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-950/40 ml-auto"
+                    className="h-7 text-xs gap-1.5 font-medium border-brand-soft-ring dark:border-brand-foreground-strong text-brand-foreground-strong dark:text-brand-soft hover:bg-brand-soft dark:hover:bg-brand-foreground-strong/40 ml-auto"
                   />
                 </div>
               </div>
@@ -581,15 +581,15 @@ export function EmploymentView() {
                 </TabsList>
 
                 {/* ─── TAB 1: DOSSIER & STATUTORY FORMS ─── */}
-                <TabsContent value="dossier" className="space-y-5 focus-visible:outline-none">
+                <TabsContent value="dossier" className="space-y-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
                   {/* Candidate Bio Particulars (Form-V Data) */}
                   <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-xs">
                     <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
                       <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                        <User className="h-4 w-4 text-purple-600" />
+                        <User className="h-4 w-4 text-brand" />
                         Candidate Bio-Data &amp; Particulars (Form-V Intake)
                       </h4>
-                      <Badge variant="outline" className="text-xs font-mono border-purple-300 text-purple-700">
+                      <Badge variant="outline" className="text-xs font-mono border-brand-soft-ring text-brand-soft-foreground">
                         {selected.application_code}
                       </Badge>
                     </div>
@@ -873,7 +873,7 @@ export function EmploymentView() {
                 </TabsContent>
 
                 {/* ─── TAB 2: DOCUMENT CHECKLIST & ATTACHMENTS ─── */}
-                <TabsContent value="checklist" className="focus-visible:outline-none">
+                <TabsContent value="checklist" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
                   <GenericChecklistWorkspace
                     moduleCode={MODULE_CODES.EMPLOYMENT_APP}
                     checkableType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
@@ -890,7 +890,7 @@ export function EmploymentView() {
                 </TabsContent>
 
                 {/* ─── TAB 3: 8-GATE STATUTORY VETTING RULES ─── */}
-                <TabsContent value="gates" className="space-y-4 focus-visible:outline-none">
+                <TabsContent value="gates" className="space-y-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
                   <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-xs">
                     <div className="flex items-center justify-between border-b border-border/60 pb-3">
                       <div>
@@ -966,7 +966,7 @@ export function EmploymentView() {
                 </TabsContent>
 
                 {/* ─── TAB 4: STATUTORY MILESTONES & APEX SANCTIONS ─── */}
-                <TabsContent value="milestones" className="space-y-4 focus-visible:outline-none">
+                <TabsContent value="milestones" className="space-y-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
                   <Card className="border-border shadow-xs">
                     <CardHeader className="pb-3">
                       <CardTitle className="text-sm font-bold flex items-center gap-2">

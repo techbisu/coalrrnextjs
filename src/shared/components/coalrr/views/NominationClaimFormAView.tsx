@@ -29,6 +29,7 @@ import {
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Badge } from '@/shared/components/ui/badge'
+import { Label } from '@/shared/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import {
@@ -898,9 +899,9 @@ export function NominationClaimFormAView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
                 {/* 1. Name of Nominee */}
                 <div className="space-y-1 lg:col-span-3">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     1. Name of Nominee <span className="text-destructive-600 font-bold ml-0.5">*</span>
-                  </label>
+                  </Label>
                   <Input
                     value={nomineeName}
                     onChange={(e) => setNomineeName(e.target.value.replace(/[0-9]/g, ''))}
@@ -912,9 +913,9 @@ export function NominationClaimFormAView() {
 
                 {/* 2. Relation with Nominee / Land Loser */}
                 <div className="space-y-1 lg:col-span-3">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     2. Relation with Nominee <span className="text-destructive-600 font-bold ml-0.5">*</span>
-                  </label>
+                  </Label>
                   <Input
                     value={relationship}
                     onChange={(e) => setRelationship(e.target.value)}
@@ -926,9 +927,9 @@ export function NominationClaimFormAView() {
 
                 {/* 3. Father's/Husband's Name */}
                 <div className="space-y-1 lg:col-span-4">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     3. Father's / Husband's Name
-                  </label>
+                  </Label>
                   <Input
                     value={fatherHusbandName}
                     onChange={(e) => setFatherHusbandName(e.target.value)}
@@ -939,9 +940,9 @@ export function NominationClaimFormAView() {
 
                 {/* 4. Gender */}
                 <div className="space-y-1 lg:col-span-2">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     4. Gender <span className="text-destructive-600 font-bold ml-0.5">*</span>
-                  </label>
+                  </Label>
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value)}
@@ -955,9 +956,9 @@ export function NominationClaimFormAView() {
 
                 {/* 5. Nominee PAN Card Number (lg:col-span-3) */}
                 <div className="space-y-1 lg:col-span-3">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     5. Nominee PAN Card Number (Item g) <span className="text-destructive-600 font-bold ml-0.5">*</span>
-                  </label>
+                  </Label>
                   <Input
                     value={nomineePanNo}
                     onChange={(e) => setNomineePanNo(e.target.value.replace(/\s+/g, '').toUpperCase())}
@@ -970,9 +971,9 @@ export function NominationClaimFormAView() {
 
                 {/* 6. Nominee Aadhaar/EPIC (lg:col-span-3) */}
                 <div className="space-y-1 lg:col-span-3">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     6. Nominee Aadhaar / EPIC Number <span className="text-destructive-600 font-bold ml-0.5">*</span>
-                  </label>
+                  </Label>
                   <Input
                     value={aadhaarEpic}
                     onChange={(e) => setAadhaarEpic(e.target.value.toUpperCase())}
@@ -984,9 +985,9 @@ export function NominationClaimFormAView() {
 
                 {/* 7. Date of Birth (COMPACT: lg:col-span-2) */}
                 <div className="space-y-1 lg:col-span-2">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     7. Date of Birth <span className="text-destructive-600 font-bold ml-0.5">*</span>
-                  </label>
+                  </Label>
                   <Input
                     type="date"
                     value={dob}
@@ -998,9 +999,9 @@ export function NominationClaimFormAView() {
 
                 {/* 8. Community (SC/ST/OBC) FROM MASTER LOOKUP (lg:col-span-2) */}
                 <div className="space-y-1 lg:col-span-2">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     8. Community (SC/ST/OBC)
-                  </label>
+                  </Label>
                   <CasteSelect
                     value={casteCategory}
                     onChange={(val) => setCasteCategory(Array.isArray(val) ? val[0] || '' : val || '')}
@@ -1011,9 +1012,9 @@ export function NominationClaimFormAView() {
 
                 {/* 9. Educational Qualification (lg:col-span-2) */}
                 <div className="space-y-1 lg:col-span-2">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     9. Education Qualification
-                  </label>
+                  </Label>
                   <select
                     value={education}
                     onChange={(e) => setEducation(e.target.value)}
@@ -1042,9 +1043,9 @@ export function NominationClaimFormAView() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* 9. Present Address (Textarea matching Form 1) */}
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     9. Present Address <span className="text-destructive-600 font-bold ml-0.5">*</span>
-                  </label>
+                  </Label>
                   <textarea
                     rows={2}
                     value={presentAddress}
@@ -1060,9 +1061,9 @@ export function NominationClaimFormAView() {
 
                 {/* 10. Permanent Address (Textarea matching Form 1) */}
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                  <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                     10. Permanent Address <span className="text-destructive-600 font-bold ml-0.5">*</span>
-                  </label>
+                  </Label>
                   <textarea
                     rows={2}
                     value={permanentAddress}
@@ -1075,7 +1076,7 @@ export function NominationClaimFormAView() {
               </div>
 
               {/* Same Address Checkbox (Form 1 style) */}
-              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer py-0.5 text-muted-800 dark:text-muted-200">
+              <Label className="flex items-center gap-2 text-xs font-medium cursor-pointer py-0.5 text-muted-800 dark:text-muted-200">
                 <input
                   type="checkbox"
                   checked={sameAddress}
@@ -1087,13 +1088,13 @@ export function NominationClaimFormAView() {
                   className="h-4 w-4 rounded accent-emerald-600 cursor-pointer"
                 />
                 <span>Permanent address same as present address</span>
-              </label>
+              </Label>
 
               {/* 11. Reason for Nomination */}
               <div className="space-y-1 pt-1 border-t">
-                <label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
+                <Label className="text-xs font-semibold text-muted-800 dark:text-muted-200">
                   11. Reason for Nomination to Nominee
-                </label>
+                </Label>
                 <Input
                   value={reasonForNomination}
                   onChange={(e) => setReasonForNomination(e.target.value)}
@@ -1108,7 +1109,7 @@ export function NominationClaimFormAView() {
           <Card className="shadow-2xs border-muted-200/80">
             <CardContent className="p-3.5">
               <div className="rounded-lg border-2 border-success-600/40 bg-success-50/50 dark:bg-success-950/30 p-3">
-                <label className="flex items-start gap-2 cursor-pointer">
+                <Label className="flex items-start gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={declarationChecked}
@@ -1118,7 +1119,7 @@ export function NominationClaimFormAView() {
                   <span className="text-[11.5px] text-muted-800 dark:text-muted-200 font-medium leading-relaxed">
                     <strong>Form-A Statutory Undertaking:</strong> I hereby declare that this Form-A nomination is executed voluntarily with consent for R&R policy employment pooling for total area of <strong>{totalNominatedShareAcres.toFixed(4)} Acres</strong>. All particulars supplied above are true to the best of my knowledge.
                   </span>
-                </label>
+                </Label>
               </div>
             </CardContent>
           </Card>

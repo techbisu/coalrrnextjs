@@ -42,6 +42,7 @@ import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { NomineeDashboardView } from './components/NomineeDashboardView'
 import { CitizenDocumentLockerCard } from './components/CitizenDocumentLockerCard'
 import { CitizenPossessionStatusCard } from './components/CitizenPossessionStatusCard'
+import { createCitizenDashboardColumns, type CitizenDashboardCallbacks } from './CitizenDashboardColumns'
 
 function formatNumber(value: string | number | undefined | null, decimals = 2): string {
   const num = typeof value === 'number' ? value : parseFloat(String(value || 0))
@@ -130,7 +131,7 @@ const CLAIM_STATE_META: Record<string, { label: string; color: string; icon: Rea
   // eslint-disable-next-line no-restricted-syntax
   APPROVED:      { label: 'Approved',         color: 'bg-success-50 text-success-700 border-success-200',  icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   RELEASED:      { label: 'Payment Released', color: 'bg-info-50 text-info-700 border-info-200',     icon: <ArrowRight className="h-3.5 w-3.5" /> },
-  SETTLED:       { label: 'Payment Settled',  color: 'bg-purple-50 text-purple-700 border-purple-200',     icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  SETTLED:       { label: 'Payment Settled',  color: 'bg-brand-soft text-brand-soft-foreground border-brand-soft',     icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   PAID:          { label: 'Paid & Disbursed', color: 'bg-success-50 text-success-700 border-success-200',  icon: <Star className="h-3.5 w-3.5" /> },
   // UI display label, not a workflow stage comparison
   // eslint-disable-next-line no-restricted-syntax
@@ -209,7 +210,7 @@ export function CitizenDashboard({
 
   const { data: claimsQueryData, isLoading: isClaimsLoading, refetch: refetchClaims } = useQuery({
     queryKey: ['citizen-claims'],
-    queryFn: fetchClaims,
+    queryFn: () => fetchClaims(true),
     initialData: initialClaims,
   })
 
@@ -334,6 +335,48 @@ export function CitizenDashboard({
     return { total, approved, pendingUpload, underReview, paid }
   }, [claimsList, paymentStatusByClaimId])
 
+  const callbacks = React.useMemo<CitizenDashboardCallbacks>(() => ({
+    onEditClaim: (claim: Claim) => {
+      setSelectedClaim(claim)
+      setFormIMode('wizard')
+    },
+    onUploadSigned: (claim: Claim) => {
+      setUploadingClaim(claim)
+    },
+    onViewClaim: (claim: Claim) => {
+      const fetchFullClaim = async () => {
+        try {
+          const res = await fetch(`/api/claims/${claim.id}`)
+          if (res.ok) {
+            const fullClaim = await res.json()
+            setSelectedClaim(fullClaim)
+          } else {
+            setSelectedClaim(claim)
+          }
+        } catch {
+          setSelectedClaim(claim)
+        }
+      }
+      fetchFullClaim()
+      setFormIMode('view')
+    },
+    onTrackPayment: (claim: Claim) => {
+      setSelectedPaymentClaimId(claim.id)
+      setIsPaymentModalOpen(true)
+    },
+  }), [])
+
+  const columns = React.useMemo(() =>
+    createCitizenDashboardColumns(
+      t,
+      fullName,
+      panLast4,
+      paymentStatusByClaimId,
+      callbacks
+    ),
+    [t, fullName, panLast4, paymentStatusByClaimId, callbacks]
+  )
+
   if (formIMode) {
     return (
       <div className="mx-auto max-w-7xl w-full px-4 py-6 space-y-4">
@@ -398,27 +441,27 @@ export function CitizenDashboard({
 
           {/* Persona Badge */}
           {caps?.persona === 'DUAL' && (
-            <div className="flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-700 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300 font-semibold">
-              <Sparkles className="h-4 w-4 text-purple-600" />
-              Persona: <span className="font-bold">Dual Entitlement</span>
+            <div className="flex items-center gap-1.5 rounded-lg border border-brand-soft-ring bg-brand-soft px-3 py-2 text-xs text-brand-soft-foreground dark:border-brand-foreground-strong dark:bg-brand-foreground-strong dark:text-brand-soft-foreground font-semibold">
+              <Sparkles className="h-4 w-4 text-brand" />
+              Persona: <span className="font-bold">{t('citizen.dual_entitlement', 'Dual Entitlement')}</span>
             </div>
           )}
           {caps?.persona === 'PURE_NOMINEE' && (
-            <div className="flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-700 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300 font-semibold">
-              <Briefcase className="h-4 w-4 text-purple-600" />
-              Persona: <span className="font-bold">Employment Nominee Candidate</span>
+            <div className="flex items-center gap-1.5 rounded-lg border border-brand-soft-ring bg-brand-soft px-3 py-2 text-xs text-brand-soft-foreground dark:border-brand-foreground-strong dark:bg-brand-foreground-strong dark:text-brand-soft-foreground font-semibold">
+              <Briefcase className="h-4 w-4 text-brand" />
+              Persona: <span className="font-bold">{t('citizen.employment_nominee', 'Employment Nominee Candidate')}</span>
             </div>
           )}
           {caps?.persona === 'PAF_MEMBER' && (
             <div className="flex items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs text-brand-700 dark:border-brand-800 dark:bg-brand-950 dark:text-brand-300 font-semibold">
               <Users className="h-4 w-4 text-brand-600" />
-              Persona: <span className="font-bold">PAF Family Member</span>
+              Persona: <span className="font-bold">{t('citizen.paf_family_member', 'PAF Family Member')}</span>
             </div>
           )}
           {caps?.persona === 'PURE_LANDOWNER' && (
             <div className="flex items-center gap-1.5 rounded-lg border border-success-300 bg-success-50 px-3 py-2 text-xs text-success-700 dark:border-success-800 dark:bg-success-950 dark:text-success-300 font-semibold">
               <Landmark className="h-4 w-4 text-success-600" />
-              Persona: <span className="font-bold">Registered Landowner</span>
+              Persona: <span className="font-bold">{t('citizen.registered_landowner', 'Registered Landowner')}</span>
             </div>
           )}
 
@@ -433,7 +476,7 @@ export function CitizenDashboard({
             </div>
           )}
           {caps?.already_employed && (
-            <div className="flex items-center gap-2 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs text-purple-700 dark:border-purple-900 dark:bg-purple-950 dark:text-purple-300">
+            <div className="flex items-center gap-2 rounded-lg border border-brand-soft bg-brand-soft px-3 py-2 text-xs text-brand-soft-foreground dark:border-brand-foreground-strong dark:bg-brand-foreground-strong dark:text-brand-soft-foreground">
               <Briefcase className="h-4 w-4" />
               {t('status.employment_active', 'Employment: Active')}
             </div>
@@ -448,15 +491,15 @@ export function CitizenDashboard({
         ) : (caps?.persona === 'PURE_NOMINEE' && dualPersonaMode === 'NOMINEE') ? (
           <div className="space-y-4">
             {/* Nominee to Landowner Switcher Banner */}
-            <div className="rounded-2xl border border-purple-200 bg-gradient-to-r from-purple-50/80 via-card to-card p-4 shadow-2xs dark:border-purple-900/50 dark:from-purple-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-2xl border border-brand-soft bg-gradient-to-r from-brand-soft/80 via-card to-card p-4 shadow-2xs dark:border-brand-foreground-strong/50 dark:from-brand-foreground-strong/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <Briefcase className="h-5 w-5 text-purple-600 shrink-0" />
+                <Briefcase className="h-5 w-5 text-brand shrink-0" />
                 <div>
                   <h3 className="text-xs font-bold text-foreground">
-                    Active Nominee Profile · Own Land Acquired by ECL?
+                    {t('citizen.active_nominee_profile', 'Active Nominee Profile · Own Land Acquired by ECL?')}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    If you own land in an ECL acquisition project, you can submit Form-I without needing a pre-registered share.
+                    {t('citizen.own_land_desc', 'If you own land in an ECL acquisition project, you can submit Form-I without needing a pre-registered share.')}
                   </p>
                 </div>
               </div>
@@ -486,9 +529,10 @@ export function CitizenDashboard({
 
             <NomineeDashboardView
               citizen={{
-                id: fullName,
+                id: citizenProfile?.id || '',
                 full_name: fullName,
                 pan_last4: panLast4,
+                pan_hash: citizenProfile?.pan_hash || null,
                 kyc_status: currentKycStatus,
               }}
               nomineePools={caps.nominee_pools || []}
@@ -512,11 +556,11 @@ export function CitizenDashboard({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-500/10 px-3 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300">
                       <Users className="h-3.5 w-3.5" />
-                      Project Affected Family (PAF) Member
+                      {t('citizen.project_affected_family_member', 'Project Affected Family (PAF) Member')}
                     </span>
                     {pafFamily?.paf_id && (
                       <Badge variant="outline" className="border-brand-300 text-brand-700 dark:border-brand-700 dark:text-brand-300 text-xs font-mono">
-                        PAF ID: {pafFamily.paf_id}
+                        {t('paf_card.id', 'PAF ID')}: {pafFamily.paf_id}
                       </Badge>
                     )}
                   </div>
@@ -587,19 +631,19 @@ export function CitizenDashboard({
               </div>
 
               <div className="rounded-xl border border-border bg-card p-4 space-y-1">
-                <p className="text-xs text-muted-foreground">Registered Family Members</p>
+                <p className="text-xs text-muted-foreground">{t('paf_family.registered_members', 'Registered Family Members')}</p>
                 <p className="text-base font-bold text-foreground">
-                  {pafFamily?.members?.length || 0} Members
+                  {pafFamily?.members?.length || 0} {t('paf_family.members', 'Members')}
                 </p>
-                <p className="text-xs text-muted-foreground">Digital PAF Census</p>
+                <p className="text-xs text-muted-foreground">{t('paf_family.census', 'Digital PAF Census')}</p>
               </div>
 
               <div className="rounded-xl border border-border bg-card p-4 space-y-1">
-                <p className="text-xs text-muted-foreground">Verified Assets</p>
+                <p className="text-xs text-muted-foreground">{t('paf_family.verified_assets', 'Verified Assets')}</p>
                 <p className="text-base font-bold text-foreground">
-                  {pafFamily?.assets?.length || 0} Assets Recorded
+                  {pafFamily?.assets?.length || 0} {t('paf_family.assets_recorded', 'Assets Recorded')}
                 </p>
-                <p className="text-xs text-muted-foreground">Houses, Trees &amp; Wells</p>
+                <p className="text-xs text-muted-foreground">{t('paf_family.asset_types', 'Houses, Trees & Wells')}</p>
               </div>
             </div>
 
@@ -686,14 +730,14 @@ export function CitizenDashboard({
           <div className="space-y-6">
             {/* Dual Entitlement Banner & Persona Switcher */}
             {(caps?.persona === 'DUAL' || caps?.persona === 'PURE_NOMINEE') && (
-              <div className="rounded-2xl border border-purple-300/80 bg-gradient-to-r from-purple-50 via-brand-50/40 to-card p-5 dark:border-purple-900/60 dark:from-purple-950/40 dark:to-card shadow-xs">
+              <div className="rounded-2xl border border-brand-soft-ring/80 bg-gradient-to-r from-brand-soft via-brand-soft/40 to-card p-5 dark:border-brand-foreground-strong/60 dark:from-brand-foreground-strong/40 dark:to-card shadow-xs">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge className="bg-purple-600 text-white hover:bg-purple-700 text-xs py-0.5">
+                      <Badge className="bg-brand text-white hover:bg-brand-foreground-strong text-xs py-0.5">
                         {caps?.persona === 'DUAL' ? 'Dual Entitlement' : 'Nominee & Landowner Access'}
                       </Badge>
-                      <span className="text-xs font-semibold text-purple-900 dark:text-purple-200">
+                      <span className="text-xs font-semibold text-brand-foreground-strong dark:text-brand-soft">
                         {caps?.persona === 'DUAL'
                           ? 'Dual Entitlement: Registered Landowner (PAF Head) & Active Employment Nominee'
                           : 'Switch View: Employment Nominee Portal & Landowner Form-I Claims'}
@@ -725,7 +769,7 @@ export function CitizenDashboard({
                       className={cn(
                         'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer',
                         dualPersonaMode === 'NOMINEE'
-                          ? 'bg-purple-600 text-white shadow-xs'
+                          ? 'bg-brand text-white shadow-xs'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       )}
                     >
@@ -739,9 +783,10 @@ export function CitizenDashboard({
             {caps?.persona === 'DUAL' && dualPersonaMode === 'NOMINEE' ? (
               <NomineeDashboardView
                 citizen={{
-                  id: fullName,
+                  id: citizenProfile?.id || '',
                   full_name: fullName,
                   pan_last4: panLast4,
+                  pan_hash: citizenProfile?.pan_hash || null,
                   kyc_status: currentKycStatus,
                 }}
                 nomineePools={caps.nominee_pools || []}
@@ -863,11 +908,11 @@ export function CitizenDashboard({
               {/* Employment Status */}
               <div
                 onClick={() => router.push('/citizen/nomination')}
-                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-purple-300 dark:hover:border-purple-800 cursor-pointer"
+                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-brand-soft-ring dark:hover:border-brand-foreground-strong cursor-pointer"
               >
                 <div className="flex items-start gap-3">
-                  <div className="rounded-lg bg-purple-50 p-2.5 dark:bg-purple-950/40 shrink-0">
-                    <Briefcase className="h-6 w-6 text-purple-600" />
+                  <div className="rounded-lg bg-brand-soft p-2.5 dark:bg-brand-foreground-strong/40 shrink-0">
+                    <Briefcase className="h-6 w-6 text-brand" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-foreground">Employment Eligibility</p>
@@ -877,10 +922,10 @@ export function CitizenDashboard({
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between">
-                  <Badge variant="outline" className={cn('text-xs', caps?.already_employed ? 'border-purple-300 text-purple-700' : '')}>
+                  <Badge variant="outline" className={cn('text-xs', caps?.already_employed ? 'border-brand-soft-ring text-brand-soft-foreground' : '')}>
                     {caps?.already_employed ? 'Employed' : 'Form-A Nomination'}
                   </Badge>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-purple-600 transition-colors" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-brand transition-colors" />
                 </div>
               </div>
 
@@ -1045,15 +1090,15 @@ export function CitizenDashboard({
                     className={cn(
                       'rounded-lg border p-3 shadow-2xs cursor-pointer transition-all',
                       statusFilter === 'PAID'
-                        ? 'border-purple-500 bg-purple-100/70 dark:bg-purple-950/40 ring-1 ring-purple-500'
-                        : 'border-purple-200/80 bg-purple-50/50 dark:border-purple-900/60 dark:bg-purple-950/20 hover:border-purple-400'
+                        ? 'border-brand ring-brand-soft/70 dark:bg-brand-foreground-strong/40 ring-1 ring-brand-500'
+                        : 'border-brand-soft-ring/80 bg-brand-soft/50 dark:border-brand-foreground-strong/60 dark:bg-brand-foreground-strong/20 hover:border-brand'
                     )}
                   >
                     <div className="flex items-center justify-between">
-                      <p className="text-xs font-medium text-purple-700 dark:text-purple-400">{t('stats.paid', 'Paid & Settled')}</p>
-                      <Star className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+                      <p className="text-xs font-medium text-brand-soft-foreground dark:text-brand">{t('stats.paid', 'Paid & Settled')}</p>
+                      <Star className="h-3 w-3 text-brand dark:text-brand" />
                     </div>
-                    <p className="text-lg font-bold text-purple-800 dark:text-purple-300 mt-0.5">{stats.paid}</p>
+                    <p className="text-lg font-bold text-brand-foreground-strong dark:text-brand-soft mt-0.5">{stats.paid}</p>
                   </div>
                 </div>
               )}
@@ -1061,7 +1106,7 @@ export function CitizenDashboard({
               {/* Filter & Search Bar */}
               {claimsList.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-lg border border-border/60 bg-muted/20">
-                  <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
+                  <div className="flex flex-wrap items-center gap-2.5 flex-1">
                     <div className="relative flex-1 min-w-[180px]">
                       <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
@@ -1120,11 +1165,11 @@ export function CitizenDashboard({
                     <div className="rounded-2xl bg-muted/60 p-4 mb-4">
                       <Sprout className="h-10 w-10 text-muted-foreground/50" />
                     </div>
-                    <p className="text-sm font-semibold">No Form-I Claims Filed Yet</p>
+                    <p className="text-sm font-semibold">{t('citizen.no_claims_filed', 'No Form-I Claims Filed Yet')}</p>
                     <p className="mt-1.5 text-xs text-muted-foreground max-w-sm">
                       {isKycVerified
-                        ? 'Click "File New Claim" to start filing your Form-I land acquisition compensation claim.'
-                        : 'Complete your KYC verification first to become eligible to file Form-I land compensation claims.'}
+                        ? t('citizen.file_new_claim_desc', 'Click "File New Claim" to start filing your Form-I land acquisition compensation claim.')
+                        : t('citizen.kyc_required_to_file', 'Complete your KYC verification first to become eligible to file Form-I land compensation claims.')}
                     </p>
                     {isKycVerified ? (
                       <Button
@@ -1137,16 +1182,16 @@ export function CitizenDashboard({
                         }}
                       >
                         <FilePlus2 className="h-4 w-4" />
-                        File Form-I Claim
+                        {t('actions.file_new_claim', 'File Form-I Claim')}
                       </Button>
                     ) : (
                       <Button
                         size="sm"
                         className="mt-5 gap-2 text-xs bg-warning-600 hover:bg-warning-700 text-white"
-                        onClick={() => window.location.href = '/'}
+                        onClick={() => router.push('/citizen/profile')}
                       >
                         <ShieldCheck className="h-4 w-4" />
-                        Complete KYC to Apply
+                        {t('actions.complete_kyc_to_apply', 'Complete KYC to Apply')}
                       </Button>
                     )}
                   </div>
@@ -1156,268 +1201,7 @@ export function CitizenDashboard({
                   <DataTable
                     loading={isClaimsLoading}
                     searchable={false}
-                    columns={
-                      [
-                        {
-                          key: 'claim_code',
-                          header: t('table.code', 'Code'),
-                          sortable: true,
-                          render: (r: Claim) => (
-                            <span className="font-mono text-xs font-bold text-foreground">
-                              {r.claim_code}
-                            </span>
-                          ),
-                        },
-                        {
-                          key: 'claimant_name',
-                          header: t('table.land_loser', 'Land Loser'),
-                          sortable: true,
-                          render: (r: Claim) => (
-                            <div className="flex items-center gap-2.5">
-                              <LandLoserAvatar
-                                photoDocId={r.photo_doc_id}
-                                name={r.claimant_name || fullName}
-                              />
-                              <div className="space-y-0.5 min-w-0">
-                                <div className="font-bold text-xs text-foreground flex items-center gap-1.5 flex-wrap">
-                                  <span>{r.claimant_name || fullName}</span>
-                                  {r.gender && (
-                                    <span className="text-xs text-muted-foreground font-normal">
-                                      ({r.gender === 'M' ? 'Male' : r.gender === 'F' ? 'Female' : r.gender})
-                                    </span>
-                                  )}
-                                </div>
-                                {r.father_husband_name && (
-                                  <div className="text-xs text-muted-foreground truncate max-w-[200px]">
-                                    <span className="font-medium">S/o, D/o, W/o:</span> {r.father_husband_name}
-                                  </div>
-                                )}
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  {r.pan_number ? (
-                                    <span className="text-xs font-mono font-semibold text-success-700 dark:text-success-300 bg-success-50 dark:bg-success-950/40 px-1 py-0.2 rounded border border-success-200 dark:border-success-900">
-                                      PAN: {r.pan_number}
-                                    </span>
-                                  ) : r.pan_number_masked ? (
-                                    <span className="text-xs font-mono text-muted-foreground">
-                                      PAN: {r.pan_number_masked}
-                                    </span>
-                                  ) : panLast4 ? (
-                                    <span className="text-xs font-mono text-muted-foreground">
-                                      PAN: •••• {panLast4}
-                                    </span>
-                                  ) : null}
-                                  {r.date_of_birth && (
-                                    <span className="text-xs text-muted-foreground">
-                                      DOB: {r.date_of_birth}
-                                    </span>
-                                  )}
-                                </div>
-                                {r.epic_no && (
-                                  <div className="text-xs text-muted-foreground font-mono">
-                                    EPIC: {r.epic_no}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ),
-                        },
-                        {
-                          key: 'plot_count',
-                          header: t('table.plots', 'Plots'),
-                          align: 'center',
-                          sortable: true,
-                          render: (r: Claim) => {
-                            const count =
-                              r.plot_count ||
-                              (Array.isArray(r.plots) && r.plots.length > 0
-                                ? r.plots.length
-                                : Array.isArray(r.form_i_claim_plot) && r.form_i_claim_plot.length > 0
-                                ? r.form_i_claim_plot.length
-                                : 1)
-                            return (
-                              <Badge
-                                variant="outline"
-                                className="font-mono font-bold text-xs bg-muted-100 dark:bg-muted-800 text-muted-800 dark:text-muted-200 border-muted-300 py-0 h-5"
-                              >
-                                {count} {t('table.plots_suffix', 'plot(s)')}
-                              </Badge>
-                            )
-                          },
-                        },
-                        {
-                          key: 'own_share_acres',
-                          header: t('table.share', 'Share (ac)'),
-                          align: 'right',
-                          sortable: true,
-                          render: (r: Claim) => (
-                            <span className="tabular-nums font-semibold text-xs">
-                              {formatNumber(r.own_share_acres, 4)} ac
-                            </span>
-                          ),
-                        },
-                        {
-                          key: 'state',
-                          header: t('table.status', 'Status'),
-                          sortable: true,
-                          render: (r: Claim) => (
-                            <ClaimStatusBadge
-                              claim={r}
-                              paymentStatus={paymentStatusByClaimId.get(r.id)}
-                            />
-                          ),
-                        },
-                        {
-                          key: 'payment_status',
-                          header: t('table.payment_progress', 'Payment Progress'),
-                          sortable: true,
-                          render: (r: Claim) => {
-                            const payStatus = paymentStatusByClaimId.get(r.id)
-                            return (
-                              <div className="flex flex-col gap-1 items-start">
-                                <PaymentStatusBadge
-                                  status={payStatus?.disbursement_status}
-                                  totalAward={payStatus?.total_award}
-                                  onClick={() => {
-                                    setSelectedPaymentClaimId(r.id)
-                                    setIsPaymentModalOpen(true)
-                                  }}
-                                />
-                                {payStatus?.total_award ? (
-                                  <span className="text-xs font-mono font-medium text-muted-foreground">
-                                    ₹{Number(payStatus.total_award).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                                  </span>
-                                ) : null}
-                              </div>
-                            )
-                          },
-                        },
-                        {
-                          key: 'sla',
-                          header: t('table.sla', '21-day SLA'),
-                          align: 'right',
-                          render: (r: Claim) => {
-                            const twEnds = r.transparency_window_ends_at
-                              ? new Date(r.transparency_window_ends_at).getTime()
-                              : (r.submitted_at ? new Date(r.submitted_at).getTime() + 21 * 86400000 : (r.entry_ts ? new Date(r.entry_ts).getTime() + 21 * 86400000 : null))
-                            if (!twEnds)
-                              return <span className="text-xs text-muted-foreground">—</span>
-                            const days = r.daysRemaining !== null && r.daysRemaining !== undefined
-                              ? r.daysRemaining
-                              : Math.ceil((twEnds - Date.now()) / 86400000)
-                            return (
-                              <Badge
-                                variant="outline"
-                                className={
-                                  days < 0
-                                    ? 'border-destructive-300 bg-destructive-100 text-destructive-700 text-xs py-0 h-5'
-                                    : days < 5
-                                    ? 'border-warning-300 bg-warning-100 text-warning-700 text-xs py-0 h-5'
-                                    : 'border-success-300 bg-success-50 text-success-700 text-xs py-0 h-5'
-                                }
-                              >
-                                <Clock className="mr-1 h-2.5 w-2.5" />
-                                {days < 0 ? `expired ${-days}d ago` : `${days}d left`}
-                              </Badge>
-                            )
-                          },
-                        },
-                        {
-                          key: 'actions',
-                          header: t('table.actions', 'Action'),
-                          align: 'center',
-                          render: (r: Claim) => {
-                            const isSignedSubmitted = !!r.signed_form_i_doc_id
-                            return (
-                              <div className="flex items-center justify-center gap-1 flex-wrap">
-                                {isSignedSubmitted && (
-                                  <a
-                                    href={`/api/files/download/${r.signed_form_i_doc_id}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-1.5 h-9 px-2 text-xs border border-success-600 text-success-700 hover:bg-success-50 dark:text-success-300 dark:border-success-700 dark:hover:bg-success-950/40 shadow-2xs font-semibold rounded-md cursor-pointer"
-                                    title={t('actions.view_signed', 'View Signed Form 1')}
-                                  >
-                                    <Eye className="h-3 w-3" /> {t('actions.view_signed_copy', 'View Signed Form-I Copy')}
-                                  </a>
-                                )}
-                                {!isSignedSubmitted && (
-                                  <>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => {
-                                        setSelectedClaim(r)
-                                        setFormIMode('wizard')
-                                      }}
-                                      className="h-9 px-2 gap-1 text-xs border-warning-600 text-warning-700 hover:bg-warning-50 dark:text-warning-300 dark:border-warning-700 dark:hover:bg-warning-950/40 shadow-2xs font-semibold cursor-pointer"
-                                      title={t('actions.edit_claim', 'Edit Claim')}
-                                    >
-                                      <Pencil className="h-3 w-3" /> {t('actions.edit', 'Edit')}
-                                    </Button>
-
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => setUploadingClaim(r)}
-                                      className="h-9 px-2 gap-1 text-xs border-success-600 text-success-700 hover:bg-success-50 dark:text-success-300 dark:border-success-700 dark:hover:bg-success-950/40 shadow-2xs font-semibold cursor-pointer"
-                                      title={t('actions.upload_signed', 'Upload Signed Form 1')}
-                                    >
-                                      <UploadCloud className="h-3 w-3" /> {t('actions.upload', 'Upload')}
-                                    </Button>
-                                  </>
-                                )}
-
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={async () => {
-                                    try {
-                                      const res = await fetch(`/api/claims/${r.id}`)
-                                      if (res.ok) {
-                                        const fullClaim = await res.json()
-                                        setSelectedClaim(fullClaim)
-                                      } else {
-                                        setSelectedClaim(r)
-                                      }
-                                    } catch {
-                                      setSelectedClaim(r)
-                                    }
-                                    setFormIMode('view')
-                                  }}
-                                  className="h-9 px-2 gap-1 text-xs border-info-600 text-info-700 hover:bg-info-50 dark:text-info-300 dark:border-info-700 dark:hover:bg-info-950/40 shadow-2xs font-medium cursor-pointer"
-                                  title={t('actions.normal_view', 'Normal View (Review & Certify Summary)')}
-                                >
-                                  <Eye className="h-3 w-3" /> {t('actions.view', 'View')}
-                                </Button>
-
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    setSelectedPaymentClaimId(r.id)
-                                    setIsPaymentModalOpen(true)
-                                  }}
-                                  className="h-9 px-2 gap-1 text-xs border-info-600 text-info-700 hover:bg-info-50 dark:text-info-300 dark:border-info-700 dark:hover:bg-info-950/40 shadow-2xs font-semibold cursor-pointer"
-                                  title={t('actions.track_payment', 'Track Payment Progress')}
-                                >
-                                  <Landmark className="h-3 w-3" /> {t('actions.payment_progress', 'Payment Progress')}
-                                </Button>
-
-                                <a
-                                  href={`/api/claims/${encodeURIComponent(r.id)}/acknowledgment`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center gap-1 h-9 px-2 text-xs border border-success-600 text-success-700 hover:bg-success-50 dark:text-success-300 dark:border-success-700 dark:hover:bg-success-950/40 shadow-2xs font-semibold rounded-md cursor-pointer"
-                                  title={t('actions.download_ack', 'Download Claim Acknowledgment Receipt')}
-                                >
-                                  <FileText className="h-3 w-3" /> {t('actions.ack_slip', 'Acknowledgment Slip')}
-                                </a>
-                              </div>
-                            )
-                          },
-                        },
-                      ] as Column<Claim>[]
-                    }
+                    columns={columns}
                     data={filteredClaims}
                     getRowId={(r) => r.id}
                     pageSize={10}
@@ -1477,6 +1261,7 @@ export function CitizenDashboard({
       {/* Form-I Submission Success Dialog */}
       <FormISubmissionSuccessDialog
         claim={submittedSuccessClaim}
+        isCitizenPortal={true}
         onClose={() => setSubmittedSuccessClaim(null)}
         onProceedToUpload={(claim) => {
           setSubmittedSuccessClaim(null)

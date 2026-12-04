@@ -35,25 +35,6 @@ export function MasterDataView({ config, initialData }: { config: MasterDataClie
         return <span>{val?.toString() || '-'}</span>
       },
     })),
-    // Action column
-    {
-      key: '__actions' as any,
-      header: 'Actions',
-      render: (row: any) => (
-        <MasterFormDialog
-          config={config}
-          mode="edit"
-          initialData={row}
-          onSuccess={handleMutationSuccess}
-          trigger={
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1">
-              <Pencil className="h-3.5 w-3.5" />
-              Edit
-            </Button>
-          }
-        />
-      ),
-    },
   ]
 
   return (
@@ -79,6 +60,20 @@ export function MasterDataView({ config, initialData }: { config: MasterDataClie
           data={initialData}
           getRowId={(r) => r[config.primaryKey]}
           pageSize={15}
+          actions={(row) => (
+            <MasterFormDialog
+              config={config}
+              mode="edit"
+              initialData={row}
+              onSuccess={handleMutationSuccess}
+              trigger={
+                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1">
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit
+                </Button>
+              }
+            />
+          )}
         />
       </SectionCard>
     </div>

@@ -545,8 +545,9 @@ export function AllotmentDocketView({ allotmentId }: AllotmentDocketViewProps) {
             <div className="rounded-lg border border-border/60 bg-muted/20 p-4 text-xs text-muted-foreground">
               {t(
                 'docket.terminal_notice',
+                { status: docket.status },
                 'This docket is in a terminal state ({status}). No further transitions are available.'
-              ).replace('{status}', docket.status)}
+              )}
             </div>
           ) : (
             <Form {...form}>

@@ -909,6 +909,89 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       inherit_from: null,
     },
 
+    // Colony Checklist (RNR_COLONY) - CL-3 equivalent for colony rehab proposal approval flow
+    {
+      chk_code: 'RNR_COL_001',
+      module_code: MODULE_CODES.RNR_PAYROLL,
+      requirement_type: 'DOCUMENT_UPLOAD',
+      title: 'Census Report & PAF Entitlement Verification',
+      description: 'Verified census report confirming PAF family details, land loss particulars, and entitlement baseline per CIL R&R Policy.',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 50,
+      show_if: null,
+      input_schema: {
+        control_type: 'DOCUMENT_UPLOAD',
+        requires_page_no: true,
+        allowed_file_types: ['pdf'],
+        max_size_mb: 25,
+        form_fields: [
+          { name: 'census_report_ref', type: 'text', label: 'Census report reference', required: true },
+          { name: 'land_loss_acreage', type: 'number', label: 'Land loss acreage verified', required: true }        ]
+      },
+      inherit_from: null,
+    },
+    {
+      chk_code: 'RNR_COL_002',
+      module_code: MODULE_CODES.RNR_PAYROLL,
+      requirement_type: 'DOCUMENT_UPLOAD',
+      title: 'Site-Area & Plot-Particulars Declaration',
+      description: 'Declaration of site-area measurements and plot-area particulars for colony rehabilitation site, including boundary descriptions and area calculations.',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 60,
+      show_if: null,
+      input_schema: {
+        control_type: 'DOCUMENT_UPLOAD',
+        requires_page_no: true,
+        allowed_file_types: ['pdf'],
+        max_size_mb: 25,
+        form_fields: [
+          { name: 'site_area_sqm', type: 'number', label: 'Site area in sqm', required: true },
+          { name: 'plot_area_sqm', type: 'number', label: 'Plot area in sqm', required: true },
+          { name: 'boundary_description', type: 'textarea', label: 'Boundary description', required: true }        ]
+      },
+      inherit_from: null,
+    },
+    {
+      chk_code: 'RNR_COL_003',
+      module_code: MODULE_CODES.RNR_PAYROLL,
+      requirement_type: 'DOCUMENT_UPLOAD',
+      title: 'Valuation Basis & Deviations/Relaxations Report',
+      description: 'Valuation basis document establishing land value, plus any claimed deviations or relaxations from statutory valuation standards with justification.',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 70,
+      show_if: null,
+      input_schema: {
+        control_type: 'DOCUMENT_UPLOAD',
+        requires_page_no: true,
+        allowed_file_types: ['pdf'],
+        max_size_mb: 25,
+        form_fields: [
+          { name: 'valuation_basis', type: 'text', label: 'Valuation basis reference', required: true },
+          { name: 'deviations_relaxations', type: 'textarea', label: 'Deviations/relaxations with justification', required: true }        ]
+      },
+      inherit_from: null,
+    },
+    {
+      chk_code: 'RNR_COL_004',
+      module_code: MODULE_CODES.RNR_PAYROLL,
+      requirement_type: 'BOOLEAN_DECLARATION',
+      title: 'Colony Rehabilitation Commencement Clearance',
+      description: 'Statutory clearance confirming all CL-3 annexures are verified complete and colony rehab proposal may proceed to next workflow stage.',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 80,
+      show_if: null,
+      input_schema: {
+        control_type: 'BOOLEAN_DECLARATION',
+        form_fields: [
+          { name: 'cl3_complete', type: 'boolean', label: 'Checklist CL-3 verified complete', required: true }        ]
+      },
+      inherit_from: null,
+    },
+
     // ── 33 Genuine Manual Statutory Checklist Requirement Rules (Migration M94) ──
     // Module 2: Land Acquisition (LAND_SCHEDULE)
     {

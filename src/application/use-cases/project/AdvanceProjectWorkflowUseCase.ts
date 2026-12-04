@@ -14,11 +14,12 @@ import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
 import {
-  hasRole,
-  hasPermission,
+  hasAnyRole,
+  hasAnyPermission,
   isPrivileged,
   type AuthUserSubject,
 } from '@/core/authorization/utils/auth-user-guards'
+import { ROLE_NAMES, TIER_PERMISSION_CODES } from '@/core/config/rbac.config'
 import type { IProjectRepository } from '@/domain/entities/project/ProjectRepository.interface'
 
 export interface AdvanceProjectWorkflowRequest {
@@ -70,22 +71,22 @@ export class AdvanceProjectWorkflowUseCase
 
       // 2. Gate transition to Approved on project baseline validation & role/tier authorization
       if (toState === PROJECT_MASTER_STATES.APPROVED) {
-        // Enforce user authorization: GENERAL_MANAGER, DIRECTOR_TECHNICAL, ADMIN or tier permissions
+        // Enforce user authorization: AREA_GENERAL_MANAGER, GM_LRE, SUPER_ADMINISTRATOR, or tier permissions
         const isAuthorizedForApproval =
-          hasRole(user, 'GENERAL_MANAGER') ||
-          hasRole(user, 'GeneralManager') ||
-          hasRole(user, 'DIRECTOR_TECHNICAL') ||
-          hasRole(user, 'DirectorTechnical') ||
-          hasRole(user, 'ADMIN') ||
-          hasRole(user, 'Admin') ||
-          hasPermission(user, 'tier.area_office') ||
-          hasPermission(user, 'tier.hq_office') ||
-          hasPermission(user, 'tier.board') ||
+          hasAnyRole(user, [
+            ROLE_NAMES.AREA_GENERAL_MANAGER,
+            ROLE_NAMES.GM_LRE,
+            ROLE_NAMES.SUPER_ADMINISTRATOR,
+          ]) ||
+          hasAnyPermission(user, [
+            TIER_PERMISSION_CODES.AREA_OFFICE,
+            TIER_PERMISSION_CODES.HQ_OFFICE,
+          ]) ||
           isPrivileged(user)
 
         if (!isAuthorizedForApproval) {
           return Fail(
-            'UNAUTHORIZED_ROLE: Requires General Manager role or tier permissions (area_office/hq_office/board) to approve project baseline'
+            'UNAUTHORIZED_ROLE: Requires Area General Manager, GM (L&RE), or tier permissions (tier.area_office/tier.hq_office) to approve project baseline'
           )
         }
 

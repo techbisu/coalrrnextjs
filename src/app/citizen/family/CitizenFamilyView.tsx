@@ -142,7 +142,7 @@ export function CitizenFamilyView({ citizen, initialFamilies }: CitizenFamilyVie
       </nav>
 
       {/* 2. Hero Header */}
-      <div className="rounded-2xl border border-border/70 bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950 p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
+      <div className="rounded-2xl border border-border/70 bg-gradient-to-br from-slate-900 via-slate-900 to-brand-foreground-strong p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
         {/* Subtle decorative background watermark */}
         <div className="absolute right-4 -bottom-6 opacity-10 pointer-events-none">
           <Building2 className="w-56 h-56 text-white" />
@@ -241,7 +241,7 @@ export function CitizenFamilyView({ citizen, initialFamilies }: CitizenFamilyVie
 
       {/* 3. Multi-Tab Workspace */}
       <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="w-full space-y-6">
-        <TabsList className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 w-full lg:w-auto lg:min-w-[760px] max-w-4xl h-auto p-1.5 gap-1.5 bg-muted/60 border border-border/70 rounded-xl shadow-2xs">
+        <TabsList className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 w-full lg:w-auto max-w-4xl h-auto p-1.5 gap-1.5 bg-muted/60 border border-border/70 rounded-xl shadow-2xs">
           <TabsTrigger
             value="roster"
             className="h-10 px-3.5 text-xs sm:text-sm font-semibold gap-2 rounded-lg data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
@@ -273,7 +273,7 @@ export function CitizenFamilyView({ citizen, initialFamilies }: CitizenFamilyVie
         </TabsList>
 
         {/* TAB 1: STATUTORY FAMILY ROSTER */}
-        <TabsContent value="roster" className="space-y-4 m-0 focus-visible:outline-none">
+        <TabsContent value="roster" className="space-y-4 m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
           <div className="rounded-xl border border-border/70 bg-card overflow-hidden shadow-2xs">
             <div className="bg-muted/40 px-4 py-3 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
@@ -289,7 +289,7 @@ export function CitizenFamilyView({ citizen, initialFamilies }: CitizenFamilyVie
                 <Badge variant="outline" className="border-brand-300 text-brand-800 dark:border-brand-800 dark:text-brand-300">
                   {dependentCount} Dependents
                 </Badge>
-                <Badge variant="outline" className="border-purple-300 text-purple-800 dark:border-purple-800 dark:text-purple-300">
+                <Badge variant="outline" className="border-brand-soft-ring text-brand-foreground-strong dark:border-brand-foreground-strong dark:text-brand-soft">
                   {nomineeCount} Nominees
                 </Badge>
               </div>
@@ -339,7 +339,7 @@ export function CitizenFamilyView({ citizen, initialFamilies }: CitizenFamilyVie
                       </td>
                       <td className="py-3 px-4">
                         {m.pan_last4 ? (
-                          <Badge className="text-xs bg-purple-100 text-purple-800 hover:bg-purple-100 dark:bg-purple-950 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
+                          <Badge className="text-xs bg-brand-soft text-brand-foreground-strong hover:bg-brand-soft dark:bg-brand-foreground-strong dark:text-brand-soft border border-brand-soft-ring dark:border-brand-foreground-strong">
                             Nominee (PAN ••••{m.pan_last4})
                           </Badge>
                         ) : (
@@ -355,7 +355,7 @@ export function CitizenFamilyView({ citizen, initialFamilies }: CitizenFamilyVie
         </TabsContent>
 
         {/* TAB 2: SURVEYED STRUCTURES & ASSETS */}
-        <TabsContent value="assets" className="space-y-4 m-0 focus-visible:outline-none">
+        <TabsContent value="assets" className="space-y-4 m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
           <div className="rounded-xl border border-border/70 bg-card overflow-hidden shadow-2xs">
             <div className="bg-muted/40 px-4 py-3 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
@@ -413,7 +413,7 @@ export function CitizenFamilyView({ citizen, initialFamilies }: CitizenFamilyVie
         </TabsContent>
 
         {/* TAB 3: DIGITAL PAF CARD */}
-        <TabsContent value="card" className="space-y-4 m-0 focus-visible:outline-none">
+        <TabsContent value="card" className="space-y-4 m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
           <div className="rounded-xl border border-border/70 bg-card p-6 shadow-2xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border/60">
               <div>
@@ -509,7 +509,7 @@ export function CitizenFamilyView({ citizen, initialFamilies }: CitizenFamilyVie
         </TabsContent>
 
         {/* TAB 4: OFFICIAL A4 PRINTABLE DOCKET & PDF EXPORT */}
-        <TabsContent value="docket" className="space-y-4 m-0 focus-visible:outline-none">
+        <TabsContent value="docket" className="space-y-4 m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
           <div className="border border-border/70 rounded-2xl overflow-x-auto p-4 sm:p-8 bg-white dark:bg-muted-950 shadow-md w-full">
             <PafCardPrintSheet cardData={formattedCardData} />
           </div>

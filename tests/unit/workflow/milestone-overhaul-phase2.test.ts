@@ -67,6 +67,7 @@ describe('Phase 2 Milestone Subsystem Overhaul (D1 - D15)', () => {
       expect(findFirst).toHaveBeenCalledWith({
         where: {
           entity_id: 'prop-bypass-test',
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           milestone_type: 'SEC_9_NOTIFIED',
           outcome: 'COMPLETED',
         },
@@ -137,6 +138,7 @@ describe('Phase 2 Milestone Subsystem Overhaul (D1 - D15)', () => {
       expect(findFirst).toHaveBeenCalledWith({
         where: {
           entity_id: 'prop-cmd-1',
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           milestone_type: 'CMD_SANCTION',
           outcome: 'COMPLETED',
         },
@@ -151,10 +153,10 @@ describe('Phase 2 Milestone Subsystem Overhaul (D1 - D15)', () => {
       const cbaS9 = landAcquisitionCbaFlow.transitions.find((t) => t.action === 'PUBLISH_S9')
       const cbaS11 = landAcquisitionCbaFlow.transitions.find((t) => t.action === 'PUBLISH_S11')
       const cbaCmd = landAcquisitionCbaFlow.transitions.find((t) => t.action === 'SANCTION')
-      expect(cbaS4).toMatchObject({ requiredMilestone: 'SEC_4_NOTIFIED', autoProgressable: true })
-      expect(cbaS7).toMatchObject({ requiredMilestone: 'SEC_7_NOTIFIED', autoProgressable: true })
-      expect(cbaS9).toMatchObject({ requiredMilestone: 'SEC_9_NOTIFIED', autoProgressable: true })
-      expect(cbaS11).toMatchObject({ requiredMilestone: 'SEC_11_NOTIFIED', autoProgressable: true })
+      expect(cbaS4).toMatchObject({ requiredMilestone: 'SECTION_4_NOTIFICATION', autoProgressable: true })
+      expect(cbaS7).toMatchObject({ requiredMilestone: 'SECTION_7_NOTIFICATION', autoProgressable: true })
+      expect(cbaS9).toMatchObject({ requiredMilestone: 'SECTION_9_NOTIFICATION', autoProgressable: true })
+      expect(cbaS11).toMatchObject({ requiredMilestone: 'SECTION_11_NOTIFICATION', autoProgressable: true })
       expect(cbaCmd).toMatchObject({ requiredMilestone: 'CMD_SANCTION', autoProgressable: true })
       expect(cbaCmd?.guards).not.toContain('cmdSanctionCompleted')
       expect(cbaCmd?.guards).toContain('milestoneRecorded')
@@ -229,7 +231,7 @@ describe('Phase 2 Milestone Subsystem Overhaul (D1 - D15)', () => {
       const res = await service.handleMilestoneCompleted({
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: 'prop-s9',
-        milestoneType: 'SEC_9_NOTIFIED',
+        milestoneType: 'SECTION_9_NOTIFICATION',
         referenceNo: 'SO-900',
         documentId: 'doc-9',
         userId: 10,
@@ -238,7 +240,7 @@ describe('Phase 2 Milestone Subsystem Overhaul (D1 - D15)', () => {
       expect(res.isSuccess).toBe(true)
       const routeArgs = mockRoute.mock.calls[0][0]
       expect(routeArgs.meta).toEqual({
-        milestoneType: 'SEC_9_NOTIFIED',
+        milestoneType: 'SECTION_9_NOTIFICATION',
         referenceNo: 'SO-900',
         documentId: 'doc-9',
         autoProgressed: true,
