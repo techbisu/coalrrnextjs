@@ -116,14 +116,25 @@ export function RoleFormDialog({ mode, initialData, onSuccess, trigger }: {
                   <FormControl>
                     <Input
                       placeholder="e.g. UNIT_SURVEYOR"
-                      {...field}
+                                            {...field}
                       onChange={(e) => {
                         const normalized = e.target.value
                           .toUpperCase()
                           .replace(/[^A-Z0-9_]+/g, '_')
+                          .replace(/_+/g, '_')
+                          .replace(/^_+|_+$/g, '')
                         field.onChange(normalized)
                       }}
-                      disabled={mode === 'edit'}
+                      onBlur={(e) => {
+                        const normalized = e.target.value
+                          .toUpperCase()
+                          .replace(/[^A-Z0-9_]+/g, '_')
+                          .replace(/_+/g, '_')
+                          .replace(/^_+|_+$/g, '')
+                        field.onChange(normalized)
+                        field.onBlur()
+                      }}
+                      disabled={mode === 'edit'}
                     />
                   </FormControl>
                   <FormMessage />
@@ -147,6 +158,7 @@ export function RoleFormDialog({ mode, initialData, onSuccess, trigger }: {
                             .trim()
                             .toUpperCase()
                             .replace(/[^A-Z0-9]+/g, '_')
+                            .replace(/_+/g, '_')
                             .replace(/^_+|_+$/g, '')
                           form.setValue('name', autoName, { shouldValidate: true })
                         }

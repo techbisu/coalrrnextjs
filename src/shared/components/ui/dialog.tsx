@@ -52,6 +52,9 @@ const dialogSizeClasses = {
   lg: "sm:max-w-[720px]",
   xl: "sm:max-w-[900px]",
   full: "sm:max-w-[95vw] h-[85dvh] max-h-[85dvh]",
+  /** True full-viewport dialog: cancels the centered panel padding, gap, radius and max sizes. */
+  screen:
+    "inset-0 translate-x-0 translate-y-0 h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none border-0 p-0 sm:p-0 gap-0 overflow-hidden",
 } as const
 
 function DialogContent({

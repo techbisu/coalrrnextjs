@@ -145,17 +145,19 @@ export class ReleaseDisbursementBatchUseCase
       }
 
       // 3. Resolve beneficiary bank details and compile bank batch lines
-      let defaultAccount = '100000000000'
-      let defaultIfsc = 'SBIN0001234'
+      // FAIL CLOSED: if decryption fails or bank details are missing, reject the
+      // entire release. Never fall back to hardcoded defaults — that would route
+      // every RTGS line in the batch to the wrong account.
+      let decryptedBankDetails: { account_number: string; ifsc: string }
 
-      if (batch.bank_details_enc) {
-        try {
-          const dec = this.securityService.decryptBankDetails(batch.bank_details_enc)
-          defaultAccount = dec.account_number
-          defaultIfsc = dec.ifsc
-        } catch {
-          // Fallback if decryption fails
-        }
+      if (!batch.bank_details_enc) {
+        return Fail('validation.disbursement.bank_details_missing')
+      }
+
+      try {
+        decryptedBankDetails = this.securityService.decryptBankDetails(batch.bank_details_enc)
+      } catch {
+        return Fail('validation.disbursement.bank_details_decryption_failed')
       }
 
       const bankLines: BankBatchLineItem[] = lines.map((line, idx) => {
@@ -170,8 +172,8 @@ export class ReleaseDisbursementBatchUseCase
         return {
           line_seq: lineSeq,
           beneficiary_name: payeeName,
-          account_number: defaultAccount,
-          ifsc_code: defaultIfsc,
+          account_number: decryptedBankDetails.account_number,
+          ifsc_code: decryptedBankDetails.ifsc,
           amount: line.amount,
           transaction_reference: transactionRef,
           narration,
@@ -201,7 +203,7 @@ export class ReleaseDisbursementBatchUseCase
               payroll_line_id: line.payroll_line_id,
               claim_id: line.claim_id,
               amount: line.amount,
-              ifsc: defaultIfsc,
+              ifsc: decryptedBankDetails.ifsc,
               beneficiary_name: batch.payee_pan_last4
                 ? `Beneficiary PAN-***${batch.payee_pan_last4}`
                 : 'Beneficiary',

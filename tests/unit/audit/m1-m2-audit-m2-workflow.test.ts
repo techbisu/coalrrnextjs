@@ -92,6 +92,15 @@ vi.mock('@/lib/db', () => {
       findFirst: vi.fn(async () => ({ id: 'inst-1', status: 'ACTIVE' })),
       findUnique: vi.fn(async () => ({ id: 'inst-1', status: 'ACTIVE' })),
     },
+    process: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        if (where.entity_type === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE && where.entity_id === 'prop-sealed') {
+          return { id: 'proc-sealed-1' }
+        }
+        return null
+      }),
+      create: vi.fn(async ({ data }: any) => data),
+    },
     acq_proposal: {
       findUnique: vi.fn(async () => ({ workflow_code: 'LAND_SCHEDULE_CBA' })),
     },
@@ -157,6 +166,14 @@ vi.mock('@/core/workflow/services/TimelineService', () => ({
   },
 }))
 
+// Mock FLOWS registry for WorkflowReturnInvalidationService
+// Import FLOWS and add the CBA flow at module initialization time
+import { FLOWS } from '@/core/workflow/spine/registry'
+import { landAcquisitionCbaFlow } from '@/core/workflow/flows/landAcquisition.flow'
+
+// Add CBA flow to registry (runtime mutation works since Readonly is compile-time only)
+;(FLOWS as Record<string, any>)['LAND_SCHEDULE_CBA'] = landAcquisitionCbaFlow
+
 vi.mock('@/modules/file-management/storage/LocalStorageProvider', () => ({
   localStorageProvider: {
     download: vi.fn(async () => Buffer.from('mock-bytes')),
@@ -169,34 +186,34 @@ describe('Module 2 Audit: Multi-Regime Workflow FSM Topology (CBA, RFCTLARR, DP)
     const cbaStates = WORKFLOW_STATES.LAND_SCHEDULE_CBA
 
     // 1. Initial and Pre-Apex Governance Chain
-    expect(cbaStates.DRAFTING).toBe('Drafting')
-    expect(cbaStates.UNIT_SUBMITTED).toBe('UnitSubmitted')
-    expect(cbaStates.CROSS_COLLIERY_VERIFICATION).toBe('CrossCollieryVerification')
-    expect(cbaStates.RECONCILED).toBe('Reconciled')
-    expect(cbaStates.AREA_VETTING).toBe('AreaVetting')
-    expect(cbaStates.HQ_VETTING).toBe('HqVetting')
-    expect(cbaStates.DIRECTOR_CONSENT_PENDING).toBe('DirectorConsentPending')
-    expect(cbaStates.CMD_SANCTION_PENDING).toBe('CmdSanctionPending')
-    expect(cbaStates.ADMINISTRATIVE_APPROVAL).toBe('AdministrativeApproval')
+    expect(cbaStates.DRAFTING).toBe('DRAFTING')
+    expect(cbaStates.UNIT_SUBMITTED).toBe('UNIT_SUBMITTED')
+    expect(cbaStates.CROSS_COLLIERY_VERIFICATION).toBe('CROSS_COLLIERY_VERIFICATION')
+    expect(cbaStates.RECONCILED).toBe('RECONCILED')
+    expect(cbaStates.AREA_VETTING).toBe('AREA_VETTING')
+    expect(cbaStates.HQ_VETTING).toBe('HQ_VETTING')
+    expect(cbaStates.DIRECTOR_CONSENT_PENDING).toBe('DIRECTOR_CONSENT_PENDING')
+    expect(cbaStates.CMD_SANCTION_PENDING).toBe('CMD_SANCTION_PENDING')
+    expect(cbaStates.ADMINISTRATIVE_APPROVAL).toBe('ADMINISTRATIVE_APPROVAL')
 
     // 2. Statutory Gazette Staircase (Sec 4 -> Sec 7 -> Census -> Sec 9 -> Sec 11)
-    expect(cbaStates.GAZETTE_S4_PENDING).toBe('GazetteS4Pending')
-    expect(cbaStates.GAZETTE_S4_PUBLISHED).toBe('GazetteS4Published')
-    expect(cbaStates.SEC7_PREPARATION).toBe('Sec7Preparation')
-    expect(cbaStates.GAZETTE_S7_PENDING).toBe('GazetteS7Pending')
-    expect(cbaStates.GAZETTE_S7_PUBLISHED).toBe('GazetteS7Published')
-    expect(cbaStates.CENSUS_IN_PROGRESS).toBe('CensusInProgress')
-    expect(cbaStates.GAZETTE_S9_PENDING).toBe('GazetteS9Pending')
-    expect(cbaStates.GAZETTE_S9_PUBLISHED).toBe('GazetteS9Published')
-    expect(cbaStates.GAZETTE_S11_PENDING).toBe('GazetteS11Pending')
-    expect(cbaStates.GAZETTE_S11_PUBLISHED).toBe('GazetteS11Published')
+    expect(cbaStates.GAZETTE_S4_PENDING).toBe('GAZETTE_S4_PENDING')
+    expect(cbaStates.GAZETTE_S4_PUBLISHED).toBe('GAZETTE_S4_PUBLISHED')
+    expect(cbaStates.SEC7_PREPARATION).toBe('SEC7_PREPARATION')
+    expect(cbaStates.GAZETTE_S7_PENDING).toBe('GAZETTE_S7_PENDING')
+    expect(cbaStates.GAZETTE_S7_PUBLISHED).toBe('GAZETTE_S7_PUBLISHED')
+    expect(cbaStates.CENSUS_IN_PROGRESS).toBe('CENSUS_IN_PROGRESS')
+    expect(cbaStates.GAZETTE_S9_PENDING).toBe('GAZETTE_S9_PENDING')
+    expect(cbaStates.GAZETTE_S9_PUBLISHED).toBe('GAZETTE_S9_PUBLISHED')
+    expect(cbaStates.GAZETTE_S11_PENDING).toBe('GAZETTE_S11_PENDING')
+    expect(cbaStates.GAZETTE_S11_PUBLISHED).toBe('GAZETTE_S11_PUBLISHED')
 
     // 3. Mutation, Limit Breach and Terminal States
-    expect(cbaStates.MUTATION_PENDING).toBe('MutationPending')
-    expect(cbaStates.LIMIT_BREACHED).toBe('LimitBreached')
-    expect(cbaStates.PUBLISHED).toBe('Published')
-    expect(cbaStates.REJECTED).toBe('Rejected')
-    expect(cbaStates.BOARD_ESCALATION).toBe('BoardEscalation')
+    expect(cbaStates.MUTATION_PENDING).toBe('MUTATION_PENDING')
+    expect(cbaStates.LIMIT_BREACHED).toBe('LIMIT_BREACHED')
+    expect(cbaStates.PUBLISHED).toBe('PUBLISHED')
+    expect(cbaStates.REJECTED).toBe('REJECTED')
+    expect(cbaStates.BOARD_ESCALATION).toBe('BOARD_ESCALATION')
 
     expect(Object.keys(cbaStates).length).toBe(24)
   })
@@ -205,28 +222,28 @@ describe('Module 2 Audit: Multi-Regime Workflow FSM Topology (CBA, RFCTLARR, DP)
     const dpStates = WORKFLOW_STATES.LAND_SCHEDULE_DP
 
     // Governance Chain
-    expect(dpStates.DRAFTING).toBe('Drafting')
-    expect(dpStates.UNIT_SUBMITTED).toBe('UnitSubmitted')
-    expect(dpStates.CROSS_COLLIERY_VERIFICATION).toBe('CrossCollieryVerification')
-    expect(dpStates.RECONCILED).toBe('Reconciled')
-    expect(dpStates.AREA_VETTING).toBe('AreaVetting')
-    expect(dpStates.HQ_VETTING).toBe('HqVetting')
-    expect(dpStates.DIRECTOR_CONSENT_PENDING).toBe('DirectorConsentPending')
-    expect(dpStates.CMD_SANCTION_PENDING).toBe('CmdSanctionPending')
-    expect(dpStates.ADMINISTRATIVE_APPROVAL).toBe('AdministrativeApproval')
+    expect(dpStates.DRAFTING).toBe('DRAFTING')
+    expect(dpStates.UNIT_SUBMITTED).toBe('UNIT_SUBMITTED')
+    expect(dpStates.CROSS_COLLIERY_VERIFICATION).toBe('CROSS_COLLIERY_VERIFICATION')
+    expect(dpStates.RECONCILED).toBe('RECONCILED')
+    expect(dpStates.AREA_VETTING).toBe('AREA_VETTING')
+    expect(dpStates.HQ_VETTING).toBe('HQ_VETTING')
+    expect(dpStates.DIRECTOR_CONSENT_PENDING).toBe('DIRECTOR_CONSENT_PENDING')
+    expect(dpStates.CMD_SANCTION_PENDING).toBe('CMD_SANCTION_PENDING')
+    expect(dpStates.ADMINISTRATIVE_APPROVAL).toBe('ADMINISTRATIVE_APPROVAL')
 
     // Direct Purchase Commercial & Conveyancing Chain
-    expect(dpStates.DOCKET_ISSUED).toBe('DocketIssued')
-    expect(dpStates.NEGOTIATION_IN_PROGRESS).toBe('NegotiationInProgress')
-    expect(dpStates.RATE_FINALIZED).toBe('RateFinalized')
-    expect(dpStates.DEED_EXECUTION_PENDING).toBe('DeedExecutionPending')
-    expect(dpStates.DEED_EXECUTED).toBe('DeedExecuted')
-    expect(dpStates.COMPENSATION_PENDING).toBe('CompensationPending')
-    expect(dpStates.MUTATION_PENDING).toBe('MutationPending')
-    expect(dpStates.LIMIT_BREACHED).toBe('LimitBreached')
-    expect(dpStates.PUBLISHED).toBe('Published')
-    expect(dpStates.REJECTED).toBe('Rejected')
-    expect(dpStates.BOARD_ESCALATION).toBe('BoardEscalation')
+    expect(dpStates.DOCKET_ISSUED).toBe('DOCKET_ISSUED')
+    expect(dpStates.NEGOTIATION_IN_PROGRESS).toBe('NEGOTIATION_IN_PROGRESS')
+    expect(dpStates.RATE_FINALIZED).toBe('RATE_FINALIZED')
+    expect(dpStates.DEED_EXECUTION_PENDING).toBe('DEED_EXECUTION_PENDING')
+    expect(dpStates.DEED_EXECUTED).toBe('DEED_EXECUTED')
+    expect(dpStates.COMPENSATION_PENDING).toBe('COMPENSATION_PENDING')
+    expect(dpStates.MUTATION_PENDING).toBe('MUTATION_PENDING')
+    expect(dpStates.LIMIT_BREACHED).toBe('LIMIT_BREACHED')
+    expect(dpStates.PUBLISHED).toBe('PUBLISHED')
+    expect(dpStates.REJECTED).toBe('REJECTED')
+    expect(dpStates.BOARD_ESCALATION).toBe('BOARD_ESCALATION')
 
     expect(Object.keys(dpStates).length).toBe(20)
   })
@@ -235,26 +252,26 @@ describe('Module 2 Audit: Multi-Regime Workflow FSM Topology (CBA, RFCTLARR, DP)
     const rftStates = WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR
 
     // Governance Chain
-    expect(rftStates.DRAFTING).toBe('Drafting')
-    expect(rftStates.UNIT_SUBMITTED).toBe('UnitSubmitted')
-    expect(rftStates.CROSS_COLLIERY_VERIFICATION).toBe('CrossCollieryVerification')
-    expect(rftStates.RECONCILED).toBe('Reconciled')
-    expect(rftStates.AREA_VETTING).toBe('AreaVetting')
-    expect(rftStates.HQ_VETTING).toBe('HqVetting')
-    expect(rftStates.DIRECTOR_CONSENT_PENDING).toBe('DirectorConsentPending')
-    expect(rftStates.CMD_SANCTION_PENDING).toBe('CmdSanctionPending')
-    expect(rftStates.ADMINISTRATIVE_APPROVAL).toBe('AdministrativeApproval')
+    expect(rftStates.DRAFTING).toBe('DRAFTING')
+    expect(rftStates.UNIT_SUBMITTED).toBe('UNIT_SUBMITTED')
+    expect(rftStates.CROSS_COLLIERY_VERIFICATION).toBe('CROSS_COLLIERY_VERIFICATION')
+    expect(rftStates.RECONCILED).toBe('RECONCILED')
+    expect(rftStates.AREA_VETTING).toBe('AREA_VETTING')
+    expect(rftStates.HQ_VETTING).toBe('HQ_VETTING')
+    expect(rftStates.DIRECTOR_CONSENT_PENDING).toBe('DIRECTOR_CONSENT_PENDING')
+    expect(rftStates.CMD_SANCTION_PENDING).toBe('CMD_SANCTION_PENDING')
+    expect(rftStates.ADMINISTRATIVE_APPROVAL).toBe('ADMINISTRATIVE_APPROVAL')
 
     // State Land Acquisition Collector Chain
-    expect(rftStates.STATE_LA_APPLICATION_PENDING).toBe('StateLaApplicationPending')
-    expect(rftStates.COST_DEPOSIT_PENDING).toBe('CostDepositPending')
-    expect(rftStates.SEC19_PENDING).toBe('Sec19Pending')
-    expect(rftStates.SEC19_PUBLISHED).toBe('Sec19Published')
-    expect(rftStates.MUTATION_PENDING).toBe('MutationPending')
-    expect(rftStates.LIMIT_BREACHED).toBe('LimitBreached')
-    expect(rftStates.PUBLISHED).toBe('Published')
-    expect(rftStates.REJECTED).toBe('Rejected')
-    expect(rftStates.BOARD_ESCALATION).toBe('BoardEscalation')
+    expect(rftStates.STATE_LA_APPLICATION_PENDING).toBe('STATE_LA_APPLICATION_PENDING')
+    expect(rftStates.COST_DEPOSIT_PENDING).toBe('COST_DEPOSIT_PENDING')
+    expect(rftStates.SEC19_PENDING).toBe('SEC19_PENDING')
+    expect(rftStates.SEC19_PUBLISHED).toBe('SEC19_PUBLISHED')
+    expect(rftStates.MUTATION_PENDING).toBe('MUTATION_PENDING')
+    expect(rftStates.LIMIT_BREACHED).toBe('LIMIT_BREACHED')
+    expect(rftStates.PUBLISHED).toBe('PUBLISHED')
+    expect(rftStates.REJECTED).toBe('REJECTED')
+    expect(rftStates.BOARD_ESCALATION).toBe('BOARD_ESCALATION')
 
     expect(Object.keys(rftStates).length).toBe(18)
   })
@@ -346,10 +363,11 @@ describe('Module 2 Audit: Desk Routing, Backward Returns & Invalidation Mechanic
       processInstanceId: 'inst-1',
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       entityId: 'prop-1',
-      fromPhase: 'AreaVetting',
-      toPhase: 'Reconciled',
+      fromPhase: 'AREA_VETTING',
+      toPhase: 'CROSS_COLLIERY_VERIFICATION',
       workflowCode: 'LAND_SCHEDULE_CBA',
       actorUserId: 101,
+      justification: 'Returning to cross-colliery verification for discrepancy rectification',
     })
 
     expect(result.isSuccess).toBe(true)
@@ -364,7 +382,7 @@ describe('Module 2 Audit: Desk Routing, Backward Returns & Invalidation Mechanic
           status: 'PENDING',
           document_id: null,
           user_input: expect.objectContaining({
-            invalidated_due_to_return: 'Reconciled',
+            invalidated_due_to_return: 'CROSS_COLLIERY_VERIFICATION',
           }),
         }),
       })
@@ -379,7 +397,7 @@ describe('Module 2 Audit: Desk Routing, Backward Returns & Invalidation Mechanic
           pdf_status: 'STALE',
           signature_data_json: [],
           form_data: expect.objectContaining({
-            _invalidated_due_to_return: 'Reconciled',
+            _invalidated_due_to_return: 'CROSS_COLLIERY_VERIFICATION',
           }),
         }),
       })
@@ -405,27 +423,27 @@ describe('Module 2 Audit: Desk Routing, Backward Returns & Invalidation Mechanic
 
 describe('Module 2 Audit: Apex Sanction, Dossier Sealing & Milestones', () => {
   it('SEAL_TRIGGER_STATES correctly registers all apex gates across regimes', () => {
-    expect(SEAL_TRIGGER_STATES['CmdSanctionPending']).toBe('CMD_SANCTION')
-    expect(SEAL_TRIGGER_STATES['DirectorConsentPending']).toBe('DIRECTOR_CONSENT')
-    expect(SEAL_TRIGGER_STATES['BoardEscalation']).toBe('BOARD_DEVIATION')
-    expect(SEAL_TRIGGER_STATES['AdministrativeApproval']).toBe('CMD_SANCTION')
+    expect(SEAL_TRIGGER_STATES['CMD_SANCTION_PENDING']).toBe('CMD_SANCTION')
+    expect(SEAL_TRIGGER_STATES['DIRECTOR_CONSENT_PENDING']).toBe('DIRECTOR_CONSENT')
+    expect(SEAL_TRIGGER_STATES['BOARD_ESCALATION']).toBe('BOARD_DEVIATION')
+    expect(SEAL_TRIGGER_STATES['ADMINISTRATIVE_APPROVAL']).toBe('CMD_SANCTION')
   })
 
   it('EdxOutcomeGuard correctly resolves required statutory papers and exempts returns', async () => {
     // S4 gazette requirement
-    const s4Req = PHASE_EDX_REQUIREMENTS['GazetteS4Pending']
+    const s4Req = PHASE_EDX_REQUIREMENTS['GAZETTE_S4_PENDING']
     expect(s4Req).toBeDefined()
     expect(s4Req.exchangeType).toBe('MOC_GAZETTE_S4')
     expect(s4Req.requiredStatus).toBe('RECORDED')
     expect(s4Req.allowedOutcomes).toContain('PUBLISHED')
 
     // S19 RFCTLARR requirement
-    const s19Req = PHASE_EDX_REQUIREMENTS['Sec19Pending']
+    const s19Req = PHASE_EDX_REQUIREMENTS['SEC19_PENDING']
     expect(s19Req).toBeDefined()
     expect(s19Req.exchangeType).toBe('STATE_RFCTLARR_19')
 
     // Deed Executed Direct Purchase requirement
-    const deedReq = PHASE_EDX_REQUIREMENTS['DeedExecuted']
+    const deedReq = PHASE_EDX_REQUIREMENTS['DEED_EXECUTED']
     expect(deedReq).toBeDefined()
     expect(deedReq.exchangeType).toBe('DP_REGISTERED_SALE_DEED')
 
@@ -433,8 +451,8 @@ describe('Module 2 Audit: Apex Sanction, Dossier Sealing & Milestones', () => {
     const returnResult = await edxOutcomeGuard.checkPhaseEdxRequirement(
       'acq_land_schedule',
       'prop-1',
-      'GazetteS4Pending',
-      'AdministrativeApproval'
+      'GAZETTE_S4_PENDING',
+      'ADMINISTRATIVE_APPROVAL'
     )
     expect(returnResult.isSuccess).toBe(true)
     expect(returnResult.value).toBe(true)
@@ -449,7 +467,7 @@ describe('Module 2 Audit: Apex Sanction, Dossier Sealing & Milestones', () => {
     const sealResult = await sealUseCase.seal({
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       entityId: 'prop-empty',
-      triggerState: 'CmdSanctionPending',
+      triggerState: 'CMD_SANCTION_PENDING',
       actorUserId: 101,
       processInstanceId: 'inst-1',
     })
@@ -463,15 +481,25 @@ describe('Module 2 Audit: Apex Sanction, Dossier Sealing & Milestones', () => {
     const { db } = await import('@/lib/db')
     const sealUseCase = new SealDossierUseCase()
 
+    // Mock process instance for the sealed proposal (findActiveInstance uses process_instance.findFirst)
+    ;(db as any).process_instance.findFirst.mockResolvedValueOnce({
+      id: 'proc-sealed-1',
+      entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      entity_id: 'prop-sealed',
+      flow_code: 'LAND_SCHEDULE_CBA',
+      state: 'CMD_SANCTION_PENDING',
+      status: 'ACTIVE',
+    })
+
     // Mock active seal event present in timeline
     ;(db.timeline_event.findMany as any).mockResolvedValueOnce([
       {
-        process_instance_id: 'inst-1',
+        process_instance_id: 'proc-sealed-1',
         event_type: 'DOSSIER_SEALED',
         created_at: new Date().toISOString(),
         metadata_json: {
           manifest_sha256: 'a1b2c3d4e5f6789012345678',
-          trigger_state: 'CmdSanctionPending',
+          trigger_state: 'CMD_SANCTION_PENDING',
         },
       },
     ])
@@ -513,21 +541,21 @@ describe('Module 2 -> Module 3 Audit: Claim Availability & Plot Hand-off', () =>
 
     // Drafting state must be rejected
     const cbaAllowed = STATUTORY_POPULATE_STATES_BY_MODE[ACQ_MODE_ID.CBA]
-    expect(cbaAllowed.includes('Drafting')).toBe(false)
-    expect(cbaAllowed.includes('UnitSubmitted')).toBe(false)
-    expect(cbaAllowed.includes('AdministrativeApproval')).toBe(false)
+    expect(cbaAllowed.includes('DRAFTING')).toBe(false)
+    expect(cbaAllowed.includes('UNIT_SUBMITTED')).toBe(false)
+    expect(cbaAllowed.includes('ADMINISTRATIVE_APPROVAL')).toBe(false)
 
     // Statutory notification states must be allowed
-    expect(cbaAllowed.includes('GazetteS9Published')).toBe(true)
-    expect(cbaAllowed.includes('Published')).toBe(true)
+    expect(cbaAllowed.includes('GAZETTE_S9_PUBLISHED')).toBe(true)
+    expect(cbaAllowed.includes('PUBLISHED')).toBe(true)
 
     const rftAllowed = STATUTORY_POPULATE_STATES_BY_MODE[ACQ_MODE_ID.RFCTLARR]
-    expect(rftAllowed.includes('Sec19Published')).toBe(true)
-    expect(rftAllowed.includes('Published')).toBe(true)
+    expect(rftAllowed.includes('SEC19_PUBLISHED')).toBe(true)
+    expect(rftAllowed.includes('PUBLISHED')).toBe(true)
 
     const dpAllowed = STATUTORY_POPULATE_STATES_BY_MODE[ACQ_MODE_ID.DIRECT_PURCHASE]
-    expect(dpAllowed.includes('DeedExecuted')).toBe(true)
-    expect(dpAllowed.includes('Published')).toBe(true)
+    expect(dpAllowed.includes('DEED_EXECUTED')).toBe(true)
+    expect(dpAllowed.includes('PUBLISHED')).toBe(true)
   })
 
   it('Golden Invariant BR-9 in M3: Annexure B plots (prior purchases) are excluded from share register intake', () => {

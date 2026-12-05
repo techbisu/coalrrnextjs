@@ -8,19 +8,33 @@ import bcrypt from 'bcrypt'
 import type { NextRequest } from 'next/server'
 import { generateAndSendOTP } from '@/lib/otp'
 import { z } from 'zod'
+import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+import { validateCaptchaUseCase } from '@/infrastructure/di/modules/captcha.di'
 
 const EclLoginSchema = z.object({
   portal: z.literal('ecl'),
   email: z.string().min(3),
   password: z.string().min(1),
+  captcha_id: z.string().min(1, 'CAPTCHA ID is required'),
+  captcha_solution: z.string().min(1, 'CAPTCHA solution is required'),
 })
 
 const PublicLoginSchema = z.object({
   portal: z.literal('public'),
   mobile: z.string().regex(/^\d{10}$/),
+  captcha_id: z.string().min(1, 'CAPTCHA ID is required'),
+  captcha_solution: z.string().min(1, 'CAPTCHA solution is required'),
 })
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 10 req/min per IP, fail-closed (brute-force / OTP flood protection)
+  const rl = authRateLimiter.check(getClientIdentifier(req))
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '10', 'X-RateLimit-Remaining': '0' },
+    })
+  }
   try {
     const body = await req.json()
 
@@ -41,6 +55,17 @@ export async function POST(req: NextRequest) {
 
       const isPasswordValid = await bcrypt.compare(password, user.passwordHash)
       if (!isPasswordValid) return badRequest('Invalid email or password')
+
+      // CAPTCHA validation before OTP issuance
+      const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
+      const captchaRes = await validateCaptchaUseCase.execute(
+        parsed.data.captcha_id,
+        parsed.data.captcha_solution,
+        ipAddress
+      )
+      if (!captchaRes.valid) {
+        return badRequest(captchaRes.reason || 'Invalid or expired CAPTCHA')
+      }
 
       if (!user.isActive || user.verifiedAt === null) {
         return badRequest('Your account registration is pending administrative review. You cannot log in until verified and assigned roles by an administrator.')
@@ -74,6 +99,17 @@ export async function POST(req: NextRequest) {
       const { mobile } = parsed.data
       const digits = mobile.replace(/\D/g, '')
 
+      // CAPTCHA validation before OTP issuance
+      const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
+      const captchaRes = await validateCaptchaUseCase.execute(
+        parsed.data.captcha_id,
+        parsed.data.captcha_solution,
+        ipAddress
+      )
+      if (!captchaRes.valid) {
+        return badRequest(captchaRes.reason || 'Invalid or expired CAPTCHA')
+      }
+
       const registered = await findCitizenByMobile(digits)
       if (!registered) {
         return badRequest('Mobile number is not registered. Please register your account first.')
@@ -101,7 +137,6 @@ export async function POST(req: NextRequest) {
         return response
       }
 
-      const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
       const userAgent = req.headers.get('user-agent') || undefined
       const { sessionId, devOtp } = await generateAndSendOTP(
         null,

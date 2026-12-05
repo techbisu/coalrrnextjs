@@ -18,7 +18,7 @@ import { permissionSchema, updatePermissionSchema } from '@/shared/schemas/permi
 
 export async function createRoleAction(data: { name: string, display_name: string, guard_name?: string, description?: string, is_system?: boolean }): Promise<{ data?: any, error?: string }> {
   try {
-    await authorize('admin.roles.create')
+    await authorize('admin.roles.update')
     const user = await getCurrentUser()
     const parsed = roleSchema.safeParse(data)
     if (!parsed.success) {
@@ -78,7 +78,7 @@ export async function deleteRoleAction(id: string): Promise<{ success?: boolean,
 
 export async function createPermissionAction(data: { name: string, display_name: string, guard_name?: string, module?: string, group?: string, description?: string }): Promise<{ data?: any, error?: string }> {
   try {
-    await authorize('admin.permissions.create')
+    await authorize('admin.permissions.update')
     const user = await getCurrentUser()
     const parsed = permissionSchema.safeParse(data)
     if (!parsed.success) {

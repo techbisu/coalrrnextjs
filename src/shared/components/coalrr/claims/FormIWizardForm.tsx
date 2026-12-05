@@ -154,6 +154,16 @@ export function Wizard({
 
     if (initialCitizenProfile) {
       applyProfile(initialCitizenProfile);
+      if (initialCitizenProfile.pan_number) {
+        return;
+      }
+      // If SSR passed a PII-minimized citizenProfile (no pan_number), hydrate full profile on-demand when Wizard opens
+      fetch("/api/citizen/auth/me")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.citizen) applyProfile(data.citizen);
+        })
+        .catch(() => {});
       return;
     }
 

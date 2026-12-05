@@ -1,23 +1,27 @@
 import { NextResponse } from 'next/server';
 import { linkFileUseCase } from '@/infrastructure/di/Container';
+import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { getCurrentUser } from '@/lib/auth';
 import { getCurrentCitizen } from '@/lib/citizen-auth';
 
 export async function POST(request: Request) {
   try {
-    const user = await getCurrentUser();
-    const citizen = user ? null : await getCurrentCitizen().catch(() => null);
-
-    if (!user && !citizen) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    const owner_id = user ? user.id : citizen!.id;
+    // RBAC: require file.link permission (or wildcard)
+    const auth = await authorizeApi('*');
+    if (!auth.success) return auth.response;
+    const owner_id = auth.user.id;
 
     const body = await request.json();
     const { file_id, entity_type, entity_id, module, tags, tag, attachment_type, description } = body;
 
     if (!file_id || !entity_type || !entity_id) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+
+    // Ownership verification: only the file owner may link it
+    const existing = await linkFileUseCase['repo'].findById(file_id);
+    if (!existing || existing.file.ownerId !== owner_id) {
+      return NextResponse.json({ error: 'File not found or access denied' }, { status: 403 });
     }
 
     const result = await linkFileUseCase.execute({

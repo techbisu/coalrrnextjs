@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IAdminRoleRepository } from '../../domain/repositories/IAdminRoleRepository'
 import { AdminPermission } from '../../domain/entities/AdminPermission'
+import { ROLE_NAMES } from '@/core/config/rbac.config'
 import { auditQueue } from '@/infrastructure/di/Container'
 
 export type CreatePermissionInput = {
@@ -37,6 +38,15 @@ export class CreateAdminPermissionUseCase implements IUseCase<CreatePermissionIn
 
     try {
       const perm = await this.repo.createPermission(permResult.value)
+
+      // Auto-assign new permission to SUPER ADMIN role
+      const adminRoleResult = await this.repo.findAllRoles()
+      const superAdminRole = adminRoleResult.find(
+        (r) => r.name === ROLE_NAMES.SUPER_ADMINISTRATOR
+      )
+      if (superAdminRole) {
+        await this.repo.assignPermissionToRole(superAdminRole.id, perm.id)
+      }
 
       auditQueue.push({
         action: 'CREATE_PERMISSION',

@@ -13,6 +13,7 @@ import {
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { CLAIM_INACTIVE_STATES } from '@/core/config/claims.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 
 export class PrismaCitizenRepository implements ICitizenRepository {
@@ -313,6 +314,79 @@ export class PrismaCitizenRepository implements ICitizenRepository {
     return db.land_owner.findUnique({
       where: { pan_hash: panHash },
       select: { owner_id: true },
+    })
+  }
+
+  async countUnreadNotifications(params: {
+    citizenId: string
+    panHash?: string | null
+    mobile?: string | null
+  }): Promise<number> {
+    if (!params.citizenId || typeof db.notification_log?.count !== 'function') return 0
+    const orConditions: Array<Record<string, unknown>> = [{ recipient_id: params.citizenId }]
+    if (params.panHash) orConditions.push({ recipient_contact: params.panHash })
+    if (params.mobile) orConditions.push({ recipient_contact: params.mobile })
+
+    return db.notification_log.count({
+      where: {
+        OR: orConditions,
+        status: { not: 'READ' },
+      },
+    })
+  }
+
+  async findNomineePoolsForCitizen(params: {
+    panHash: string
+    ownerId?: string | null
+  }): Promise<any[]> {
+    const orPoolConditions: Array<Record<string, unknown>> = [{ nominee_pan_hash: params.panHash }]
+    if (params.ownerId) {
+      orPoolConditions.push({ owner_id: params.ownerId })
+      orPoolConditions.push({ nominee_pool_contribution: { some: { owner_id: params.ownerId } } })
+    }
+
+    return db.employment_nominee_pool.findMany({
+      where: { OR: orPoolConditions },
+      include: {
+        project: { select: { projCd: true, projNm: true } },
+        land_owner: { select: { full_name: true, pan_last4: true } },
+        nominee_pool_contribution: {
+          include: {
+            share_register: true,
+          },
+        },
+        application: true,
+      },
+      orderBy: { entry_ts: 'desc' },
+    })
+  }
+
+  async findEmploymentApplicationsByPanHash(panHash: string): Promise<any[]> {
+    if (!panHash) return []
+    return db.application.findMany({
+      where: { nominee_pan_hash: panHash },
+      include: {
+        project: { select: { projCd: true, projNm: true } },
+        nominee_pool: {
+          include: {
+            land_owner: { select: { full_name: true, pan_last4: true } },
+          },
+        },
+      },
+      orderBy: { entry_ts: 'desc' },
+    })
+  }
+
+  async findSignedFormAAttachmentsByPoolIds(
+    poolIds: string[]
+  ): Promise<Array<{ entity_id: string; file_id: string }>> {
+    if (poolIds.length === 0 || typeof db.file_attachment?.findMany !== 'function') return []
+    return db.file_attachment.findMany({
+      where: {
+        entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
+        entity_id: { in: poolIds },
+      },
+      select: { entity_id: true, file_id: true },
     })
   }
 }

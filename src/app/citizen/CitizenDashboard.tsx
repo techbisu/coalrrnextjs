@@ -2,74 +2,91 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import {
   Landmark, FileText, ShieldCheck, Loader2, Sprout,
-  Plus, ChevronRight, AlertCircle, CheckCircle2, Clock, HelpCircle,
-  Briefcase, Users, BarChart3, ArrowRight, ArrowLeft, Info, User, MapPin,
-  FilePlus2, BookOpen, Phone, RefreshCw, Star, Eye, Pencil, UploadCloud,
-  PenTool, Search, X, Sparkles, ExternalLink
+  Plus, ChevronRight, AlertCircle, CheckCircle2,
+  Briefcase, Users, BarChart3, ArrowRight, ArrowLeft, Info, MapPin,
+  FilePlus2, BookOpen, Phone, Star, Search, X, Sparkles, ExternalLink
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Input } from '@/shared/components/ui/input'
-import { Label } from '@/shared/components/ui/label'
 import { Dialog, DialogContent, DialogTitle } from '@/shared/components/ui/dialog'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useQuery } from '@tanstack/react-query'
-import { FormIWizardView } from '@/shared/components/coalrr/views/FormIWizardView'
-import {
-  DataTable,
-  SectionCard,
-  DocumentWorkspaceModal,
-} from '@/shared/components/coalrr'
-import type { Column } from '@/shared/components/coalrr'
+import { DataTable } from '@/shared/components/coalrr/DataTable'
 import type { Claim } from '@/shared/components/coalrr/claims/ClaimTypes'
 import { fetchClaims } from '@/shared/components/coalrr/claims/ClaimTypes'
-import { ClaimStatusBadge } from '@/shared/components/coalrr/claims/ClaimStatusBadge'
-import { FormIUploadWorkspaceModal } from '@/shared/components/coalrr/claims/FormIUploadWorkspaceModal'
-import { FormISubmissionSuccessDialog } from '@/shared/components/coalrr/claims/FormISubmissionSuccessDialog'
-import {
-  CitizenPaymentProgressDialog,
-  PaymentStatusBadge,
-  type CitizenPaymentStatus,
-  type CitizenDisbursementStatus,
-} from './components/CitizenPaymentProgressDialog'
+import type { CitizenPaymentStatus } from './components/PaymentStatusBadge'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { citizenConfig } from '@/core/config/citizen.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
-import { NomineeDashboardView } from './components/NomineeDashboardView'
-import { CitizenDocumentLockerCard } from './components/CitizenDocumentLockerCard'
-import { CitizenPossessionStatusCard } from './components/CitizenPossessionStatusCard'
 import { createCitizenDashboardColumns, type CitizenDashboardCallbacks } from './CitizenDashboardColumns'
 
-function formatNumber(value: string | number | undefined | null, decimals = 2): string {
-  const num = typeof value === 'number' ? value : parseFloat(String(value || 0))
-  return isNaN(num) ? '0.00' : num.toFixed(decimals)
-}
-
-function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; name: string }) {
-  const [hasError, setHasError] = useState(false)
-  const initial = (name?.[0] || 'U').toUpperCase()
-
-  if (!photoDocId || hasError) {
-    return (
-      <div className="w-9 h-9 rounded-full bg-success-50 dark:bg-success-950/60 border border-success-300 dark:border-success-800 flex items-center justify-center text-xs font-bold text-success-800 dark:text-success-200 shrink-0">
-        {initial}
+const FormIWizardView = dynamic(
+  () => import('@/shared/components/coalrr/views/FormIWizardView').then((m) => m.FormIWizardView),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex flex-col items-center justify-center gap-3 py-24">
+        <Loader2 className="h-8 w-8 animate-spin text-success-500" />
+        <p className="text-sm text-muted-foreground">Loading Form-I workspace…</p>
       </div>
-    )
+    ),
   }
+)
 
-  return (
-    <img
-      src={`/api/files/${photoDocId}/download`}
-      alt={name || 'Applicant'}
-      className="w-9 h-9 rounded-full object-cover border-2 border-success-500/40 shadow-xs shrink-0 bg-muted-100 dark:bg-muted-800"
-      onError={() => setHasError(true)}
-    />
-  )
-}
+const NomineeDashboardView = dynamic(
+  () => import('./components/NomineeDashboardView').then((m) => m.NomineeDashboardView),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex flex-col items-center justify-center gap-3 py-16">
+        <Loader2 className="h-8 w-8 animate-spin text-brand" />
+        <p className="text-sm text-muted-foreground">Loading nominee portal…</p>
+      </div>
+    ),
+  }
+)
+
+const FormIUploadWorkspaceModal = dynamic(
+  () =>
+    import('@/shared/components/coalrr/claims/FormIUploadWorkspaceModal').then(
+      (m) => m.FormIUploadWorkspaceModal
+    ),
+  { ssr: false }
+)
+
+const FormISubmissionSuccessDialog = dynamic(
+  () =>
+    import('@/shared/components/coalrr/claims/FormISubmissionSuccessDialog').then(
+      (m) => m.FormISubmissionSuccessDialog
+    ),
+  { ssr: false }
+)
+
+const CitizenPaymentProgressDialog = dynamic(
+  () =>
+    import('./components/CitizenPaymentProgressDialog').then(
+      (m) => m.CitizenPaymentProgressDialog
+    ),
+  { ssr: false }
+)
+
+const CitizenDocumentLockerCard = dynamic(
+  () =>
+    import('./components/CitizenDocumentLockerCard').then((m) => m.CitizenDocumentLockerCard),
+  { ssr: false }
+)
+
+const CitizenPossessionStatusCard = dynamic(
+  () =>
+    import('./components/CitizenPossessionStatusCard').then((m) => m.CitizenPossessionStatusCard),
+  { ssr: false }
+)
 
 interface CapabilityClaim {
   id: string
@@ -85,17 +102,22 @@ interface CapabilityClaim {
   pan_number?: string | null
   pan_number_masked?: string | null
   signed_form_i_doc_id?: string | null
-  form_v_eligible: boolean
+  form_v_eligible: boolean | null
   ecl_approval_status: string | null
   bank_name?: string | null
   bank_branch?: string | null
   bank_account_number?: string | null
+  bank_account_number_mask?: string | null
+  account_number_mask?: string | null
   bank_ifsc?: string | null
+  plot_count?: number
+  own_share_acres?: number
+  entry_ts?: string
   plots: {
     id: string
     plot_no: string | null
     khatian_no: string | null
-    own_share_acres: string
+    own_share_acres: string | number
     opted_monetary: boolean
     title_approval_status: string
   }[]
@@ -103,7 +125,7 @@ interface CapabilityClaim {
 
 export type CitizenPersona = 'DUAL' | 'PURE_NOMINEE' | 'PURE_LANDOWNER' | 'PAF_MEMBER' | 'UNLINKED'
 
-interface Capabilities {
+export interface Capabilities {
   land_owner_id: string | null
   kyc_status: string
   claims: CapabilityClaim[]
@@ -119,25 +141,6 @@ interface Capabilities {
   is_both?: boolean
 }
 
-const CLAIM_STATE_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  // UI display label, not a workflow stage comparison
-  // eslint-disable-next-line no-restricted-syntax
-  DRAFT:         { label: 'Draft',            color: 'bg-muted-100 text-muted-700 border-muted-200',       icon: <Clock className="h-3.5 w-3.5" /> },
-  // UI display label, not a workflow stage comparison
-  // eslint-disable-next-line no-restricted-syntax
-  SUBMITTED:     { label: 'Submitted',        color: 'bg-info-50 text-info-700 border-info-200',           icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
-  UNDER_REVIEW:  { label: 'Under Review',     color: 'bg-warning-50 text-warning-700 border-warning-200',        icon: <Clock className="h-3.5 w-3.5" /> },
-  // UI display label, not a workflow stage comparison
-  // eslint-disable-next-line no-restricted-syntax
-  APPROVED:      { label: 'Approved',         color: 'bg-success-50 text-success-700 border-success-200',  icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
-  RELEASED:      { label: 'Payment Released', color: 'bg-info-50 text-info-700 border-info-200',     icon: <ArrowRight className="h-3.5 w-3.5" /> },
-  SETTLED:       { label: 'Payment Settled',  color: 'bg-brand-soft text-brand-soft-foreground border-brand-soft',     icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
-  PAID:          { label: 'Paid & Disbursed', color: 'bg-success-50 text-success-700 border-success-200',  icon: <Star className="h-3.5 w-3.5" /> },
-  // UI display label, not a workflow stage comparison
-  // eslint-disable-next-line no-restricted-syntax
-  REJECTED:      { label: 'Rejected',         color: 'bg-red-50 text-red-700 border-red-200',              icon: <AlertCircle className="h-3.5 w-3.5" /> },
-}
-
 export type FormIClaimDTO = Claim
 
 export interface CitizenDashboardProps {
@@ -145,6 +148,7 @@ export interface CitizenDashboardProps {
   panLast4: string
   kycStatus: string
   initialClaims?: FormIClaimDTO[]
+  initialCapabilities?: Capabilities | null
   initialKycStatus?: string
   citizenProfile?: any
 }
@@ -154,76 +158,76 @@ export function CitizenDashboard({
   panLast4,
   kycStatus,
   initialClaims,
+  initialCapabilities,
   initialKycStatus,
   citizenProfile,
 }: CitizenDashboardProps) {
   const currentKycStatus = initialKycStatus || kycStatus
   const t = useAppTranslation('citizen')
   const router = useRouter()
-  const [caps, setCaps] = useState<Capabilities | null>(null)
-  const [loading, setLoading] = useState(true)
   const [formIMode, setFormIMode] = useState<"wizard" | "view" | "ecl_view" | null>(null)
   const [selectedClaim, setSelectedClaim] = useState<any | null>(null)
-  const [dualPersonaMode, setDualPersonaMode] = useState<'LANDOWNER' | 'NOMINEE'>('LANDOWNER')
+  const [dualPersonaMode, setDualPersonaMode] = useState<'LANDOWNER' | 'NOMINEE'>(() =>
+    initialCapabilities?.persona === 'PURE_NOMINEE' ? 'NOMINEE' : 'LANDOWNER'
+  )
 
   // Filter & Search states for Claims Table
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [uploadingClaim, setUploadingClaim] = useState<Claim | null>(null)
   const [submittedSuccessClaim, setSubmittedSuccessClaim] = useState<Claim | null>(null)
-  const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
-  const [workspaceTemplateCode, setWorkspaceTemplateCode] = useState('FORM_I')
-  const [workspaceClaimId, setWorkspaceClaimId] = useState<string | null>(null)
 
   // Payment Tracking Modal State & Real-time Query
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [selectedPaymentClaimId, setSelectedPaymentClaimId] = useState<string | null>(null)
 
+  const hasInitialCaps = initialCapabilities !== undefined && initialCapabilities !== null
+  const [initialCapsTimestamp] = useState(() => (hasInitialCaps ? Date.now() : undefined))
+
   const {
-    data: paymentStatusesData = [],
-    isLoading: isPaymentStatusLoading,
-    refetch: refetchPaymentStatus,
-    isRefetching: isPaymentStatusRefetching,
-  } = useQuery<CitizenPaymentStatus[]>({
-    queryKey: ['citizen-payment-status'],
+    data: caps = null,
+    isLoading: isCapsLoading,
+    isError: isCapsError,
+    refetch: refetchCaps,
+  } = useQuery<Capabilities | null>({
+    queryKey: ['citizen-capabilities'],
     queryFn: async () => {
-      const res = await fetch('/api/citizen/payment-status')
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) return []
-        throw new Error('Failed to load payment status')
-      }
-      const data = await res.json()
-      return Array.isArray(data) ? data : []
+      const r = await fetch('/api/citizen/capabilities')
+      if (!r.ok) throw new Error('Failed to load')
+      const d = await r.json()
+      return d.capabilities ?? null
     },
-    staleTime: 30000,
+    initialData: hasInitialCaps ? initialCapabilities : undefined,
+    initialDataUpdatedAt: initialCapsTimestamp,
+    staleTime: hasInitialCaps ? 60_000 : 0,
+    refetchOnMount: !hasInitialCaps,
+    refetchOnWindowFocus: false,
   })
 
-  const paymentStatusByClaimId = React.useMemo(() => {
-    const map = new Map<string, CitizenPaymentStatus>()
-    for (const p of paymentStatusesData) {
-      if (p.claim_id) {
-        map.set(p.claim_id, p)
-      }
+  useEffect(() => {
+    if (isCapsError && !caps) {
+      toast.error('Failed to load your entitlements')
     }
-    return map
-  }, [paymentStatusesData])
+  }, [isCapsError, caps])
+
+  const loading = isCapsLoading && !caps
+
+  const loadCaps = React.useCallback(() => {
+    void refetchCaps()
+  }, [refetchCaps])
+
+  const hasInitialClaims = Array.isArray(initialClaims)
+  const [initialClaimsTimestamp] = useState(() => (hasInitialClaims ? Date.now() : undefined))
 
   const { data: claimsQueryData, isLoading: isClaimsLoading, refetch: refetchClaims } = useQuery({
     queryKey: ['citizen-claims'],
     queryFn: () => fetchClaims(true),
     initialData: initialClaims,
+    initialDataUpdatedAt: initialClaimsTimestamp,
+    staleTime: hasInitialClaims ? 60_000 : 0,
+    refetchOnMount: !hasInitialClaims,
+    refetchOnWindowFocus: false,
   })
-
-  const loadCaps = () => {
-    setLoading(true)
-    fetch('/api/citizen/capabilities')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Failed to load'))))
-      .then((d) => setCaps(d.capabilities))
-      .catch(() => toast.error('Failed to load your entitlements'))
-      .finally(() => setLoading(false))
-  }
-
-  useEffect(() => { loadCaps() }, [])
 
   useEffect(() => {
     if (caps?.persona === 'PURE_NOMINEE') {
@@ -231,7 +235,6 @@ export function CitizenDashboard({
     }
   }, [caps?.persona])
 
-  const claims = caps?.claims ?? []
   const shareEntries = caps?.share_register_entries ?? []
   const pafFamily = (caps?.paf_families && caps.paf_families.length > 0) ? caps.paf_families[0] : null
   const isKycVerified = currentKycStatus === 'VERIFIED'
@@ -289,6 +292,42 @@ export function CitizenDashboard({
 
     return list
   }, [claimsQueryData, caps?.claims, fullName, panLast4])
+
+  const showLandownerSection =
+    Boolean(caps) &&
+    caps?.persona !== 'PAF_MEMBER' &&
+    ((caps?.persona !== 'PURE_NOMINEE' && caps?.persona !== 'DUAL') || dualPersonaMode === 'LANDOWNER')
+
+  const {
+    data: paymentStatusesData = [],
+    isLoading: isPaymentStatusLoading,
+    refetch: refetchPaymentStatus,
+    isRefetching: isPaymentStatusRefetching,
+  } = useQuery<CitizenPaymentStatus[]>({
+    queryKey: ['citizen-payment-status'],
+    queryFn: async () => {
+      const res = await fetch('/api/citizen/payment-status')
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) return []
+        throw new Error('Failed to load payment status')
+      }
+      const data = await res.json()
+      return Array.isArray(data) ? data : []
+    },
+    enabled: showLandownerSection && claimsList.length > 0,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  })
+
+  const paymentStatusByClaimId = React.useMemo(() => {
+    const map = new Map<string, CitizenPaymentStatus>()
+    for (const p of paymentStatusesData) {
+      if (p.claim_id) {
+        map.set(p.claim_id, p)
+      }
+    }
+    return map
+  }, [paymentStatusesData])
 
   const filteredClaims = React.useMemo(() => {
     return claimsList.filter((c: any) => {
@@ -443,25 +482,25 @@ export function CitizenDashboard({
           {caps?.persona === 'DUAL' && (
             <div className="flex items-center gap-1.5 rounded-lg border border-brand-soft-ring bg-brand-soft px-3 py-2 text-xs text-brand-soft-foreground dark:border-brand-foreground-strong dark:bg-brand-foreground-strong dark:text-brand-soft-foreground font-semibold">
               <Sparkles className="h-4 w-4 text-brand" />
-              Persona: <span className="font-bold">{t('citizen.dual_entitlement', 'Dual Entitlement')}</span>
+              Persona: <span className="font-bold">{t('dual_entitlement', 'Dual Entitlement')}</span>
             </div>
           )}
           {caps?.persona === 'PURE_NOMINEE' && (
             <div className="flex items-center gap-1.5 rounded-lg border border-brand-soft-ring bg-brand-soft px-3 py-2 text-xs text-brand-soft-foreground dark:border-brand-foreground-strong dark:bg-brand-foreground-strong dark:text-brand-soft-foreground font-semibold">
               <Briefcase className="h-4 w-4 text-brand" />
-              Persona: <span className="font-bold">{t('citizen.employment_nominee', 'Employment Nominee Candidate')}</span>
+              Persona: <span className="font-bold">{t('employment_nominee', 'Employment Nominee Candidate')}</span>
             </div>
           )}
           {caps?.persona === 'PAF_MEMBER' && (
             <div className="flex items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs text-brand-700 dark:border-brand-800 dark:bg-brand-950 dark:text-brand-300 font-semibold">
               <Users className="h-4 w-4 text-brand-600" />
-              Persona: <span className="font-bold">{t('citizen.paf_family_member', 'PAF Family Member')}</span>
+              Persona: <span className="font-bold">{t('paf_family_member', 'PAF Family Member')}</span>
             </div>
           )}
           {caps?.persona === 'PURE_LANDOWNER' && (
             <div className="flex items-center gap-1.5 rounded-lg border border-success-300 bg-success-50 px-3 py-2 text-xs text-success-700 dark:border-success-800 dark:bg-success-950 dark:text-success-300 font-semibold">
               <Landmark className="h-4 w-4 text-success-600" />
-              Persona: <span className="font-bold">{t('citizen.registered_landowner', 'Registered Landowner')}</span>
+              Persona: <span className="font-bold">{t('registered_landowner', 'Registered Landowner')}</span>
             </div>
           )}
 
@@ -496,10 +535,10 @@ export function CitizenDashboard({
                 <Briefcase className="h-5 w-5 text-brand shrink-0" />
                 <div>
                   <h3 className="text-xs font-bold text-foreground">
-                    {t('citizen.active_nominee_profile', 'Active Nominee Profile · Own Land Acquired by ECL?')}
+                    {t('active_nominee_profile', 'Active Nominee Profile · Own Land Acquired by ECL?')}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    {t('citizen.own_land_desc', 'If you own land in an ECL acquisition project, you can submit Form-I without needing a pre-registered share.')}
+                    {t('own_land_desc', 'If you own land in an ECL acquisition project, you can submit Form-I without needing a pre-registered share.')}
                   </p>
                 </div>
               </div>
@@ -556,7 +595,7 @@ export function CitizenDashboard({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-500/10 px-3 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300">
                       <Users className="h-3.5 w-3.5" />
-                      {t('citizen.project_affected_family_member', 'Project Affected Family (PAF) Member')}
+                      {t('project_affected_family_member', 'Project Affected Family (PAF) Member')}
                     </span>
                     {pafFamily?.paf_id && (
                       <Badge variant="outline" className="border-brand-300 text-brand-700 dark:border-brand-700 dark:text-brand-300 text-xs font-mono">
@@ -1165,11 +1204,11 @@ export function CitizenDashboard({
                     <div className="rounded-2xl bg-muted/60 p-4 mb-4">
                       <Sprout className="h-10 w-10 text-muted-foreground/50" />
                     </div>
-                    <p className="text-sm font-semibold">{t('citizen.no_claims_filed', 'No Form-I Claims Filed Yet')}</p>
+                    <p className="text-sm font-semibold">{t('no_claims_filed', 'No Form-I Claims Filed Yet')}</p>
                     <p className="mt-1.5 text-xs text-muted-foreground max-w-sm">
                       {isKycVerified
-                        ? t('citizen.file_new_claim_desc', 'Click "File New Claim" to start filing your Form-I land acquisition compensation claim.')
-                        : t('citizen.kyc_required_to_file', 'Complete your KYC verification first to become eligible to file Form-I land compensation claims.')}
+                        ? t('file_new_claim_desc', 'Click "File New Claim" to start filing your Form-I land acquisition compensation claim.')
+                        : t('kyc_required_to_file', 'Complete your KYC verification first to become eligible to file Form-I land compensation claims.')}
                     </p>
                     {isKycVerified ? (
                       <Button
@@ -1259,15 +1298,17 @@ export function CitizenDashboard({
         )}
 
       {/* Form-I Submission Success Dialog */}
-      <FormISubmissionSuccessDialog
-        claim={submittedSuccessClaim}
-        isCitizenPortal={true}
-        onClose={() => setSubmittedSuccessClaim(null)}
-        onProceedToUpload={(claim) => {
-          setSubmittedSuccessClaim(null)
-          setUploadingClaim(claim)
-        }}
-      />
+      {submittedSuccessClaim && (
+        <FormISubmissionSuccessDialog
+          claim={submittedSuccessClaim}
+          isCitizenPortal={true}
+          onClose={() => setSubmittedSuccessClaim(null)}
+          onProceedToUpload={(claim) => {
+            setSubmittedSuccessClaim(null)
+            setUploadingClaim(claim)
+          }}
+        />
+      )}
 
       {/* Upload Workspace Dialog */}
       <Dialog
@@ -1290,24 +1331,18 @@ export function CitizenDashboard({
         </DialogContent>
       </Dialog>
 
-      {/* Document Engine Workspace Modal */}
-      <DocumentWorkspaceModal
-        isOpen={isWorkspaceOpen}
-        onOpenChange={setIsWorkspaceOpen}
-        templateCode={workspaceTemplateCode}
-        businessId={workspaceClaimId || ''}
-      />
-
       {/* Citizen Payment Progress Tracking Dialog (§3.5 Payment Invisibility) */}
-      <CitizenPaymentProgressDialog
-        open={isPaymentModalOpen}
-        onOpenChange={setIsPaymentModalOpen}
-        claims={claimsList}
-        initialClaimId={selectedPaymentClaimId}
-        paymentStatuses={paymentStatusesData}
-        onRefreshOverall={refetchPaymentStatus}
-        isOverallLoading={isPaymentStatusRefetching}
-      />
+      {isPaymentModalOpen && (
+        <CitizenPaymentProgressDialog
+          open={isPaymentModalOpen}
+          onOpenChange={setIsPaymentModalOpen}
+          claims={claimsList}
+          initialClaimId={selectedPaymentClaimId}
+          paymentStatuses={paymentStatusesData}
+          onRefreshOverall={refetchPaymentStatus}
+          isOverallLoading={isPaymentStatusRefetching}
+        />
+      )}
     </div>
   )
 }

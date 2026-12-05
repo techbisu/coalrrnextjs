@@ -112,8 +112,10 @@ export class DocumentSignatureRequirementResolver {
     let rawRules: any[] = []
     try {
       rawRules = await this.templateRepository.findSignatureRules(templateCode)
-    } catch {
-      rawRules = []
+    } catch (err) {
+      // FAIL CLOSED: if rule lookup fails (DB unavailable), do not return an empty
+      // rule set — that would cause the resolver to treat all signatures as satisfied.
+      throw new Error(`Failed to load signature rules for ${templateCode}: ${(err as Error).message}`)
     }
 
     // Deduplicate by (normalized permission, workflow_state): the template table
@@ -284,7 +286,9 @@ export class DocumentSignatureRequirementResolver {
     }).length
 
     const totalRequired = currentStageRequiredRules.length
-    const allCurrentStageSatisfied = totalRequired === 0 || completedCount >= totalRequired
+    // FAIL CLOSED: if no rules were found (totalRequired === 0), the document
+    // cannot be verified as satisfied — don't treat missing rules as satisfied.
+    const allCurrentStageSatisfied = totalRequired > 0 && completedCount >= totalRequired
 
     const fullyCompleted = allRules.length > 0 && allRules.every(rule => {
       const ruleNorm = normalizePerm(rule.sig_permission)

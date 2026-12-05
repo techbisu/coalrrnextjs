@@ -13,6 +13,7 @@ import type {
   FlowDefinition,
   WorkflowStateMachine,
 } from './types'
+import type { TxClient } from '@/core/database/ITransactionManager'
 import { getSeedMilestoneDefinitions } from '@/core/config/milestone.config'
 import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
 import {
@@ -107,12 +108,17 @@ export const GUARDS: Record<string, GuardFn> = {
         '@/core/workflow/guards/ChecklistFullySatisfiedGuard'
       )
       const targetAction = ctx.action || ctx.edge?.action
+      // GuardContext.tx is structural so guards and their tests can pass partial client
+      // mocks or the extended Prisma client; the checklist use case needs a transaction
+      // client for its delegate reads, so narrow it once here.
+      const tx = ctx.tx as TxClient | undefined
       const res = await checklistFullySatisfiedGuard.checkPhaseChecklistRequirement(
         ctx.entityType,
         ctx.entityId,
         ctx.fromState,
         ctx.toState,
-        targetAction
+        targetAction,
+        tx
       )
 
       if (res.isFailure) {

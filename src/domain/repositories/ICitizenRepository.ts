@@ -110,4 +110,12 @@ export interface ICitizenRepository {
     updtBy?: string
   }): Promise<void>
   findLandOwnerByPanHash(panHash: string): Promise<{ owner_id: string } | null>
+  countUnreadNotifications?(params: {
+    citizenId: string
+    panHash?: string | null
+    mobile?: string | null
+  }): Promise<number>
+  findNomineePoolsForCitizen?(params: { panHash: string; ownerId?: string | null }): Promise<any[]>
+  findEmploymentApplicationsByPanHash?(panHash: string): Promise<any[]>
+  findSignedFormAAttachmentsByPoolIds?(poolIds: string[]): Promise<Array<{ entity_id: string; file_id: string }>>
 }

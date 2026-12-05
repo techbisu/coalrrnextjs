@@ -41,7 +41,6 @@ import { STATUTORY_VESTING_STATES } from './sections/ProposalHeaderBar'
 import {
   ChecklistTab,
   MilestonesTab,
-  ProposalFormsTab,
   ProposalRatesTab,
   StageProgressLine,
   mapUserRole,
@@ -237,7 +236,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
     schedule.items?.length,
   ])
 
-  // Define the 5 canonical WorkflowWorkspaceTab items
+  // Define the 4 canonical WorkflowWorkspaceTab items
   const tabs: WorkflowWorkspaceTab[] = useMemo(() => {
     return [
       {
@@ -277,26 +276,10 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
         content: <ChecklistTab schedule={schedule} onChanged={handleProcessUpdated} />,
       },
       {
-        id: 'forms',
-        label: t('tabs.forms', 'Forms'),
-        icon: FileCheck2,
-        badge: isLimitBreached ? (
-          <span className="ml-1.5 flex h-2 w-2 rounded-full bg-destructive" />
-        ) : undefined,
-        content: (
-          <ProposalFormsTab
-            schedule={schedule}
-            formXXIIStatus={formXXIIStatus}
-            onOpenFormXXII={() => handleOpenWorkspace('FORM_XXII')}
-            onOpenFormVII={() => handleOpenWorkspace('FORM_VII')}
-          />
-        ),
-      },
-      {
         id: 'rates',
         label: t('tabs.rates', 'Rates'),
         icon: Landmark,
-        content: <ProposalRatesTab schedule={schedule} />,
+        content: <div className="p-4">{t('tabs.rates', 'Rates')}</div>,
       },
       {
         id: 'milestones',
@@ -312,8 +295,8 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
     promoteCostSheet,
     handleProcessUpdated,
     isLimitBreached,
-    formXXIIStatus,
   ])
+
 
   return (
     <>

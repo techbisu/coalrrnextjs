@@ -69,6 +69,48 @@ describe('DataTable column ordering and responsiveness', () => {
     expect(headerCells[3].textContent).toContain('Net Area');
   });
 
+  it('keeps columns without an explicit priority visible at every viewport', () => {
+    const cols: Column<TestItem>[] = [
+      { key: 'plot_number', header: 'Plot', render: (r) => <span>{r.plot_number}</span> },
+      { key: 'land_type', header: 'Type', render: (r) => <span>{r.land_type}</span> },
+    ];
+
+    render(
+      <DataTable
+        columns={cols}
+        data={mockData}
+        getRowId={(r) => r.id}
+        searchable={false}
+      />
+    );
+
+    // A missing `priority` must not hide the column: cells and headers stay visible.
+    for (const cell of [...screen.getAllByRole('columnheader'), ...screen.getAllByRole('cell')]) {
+      expect(cell.className).not.toMatch(/hidden/);
+    }
+    expect(screen.getByText('Agricultural')).toBeDefined();
+  });
+
+  it('hides a prioritized column only below its breakpoint', () => {
+    const cols: Column<TestItem>[] = [
+      { key: 'plot_number', header: 'Plot', priority: 3, render: (r) => <span>{r.plot_number}</span> },
+    ];
+
+    render(
+      <DataTable
+        columns={cols}
+        data={mockData}
+        getRowId={(r) => r.id}
+        searchable={false}
+      />
+    );
+
+    const header = screen.getAllByRole('columnheader')[0];
+    expect(header.className).toMatch(/\bhidden\b/);
+    expect(header.className).toContain('lg:table-cell');
+    expect(header.className).not.toContain('lg:hidden');
+  });
+
   it('renders table data rows correctly under their respective columns', () => {
     render(
       <DataTable

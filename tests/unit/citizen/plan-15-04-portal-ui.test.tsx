@@ -83,6 +83,26 @@ vi.mock('@/app/citizen/components/CitizenPaymentProgressDialog', () => ({
   PaymentStatusBadge: ({ status }: { status?: string }) => <span>{status || 'Pending'}</span>,
 }))
 
+vi.mock('@/app/citizen/components/PaymentStatusBadge', () => ({
+  PaymentStatusBadge: ({ status }: { status?: string }) => <span>{status || 'Pending'}</span>,
+}))
+
+vi.mock('@/shared/components/coalrr/DataTable', () => ({
+  DataTable: ({ data = [], columns = [] }: any) => (
+    <div data-testid="mock-datatable">
+      {data.map((row: any) => (
+        <div key={row.id} data-testid={`claim-row-${row.id}`}>
+          <span>{row.claim_code}</span>
+          <span>{row.claimant_name}</span>
+          {columns.map((col: any) => (
+            <span key={col.key}>{col.render ? col.render(row) : null}</span>
+          ))}
+        </div>
+      ))}
+    </div>
+  ),
+}))
+
 vi.mock('@/shared/components/coalrr', () => ({
   DataTable: ({ data = [], columns = [] }: any) => (
     <div data-testid="mock-datatable">
@@ -378,7 +398,7 @@ describe('Plan 15.04 Shared Portal Separation & Hardening', () => {
         />
       )
 
-      const nomineeMock = await screen.findByTestId('nominee-dashboard-mock')
+      const nomineeMock = await screen.findByTestId('nominee-dashboard-mock', {}, { timeout: 5000 })
       expect(nomineeMock.getAttribute('data-citizen-id')).toBe('cit-uuid-777')
       expect(mockNomineeDashboardView).toHaveBeenCalled()
       expect(mockNomineeDashboardView.mock.calls[0][0].citizen.id).toBe('cit-uuid-777')

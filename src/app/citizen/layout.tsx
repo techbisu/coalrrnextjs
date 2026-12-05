@@ -2,6 +2,7 @@ import React from 'react'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
+import { Container } from '@/infrastructure/di/Container'
 import { CitizenHeader } from './components/CitizenHeader'
 import { CitizenFooter } from './components/CitizenFooter'
 
@@ -42,9 +43,32 @@ export default async function CitizenLayout({
     return <>{children}</>
   }
 
+  let initialUnreadCount = 0
+  if (citizen) {
+    try {
+      initialUnreadCount =
+        (await Container.citizenRepository.countUnreadNotifications?.({
+          citizenId: citizen.id,
+          panHash: citizen.pan_hash,
+          mobile: citizen.mobile,
+        })) ?? 0
+    } catch {
+      initialUnreadCount = 0
+    }
+  }
+
+  const safeHeaderCitizen = citizen
+    ? {
+        id: citizen.id,
+        full_name: citizen.full_name,
+        pan_last4: citizen.pan_last4,
+        kyc_status: citizen.kyc_status,
+      }
+    : null
+
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-success-500/20 selection:text-success-900 dark:selection:text-success-200">
-      <CitizenHeader citizen={citizen} />
+      <CitizenHeader citizen={safeHeaderCitizen} initialUnreadCount={initialUnreadCount} />
       <main className="flex-1 flex flex-col w-full">
         {children}
       </main>

@@ -1,6 +1,7 @@
 'use client'
 
 import React, { createContext, useContext, ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { UserScopeDetails } from '@/core/authorization/services/UserScopeService'
 
@@ -30,6 +31,12 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
+  const pathname = (typeof usePathname === 'function' ? usePathname() : '') ?? ''
+  const isCitizenRoute =
+    pathname === '/citizen' ||
+    pathname.startsWith('/citizen/') ||
+    pathname === '/login' ||
+    pathname.startsWith('/register')
 
   const { data: user, isLoading } = useQuery<AuthUser | null>({
     queryKey: ['auth', 'me'],
@@ -39,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await res.json()
       return data?.user || null
     },
+    enabled: !isCitizenRoute,
     staleTime: 5 * 60 * 1000, // 5 minutes
     retry: false,
   })

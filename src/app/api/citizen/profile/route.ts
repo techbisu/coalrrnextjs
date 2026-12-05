@@ -84,7 +84,7 @@ export async function GET(_req: NextRequest) {
         father_husband_name: account?.father_husband_name || citizen.father_husband_name || null,
         gender: account?.gender || citizen.gender || null,
         date_of_birth: account?.date_of_birth || citizen.date_of_birth || null,
-        kyc_status: account?.kyc_status || citizen.kyc_status || 'VERIFIED',
+        kyc_status: account?.kyc_status || citizen.kyc_status || 'UNVERIFIED',
         masked_pan: maskedPan,
         pan_last4: panLast4,
         masked_mobile: plainMobile ? `${plainMobile.slice(0, 2)}••••••${plainMobile.slice(-2)}` : '••••••••••',

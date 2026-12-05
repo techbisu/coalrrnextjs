@@ -1,9 +1,7 @@
 import { getRequestConfig } from 'next-intl/server';
 import { cookies } from 'next/headers';
 import { LocalizationEngine } from './services/LocalizationEngine';
-
-export const LOCALE_COOKIE_NAME = 'NEXT_LOCALE';
-export const DEFAULT_LOCALE = 'en';
+import { DEFAULT_LOCALE, LOCALE_COOKIE_NAME } from './locale.constants';
 
 export default getRequestConfig(async () => {
   const cookieStore = await cookies();

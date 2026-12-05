@@ -41,7 +41,7 @@ export async function fetchUsersAction(): Promise<{ data?: any[], error?: string
 
 export async function createUserAction(data: any): Promise<{ data?: any, error?: string }> {
   try {
-    await authorize('admin.users.create')
+    await authorize('admin.users.update')
     const currentUser = await getCurrentUser()
     const parsed = userSchema.safeParse(data)
     if (!parsed.success) {

@@ -2182,6 +2182,7 @@ model payroll_line {
   asset_type              asset_type? @relation(fields: [asset_type_id], references: [asset_type_id], onDelete: NoAction, onUpdate: NoAction, map: "payroll_line_asset_type_id_fkey")
 
   @@unique([payroll_id, paf_id, asset_class], map: "uq_rnr_payroll_line_grant", where: raw("(((line_kind)::text = 'GRANT'::text) AND (supersedes_id IS NULL))"))
+  @@unique([payroll_id, paf_id, line_kind], map: "uq_rnr_payroll_line_nongrant_dedup", where: raw("((line_kind IS NOT NULL) AND ((line_kind)::text <> 'GRANT'::text) AND (supersedes_id IS NULL))"))
   @@index([payroll_id, line_kind], map: "idx_rnl_kind")
   @@index([paf_id], map: "idx_rnl_paf")
   @@index([payroll_id], map: "idx_rnl_payroll")
@@ -2370,7 +2371,7 @@ model order_line {
   order_id         String          @db.Uuid
   source_module    String          @db.VarChar(30)
   payroll_id       String
-  payroll_line_id  String          @unique(map: "uq_dol_once")
+  payroll_line_id  String          @unique(map: "uq_dol_once", where: raw("((status IS NOT NULL) AND ((status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'REVERSED'::character varying, 'VOIDED'::character varying])::text[])))"))
   share_reg_id     String?
   claim_id         String?
   paf_id           String?
@@ -2379,6 +2380,7 @@ model order_line {
   amount           Decimal         @db.Decimal(18, 2)
   ledger_entry_id  String?
   monetary_in_lieu Boolean         @default(false)
+  status           String          @default("DRAFT") @db.VarChar(25)
   share_register   share_register? @relation(fields: [share_reg_id], references: [share_reg_id], onDelete: Restrict, map: "fk_order_line_share_reg")
   order            order           @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction, map: "order_line_order_id_fkey")
 
@@ -3073,6 +3075,22 @@ model resettlement_candidate {
   @@index([proj_cd, status], map: "idx_resettlement_candidate_proj_status")
   @@index([proposal_id], map: "idx_resettlement_candidate_proposal")
   @@schema("rnr")
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model v_chk_count {
+  count BigInt?
+
+  @@ignore
+  @@schema("acquisition")
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model v_trg_count {
+  count BigInt?
+
+  @@ignore
+  @@schema("acquisition")
 }
 
 enum ScopeLevel {

@@ -19,6 +19,7 @@ import { Label } from '@/shared/components/ui/label'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/shared/components/ui/card'
 import { Progress } from '@/shared/components/ui/progress'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { toast } from 'sonner'
 import {
@@ -88,6 +89,7 @@ export function SimplifiedPossessionFlow({
   acqModeId = ACQ_MODE_ID.DIRECT_PURCHASE,
   onSuccess,
 }: SimplifiedPossessionFlowProps) {
+  const t = useAppTranslation('possession')
   const qc = useQueryClient()
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
 
@@ -95,7 +97,7 @@ export function SimplifiedPossessionFlow({
   const isDirectPurchase = acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE
   const isRfctlarr = acqModeId === ACQ_MODE_ID.RFCTLARR
 
-  // ── Step 1: Selected Plots State ──────────────────────────
+  // ── Step 1: {t('possession_flow.summary_selected_plots')} State ──────────────────────────
   const [selectedPlotIds, setSelectedPlotIds] = useState<string[]>([])
 
   // ── Step 2: Verification Details ──────────────────────────
@@ -163,7 +165,7 @@ export function SimplifiedPossessionFlow({
   // Default selection to all pending plots on initial load
   useEffect(() => {
     if (plots.length > 0 && selectedPlotIds.length === 0) {
-      const pending = plots.filter((p) => p.poss_status !== 'TAKEN').map((p) => p.schedule_id)
+      const pending = plots.filter((p) => p.poss_status !== t('possession_flow.plot_taken')).map((p) => p.schedule_id)
       setSelectedPlotIds(pending.length > 0 ? pending : [plots[0].schedule_id])
 
       // Auto-populate deed ref or award ref if available
@@ -199,7 +201,7 @@ export function SimplifiedPossessionFlow({
   }
 
   const selectAllPending = () => {
-    const pending = plots.filter((p) => p.poss_status !== 'TAKEN').map((p) => p.schedule_id)
+    const pending = plots.filter((p) => p.poss_status !== t('possession_flow.plot_taken')).map((p) => p.schedule_id)
     setSelectedPlotIds(pending)
   }
 
@@ -289,7 +291,7 @@ export function SimplifiedPossessionFlow({
         collector_signed_date: isRfctlarr ? collectorDate : undefined,
         collector_proof_file_id: isRfctlarr ? (collectorProofFileId || `COLL-PROOF-${Date.now()}`) : undefined,
         manager_signature_text: managerSignature.trim(),
-        remarks: generalRemarks || 'Direct physical possession completed with all statutory clearances verified.',
+        remarks: generalRemarks || t('possession_flow.toast_success_desc'),
       }
 
       const res = await fetch('/api/possession', {
@@ -299,12 +301,12 @@ export function SimplifiedPossessionFlow({
       })
 
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to execute direct possession')
+      if (!res.ok) throw new Error(data.error || t('possession_flow.toast_error'))
       return data
     },
     onSuccess: () => {
-      toast.success('Physical Possession Taken Successfully!', {
-        description: `Form-IV Possession Certificate generated and ${selectedPlots.length} plot(s) sealed as TAKEN.`,
+      toast.success(t('possession_flow.toast_success'), {
+        description: `Form-IV ${t('possession_flow.plot_header_possession')} Certificate generated and ${selectedPlots.length} plot(s) sealed as TAKEN.`,
       })
       qc.invalidateQueries({ queryKey: ['possession_list'] })
       qc.invalidateQueries({ queryKey: ['possession_records', proposalId] })
@@ -316,7 +318,7 @@ export function SimplifiedPossessionFlow({
       setStep(1)
     },
     onError: (err: any) => {
-      toast.error('Possession Execution Failed', { description: err.message })
+      toast.error(t('possession_flow.toast_error'), { description: err.message })
     },
   })
 
@@ -358,18 +360,18 @@ export function SimplifiedPossessionFlow({
               </div>
               <div>
                 <DialogTitle className="text-base font-bold flex items-center gap-2">
-                  Direct Physical Possession
+                  {t('possession_flow.title')}
                   <Badge variant="outline" className="text-xs font-mono uppercase bg-primary/5 text-primary border-primary/20">
-                    {isDirectPurchase ? 'Direct Purchase (Mode 6)' : isRfctlarr ? 'RFCTLARR (Mode 2)' : 'Statutory Handover'}
+                    {isDirectPurchase ? t('possession_flow.mode_dp') : isRfctlarr ? t('possession_flow.mode_rfctlarr') : t('possession_flow.title')}
                   </Badge>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground">
-                  Step-by-step streamlined colliery land handover without requiring extra proposal verification.
+                  {t('possession_flow.desc')}
                 </DialogDescription>
               </div>
             </div>
             <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded bg-muted">
-              Step {step} of 4
+              {t('possession_flow.step_label', { step })}
             </span>
           </div>
 
@@ -379,7 +381,7 @@ export function SimplifiedPossessionFlow({
               1. Plot Selection
             </div>
             <div className={`p-1.5 rounded border transition-colors ${step === 2 ? 'border-primary bg-primary/10 text-primary font-bold' : step > 2 ? 'border-success bg-success-soft text-success' : 'border-border text-muted-foreground'}`}>
-              2. Title & Settlement
+              2. {t('possession_flow.summary_title_settlement')}
             </div>
             <div className={`p-1.5 rounded border transition-colors ${step === 3 ? 'border-primary bg-primary/10 text-primary font-bold' : step > 3 ? 'border-success bg-success-soft text-success' : 'border-border text-muted-foreground'}`}>
               3. Ground Demarcation
@@ -396,15 +398,15 @@ export function SimplifiedPossessionFlow({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                  Select Acquired Plots for Handover
+                  {t('possession_flow.step1_title')}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Pick the purchased/acquired plots to take physical possession of.
+                  {t('possession_flow.step1_desc')}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={selectAllPending} className="h-7 text-xs">
-                  Select All Pending
+                  {t('possession_flow.select_all_pending')}
                 </Button>
                 <Badge variant="secondary" className="font-mono text-xs">
                   {selectedPlots.length} plot(s) • {selectedTotalArea.toFixed(2)} acres
@@ -418,7 +420,7 @@ export function SimplifiedPossessionFlow({
               </div>
             ) : plots.length === 0 ? (
               <div className="p-6 text-center text-xs text-muted-foreground border rounded-lg bg-muted/20">
-                No plots found for proposal {proposalCode}.
+                {t('possession_flow.plot_pending', { code: proposalCode })}
               </div>
             ) : (
               <div className="max-h-[340px] overflow-y-auto rounded-md border">
@@ -434,17 +436,17 @@ export function SimplifiedPossessionFlow({
                           }}
                         />
                       </th>
-                      <th className="p-2.5 text-left">Plot No</th>
-                      <th className="p-2.5 text-left">Mouza / JL</th>
-                      <th className="p-2.5 text-right">Area (Acres)</th>
-                      <th className="p-2.5 text-left">Settlement Status</th>
-                      <th className="p-2.5 text-center">Possession</th>
+                      <th className="p-2.5 text-left">{t('possession_flow.plot_header_plot')}</th>
+                      <th className="p-2.5 text-left">{t('possession_flow.plot_header_mouza')}</th>
+                      <th className="p-2.5 text-right">{t('possession_flow.plot_header_area')}</th>
+                      <th className="p-2.5 text-left">{t('possession_flow.plot_header_settlement')}</th>
+                      <th className="p-2.5 text-center">{t('possession_flow.plot_header_possession')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {plots.map((p) => {
                       const isSelected = selectedPlotIds.includes(p.schedule_id)
-                      const isTaken = p.poss_status === 'TAKEN'
+                      const isTaken = p.poss_status === t('possession_flow.plot_taken')
                       return (
                         <tr
                           key={p.schedule_id}
@@ -461,7 +463,7 @@ export function SimplifiedPossessionFlow({
                           </td>
                           <td className="p-2.5">
                             <span className="text-xs font-medium text-foreground line-clamp-1">
-                              {p.settlement_details || 'Settlement verified'}
+                              {p.settlement_details || t('possession_flow.plot_header_settlement')}
                             </span>
                           </td>
                           <td className="p-2.5 text-center">
@@ -484,7 +486,7 @@ export function SimplifiedPossessionFlow({
             )}
             {!step1Validation.canProceed && (
               <div className="p-2 text-xs text-warning bg-warning-soft border border-warning/30 rounded">
-                Select at least one plot to proceed
+                {t('possession_flow.select_at_least_one')}
               </div>
             )}
           </div>
@@ -496,10 +498,10 @@ export function SimplifiedPossessionFlow({
             <div className="rounded-lg border p-3.5 bg-muted/20">
               <h3 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                Statutory Title & Consideration Settlement Verification
+                {t('possession_flow.step2_title')}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Under {isDirectPurchase ? 'ECL Direct Purchase Guidelines' : 'RFCTLARR Act 2013'}, confirm payment consideration release and statutory clearance.
+                Under {isDirectPurchase ? t('possession_flow.step2_dp_guideline') : t('possession_flow.step2_rfctlarr_act')}, confirm payment consideration release and statutory clearance.
               </p>
             </div>
 
@@ -519,16 +521,16 @@ export function SimplifiedPossessionFlow({
               {isDirectPurchase ? (
                 <>
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Registered Sale Deed Number *</Label>
+                    <Label className="text-xs font-semibold">{t('possession_flow.label_deed_ref')}</Label>
                     <Input
                       value={deedRef}
                       onChange={(e) => setDeedRef(e.target.value)}
-                      placeholder="e.g. DEED-REG-2026-8941"
+                      placeholder={t("possession_flow.label_deed_ref", { fallback: "e.g. DEED-REG-2026-8941" })}
                       className="h-8 text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Registration Date *</Label>
+                    <Label className="text-xs font-semibold">{t('possession_flow.label_deed_date')}</Label>
                     <Input
                       type="date"
                       value={deedDate}
@@ -537,11 +539,11 @@ export function SimplifiedPossessionFlow({
                     />
                   </div>
                   <div className="space-y-1 md:col-span-2">
-                    <Label className="text-xs font-semibold">M8 Payment Disbursement Reference</Label>
+                    <Label className="text-xs font-semibold">{t('possession_flow.label_disbursement_ref')}</Label>
                     <Input
                       value={disbursementRef}
                       onChange={(e) => setDisbursementRef(e.target.value)}
-                      placeholder="e.g. M8/PAY/2026/041 (Disbursed via e-payment / RTGS)"
+                      placeholder={t("possession_flow.label_disbursement_ref", { fallback: "e.g. M8/PAY/2026/041" })}
                       className="h-8 text-xs font-mono"
                     />
                   </div>
@@ -549,16 +551,16 @@ export function SimplifiedPossessionFlow({
               ) : (
                 <>
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Section 16 / 23 Award Declaration Ref *</Label>
+                    <Label className="text-xs font-semibold">{t('possession_flow.label_award_ref')}</Label>
                     <Input
                       value={awardRef}
                       onChange={(e) => setAwardRef(e.target.value)}
-                      placeholder="e.g. RFCTLARR/AWARD/2026/012"
+                      placeholder={t("possession_flow.label_award_ref", { fallback: "e.g. RFCTLARR/AWARD/2026/012" })}
                       className="h-8 text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Award Publication Date *</Label>
+                    <Label className="text-xs font-semibold">{t('possession_flow.label_award_date')}</Label>
                     <Input
                       type="date"
                       value={awardDate}
@@ -570,7 +572,7 @@ export function SimplifiedPossessionFlow({
               )}
 
               <div className="space-y-1 md:col-span-2">
-                <Label className="text-xs font-semibold">Administrative Settlement Remarks</Label>
+                <Label className="text-xs font-semibold">{t('possession_flow.label_override_remarks')}</Label>
                 <Textarea
                   value={overrideRemarks}
                   onChange={(e) => setOverrideRemarks(e.target.value)}
@@ -582,16 +584,16 @@ export function SimplifiedPossessionFlow({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               <div className="p-2.5 rounded border bg-card text-center">
-                <span className="text-xs text-muted-foreground block uppercase font-semibold">Selected Plots</span>
+                <span className="text-xs text-muted-foreground block uppercase font-semibold">{t('possession_flow.summary_selected_plots')}</span>
                 <span className="text-lg font-bold font-mono text-foreground">{selectedPlots.length}</span>
               </div>
               <div className="p-2.5 rounded border bg-card text-center">
-                <span className="text-xs text-muted-foreground block uppercase font-semibold">Total Area</span>
+                <span className="text-xs text-muted-foreground block uppercase font-semibold">{t('possession_flow.summary_total_area')}</span>
                 <span className="text-lg font-bold font-mono text-primary">{selectedTotalArea.toFixed(2)} ac</span>
               </div>
               <div className="p-2.5 rounded border bg-card text-center">
-                <span className="text-xs text-muted-foreground block uppercase font-semibold">Dispute Status</span>
-                <span className="text-lg font-bold font-mono text-success">0 Grievances</span>
+                <span className="text-xs text-muted-foreground block uppercase font-semibold">{t('possession_flow.summary_dispute_status')}</span>
+                <span className="text-lg font-bold font-mono text-success">{t('possession_flow.summary_grievances_zero')}</span>
               </div>
             </div>
 
@@ -609,52 +611,52 @@ export function SimplifiedPossessionFlow({
             <div className="rounded-lg border p-3.5 bg-muted/20">
               <h3 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary" />
-                Physical Boundary Demarcation & Encumbrance Clearance
+                {t('possession_flow.step3_title')}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Verify parcel demarcation, absence of active encroachers, and vacation of PAF dwellings.
+                {t('possession_flow.step3_desc')}
               </p>
             </div>
 
             {/* Boundary Description Card */}
             <div className="rounded-lg border p-3 space-y-2.5">
               <Label className="text-xs font-bold uppercase tracking-wider text-foreground block">
-                Parcel Perimeter Boundaries (Four Bounds / Chauhaddi)
+                {t('possession_flow.label_boundary')}
               </Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <div>
-                  <Label className="text-xs text-muted-foreground">North Boundary</Label>
+                  <Label className="text-xs text-muted-foreground">{t('possession_flow.label_north')}</Label>
                   <Input
                     value={northBoundary}
                     onChange={(e) => setNorthBoundary(e.target.value)}
-                    placeholder="e.g. Dag No. 102 / Colliery Main Haul Road"
+                    placeholder={t("possession_flow.label_north", { fallback: "e.g. Dag No. 102 / Colliery Main Haul Road" })}
                     className="h-7 text-xs mt-0.5"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs text-muted-foreground">South Boundary</Label>
+                  <Label className="text-xs text-muted-foreground">{t('possession_flow.label_south')}</Label>
                   <Input
                     value={southBoundary}
                     onChange={(e) => setSouthBoundary(e.target.value)}
-                    placeholder="e.g. Village PWD Road / Mouza Boundary"
+                    placeholder={t("possession_flow.label_south", { fallback: "e.g. Village PWD Road / Mouza Boundary" })}
                     className="h-7 text-xs mt-0.5"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs text-muted-foreground">East Boundary</Label>
+                  <Label className="text-xs text-muted-foreground">{t('possession_flow.label_east')}</Label>
                   <Input
                     value={eastBoundary}
                     onChange={(e) => setEastBoundary(e.target.value)}
-                    placeholder="e.g. Raiyat Boundary / Dag No. 105"
+                    placeholder={t("possession_flow.label_east", { fallback: "e.g. Raiyat Boundary / Dag No. 105" })}
                     className="h-7 text-xs mt-0.5"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs text-muted-foreground">West Boundary</Label>
+                  <Label className="text-xs text-muted-foreground">{t('possession_flow.label_west')}</Label>
                   <Input
                     value={westBoundary}
                     onChange={(e) => setWestBoundary(e.target.value)}
-                    placeholder="e.g. Colliery Mine Leasehold"
+                    placeholder={t("possession_flow.label_west", { fallback: "e.g. Colliery Mine Leasehold" })}
                     className="h-7 text-xs mt-0.5"
                   />
                 </div>
@@ -666,10 +668,10 @@ export function SimplifiedPossessionFlow({
               <div className="flex items-center justify-between">
                 <div>
                   <Label className="text-xs font-bold uppercase tracking-wider text-foreground block">
-                    Active Encroachment Status
+                    {t('possession_flow.label_encroachment_free')}
                   </Label>
                   <span className="text-xs text-muted-foreground">
-                    Confirm if the parcel is completely peaceful and unencroached.
+                    {t('possession_flow.label_encroachment_free', { fallback: 'Confirm if the parcel is completely peaceful and unencroached.' })}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -679,7 +681,7 @@ export function SimplifiedPossessionFlow({
                     onCheckedChange={(checked) => setEncroachmentFree(Boolean(checked))}
                   />
                   <Label htmlFor="encroachment_free" className="text-xs font-semibold cursor-pointer">
-                    Parcel Free of Encroachments
+                    {t('possession_flow.label_encroachment_free')}
                   </Label>
                 </div>
               </div>
@@ -688,35 +690,35 @@ export function SimplifiedPossessionFlow({
                 <div className="mt-2.5 p-3 rounded-md border border-warning/70 bg-warning-soft space-y-2 text-xs">
                   <div className="flex items-center gap-2 text-warning font-semibold">
                     <AlertTriangle className="h-4 w-4" />
-                    Encroachment Detected — Edge Case Handling Required
+                    {t('possession_flow.label_encroached_area')}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-xs">Encroacher Name / Party</Label>
+                      <Label className="text-xs">{t('possession_flow.label_encroacher')}</Label>
                       <Input
                         value={encroacherName}
                         onChange={(e) => setEncroacherName(e.target.value)}
-                        placeholder="Name of occupant"
+                        placeholder={t("possession_flow.label_encroacher", { fallback: "Name of occupant" })}
                         className="h-7 text-xs mt-0.5"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs">Encroached Area (Acres)</Label>
+                      <Label className="text-xs">Encroached {t('possession_flow.plot_header_area')}</Label>
                       <Input
                         type="number"
                         step="0.01"
                         value={encroachedArea}
                         onChange={(e) => setEncroachedArea(e.target.value ? Number(e.target.value) : '')}
-                        placeholder="0.00"
+                        placeholder={t("possession_flow.label_encroached_area", { fallback: "0.00" })}
                         className="h-7 text-xs mt-0.5"
                       />
                     </div>
                     <div className="col-span-2">
-                      <Label className="text-xs">Action Taken / Mitigation Remarks *</Label>
+                      <Label className="text-xs">{t('possession_flow.label_action_taken')}</Label>
                       <Input
                         value={encroachmentAction}
                         onChange={(e) => setEncroachmentAction(e.target.value)}
-                        placeholder="e.g. PP Act eviction notice served; possession restricted to unencroached 4.5 acres"
+                        placeholder={t("possession_flow.label_action_taken", { fallback: "e.g. PP Act eviction notice served..." })}
                         className="h-7 text-xs mt-0.5"
                       />
                     </div>
@@ -728,12 +730,12 @@ export function SimplifiedPossessionFlow({
             {/* PAF Structures Verification */}
             <div className="rounded-lg border p-3 space-y-2">
               <Label className="text-xs font-bold uppercase tracking-wider text-foreground block">
-                PAF Census Dwelling Vacation Verification
+                {t('possession_flow.label_structures')}
               </Label>
               {structures.length === 0 ? (
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5 py-1">
                   <CheckCircle2 className="h-4 w-4 text-success" />
-                  Zero PAF residential structures recorded on this schedule. Land is vacant.
+                  {t('possession_flow.label_structures', { fallback: 'Zero PAF residential structures recorded on this schedule. Land is vacant.' })}
                 </p>
               ) : (
                 <div className="space-y-1.5 max-h-36 overflow-y-auto">
@@ -754,13 +756,13 @@ export function SimplifiedPossessionFlow({
                           }}
                           className="h-7 text-xs rounded border bg-background px-2"
                         >
-                          <option value="DEMOLISHED">DEMOLISHED</option>
-                          <option value="VACATED">VACATED</option>
-                          <option value="STANDING">STANDING (BLOCKED)</option>
+                          <option value="DEMOLISHED">{t('possession_flow.structure_demolished')}</option>
+                          <option value="VACATED">{t('possession_flow.structure_vacated')}</option>
+                          <option value="STANDING">{t('possession_flow.structure_standing')}</option>
                         </select>
                         {s.status === 'STANDING' && (
                           <Badge variant="destructive" className="text-xs">
-                            BLOCKED
+                            {t('possession_flow.structure_standing')}
                           </Badge>
                         )}
                       </div>
@@ -784,10 +786,10 @@ export function SimplifiedPossessionFlow({
             <div className="rounded-lg border p-3.5 bg-muted/20">
               <h3 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
                 <FileCheck2 className="h-4 w-4 text-primary" />
-                Statutory Handover Attestation & Digital Signatures
+                {t('possession_flow.title')} Attestation & Digital Signatures
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Execute Form-IV Certificate with dual signatures from colliery mine management and {isDirectPurchase ? 'seller' : 'district revenue authority'}.
+                {t('possession_flow.step4_desc', { seller: t('possession_flow.label_seller_confirms'), collector: t('possession_flow.label_collector_name') })}
               </p>
             </div>
 
@@ -796,7 +798,7 @@ export function SimplifiedPossessionFlow({
                 <CardHeader className="p-3 pb-2">
                   <CardTitle className="text-xs font-bold flex items-center gap-2">
                     <UserCheck className="h-4 w-4 text-primary" />
-                    1. Seller Physical Handover Acknowledgment
+                    {t('possession_flow.label_seller_ack')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 space-y-2.5 text-xs">
@@ -807,21 +809,21 @@ export function SimplifiedPossessionFlow({
                       onCheckedChange={(checked) => setSellerAcknowledged(Boolean(checked))}
                     />
                     <Label htmlFor="seller_ack" className="cursor-pointer text-xs font-semibold">
-                      Seller confirms physical on-ground handover of purchased parcel to ECL.
+                      {t('possession_flow.label_seller_confirms')}
                     </Label>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-xs text-muted-foreground">Seller / Raiyat Name *</Label>
+                      <Label className="text-xs text-muted-foreground">{t('possession_flow.label_collector_name')}</Label>
                       <Input
                         value={sellerName}
                         onChange={(e) => setSellerName(e.target.value)}
-                        placeholder="Full name of land seller"
+                        placeholder={t("possession_flow.label_collector_name", { fallback: "Full name of land seller" })}
                         className="h-8 text-xs mt-0.5"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs text-muted-foreground">Handover Date *</Label>
+                      <Label className="text-xs text-muted-foreground">{t('possession_flow.label_deed_date')}</Label>
                       <Input
                         type="date"
                         value={sellerDate}
@@ -837,22 +839,22 @@ export function SimplifiedPossessionFlow({
                 <CardHeader className="p-3 pb-2">
                   <CardTitle className="text-xs font-bold flex items-center gap-2">
                     <Building className="h-4 w-4 text-primary" />
-                    1. District Collector / Revenue Authority Order
+                    {t('possession_flow.label_collector_order')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 space-y-2.5 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-xs text-muted-foreground">Signatory Officer Name *</Label>
+                      <Label className="text-xs text-muted-foreground">{t('possession_flow.label_collector_name')}</Label>
                       <Input
                         value={collectorName}
                         onChange={(e) => setCollectorName(e.target.value)}
-                        placeholder="District Collector / SDM"
+                        placeholder={t("possession_flow.label_collector_name", { fallback: "District Collector / SDM" })}
                         className="h-8 text-xs mt-0.5"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs text-muted-foreground">Official Designation</Label>
+                      <Label className="text-xs text-muted-foreground">{t('possession_flow.label_collector_designation')}</Label>
                       <Input
                         value={collectorDesignation}
                         onChange={(e) => setCollectorDesignation(e.target.value)}
@@ -869,25 +871,25 @@ export function SimplifiedPossessionFlow({
               <CardHeader className="p-3 pb-2">
                 <CardTitle className="text-xs font-bold flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-primary" />
-                  2. Colliery Mine Manager Digital Signature Attestation
+                  {t('possession_flow.label_manager_sign')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-3 pt-0 space-y-2.5 text-xs">
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Mine Manager Signatory Name / Digital ID *</Label>
+                  <Label className="text-xs text-muted-foreground">{t('possession_flow.label_manager_name')}</Label>
                   <Input
                     value={managerSignature}
                     onChange={(e) => setManagerSignature(e.target.value)}
-                    placeholder="e.g. Er. Rajesh Sharma, Mine Manager (Digisign)"
+                    placeholder={t("possession_flow.label_manager_name", { fallback: "e.g. Er. Rajesh Sharma, Mine Manager (Digisign)" })}
                     className="h-8 text-xs mt-0.5 font-mono"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Certificate Endorsement Remarks</Label>
+                  <Label className="text-xs text-muted-foreground">{t('possession_flow.label_manager_remarks')}</Label>
                   <Input
                     value={generalRemarks}
                     onChange={(e) => setGeneralRemarks(e.target.value)}
-                    placeholder="e.g. Physical possession taken without protest. Transferred to colliery active mining grid."
+                    placeholder={t("possession_flow.label_manager_remarks", { fallback: "e.g. Physical possession taken without protest..." })}
                     className="h-8 text-xs mt-0.5"
                   />
                 </div>
@@ -898,7 +900,7 @@ export function SimplifiedPossessionFlow({
             <div className="rounded-lg border p-4 bg-primary/5 border-primary/20 space-y-2">
               <div className="flex items-center gap-2 text-primary font-bold text-sm">
                 <Check className="h-5 w-5" />
-                Ready to Execute Form-IV Physical Possession Certificate
+                {t('possession_flow.step4_title')}
               </div>
               <p className="text-xs text-muted-foreground">
                 Review the statutory possession summary below. Upon execution, the selected plots will be permanently marked as <strong>TAKEN</strong>, and Form-IV will be cryptographically locked.
@@ -908,15 +910,15 @@ export function SimplifiedPossessionFlow({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-lg border bg-card space-y-1">
                 <span className="text-xs uppercase font-semibold text-muted-foreground block">
-                  Proposal & Mode
+                  {t('possession_flow.summary_proposal_mode')}
                 </span>
                 <span className="font-mono font-bold text-foreground block">{proposalCode}</span>
-                <span className="text-muted-foreground">{isDirectPurchase ? 'Direct Purchase (Mode 6)' : 'RFCTLARR (Mode 2)'}</span>
+                <span className="text-muted-foreground">{isDirectPurchase ? t('possession_flow.mode_dp') : t('possession_flow.mode_rfctlarr')}</span>
               </div>
 
               <div className="p-3 rounded-lg border bg-card space-y-1">
                 <span className="text-xs uppercase font-semibold text-muted-foreground block">
-                  Plots & Acreage
+                  {t('possession_flow.summary_plots_area')}
                 </span>
                 <span className="font-mono font-bold text-foreground block">{selectedPlots.length} Plots</span>
                 <span className="text-primary font-semibold font-mono">{selectedTotalArea.toFixed(2)} acres</span>
@@ -924,7 +926,7 @@ export function SimplifiedPossessionFlow({
 
               <div className="p-3 rounded-lg border bg-card space-y-1">
                 <span className="text-xs uppercase font-semibold text-muted-foreground block">
-                  Title & Settlement
+                  {t('possession_flow.summary_title_settlement')}
                 </span>
                 <span className="font-mono text-foreground block">
                   {isDirectPurchase ? `Deed: ${deedRef || 'Verified'}` : `Award: ${awardRef || 'Published'}`}
@@ -934,7 +936,7 @@ export function SimplifiedPossessionFlow({
 
               <div className="p-3 rounded-lg border bg-card space-y-1">
                 <span className="text-xs uppercase font-semibold text-muted-foreground block">
-                  Signatories
+                  {t('possession_flow.summary_signatories')}
                 </span>
                 <span className="font-semibold text-foreground block">
                   {isDirectPurchase ? `Seller: ${sellerName}` : `Collector: ${collectorName}`}
@@ -944,9 +946,9 @@ export function SimplifiedPossessionFlow({
             </div>
 
             <div className="rounded-lg border p-3 bg-muted/20 text-xs text-muted-foreground space-y-1">
-              <span className="font-semibold text-foreground block">Downstream Statutory Trigger (BR-4)</span>
+              <span className="font-semibold text-foreground block">{t('possession_flow.summary_trigger')}</span>
               <p>
-                Execution automatically emits <code>possession_verified</code> system notification, satisfying the payment convergence gate and unblocking statutory land operations.
+                {t('possession_flow.summary_trigger_desc')}
               </p>
             </div>
 
@@ -968,14 +970,14 @@ export function SimplifiedPossessionFlow({
                 onClick={() => setStep((s) => (s - 1) as any)}
                 className="gap-1 text-xs"
               >
-                <ArrowLeft className="h-3.5 w-3.5" /> Back
+                <ArrowLeft className="h-3.5 w-3.5" /> {t('possession_flow.btn_back')}
               </Button>
             )}
           </div>
 
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} className="text-xs">
-              Cancel
+              {t('possession_flow.btn_cancel')}
             </Button>
 
             {step < 4 ? (
@@ -985,7 +987,7 @@ export function SimplifiedPossessionFlow({
                 disabled={!validateStep(step).canProceed}
                 className="gap-1.5 text-xs bg-primary hover:bg-primary/90"
               >
-                Next <ArrowRight className="h-3.5 w-3.5" />
+                {t('possession_flow.btn_next')} <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             ) : (
               <Button
@@ -996,11 +998,11 @@ export function SimplifiedPossessionFlow({
               >
                 {directPossessionMutation.isPending ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Sealing Possession...
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Sealing {t('possession_flow.plot_header_possession')}...
                   </>
                 ) : (
                   <>
-                    <Stamp className="h-3.5 w-3.5" /> Execute & Lock Possession
+                    <Stamp className="h-3.5 w-3.5" /> {t('possession_flow.btn_execute')}
                   </>
                 )}
               </Button>

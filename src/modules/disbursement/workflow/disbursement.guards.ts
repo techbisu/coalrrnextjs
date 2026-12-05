@@ -204,11 +204,19 @@ export const disbursementGuards: Record<string, GuardFn> = {
         return { passed: true }
       }
 
-      // If bank_details_enc exists or meta explicitly passed bankAccountVerified === true
-      if (order.bank_details_enc || ctx.meta?.bankAccountVerified === true) {
+      // If beneficiary_account_verified column exists and is true → pass
+      if ('beneficiary_account_verified' in order && order.beneficiary_account_verified !== null) {
+        if (!order.beneficiary_account_verified) {
+          return {
+            passed: false,
+            reason: 'Beneficiary bank account details have not been verified with PFMS/NPCI',
+          }
+        }
         return { passed: true }
       }
 
+      // Fail-closed: remove bank_details_enc presence check and meta bypass.
+      // Only an explicit DB-verified beneficiary account passes.
       return {
         passed: false,
         reason: 'Beneficiary bank account details have not been verified with PFMS/NPCI',

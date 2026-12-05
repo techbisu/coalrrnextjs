@@ -315,6 +315,10 @@ class MockDisbursementRepositoryP2 implements IDisbursementRepository {
 
     return { success: true, entry_id: revId, already_paid: false }
   }
+
+  async claimInstallment(installmentId: string): Promise<boolean> {
+    return false
+  }
 }
 
 describe('Disbursement & Permanent Ledger Phase 2 (M8 P2)', () => {

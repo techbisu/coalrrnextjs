@@ -77,6 +77,8 @@ export interface IRnrPayrollRepository {
   addLine(data: Omit<RnrPayrollLineData, 'id' | 'entry_ts'>): Promise<RnrPayrollLineData>;
   findLineById(lineId: string, payroll_id?: string): Promise<RnrPayrollLineData | null>;
   findLineByAssetId(assetId: string): Promise<RnrPayrollLineData | null>;
+  /** Find existing non-GRANT line by (payroll_id, paf_id, line_kind) where supersedes_id IS NULL — prevents duplicate monetary lines. */
+  findLineByPayrollPafKind?(payrollId: string, pafId: string, lineKind: string): Promise<RnrPayrollLineData | null>;
   /** Number of existing lines for a family on a payroll — makes CENSUS_LOCKED population idempotent. */
   countLinesForPaf?(payrollId: string, pafId: string): Promise<number>;
   /** Find lines for a family on a specific payroll */

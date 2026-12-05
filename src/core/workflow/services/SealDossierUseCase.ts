@@ -285,6 +285,14 @@ function parseSealRecord(event: Record<string, any>): SealRecord {
 
 export class SealDossierUseCase {
   private artifactBufferCache = new Map<string, Buffer>()
+  private static readonly MAX_CACHE_SIZE = 200
+
+  private evictIfOverLimit(): void {
+    while (this.artifactBufferCache.size > SealDossierUseCase.MAX_CACHE_SIZE) {
+      const firstKey = this.artifactBufferCache.keys().next().value
+      if (firstKey !== undefined) this.artifactBufferCache.delete(firstKey)
+    }
+  }
 
   /** Checklist submissions for the entity, hashed over canonical content. */
   private async collectChecklistSubmissions(entityType: string, entityId: string): Promise<SealedArtifact[]> {
@@ -386,6 +394,7 @@ export class SealDossierUseCase {
       const sha = sha256(pdfBytes)
 
       this.artifactBufferCache.set(r.document_instance_id, pdfBytes)
+      this.evictIfOverLimit()
 
       out.push({
         kind: 'document',
@@ -415,14 +424,14 @@ export class SealDossierUseCase {
     for (const r of rows) {
       let sha = sha256('')
       let size = 0
-      try {
-        const bytes = await localStorageProvider.download(r.storage_path)
-        sha = sha256(bytes)
-        size = bytes.length
-        this.artifactBufferCache.set(r.id, bytes)
-      } catch {
-        // Missing bytes are recorded as an empty-content hash
+      const bytes = await localStorageProvider.download(r.storage_path)
+      if (!bytes) {
+        throw new Error(`SealDossier: document download returned null for ${r.id} (${r.storage_path})`)
       }
+      sha = sha256(bytes)
+      size = bytes.length
+      this.artifactBufferCache.set(r.id, bytes)
+      this.evictIfOverLimit()
       out.push({
         kind: 'document',
         id: r.id,
@@ -455,12 +464,14 @@ export class SealDossierUseCase {
       if (!version) continue
       let sha = sha256('')
       let size = 0
-      try {
-        const bytes = await localStorageProvider.download(version.storage_path)
-        sha = sha256(bytes)
-        size = bytes.length
-        this.artifactBufferCache.set(r.file_attachment_id, bytes)
-      } catch { /* as documents */ }
+      const bytes = await localStorageProvider.download(version.storage_path)
+      if (!bytes) {
+        throw new Error(`SealDossier: attachment download returned null for ${r.file_attachment_id}`)
+      }
+      sha = sha256(bytes)
+      size = bytes.length
+      this.artifactBufferCache.set(r.file_attachment_id, bytes)
+      this.evictIfOverLimit()
       out.push({
         kind: 'attachment',
         id: r.file_attachment_id,
@@ -786,7 +797,9 @@ export class SealDossierUseCase {
         })
         zip.file('00_DOSSIER_INDEX.pdf', indexPdf)
       } catch (err: any) {
-        console.warn('[SealDossier] Index PDF generation warning:', err?.message)
+        // FAIL CLOSED: index PDF is part of the sealed dossier — if it cannot
+        // be generated, the seal is incomplete and must fail.
+        throw new Error(`SealDossier: index PDF generation failed: ${err.message}`)
       }
 
       for (const a of artifacts) {
@@ -800,9 +813,10 @@ export class SealDossierUseCase {
         } else {
           let bytes = this.artifactBufferCache.get(a.id)
           if (!bytes && a.storage_path && !a.storage_path.startsWith('document_instance:')) {
-            try {
-              bytes = await localStorageProvider.download(a.storage_path)
-            } catch { }
+            bytes = await localStorageProvider.download(a.storage_path)
+            if (!bytes) {
+              throw new Error(`SealDossier: artifact download returned null for ${a.id} (${a.storage_path})`)
+            }
           }
           if (bytes) {
             const folder = a.kind === 'attachment' ? 'attachments' : 'documents'
@@ -814,50 +828,47 @@ export class SealDossierUseCase {
       const zipSha256 = sha256(zipBuffer)
 
       // Persist the ZIP as a first-class file + entity attachment.
+      // FAIL CLOSED: if ZIP upload/persistence fails, the entire seal fails —
+      // a dossier seal without a persisted ZIP is not a valid seal.
       let zipFileId: string | null = null
-      try {
-        const upload = await localStorageProvider.upload(zipBuffer, `dossier-seal-${params.entityId}-${manifestSha256.slice(0, 12)}.zip`, 'application/zip')
-        zipFileId = randomUUID()
-        await db.file_record?.create({
-          data: {
-            file_id: zipFileId,
-            original_name: `dossier-seal-${params.entityId}.zip`,
-            owner_id: String(params.actorUserId),
-            checksum: zipSha256,
-            is_active: true,
-            tags: JSON.stringify({ dossier_seal: manifestSha256, entity_id: params.entityId }),
-            updt_ts: new Date(),
-            file_version: {
-              create: {
-                file_version_id: randomUUID(),
-                version_number: 1,
-                storage_provider: 'LOCAL',
-                storage_path: upload.storage_path,
-                mime_type: 'application/zip',
-                extension: 'zip',
-                size_bytes: BigInt(zipBuffer.length),
-                checksum: zipSha256,
-                entry_by: String(params.actorUserId),
-                updt_ts: new Date(),
-              },
+      const upload = await localStorageProvider.upload(zipBuffer, `dossier-seal-${params.entityId}-${manifestSha256.slice(0, 12)}.zip`, 'application/zip')
+      zipFileId = randomUUID()
+      await db.file_record?.create({
+        data: {
+          file_id: zipFileId,
+          original_name: `dossier-seal-${params.entityId}.zip`,
+          owner_id: String(params.actorUserId),
+          checksum: zipSha256,
+          is_active: true,
+          tags: JSON.stringify({ dossier_seal: manifestSha256, entity_id: params.entityId }),
+          updt_ts: new Date(),
+          file_version: {
+            create: {
+              file_version_id: randomUUID(),
+              version_number: 1,
+              storage_provider: 'LOCAL',
+              storage_path: upload.storage_path,
+              mime_type: 'application/zip',
+              extension: 'zip',
+              size_bytes: BigInt(zipBuffer.length),
+              checksum: zipSha256,
+              entry_by: String(params.actorUserId),
+              updt_ts: new Date(),
             },
           },
-        })
-        await db.file_attachment?.create({
-          data: {
-            file_attachment_id: randomUUID(),
-            file_id: zipFileId,
-            entity_type: 'PROPOSAL',
-            entity_id: params.entityId,
-            module: 'LAND_SCHEDULE',
-            attached_by: String(params.actorUserId),
-            updt_ts: new Date(),
-          },
-        })
-      } catch (storageError: any) {
-        console.error('[SealDossier] ZIP persistence failed (seal proceeds on manifest hash):', storageError?.message)
-        zipFileId = null
-      }
+        },
+      })
+      await db.file_attachment?.create({
+        data: {
+          file_attachment_id: randomUUID(),
+          file_id: zipFileId,
+          entity_type: 'PROPOSAL',
+          entity_id: params.entityId,
+          module: 'LAND_SCHEDULE',
+          attached_by: String(params.actorUserId),
+          updt_ts: new Date(),
+        },
+      })
 
       const exchange = await db.exchange?.findFirst({
         where: { entity_type: params.entityType, entity_id: params.entityId, exchange_type: exchangeType },
@@ -1231,9 +1242,10 @@ export class SealDossierUseCase {
         } else {
           let bytes = this.artifactBufferCache.get(a.id)
           if (!bytes && a.storage_path && !a.storage_path.startsWith('document_instance:')) {
-            try {
-              bytes = await localStorageProvider.download(a.storage_path)
-            } catch { }
+            bytes = await localStorageProvider.download(a.storage_path)
+            if (!bytes) {
+              throw new Error(`SealDossier: artifact download returned null for ${a.id} (${a.storage_path})`)
+            }
           }
           if (bytes) {
             const folder = a.kind === 'attachment' ? 'attachments' : 'documents'

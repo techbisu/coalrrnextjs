@@ -40,7 +40,6 @@ import { AuthProvider } from "@/core/authorization/providers/AuthProvider";
 import { UiStateProvider } from "@/providers/UiStateProvider";
 import { NetworkStatus } from "@/providers/NetworkStatus";
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
-import { MasterDataPrefetcher } from '@/core/master-lookup/components/MasterDataPrefetcher';
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -57,7 +56,6 @@ export default async function RootLayout({
         <QueryProvider>
           <ThemeProvider>
             <AuthProvider>
-              <MasterDataPrefetcher />
               <UiStateProvider>
               <LanguageProvider messages={messages} locale={locale}>
                 <NuqsAdapter>

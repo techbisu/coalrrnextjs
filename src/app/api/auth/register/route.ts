@@ -6,6 +6,8 @@ import { verifyOTP } from '@/lib/otp'
 import { ok, badRequest, serverError } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
+import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+import { validateCaptchaUseCase } from '@/infrastructure/di/modules/captcha.di'
 
 const RegisterSchema = z.object({
   pan_number: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Valid 10-digit PAN format (e.g. ABCDE1234F) is required'),
@@ -17,14 +19,35 @@ const RegisterSchema = z.object({
   otp: z.string().min(1),
   sessionId: z.string().min(1),
   consent_text: z.string().optional(),
+  captcha_id: z.string().min(1, 'CAPTCHA ID is required'),
+  captcha_solution: z.string().min(1, 'CAPTCHA solution is required'),
 })
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 5 req/min per IP, fail-closed (registration spam protection)
+  const rl = authRateLimiter.check(getClientIdentifier(req))
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '5', 'X-RateLimit-Remaining': '0' },
+    })
+  }
   try {
     const body = await req.json()
     const parsed = RegisterSchema.safeParse(body)
     if (!parsed.success) {
       return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
+    }
+
+    // CAPTCHA validation before account creation
+    const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
+    const captchaRes = await validateCaptchaUseCase.execute(
+      parsed.data.captcha_id,
+      parsed.data.captcha_solution,
+      ipAddress
+    )
+    if (!captchaRes.valid) {
+      return badRequest(captchaRes.reason || 'Invalid or expired CAPTCHA')
     }
 
     const { pan_number, dob, name, father_husband_name, gender, mobile, otp, sessionId, consent_text } = parsed.data

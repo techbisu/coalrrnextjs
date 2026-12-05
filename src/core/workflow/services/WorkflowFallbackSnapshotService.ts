@@ -125,9 +125,9 @@ export class WorkflowFallbackSnapshotService {
                   targetType: 'GUARD',
                   targetCode: guardName,
                 });
-                // Surface unmet guard as a pending action
+                // Surface unmet guard as a pending action — include transition action to avoid duplicate IDs
                 pendingActions.push({
-                  id: `${guardName}-${entityId}`,
+                  id: `${guardName}-${transition.action}-${entityId}`,
                   type: 'CHECKLIST_ITEM',
                   code: guardName,
                   label: result.reason || `Complete ${guardName}`,
@@ -161,10 +161,13 @@ export class WorkflowFallbackSnapshotService {
         }
       }
 
+      // Include transition action in ID to prevent duplicates when multiple transitions evaluate same guard
+      const transitionSuffix = `${transition.action}-${entityId}`
+
       if (transition.requiredMilestone) {
         canRecordMilestone = true;
         recommendations.push({
-          id: `milestone-${transition.requiredMilestone}-${entityId}`,
+          id: `milestone-${transition.requiredMilestone}-${transitionSuffix}`,
           targetType: 'MILESTONE',
           targetCode: transition.requiredMilestone,
           label: `Record milestone: ${transition.requiredMilestone}`,
@@ -178,7 +181,7 @@ export class WorkflowFallbackSnapshotService {
         canSignPendingDocument = true;
         for (const sigReq of transition.requiredSignatures ?? []) {
           pendingActions.push({
-            id: `signature-${sigReq.templateCode}-${entityId}`,
+            id: `signature-${sigReq.templateCode}-${transitionSuffix}`,
             type: 'DOCUMENT_SIGNATURE',
             code: sigReq.templateCode,
             label: `Sign ${sigReq.templateCode}`,

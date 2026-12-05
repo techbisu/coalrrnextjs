@@ -2,8 +2,6 @@ import { db } from '@/lib/db'
 import { nowEpoch } from '@/shared/utils/epoch'
 
 export class SequenceService {
-  private inMemoryFallback = new Map<string, bigint>()
-
   constructor(private readonly prisma: any = db) {}
 
   /**
@@ -29,23 +27,17 @@ export class SequenceService {
           return BigInt(rows[0].last_seq)
         }
       }
-    } catch {
-      // In-memory fallback for mocked/test environments or disconnected state
+    } catch (err) {
+      // FAIL CLOSED: if the DB sequence query fails, do not fall back to an
+      // in-memory sequence map — that would generate duplicate sequence numbers
+      // across service instances. Throw instead.
+      throw new Error(`Failed to allocate sequence for ${entityType}:${scopeId}: ${(err as Error).message}`)
     }
-
-    const key = `${entityType}:${scopeId}`
-    const current = this.inMemoryFallback.get(key) ?? BigInt(0)
-    const next = current + BigInt(1)
-    this.inMemoryFallback.set(key, next)
-    return next
+    // FAIL CLOSED: if the DB query did not return a sequence value, throw rather
+    // than returning undefined.
+    throw new Error(`Failed to allocate sequence for ${entityType}:${scopeId}: no sequence value returned`)
   }
 
-  /**
-   * Resets the in-memory fallback counters (for testing).
-   */
-  resetInMemoryFallback(): void {
-    this.inMemoryFallback.clear()
-  }
 }
 
 export const sequenceService = new SequenceService()

@@ -768,7 +768,7 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
       acq_mode_id: ACQ_MODE_ID.CBA,
       multiplication_factor: '1.00',
       is_s14_agreed: false,
-      state: 'Drafting',
+      state: 'DRAFTING',
       landowner_count: 0,
       total_award: '0.00',
     };
@@ -968,7 +968,7 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
       acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
       multiplication_factor: '1.00',
       is_s14_agreed: true,
-      state: 'Drafting',
+      state: 'DRAFTING',
       landowner_count: 0,
       total_award: '0.00',
     };
@@ -1101,7 +1101,7 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
       acq_mode_id: ACQ_MODE_ID.GOVT_TRANSFER,
       multiplication_factor: '1.00',
       is_s14_agreed: true,
-      state: 'Drafting',
+      state: 'DRAFTING',
       landowner_count: 0,
       total_award: '0.00',
     };

@@ -542,6 +542,57 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     };
   }
 
+  async findLineByPayrollPafKind(
+    payrollId: string,
+    pafId: string,
+    lineKind: string
+  ): Promise<RnrPayrollLineData | null> {
+    try {
+      const rows = await db.$queryRaw<any[]>`
+        SELECT l.*, pf.family_head_name AS payee_name, pf.family_head_name AS beneficiary_name
+        FROM rnr.payroll_line l
+        LEFT JOIN paf.paf_family pf ON pf.paf_id = l.paf_id
+        WHERE l.payroll_id = ${payrollId}
+          AND l.paf_id = ${pafId}
+          AND l.line_kind = ${lineKind}
+          AND l.supersedes_id IS NULL
+        LIMIT 1
+      `;
+      if (rows && rows.length > 0) {
+        return this.mapLineRow(rows[0]);
+      }
+    } catch {
+      // Fallback to Prisma
+    }
+
+    const line = await db.payroll_line.findFirst({
+      where: {
+        payroll_id: payrollId,
+        paf_id: pafId,
+        line_kind: lineKind,
+        supersedes_id: null,
+      },
+    });
+    if (!line) return null;
+
+    return {
+      id: line.id,
+      payroll_id: line.payroll_id,
+      beneficiary_name: line.payee_name || 'N/A',
+      payee_name: line.payee_name || 'N/A',
+      entitlement_type: line.asset_description || 'ASSET',
+      valuation_amount: line.amount.toString(),
+      amount: line.amount.toString(),
+      pwd_rate_reference: null,
+      formula_snapshot: '',
+      paf_asset_id: line.paf_asset_id,
+      quantity: line.quantity ? line.quantity.toString() : null,
+      unit: line.unit,
+      rate_snapshot: line.rate_snapshot,
+      entry_ts: line.entry_ts ? line.entry_ts.toISOString() : new Date().toISOString(),
+    };
+  }
+
   async countLinesForPaf(payrollId: string, pafId: string): Promise<number> {
     return db.payroll_line.count({
       where: { payroll_id: payrollId, paf_id: pafId },

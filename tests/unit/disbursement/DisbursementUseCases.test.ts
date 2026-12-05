@@ -323,6 +323,10 @@ class MockDisbursementRepository implements IDisbursementRepository {
   async reverseLedgerEntry(): Promise<AppendLedgerResult> {
     return { success: true, entry_id: 'rev-1', already_paid: false }
   }
+
+  async claimInstallment(installmentId: string): Promise<boolean> {
+    return false
+  }
 }
 
 describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {

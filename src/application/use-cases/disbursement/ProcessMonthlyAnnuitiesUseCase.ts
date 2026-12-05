@@ -60,6 +60,16 @@ export class ProcessMonthlyAnnuitiesUseCase
           const monthlyAmt = Number(schedule.monthly_amount || 0)
 
           const orderId = await this.transactionManager.runInTransaction(async (tx) => {
+            // Claim the installment first (row-lock + already-paid check) to prevent
+            // concurrent annuity sweeps from double-paying the same installment.
+            const claimable = await this.disbursementRepository.claimInstallment(
+              inst.installment_id,
+              tx
+            )
+            if (!claimable) {
+              return null
+            }
+
             const order = await this.disbursementRepository.createOrder({
               proposal_id: request.proposal_id || '00000000-0000-0000-0000-000000000000',
               order_type: disbursementConfig.orderTypes.ANNUITY,
@@ -81,6 +91,9 @@ export class ProcessMonthlyAnnuitiesUseCase
 
             return order.order_id
           })
+
+          // Skip installments already claimed by a concurrent sweep
+          if (orderId === null) continue
 
           createdOrders.push(orderId)
           processedCount++

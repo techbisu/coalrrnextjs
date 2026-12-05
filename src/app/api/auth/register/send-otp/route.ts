@@ -4,18 +4,41 @@ import { generateAndSendOTP } from '@/lib/otp'
 import { ok, badRequest, serverError } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
+import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+import { validateCaptchaUseCase } from '@/infrastructure/di/modules/captcha.di'
 
 const SendOtpSchema = z.object({
   contact: z.string().trim().min(1, 'Contact value is required'),
   type: z.enum(['email', 'mobile']),
+  captcha_id: z.string().min(1, 'CAPTCHA ID is required'),
+  captcha_solution: z.string().min(1, 'CAPTCHA solution is required'),
 })
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 10 req/min per IP, fail-closed (OTP flood / SMS bombing protection)
+  const rl = authRateLimiter.check(getClientIdentifier(req))
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '10', 'X-RateLimit-Remaining': '0' },
+    })
+  }
   try {
     const body = await req.json()
     const parsed = SendOtpSchema.safeParse(body)
     if (!parsed.success) {
       return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
+    }
+
+    // CAPTCHA validation before OTP issuance
+    const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
+    const captchaRes = await validateCaptchaUseCase.execute(
+      parsed.data.captcha_id,
+      parsed.data.captcha_solution,
+      ipAddress
+    )
+    if (!captchaRes.valid) {
+      return badRequest(captchaRes.reason || 'Invalid or expired CAPTCHA')
     }
 
     const { contact, type } = parsed.data

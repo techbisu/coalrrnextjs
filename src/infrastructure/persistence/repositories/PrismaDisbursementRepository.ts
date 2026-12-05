@@ -1221,7 +1221,8 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
       UPDATE disbursement.annuity_installment
       SET status = ${disbursementConfig.installmentStatuses.PAID},
           order_id = ${orderId}::uuid
-      WHERE installment_id = ${installmentId}::uuid;
+      WHERE installment_id = ${installmentId}::uuid
+        AND status != ${disbursementConfig.installmentStatuses.PAID};
     `
 
     // Check if all installments for this schedule are now paid
@@ -1269,6 +1270,19 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
       order_id: orderId,
       status: disbursementConfig.installmentStatuses.PAID,
     }
+  }
+
+  async claimInstallment(installmentId: string, tx?: TxClient): Promise<boolean> {
+    const client = this.getDb(tx)
+
+    const locked = await client.$queryRaw<any[]>`
+      SELECT status FROM disbursement.annuity_installment
+      WHERE installment_id = ${installmentId}::uuid
+      FOR UPDATE;
+    `
+
+    if (locked.length === 0) return false
+    return locked[0].status !== disbursementConfig.installmentStatuses.PAID
   }
 
   // ── Bank Reconciliation & Form-D Cryptographic Reversals (I.1) ─────────────

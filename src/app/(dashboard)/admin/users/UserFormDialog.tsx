@@ -194,6 +194,35 @@ export function UserFormDialog({ mode, initialData, onSuccess, trigger }: { mode
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="role"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Role</FormLabel>
+                  <FormControl>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value || 'VIEWER'}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="VIEWER">Viewer</SelectItem>
+                          <SelectItem value="EDITOR">Editor</SelectItem>
+                          <SelectItem value="ADMIN">Admin</SelectItem>
+                          <SelectItem value="AREA_LAND_OFFICER">Area Land Officer</SelectItem>
+                          <SelectItem value="HQ_OFFICE">HQ Office</SelectItem>
+                        </SelectContent>
+                      </FormControl>
+                    </Select>
+                    <FormMessage />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
             <DialogFooter>
               <Button type="submit" disabled={isLoading}>
                 {isLoading ? 'Saving...' : 'Save changes'}

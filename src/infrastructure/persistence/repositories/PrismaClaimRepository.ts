@@ -394,35 +394,74 @@ export class PrismaClaimRepository implements IClaimRepository {
       orderBy: { entry_ts: 'desc' },
     });
 
-    if (claims.length === 0 || typeof db.file_attachment?.findMany !== 'function') {
+    if (claims.length === 0) {
       return claims;
     }
 
-    const claimIds = claims.map((c) => c.id);
-    const attachments = await db.file_attachment.findMany({
-      where: {
-        entity_id: { in: claimIds },
-        module: { in: ['LAND_LOSER_PHOTO', 'SIGNED_FORM_I'] },
-      },
-      select: { entity_id: true, file_id: true, module: true },
-    });
     const photoMap = new Map<string, string>();
     const signedMap = new Map<string, string>();
-    for (const att of attachments) {
-      if (!att.entity_id || !att.file_id) continue;
-      if (att.module === 'LAND_LOSER_PHOTO' && !photoMap.has(att.entity_id)) {
-        photoMap.set(att.entity_id, att.file_id);
-      }
-      if (att.module === 'SIGNED_FORM_I' && !signedMap.has(att.entity_id)) {
-        signedMap.set(att.entity_id, att.file_id);
+
+    if (typeof db.file_attachment?.findMany === 'function') {
+      const claimIds = claims.map((c) => c.id);
+      const attachments = await db.file_attachment.findMany({
+        where: {
+          entity_id: { in: claimIds },
+          module: { in: ['LAND_LOSER_PHOTO', 'SIGNED_FORM_I'] },
+        },
+        select: { entity_id: true, file_id: true, module: true },
+      });
+      for (const att of attachments) {
+        if (!att.entity_id || !att.file_id) continue;
+        if (att.module === 'LAND_LOSER_PHOTO' && !photoMap.has(att.entity_id)) {
+          photoMap.set(att.entity_id, att.file_id);
+        }
+        if (att.module === 'SIGNED_FORM_I' && !signedMap.has(att.entity_id)) {
+          signedMap.set(att.entity_id, att.file_id);
+        }
       }
     }
 
-    return claims.map((c) => ({
-      ...c,
-      photo_doc_id: c.photo_doc_id || photoMap.get(c.id) || null,
-      signed_form_i_doc_id: (c as any).signed_form_i_doc_id || signedMap.get(c.id) || null,
-    }));
+    const candidatePhotoIds = Array.from(
+      new Set(
+        claims
+          .map((c) => c.photo_doc_id || photoMap.get(c.id) || null)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+
+    let validPhotoIds: Set<string> | null = null;
+    if (candidatePhotoIds.length > 0 && typeof db.file_record?.findMany === 'function') {
+      try {
+        const existingFiles = await db.file_record.findMany({
+          where: {
+            file_id: { in: candidatePhotoIds },
+            is_active: true,
+          },
+          select: { file_id: true },
+        });
+        if (Array.isArray(existingFiles)) {
+          validPhotoIds = new Set(existingFiles.map((f: { file_id: string }) => f.file_id));
+        }
+      } catch {
+        // Non-blocking fallback if file_record is unavailable in mocked environments
+      }
+    }
+
+    return claims.map((c) => {
+      const resolvedPhotoId = c.photo_doc_id || photoMap.get(c.id) || null;
+      const verifiedPhotoId =
+        resolvedPhotoId && validPhotoIds !== null
+          ? validPhotoIds.has(resolvedPhotoId)
+            ? resolvedPhotoId
+            : null
+          : resolvedPhotoId;
+
+      return {
+        ...c,
+        photo_doc_id: verifiedPhotoId,
+        signed_form_i_doc_id: (c as any).signed_form_i_doc_id || signedMap.get(c.id) || null,
+      };
+    });
   }
 
   async findCitizenAccountById(citizenId: string): Promise<{

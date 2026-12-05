@@ -13,7 +13,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   try {
     const { id } = await ctx.params
     const citizen = await getCurrentCitizen().catch(() => null)
-    const empUser = await getCurrentUser().catch(() => null)
+    const empUser = citizen ? null : await getCurrentUser().catch(() => null)
     const activeCitizen = citizen || empUser
 
     if (!activeCitizen) {

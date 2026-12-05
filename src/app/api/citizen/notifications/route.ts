@@ -9,7 +9,7 @@ import { getCurrentUser } from '@/lib/auth'
 export async function GET(req: NextRequest) {
   try {
     const citizen = await getCurrentCitizen().catch(() => null)
-    const empUser = await getCurrentUser().catch(() => null)
+    const empUser = citizen ? null : await getCurrentUser().catch(() => null)
     const activeCitizen = citizen || empUser
 
     if (!activeCitizen) {
@@ -17,6 +17,8 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url)
+    const countOnlyParam = searchParams.get('countOnly')
+    const countOnly = countOnlyParam === '1' || countOnlyParam === 'true'
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
     const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '20', 10)))
     const skip = (page - 1) * limit
@@ -31,6 +33,19 @@ export async function GET(req: NextRequest) {
     }
     if ((activeCitizen as any).mobile) {
       orConditions.push({ recipient_contact: (activeCitizen as any).mobile })
+    }
+
+    if (countOnly) {
+      const unreadCount = await db.notification_log.count({
+        where: {
+          OR: orConditions,
+          status: { not: 'READ' },
+        },
+      })
+      return ok({
+        success: true,
+        unread_count: unreadCount,
+      })
     }
 
     const [notifications, total, unreadCount] = await Promise.all([
@@ -95,7 +110,7 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const citizen = await getCurrentCitizen().catch(() => null)
-    const empUser = await getCurrentUser().catch(() => null)
+    const empUser = citizen ? null : await getCurrentUser().catch(() => null)
     const activeCitizen = citizen || empUser
 
     if (!activeCitizen) {

@@ -92,7 +92,11 @@ export class FormDLedgerService {
     const normalizedAmount = roundToBankers(params.amount, 2)
     const normalizedIfsc = (params.ifsc || '').trim().toUpperCase()
     const claimPart = claimId ? String(claimId).trim() : ''
-    const rawString = `${batchId}:${lineId}:${claimPart}:${normalizedAmount}:${normalizedIfsc}`
+    // batchId deliberately excluded: the same payroll line released in two different
+    // batches must yield the same idempotency key to prevent cross-batch double payment.
+    // Cross-batch dedup is enforced at the DB level by uq_dol_once
+    // (schema.prisma:2373). See COALRR Duplicate-Prevention Guard Review, finding #6.
+    const rawString = `${lineId}:${claimPart}:${normalizedAmount}:${normalizedIfsc}`
 
     return crypto.createHash('sha256').update(rawString, 'utf8').digest('hex')
   }

@@ -5,6 +5,8 @@ export class LanguageService {
     return db.language.findMany({
       where: { is_active: true },
       orderBy: { sort_order: 'asc' },
+      // Only the fields the public switcher renders — no internal/audit columns.
+      select: { code: true, name: true, native_name: true },
     });
   }
 

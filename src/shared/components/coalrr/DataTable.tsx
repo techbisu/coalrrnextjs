@@ -73,13 +73,22 @@ const DENSITY_HEADER_HEIGHT = {
   comfortable: 'h-12',
 } as const
 
+/**
+ * Responsive visibility per column priority. A column is hidden while the viewport
+ * is narrower than its breakpoint and restored at/above it, so columns drop off as
+ * the viewport shrinks (priority 5 drops first).
+ * `hidden` removes the cell, `<bp>:table-cell` brings the `<th>`/`<td>` back.
+ */
 const PRIORITY_HIDE_CLASSES: Record<ColumnPriority, string> = {
   1: '', // always visible
-  2: 'md:hidden',
-  3: 'lg:hidden',
-  4: 'xl:hidden',
-  5: '2xl:hidden',
+  2: 'hidden md:table-cell',
+  3: 'hidden lg:table-cell',
+  4: 'hidden xl:table-cell',
+  5: 'hidden 2xl:table-cell',
 }
+
+/** Columns that do not declare a priority are always visible. */
+const DEFAULT_COLUMN_PRIORITY: ColumnPriority = 1
 
 export function DataTable<T>({
   columns,
@@ -233,7 +242,7 @@ export function DataTable<T>({
                     'text-xs font-semibold uppercase tracking-wide text-muted-foreground',
                     c.align === 'right' && 'text-right',
                     c.align === 'center' && 'text-center',
-                    PRIORITY_HIDE_CLASSES[c.priority ?? 3],
+                    PRIORITY_HIDE_CLASSES[c.priority ?? DEFAULT_COLUMN_PRIORITY],
                     c.className,
                   )}
                 >
@@ -311,7 +320,7 @@ export function DataTable<T>({
                         `${rowHeight} text-sm`,
                         c.align === 'right' && 'text-right tabular-nums font-mono',
                         c.align === 'center' && 'text-center',
-                        PRIORITY_HIDE_CLASSES[c.priority ?? 3],
+                        PRIORITY_HIDE_CLASSES[c.priority ?? DEFAULT_COLUMN_PRIORITY],
                         c.className,
                       )}
                     >

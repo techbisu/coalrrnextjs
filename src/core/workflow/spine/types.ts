@@ -92,6 +92,12 @@ export interface GuardContext {
   actorPermissions?: string[]
   edge?: TransitionEdge
   meta?: Record<string, unknown>
+  /**
+   * Ambient client the guard queries through: a `TxClient` when the engine runs in a
+   * transaction, otherwise the extended Prisma client. Kept structural (unknown) because
+   * guards and their tests also run against partial client mocks; narrow it at the point
+   * where a concrete delegate is required.
+   */
   tx?: unknown
 }
 

@@ -13,4 +13,7 @@ export interface IAdminRoleRepository {
   createPermission(permission: AdminPermission): Promise<AdminPermission>
   updatePermission(permission: AdminPermission): Promise<AdminPermission>
   deletePermission(id: string): Promise<void>
+
+  /** Assign a permission to a role via the role_has_permission junction table */
+  assignPermissionToRole(roleId: string, permissionId: string): Promise<void>
 }

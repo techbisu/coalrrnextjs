@@ -9,7 +9,7 @@ import {
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { ClaimStatusBadge } from '@/shared/components/coalrr/claims/ClaimStatusBadge'
-import { PaymentStatusBadge } from '@/app/citizen/components/CitizenPaymentProgressDialog'
+import { PaymentStatusBadge } from '@/app/citizen/components/PaymentStatusBadge'
 import type { Claim } from '@/shared/components/coalrr/claims/ClaimTypes'
 
 function formatNumber(value: string | number | undefined | null, decimals = 2): string {

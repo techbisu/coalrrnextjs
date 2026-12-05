@@ -4,20 +4,18 @@ import * as React from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import {
-  Layers,
   FileText,
   ClipboardList,
   FileCheck2,
   Landmark,
   Calendar,
-  FileArchive,
-  Pencil,
-  CheckCircle2,
   AlertCircle,
+  CheckCircle2,
   Route,
   Loader2,
-  PenTool,
   ShieldAlert,
+  Pencil,
+  Layers,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -27,7 +25,6 @@ import {
   SectionCard,
   LimitCheckPanel,
   ManualMilestonePanel,
-  DownloadDossierButton,
   type Milestone,
   useMilestoneDefinitions,
   DocumentWorkspaceModal,
@@ -338,280 +335,14 @@ export function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
 }
 
 /** Tab 3: Statutory Forms & Dossiers */
-export function ProposalFormsTab({
-  schedule,
-  formXXIIStatus,
-  onOpenFormXXII,
-  onOpenFormVII,
-}: {
-  schedule: ScheduleDetail
-  formXXIIStatus?: any
-  onOpenFormXXII?: () => void
-  onOpenFormVII?: () => void
-}) {
-  const t = useAppTranslation('land_acquisition')
-  const { handleFlagChange } = useSpecialLandFlags(schedule, t)
-  const hasApprovedFormXXII =
-    formXXIIStatus?.exists && (formXXIIStatus?.status === 'APPROVED' || formXXIIStatus?.file)
-
-  return (
-    <div className="space-y-6">
-      {/* 1. Complete Sealed Dossier Package Download */}
-      <SectionCard
-        title={t('forms.dossier_title', 'Statutory Dossier Package')}
-        icon={FileArchive}
-        description={t(
-          'forms.dossier_desc',
-          'Download the complete certified statutory docket archive (.zip) containing all verified schedules, abstracts, and affidavits.'
-        )}
-      >
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/60 bg-muted/20">
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-foreground">
-              {t('forms.dossier_package_name', 'Sealed Land Acquisition Dossier Docket')}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t(
-                'forms.dossier_package_sub',
-                'Pre-packaged cryptographic zip containing Annexures A/B/C, Form-XVI, and gazette references.'
-              )}
-            </p>
-          </div>
-          <DownloadDossierButton
-            entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
-            entityId={schedule.id}
-            scheduleCodeOrRef={schedule.schedule_code}
-            state={schedule.state}
-            variant="default"
-            size="sm"
-            className="shrink-0 bg-brand hover:bg-brand/90 text-white"
-          />
-        </div>
-      </SectionCard>
-
-      {/* Special Land Classification Flags (Fallback for Auto-Detection) */}
-      <SectionCard
-        title={t('forms.special_land_title', 'Special Land Classification')}
-        icon={AlertCircle}
-        description={t('forms.special_land_desc', 'Flags for special land categories affecting Form-XXII deviation approval. Auto-detected from plot land types; override if detection missed any.')}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <SpecialLandFlagToggle
-            label={t('flags.debottar', 'Debottar Land')}
-            key="has_debottar_land"
-            value={Boolean(schedule.has_debottar_land)}
-            onChange={(val) => handleFlagChange('has_debottar_land', val)}
-            helpText={t('flags.debottar_help', 'Land dedicated to religious/charitable purposes')}
-          />
-          <SpecialLandFlagToggle
-            label={t('flags.tribal', 'Tribal Land')}
-            key="has_tribal_land"
-            value={Boolean(schedule.has_tribal_land)}
-            onChange={(val) => handleFlagChange('has_tribal_land', val)}
-            helpText={t('flags.tribal_help', 'Land under tribal protection (Scheduled Areas)')}
-          />
-          <SpecialLandFlagToggle
-            label={t('flags.forest', 'Forest Land')}
-            key="has_forest_land"
-            value={Boolean(schedule.has_forest_land)}
-            onChange={(val) => handleFlagChange('has_forest_land', val)}
-            helpText={t('flags.forest_help', 'Forest land requiring forest clearance (NPV/CA)')}
-          />
-          <SpecialLandFlagToggle
-            label={t('flags.disputed', 'Disputed Land')}
-            key="has_disputed_land"
-            value={Boolean(schedule.has_disputed_land)}
-            onChange={(val) => handleFlagChange('has_disputed_land', val)}
-            helpText={t('flags.disputed_help', 'Land under litigation or boundary dispute')}
-          />
-          <SpecialLandFlagToggle
-            label={t('flags.formal_negotiation', 'Formal Negotiation')}
-            key="has_formal_negotiation"
-            value={Boolean(schedule.has_formal_negotiation)}
-            onChange={(val) => handleFlagChange('has_formal_negotiation', val)}
-            helpText={t('flags.negotiation_help', 'Formal negotiation with landowners initiated')}
-          />
-        </div>
-        <div className="pt-2 text-xs text-muted-foreground">
-          {t('flags.auto_detect_note', 'Auto-detected from plot land types on plot add. Override if any flag was missed.')}
-        </div>
-      </SectionCard>
-
-      {/* 2. Board Deviation Status (Form-XXII) */}
-      <SectionCard
-        title={t('detail.board_deviation_title', 'Board Deviation Approvals (Form-XXII)')}
-        icon={CheckCircle2}
-        description={t(
-          'detail.board_deviation_desc',
-          'Approved revised limits and statutory sanctions for proposals exceeding project baseline thresholds.'
-        )}
-      >
-        {hasApprovedFormXXII ? (
-          <div className="space-y-4">
-            {formXXIIStatus.project_limits && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:bg-success-soft/20 dark:border-success">
-                  <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground">
-                    {t('detail.revised_land_limit', 'Revised Land Limit')}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground">
-                    {Number(formXXIIStatus.project_limits.total_land_limit_acres).toLocaleString('en-IN', {
-                      maximumFractionDigits: 4,
-                    })}{' '}
-                    Ac
-                  </p>
-                </div>
-                <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:bg-success-soft/20 dark:border-success">
-                  <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground">
-                    {t('detail.revised_budget_ceiling', 'Revised Budget Ceiling')}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground">
-                    ₹{' '}
-                    {Number(formXXIIStatus.project_limits.total_budget_ceiling).toLocaleString('en-IN', {
-                      maximumFractionDigits: 2,
-                    })}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:bg-success-soft/20 dark:border-success">
-                  <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground">
-                    {t('detail.revised_employment_quota', 'Revised Employment Quota')}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground">
-                    {t('detail.persons', {
-                      count: formXXIIStatus.project_limits.total_employment_quota.toLocaleString('en-IN'),
-                    })}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {formXXIIStatus.file && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 bg-muted/20 flex-wrap">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Layers className="h-4 w-4 shrink-0 text-success" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-foreground truncate">
-                      {formXXIIStatus.file.original_name}
-                    </p>
-                    {formXXIIStatus.file.attached_at && (
-                      <p className="text-xs text-muted-foreground">
-                        {t('detail.uploaded_at', {
-                          date: new Date(formXXIIStatus.file.attached_at).toLocaleString('en-IN', {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          }),
-                        })}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <Button variant="outline" size="sm" asChild className="shrink-0 bg-background text-xs">
-                  <a href={`/api/files/${formXXIIStatus.file.file_id}/download`} target="_blank" rel="noreferrer">
-                    {t('detail.download_pdf', 'Download PDF')}
-                  </a>
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-dashed border-border bg-muted/20">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-foreground">
-                {t('forms.form_xxii_workspace_title', 'Form-XXII Board Deviation Workspace')}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {schedule.state === 'LIMIT_BREACHED'
-                  ? t(
-                      'forms.form_xxii_breached_desc',
-                      'Limits breached. Open workspace to generate and sign Form-XXII deviation docket.'
-                    )
-                  : t(
-                      'forms.form_xxii_normal_desc',
-                      'Launch the Form-XXII interactive document engine workspace for review or advance draft.'
-                    )}
-              </p>
-            </div>
-            {onOpenFormXXII && (
-              <Button
-                variant={schedule.state === 'LIMIT_BREACHED' ? 'destructive' : 'outline'}
-                size="sm"
-                onClick={onOpenFormXXII}
-                className="shrink-0 text-xs font-semibold gap-1.5"
-              >
-                <Layers className="h-3.5 w-3.5" />
-                {formXXIIStatus?.exists
-                  ? t('detail.view_xxii', 'View Form-XXII')
-                  : t('detail.generate_xxii', 'Generate Form-XXII')}
-              </Button>
-            )}
-          </div>
-        )}
-      </SectionCard>
-
-      {/* 3. Cross-Colliery Boundary Reconciliation (Form-VII) */}
-      <SectionCard
-        title={t('detail.form_vii_title', 'Form-VII — Cross-Colliery Boundary Reconciliation')}
-        icon={PenTool}
-        description={t(
-          'detail.form_vii_desc',
-          'Statutory certificate and plot-wise reconciliation with adjacent colliery or Area.'
-        )}
-      >
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/60 bg-muted/20">
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-foreground">
-              {t('forms.form_vii_workspace_title', 'Form-VII Interactive Document Workspace')}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t(
-                'forms.form_vii_workspace_desc',
-                'Generate, review, and e-sign the joint boundary reconciliation docket for adjacent colliery concurrence.'
-              )}
-            </p>
-          </div>
-          {onOpenFormVII && (
-            <Button
-              variant="default"
-              size="sm"
-              onClick={onOpenFormVII}
-              className="shrink-0 bg-brand hover:bg-brand/90 text-white text-xs font-semibold gap-1.5"
-            >
-              <PenTool className="h-3.5 w-3.5" />
-              {t('detail.open_form_vii', 'Generate & Sign Form-VII')}
-            </Button>
-          )}
-        </div>
-      </SectionCard>
-    </div>
-  )
-}
-
-/** Tab 4: Normative Valuation Rates & Project Thresholds */
 export function ProposalRatesTab({ schedule }: { schedule: ScheduleDetail }) {
   const t = useAppTranslation('land_acquisition')
-
-  const rateTenancyWithEmp = Number(schedule.rate_tenancy_with_emp || 0)
-  const rateTenancyNoEmp = Number(schedule.rate_tenancy_no_emp || 0)
   const rateGovt = Number(schedule.rate_govt_land || 0)
   const rateForest = Number(schedule.rate_forest_land || 0)
 
   const rateRows: Array<{ labelKey: string; defaultLabel: string; value: number }> = [
-    {
-      labelKey: 'rates.tenancy_with_emp',
-      defaultLabel: 'Tenancy Land (With Employment)',
-      value: rateTenancyWithEmp,
-    },
-    {
-      labelKey: 'rates.tenancy_no_emp',
-      defaultLabel: 'Tenancy Land (Monetary / No Employment)',
-      value: rateTenancyNoEmp,
-    },
     { labelKey: 'rates.govt', defaultLabel: 'Government Land (Transfer Norm)', value: rateGovt },
-    {
-      labelKey: 'rates.forest',
-      defaultLabel: 'Forest Land (NPV & Compensatory Afforestation)',
-      value: rateForest,
-    },
+    { labelKey: 'rates.forest', defaultLabel: 'Forest Land (NPV & Compensatory Afforestation)', value: rateForest },
   ]
 
   return (
@@ -658,8 +389,6 @@ export function ProposalRatesTab({ schedule }: { schedule: ScheduleDetail }) {
           </div>
         </div>
       </SectionCard>
-
-      <LimitsTab schedule={schedule} />
     </div>
   )
 }
@@ -730,7 +459,8 @@ export function AcquisitionDetailTabs({
   }
 
   return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+    <>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
       <TabsList className="w-fit flex-wrap">
         <TabsTrigger value="plots" className="gap-1.5">
           <Layers className="h-3.5 w-3.5" />
@@ -739,14 +469,6 @@ export function AcquisitionDetailTabs({
         <TabsTrigger value="checklist" className="gap-1.5">
           <ClipboardList className="h-3.5 w-3.5" />
           <span>{t('tabs.checklist', 'Checklist')}</span>
-        </TabsTrigger>
-        <TabsTrigger value="forms" className="gap-1.5">
-          <FileCheck2 className="h-3.5 w-3.5" />
-          <span>{t('tabs.forms', 'Forms')}</span>
-        </TabsTrigger>
-        <TabsTrigger value="rates" className="gap-1.5">
-          <Landmark className="h-3.5 w-3.5" />
-          <span>{t('tabs.rates', 'Rates')}</span>
         </TabsTrigger>
         <TabsTrigger value="milestones" className="gap-1.5">
           <Calendar className="h-3.5 w-3.5" />
@@ -769,21 +491,6 @@ export function AcquisitionDetailTabs({
       <TabsContent value="checklist" className="mt-4 space-y-6">
         <ChecklistTab schedule={schedule} onChanged={handleUpdate} />
       </TabsContent>
-
-      <TabsContent value="forms" className="mt-4 space-y-6">
-        <ProposalFormsTab schedule={schedule} />
-      </TabsContent>
-
-      {docWorkspace.isOpen && (
-        <DocumentWorkspaceModal
-          isOpen={docWorkspace.isOpen}
-          onOpenChange={closeDocWorkspace}
-          templateCode={docWorkspace.templateCode}
-          businessId={schedule.id}
-          contextId={docWorkspace.instanceId}
-        />
-      )}
-
       <TabsContent value="rates" className="mt-4 space-y-6">
         <ProposalRatesTab schedule={schedule} />
       </TabsContent>
@@ -792,5 +499,15 @@ export function AcquisitionDetailTabs({
         <MilestonesTab schedule={schedule} />
       </TabsContent>
     </Tabs>
+    {docWorkspace.isOpen && (
+      <DocumentWorkspaceModal
+        isOpen={docWorkspace.isOpen}
+        onOpenChange={closeDocWorkspace}
+        templateCode={docWorkspace.templateCode}
+        businessId={schedule.id}
+        contextId={docWorkspace.instanceId}
+      />
+    )}
+    </>
   )
 }

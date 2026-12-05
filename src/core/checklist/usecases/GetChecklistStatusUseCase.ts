@@ -13,17 +13,19 @@ import {
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { db } from '@/lib/db'
+import type { TxClient } from '@/core/database/ITransactionManager'
 
 export { getStatutoryStagesForModule, type StatutoryStageConfig }
 
 export interface GetChecklistStatusRequest {
-  moduleCode: string;
-  checkableType: string;
-  checkableId: string;
-  currentState?: string;
-  targetState?: string;
-  targetAction?: string;
-  userPermissions?: string[];
+  moduleCode: string
+  checkableType: string
+  checkableId: string
+  currentState?: string
+  targetState?: string
+  targetAction?: string
+  userPermissions?: string[]
+  tx?: TxClient
 }
 
 export interface ChecklistStageDTO {
@@ -480,24 +482,30 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       context.current_stage_cd = currentStateCode;
 
       // Extract or query completed milestones for statutory staircase progression
-      let completedMilestones: string[] = [];
+      let completedMilestones: string[] = []
       if (Array.isArray(context.completed_milestones)) {
-        completedMilestones = context.completed_milestones;
+        completedMilestones = context.completed_milestones
       } else if (Array.isArray(context.completedMilestones)) {
-        completedMilestones = context.completedMilestones;
+        completedMilestones = context.completedMilestones
       } else if (Array.isArray(context.milestones)) {
         completedMilestones = context.milestones
           .filter((m: any) => typeof m === 'string' || (m.outcome && !['PENDING', 'IN_PROGRESS'].includes(m.outcome)))
-          .map((m: any) => typeof m === 'string' ? m : m.milestone_type || m.code);
-      } else if (typeof (db as any)?.manual_milestone?.findMany === 'function') {
-        const msRecords = await (db as any).manual_milestone.findMany({
-          where: {
-            entity_id: req.checkableId,
-            outcome: { notIn: ['PENDING', 'IN_PROGRESS'] }
-          },
-          select: { milestone_type: true }
-        }).catch(() => []);
-        completedMilestones = msRecords.map((r: any) => r.milestone_type);
+          .map((m: any) => typeof m === 'string' ? m : m.milestone_type || m.code)
+      } else {
+        // `db` is the extended Prisma client; relating it to TxClient inside one `??`
+        // union trips TS2321 (excessive stack depth), so widen each side first. The
+        // runtime fallback (request tx, else the shared client) is unchanged.
+        const client: any = req.tx ?? (db as any)
+        if (typeof client?.manual_milestone?.findMany === 'function') {
+          const msRecords = await client.manual_milestone.findMany({
+            where: {
+              entity_id: req.checkableId,
+              outcome: { notIn: ['PENDING', 'IN_PROGRESS'] }
+            },
+            select: { milestone_type: true }
+          }).catch(() => [])
+          completedMilestones = msRecords.map((r: any) => r.milestone_type)
+        }
       }
 
       context.completed_milestones = completedMilestones;

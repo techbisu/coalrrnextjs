@@ -23,6 +23,8 @@ export interface WizardShellProps {
   onSubmit?: () => void
   submitting?: boolean
   isSubmitDisabled?: boolean
+  /** Block the Next button (e.g. the current step is invalid). */
+  isNextDisabled?: boolean
   submitLabel?: string
   nextLabel?: string
   backLabel?: string
@@ -42,6 +44,7 @@ export function WizardShell({
   onSubmit,
   submitting,
   isSubmitDisabled = false,
+  isNextDisabled = false,
   submitLabel = 'Submit Claim',
   nextLabel = 'Next',
   backLabel = 'Back',
@@ -145,7 +148,7 @@ export function WizardShell({
               {submitLabel}
             </Button>
           ) : (
-            <Button type="button" onClick={() => onStepChange?.(safeCurrent + 1)} disabled={!canNext}>
+            <Button type="button" onClick={() => onStepChange?.(safeCurrent + 1)} disabled={!canNext || isNextDisabled}>
               {nextLabel}
               <ChevronRight className="h-4 w-4" />
             </Button>

@@ -273,6 +273,10 @@ class MockDisbursementRepositoryWithRollback implements IDisbursementRepository 
   async reverseLedgerEntry(): Promise<AppendLedgerResult> {
     throw new Error('Not implemented')
   }
+
+  async claimInstallment(installmentId: string): Promise<boolean> {
+    return false
+  }
 }
 
 describe('Database Transaction & Rollback Remediation Tests', () => {

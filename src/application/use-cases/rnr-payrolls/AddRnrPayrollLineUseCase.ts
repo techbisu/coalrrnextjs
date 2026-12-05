@@ -41,11 +41,27 @@ export class AddRnrPayrollLineUseCase implements IUseCase<AddRnrPayrollLineDto, 
       }
     }
 
-    // R-4 Gate: PAF Census Lock & PAN Verification (Contract C7 M6 -> M7)
+    // Non-GRANT monetary lines (SUBSISTENCE, SHIFTING, RESETTLEMENT_ALLOWANCE,
+    // CATTLE_SHED, HOUSE_CASH_IN_LIEU, etc.) must not be duplicated within a payroll.
+    // Dedup by (payroll_id, paf_id, line_kind) where supersedes_id IS NULL.
+
+    // Resolve effective PAF id first (needed for dedup and gates below)
     const effectivePafId = input.paf_id && input.paf_id !== 'PAF_UNLINKED'
       ? input.paf_id
-      : (input.paf_asset_id && this.rnrPayrollRepo.findPafIdByAssetId ? await this.rnrPayrollRepo.findPafIdByAssetId(input.paf_asset_id) : null);
+      : (input.paf_asset_id && this.rnrPayrollRepo.findPafIdByAssetId ? await this.rnrPayrollRepo.findPafIdByAssetId(input.paf_asset_id) : null)
 
+    if (input.line_kind && (input.line_kind as string) !== 'GRANT' && effectivePafId && effectivePafId !== 'PAF_UNLINKED') {
+      const existingLine = await this.rnrPayrollRepo.findLineByPayrollPafKind?.(
+        input.payroll_id,
+        effectivePafId,
+        input.line_kind as string
+      );
+      if (existingLine) {
+        return Fail(`Anti-Double-Award Violation: Line kind '${input.line_kind}' for PAF ${effectivePafId} already exists in payroll ${input.payroll_id} (line ${existingLine.id})`);
+      }
+    }
+
+    // R-4 Gate: PAF Census Lock & PAN Verification (Contract C7 M6 -> M7)
     if (effectivePafId && effectivePafId !== 'PAF_UNLINKED') {
       const family = this.rnrPayrollRepo.findPafFamilyById ? await this.rnrPayrollRepo.findPafFamilyById(effectivePafId) : null;
 

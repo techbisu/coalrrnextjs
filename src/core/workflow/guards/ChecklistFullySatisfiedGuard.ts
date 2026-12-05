@@ -1,6 +1,7 @@
 import { Result, Ok, Fail } from '@/core'
 import { normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import type { GetChecklistStatusUseCase } from '@/core/checklist/usecases/GetChecklistStatusUseCase'
+import type { TxClient } from '@/core/database/ITransactionManager'
 
 export class ChecklistFullySatisfiedGuard {
   constructor(private getStatusUseCase?: GetChecklistStatusUseCase) { }
@@ -25,7 +26,8 @@ export class ChecklistFullySatisfiedGuard {
     entityId: string,
     currentPhase: string,
     targetPhase?: string,
-    targetAction?: string
+    targetAction?: string,
+    tx?: TxClient
   ): Promise<Result<boolean>> {
     // 1. Non-production test/dev bypass only; fail-closed in production (C21)
     if (process.env.CHECKLIST_BYPASS_GUARDS === 'true') {
@@ -67,6 +69,7 @@ export class ChecklistFullySatisfiedGuard {
       currentState: currentPhase,
       targetState: targetPhase,
       targetAction,
+      tx,
     })
 
     if (!statusRes.isSuccess) {

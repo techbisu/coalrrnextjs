@@ -134,13 +134,15 @@ export const payrollGuards: Record<string, GuardFn> = {
    * Verifies that line calculations strictly adhere to Banker's Rounding (HALF_EVEN).
    */
   bankersRoundingVerified: async (ctx: GuardContext): Promise<GuardResult> => {
-    if (ctx.meta?.roundingValid === false) {
+    // Fail-closed: no DB source for rounding verification exists, so explicit
+    // meta opt-in (roundingValid: true) is required. Omitting meta must NOT auto-pass.
+    if (ctx.meta?.roundingValid !== true) {
       return {
         passed: false,
-        reason: 'Award calculations violate Banker\'s Rounding (HALF_EVEN) 2-decimal invariant',
-      }
+        reason: "Banker's Rounding (HALF_EVEN) verification required: no explicit roundingValid confirmation",
+      };
     }
-    return { passed: true }
+    return { passed: true };
   },
 
   /**
@@ -149,17 +151,12 @@ export const payrollGuards: Record<string, GuardFn> = {
    */
   valuationReconciled: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (ctx.meta?.skipValuationReconciliation) {
-        return { passed: true }
-      }
-      if (ctx.meta?.valuationReconciled === true) {
-        return { passed: true }
-      }
+      // Fail-closed: remove meta bypasses. Explicit false still fails.
       if (ctx.meta?.valuationReconciled === false) {
         return {
           passed: false,
           reason: 'Valuation reconciliation mismatch: total line items sum does not match payroll total_award',
-        }
+        };
       }
 
       const { db } = await import('@/lib/db')
@@ -175,7 +172,10 @@ export const payrollGuards: Record<string, GuardFn> = {
       })
 
       if (!payroll) {
-        return { passed: true }
+        return {
+          passed: false,
+          reason: 'Valuation reconciliation guard failed: payroll not found',
+        };
       }
 
       const lines = payroll.compensation_payroll_line || []
@@ -216,13 +216,7 @@ export const payrollGuards: Record<string, GuardFn> = {
    */
   titleSearchCleared: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (
-        ctx.meta?.skipTitleSearch ||
-        ctx.meta?.titleSearchCleared === true ||
-        ctx.meta?.title_search_cleared === true
-      ) {
-        return { passed: true }
-      }
+      // Fail-closed: remove meta bypasses. Explicit false still fails.
       if (
         ctx.meta?.titleSearchCleared === false ||
         ctx.meta?.title_search_cleared === false
@@ -230,7 +224,7 @@ export const payrollGuards: Record<string, GuardFn> = {
         return {
           passed: false,
           reason: 'Title search clearance report has not been verified or is missing',
-        }
+        };
       }
 
       const { db } = await import('@/lib/db')
@@ -277,13 +271,7 @@ export const payrollGuards: Record<string, GuardFn> = {
    */
   apcMinutesAttached: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (
-        ctx.meta?.skipApcMinutes ||
-        ctx.meta?.apcMinutesAttached === true ||
-        ctx.meta?.apc_minutes_attached === true
-      ) {
-        return { passed: true }
-      }
+      // Fail-closed: remove meta bypasses. Explicit false still fails.
       if (
         ctx.meta?.apcMinutesAttached === false ||
         ctx.meta?.apc_minutes_attached === false
@@ -291,7 +279,7 @@ export const payrollGuards: Record<string, GuardFn> = {
         return {
           passed: false,
           reason: 'Area Purchase Committee (APC) meeting minutes have not been uploaded or attached',
-        }
+        };
       }
 
       const { db } = await import('@/lib/db')
@@ -338,13 +326,7 @@ export const payrollGuards: Record<string, GuardFn> = {
    */
   deedExecuted: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (
-        ctx.meta?.skipDeedCheck ||
-        ctx.meta?.deedExecuted === true ||
-        ctx.meta?.deed_executed === true
-      ) {
-        return { passed: true }
-      }
+      // Fail-closed: remove meta bypasses. Explicit false still fails.
       if (
         ctx.meta?.deedExecuted === false ||
         ctx.meta?.deed_executed === false
@@ -352,7 +334,7 @@ export const payrollGuards: Record<string, GuardFn> = {
         return {
           passed: false,
           reason: 'Direct Purchase Registered Sale Deed has not been executed or verified',
-        }
+        };
       }
 
       const { db } = await import('@/lib/db')

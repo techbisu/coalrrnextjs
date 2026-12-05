@@ -239,6 +239,7 @@ export interface IDisbursementRepository {
     metadata?: { board_reference?: string; successor_pan_hash?: string }
   ): Promise<AnnuityScheduleDTO>
   markInstallmentPaid(installmentId: string, orderId: string, actor: string, tx?: TxClient): Promise<AnnuityInstallmentDTO>
+  claimInstallment(installmentId: string, tx?: TxClient): Promise<boolean>
 
   // Bank Reconciliation & Form-D Cryptographic Reversals (I.1)
   reconcileOrder(orderId: string, bankScrollRef: string, actor: string): Promise<DisbursementOrderDTO>

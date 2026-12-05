@@ -297,7 +297,7 @@ describe('UnifiedWorkflowTimeline (POSSESSION 7-State Consumption)', () => {
     // Flagged Incomplete badge rendered for both active branch and FLAG_INCOMPLETE audit entry
     expect(screen.getAllByText('Flagged Incomplete').length).toBeGreaterThanOrEqual(2)
     // RE_CAPTURE_FROM_REJECTED must NOT be misclassified as Stage Rejected
-    expect(screen.getByText('RE CAPTURE FROM REJECTED')).toBeDefined()
+    expect(screen.getByText('Re Capture From Rejected')).toBeDefined()
     expect(screen.queryByText('Stage Rejected')).toBeNull()
     // Stepper keeps all 5 linear steps (Awaiting Dispatch .. Signed & Locked)
     expect(screen.getByText('Possession Sealed & Locked')).toBeDefined()

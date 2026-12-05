@@ -1,13 +1,16 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { LogOut, ShieldCheck, Phone, BookOpen, ExternalLink, LogIn, Bell } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { useTheme } from 'next-themes'
+import { LogOut, ShieldCheck, Phone, LogIn, Bell, Sun, Moon } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { citizenConfig } from '@/core/config/citizen.config'
+import { LanguageSwitcher } from '@/localization/components/LanguageSwitcher'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 export interface CitizenHeaderProps {
@@ -17,28 +20,31 @@ export interface CitizenHeaderProps {
     pan_last4?: string | null
     kyc_status?: string | null
   } | null
+  initialUnreadCount?: number
 }
 
-export function CitizenHeader({ citizen }: CitizenHeaderProps) {
+export function CitizenHeader({ citizen, initialUnreadCount }: CitizenHeaderProps) {
   const t = useAppTranslation('citizen')
+  const { resolvedTheme, setTheme } = useTheme()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
-  const [unreadCount, setUnreadCount] = useState<number>(0)
+  const hasInitialCount = initialUnreadCount !== undefined
+  const [initialCountTimestamp] = useState(() => (hasInitialCount ? Date.now() : undefined))
 
-  useEffect(() => {
-    if (!citizen?.id) return
-    let isMounted = true
-    fetch('/api/citizen/notifications?limit=1')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (isMounted && data?.unread_count != null) {
-          setUnreadCount(Number(data.unread_count))
-        }
-      })
-      .catch(() => {})
-    return () => {
-      isMounted = false
-    }
-  }, [citizen?.id])
+  const { data: unreadCount = initialUnreadCount ?? 0 } = useQuery<number>({
+    queryKey: ['citizen_notifications_count'],
+    queryFn: async () => {
+      const res = await fetch('/api/citizen/notifications?countOnly=1')
+      if (!res.ok) return 0
+      const data = await res.json()
+      return Number(data?.unread_count ?? 0)
+    },
+    enabled: Boolean(citizen?.id),
+    initialData: initialUnreadCount,
+    initialDataUpdatedAt: initialCountTimestamp,
+    staleTime: 5 * 60 * 1000,
+    refetchOnMount: !hasInitialCount,
+    refetchOnWindowFocus: false,
+  })
 
   const fullName = citizen?.full_name || 'Citizen'
   const panLast4 = citizen?.pan_last4 || ''
@@ -126,13 +132,29 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
           </Link>
         </div>
 
-        {/* Right actions: Notifications + User Manual + Citizen Login/Logout */}
+        {/* Right actions: Language Switcher + Theme Toggle + Notifications + Citizen Login/Logout */}
         <div className="flex items-center gap-2">
+          <LanguageSwitcher compact />
+
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 rounded-lg border-border/80 bg-background/80 text-foreground/80 hover:bg-muted hover:text-foreground shadow-2xs shrink-0"
+            onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+            aria-label={t('theme.toggle', 'Toggle dark mode')}
+            title={t('theme.toggle', 'Toggle dark mode')}
+          >
+            <Sun className="h-4 w-4 hidden dark:block" />
+            <Moon className="h-4 w-4 block dark:hidden" />
+          </Button>
+
           {citizen && (
             <Link
               href="/citizen/notifications"
-              className="relative inline-flex items-center justify-center rounded-lg border border-border/80 bg-background/80 p-1.5 text-foreground/80 hover:bg-muted hover:text-foreground transition-colors shadow-2xs"
-              title="Notifications"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border/80 bg-background/80 text-foreground/80 hover:bg-muted hover:text-foreground transition-colors shadow-2xs shrink-0"
+              title={t('notifications.title', 'Notifications')}
+              aria-label={t('notifications.title', 'Notifications')}
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
@@ -143,25 +165,13 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
             </Link>
           )}
 
-          <Link
-            href="/citizen/manual"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground/80 hover:bg-muted hover:text-foreground transition-colors shadow-2xs"
-            title="Open Citizen User Manual in a new tab"
-          >
-            <BookOpen className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
-            <span className="hidden sm:inline">User Manual</span>
-            <ExternalLink className="h-3 w-3 text-muted-foreground opacity-70" />
-          </Link>
-
           {citizen ? (
             <Button
               variant="ghost"
               size="sm"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="gap-1.5 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+              className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">
@@ -171,10 +181,10 @@ export function CitizenHeader({ citizen }: CitizenHeaderProps) {
           ) : (
             <Link
               href="/?portal=public"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-success-600 hover:bg-success-700 text-white px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-success-600 hover:bg-success-700 text-white px-3 text-xs font-semibold shadow-2xs transition-colors"
             >
               <LogIn className="h-3.5 w-3.5" />
-              <span>Citizen Login</span>
+              <span>{t('actions.citizen_login', 'Citizen Login')}</span>
             </Link>
           )}
         </div>

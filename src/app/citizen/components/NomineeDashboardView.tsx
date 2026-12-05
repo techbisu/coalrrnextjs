@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import dynamic from 'next/dynamic'
 import {
   Briefcase,
   ShieldCheck,
@@ -48,9 +49,24 @@ import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes
 import { formatNumber } from '@/lib/utils/formatters'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { NomineeApplicationWizardView } from './NomineeApplicationWizardView'
-import { NomineeDocumentCenterModal } from './NomineeDocumentCenterModal'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+
+const NomineeApplicationWizardView = dynamic(
+  () => import('./NomineeApplicationWizardView').then((m) => m.NomineeApplicationWizardView),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center py-16">
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
+      </div>
+    ),
+  }
+)
+
+const NomineeDocumentCenterModal = dynamic(
+  () => import('./NomineeDocumentCenterModal').then((m) => m.NomineeDocumentCenterModal),
+  { ssr: false }
+)
 
 export interface NomineeDashboardViewProps {
   citizen: {
@@ -1308,29 +1324,31 @@ export function NomineeDashboardView({
       </Dialog>
 
       {/* ─── MODAL 4: Statutory Document Center (Form-A, Form-V & VI Downloads & Uploads) ─── */}
-      <NomineeDocumentCenterModal
-        open={isDocumentCenterOpen}
-        onOpenChange={setIsDocumentCenterOpen}
-        poolId={activePool?.pool_id || activePool?.id || submittedApp?.pool_id}
-        applicationId={
-          activeApp?.application_id ||
-          activePool?.applications?.[0]?.application_id ||
-          submittedApp?.application_id
-        }
-        applicationCode={
-          activeApp?.application_code ||
-          activePool?.applications?.[0]?.application_code ||
-          submittedApp?.application_code
-        }
-        signedFormADocId={activePool?.signed_form_a_doc_id}
-        onOpenFormAUpload={() => {
-          setIsDocumentCenterOpen(false)
-          setFormAUploadOpen(true)
-        }}
-        onUploadSuccess={() => {
-          onRefresh?.()
-        }}
-      />
+      {isDocumentCenterOpen && (
+        <NomineeDocumentCenterModal
+          open={isDocumentCenterOpen}
+          onOpenChange={setIsDocumentCenterOpen}
+          poolId={activePool?.pool_id || activePool?.id || submittedApp?.pool_id}
+          applicationId={
+            activeApp?.application_id ||
+            activePool?.applications?.[0]?.application_id ||
+            submittedApp?.application_id
+          }
+          applicationCode={
+            activeApp?.application_code ||
+            activePool?.applications?.[0]?.application_code ||
+            submittedApp?.application_code
+          }
+          signedFormADocId={activePool?.signed_form_a_doc_id}
+          onOpenFormAUpload={() => {
+            setIsDocumentCenterOpen(false)
+            setFormAUploadOpen(true)
+          }}
+          onUploadSuccess={() => {
+            onRefresh?.()
+          }}
+        />
+      )}
     </div>
   )
 }

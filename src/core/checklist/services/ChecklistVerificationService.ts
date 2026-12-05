@@ -294,7 +294,15 @@ export class ChecklistVerificationService {
       const client = await this.getPrisma(tx)
 
       if (!client?.checklist_submission?.findMany) {
-        return { isSatisfied: true, unsatisfiedCount: 0, missingItems: [] }
+        // FAIL CLOSED: DB client is malformed or unavailable — cannot verify
+        // mandatory checklist items. Return unsatisfied rather than falsely
+        // satisfying a statutory checklist under DB unavailability.
+        return {
+          isSatisfied: false,
+          unsatisfiedCount: 1,
+          missingItems: ['Checklist submission repository unavailable'],
+          metadata: { error: 'checklist_submission.findMany not available' },
+        }
       }
 
       const candidateIds = isPossession
@@ -422,15 +430,22 @@ export class ChecklistVerificationService {
             : rules
 
           if (relevantRules.length > 0) {
-            return {
-              isSatisfied: false,
-              unsatisfiedCount: relevantRules.length,
-              missingItems: relevantRules.map((r: any) => r.title || r.chk_code || r.rule_name || 'Mandatory requirement'),
-              metadata: { rulesCount: relevantRules.length },
-            }
+          return {
+            isSatisfied: false,
+            unsatisfiedCount: relevantRules.length,
+            missingItems: relevantRules.map((r: any) => r.title || r.chk_code || r.rule_name || 'Mandatory requirement'),
+            metadata: { rulesCount: relevantRules.length },
           }
         }
-        return { isSatisfied: true, unsatisfiedCount: 0, missingItems: [] }
+        // FAIL CLOSED: no mandatory rules found for this stage/entity — cannot
+        // verify checklist satisfaction when rules are missing (unseeded).
+        return {
+          isSatisfied: false,
+          unsatisfiedCount: 1,
+          missingItems: ['No mandatory checklist rules found for this stage'],
+          metadata: { rulesCount: 0 },
+        }
+      }
       }
 
       // Filter for mandatory rules that are not satisfied

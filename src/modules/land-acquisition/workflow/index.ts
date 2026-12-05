@@ -4,7 +4,7 @@
  * Module 2 (Land Acquisition Proposals) Workflow Plugin Exports.
  */
 
-import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import type {
   WorkflowModulePlugin,
@@ -128,8 +128,15 @@ export async function handleLandAcquisitionTransition(
     })
   }
 
+  // Fetch proposal to check acquisition mode
+  const proposal = await client.acq_proposal?.findUnique?.({
+    where: { proposal_id: proposalId },
+  })
+
   // 3. Populate and lock claims.share_register only when eligible plots exist
-  if (eligiblePlots.length > 0) {
+  // Skip for Direct Purchase (claim-first) - register stays empty until deed claim verified
+  const isDirectPurchase = proposal?.acq_mode_id === BigInt(ACQ_MODE_ID.DIRECT_PURCHASE)
+  if (eligiblePlots.length > 0 && !isDirectPurchase) {
     const { ReleasePlotsToM3UseCase } = await import(
       '@/application/use-cases/land-acquisition/ReleasePlotsToM3UseCase'
     )

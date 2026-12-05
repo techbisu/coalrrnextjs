@@ -77,6 +77,17 @@ export class PrismaAdminRoleRepository implements IAdminRoleRepository {
     await db.role.delete({ where: { role_id: id } })
   }
 
+  async assignPermissionToRole(roleId: string, permissionId: string): Promise<void> {
+    await db.role_has_permission.create({
+      data: {
+        role_id: roleId,
+        permission_id: permissionId,
+        entry_ts: new Date(),
+        updt_ts: new Date(),
+      },
+    })
+  }
+
   async updatePermission(permission: AdminPermission): Promise<AdminPermission> {
     const dbPerm = await db.permission.update({ 
       where: { permission_id: permission.id }, 

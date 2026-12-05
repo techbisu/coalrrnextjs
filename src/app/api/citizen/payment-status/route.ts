@@ -28,7 +28,7 @@ function toIso(ts: unknown): string | null {
 export async function GET(req: NextRequest) {
   try {
     const citizen = await getCurrentCitizen().catch(() => null)
-    const empUser = await getCurrentUser().catch(() => null)
+    const empUser = citizen ? null : await getCurrentUser().catch(() => null)
 
     const isStaff = empUser && (isPrivileged(empUser) || hasPermission(empUser, 'disbursement.view') || hasPermission(empUser, 'claim.view'))
     const activeCitizen = citizen || (empUser && (empUser.tenant_id === 'public' || hasRole(empUser, 'citizen')) ? empUser : null)
@@ -50,18 +50,20 @@ export async function GET(req: NextRequest) {
       const citizenPanHash = (((activeCitizen as any).pan_hash || (activeCitizen as any).aadhaar_hash || '') as string).toLowerCase().trim()
       let citizenPlainPan = (((activeCitizen as any).pan_number || '') as string).trim().toUpperCase()
 
-      try {
-        const acc = await db.account.findUnique({
-          where: { id: activeCitizen.id },
-          select: { id: true, owner_id: true, pan_hash: true, pan_number_enc: true },
-        })
-        if (acc) {
-          if (acc.owner_id) citizenOwnerId = acc.owner_id.toLowerCase().trim()
-          if (acc.pan_number_enc && !citizenPlainPan) {
-            citizenPlainPan = (IdentityCryptoService.decrypt(acc.pan_number_enc) || '').trim().toUpperCase()
+      if (!citizen) {
+        try {
+          const acc = await db.account.findUnique({
+            where: { id: activeCitizen.id },
+            select: { id: true, owner_id: true, pan_hash: true, pan_number_enc: true },
+          })
+          if (acc) {
+            if (acc.owner_id) citizenOwnerId = acc.owner_id.toLowerCase().trim()
+            if (acc.pan_number_enc && !citizenPlainPan) {
+              citizenPlainPan = (IdentityCryptoService.decrypt(acc.pan_number_enc) || '').trim().toUpperCase()
+            }
           }
-        }
-      } catch {}
+        } catch {}
+      }
 
       if (citizenPanHash) allowedHashes.add(citizenPanHash)
       if (citizenPlainPan) {
