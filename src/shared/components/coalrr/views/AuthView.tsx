@@ -51,6 +51,12 @@ export function AuthView() {
   const [pubForm, setPubForm] = React.useState({ mobile: '', otp: '' })
   const [pubOtpRequested, setPubOtpRequested] = React.useState(false)
   const [eclCaptchaVerified, setEclCaptchaVerified] = React.useState(false)
+  // The login route validates the captcha itself, so the proof has to travel
+  // with the credentials rather than being consumed by the widget.
+  const [eclCaptchaProof, setEclCaptchaProof] = React.useState<{ id: string; solution: string } | null>(null)
+  // Remounting the widget is the only way to force a fresh challenge after the
+  // server has spent the current one.
+  const [eclCaptchaNonce, setEclCaptchaNonce] = React.useState(0)
   const [regCaptchaVerified, setRegCaptchaVerified] = React.useState(false)
   const [pubCaptchaVerified, setPubCaptchaVerified] = React.useState(false)
 
@@ -248,12 +254,36 @@ export function AuthView() {
   const queryClient = useQueryClient()
 
   const submitCredentials = async () => {
+    if (portal === 'ecl' && !eclCaptchaProof) {
+      toast.error(t('captcha.complete_required', 'Please complete the security check'))
+      return
+    }
     setLoading(true)
     try {
       if (portal === 'ecl') {
-        const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ portal: 'ecl', email: eclForm.email, password: eclForm.password }) })
+        const r = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            portal: 'ecl',
+            email: eclForm.email,
+            password: eclForm.password,
+            captcha_id: eclCaptchaProof?.id,
+            captcha_solution: eclCaptchaProof?.solution,
+          }),
+        })
         const data = await r.json()
-        if (!r.ok) throw new Error(data.error)
+        if (!r.ok) {
+          // The server consumes the challenge when it validates it, so a failure
+          // after that point leaves the widget showing a spent "passed" state.
+          const message = String(data.error || '')
+          if (/captcha/i.test(message)) {
+            setEclCaptchaVerified(false)
+            setEclCaptchaProof(null)
+            setEclCaptchaNonce((n) => n + 1)
+          }
+          throw new Error(message)
+        }
 
         if (data.requireOtp) {
           setSessionId(data.sessionId)
@@ -500,7 +530,15 @@ export function AuthView() {
                         <AlertDescription className="text-xs text-info-soft-foreground"><strong>Demo credentials:</strong> password <code className="rounded bg-card px-1">demo1234</code> for all seeded officers.</AlertDescription>
                       </Alert>
                     )}
-                    <Captcha purpose="ecl-login" onVerified={() => setEclCaptchaVerified(true)} />
+                    <Captcha
+                      key={eclCaptchaNonce}
+                      purpose="ecl-login"
+                      consumeOnVerify={false}
+                      onVerified={(captchaId, solution) => {
+                        setEclCaptchaProof({ id: captchaId, solution })
+                        setEclCaptchaVerified(true)
+                      }}
+                    />
                     <Button onClick={submitCredentials} disabled={loading || !eclForm.email || !eclForm.password || !eclCaptchaVerified} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md">
                       {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />} {t('sign_in_ecl', 'Sign in to ECL Portal')}
                     </Button>
