@@ -5,12 +5,30 @@ import { WizardShell, type WizardStep } from '@/shared/components/coalrr'
 import { User, Users, Home, Briefcase, FileCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
-// Steps
-import { Step1Identification } from './Step1Identification'
-import { Step2Members } from './Step2Members'
-import { Step3Assets } from './Step3Assets'
-import { Step4SocioEconomic } from './Step4SocioEconomic'
-import { Step5Review } from './Step5Review'
+import dynamic from 'next/dynamic'
+import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton'
+
+// Steps — each step's code is fetched on activation, never with the stepper shell.
+const Step1Identification = dynamic(
+  () => import('./Step1Identification').then((m) => ({ default: m.Step1Identification })),
+  { loading: () => <SectionSkeleton /> }
+)
+const Step2Members = dynamic(
+  () => import('./Step2Members').then((m) => ({ default: m.Step2Members })),
+  { loading: () => <SectionSkeleton /> }
+)
+const Step3Assets = dynamic(
+  () => import('./Step3Assets').then((m) => ({ default: m.Step3Assets })),
+  { loading: () => <SectionSkeleton /> }
+)
+const Step4SocioEconomic = dynamic(
+  () => import('./Step4SocioEconomic').then((m) => ({ default: m.Step4SocioEconomic })),
+  { loading: () => <SectionSkeleton /> }
+)
+const Step5Review = dynamic(
+  () => import('./Step5Review').then((m) => ({ default: m.Step5Review })),
+  { loading: () => <SectionSkeleton /> }
+)
 
 export function PafStepperForm({ proposalId, initialPafId }: { proposalId: string, initialPafId?: string }) {
   const t = useTranslations('paf_census')

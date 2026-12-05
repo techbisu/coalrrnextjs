@@ -55,10 +55,21 @@ import { FormIUploadWorkspaceModal } from "../claims/FormIUploadWorkspaceModal";
 import { FormISubmissionSuccessDialog } from "../claims/FormISubmissionSuccessDialog";
 import { ClaimReviewCertifyView } from "../claims/ClaimReviewCertifyView";
 import { ClaimECLView } from "../claims/ClaimECLView";
-import { Wizard } from "../claims/FormIWizardForm";
+import dynamic from "next/dynamic";
+import { SectionSkeleton } from "@/shared/components/coalrr/SectionSkeleton";
 import { formatFixedNumber } from "@/lib/utils/formatters";
 import { WORKFLOW_STAGE } from "@/core/config/workflow-stages";
 import { isCitizenClaimOwner } from "@/shared/utils/claim.utils";
+
+/**
+ * The Form-I wizard is ~4,200 lines and only mounts in `mode === "wizard"`.
+ * Importing it lazily keeps it (and its share-register dependencies) out of the
+ * claims route bundle for officers who only list and review claims.
+ */
+const Wizard = dynamic(
+  () => import("../claims/FormIWizardForm").then((m) => ({ default: m.Wizard })),
+  { loading: () => <SectionSkeleton /> }
+);
 
 export interface Form2BatchRecord {
   batchId: string;

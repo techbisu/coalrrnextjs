@@ -30,7 +30,10 @@ export class LocalizationEngine {
           const targetValue = target[key];
           const sourceValue = source[key];
           if (Array.isArray(targetValue) && Array.isArray(sourceValue)) {
-            target[key] = targetValue.concat(sourceValue);
+            // Replace, do not concatenate: the locale value is a complete
+            // override, and concatenating doubled every array-valued
+            // translation each time a fallback level was merged.
+            target[key] = sourceValue;
           } else if (isObject(targetValue) && isObject(sourceValue)) {
             target[key] = mergeDeep(Object.assign({}, targetValue), sourceValue);
           } else {

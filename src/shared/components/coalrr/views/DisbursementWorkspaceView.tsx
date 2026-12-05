@@ -105,7 +105,9 @@ async function fetchOrders(proposalId?: string): Promise<any[]> {
 
 async function fetchLedger(limit = 20, offset = 0): Promise<{ data: any[]; total: number }> {
   const res = await fetch(`/api/ledger?limit=${limit}&offset=${offset}`)
-  if (!res.ok) return { data: [], total: 0 }
+  if (!res.ok) {
+    throw new Error(`Ledger request failed (${res.status})`)
+  }
   return res.json()
 }
 
@@ -117,7 +119,9 @@ async function fetchChainVerification(): Promise<{
   broken_at_index: number | null
 }> {
   const res = await fetch('/api/ledger/verify')
-  if (!res.ok) return { valid: true, total_entries: 0, verified_count: 0, broken_at_entry_id: null, broken_at_index: null }
+  if (!res.ok) {
+    throw new Error(`Ledger verification request failed (${res.status})`)
+  }
   return res.json()
 }
 
@@ -126,7 +130,9 @@ async function fetchAnnuities(proposalId?: string): Promise<any[]> {
     ? `/api/disbursement/annuity?proposal_id=${encodeURIComponent(proposalId)}`
     : '/api/disbursement/annuity'
   const res = await fetch(url)
-  if (!res.ok) return []
+  if (!res.ok) {
+    throw new Error(`Annuity request failed (${res.status})`)
+  }
   const data = await res.json()
   return Array.isArray(data) ? data : data?.data || []
 }
@@ -138,7 +144,9 @@ export function DisbursementWorkspaceView() {
 
   // State
   const [activeTab, setActiveTab] = React.useState<string>('orders')
-  const [selectedProposalId, setSelectedProposalId] = React.useState<string>('')
+  // Explicit choice only; the effective proposal is derived below so no effect
+  // has to write a default back into state.
+  const [explicitProposalId, setExplicitProposalId] = React.useState<string>('')
   const [selectedOrder, setSelectedOrder] = React.useState<any | null>(null)
   const [selectedLedgerEntry, setSelectedLedgerEntry] = React.useState<any | null>(null)
 
@@ -352,16 +360,12 @@ export function DisbursementWorkspaceView() {
     queryFn: fetchProposals,
   })
 
-  // Auto-select first proposal
-  React.useEffect(() => {
-    if (proposals.length > 0 && !selectedProposalId) {
-      const first = proposals[0]
-      const firstId = first.proposal_id || first.id || ''
-      if (firstId) {
-        setSelectedProposalId(firstId)
-      }
-    }
-  }, [proposals, selectedProposalId])
+  // The first proposal is the implicit selection until the user picks one.
+  // Deriving it means `selectedProposalId` becomes non-empty in the same render
+  // the proposals arrive, so the gated queries below stay honest without an
+  // effect pass that writes a default back into state.
+  const firstProposalId = proposals[0] ? proposals[0].proposal_id || proposals[0].id || '' : ''
+  const selectedProposalId = explicitProposalId || firstProposalId
 
   const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useQuery({
     queryKey: ['disbursement-orders', selectedProposalId],
@@ -369,29 +373,41 @@ export function DisbursementWorkspaceView() {
     enabled: Boolean(selectedProposalId),
   })
 
+  // Fetched only when the ledger tab is opened — not on workspace mount.
   const { data: ledgerResp = { data: [], total: 0 }, isLoading: loadingLedger, refetch: refetchLedger } = useQuery({
     queryKey: ['disbursement-ledger'],
     queryFn: () => fetchLedger(50, 0),
+    enabled: activeTab === 'ledger',
   })
 
+  // Chain verification is an explicit affordance on the reconciliation tab, never mount-time state.
   const { data: chainInfo, isLoading: loadingChain, refetch: refetchChain } = useQuery({
     queryKey: ['disbursement-chain-verify'],
     queryFn: fetchChainVerification,
+    enabled: activeTab === 'reconciliation',
   })
 
+  // Read only by the annuities tab; a proposal is auto-selected on mount, so
+  // gating on selection alone would still fetch this immediately.
   const { data: annuities = [], isLoading: loadingAnnuities, refetch: refetchAnnuities } = useQuery({
     queryKey: ['disbursement-annuities', selectedProposalId],
     queryFn: () => fetchAnnuities(selectedProposalId),
+    enabled: activeTab === 'annuities' && Boolean(selectedProposalId),
   })
 
   const { data: claimsData = [] } = useQuery({
     queryKey: ['claims-for-disbursement', selectedProposalId],
     queryFn: async () => {
       const res = await fetch('/api/claims')
-      if (!res.ok) return []
+      if (!res.ok) {
+        throw new Error(`Claims request failed (${res.status})`)
+      }
       const data = await res.json()
       return Array.isArray(data) ? data : data?.data || []
     },
+    // Consumed by the create-order, successor and create-annuity dialogs only —
+    // fetch it when one of them is actually open.
+    enabled: createOrderModalOpen || successorModalOpen || createAnnuityModalOpen,
   })
 
   // Selected proposal metadata
@@ -666,6 +682,16 @@ export function DisbursementWorkspaceView() {
   const draftOrders = orders.filter((o) => o.status === disbursementConfig.orderStatuses.DRAFT)
   const approvedOrders = orders.filter((o) => o.status === disbursementConfig.orderStatuses.FINANCE_APPROVED)
 
+  // Header refresh stays scoped to the active tab. Calling `refreshAll` here
+  // would force-fetch the ledger, chain and annuities queries even though they
+  // are disabled until their tab is opened.
+  const handleRefresh = React.useCallback(() => {
+    refetchOrders()
+    if (activeTab === 'ledger') refetchLedger()
+    if (activeTab === 'reconciliation') refetchChain()
+    if (activeTab === 'annuities') refetchAnnuities()
+  }, [activeTab, refetchOrders, refetchLedger, refetchChain, refetchAnnuities])
+
   return (
     <div className="space-y-6">
       {/* ─── Header & Proposal Selector ────────────────────────────────────── */}
@@ -691,7 +717,7 @@ export function DisbursementWorkspaceView() {
           <Label className="text-xs text-muted-foreground whitespace-nowrap">Proposal:</Label>
           <select
             value={selectedProposalId}
-            onChange={(e) => setSelectedProposalId(e.target.value)}
+            onChange={(e) => setExplicitProposalId(e.target.value)}
             className="h-9 px-3 rounded-md border border-input bg-background text-sm focus-visible:ring-1 focus-visible:ring-ring"
           >
             {proposals.map((p, idx) => {
@@ -714,7 +740,7 @@ export function DisbursementWorkspaceView() {
             })}
           </select>
 
-          <Button variant="outline" size="sm" onClick={refreshAll}>
+          <Button variant="outline" size="sm" onClick={handleRefresh}>
             <RefreshCw className="size-4 mr-1.5" />
             Refresh
           </Button>
@@ -2359,8 +2385,8 @@ export function DisbursementWorkspaceView() {
             <div>
               <Label className="text-xs text-muted-foreground">Proposal</Label>
               <div className="font-medium text-sm font-mono">
-                {proposals.find(p => p.id === selectedProposalId)?.proposal_code ||
-                 proposals.find(p => p.id === selectedProposalId)?.title ||
+                {currentProposal?.proposal_code ||
+                 currentProposal?.title ||
                  selectedProposalId || 'None'}
               </div>
             </div>

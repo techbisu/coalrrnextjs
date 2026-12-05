@@ -1,7 +1,7 @@
 import * as React from 'react'
-import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { redirect } from 'next/navigation'
-import { ResettlementColonyView } from '@/shared/components/coalrr/views/ResettlementColonyView'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { ModuleView } from '@/shared/components/coalrr/views/module-view'
 
 export const metadata = {
   title: 'Resettlement Colony Management (Module 10) - COALRR',
@@ -13,5 +13,5 @@ export default async function ResettlementColonyPage() {
     redirect('/')
   }
 
-  return <ResettlementColonyView />
+  return <ModuleView view="resettlement-colony" />
 }

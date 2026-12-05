@@ -1,7 +1,9 @@
 import React from 'react'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Button } from '@/shared/components/ui/button'
 import { PafStepperForm } from '@/modules/paf/components/stepper/PafStepperForm'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { getTranslations } from 'next-intl/server'
 
 export default async function NewPafPage({
@@ -11,10 +13,15 @@ export default async function NewPafPage({
   params: Promise<{ proposalId: string }>
   searchParams?: Promise<{ pafId?: string }>
 }) {
-  const resolvedParams = await params;
-  const resolvedSearchParams = await searchParams;
-  const initialPafId = resolvedSearchParams?.pafId;
-  const t = await getTranslations('paf_census');
+  const auth = await authorizeApi('paf.create')
+  if (!auth.success) {
+    redirect('/')
+  }
+
+  const resolvedParams = await params
+  const resolvedSearchParams = await searchParams
+  const initialPafId = resolvedSearchParams?.pafId
+  const t = await getTranslations('paf_census')
 
   return (
     <div className="container mx-auto">
@@ -31,10 +38,7 @@ export default async function NewPafPage({
           <Link href="/paf-census">{t('pages.back_to_list')}</Link>
         </Button>
       </div>
-      <PafStepperForm
-        proposalId={resolvedParams.proposalId}
-        initialPafId={initialPafId}
-      />
+      <PafStepperForm proposalId={resolvedParams.proposalId} initialPafId={initialPafId} />
     </div>
   )
 }
