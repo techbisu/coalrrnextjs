@@ -88,7 +88,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
     const userAgent = req.headers.get('user-agent') || undefined
 
     const purpose = type === 'email' ? 'REGISTRATION_EMAIL' : 'REGISTRATION_MOBILE'

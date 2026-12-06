@@ -554,6 +554,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           ...GUARDS,
           ...payrollGuards,
           checklistComplete: mockChecklistGuard,
+          antiDuplicationSigned: vi.fn().mockResolvedValue({ passed: true }),
         },
         eventBus: { publish: vi.fn().mockResolvedValue(undefined) },
       })
@@ -594,6 +595,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           ...GUARDS,
           ...payrollGuards,
           checklistComplete: mockChecklistGuard,
+          antiDuplicationSigned: vi.fn().mockResolvedValue({ passed: true }),
         },
         eventBus: { publish: vi.fn().mockResolvedValue(undefined) },
       })
@@ -636,6 +638,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           ...GUARDS,
           ...payrollGuards,
           checklistComplete: mockChecklistGuard,
+          antiDuplicationSigned: vi.fn().mockResolvedValue({ passed: true }),
         },
         eventBus: { publish: vi.fn().mockResolvedValue(undefined) },
       })
@@ -718,6 +721,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           ...GUARDS,
           ...payrollGuards,
           checklistComplete: mockChecklistGuard,
+          antiDuplicationSigned: vi.fn().mockResolvedValue({ passed: true }),
           milestoneRecorded: vi.fn().mockResolvedValue({ passed: true }),
         },
         eventBus: { publish: vi.fn().mockResolvedValue(undefined) },
@@ -738,7 +742,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
         action: 'FORWARD',
         toState: PAYROLL_STATES.AWARD_PUBLISHED,
         actorId: 203,
-        actorRoles: ['CMD'],
+        actorRoles: ['SUPER_ADMINISTRATOR'],
         justification: 'Award formally sanctioned by CMD and Form-D permanent ledger initialized',
       })
 

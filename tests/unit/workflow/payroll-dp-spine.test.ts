@@ -55,6 +55,11 @@ vi.mock('@/lib/db', () => ({
     },
     manual_milestone: {
       findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue({
+        entity_id: 'pay-dp-001',
+        milestone_type: 'TITLE_SEARCH',
+        outcome: 'COMPLETED',
+      }),
     },
     payroll: {
       findUnique: vi.fn().mockResolvedValue(null),
@@ -162,6 +167,11 @@ function createMockPrisma() {
     },
     manual_milestone: {
       findMany: vi.fn(async () => []),
+      findFirst: vi.fn().mockResolvedValue({
+        entity_id: 'pay-dp-001',
+        milestone_type: 'TITLE_SEARCH',
+        outcome: 'COMPLETED',
+      }),
     },
   }
 
@@ -233,7 +243,7 @@ describe('WorkflowSpineEngine Forward, Return, and Rejection Execution for DP Pa
     engine = new WorkflowSpineEngine({
       prisma: mockPrisma.client,
       flows: FLOWS as any,
-      guards: GUARDS,
+      guards: { ...GUARDS, checklistComplete: vi.fn().mockResolvedValue({ passed: true }) },
       eventBus: { publish: vi.fn(async () => { }) },
     })
   })

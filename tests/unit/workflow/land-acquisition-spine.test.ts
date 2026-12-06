@@ -351,6 +351,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
         user: mockSurveyorUser,
         justification: 'Submitting initial plot schedule and boundary survey for unit verification.',
+        meta: { skipDraftingGate: true },
       })
       expect(step1.isSuccess).toBe(true)
       expect(step1.value!.toState).toBe(LA_DP_STATES.UNIT_SUBMITTED)

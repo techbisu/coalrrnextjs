@@ -604,7 +604,7 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: proposalId,
         flowCode: 'PAF_CENSUS',
-        initialState: 'DRAFT',
+        initialState: 'PAF_REGISTRATION',
         claimedBy: Number(actor) || null,
       }).catch((err) => {
         console.error('[processDomainEvent.job] PAF census fork failed:', err)

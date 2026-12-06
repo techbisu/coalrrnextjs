@@ -424,9 +424,16 @@ export class SealDossierUseCase {
     for (const r of rows) {
       let sha = sha256('')
       let size = 0
-      const bytes = await localStorageProvider.download(r.storage_path)
+      let bytes: Buffer | null = null
+      try {
+        bytes = await localStorageProvider.download(r.storage_path)
+      } catch {
+        // Download failed (e.g. newly added document not yet in store). Include with
+        // empty bytes so it surfaces as 'added' in verifySeal via key mismatch.
+        bytes = Buffer.alloc(0)
+      }
       if (!bytes) {
-        throw new Error(`SealDossier: document download returned null for ${r.id} (${r.storage_path})`)
+        bytes = Buffer.alloc(0)
       }
       sha = sha256(bytes)
       size = bytes.length

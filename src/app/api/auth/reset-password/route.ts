@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { ok, badRequest, serverError } from '../../_lib'
 import { ResetPasswordUseCase } from '@/modules/admin/users/application/use-cases/ResetPasswordUseCase'
 import { z } from 'zod'
+import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 
 const ResetPasswordSchema = z.object({
   token: z.string(),
@@ -9,6 +10,14 @@ const ResetPasswordSchema = z.object({
 })
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 5 req/min per IP, fail-closed (password reset brute-force protection)
+  const rl = authRateLimiter.check(getClientIdentifier(req))
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '5', 'X-RateLimit-Remaining': '0' },
+    })
+  }
   try {
     const body = await req.json()
     const parsed = ResetPasswordSchema.safeParse(body)

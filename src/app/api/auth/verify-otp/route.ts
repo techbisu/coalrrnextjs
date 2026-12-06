@@ -5,6 +5,7 @@ import { ok, badRequest, serverError } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { verifyOTP } from '@/lib/otp'
 import { z } from 'zod'
+import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 
 const VerifyOTPSchema = z.object({
   sessionId: z.string(),
@@ -12,6 +13,14 @@ const VerifyOTPSchema = z.object({
 })
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 10 req/min per IP, fail-closed (OTP brute-force protection)
+  const rl = authRateLimiter.check(getClientIdentifier(req))
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '10', 'X-RateLimit-Remaining': '0' },
+    })
+  }
   try {
     const body = await req.json()
     const parsed = VerifyOTPSchema.safeParse(body)

@@ -161,6 +161,12 @@ const RETURN_TARGETS_BY_PHASE: Record<string, string[]> = {
   BOARD_ESCALATION: ['AREA_VETTING', 'return_to_previous'],
 }
 
+/** Normalize a phase/group code for case-insensitive, underscore-insensitive comparison. */
+function normalizePhaseCode(code: string): string {
+  return code.toUpperCase().replace(/_/g, '');
+}
+
+/** MICRO group code -> MACRO state mapping (handles step group codes like SECTION_4_HQ). */
 const MICRO_TO_MACRO_MAPPING: Record<string, string> = {
   SECTION_4_HQ: 'GAZETTE_S4_PENDING',
   SEC4_PREPARATION: 'GAZETTE_S4_PENDING',
@@ -169,6 +175,19 @@ const MICRO_TO_MACRO_MAPPING: Record<string, string> = {
   SECTION_9_HQ: 'GAZETTE_S9_PENDING',
   CENSUS_IN_PROGRESS: 'GAZETTE_S9_PENDING',
   SECTION_11_HQ: 'GAZETTE_S11_PENDING',
+};
+
+/** Resolve any phase/group code (MICRO or MACRO, any case) to its canonical MACRO state key. */
+function resolveMacroPhase(phase: string): string {
+  const normalized = normalizePhaseCode(phase)
+  // 1. Check if input matches a MICRO mapping key (e.g. 'Section4Hq' → 'SECTION_4_HQ')
+  const mappedKey = Object.keys(MICRO_TO_MACRO_MAPPING).find(k => normalizePhaseCode(k) === normalized)
+  if (mappedKey) return MICRO_TO_MACRO_MAPPING[mappedKey]
+  // 2. Check if input matches a MACRO mapping value (e.g. 'GazetteS4Pending' → 'GAZETTE_S4_PENDING')
+  const mappedValue = Object.values(MICRO_TO_MACRO_MAPPING).find(v => normalizePhaseCode(v) === normalized)
+  if (mappedValue) return mappedValue
+  // 3. Return as-is (will fail lookup in PHASE_EDX_REQUIREMENTS → Ok(true) for non-statutory phases)
+  return phase
 }
 
 export class EdxOutcomeGuard {
@@ -178,8 +197,12 @@ export class EdxOutcomeGuard {
    * Retrieves the statutory exchange requirement for a given phase if one exists.
    */
   getRequirement(phase: string): PhaseEdxRule | undefined {
-    const macro = MICRO_TO_MACRO_MAPPING[phase] ?? phase
-    return PHASE_EDX_REQUIREMENTS[macro]
+    // Case-insensitive, underscore-insensitive lookup on PHASE_EDX_REQUIREMENTS keys.
+    // Handles mixed-case input like 'Section4Hq' or 'GazetteS4Pending' as well as
+    // canonical UPPER_SNAKE_CASE like 'GAZETTE_S4_PENDING'.
+    const normalized = normalizePhaseCode(phase)
+    const key = Object.keys(PHASE_EDX_REQUIREMENTS).find(k => normalizePhaseCode(k) === normalized)
+    return key ? PHASE_EDX_REQUIREMENTS[key] : undefined
   }
 
   /**
@@ -210,7 +233,7 @@ export class EdxOutcomeGuard {
     // (Section4Hq, CBA_PREPARATION, …) while the statutory requirements are
     // keyed by the MACRO FSM state (GazetteS4Pending, Drafting, …). Resolve
     // group → required_for_transition first; fall back to the literal key.
-    const macroPhase = MICRO_TO_MACRO_MAPPING[currentPhase] ?? currentPhase
+    const macroPhase = resolveMacroPhase(currentPhase)
     const requirement = PHASE_EDX_REQUIREMENTS[macroPhase]
     if (!requirement) {
       return Ok(true)
@@ -218,10 +241,11 @@ export class EdxOutcomeGuard {
 
     // If targetPhase indicates a backward/return transition, exempt from statutory outcome check
     if (targetPhase) {
-      const knownReturns = RETURN_TARGETS_BY_PHASE[currentPhase]
+      const knownReturns = RETURN_TARGETS_BY_PHASE[macroPhase]
+      const normalizedTarget = normalizePhaseCode(targetPhase)
       if (
-        knownReturns?.includes(targetPhase) ||
-        targetPhase === 'return_to_previous' ||
+        knownReturns?.some(r => normalizePhaseCode(r) === normalizedTarget) ||
+        normalizedTarget === normalizePhaseCode('return_to_previous') ||
         targetPhase.toLowerCase().includes('return') ||
         targetPhase.toLowerCase().includes('recall')
       ) {

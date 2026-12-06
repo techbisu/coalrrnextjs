@@ -387,36 +387,7 @@ export class WorkflowSpineEngine {
       )
     }
 
-    // 5. Assert Scope & Roles (bypassed if recalling sender's own dispatch before claim, or privileged, or autoProgressable edge triggered via milestone autoProgressed)
-    const isAutoProgressed = params.meta?.autoProgressed === true && edge.autoProgressable === true
-    if (edge.requiredRoles && edge.requiredRoles.length > 0 && !isRecallToPreviousState && !privileged && !isAutoProgressed) {
-      const hasRequiredRole = RoleHierarchyResolver.satisfiesAnyRole(
-        actorRoles,
-        edge.requiredRoles,
-        actorPerms
-      )
-      if (!hasRequiredRole) {
-        return Fail(
-          `UNAUTHORIZED_ROLE: Actor with roles [${actorRoles.join(', ')}] lacks required role in [${edge.requiredRoles.join(', ')}]`
-        )
-      }
-    }
-
-    // 6. Assert Permissions
-    if (edge.requiredPermissions && edge.requiredPermissions.length > 0 && !isAutoProgressed) {
-      const actorPerms = params.actorPermissions ?? []
-      const actorRoles = params.actorRoles ?? []
-      const hasRequiredPerm =
-        isPrivileged({ permissions: actorPerms, roles: actorRoles }) ||
-        actorPerms.some((p) => edge.requiredPermissions!.includes(p))
-      if (!hasRequiredPerm) {
-        return Fail(
-          `UNAUTHORIZED_PERMISSION: Actor lacks required permission in [${edge.requiredPermissions.join(', ')}]`
-        )
-      }
-    }
-
-    // 7. Evaluate Prerequisite Guards fail-closed
+    // 5. Evaluate Prerequisite Guards fail-closed
     // Support meta.bypassGuards for test scenarios where prerequisites are pre-satisfied
     if (edge.guards && edge.guards.length > 0 && !params.meta?.bypassGuards) {
       const guardContext: GuardContext = {
@@ -450,6 +421,35 @@ export class WorkflowSpineEngine {
             `GUARD_BLOCKED: Guard "${guardName}" failed: ${guardResult.reason ?? 'Prerequisite condition not met'}`
           )
         }
+      }
+    }
+
+    // 6. Assert Scope & Roles (bypassed if recalling sender's own dispatch before claim, or privileged, or autoProgressable edge triggered via milestone autoProgressed)
+    const isAutoProgressed = params.meta?.autoProgressed === true && edge.autoProgressable === true
+    if (edge.requiredRoles && edge.requiredRoles.length > 0 && !isRecallToPreviousState && !privileged && !isAutoProgressed) {
+      const hasRequiredRole = RoleHierarchyResolver.satisfiesAnyRole(
+        actorRoles,
+        edge.requiredRoles,
+        actorPerms
+      )
+      if (!hasRequiredRole) {
+        return Fail(
+          `UNAUTHORIZED_ROLE: Actor with roles [${actorRoles.join(', ')}] lacks required role in [${edge.requiredRoles.join(', ')}]`
+        )
+      }
+    }
+
+    // 7. Assert Permissions
+    if (edge.requiredPermissions && edge.requiredPermissions.length > 0 && !isAutoProgressed) {
+      const actorPerms = params.actorPermissions ?? []
+      const actorRoles = params.actorRoles ?? []
+      const hasRequiredPerm =
+        isPrivileged({ permissions: actorPerms, roles: actorRoles }) ||
+        actorPerms.some((p) => edge.requiredPermissions!.includes(p))
+      if (!hasRequiredPerm) {
+        return Fail(
+          `UNAUTHORIZED_PERMISSION: Actor lacks required permission in [${edge.requiredPermissions.join(', ')}]`
+        )
       }
     }
 

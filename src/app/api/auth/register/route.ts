@@ -57,7 +57,6 @@ export async function POST(req: NextRequest) {
     const pan = pan_number.trim().toUpperCase()
     const pan_hash = IdentityCryptoService.hashPAN(pan)!
 
-    const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
     const userAgent = req.headers.get('user-agent') || undefined
 
     const verification = await verifyOTP(sessionId, otp, { ipAddress, userAgent })
