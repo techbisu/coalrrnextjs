@@ -38,9 +38,7 @@ export interface CreateDisbursementOrderRequest extends CreateDisbursementOrderI
 export class CreateDisbursementOrderUseCase implements IUseCase<CreateDisbursementOrderRequest, DisbursementOrderDTO> {
   constructor(
     private readonly disbursementRepository: IDisbursementRepository,
-    private readonly transactionManager: ITransactionManager = {
-      runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),
-    },
+    private readonly transactionManager: ITransactionManager,
     private readonly disputeDetectionService: ClaimDisputeDetectionService = claimDisputeDetectionService,
     private readonly securityService: DisbursementSecurityService = disbursementSecurityService
   ) {}

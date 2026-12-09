@@ -176,6 +176,67 @@ export function Step3Documents({ onStepChange, t }: Step3DocumentsProps) {
           </div>
         </div>
       </div>
+
+      {/* Document Upload Section */}
+      <div className="rounded-lg border bg-card p-3 space-y-2 shadow-2xs border-success-200/50">
+        <div className="flex items-center justify-between border-b pb-1.5">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-success-800 dark:text-success-300 flex items-center gap-1.5">
+            <FileCheck className="h-4 w-4 text-success-600" />
+            5. {t('wizard.documents_title', 'Attached Self-Attested Mandatory Documents')}
+          </h4>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {DOC_TYPES.map((type) => {
+            const docs = uploadedDocs[type.key] || [];
+            const doc = docs[0];
+            const isMandatory = type.isMandatory !== false;
+            return (
+              <div key={type.key} className="p-2.5 rounded border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <FileCheck className={cn('h-4 w-4 shrink-0', doc ? 'text-success-600' : 'text-muted-foreground')} />
+                  <span className="font-medium truncate">{type.label}{isMandatory && ' *'}</span>
+                </div>
+                <div className="flex items-center gap-1 w-full sm:w-auto">
+                  <input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    className="sr-only block w-full text-sm text-muted-foreground cursor-pointer"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadedDocs((prev) => ({
+                        ...prev,
+                        [type.key]: [{ id: file.name, file_name: file.name, file }],
+                      }));
+                    }}
+                  />
+                  <Button
+                    variant={doc ? 'outline' : 'default'}
+                    size="sm"
+                    onClick={() => (document.getElementById(`file-upload-${type.key}`) as HTMLInputElement)?.click()}
+                    className={`w-full sm:w-auto text-xs ${doc ? 'border-success-600 text-success-700 hover:bg-success-50' : 'bg-success-600 hover:bg-success-700 text-white'}`}
+                  >
+                    {doc ? 'Change' : 'Upload'}
+                  </Button>
+                </div>
+                {doc && (
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <span className="font-mono text-xs text-muted-foreground truncate">{doc.file_name}</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => window.open(`/api/files/${doc.id}/download`, '_blank')}
+                      className="h-6 px-2 text-xs gap-1 border-success-600 text-success-700 hover:bg-success-50 font-semibold cursor-pointer shrink-0"
+                    >
+                      <Eye className="h-3 w-3" /> View
+                    </Button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

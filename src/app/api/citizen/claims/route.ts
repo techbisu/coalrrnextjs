@@ -88,6 +88,8 @@ export async function GET() {
         bank_branch: c.bank_branch || null,
         bank_ifsc: c.bank_ifsc || null,
         submitted_at: c.submitted_at,
+        transparency_window_ends_at: c.transparency_window_ends_at,
+        signed_form_i_doc_id: c.signed_form_i_doc_id || null,
         form_v_eligible: c.form_v_eligible,
         ecl_approval_status: c.ecl_approval_status,
         plots: (c.form_i_claim_plot || []).map((p) => ({

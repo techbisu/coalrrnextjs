@@ -85,11 +85,11 @@ export function Step4Review({ onStepChange, t }: Step4ReviewProps) {
           </div>
           <div>
             <span className="text-muted-foreground block text-xs">PAN</span>
-            <span className="font-mono font-bold text-success-800 dark:text-success-300">{identifier || 'N/A'}</span>
+            <span className="font-mono font-bold text-success-800 dark:text-success-300">{form.panNumber || identifier || 'N/A'}</span>
           </div>
           <div>
             <span className="text-muted-foreground block text-xs">Voter Card (EPIC)</span>
-            <span className="font-mono font-bold text-muted-800 dark:text-muted-200">{form.epic_no || form.epic_no || 'N/A'}</span>
+            <span className="font-mono font-bold text-muted-800 dark:text-muted-200">{form.epicNo || form.epic_no || 'N/A'}</span>
           </div>
           <div>
             <span className="text-muted-foreground block text-xs">Occupation</span>

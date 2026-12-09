@@ -219,27 +219,61 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       })
       if (!pool) throw new Error('Pool not found')
 
+      if (typeof (tx as any).$executeRaw === 'function') {
+        const lockKey = `npc:${data.share_reg_id}`
+        await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+      }
+
       const existing = await tx.employment_nominee_pool_contribution.findFirst({
         where: {
           pool_id: data.pool_id,
           share_reg_id: data.share_reg_id,
         },
       })
-      if (existing) throw new Error('Contribution already exists')
+      if (existing && existing.status !== employmentConfig.contributionStatuses.REVOKED) {
+        throw new Error('Contribution already exists')
+      }
 
-      const created = await tx.employment_nominee_pool_contribution.create({
-        data: {
-          id: randomUUID(),
-          pool_id: data.pool_id,
+      const activeElsewhere = await tx.employment_nominee_pool_contribution.findFirst({
+        where: {
           share_reg_id: data.share_reg_id,
-          form_i_claim_id: data.form_i_claim_id || null,
-          share_acres: new Decimal(data.share_acres.toString()).toString(),
-          updt_ts: BigInt(Math.floor(Date.now() / 1000)),
-          entry_by: data.entry_by,
-          nomination_source: data.source,
-          status: employmentConfig.contributionStatuses.ACTIVE,
+          status: { not: employmentConfig.contributionStatuses.REVOKED },
+          pool_id: { not: data.pool_id },
         },
       })
+      if (activeElsewhere) {
+        throw new Error('STATUTORY_VIOLATION: Share is already pledged to another active or consumed nominee pool')
+      }
+
+      const now = nowEpoch()
+      const created = existing
+        ? await tx.employment_nominee_pool_contribution.update({
+            where: { id: existing.id },
+            data: {
+              form_i_claim_id: data.form_i_claim_id || null,
+              share_acres: new Decimal(data.share_acres.toString()).toString(),
+              status: employmentConfig.contributionStatuses.ACTIVE,
+              revoked_reason: null,
+              revoked_at: null,
+              nomination_source: data.source,
+              updt_by: data.entry_by,
+              updt_ts: now,
+            },
+          })
+        : await tx.employment_nominee_pool_contribution.create({
+            data: {
+              id: randomUUID(),
+              pool_id: data.pool_id,
+              share_reg_id: data.share_reg_id,
+              form_i_claim_id: data.form_i_claim_id || null,
+              share_acres: new Decimal(data.share_acres.toString()).toString(),
+              entry_ts: now,
+              updt_ts: now,
+              entry_by: data.entry_by,
+              nomination_source: data.source,
+              status: employmentConfig.contributionStatuses.ACTIVE,
+            },
+          })
 
       // Recalculate pool progress (safety net until M49 trigger is deployed to DB).
       // Only ACTIVE contributions count toward the threshold.
@@ -420,17 +454,6 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         })
       }
 
-      const existingContrib = await tx.employment_nominee_pool_contribution.findFirst({
-        where: {
-          pool_id: pool.pool_id,
-          form_i_claim_id: claim.id,
-        },
-      })
-
-      if (existingContrib) {
-        throw new Error('This claim has already contributed to this nominee pool')
-      }
-
       let resolvedShareRegId = shareRegId
       if (!resolvedShareRegId) {
         const sr = await tx.share_register.findFirst({
@@ -468,21 +491,68 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         }
       }
 
-      await tx.employment_nominee_pool_contribution.create({
-        data: {
-          id: randomUUID(),
+      if (typeof (tx as any).$executeRaw === 'function') {
+        const lockKey = `npc:${resolvedShareRegId}`
+        await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+      }
+
+      const existingContrib = await tx.employment_nominee_pool_contribution.findFirst({
+        where: {
           pool_id: pool.pool_id,
-          share_reg_id: resolvedShareRegId,
-          form_i_claim_id: claim.id,
-          plot_id: claim.plot_id || null,
-          share_acres: shareAcresDec.toString(),
-          status: employmentConfig.contributionStatuses.ACTIVE,
-          nomination_source: employmentConfig.nominationSources.PORTAL,
-          entry_by: actorId || 'system',
-          entry_ts: now,
-          updt_ts: now,
+          OR: [
+            { share_reg_id: resolvedShareRegId },
+            { form_i_claim_id: claim.id },
+          ],
         },
       })
+
+      if (existingContrib && existingContrib.status !== employmentConfig.contributionStatuses.REVOKED) {
+        throw new Error('This claim has already contributed to this nominee pool')
+      }
+
+      const activeElsewhere = await tx.employment_nominee_pool_contribution.findFirst({
+        where: {
+          share_reg_id: resolvedShareRegId,
+          status: { not: employmentConfig.contributionStatuses.REVOKED },
+          pool_id: { not: pool.pool_id },
+        },
+      })
+      if (activeElsewhere) {
+        throw new Error('STATUTORY_VIOLATION: Share is already pledged to another active or consumed nominee pool')
+      }
+
+      if (existingContrib) {
+        await tx.employment_nominee_pool_contribution.update({
+          where: { id: existingContrib.id },
+          data: {
+            share_reg_id: resolvedShareRegId,
+            form_i_claim_id: claim.id,
+            plot_id: claim.plot_id || null,
+            share_acres: shareAcresDec.toString(),
+            status: employmentConfig.contributionStatuses.ACTIVE,
+            revoked_reason: null,
+            revoked_at: null,
+            updt_by: actorId || 'system',
+            updt_ts: now,
+          },
+        })
+      } else {
+        await tx.employment_nominee_pool_contribution.create({
+          data: {
+            id: randomUUID(),
+            pool_id: pool.pool_id,
+            share_reg_id: resolvedShareRegId,
+            form_i_claim_id: claim.id,
+            plot_id: claim.plot_id || null,
+            share_acres: shareAcresDec.toString(),
+            status: employmentConfig.contributionStatuses.ACTIVE,
+            nomination_source: employmentConfig.nominationSources.PORTAL,
+            entry_by: actorId || 'system',
+            entry_ts: now,
+            updt_ts: now,
+          },
+        })
+      }
 
       const newPooledAcreage = new Decimal(pool.pooled_acreage.toString()).plus(shareAcresDec)
       const isThresholdMet = newPooledAcreage.gte(employmentConfig.minPoolAcreage)
@@ -695,35 +765,72 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     }
 
     for (const [cId, share] of claimShareMap.entries()) {
-      const existingContrib = await db.employment_nominee_pool_contribution.findFirst({
-        where: { pool_id: pool.pool_id, form_i_claim_id: cId },
+      const sr = await db.share_register.findFirst({
+        where: {
+          OR: [
+            { claim_id: cId },
+            { share_reg_id: cId },
+          ],
+        },
       })
+      if (!sr) {
+        throw new Error(
+          `No verified share_register found for claim ${cId}. Employment nomination requires an adjudicated and verified land share from Module 3.`
+        )
+      }
+
+      const existingContrib = await db.employment_nominee_pool_contribution.findFirst({
+        where: {
+          pool_id: pool.pool_id,
+          OR: [
+            { share_reg_id: sr.share_reg_id },
+            { form_i_claim_id: cId },
+          ],
+        },
+      })
+
+      if (existingContrib?.status === employmentConfig.contributionStatuses.CONSUMED) {
+        throw new Error('This contribution has already been consumed for an employment appointment')
+      }
+
+      if (!existingContrib || existingContrib.status === employmentConfig.contributionStatuses.REVOKED) {
+        const activeElsewhere = await db.employment_nominee_pool_contribution.findFirst({
+          where: {
+            share_reg_id: sr.share_reg_id,
+            status: { not: employmentConfig.contributionStatuses.REVOKED },
+            pool_id: { not: pool.pool_id },
+          },
+        })
+        if (activeElsewhere) {
+          throw new Error('STATUTORY_VIOLATION: Share is already pledged to another active or consumed nominee pool')
+        }
+      }
+
       if (existingContrib) {
         await db.employment_nominee_pool_contribution.update({
           where: { id: existingContrib.id },
-          data: { share_acres: share, updt_ts: now },
-        })
-      } else {
-        const sr = await db.share_register.findFirst({
-          where: {
-            OR: [
-              { claim_id: cId },
-              { share_reg_id: cId },
-            ],
+          data: {
+            share_acres: share,
+            form_i_claim_id: cId,
+            status: employmentConfig.contributionStatuses.ACTIVE,
+            revoked_reason: null,
+            revoked_at: null,
+            updt_by: actorId,
+            updt_ts: now,
           },
         })
-        if (!sr) {
-          throw new Error(
-            `No verified share_register found for claim ${cId}. Employment nomination requires an adjudicated and verified land share from Module 3.`
-          )
-        }
+      } else {
         await db.employment_nominee_pool_contribution.create({
           data: {
+            id: randomUUID(),
             share_reg_id: sr.share_reg_id,
             pool_id: pool.pool_id,
             form_i_claim_id: cId,
             share_acres: share,
+            status: employmentConfig.contributionStatuses.ACTIVE,
+            nomination_source: employmentConfig.nominationSources.PORTAL,
             entry_by: actorId,
+            entry_ts: now,
             updt_ts: now,
           },
         })

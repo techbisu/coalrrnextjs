@@ -116,20 +116,21 @@ export function CitizenPaymentProgressDialog({
   const cachedStatus = paymentStatuses.find((p) => p.claim_id === selectedClaimId)
   const activeStatus: CitizenPaymentStatus | null = singleClaimPayment || cachedStatus || null
 
-  const normStatus: CitizenDisbursementStatus = (
-    activeStatus?.disbursement_status
-      ? activeStatus.disbursement_status.toUpperCase()
-      : 'PENDING'
-  ) as CitizenDisbursementStatus
+  const hasInitiatedPayment = Boolean(activeStatus?.disbursement_status)
+  const normStatus: CitizenDisbursementStatus | null = activeStatus?.disbursement_status
+    ? (activeStatus.disbursement_status.toUpperCase() as CitizenDisbursementStatus)
+    : null
 
-  const meta = DISBURSEMENT_STATE_META[normStatus] || DISBURSEMENT_STATE_META.PENDING
-  const currentStep = meta.step
+  const meta = normStatus ? (DISBURSEMENT_STATE_META[normStatus] || null) : null
+  const currentStep = meta ? meta.step : 0
   const isRefreshing = isSingleRefetching || isOverallLoading
 
   const awardAmount = Number(activeStatus?.total_award || 0)
-  const formattedAmount = awardAmount > 0
-    ? `₹ ${awardAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    : 'Calculation in Process'
+  const formattedAmount = !hasInitiatedPayment
+    ? 'Awaiting Award Publication'
+    : awardAmount > 0
+      ? `₹ ${awardAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : 'Calculation in Process'
 
   const handleRefresh = async () => {
     await Promise.allSettled([
@@ -194,7 +195,7 @@ export function CitizenPaymentProgressDialog({
                   >
                     <span>{claim.claim_code || 'Claim'}</span>
                     <Badge variant="outline" className="text-xs py-0 px-1 font-mono">
-                      {st}
+                      {st || 'SCRUTINY'}
                     </Badge>
                   </button>
                 )
@@ -224,15 +225,27 @@ export function CitizenPaymentProgressDialog({
               <p className="text-xs text-muted-foreground mb-1 font-medium">
                 {t('payment.current_status', 'Disbursement Status')}
               </p>
-              <Badge className={cn('text-xs px-3 py-1 font-bold gap-1.5 shadow-2xs uppercase', meta.badgeColor)}>
-                {meta.icon}
-                <span>{meta.label}</span>
-              </Badge>
+              {meta ? (
+                <Badge className={cn('text-xs px-3 py-1 font-bold gap-1.5 shadow-2xs uppercase', meta.badgeColor)}>
+                  {meta.icon}
+                  <span>{meta.label}</span>
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-xs px-3 py-1 font-semibold gap-1.5 border-muted-300 bg-muted-50 text-muted-700 dark:bg-muted-900 dark:text-muted-300">
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>{t('payment.not_initiated', 'Pending Verification & Award')}</span>
+                </Badge>
+              )}
             </div>
           </div>
 
           <p className="text-xs text-muted-foreground/90 bg-muted/40 p-2.5 rounded-lg border border-border/40 leading-relaxed">
-            {meta.description}
+            {meta
+              ? meta.description
+              : t(
+                  'payment.not_initiated_desc',
+                  'Your Form-I claim is currently under verification. Compensation award calculation and disbursement progress begin only after officer scrutiny, Form-III 21-day publication, and Compensation Payroll award approval.'
+                )}
           </p>
         </div>
 
@@ -252,7 +265,7 @@ export function CitizenPaymentProgressDialog({
                     : 'bg-muted text-muted-foreground'
                 )}
               >
-                <CheckCircle2 className="h-4 w-4" />
+                {currentStep >= 1 ? <CheckCircle2 className="h-4 w-4" /> : '1'}
               </div>
               <span className="text-xs font-semibold leading-tight text-foreground">
                 1. Verified &amp; Sanctioned
@@ -344,7 +357,7 @@ export function CitizenPaymentProgressDialog({
                 {t('payment.rtgs_urn', 'RTGS / UTR Reference')}
               </span>
               <p className="font-mono font-semibold text-foreground mt-1">
-                {activeStatus?.reference_number || (normStatus === 'PENDING' ? 'Awaiting transmission' : '—')}
+                {activeStatus?.reference_number || (hasInitiatedPayment && normStatus === 'PENDING' ? 'Awaiting transmission' : '—')}
               </p>
             </div>
 

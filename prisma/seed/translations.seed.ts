@@ -6370,6 +6370,10 @@ export async function seedTranslations(db: PrismaClient) {
       "en": "Certify Civic Amenities",
       "hi": "नागरिक सुविधाएँ प्रमाणित करें"
     },
+    "colony.checklist_desc": {
+      "en": "Complete statutory site verification, census entitlement, and valuation checklist items before Area Vetting.",
+      "hi": "क्षेत्रीय जांच से पहले वैधानिक स्थल सत्यापन, जनगणना पात्रता और मूल्यांकन चेकलिस्ट मदें पूर्ण करें।"
+    },
     "colony.amenities_certified_success": {
       "en": "Civic Amenities Certified",
       "hi": "नागरिक सुविधाएँ प्रमाणित हुईं"

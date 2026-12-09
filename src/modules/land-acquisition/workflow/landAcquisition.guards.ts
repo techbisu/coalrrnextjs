@@ -513,7 +513,9 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
           adjRules = await client.document_template_signature.findMany({
             where: {
               template_code: 'FORM_VII',
-              workflow_state: 'CBA_CROSS_COLLIERY',
+              workflow_state: {
+                in: ['CBA_CROSS_COLLIERY', 'DP_CROSS_COLLIERY', 'RFCTLARR_CROSS_COLLIERY'],
+              },
               is_required: true,
             },
             orderBy: { display_order: 'asc' },

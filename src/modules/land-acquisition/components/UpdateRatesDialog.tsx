@@ -34,19 +34,19 @@ export function UpdateRatesDialog({
   const [loading, setLoading] = useState(false)
 
   const [form, setForm] = useState({
-    rate_tenancy_land_with_emp: Number(schedule.rate_tenancy_with_emp || 0),
-    rate_tenancy_land_no_emp: Number(schedule.rate_tenancy_no_emp || 0),
-    rate_govt_land: Number(schedule.rate_govt_land || 0),
-    rate_forest_land: Number(schedule.rate_forest_land || 0),
+    rate_tenancy_land_with_emp: Number(schedule.rate_tenancy_with_emp ?? schedule.rate_tenancy_land_with_emp ?? 0),
+    rate_tenancy_land_no_emp: Number(schedule.rate_tenancy_no_emp ?? schedule.rate_tenancy_land_no_emp ?? 0),
+    rate_govt_land: Number(schedule.rate_govt_land ?? 0),
+    rate_forest_land: Number(schedule.rate_forest_land ?? 0),
   })
 
   React.useEffect(() => {
     if (open) {
       setForm({
-        rate_tenancy_land_with_emp: Number(schedule.rate_tenancy_with_emp || 0),
-        rate_tenancy_land_no_emp: Number(schedule.rate_tenancy_no_emp || 0),
-        rate_govt_land: Number(schedule.rate_govt_land || 0),
-        rate_forest_land: Number(schedule.rate_forest_land || 0),
+        rate_tenancy_land_with_emp: Number(schedule.rate_tenancy_with_emp ?? schedule.rate_tenancy_land_with_emp ?? 0),
+        rate_tenancy_land_no_emp: Number(schedule.rate_tenancy_no_emp ?? schedule.rate_tenancy_land_no_emp ?? 0),
+        rate_govt_land: Number(schedule.rate_govt_land ?? 0),
+        rate_forest_land: Number(schedule.rate_forest_land ?? 0),
       })
     }
   }, [open, schedule])
@@ -115,7 +115,6 @@ export function UpdateRatesDialog({
                   type="number"
                   min="0"
                   step="any"
-                  required
                   value={form.rate_tenancy_land_with_emp || ''}
                   onChange={(e) => setForm({ ...form, rate_tenancy_land_with_emp: parseFloat(e.target.value) || 0 })}
                   placeholder="e.g. 10000000"
@@ -139,7 +138,6 @@ export function UpdateRatesDialog({
                   type="number"
                   min="0"
                   step="any"
-                  required
                   value={form.rate_tenancy_land_no_emp || ''}
                   onChange={(e) => setForm({ ...form, rate_tenancy_land_no_emp: parseFloat(e.target.value) || 0 })}
                   placeholder="e.g. 10000000"
@@ -163,7 +161,6 @@ export function UpdateRatesDialog({
                   type="number"
                   min="0"
                   step="any"
-                  required
                   value={form.rate_govt_land || ''}
                   onChange={(e) => setForm({ ...form, rate_govt_land: parseFloat(e.target.value) || 0 })}
                   placeholder="e.g. 10000000"
@@ -187,7 +184,6 @@ export function UpdateRatesDialog({
                   type="number"
                   min="0"
                   step="any"
-                  required
                   value={form.rate_forest_land || ''}
                   onChange={(e) => setForm({ ...form, rate_forest_land: parseFloat(e.target.value) || 0 })}
                   placeholder="e.g. 10000000"

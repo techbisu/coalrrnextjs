@@ -12,6 +12,7 @@ import { getTenantTransactionContext } from '@/core/context/RequestContext'
 import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
 import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import { CLAIM_STATES } from '@/core/config/claims.config'
+import { db } from '@/lib/db'
 
 export interface SignDocumentRequest {
   instanceId: string
@@ -265,7 +266,6 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
                   (s.sig_permission && r.sig_permission && s.sig_permission.split('.').pop() === r.sig_permission.split('.').pop())
               )
             )
-
           if (isFullySigned) {
             for (const id of rawIds) {
               try {
@@ -290,7 +290,6 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
                   (s.sig_permission && r.sig_permission && s.sig_permission.split('.').pop() === r.sig_permission.split('.').pop())
               )
             )
-
           if (isFullySigned) {
             for (const id of rawIds) {
               try {
@@ -305,8 +304,6 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
           }
         }
       }
-
-      // 5. Dispatch background generation job & complete signature task
       try {
         const activeTenantContext = getTenantTransactionContext()
         const tenantContext: TenantTransactionContext = request.tenantContext || (

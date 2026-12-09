@@ -1,5 +1,15 @@
-import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService'
 import { getRequestContext } from '@/core/context/RequestContext'
+
+// Lazy import to avoid circular dependency:
+// AuditService → JobDispatcherService → processDomainEvent.job → AuditService
+let _jobDispatcher: any = undefined
+const getJobDispatcher = async () => {
+  if (!_jobDispatcher) {
+    const mod = await import('@/core/jobs/services/JobDispatcherService')
+    _jobDispatcher = mod.jobDispatcher
+  }
+  return _jobDispatcher
+}
 
 export class AuditService {
   /**
@@ -18,7 +28,8 @@ export class AuditService {
     timestamp?: Date
   ) {
     // Dispatch to centralized JobDispatcherService
-    if (!jobDispatcher) {
+    const jd = await getJobDispatcher()
+    if (!jd) {
        console.warn('JobDispatcher not initialized');
        return;
     }
@@ -26,7 +37,7 @@ export class AuditService {
     const executionScope: 'tenant' | 'system' =
       context.tenantId && context.userId ? 'tenant' : 'system'
 
-    await jobDispatcher.dispatch('auditLog', {
+    await jd.dispatch('auditLog', {
       type: 'RECORD_CHANGE',
       payload: {
         table,
@@ -55,7 +66,8 @@ export class AuditService {
     [key: string]: any
   }) {
     // Dispatch to centralized JobDispatcherService
-    if (!jobDispatcher) {
+    const jd = await getJobDispatcher()
+    if (!jd) {
        console.warn('JobDispatcher not initialized');
        return;
     }
@@ -64,7 +76,7 @@ export class AuditService {
     const executionScope: 'tenant' | 'system' =
       context.tenantId && context.userId ? 'tenant' : 'system'
 
-    await jobDispatcher.dispatch('auditLog', {
+    await jd.dispatch('auditLog', {
       type: 'CUSTOM_ACTIVITY',
       payload: {
         activity,

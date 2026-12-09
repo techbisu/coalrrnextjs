@@ -16,6 +16,7 @@ import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { ScheduleDetail } from '../types'
+import { UpdateAdjacentMinesSchema } from '@/shared/schemas/proposal.schema'
 import { AreaSelect } from '@/shared/components/coalrr/selects/AreaSelect'
 import { MineSelect } from '@/shared/components/coalrr/selects/MineSelect'
 import { ComboboxOption } from '@/shared/components/ui/combobox'
@@ -96,6 +97,12 @@ export function UpdateAdjacentMinesDialog({
   }
 
   const handleSave = async () => {
+    const parsed = UpdateAdjacentMinesSchema.safeParse({ adjacent_collieries: selectedMines })
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message || 'Invalid adjacent mines selection')
+      return
+    }
+
     setLoading(true)
     try {
       const res = await fetch(`/api/proposals/${schedule.id}`, {
@@ -103,10 +110,11 @@ export function UpdateAdjacentMinesDialog({
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ adjacent_collieries: selectedMines }),
+        body: JSON.stringify(parsed.data),
       })
 
-      if (!res.ok) throw new Error('Failed to update adjacent mines')
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || 'Failed to update adjacent mines')
       
       toast.success('Adjacent mines updated successfully')
       setOpen(false)

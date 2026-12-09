@@ -14,6 +14,31 @@ import {
   verifyCbaChecklistItemUseCase,
 } from '@/infrastructure/di/Container';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
+import { z } from 'zod';
+
+const PossessionPostSchema = z.object({
+  action: z.enum([
+    'dispatch',
+    'web_field_capture',
+    'capture',
+    'sync',
+    'verify_geotag',
+    'collector_sign',
+    'record_collector_sign',
+    'lock',
+    'supersede',
+    'direct_possession',
+    'create_cba_possession_proposal',
+    'verify_cba_checklist_item',
+    'unlock_gate',
+    'cba_parents',
+    'plots',
+    'plots_detailed',
+    'cba_checklist',
+    'structures',
+    'status',
+  ]),
+});
 
 export async function GET(req: NextRequest) {
   try {
@@ -82,6 +107,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const parsed = PossessionPostSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', ') }, { status: 400 });
+    }
     const { action, ...payload } = body;
 
     if (action === 'dispatch') {
@@ -97,7 +126,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'web_field_capture' || action === 'capture') {
-      const auth = await authorizeApi(['possession.dispatch', 'possession.view']);
+      const auth = await authorizeApi('possession.dispatch');
       if (!auth.success) {
         return auth.response;
       }

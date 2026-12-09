@@ -224,49 +224,51 @@ export async function POST(req: NextRequest) {
     // when forwarding into a multi-target state (e.g. CrossCollieryVerification).
     // Creates one pending manual_milestone per adjacent mine desk so adjacent
     // colliery managers receive Form-VII concurrence signature tasks.
-    // Created BEFORE the route transition so that fan-out failures are visible
-    // and not silently swallowed after the transition has committed.
+    // Created INSIDE the transaction below so fan-out and spine route are atomic.
     let routeDesks: any[] = []
-    if (isMultiTargetState(resolvedTargetState)) {
-      const route = await transitionRouter.resolveRoute({
-        entityType,
-        entityId,
-        targetStateOrPhase: resolvedTargetState,
-        actorUserId: actorId,
-        intent: 'forward',
-        action: resolvedAction,
-      })
-      routeDesks = route.desks.filter(
-        (d: any) => d.scope.level === 'UNIT' && d.scope.mineCd
-      )
-      for (const desk of routeDesks) {
-        await db.manual_milestone.create({
-          data: {
-            entity_type: entityType,
-            entity_id: entityId,
-            milestone_type: 'FORM_VII_CONCURRENCE',
-            outcome: 'PENDING',
-            authority_name: `Multi-mine concurrence: ${desk.scope.mineCd}`,
-            reference_no: desk.scope.mineCd,
-            entry_by: String(actorId),
-            remarks: JSON.stringify({
-              mine_cd: desk.scope.mineCd,
-              area_cd: desk.scope.areaCd,
-              routing_type: 'MULTI_TARGET',
-              vacant: desk.vacant,
-              assignee_count: desk.assignees.length,
-            }),
-          },
-        })
-      }
-    }
+    let routeResult: any = null
 
-    const result = await workflowSpineEngine.route({
-      processId: proc.id,
-      action: resolvedAction,
-      toState: resolvedTargetState,
-      actorId,
-      actorRoles: auth.user.roles || ['Surveyor'],
+    await db.$transaction(async (tx: any) => {
+      if (isMultiTargetState(resolvedTargetState)) {
+        const route = await transitionRouter.resolveRoute({
+          entityType,
+          entityId,
+          targetStateOrPhase: resolvedTargetState,
+          actorUserId: actorId,
+          intent: 'forward',
+          action: resolvedAction,
+        })
+        routeDesks = route.desks.filter(
+          (d: any) => d.scope.level === 'UNIT' && d.scope.mineCd
+        )
+        for (const desk of routeDesks) {
+          await tx.manual_milestone.create({
+            data: {
+              entity_type: entityType,
+              entity_id: entityId,
+              milestone_type: 'FORM_VII_CONCURRENCE',
+              outcome: 'PENDING',
+              authority_name: `Multi-mine concurrence: ${desk.scope.mineCd}`,
+              reference_no: desk.scope.mineCd,
+              entry_by: String(actorId),
+              remarks: JSON.stringify({
+                mine_cd: desk.scope.mineCd,
+                area_cd: desk.scope.areaCd,
+                routing_type: 'MULTI_TARGET',
+                vacant: desk.vacant,
+                assignee_count: desk.assignees.length,
+              }),
+            },
+          })
+        }
+      }
+
+      routeResult = await workflowSpineEngine.route({
+        processId: proc.id,
+        action: resolvedAction,
+        toState: resolvedTargetState,
+        actorId,
+        actorRoles: auth.user.roles || ['Surveyor'],
       actorPermissions: auth.user.permissions || [],
       justification,
       meta: {
@@ -277,9 +279,10 @@ export async function POST(req: NextRequest) {
         multiTargetDesks: routeDesks,
       },
     });
+    });
 
-    if (!result.isSuccess) {
-      const err = result.error;
+    if (!routeResult.isSuccess) {
+      const err = routeResult.error;
       return badRequest(typeof err === 'string' ? err : 'Transition failed');
     }
 
@@ -294,7 +297,7 @@ export async function POST(req: NextRequest) {
       success: true,
       mode,
       routedAssignees,
-      ...result.value,
+      ...routeResult.value,
     });
   } catch (e: any) {
     console.error('[WorkflowTransition] Error:', e?.message, e?.stack);

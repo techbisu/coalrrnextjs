@@ -127,11 +127,11 @@ export function FormISubmissionSuccessDialog({
   return (
     <Dialog open={isOpen} onOpenChange={(val) => !val && onClose()}>
       <DialogContent
-        className="max-w-lg p-0 overflow-hidden bg-white dark:bg-muted-900 border border-success-200/80 dark:border-success-900/60 shadow-2xl rounded-2xl"
+        className="max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden p-0 bg-white dark:bg-muted-900 border border-success-200/80 dark:border-success-900/60 shadow-2xl rounded-2xl"
         showCloseButton={true}
       >
         {/* Top Decorative Header Banner */}
-        <div className="relative bg-gradient-to-br from-brand via-brand-foreground-strong to-brand px-6 pt-7 pb-6 text-white text-center">
+        <div className="relative bg-gradient-to-br from-success-700 via-success-600 to-success-700 px-6 pt-7 pb-6 text-white text-center">
           <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-white/10 blur-xl pointer-events-none" />
           <div className="absolute -bottom-8 -left-8 w-24 h-24 rounded-full bg-success-400/20 blur-lg pointer-events-none" />
 
@@ -263,7 +263,7 @@ export function FormISubmissionSuccessDialog({
             <Button
               type="button"
               onClick={() => onProceedToUpload(claim)}
-              className="w-full h-10 text-xs sm:text-sm font-bold bg-success-600 hover:bg-success-700 text-white shadow-md gap-2 cursor-pointer transition-all"
+              className="w-full min-h-10 h-auto py-2.5 text-xs sm:text-sm font-bold bg-success-600 hover:bg-success-700 text-white shadow-md gap-2 cursor-pointer transition-all"
             >
               <UploadCloud className="h-4 w-4" />
               <span>{t("success_dialog.btn_proceed", "Open Form-I Upload Workspace")}</span>

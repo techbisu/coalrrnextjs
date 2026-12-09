@@ -277,7 +277,9 @@ describe('Module 8 Phase 3: Automated Reactions & Government Payee Routing', () 
         addOrderLines: vi.fn().mockResolvedValue([]),
       } as any
 
-      const useCase = new CreateDisbursementOrderUseCase(mockRepo)
+      const mockTx = { runInTransaction: <T>(fn: any) => fn({} as any) } as any
+
+      const useCase = new CreateDisbursementOrderUseCase(mockRepo, mockTx)
 
       const result = await useCase.execute({
         proposal_id: proposalId,
@@ -326,7 +328,9 @@ describe('Module 8 Phase 3: Automated Reactions & Government Payee Routing', () 
         addOrderLines: vi.fn().mockResolvedValue([]),
       } as any
 
-      const useCase = new CreateDisbursementOrderUseCase(mockRepo)
+      const mockTx = { runInTransaction: <T>(fn: any) => fn({} as any) } as any
+
+      const useCase = new CreateDisbursementOrderUseCase(mockRepo, mockTx)
 
       const result = await useCase.execute({
         proposal_id: proposalId,
@@ -450,9 +454,11 @@ describe('Module 8 Phase 3: Automated Reactions & Government Payee Routing', () 
         addOrderLines: vi.fn().mockResolvedValue([]),
       } as any
 
+      const mockTx = { runInTransaction: <T>(fn: any) => fn({} as any) } as any
+
       const useCase = new CreateDisbursementOrderUseCase(
         mockRepo,
-        undefined,
+        mockTx,
         mockDisputeService
       )
 

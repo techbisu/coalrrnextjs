@@ -1,5 +1,6 @@
 import type { UploadedDoc } from "@/shared/components/coalrr";
 import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
+import { isClaimPublicNoticePublished } from "@/shared/utils/claim.utils";
 
 export { getDisplayPlotNo };
 
@@ -146,11 +147,8 @@ function normalizeClaimRecord(raw: any): Claim {
   );
   const submittedAt = raw?.submitted_at ?? null;
   const entryTs = raw?.entry_ts ?? submittedAt ?? new Date().toISOString();
-  const twEndsAt =
-    raw?.transparency_window_ends_at ??
-    (submittedAt
-      ? new Date(new Date(submittedAt).getTime() + 21 * 86400000).toISOString()
-      : null);
+  const isNoticePublished = isClaimPublicNoticePublished(raw?.state);
+  const twEndsAt = isNoticePublished ? (raw?.transparency_window_ends_at ?? null) : null;
 
   return {
     ...raw,

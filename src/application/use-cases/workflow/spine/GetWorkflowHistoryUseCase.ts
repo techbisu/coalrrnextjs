@@ -259,7 +259,7 @@ export class GetWorkflowHistoryUseCase
               },
               include: {
                 checklist_requirement_rule: {
-                  select: { chk_code: true, title: true, description: true },
+                  select: { chk_code: true, title: true, description: true, stage_code: true },
                 },
               },
             })
@@ -371,50 +371,69 @@ export class GetWorkflowHistoryUseCase
         } else {
           // Dynamic compilation for historical actions without snapshot
           const seenTids = new Set<string>()
+          // Time window: submissions between previous action and this action (stage tenure)
+          const prevAction = actions[idx - 1]
+          const stageTenureStart = prevAction?.created_at ? new Date(prevAction.created_at) : null
+          const stageTenureEnd = a.created_at ? new Date(a.created_at) : null
           for (const sub of fallbackSubmissions) {
             const subActor = sub.updt_by || sub.entry_by
             const isActorMatch = String(subActor) === String(a.actor_id)
-            if (isActorMatch) {
-              const tid = `chk_${sub.checklist_submission_id || sub.chk_id}`
-              if (!seenTids.has(tid)) {
-                seenTids.add(tid)
-                actionTasks.push({
-                  id: tid,
-                  taskType: 'CHECKLIST',
-                  title:
-                    sub.checklist_requirement_rule?.title ||
-                    `Verified Checklist: ${sub.checklist_requirement_rule?.chk_code || sub.chk_id}`,
-                  code: sub.checklist_requirement_rule?.chk_code,
-                  status: sub.status === WORKFLOW_STAGE.VERIFIED ? WORKFLOW_STAGE.VERIFIED : WORKFLOW_STAGE.COMPLETED,
-                  completedAt: sub.updt_ts || sub.entry_ts,
-                  completedBy: subActor,
-                  documentId: sub.document_id || undefined,
-                })
-              }
+            if (!isActorMatch) continue
+            // STAGE filter: only rules scoped to this stage (or universal rules)
+            const subStageCode = sub.checklist_requirement_rule?.stage_code
+            if (subStageCode !== null && subStageCode !== undefined && subStageCode !== a.from_state) continue
+            // TIME window filter: submission must fall within this stage's tenure
+            const subTs = sub.updt_ts || sub.entry_ts
+            if (subTs) {
+              const subTsDate = subTs instanceof Date ? subTs : new Date(subTs)
+              if (stageTenureStart && subTsDate < stageTenureStart) continue
+              if (stageTenureEnd && subTsDate > stageTenureEnd) continue
+            }
+            const tid = `chk_${sub.checklist_submission_id || sub.chk_id}`
+            if (!seenTids.has(tid)) {
+              seenTids.add(tid)
+              actionTasks.push({
+                id: tid,
+                taskType: 'CHECKLIST',
+                title:
+                  sub.checklist_requirement_rule?.title ||
+                  `Verified Checklist: ${sub.checklist_requirement_rule?.chk_code || sub.chk_id}`,
+                code: sub.checklist_requirement_rule?.chk_code,
+                status: sub.status === WORKFLOW_STAGE.VERIFIED ? WORKFLOW_STAGE.VERIFIED : WORKFLOW_STAGE.COMPLETED,
+                completedAt: sub.updt_ts || sub.entry_ts,
+                completedBy: subActor,
+                documentId: sub.document_id || undefined,
+              })
             }
           }
           for (const m of fallbackMilestones) {
             const isActorMatch = String(m.entry_by) === String(a.actor_id)
-            if (isActorMatch) {
-              const tid = `milestone_${m.id}`
-              if (!seenTids.has(tid)) {
-                seenTids.add(tid)
-                const typeLabel = m.milestone_type ? String(m.milestone_type).replace(/_/g, ' ') : 'Milestone'
-                const refLabel = m.reference_no ? ` (Ref: ${m.reference_no})` : ''
-                actionTasks.push({
-                  id: tid,
-                  taskType: 'MILESTONE',
-                  title: `${typeLabel}${refLabel}`,
-                  code: m.milestone_type,
-                  status: m.outcome || 'RECORDED',
-                  completedAt: m.sent_at || m.received_at || m.entry_ts,
-                  completedBy: m.entry_by,
-                  authority: m.authority_name || undefined,
-                  referenceNo: m.reference_no || undefined,
-                  remarks: m.remarks || undefined,
-                  documentId: m.document_id || undefined,
-                })
-              }
+            if (!isActorMatch) continue
+            // TIME window filter: milestone must fall within this stage's tenure
+            const mTs = m.sent_at || m.received_at || m.entry_ts
+            if (mTs) {
+              const mTsDate = mTs instanceof Date ? mTs : new Date(mTs)
+              if (stageTenureStart && mTsDate < stageTenureStart) continue
+              if (stageTenureEnd && mTsDate > stageTenureEnd) continue
+            }
+            const tid = `milestone_${m.id}`
+            if (!seenTids.has(tid)) {
+              seenTids.add(tid)
+              const typeLabel = m.milestone_type ? String(m.milestone_type).replace(/_/g, ' ') : 'Milestone'
+              const refLabel = m.reference_no ? ` (Ref: ${m.reference_no})` : ''
+              actionTasks.push({
+                id: tid,
+                taskType: 'MILESTONE',
+                title: `${typeLabel}${refLabel}`,
+                code: m.milestone_type,
+                status: m.outcome || 'RECORDED',
+                completedAt: m.sent_at || m.received_at || m.entry_ts,
+                completedBy: m.entry_by,
+                authority: m.authority_name || undefined,
+                referenceNo: m.reference_no || undefined,
+                remarks: m.remarks || undefined,
+                documentId: m.document_id || undefined,
+              })
             }
           }
           for (const att of actionAttachments) {

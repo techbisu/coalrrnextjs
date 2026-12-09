@@ -1,12 +1,15 @@
 import { NextRequest } from 'next/server'
 import { ok, badRequest, serverError } from '../../_lib'
 import { ResetPasswordUseCase } from '@/modules/admin/users/application/use-cases/ResetPasswordUseCase'
-import { z } from 'zod'
 import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+import { validateCaptchaUseCase } from '@/infrastructure/di/modules/captcha.di'
+import { z } from 'zod'
 
 const ResetPasswordSchema = z.object({
   token: z.string(),
   newPassword: z.string().min(8),
+  captcha_id: z.string().min(1, 'CAPTCHA ID is required'),
+  captcha_solution: z.string().min(1, 'CAPTCHA solution is required'),
 })
 
 export async function POST(req: NextRequest) {
@@ -23,6 +26,17 @@ export async function POST(req: NextRequest) {
     const parsed = ResetPasswordSchema.safeParse(body)
     if (!parsed.success) {
       return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
+    }
+
+    // CAPTCHA validation before processing password reset
+    const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
+    const captchaRes = await validateCaptchaUseCase.execute(
+      parsed.data.captcha_id,
+      parsed.data.captcha_solution,
+      ipAddress
+    )
+    if (!captchaRes.valid) {
+      return badRequest(captchaRes.reason || 'Invalid or expired CAPTCHA')
     }
 
     const useCase = new ResetPasswordUseCase()

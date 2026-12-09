@@ -1,5 +1,6 @@
 import type { CitizenAuthUser } from '@/lib/citizen-auth'
 import type { ICitizenRepository } from '@/domain/repositories/ICitizenRepository'
+import { isClaimPublicNoticePublished } from '@/shared/utils/claim.utils'
 
 export type CitizenPersona = 'DUAL' | 'PURE_NOMINEE' | 'PURE_LANDOWNER' | 'PAF_MEMBER' | 'UNLINKED'
 
@@ -113,7 +114,10 @@ export class CitizenCapabilitiesService {
   async getCapabilities(citizen: CitizenAuthUser): Promise<CitizenCapabilitiesResult> {
     const pan_hash = citizen.pan_hash
 
-    const [claims, shareEntries, pafFamilies, rawNomineePools, rawApplications] = await Promise.all([
+    // Use Promise.allSettled so a single slow/failed data fetcher doesn't
+    // crash the entire citizen dashboard page. Each fetcher falls back to
+    // its default empty value when it errors out.
+    const settled = await Promise.allSettled([
       this.claimRepository.findByCitizen({
         pan_hash: citizen.pan_hash,
         citizen_id: citizen.id,
@@ -133,6 +137,15 @@ export class CitizenCapabilitiesService {
         ? this.citizenRepository.findEmploymentApplicationsByPanHash(pan_hash)
         : Promise.resolve([]),
     ])
+
+    const toData = <T>(r: PromiseSettledResult<T>, fallback: T): T =>
+      r.status === 'fulfilled' ? r.value : fallback
+
+    const claims = toData(settled[0], [])
+    const shareEntries = toData(settled[1], [])
+    const pafFamilies = toData(settled[2], [])
+    const rawNomineePools = toData(settled[3], [])
+    const rawApplications = toData(settled[4], [])
 
     const poolIds = rawNomineePools.map((p) => p.pool_id).filter(Boolean)
     const signedAttachments =
@@ -256,10 +269,9 @@ export class CitizenCapabilitiesService {
         : c.entry_ts
         ? new Date(c.entry_ts)
         : null
-      const twEndsDate = c.transparency_window_ends_at
+      const isNoticePublished = isClaimPublicNoticePublished(c.state)
+      const twEndsDate = isNoticePublished && c.transparency_window_ends_at
         ? new Date(c.transparency_window_ends_at)
-        : submittedAt
-        ? new Date(submittedAt.getTime() + TRANSPARENCY_WINDOW_DAYS * MS_PER_DAY)
         : null
       const twEnds = twEndsDate ? twEndsDate.getTime() : null
       const daysRemaining = twEnds ? Math.ceil((twEnds - nowMs) / MS_PER_DAY) : null

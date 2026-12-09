@@ -118,7 +118,7 @@ export function DocumentFormStepper({
                 {
                   count: visibleFields.length,
                   template: templateLabel,
-                  defaultValue: 'You will answer {{count}} question(s) for {{template}}, then review and submit. Answers are locked once submitted, and the document is generated from them.',
+                  defaultValue: 'You will answer {count} question(s) for {template}, then review and submit. Answers are locked once submitted, and the document is generated from them.',
                 },
               )}
             </p>

@@ -9,6 +9,7 @@ import { Area } from '@/domain/value-objects/Area';
 import { UserScopeService } from '@/core/authorization/services/UserScopeService';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
 import { nowEpoch } from '@/shared/utils/epoch';
+import { parseCrossCollieryCodes } from '@/shared/utils/proposal.utils';
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager';
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager';
@@ -24,50 +25,42 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
   // Terminal set comes from the shared ConfigCacheService cached getter
   // (TTL 5 min, invalidatable) — no private copy, no fabricated fallback.
   /**
-   * Map workflow phase codes to ProposalState domain values.
-   * The domain entity only cares about: Drafting, InApproval, Approved, Rejected, Cancelled.
-   * The detailed phase is the workflow engine's concern.
+   * Map workflow phase codes to canonical UPPER_SNAKE_CASE ProposalState values (M107).
    */
   private static async workflowPhaseToState(phaseCd: string): Promise<string> {
     const terminalStates = await ConfigCacheService.getTerminalStates();
 
     // Reject / Cancel are always domain terminal.
-    if (phaseCd === WORKFLOW_STAGE.REJECTED || phaseCd === WORKFLOW_STAGE.CANCELLED) return 'Rejected';
-
-    // Published is always a run-completion terminal → domain Approved.
-    if (phaseCd === WORKFLOW_STAGE.PUBLISHED) return 'Approved';
-
-    // AdministrativeApproval (M58) is a GATE terminal on the LAND_SCHEDULE machines:
-    // the DB flags it terminal so getTerminalStates() returns it, but arrival there
-    // does NOT complete the run (gazette/deed/mutation follow). Do NOT promote it to
-    // domain Approved — the spine overall_status is not APPROVED at this phase.
-    // Hardcoded literal avoided: the three M58 target codes are the canonical LAND_SCHEDULE
-    // machine codes from WORKFLOW_CODES (single source of truth), not a raw string.
-    const LAND_SCHEDULE_GATE_TERMINALS = new Set([
-      WORKFLOW_CODES.LAND_SCHEDULE_CBA,
-      WORKFLOW_CODES.LAND_SCHEDULE_DP,
-      WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR,
-    ]) as ReadonlySet<string>;
-    // Real gate: the phase code is the shared LAND_SCHEDULE gate state only when (a) the DB
-    // flags it terminal and (b) we are on one of the three LAND_SCHEDULE machines. Both
-    // conditions must hold — the machine set is the scope guard, the state code is the key.
-    if (
-      terminalStates.has(phaseCd) &&
-      LAND_SCHEDULE_GATE_TERMINALS.has(phaseCd)
-    ) {
-      return 'InApproval';
+    if (phaseCd === WORKFLOW_STAGE.REJECTED || phaseCd === WORKFLOW_STAGE.CANCELLED) {
+      return phaseCd;
     }
 
-    // DB-seeded terminal that is NOT Published/Rejected/Cancelled and NOT the LAND_SCHEDULE
-    // gate terminal → treat as domain Approved (e.g. FinalApproved on other machines if ever
-    // seeded terminal).
-    if (terminalStates.has(phaseCd)) return 'Approved';
+    // Published is always a run-completion terminal → domain APPROVED.
+    if (phaseCd === WORKFLOW_STAGE.PUBLISHED) {
+      return WORKFLOW_STAGE.APPROVED;
+    }
 
-    // Draft/legacy phases → domain Drafting (user can still edit)
-    if (DRAFTING_PHASES.has(phaseCd)) return 'Drafting';
+    // ADMINISTRATIVE_APPROVAL (M58) is a GATE terminal on the LAND_SCHEDULE machines:
+    // the DB flags it terminal so getTerminalStates() returns it, but arrival there
+    // does NOT complete the run (gazette/deed/mutation follow). Preserve it rather
+    // than promoting it to APPROVED.
+    if (phaseCd === WORKFLOW_STAGE.ADMINISTRATIVE_APPROVAL) {
+      return WORKFLOW_STAGE.ADMINISTRATIVE_APPROVAL;
+    }
 
-    // All intermediate workflow phases → domain InApproval
-    return 'InApproval';
+    // Other DB-seeded terminal states → domain APPROVED.
+    if (terminalStates.has(phaseCd)) {
+      return WORKFLOW_STAGE.APPROVED;
+    }
+
+    // Drafting / preparation phases → domain DRAFTING (user can edit).
+    if (DRAFTING_PHASES.has(phaseCd)) {
+      return WORKFLOW_STAGE.DRAFTING;
+    }
+
+    // Preserve canonical UPPER_SNAKE_CASE workflow state (e.g. LIMIT_BREACHED,
+    // UNIT_SUBMITTED, AREA_VETTING, CROSS_COLLIERY_VERIFICATION, HQ_VETTING).
+    return phaseCd;
   }
 
   async findByProposalNo(proposalNo: string): Promise<Proposal | null> {
@@ -130,7 +123,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       proposedByRole: 'system',
       areaOffice: prop.area_cd,
       collieryCode: prop.mine_cd,
-      adjacentCollieries: (prop.cross_colliery_cds as string[]) || [],
+      adjacentCollieries: parseCrossCollieryCodes(prop.cross_colliery_cds),
       totalAreaAcres: (prop.tot_acq_area || 0).toString(),
       notificationDate: prop.proposal_dt,
       modeSpecificChecklist: '{}',

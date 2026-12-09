@@ -171,6 +171,23 @@ When the claimant's PAN has no eligible slice in the ROR-derived share register,
 
 ---
 
+### 7. 📄 Signed Form-I Upload & Lock Semantics (`PUT /api/claims/[id]`)
+
+- Initial wizard submission without a signed copy creates the claim in `CLAIM_STATES.DRAFTING` with `signed_form_i_doc_id = NULL`.
+- In `FormIUploadWorkspaceModal`, uploading the scanned PDF via `DocumentUploader` stages the `file_record` (`module="SIGNED_FORM_I"`) without attaching it as submitted until the user explicitly clicks **Submit Signed Document**.
+- `PrismaClaimRepository` (`findById`, `findAll`, `findByCitizen`) resolves `signed_form_i_doc_id` via `resolveSignedFormIDocId` (`src/shared/utils/claim.utils.ts`): the persisted `claims.form_i_claim.signed_form_i_doc_id` column is authoritative, and `file_attachment` fallback is ignored while the claim is in a draft state (`DRAFTING` / `DRAFT`).
+- Clicking **Submit Signed Document** sends `PUT /api/claims/[id]` with `{ signed_form_i_doc_id }` only. `UpdateDraftClaimUseCase` verifies citizen ownership (IDOR guard), strict Zod allowlist (`updateDraftClaimSchema`), and lock state (`ecl_approval_status !== APPROVED`, `claim.signed_form_i_doc_id` not yet persisted, and state in `SIGNED_UPLOAD_ALLOWED_STATES`), transitions `state` to `CLAIM_STATES.UNIT_SUBMITTED`, preserves existing `statutory_declarations`, syncs the `SIGNED_FORM_I` `file_attachment`, and records an audit log via `Audit.logCustomAction`.
+- Once `signed_form_i_doc_id` is persisted, all further edits and re-uploads are locked (`400 Claim is locked and cannot be edited`).
+
+---
+
+### 8. 🛡️ Citizen Portal Visibility Gates (Payment Progress & 21-Day SLA)
+
+- **21-Day Statutory SLA (`isClaimPublicNoticePublished`)**: Newly submitted Form-I claims (`DRAFTING`, `UNIT_SUBMITTED`, `TITLE_SCRUTINY`, `TITLE_CLEARED`) have not yet had a Form-III public notice published. `CitizenDashboardColumns`, `CitizenDashboard`, `CitizenCapabilitiesService`, `ClaimTypes`, `FormIWizardView`, `GET /api/claims/publish-form-iii`, and `GET /api/citizen/claims/form-iii-batch` suppress the 21-day SLA countdown until the claim reaches `PUBLISHED` (or downstream post-publication states).
+- **Payment Progress (`GET /api/citizen/payment-status`, `GET /api/citizen/claims/[id]/payment-status`)**: Payment status and the `Payment Progress` action button remain hidden (`disbursement_status: null`) until the claim has an actual linked disbursement order or an approved/published compensation payroll award line (`isPublishedPayrollAwardState`), and never fall back to orders belonging to other claims.
+
+---
+
 ## 🔒 API Authorization (P0 Security Hardening)
 
 | Endpoint | Guard | Notes |

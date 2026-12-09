@@ -69,6 +69,14 @@ topbar — the sidebar is the single source of navigation.
 Every status token has `bg-`, `text-`, `border-`, and `ring-` variants. Soft variants are for
 tinted surfaces, `solid` for filled badges. Same value = same color; never color a "normal" state.
 
+> **Never use a numbered status scale.** `bg-success-600`, `text-warning-700`, `border-info-500/30`, `bg-destructive-50`,
+> `text-info-strong`, `border-brand-600`, … do **not** exist in this theme: Tailwind v4 resolves `bg-<name>` strictly
+> against `--color-<name>`, so those utilities are silently dropped and emit **no CSS** (invisible text, colourless
+> badges, no selection ring). The only valid status utilities are `success` / `success-solid` / `success-soft`
+> (+ `-foreground`, `-soft-foreground`), the same for `warning` and `info`, plus `destructive` / `destructive-soft`
+> (+ `-soft-foreground`). See DEC-62 in `.agent-memory/decisions.md`; the workflow surface was repaired on
+> 2026-12-07, occurrences elsewhere are still pending the same sweep.
+
 ## Rules (enforced by review)
 
 1. **One accent:** amber `brand` for all primary CTAs and active nav. Emerald/green is NOT a

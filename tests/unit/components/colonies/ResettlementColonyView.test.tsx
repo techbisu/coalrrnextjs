@@ -19,6 +19,19 @@ import { ResettlementColonyView } from '@/shared/components/coalrr/views/Resettl
 
 const toastSuccessMock = vi.fn()
 const toastErrorMock = vi.fn()
+const searchParamsGetMock = vi.fn<(key: string) => string | null>(() => null)
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  useSearchParams: () => ({
+    get: (key: string) => searchParamsGetMock(key),
+  }),
+  usePathname: () => '/resettlement-colony',
+}))
 
 vi.mock('sonner', () => ({
   toast: {
@@ -81,6 +94,29 @@ vi.mock('@/shared/components/coalrr/ManualMilestonePanel', () => ({
   }) => (
     <div data-testid="manual-milestone-panel-stub">
       Milestones:{entityType}:{entityId}
+    </div>
+  ),
+}))
+
+vi.mock('@/core/checklist/components/GenericChecklistWorkspace', () => ({
+  GenericChecklistWorkspace: ({
+    moduleCode,
+    checkableType,
+    checkableId,
+    onChanged,
+  }: {
+    moduleCode?: string
+    checkableType?: string
+    checkableId: string
+    onChanged?: () => void
+  }) => (
+    <div data-testid="generic-checklist-workspace-stub">
+      Checklist:{moduleCode}:{checkableType}:{checkableId}
+      {onChanged && (
+        <button type="button" onClick={onChanged}>
+          Trigger Checklist Change
+        </button>
+      )}
     </div>
   ),
 }))
@@ -304,6 +340,7 @@ function buildFetchMock(options: {
 describe('ResettlementColonyView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    searchParamsGetMock.mockReturnValue(null)
   })
 
   afterEach(() => {
@@ -459,6 +496,106 @@ describe('ResettlementColonyView', () => {
       const docketLinks = screen.getAllByRole('link', { name: /Open Docket/i })
       const hrefs = docketLinks.map((a) => a.getAttribute('href'))
       expect(hrefs).toContain('/resettlement-colony/dockets/allot-draft-999')
+    })
+  })
+
+  it('wires GenericChecklistWorkspace for RNR_COLONY with activeColony.colony_id and selects colony from ?colony= query param', async () => {
+    searchParamsGetMock.mockImplementation((key: string) =>
+      key === 'colony' ? 'COL-RC-02' : null
+    )
+
+    const colony1 = {
+      colony_id: 'col-uuid-001',
+      colony_code: 'COL-RC-01',
+      colony_name: 'Sonepur Bazari R&R Colony Phase 1',
+      proj_cd: 'SBP',
+      status: 'PENDING_APPROVAL',
+      civic_amenities_certified: false,
+      total_plots: 1,
+      counts: { total: 1, vacant: 1, reserved: 0, allotted: 0, handed_over: 0 },
+    }
+    const colony2 = {
+      colony_id: 'col-uuid-002',
+      colony_code: 'COL-RC-02',
+      colony_name: 'Bankola Model R&R Colony',
+      proj_cd: 'BNK',
+      status: 'UNIT_SUBMITTED',
+      civic_amenities_certified: false,
+      total_plots: 1,
+      counts: { total: 1, vacant: 1, reserved: 0, allotted: 0, handed_over: 0 },
+    }
+
+    let detailFetchesForColony2 = 0
+    const onClaim = vi.fn()
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = (init?.method || 'GET').toUpperCase()
+
+        if (url === '/api/rnr-payrolls/colonies' && method === 'GET') {
+          return new Response(JSON.stringify({ data: [colony1, colony2] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+
+        if (url === '/api/rnr-payrolls/colonies/COL-RC-02' && method === 'GET') {
+          detailFetchesForColony2 += 1
+          return new Response(
+            JSON.stringify({
+              data: {
+                ...colony2,
+                plots: [],
+                allotment_dockets: [],
+                workflow: {
+                  process: { id: 'proc-col-2', state: 'UNIT_SUBMITTED', claimedBy: null },
+                  availableTransitions: [],
+                  claim: { isClaimed: false, claimedBy: null, isClaimedByMe: false },
+                },
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        }
+
+        if (url === '/api/workflow/spine/claim' && method === 'POST') {
+          const body = JSON.parse(String(init?.body || '{}'))
+          onClaim(body)
+          return new Response(JSON.stringify({ ok: true, data: { id: body.processId } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+
+        return new Response(JSON.stringify({ error: `Unhandled ${method} ${url}` }), { status: 404 })
+      })
+    )
+
+    renderWithClient(<ResettlementColonyView />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('colony-status-badge').textContent).toBe('UNIT_SUBMITTED')
+      expect(screen.getByTestId('generic-checklist-workspace-stub').textContent).toContain(
+        'Checklist:RNR_COLONY:rnr_colony:col-uuid-002'
+      )
+    })
+
+    // Clicking Checklist onChanged invalidates colony-detail and triggers refetch
+    const fetchesBefore = detailFetchesForColony2
+    fireEvent.click(screen.getByRole('button', { name: /Trigger Checklist Change/i }))
+    await waitFor(() => {
+      expect(detailFetchesForColony2).toBeGreaterThan(fetchesBefore)
+    })
+
+    // Unclaimed colony renders Claim to My Desk and posts uppercase CLAIM
+    fireEvent.click(screen.getByRole('button', { name: /Claim to My Desk/i }))
+    await waitFor(() => {
+      expect(onClaim).toHaveBeenCalledWith({
+        processId: 'proc-col-2',
+        action: 'CLAIM',
+      })
     })
   })
 })

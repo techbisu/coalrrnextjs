@@ -6,6 +6,8 @@ import {
   resolveProposalDescription,
   deduplicateAreaAndMine,
   resolveProposalSubtitle,
+  getProposalValuationRateRows,
+  parseCrossCollieryCodes,
 } from '@/shared/utils/proposal.utils'
 
 describe('proposal.utils', () => {
@@ -141,6 +143,46 @@ describe('proposal.utils', () => {
       })
 
       expect(subtitle).toBe('Direct Purchase for Quarry Expansion • BANKOLA AREA • 5.2 Acres')
+    })
+  })
+
+  describe('getProposalValuationRateRows', () => {
+    it('returns all 4 valuation rate rows from proposal detail fields (string or number)', () => {
+      const rows = getProposalValuationRateRows({
+        rate_tenancy_with_emp: '1500000',
+        rate_tenancy_no_emp: '3000000',
+        rate_govt_land: 500000,
+        rate_forest_land: 1200000,
+      })
+
+      expect(rows).toHaveLength(4)
+      expect(rows.map((r) => ({ key: r.key, labelKey: r.labelKey, value: r.value }))).toEqual([
+        { key: 'tenancy_with_emp', labelKey: 'rates.tenancy_with_emp', value: 1500000 },
+        { key: 'tenancy_no_emp', labelKey: 'rates.tenancy_no_emp', value: 3000000 },
+        { key: 'govt', labelKey: 'rates.govt', value: 500000 },
+        { key: 'forest', labelKey: 'rates.forest', value: 1200000 },
+      ])
+    })
+
+    it('falls back to DB rate_tenancy_land_* fields and normalizes null/negative to 0', () => {
+      const rows = getProposalValuationRateRows({
+        rate_tenancy_land_with_emp: 1250000,
+        rate_tenancy_land_no_emp: null,
+        rate_govt_land: -10,
+        rate_forest_land: undefined,
+      })
+
+      expect(rows.map((r) => r.value)).toEqual([1250000, 0, 0, 0])
+    })
+  })
+
+  describe('parseCrossCollieryCodes', () => {
+    it('normalizes arrays, JSON strings, comma-delimited strings, and deduplicates codes', () => {
+      expect(parseCrossCollieryCodes([' M01 ', 'M02', 'M01', ''])).toEqual(['M01', 'M02'])
+      expect(parseCrossCollieryCodes('["M01", "M02", "M01"]')).toEqual(['M01', 'M02'])
+      expect(parseCrossCollieryCodes('M01, M02, M01')).toEqual(['M01', 'M02'])
+      expect(parseCrossCollieryCodes(null)).toEqual([])
+      expect(parseCrossCollieryCodes('')).toEqual([])
     })
   })
 })

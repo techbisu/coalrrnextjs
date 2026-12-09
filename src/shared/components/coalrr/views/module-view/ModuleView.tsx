@@ -106,7 +106,10 @@ const MODULE_VIEWS = {
   disbursement: { permission: 'disbursement.view', Component: DisbursementView },
   payrolls: { permission: 'payroll.view', Component: PayrollBuilderView },
   'rnr-asset': { permission: 'rnr.view', Component: RnrAssetView },
-  'resettlement-colony': { permission: 'colony.view', Component: ResettlementColonyView },
+  'resettlement-colony': {
+    permission: ['rnr.view', 'colony.view', 'possession.view'],
+    Component: ResettlementColonyView,
+  },
   employment: { permission: 'employment.view', Component: EmploymentView },
   nomination: { permission: 'employment.view', Component: NominationView },
   'paf-census': { permission: 'paf.view', Component: PafCensusView },

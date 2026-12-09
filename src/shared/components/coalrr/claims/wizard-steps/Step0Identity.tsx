@@ -7,6 +7,7 @@ import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
+import { CasteSelect } from '@/shared/components/coalrr/selects/CasteSelect';
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages';
 import { useWizard } from './FormContext';
 import { formatINR } from '@/lib/utils/formatters';
@@ -32,27 +33,41 @@ export function Step0Identity({ onStepChange, t }: Step0IdentityProps) {
       </div>
 
       <div className="rounded-lg border bg-card p-4 space-y-4 shadow-2xs">
+        {/* PAN — Mandatory (always shown, required) */}
         <div className="space-y-3">
-          <Label className="text-xs font-bold text-muted-800">{t('wizard.auth_type', 'Identity Verification Type')}</Label>
-          <div className="flex gap-2">
-            <Button variant={authType === 'pan' ? 'outline' : 'ghost'} size="sm" onClick={() => setAuthType('pan')}>
-              PAN Card
-            </Button>
-            <Button variant={authType === 'aadhaar' ? 'outline' : 'ghost'} size="sm" onClick={() => setAuthType('aadhaar')}>
-              Aadhaar
-            </Button>
-            <Button variant={authType === 'epic' ? 'outline' : 'ghost'} size="sm" onClick={() => setAuthType('epic')}>
-              Voter Card (EPIC)
-            </Button>
-          </div>
+          <Label className="text-xs font-bold text-muted-800 flex items-center gap-1">
+            {t('wizard.pan_number', 'PAN Number')} <span className="text-destructive font-bold text-xs">*</span>
+          </Label>
+          <Input
+            value={form.panNumber || ''}
+            onChange={(e) => setForm({ ...form, panNumber: e.target.value.toUpperCase() })}
+            placeholder="ABCDE1234F"
+            maxLength={10}
+          />
+          {form.panNumber && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(form.panNumber.replace(/\s/g, '')) && (
+            <span className="text-xs text-destructive">{t('wizard.pan_invalid', 'Invalid PAN format')}</span>
+          )}
         </div>
 
+        {/* Aadhaar — Optional */}
         <div className="space-y-3">
-          <Label className="text-xs font-bold text-muted-800">{t('wizard.identifier', 'Identifier Number')}</Label>
+          <Label className="text-xs font-bold text-muted-800">{t('wizard.aadhaar_number', 'Aadhaar Number')}</Label>
           <Input
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
-            placeholder={authType === 'pan' ? 'ABCDE1234F' : authType === 'aadhaar' ? '1234 5678 9012' : 'Enter EPIC Number'}
+            value={form.aadhaarNumber || ''}
+            onChange={(e) => setForm({ ...form, aadhaarNumber: e.target.value })}
+            placeholder="1234 5678 9012"
+            maxLength={12}
+          />
+        </div>
+
+        {/* Voter Card (EPIC) — Optional */}
+        <div className="space-y-3">
+          <Label className="text-xs font-bold text-muted-800">{t('wizard.voter_card', 'Voter Card (EPIC) Number')}</Label>
+          <Input
+            value={form.epicNo || ''}
+            onChange={(e) => setForm({ ...form, epicNo: e.target.value.toUpperCase() })}
+            placeholder="ABC1234567"
+            maxLength={20}
           />
         </div>
 
@@ -106,12 +121,47 @@ export function Step0Identity({ onStepChange, t }: Step0IdentityProps) {
 
         <div className="space-y-3">
           <Label className="text-xs font-bold text-muted-800">{t('wizard.caste_category', 'Caste / Category')}</Label>
-          <Input value={form.caste_category} onChange={(e) => setForm({ ...form, caste_category: e.target.value })} />
+          <CasteSelect
+            value={form.caste_category || ''}
+            onChange={(val) => setForm({ ...form, caste_category: typeof val === 'string' ? val : '' })}
+            placeholder="Select Caste Category…"
+          />
+        </div>
+
+        <div className="space-y-3">
+          <Label className="text-xs font-bold text-muted-800">{t('wizard.pincode', 'PIN Code')}</Label>
+          <Input
+            value={form.pincode || ''}
+            onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+            placeholder="713363"
+            maxLength={6}
+          />
+        </div>
+
+        <div className="space-y-3">
+          <Label className="text-xs font-bold text-muted-800">{t('wizard.present_address', 'Present Address')}</Label>
+          <Input
+            value={form.present_address || ''}
+            onChange={(e) => setForm({ ...form, present_address: e.target.value })}
+            placeholder="Present residential address"
+          />
+        </div>
+
+        <div className="space-y-3">
+          <Label className="text-xs font-bold text-muted-800">{t('wizard.permanent_address', 'Permanent Address')}</Label>
+          <Input
+            value={form.permanent_address || ''}
+            onChange={(e) => setForm({ ...form, permanent_address: e.target.value })}
+            placeholder="Permanent residential address (if different from present)"
+          />
         </div>
 
         <Button
           onClick={() => onStepChange(1)}
-          disabled={!form.claimant_name || !form.father_husband_name || !form.gender || !form.date_of_birth || !identifier}
+          disabled={
+            !form.panNumber || !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(form.panNumber.replace(/\s/g, '')) ||
+            !form.claimant_name || !form.father_husband_name || !form.gender || !form.date_of_birth
+          }
           className="bg-success-600 hover:bg-success-700"
         >
           {t('wizard.btn_next', 'Next: Search & Select Plots →')}

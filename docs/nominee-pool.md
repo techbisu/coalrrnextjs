@@ -171,12 +171,13 @@ MODULE_CODES.EMPLOYMENT_APP         // = 'EMPLOYMENT_APP'
 ```
 
 ### 4.1 Flow: Adding a Contribution (Form-A)
-1. User or clerk submits nominee PAN and share details via `FormADialog.tsx`.
-2. Request hits `/api/nominate` (guarded with `pool.contribute` / `pool.create` permissions).
-3. `PrismaNomineePoolRepository.addContribution()` executes inside a Prisma `$transaction`:
-   - Finds or creates `employment.nominee_pool` with `status = 'FORMING'`.
-   - Inserts `employment.nominee_pool_contribution` with `status = 'ACTIVE'` and mandatory `share_reg_id`.
-   - Trigger `trg_pool_progress` recalculates `pooled_acreage` and updates `threshold_met` / `apply_button_unlocked`.
+1. User or clerk submits nominee PAN and share details via `FormADialog.tsx` or `POST /api/claims/nomination-form-a`.
+2. Requests are validated with `nomineeClaimSchema` and guarded with `pool.contribute` / `pool.create` / `employment.apply` (or verified citizen session).
+3. Inside a database transaction (`PrismaNomineePoolRepository.addContribution()` or `POST /api/claims/nomination-form-a`):
+   - Acquires a transaction-scoped advisory lock (`pg_advisory_xact_lock(hashtext('npc:' || share_reg_id))`) to serialize concurrent writes for the same `share_reg_id`.
+   - Uses concurrency-safe `findFirst` + `update` / `create` instead of Prisma `.upsert()` (which can emit `ON CONFLICT` failing with PostgreSQL `42P10` against the partial unique index `uq_nominee_pool_contrib_share_active WHERE status <> 'REVOKED'`).
+   - Reactivates `REVOKED` contributions in the same pool (clearing `revoked_reason` / `revoked_at`), blocks re-use of `CONSUMED` contributions, and rejects shares actively pledged to another pool.
+   - Trigger `trg_pool_progress` (plus authoritative SUM recomputation) recalculates `pooled_acreage` and updates `threshold_met` / `apply_button_unlocked`.
    - If `pooled_acreage >= 2.0000`, pool state shifts to `THRESHOLD_MET`.
 
 ### 4.2 Flow: XOR Revocation
@@ -231,9 +232,9 @@ Prisma model: `employment_nominee_pool_contribution` (mapped via `@@map("nominee
 | `revoked_at` | `BIGINT` | `NULL` | Epoch timestamp of revocation |
 | `xor_checked` | `BOOLEAN` | `default: false` | Verified against M8 XOR requirements |
 | `consumed_ts` | `BIGINT` | `NULL` | Set on appointment |
-| `entry_by` / `updt_by` | `VARCHAR(10)` | Audit tracking |
+| `entry_by` / `updt_by` | `VARCHAR(64)` | Audit tracking (widened from `VARCHAR(10)` in `M113`) |
 | `entry_ts` / `updt_ts` | `BIGINT` | Epoch tracking |
-| **Indexes & Constraints** | | `@@unique([pool_id, share_reg_id])`<br>`trg_pool_progress` AFTER trigger |
+| **Indexes & Constraints** | | `@@unique([pool_id, share_reg_id])` (`uq_contribution_pool_share`)<br>Partial unique index `uq_nominee_pool_contrib_share_active ON (share_reg_id) WHERE (status <> 'REVOKED')`<br>`trg_pool_progress` AFTER trigger & `trg_chk_nominee_pool_share_unique` BEFORE trigger |
 
 ---
 
@@ -248,6 +249,7 @@ Prisma model: `employment_nominee_pool_contribution` (mapped via `@@map("nominee
 | [`src/core/jobs/handlers/onDisbursementCompleted.reaction.ts`](../src/core/jobs/handlers/onDisbursementCompleted.reaction.ts) | Event listener revoking pool contributions when monetary compensation is chosen |
 | [`src/core/jobs/handlers/poolThresholdCheck.job.ts`](../src/core/jobs/handlers/poolThresholdCheck.job.ts) | Safety-net reconciliation background job ensuring DB state consistency |
 | [`db/migrations/M49_pool_progress_trigger.sql`](../db/migrations/M49_pool_progress_trigger.sql) | DDL migration adding `trg_pool_progress`, `chk_threshold_met`, and dropping orphan table |
+| [`db/migrations/M113_widen_nominee_pool_contribution_audit_columns.sql`](../db/migrations/M113_widen_nominee_pool_contribution_audit_columns.sql) | DDL migration widening `entry_by`/`updt_by` on `employment.nominee_pool_contribution` to `VARCHAR(64)` |
 | [`prisma/schema.prisma`](../prisma/schema.prisma) | Schema mappings for `employment_nominee_pool` and `employment_nominee_pool_contribution` |
 | [`src/modules/employment/components/dialogs/FormADialog.tsx`](../src/modules/employment/components/dialogs/FormADialog.tsx) | Modal dialog for submitting nominee pool contributions |
 | [`src/modules/employment/components/dialogs/RevokeContributionDialog.tsx`](../src/modules/employment/components/dialogs/RevokeContributionDialog.tsx) | Modal dialog for manual contribution revocation with reason |

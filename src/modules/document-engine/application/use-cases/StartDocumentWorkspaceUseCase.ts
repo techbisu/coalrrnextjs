@@ -64,6 +64,14 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
       // 1. Check for existing instance and refresh its resolver fields if draft
       const existingInstance = await this.instanceRepository.findLatestByTemplateAndApplication(templateCode, applicationId, contextId)
       if (existingInstance) {
+        const hasActiveLease = Boolean(
+          (existingInstance as any).generation_lease_token &&
+          (existingInstance as any).generation_lease_expires_at &&
+          new Date((existingInstance as any).generation_lease_expires_at).getTime() > Date.now()
+        )
+        if (hasActiveLease) {
+          return Ok(existingInstance)
+        }
         if (['DRAFT', 'QUEUED'].includes(existingInstance.status)) {
           const resolver = this.resolverRegistry.getResolver(templateCode)
           const resolvedData = await resolver.resolve(applicationId, { form_data: existingInstance.form_data || extraData })

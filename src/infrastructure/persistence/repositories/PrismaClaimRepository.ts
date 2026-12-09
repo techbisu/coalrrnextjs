@@ -8,6 +8,7 @@ import { nowEpoch } from "@/shared/utils/epoch";
 import { ITransactionManager, TxClient } from "@/core/database/ITransactionManager";
 import { PrismaTransactionManager } from "@/infrastructure/persistence/PrismaTransactionManager";
 import { CLAIM_STATES } from '@/core/config/claims.config'
+import { resolveSignedFormIDocId } from '@/shared/utils/claim.utils'
 
 export class PrismaClaimRepository implements IClaimRepository {
   private transactionManager: ITransactionManager
@@ -157,10 +158,10 @@ export class PrismaClaimRepository implements IClaimRepository {
         block_lgd: (owner as any)?.block_lgd || (c as any).block_lgd || null,
         village_lgd: (owner as any)?.village_lgd || (c as any).village_lgd || null,
         pincode: (owner as any)?.pincode || (c as any).pincode || null,
-        signed_form_i_doc_id:
-          signedAttachmentMap.get(c.id) ||
-          (c as any).signed_form_i_doc_id ||
-          null,
+        signed_form_i_doc_id: resolveSignedFormIDocId(
+          c as any,
+          signedAttachmentMap.get(c.id)
+        ),
         dispute_doc_id:
           disputeAttachmentMap.get(c.id) ||
           (c as any).dispute_doc_id ||
@@ -250,8 +251,10 @@ export class PrismaClaimRepository implements IClaimRepository {
       mouza_lgd: metaDecl?.mouza_lgd ? String(metaDecl.mouza_lgd) : null,
       pincode: (land_owner as any)?.pincode || metaDecl?.pincode || null,
       photo_doc_id: claim.photo_doc_id || null,
-      signed_form_i_doc_id:
-        signedAtt?.file_id || (claim as any).signed_form_i_doc_id || null,
+      signed_form_i_doc_id: resolveSignedFormIDocId(
+        claim as any,
+        signedAtt?.file_id
+      ),
       dispute_doc_id: disputeAtt?.file_id || q12?.doc_id || null,
       dispute_doc_type: q12?.doc_type || null,
     };
@@ -459,7 +462,10 @@ export class PrismaClaimRepository implements IClaimRepository {
       return {
         ...c,
         photo_doc_id: verifiedPhotoId,
-        signed_form_i_doc_id: (c as any).signed_form_i_doc_id || signedMap.get(c.id) || null,
+        signed_form_i_doc_id: resolveSignedFormIDocId(
+          c as any,
+          signedMap.get(c.id)
+        ),
       };
     });
   }
@@ -756,108 +762,138 @@ export class PrismaClaimRepository implements IClaimRepository {
       });
     }
 
-    const existing = await db.form_i_claim.findUnique({
-      where: { id },
-      select: { statutory_declarations: true },
-    });
-    const existingDecls = Array.isArray(existing?.statutory_declarations)
-      ? (existing?.statutory_declarations as any[])
-      : [];
-    const existingMeta = existingDecls.find(
-      (d: any) => d.q_no === 0 || d.date_of_birth || d.village_lgd
-    );
+    const hasStatutoryDeclarationPatch =
+      (Array.isArray(plotList) && plotList.length > 0) ||
+      [
+        'date_of_birth',
+        'village_lgd',
+        'state_lgd',
+        'district_lgd',
+        'block_lgd',
+        'mouza_lgd',
+        'pincode',
+        'prior_compensation_received',
+        'prior_compensation_details',
+        'prior_employment_linked',
+        'prior_employment_details',
+        'is_free_from_disputes',
+        'dispute_details',
+        'dispute_doc_id',
+        'dispute_doc_type',
+        'is_free_from_encumbrances',
+        'encumbrance_details',
+        'can_handover_possession',
+        'possession_reason',
+        'possession_handover_reasons',
+        'opted_monetary_in_lieu_of_employment',
+        'monetary_opt_reason',
+      ].some((key) => Object.prototype.hasOwnProperty.call(data, key));
 
-    // Resolve opted_monetary_in_lieu_of_employment preserving existing declaration if omitted
-    let isOptedMonetary = false;
-    if (Array.isArray(plotList) && plotList.length > 0) {
-      isOptedMonetary =
-        plotList.some(
-          (p: any) =>
-            p.opted_monetary_in_lieu === true ||
-            p.opted_monetary_in_lieu === 1 ||
-            String(p.opted_monetary_in_lieu).toLowerCase() === "true" ||
-            p.opted_monetary_in_lieu_of_employment === true ||
-            p.opted_monetary_in_lieu_of_employment === 1 ||
-            String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
-        ) || opted_monetary_in_lieu_of_employment === true;
-    } else if (typeof opted_monetary_in_lieu_of_employment === "boolean") {
-      isOptedMonetary = opted_monetary_in_lieu_of_employment;
-    } else {
-      const q15 = existingDecls.find((d: any) => d.q_no === 15);
-      if (q15 && typeof q15.answer_boolean === "boolean") {
-        isOptedMonetary = q15.answer_boolean;
+    let statutory_declarations: any[] | undefined = undefined;
+    if (hasStatutoryDeclarationPatch) {
+      const existing = await db.form_i_claim.findUnique({
+        where: { id },
+        select: { statutory_declarations: true },
+      });
+      const existingDecls = Array.isArray(existing?.statutory_declarations)
+        ? (existing?.statutory_declarations as any[])
+        : [];
+      const existingMeta = existingDecls.find(
+        (d: any) => d.q_no === 0 || d.date_of_birth || d.village_lgd
+      );
+
+      // Resolve opted_monetary_in_lieu_of_employment preserving existing declaration if omitted
+      let isOptedMonetary = false;
+      if (Array.isArray(plotList) && plotList.length > 0) {
+        isOptedMonetary =
+          plotList.some(
+            (p: any) =>
+              p.opted_monetary_in_lieu === true ||
+              p.opted_monetary_in_lieu === 1 ||
+              String(p.opted_monetary_in_lieu).toLowerCase() === "true" ||
+              p.opted_monetary_in_lieu_of_employment === true ||
+              p.opted_monetary_in_lieu_of_employment === 1 ||
+              String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
+          ) || opted_monetary_in_lieu_of_employment === true;
+      } else if (typeof opted_monetary_in_lieu_of_employment === "boolean") {
+        isOptedMonetary = opted_monetary_in_lieu_of_employment;
+      } else {
+        const q15 = existingDecls.find((d: any) => d.q_no === 15);
+        if (q15 && typeof q15.answer_boolean === "boolean") {
+          isOptedMonetary = q15.answer_boolean;
+        }
       }
-    }
 
-    const statutory_declarations = [
-      {
-        q_no: 0,
-        question: "Demographic Location & DOB Metadata",
-        date_of_birth:
-          date_of_birth || data.date_of_birth || existingMeta?.date_of_birth || null,
-        village_lgd:
-          village_lgd || data.village_lgd || existingMeta?.village_lgd || null,
-        state_lgd:
-          state_lgd || data.state_lgd || existingMeta?.state_lgd || null,
-        district_lgd:
-          district_lgd || data.district_lgd || existingMeta?.district_lgd || null,
-        block_lgd:
-          block_lgd || data.block_lgd || existingMeta?.block_lgd || null,
-        mouza_lgd:
-          mouza_lgd || data.mouza_lgd || existingMeta?.mouza_lgd || null,
-        pincode:
-          pincode || data.pincode || existingMeta?.pincode || null,
-      },
-      {
-        q_no: 9,
-        answer_boolean: !!prior_compensation_received,
-        details: prior_compensation_details || null,
-        question:
-          "If any compensation has been received earlier for these plots of lands from ECL or any other Authority by him/her or his/her family? If so, give details:",
-      },
-      {
-        q_no: 11,
-        answer_boolean: !!prior_employment_linked,
-        details: prior_employment_details || null,
-        question:
-          "If any part of these plots was included in another employment in ECL? If so, give details:",
-      },
-      {
-        q_no: 12,
-        answer_boolean: is_free_from_disputes ?? true,
-        details: dispute_details || null,
-        doc_id: dispute_doc_id || data.dispute_doc_id || null,
-        doc_type: dispute_doc_type || data.dispute_doc_type || null,
-        question:
-          "Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:",
-      },
-      {
-        q_no: 13,
-        answer_boolean: is_free_from_encumbrances ?? true,
-        details: encumbrance_details || null,
-        question:
-          "Whether these plots/lands are presently free from any encumbrances? If not, give details:",
-      },
-      {
-        q_no: 14,
-        answer_boolean: can_handover_possession ?? true,
-        details: possession_reason || possession_handover_reasons || null,
-        question:
-          "Whether he/she has able to handover peaceful and encumbrance-free possession of above lands to the ECL? If not, give reasons:",
-      },
-      {
-        q_no: 15,
-        answer_boolean: isOptedMonetary,
-        details: monetary_opt_reason || null,
-        question:
-          "Has he/she agreed to accept 'One time Monetary compensation of CIL R&R Policy / One Time lumpsum / modified annuity scheme of ECL in lieu of employment' against above land? If not, give reason:",
-      },
-    ];
+      statutory_declarations = [
+        {
+          q_no: 0,
+          question: "Demographic Location & DOB Metadata",
+          date_of_birth:
+            date_of_birth || data.date_of_birth || existingMeta?.date_of_birth || null,
+          village_lgd:
+            village_lgd || data.village_lgd || existingMeta?.village_lgd || null,
+          state_lgd:
+            state_lgd || data.state_lgd || existingMeta?.state_lgd || null,
+          district_lgd:
+            district_lgd || data.district_lgd || existingMeta?.district_lgd || null,
+          block_lgd:
+            block_lgd || data.block_lgd || existingMeta?.block_lgd || null,
+          mouza_lgd:
+            mouza_lgd || data.mouza_lgd || existingMeta?.mouza_lgd || null,
+          pincode:
+            pincode || data.pincode || existingMeta?.pincode || null,
+        },
+        {
+          q_no: 9,
+          answer_boolean: !!prior_compensation_received,
+          details: prior_compensation_details || null,
+          question:
+            "If any compensation has been received earlier for these plots of lands from ECL or any other Authority by him/her or his/her family? If so, give details:",
+        },
+        {
+          q_no: 11,
+          answer_boolean: !!prior_employment_linked,
+          details: prior_employment_details || null,
+          question:
+            "If any part of these plots was included in another employment in ECL? If so, give details:",
+        },
+        {
+          q_no: 12,
+          answer_boolean: is_free_from_disputes ?? true,
+          details: dispute_details || null,
+          doc_id: dispute_doc_id || data.dispute_doc_id || null,
+          doc_type: dispute_doc_type || data.dispute_doc_type || null,
+          question:
+            "Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:",
+        },
+        {
+          q_no: 13,
+          answer_boolean: is_free_from_encumbrances ?? true,
+          details: encumbrance_details || null,
+          question:
+            "Whether these plots/lands are presently free from any encumbrances? If not, give details:",
+        },
+        {
+          q_no: 14,
+          answer_boolean: can_handover_possession ?? true,
+          details: possession_reason || possession_handover_reasons || null,
+          question:
+            "Whether he/she has able to handover peaceful and encumbrance-free possession of above lands to the ECL? If not, give reasons:",
+        },
+        {
+          q_no: 15,
+          answer_boolean: isOptedMonetary,
+          details: monetary_opt_reason || null,
+          question:
+            "Has he/she agreed to accept 'One time Monetary compensation of CIL R&R Policy / One Time lumpsum / modified annuity scheme of ECL in lieu of employment' against above land? If not, give reason:",
+        },
+      ];
+    }
 
     const updatePayload: Record<string, any> = {
       ...validClaimData,
-      statutory_declarations,
-      updt_by: "system",
+      ...(statutory_declarations ? { statutory_declarations } : {}),
+      updt_by: validClaimData.updt_by || "system",
       updt_ts: new Date(),
     };
 

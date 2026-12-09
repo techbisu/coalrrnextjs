@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { FormAResolver } from '@/modules/document-engine/application/resolvers/FormAResolver'
@@ -59,8 +61,10 @@ vi.mock('@/lib/db', () => ({
       update: vi.fn(),
     },
     employment_nominee_pool_contribution: {
+      findFirst: vi.fn(),
       findMany: vi.fn(),
-      upsert: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
     },
     share_register: {
       findFirst: vi.fn(),
@@ -658,7 +662,15 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
         ...data,
       }))
       vi.mocked(db.share_register.findFirst).mockResolvedValue({ share_reg_id: 'share-reg-1' } as any)
-      vi.mocked(db.employment_nominee_pool_contribution.upsert).mockResolvedValue({ id: 'contrib-new' } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findFirst).mockResolvedValue(null)
+      vi.mocked(db.employment_nominee_pool_contribution.create).mockResolvedValue({ id: 'contrib-new' } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([
+        { share_acres: 2.5000 },
+      ] as any)
+      ;(vi.mocked(db.employment_nominee_pool.update) as any).mockImplementation(async ({ data }: any) => ({
+        pool_id: 'pool-new-1',
+        ...data,
+      }))
 
       const candidatePan = 'PQRST5678K'
       const expectedHash = IdentityCryptoService.hashPAN(candidatePan)!
@@ -740,8 +752,16 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
         ...data,
       }))
 
-      // The contribution update merely updates share_acres to 1.5000
-      vi.mocked(db.employment_nominee_pool_contribution.upsert).mockResolvedValue({
+      // The contribution already exists and is updated in-place to 1.5000 (not duplicated)
+      vi.mocked(db.employment_nominee_pool_contribution.findFirst).mockResolvedValue({
+        id: 'contrib-1',
+        pool_id: 'pool-existing-1',
+        share_reg_id: 'share-reg-1',
+        form_i_claim_id: 'claim-x-1',
+        share_acres: 1.5000,
+        status: 'ACTIVE',
+      } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.update).mockResolvedValue({
         id: 'contrib-1',
         pool_id: 'pool-existing-1',
         share_reg_id: 'share-reg-1',
@@ -905,6 +925,170 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
       const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a/download?pool_id=pool-dl-1&contribution_id=contrib-dl-B')
       const res = await downloadGET(req)
       expect(res.status).toBe(403)
+    })
+  })
+
+  describe('POST /api/claims/nomination-form-a — Audit Column Width & UUID actorId Integrity (M113)', () => {
+    it('declares entry_by and updt_by as VarChar(64) on employment_nominee_pool_contribution in prisma/schema.prisma', () => {
+      const schemaRaw = readFileSync(join(process.cwd(), 'prisma', 'schema.prisma'), 'utf8')
+      const modelMatch = schemaRaw.match(/model employment_nominee_pool_contribution\s*\{([\s\S]*?)\n\}/)
+      expect(modelMatch).not.toBeNull()
+      const block = modelMatch![1]
+      expect(block).toMatch(/entry_by\s+String\?\s+@db\.VarChar\(64\)/)
+      expect(block).toMatch(/updt_by\s+String\?\s+@db\.VarChar\(64\)/)
+    })
+
+    it('passes full 36-char citizen UUID into contribution create/update entry_by/updt_by without 10-char truncation', async () => {
+      const citizenUuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
+      vi.mocked(authorizeApi).mockResolvedValue({ success: false } as any)
+      vi.mocked(getCurrentCitizen).mockResolvedValue({
+        id: citizenUuid,
+        name: 'Citizen Owner',
+        full_name: 'Citizen Owner',
+        pan_hash: 'owner-pan-hash',
+        pan_last4: '4321',
+        kyc_status: 'VERIFIED',
+        status: 'ACTIVE',
+        owner_id: 'owner-uuid-1',
+      })
+
+      vi.mocked(db.form_i_claim.findUnique).mockResolvedValue({
+        id: 'claim-uuid-1',
+        proj_cd: 'PROJ_001',
+        citizen_id: citizenUuid,
+        owner_id: 'owner-uuid-1',
+        opted_monetary_in_lieu_of_employment: false,
+        form_i_claim_plot: [
+          {
+            id: 'plot-uuid-1',
+            plot_no: '101',
+            own_share_acres: 1.5,
+            opted_monetary_in_lieu: false,
+          },
+        ],
+      } as any)
+      vi.mocked(db.form_i_claim_plot.findFirst).mockResolvedValue(null)
+      vi.mocked(db.share_register.findFirst).mockResolvedValue({ share_reg_id: 'share-reg-uuid-1' } as any)
+      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(null)
+      ;(vi.mocked(db.employment_nominee_pool.create) as any).mockImplementation(async ({ data }: any) => data)
+      ;(vi.mocked(db.employment_nominee_pool.update) as any).mockImplementation(async ({ data }: any) => ({
+        pool_id: 'pool-uuid-1',
+        ...data,
+      }))
+      vi.mocked(db.employment_nominee_pool_contribution.findFirst).mockResolvedValue(null)
+      vi.mocked(db.employment_nominee_pool_contribution.create).mockResolvedValue({
+        id: 'contrib-uuid-1',
+        pool_id: 'pool-uuid-1',
+        share_reg_id: 'share-reg-uuid-1',
+        entry_by: citizenUuid,
+      } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([
+        { share_acres: 1.5 },
+      ] as any)
+
+      const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          claim_id: 'claim-uuid-1',
+          nominee_name: 'Rohan Das',
+          relationship_with_landloser: 'Son',
+          nominee_aadhaar_epic: 'WB/01/001/123456',
+          nominee_pan_no: 'ABCDE1234F',
+          date_of_birth: '1999-01-10',
+          educational_qualification: 'Graduate',
+          nomination_share_percentage: 100,
+          form_d_declaration: true,
+        }),
+      })
+
+      const res = await POST(req)
+      expect(res.status).toBe(200)
+      expect(db.employment_nominee_pool_contribution.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            entry_by: citizenUuid,
+          }),
+        })
+      )
+    })
+
+    it('clamps oversized (>64 char) actorId to 64 chars so it never overflows VarChar(64)', async () => {
+      const oversizedActorId = 'staff-' + 'x'.repeat(80)
+      vi.mocked(authorizeApi).mockResolvedValue({
+        success: true,
+        user: { id: oversizedActorId, roles: ['admin'], permissions: ['*'] },
+      } as any)
+      vi.mocked(getCurrentCitizen).mockResolvedValue(null)
+
+      vi.mocked(db.form_i_claim.findUnique).mockResolvedValue({
+        id: 'claim-uuid-2',
+        proj_cd: 'PROJ_001',
+        opted_monetary_in_lieu_of_employment: false,
+        form_i_claim_plot: [
+          {
+            id: 'plot-uuid-2',
+            plot_no: '102',
+            own_share_acres: 1.5,
+            opted_monetary_in_lieu: false,
+          },
+        ],
+      } as any)
+      vi.mocked(db.form_i_claim_plot.findFirst).mockResolvedValue(null)
+      vi.mocked(db.share_register.findFirst).mockResolvedValue({ share_reg_id: 'share-reg-uuid-2' } as any)
+      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(null)
+      ;(vi.mocked(db.employment_nominee_pool.create) as any).mockImplementation(async ({ data }: any) => data)
+      ;(vi.mocked(db.employment_nominee_pool.update) as any).mockImplementation(async ({ data }: any) => ({
+        pool_id: 'pool-uuid-2',
+        ...data,
+      }))
+      vi.mocked(db.employment_nominee_pool_contribution.findFirst).mockResolvedValueOnce(null).mockResolvedValueOnce(null)
+      vi.mocked(db.employment_nominee_pool_contribution.create).mockResolvedValue({
+        id: 'contrib-uuid-2',
+        pool_id: 'pool-uuid-2',
+      } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.update).mockResolvedValue({
+        id: 'contrib-uuid-2',
+        pool_id: 'pool-uuid-2',
+      } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([
+        { share_acres: 1.5 },
+      ] as any)
+
+      const makeReq = () =>
+        new NextRequest('http://localhost:3000/api/claims/nomination-form-a', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            claim_id: 'claim-uuid-2',
+            nominee_name: 'Rohan Das',
+            relationship_with_landloser: 'Son',
+            nominee_aadhaar_epic: 'WB/01/001/123456',
+            nominee_pan_no: 'ABCDE1234F',
+            date_of_birth: '1999-01-10',
+            educational_qualification: 'Graduate',
+            nomination_share_percentage: 100,
+            form_d_declaration: true,
+          }),
+        })
+
+      const res1 = await POST(makeReq())
+      expect(res1.status).toBe(200)
+      const createCall = vi.mocked(db.employment_nominee_pool_contribution.create).mock.calls[0]?.[0] as any
+      expect(createCall.data.entry_by).toHaveLength(64)
+      expect(createCall.data.entry_by).toBe(oversizedActorId.slice(0, 64))
+
+      vi.mocked(db.employment_nominee_pool_contribution.findFirst).mockResolvedValueOnce({
+        id: 'contrib-uuid-2',
+        pool_id: 'pool-uuid-2',
+        share_reg_id: 'share-reg-uuid-2',
+        status: 'ACTIVE',
+      } as any)
+      const res2 = await POST(makeReq())
+      expect(res2.status).toBe(200)
+      const updateCall = vi.mocked(db.employment_nominee_pool_contribution.update).mock.calls[0]?.[0] as any
+      expect(updateCall.data.updt_by).toHaveLength(64)
+      expect(updateCall.data.updt_by).toBe(oversizedActorId.slice(0, 64))
     })
   })
 })

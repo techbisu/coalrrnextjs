@@ -102,6 +102,8 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
   const [mobileOtpToken, setMobileOtpToken] = React.useState('')
   const [mobileDevOtp, setMobileDevOtp] = React.useState<string | null>(null)
   const [mobileCooldown, setMobileCooldown] = React.useState<number>(0)
+  const [step2CaptchaProof, setStep2CaptchaProof] = React.useState<{ id: string; solution: string } | null>(null)
+  const [step2CaptchaNonce, setStep2CaptchaNonce] = React.useState(0)
 
   // Section 3: Credentials & CAPTCHA State
   const [username, setUsername] = React.useState('')
@@ -111,6 +113,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
   const [captchaId, setCaptchaId] = React.useState('')
   const [captchaSolution, setCaptchaSolution] = React.useState('')
+  const [step3CaptchaNonce, setStep3CaptchaNonce] = React.useState(0)
 
   // Section 4: Submission & Success State
   const [isSubmitting, setIsSubmitting] = React.useState(false)
@@ -209,10 +212,19 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
     }
   }
 
+  const resetStep2Captcha = React.useCallback(() => {
+    setStep2CaptchaProof(null)
+    setStep2CaptchaNonce((n) => n + 1)
+  }, [])
+
   // Handlers for Email OTP
   const handleSendEmailOtp = async () => {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       toast.error('Please enter a valid official email address.')
+      return
+    }
+    if (!step2CaptchaProof) {
+      toast.error(t('captcha.complete_required', 'Please complete the security check'))
       return
     }
 
@@ -222,11 +234,24 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
       const res = await fetch('/api/auth/register/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contact: email.trim().toLowerCase(), type: 'email' }),
+        body: JSON.stringify({
+          contact: email.trim().toLowerCase(),
+          type: 'email',
+          captcha_id: step2CaptchaProof.id,
+          captcha_solution: step2CaptchaProof.solution,
+        }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
+      if (res.status !== 429) {
+        resetStep2Captcha()
+      }
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to send verification code')
+        throw new Error(
+          data.error ||
+            (res.status === 429
+              ? 'Too many OTP requests. Please wait a minute.'
+              : 'Failed to send verification code')
+        )
       }
 
       setEmailSessionId(data.sessionId)
@@ -261,7 +286,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
           type: 'email',
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.token) {
         throw new Error(data.error || 'Invalid OTP code')
       }
@@ -283,6 +308,10 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
       toast.error('Please enter a valid 10-digit Indian mobile number.')
       return
     }
+    if (!step2CaptchaProof) {
+      toast.error(t('captcha.complete_required', 'Please complete the security check'))
+      return
+    }
 
     setMobileSending(true)
     setMobileDevOtp(null)
@@ -290,11 +319,24 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
       const res = await fetch('/api/auth/register/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contact: cleanMobile, type: 'mobile' }),
+        body: JSON.stringify({
+          contact: cleanMobile,
+          type: 'mobile',
+          captcha_id: step2CaptchaProof.id,
+          captcha_solution: step2CaptchaProof.solution,
+        }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
+      if (res.status !== 429) {
+        resetStep2Captcha()
+      }
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to send mobile OTP')
+        throw new Error(
+          data.error ||
+            (res.status === 429
+              ? 'Too many OTP requests. Please wait a minute.'
+              : 'Failed to send mobile OTP')
+        )
       }
 
       setMobileSessionId(data.sessionId)
@@ -330,7 +372,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
           type: 'mobile',
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.token) {
         throw new Error(data.error || 'Invalid OTP code')
       }
@@ -399,8 +441,13 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
         body: JSON.stringify(payload),
       })
 
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
+        if (res.status !== 429 && !String(data.error || '').startsWith('Validation failed:')) {
+          setCaptchaId('')
+          setCaptchaSolution('')
+          setStep3CaptchaNonce((n) => n + 1)
+        }
         throw new Error(data.error || 'Registration submission failed')
       }
 
@@ -830,6 +877,19 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
       {/* ========================================================= */}
       {currentStep === 2 && (
         <div className="space-y-3.5">
+          {(!emailVerified || !mobileVerified) && (
+            <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+              <Captcha
+                key={step2CaptchaNonce}
+                purpose="ecl-registration-otp"
+                consumeOnVerify={false}
+                onVerified={(id, solution) => {
+                  setStep2CaptchaProof({ id, solution })
+                }}
+              />
+            </div>
+          )}
+
           {/* Email Verification Card */}
           <div className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-2.5">
             <div className="flex items-center justify-between">
@@ -867,7 +927,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                 <Button
                   type="button"
                   onClick={handleSendEmailOtp}
-                  disabled={emailSending || !email || emailCooldown > 0}
+                  disabled={emailSending || !email || emailCooldown > 0 || !step2CaptchaProof}
                   variant="outline"
                   className="h-10 text-xs shrink-0 font-medium"
                 >
@@ -924,7 +984,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                     variant="ghost"
                     size="sm"
                     onClick={handleSendEmailOtp}
-                    disabled={emailSending || emailCooldown > 0}
+                    disabled={emailSending || emailCooldown > 0 || !step2CaptchaProof}
                     className="h-9 text-xs text-muted-foreground hover:text-primary gap-1 px-2"
                   >
                     <RefreshCw className="w-3 h-3" />
@@ -987,7 +1047,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                 <Button
                   type="button"
                   onClick={handleSendMobileOtp}
-                  disabled={mobileSending || mobile.length !== 10 || mobileCooldown > 0}
+                  disabled={mobileSending || mobile.length !== 10 || mobileCooldown > 0 || !step2CaptchaProof}
                   variant="outline"
                   className="h-10 text-xs shrink-0 font-medium"
                 >
@@ -1044,7 +1104,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
                     variant="ghost"
                     size="sm"
                     onClick={handleSendMobileOtp}
-                    disabled={mobileSending || mobileCooldown > 0}
+                    disabled={mobileSending || mobileCooldown > 0 || !step2CaptchaProof}
                     className="h-9 text-xs text-muted-foreground hover:text-primary gap-1 px-2"
                   >
                     <RefreshCw className="w-3 h-3" />
@@ -1203,6 +1263,7 @@ export function EclRegistrationView({ isEmbedded = false, onBackToLogin }: EclRe
           {/* Clean Architecture CAPTCHA Component */}
           <div className="pt-1">
             <Captcha
+              key={step3CaptchaNonce}
               purpose="ecl-registration"
               consumeOnVerify={false}
               onVerified={(id, solution) => {

@@ -415,4 +415,46 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
       expect(res.status).toBe(200)
     })
   })
+
+  describe('7. RSC vs HTML Vary & Cache-Control Protection', () => {
+    it('sets RSC Vary and no-store Cache-Control headers on dynamic page and redirect responses', () => {
+      const citizenCookies = {
+        [authConfig.cookies.citizenSession]: 'cit-session-123',
+        [authConfig.cookies.citizenSessionTimestamp]: Date.now().toString(),
+      }
+
+      const pageReq = createRequest('http://localhost:3000/citizen/nomination', {
+        cookies: citizenCookies,
+      })
+      const pageRes = middleware(pageReq)
+      expect(pageRes.status).toBe(200)
+      expect(pageRes.headers.get('Cache-Control')).toBe(
+        'private, no-cache, no-store, max-age=0, must-revalidate'
+      )
+      const vary = pageRes.headers.get('Vary') || ''
+      expect(vary).toContain('RSC')
+      expect(vary).toContain('Next-Router-State-Tree')
+      expect(vary).toContain('Next-Router-Prefetch')
+      expect(vary).toContain('Next-Router-Segment-Prefetch')
+      expect(vary).toContain('Next-Url')
+
+      const redirectReq = createRequest('http://localhost:3000/', {
+        cookies: citizenCookies,
+      })
+      const redirectRes = middleware(redirectReq)
+      expect(redirectRes.status).toBe(307)
+      expect(redirectRes.headers.get('Cache-Control')).toBe(
+        'private, no-cache, no-store, max-age=0, must-revalidate'
+      )
+      expect(redirectRes.headers.get('Vary')).toContain('RSC')
+    })
+
+    it('does not attach page Vary/Cache-Control headers to API routes', () => {
+      const apiReq = createRequest('http://localhost:3000/api/citizen/auth/me')
+      const apiRes = middleware(apiReq)
+      expect(apiRes.status).toBe(200)
+      expect(apiRes.headers.get('Cache-Control')).toBeNull()
+      expect(apiRes.headers.get('Vary')).toBeNull()
+    })
+  })
 })

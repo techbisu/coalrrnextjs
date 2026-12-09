@@ -23,7 +23,9 @@ describe('CreateDisbursementBatchUseCase — convergence resolved from the claim
       checkLine: vi.fn(),
     } as unknown as IConvergenceService
 
-    const useCase = new CreateDisbursementBatchUseCase(repository, convergenceService)
+    const mockTx = { runInTransaction: <T>(fn: any) => fn({} as any) } as any
+
+    const useCase = new CreateDisbursementBatchUseCase(repository, mockTx, convergenceService)
 
     const result = await useCase.execute({
       proposal_id: PROPOSAL_ID,

@@ -194,3 +194,110 @@ export function resolveProposalSubtitle(opts: ResolveProposalSubtitleOptions): s
 
   return parts.filter(Boolean).join(' • ')
 }
+
+export interface ProposalValuationRateRow {
+  key: 'tenancy_with_emp' | 'tenancy_no_emp' | 'govt' | 'forest'
+  labelKey: string
+  defaultLabel: string
+  value: number
+}
+
+export interface ProposalRateFields {
+  rate_tenancy_with_emp?: number | string | null
+  rate_tenancy_no_emp?: number | string | null
+  rate_tenancy_land_with_emp?: number | string | null
+  rate_tenancy_land_no_emp?: number | string | null
+  rate_govt_land?: number | string | null
+  rate_forest_land?: number | string | null
+}
+
+/**
+ * Single source of truth for the 4 per-acre valuation rate rows rendered in
+ * ProposalRatesTab and ProposalMetaBreakdownCard.
+ */
+export function getProposalValuationRateRows(source: ProposalRateFields): ProposalValuationRateRow[] {
+  const toRate = (primary?: number | string | null, fallback?: number | string | null): number => {
+    const raw = primary ?? fallback ?? 0
+    const num = Number(raw)
+    if (num > 0) return num
+    // If primary resolved to 0 (stored as unset), try fallback field
+    if (fallback !== undefined && fallback !== null && fallback !== '') {
+      const fbNum = Number(fallback)
+      if (Number.isFinite(fbNum) && fbNum > 0) return fbNum
+    }
+    return 0
+  }
+
+  return [
+    {
+      key: 'tenancy_with_emp',
+      labelKey: 'rates.tenancy_with_emp',
+      defaultLabel: 'Tenancy (with Employment):',
+      value: toRate(source.rate_tenancy_with_emp, source.rate_tenancy_land_with_emp),
+    },
+    {
+      key: 'tenancy_no_emp',
+      labelKey: 'rates.tenancy_no_emp',
+      defaultLabel: 'Tenancy (no Employment):',
+      value: toRate(source.rate_tenancy_no_emp, source.rate_tenancy_land_no_emp),
+    },
+    {
+      key: 'govt',
+      labelKey: 'rates.govt',
+      defaultLabel: 'Govt Land Transfer Rate:',
+      value: toRate(source.rate_govt_land),
+    },
+    {
+      key: 'forest',
+      labelKey: 'rates.forest',
+      defaultLabel: 'Forest Land NPV / CA:',
+      value: toRate(source.rate_forest_land),
+    },
+  ]
+}
+
+/**
+ * Normalizes and deduplicates cross-colliery mine codes from an Array,
+ * JSON string, or comma-delimited string.
+ */
+export function parseCrossCollieryCodes(raw: unknown): string[] {
+  if (!raw) return []
+
+  const normalizeArray = (items: unknown[]): string[] => {
+    const seen = new Set<string>()
+    const result: string[] = []
+    for (const item of items) {
+      const code = (typeof item === 'string' ? item : String(item ?? '')).trim()
+      if (code.length > 0 && !seen.has(code)) {
+        seen.add(code)
+        result.push(code)
+      }
+    }
+    return result
+  }
+
+  if (Array.isArray(raw)) {
+    return normalizeArray(raw)
+  }
+
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    if (!trimmed) return []
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed)
+        if (Array.isArray(parsed)) {
+          return normalizeArray(parsed)
+        }
+      } catch {
+        // Fall back to comma-separated parsing
+      }
+    }
+    if (trimmed.includes(',')) {
+      return normalizeArray(trimmed.split(','))
+    }
+    return [trimmed]
+  }
+
+  return []
+}

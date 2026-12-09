@@ -87,11 +87,11 @@ export const createDisbursementOrderUseCase =
   new CreateDisbursementOrderUseCase(disbursementRepository, transactionManager)
 
 export const createDisbursementBatchUseCase =
-  globalForDisbursementDI.createDisbursementBatchUseCase ??
+  globalForDisbursementDI.createDisbursementBatchUseCase ?? 
   new CreateDisbursementBatchUseCase(
     disbursementRepository,
-    convergenceService,
-    transactionManager
+    transactionManager,
+    convergenceService
   )
 
 export const releaseDisbursementBatchUseCase =

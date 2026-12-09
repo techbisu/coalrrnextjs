@@ -201,6 +201,51 @@ describe('IdentityCryptoService', () => {
       expect(() => IdentityCryptoService.hashMobile('9876543210')).toThrow('[SECURITY FATAL]')
       expect(() => IdentityCryptoService.encrypt('ABCDE1234F')).toThrow('[SECURITY FATAL]')
     })
+
+    it('strips surrounding double and single quotes from ENCRYPTION_SECRET, PAN_HASH_SECRET, and PAN_HASH_PEPPER', () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      const cleanEnc = 'prod_super_secure_encryption_key_32chars_min!!'
+      const cleanPan = 'prod_super_secure_pan_hmac_secret_key_32chars_min!!'
+      const cleanPepper = 'prod_pepper_fallback_32_characters_long_key!'
+
+      process.env.ENCRYPTION_SECRET = cleanEnc
+      process.env.PAN_HASH_SECRET = cleanPan
+      delete process.env.PAN_HASH_PEPPER
+
+      const expectedEncKey = IdentityCryptoService.getEncryptionSecret()
+      const expectedPanKey = IdentityCryptoService.getPanHashSecret()
+      const expectedPanHash = IdentityCryptoService.hashPAN('ABCDE1234F')
+      const expectedMobileHash = IdentityCryptoService.hashMobile('9876543210')
+
+      process.env.ENCRYPTION_SECRET = `  "${cleanEnc}"  `
+      process.env.PAN_HASH_SECRET = `'${cleanPan}'`
+
+      expect(IdentityCryptoService.getEncryptionSecret()).toBe(expectedEncKey)
+      expect(IdentityCryptoService.getPanHashSecret()).toBe(expectedPanKey)
+      expect(IdentityCryptoService.hashPAN('ABCDE1234F')).toBe(expectedPanHash)
+      expect(IdentityCryptoService.hashMobile('9876543210')).toBe(expectedMobileHash)
+
+      // Also verify quoted PAN_HASH_PEPPER fallback matches unquoted
+      delete process.env.ENCRYPTION_SECRET
+      delete process.env.PAN_HASH_SECRET
+      process.env.PAN_HASH_PEPPER = cleanPepper
+      const unquotedPepperHash = IdentityCryptoService.hashMobile('9876543210')
+      const unquotedPepperEnc = IdentityCryptoService.getEncryptionSecret()
+
+      process.env.PAN_HASH_PEPPER = `"${cleanPepper}"`
+      expect(IdentityCryptoService.hashMobile('9876543210')).toBe(unquotedPepperHash)
+      expect(IdentityCryptoService.getEncryptionSecret()).toBe(unquotedPepperEnc)
+    })
+
+    it('rejects quoted known dev secrets in production with [SECURITY FATAL]', () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      delete process.env.PAN_HASH_PEPPER
+      process.env.ENCRYPTION_SECRET = '"coalrr_enterprise_secure_key_32b!"'
+      process.env.PAN_HASH_SECRET = "'coalrr_pan_hmac_secret_key_v1!'"
+
+      expect(() => IdentityCryptoService.getEncryptionSecret()).toThrow('[SECURITY FATAL]')
+      expect(() => IdentityCryptoService.getPanHashSecret()).toThrow('[SECURITY FATAL]')
+    })
   })
 
   describe('Identifier Masking & Base64url Token Shape', () => {

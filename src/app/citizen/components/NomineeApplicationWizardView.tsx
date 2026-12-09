@@ -36,6 +36,7 @@ import {
   Users,
   ShieldCheck,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Check,
   Lock,
@@ -51,6 +52,7 @@ import {
   FileSignature,
   Eye,
   Download,
+  UploadCloud,
   Maximize2,
   Minimize2,
   X,
@@ -84,6 +86,7 @@ export interface PrefillMeta {
   form_v?: any
   form_vi?: any
   contributing_plots?: ContributingPlotItem[]
+  signed_form_a_doc_id?: string | null
 }
 
 export interface NomineeApplicationWizardViewProps {
@@ -96,6 +99,7 @@ export interface NomineeApplicationWizardViewProps {
     pan_hash?: string | null
     kyc_status?: string | null
   }
+  signedFormADocId?: string | null
   onBack?: () => void
   onSuccess?: (app?: any) => void
 }
@@ -130,6 +134,7 @@ const wizardSteps: WizardStep[] = [
 export function NomineeApplicationWizardView({
   poolId,
   citizen,
+  signedFormADocId,
   onBack,
   onSuccess,
 }: NomineeApplicationWizardViewProps) {
@@ -143,6 +148,8 @@ export function NomineeApplicationWizardView({
   const [isFullscreenPreview, setIsFullscreenPreview] = useState(false)
   const [submittedApp, setSubmittedApp] = useState<any | null>(null)
   const [showSuccessDialog, setShowSuccessDialog] = useState(false)
+  const [showSignedDocUpload, setShowSignedDocUpload] = useState(false)
+  const [isUploadingSignedDoc, setIsUploadingSignedDoc] = useState(false)
 
   const form = useForm<CitizenEmploymentApplyInput>({
     resolver: zodResolver(CitizenEmploymentApplySchema),
@@ -350,6 +357,17 @@ export function NomineeApplicationWizardView({
   // Final Form Submission
   const onSubmit = async (values: CitizenEmploymentApplyInput) => {
     setIsSubmitting(true)
+
+    // Pre-submission gate: Form-A signed copy must be uploaded first
+    const signedFormADocIdVal = signedFormADocId || prefillMeta?.signed_form_a_doc_id || null
+    if (!signedFormADocIdVal) {
+      setIsSubmitting(false)
+      toast.error(
+        'Form-A Signed Copy Required: Please upload your physically signed Form-A copy before submitting the employment application.',
+      )
+      return
+    }
+
     try {
       // Clean up empty optional fields
       const w1 = values.form_vi.witness_1
@@ -430,10 +448,42 @@ export function NomineeApplicationWizardView({
 
       setSubmittedApp(createdApp)
       setShowSuccessDialog(true)
+      setShowSignedDocUpload(true)
     } catch (err: any) {
       toast.error(err.message || 'Submission failed. Please check the entered data.')
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  // Upload signed Form-VI document (stamp paper scan)
+  const handleSignedDocUpload = async (file: File) => {
+    setIsUploadingSignedDoc(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('application_id', submittedApp?.application_id || '')
+      formData.append('pool_id', effectivePoolId)
+      formData.append('document_type', 'signed_form_vi')
+
+      const res = await fetch('/api/citizen/documents/upload-signed', {
+        method: 'POST',
+        body: formData,
+      })
+
+      const resData = await res.json().catch(() => null)
+
+      if (!res.ok || !resData?.success) {
+        throw new Error(resData?.error || 'Failed to upload signed document')
+      }
+
+      toast.success('Signed Form-VI uploaded successfully.')
+      setShowSignedDocUpload(false)
+      onSuccess?.(submittedApp)
+    } catch (err: any) {
+      toast.error(err.message || 'Upload failed. Please try again.')
+    } finally {
+      setIsUploadingSignedDoc(false)
     }
   }
 
@@ -529,7 +579,9 @@ export function NomineeApplicationWizardView({
                 currentStep={currentStep}
                 onStepChange={handleStepChange}
                 maxVisitedStep={maxVisitedStep}
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={form.handleSubmit(onSubmit, (errors) => {
+                  toast.error('Please fix the highlighted errors before submitting.')
+                })}
                 submitting={isSubmitting}
                 submitLabel="Submit Application (Form-V & VI)"
                 nextLabel="Save & Continue"
@@ -1919,6 +1971,97 @@ export function NomineeApplicationWizardView({
           onSuccess?.(app || submittedApp)
         }}
       />
+
+      {/* ─── SIGNED DOCUMENT UPLOAD (Form-VI Stamp Paper) ─── */}
+      {showSignedDocUpload && submittedApp && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 sm:p-6 animate-in fade-in duration-200"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSignedDocUpload(false)
+          }}
+        >
+          <div className="bg-card dark:bg-muted-900 border border-border dark:border-muted-800 rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div className="flex items-start gap-3 mb-4">
+              <div className="bg-warning-100 dark:bg-warning-900/30 p-2 rounded-lg text-warning-600 dark:text-warning-400">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-foreground">
+                  Upload Signed Documents (Statutory Requirement)
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Form-VI must be executed on Rs. 100 non-judicial stamp paper with candidate signature and two permanent ECL employee witnesses before upload.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="border border-dashed border-border rounded-lg p-4 text-center">
+                <UploadCloud className="h-6 w-6 text-muted-foreground mb-2" />
+                <p className="text-xs text-muted-foreground">
+                  Click to upload signed Form-VI scan (PDF/JPG, max 10 MB)
+                </p>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) {
+                      handleSignedDocUpload(file)
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isUploadingSignedDoc}
+                  onClick={() =>
+                    (document.querySelector('input[type=file]') as HTMLInputElement | null)?.click()
+                  }
+                  className="w-full text-xs"
+                >
+                  {isUploadingSignedDoc ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <UploadCloud className="h-3.5 w-3.5 mr-1.5" />
+                  )}
+                  {isUploadingSignedDoc ? 'Uploading...' : 'Choose File'}
+                </Button>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Stamp paper signed scans only — no digital signatures accepted.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowSignedDocUpload(false)}
+                className="flex-1 text-xs"
+              >
+                I'll Upload Later
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={isUploadingSignedDoc}
+                onClick={() => {
+                  setShowSignedDocUpload(false)
+                  onSuccess?.(submittedApp)
+                }}
+                className="flex-1 text-xs"
+              >
+                Done
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

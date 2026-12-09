@@ -148,6 +148,10 @@ export class JobDispatcherService {
           await handler(JobDispatcherService.stripTenantContext(jobPayload))
         })
       } catch (error) {
+        if ((error as { name?: string })?.name === 'GenerationLeaseBusyError') {
+          console.info(`[JobDispatcherService] Job '${jobName}' skipped: active generation lease already running`)
+          return
+        }
         console.error(`[JobDispatcherService] Job '${jobName}' failed:`, error)
       }
     } else {

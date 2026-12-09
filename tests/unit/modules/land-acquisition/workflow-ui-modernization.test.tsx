@@ -362,6 +362,51 @@ describe('UI/UX Modernization: Phase 8 Plan 04', () => {
       expect(screen.getByText('Dispatch In Progress')).toBeDefined()
       expect(screen.getByText('CIL/LA/2026/0491')).toBeDefined()
     })
+
+    it('defaults milestone outcome to COMPLETED and submits COMPLETED (not APPROVED)', async () => {
+      const onAddSubmit = vi.fn().mockResolvedValue(undefined)
+      const Wrapper = createWrapper()
+
+      render(
+        <ManualMilestonePanel
+          entityType={CHECKABLE_ENTITY_TYPES.RNR_COLONY}
+          entityId="col-1"
+          milestones={[]}
+          onAddSubmit={onAddSubmit}
+          config={[{ id: 'RNR_CMD_SANCTION', label: 'CMD Sanction', requires: [] }]}
+          readOnly={false}
+        />,
+        { wrapper: Wrapper }
+      )
+
+      fireEvent.click(screen.getByText('Record Milestone'))
+
+      const outcomeSelect = screen.getByLabelText('Milestone Lifecycle State') as HTMLSelectElement
+      expect(outcomeSelect.value).toBe('COMPLETED')
+      expect(Array.from(outcomeSelect.options).map((o) => o.value)).toContain('COMPLETED')
+      expect(Array.from(outcomeSelect.options).map((o) => o.value)).not.toContain('APPROVED')
+
+      fireEvent.change(screen.getByLabelText('Competent Authority / Recipient'), {
+        target: { value: 'CMD (Offline Sanction Order)' },
+      })
+      fireEvent.change(screen.getByLabelText('Statutory Reference / Gazette No.'), {
+        target: { value: 'CMD/RNR/2026/101' },
+      })
+
+      const form = outcomeSelect.closest('form')!
+      fireEvent.submit(form)
+
+      await waitFor(() => {
+        expect(onAddSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            milestone_type: 'RNR_CMD_SANCTION',
+            authority: 'CMD (Offline Sanction Order)',
+            reference_no: 'CMD/RNR/2026/101',
+            outcome: 'COMPLETED',
+          })
+        )
+      })
+    })
   })
 })
 

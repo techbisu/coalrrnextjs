@@ -91,6 +91,32 @@ export const DOCUMENT_TEMPLATE_SIGNATURES: DocumentTemplateSignatureSeed[] = [
     placeholders: { placeholder_key: 'AdjacentAreaLandOfficerSignature', label: 'Area Land Dealing Officer (Adjacent Area)' }, is_required: true, display_order: 5 },
   { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_area_gm', workflow_state: 'CBA_CROSS_COLLIERY',
     placeholders: { placeholder_key: 'AdjacentAreaGeneralManagerSignature', label: 'Area General Manager (Adjacent Area)' }, is_required: true, display_order: 6 },
+  // DP mode: Cross-Colliery Verification adjacent signatures
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_land_clerk', workflow_state: 'DP_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentLandClerkSignature', label: 'Land Clerk/Amin/Rev.Inspector (Adjacent Mine)' }, is_required: true, display_order: 1 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_survey_officer', workflow_state: 'DP_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentSurveyOfficerSignature', label: 'Surveyor/Survey Officer (Adjacent Mine)' }, is_required: true, display_order: 2 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_project_manager', workflow_state: 'DP_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentProjectManagerSignature', label: 'Colliery/Project Manager (Adjacent Mine)' }, is_required: true, display_order: 3 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_project_agent', workflow_state: 'DP_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentProjectAgentSignature', label: 'Colliery/Project Agent (Adjacent Mine)' }, is_required: true, display_order: 4 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_area_land_officer', workflow_state: 'DP_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentAreaLandOfficerSignature', label: 'Area Land Dealing Officer (Adjacent Area)' }, is_required: true, display_order: 5 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_area_gm', workflow_state: 'DP_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentAreaGeneralManagerSignature', label: 'Area General Manager (Adjacent Area)' }, is_required: true, display_order: 6 },
+  // RFCTLARR mode: Cross-Colliery Verification adjacent signatures
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_land_clerk', workflow_state: 'RFCTLARR_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentLandClerkSignature', label: 'Land Clerk/Amin/Rev.Inspector (Adjacent Mine)' }, is_required: true, display_order: 1 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_survey_officer', workflow_state: 'RFCTLARR_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentSurveyOfficerSignature', label: 'Surveyor/Survey Officer (Adjacent Mine)' }, is_required: true, display_order: 2 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_project_manager', workflow_state: 'RFCTLARR_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentProjectManagerSignature', label: 'Colliery/Project Manager (Adjacent Mine)' }, is_required: true, display_order: 3 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_project_agent', workflow_state: 'RFCTLARR_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentProjectAgentSignature', label: 'Colliery/Project Agent (Adjacent Mine)' }, is_required: true, display_order: 4 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_area_land_officer', workflow_state: 'RFCTLARR_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentAreaLandOfficerSignature', label: 'Area Land Dealing Officer (Adjacent Area)' }, is_required: true, display_order: 5 },
+  { template_code: 'FORM_VII', sig_permission: 'form_vii.sign.adjacent_area_gm', workflow_state: 'RFCTLARR_CROSS_COLLIERY',
+    placeholders: { placeholder_key: 'AdjacentAreaGeneralManagerSignature', label: 'Area General Manager (Adjacent Area)' }, is_required: true, display_order: 6 },
 
   // ════════════════════════════════════════════════════════════════════════════
   // FORM-XVI — FIVE-POINT LAND CERTIFICATE

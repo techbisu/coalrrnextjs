@@ -7,8 +7,11 @@ import { hasRole, isPrivileged, hasPermission } from '@/core/authorization/utils
 import { db } from '@/lib/db'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { parseTimestamp } from '@/shared/utils/epoch'
+import { isPaymentEligibleClaimState, isPublishedPayrollAwardState } from '@/shared/utils/claim.utils'
 
-function mapDisbursementStatus(orderStatus?: string | null, rtgsStatus?: string | null): 'PENDING' | 'APPROVED' | 'RELEASED' | 'SETTLED' | 'PAID' {
+type MappedDisbursementStatus = 'PENDING' | 'APPROVED' | 'RELEASED' | 'SETTLED' | 'PAID'
+
+function mapDisbursementStatus(orderStatus?: string | null, rtgsStatus?: string | null): MappedDisbursementStatus {
   if (!orderStatus) return 'PENDING'
   const s = orderStatus.toUpperCase()
   const r = (rtgsStatus || '').toUpperCase()
@@ -103,7 +106,13 @@ export async function GET(req: NextRequest) {
     const claims = await db.form_i_claim.findMany({
       where: orConditions.length > 0 ? { OR: orConditions } : {},
       include: {
-        compensation_payroll_line: true,
+        compensation_payroll_line: {
+          include: {
+            compensation_payroll: {
+              select: { state: true, award_no: true },
+            },
+          },
+        },
       },
       orderBy: { entry_ts: 'desc' },
     })
@@ -163,23 +172,32 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Build safe citizen-facing payment status models
+    // Build safe citizen-facing payment status models.
+    // Never leak orders from unrelated claims and never emit 'PENDING' ("Payment In Process")
+    // before the claim has an approved/published payroll award or a linked disbursement order.
     const statuses = claims.map((claim) => {
-      const matchedOrder = orderByClaimId.get(claim.id) || (orders.length > 0 ? orders[0] : null)
+      const matchedOrder = orderByClaimId.get(claim.id) || null
       const payrollLines = claim.compensation_payroll_line || []
-      const totalPayrollAward = payrollLines.reduce(
+      const publishedPayrollLines = payrollLines.filter((p: any) =>
+        isPublishedPayrollAwardState(p.compensation_payroll?.state)
+      )
+      const totalPayrollAward = publishedPayrollLines.reduce(
         (sum, p) => sum + (Number(p.total_award) || 0),
         0
       )
 
-      const totalAward = Number(
-        matchedOrder?.total_amount ?? (totalPayrollAward > 0 ? totalPayrollAward : 0)
-      )
+      const hasPublishedAward = publishedPayrollLines.length > 0 && totalPayrollAward > 0
+      const hasDisbursementOrder = Boolean(matchedOrder)
+      const isAwardedOrEligible =
+        hasDisbursementOrder || (hasPublishedAward && isPaymentEligibleClaimState(claim.state))
 
-      const disbursementStatus = mapDisbursementStatus(
-        matchedOrder?.status,
-        matchedOrder?.rtgs_status
-      )
+      const totalAward = isAwardedOrEligible
+        ? Number(matchedOrder?.total_amount ?? (totalPayrollAward > 0 ? totalPayrollAward : 0))
+        : 0
+
+      const disbursementStatus: MappedDisbursementStatus | null = isAwardedOrEligible
+        ? mapDisbursementStatus(matchedOrder?.status, matchedOrder?.rtgs_status)
+        : null
 
       const rawBankAcct = claim.bank_account_number || ''
       const acctLast4 = rawBankAcct ? rawBankAcct.slice(-4) : ''
@@ -189,12 +207,12 @@ export async function GET(req: NextRequest) {
         claim_code: claim.claim_code,
         total_award: totalAward,
         disbursement_status: disbursementStatus,
-        release_date: toIso(matchedOrder?.executed_ts),
-        settlement_date: toIso(matchedOrder?.reconciled_ts),
+        release_date: isAwardedOrEligible ? toIso(matchedOrder?.executed_ts) : null,
+        settlement_date: isAwardedOrEligible ? toIso(matchedOrder?.reconciled_ts) : null,
         bank_name: claim.bank_name || null,
         account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
         ifsc: claim.bank_ifsc || null,
-        reference_number: matchedOrder?.order_no || matchedOrder?.rtgs_urn || null,
+        reference_number: isAwardedOrEligible ? (matchedOrder?.order_no || matchedOrder?.rtgs_urn || null) : null,
       }
     })
 

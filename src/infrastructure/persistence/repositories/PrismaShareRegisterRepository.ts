@@ -470,7 +470,7 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
     const schedMouzaLgd = sched.mouza_lgd
     const totalArea = Number(sched.to_be_acquired_area || 0)
 
-    // Calculate already-allocated area for this plot
+    // Calculate already-allocated area for this plot (read-only, before transaction)
     let allocatedArea = 0
     if (sched.plot_id) {
       const khatianPlots = await db.khatian_plot.findMany({
@@ -480,7 +480,7 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
       allocatedArea = khatianPlots.reduce((sum, kp) => sum + Number(kp.plot_share_acres || 0), 0)
     }
 
-    // Validate sum of batch entries
+    // Validate sum of batch entries (read-only validation)
     const batchTotal = data.entries.reduce((sum, e) => sum + (Number(e.share_acres) || 0), 0)
     const remaining = totalArea - allocatedArea
     if (batchTotal > remaining + 0.0001) {
@@ -489,89 +489,95 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
       )
     }
 
-    const shareRegIds: string[] = []
+    // All writes inside a single atomic transaction
+    const { shareRegIds } = await db.$transaction(async (tx: any) => {
+      const ids: string[] = []
 
-    for (const entry of data.entries) {
-      let ownerId: string | null = null
-      if (entry.pan_no) {
-        const cleanPan = entry.pan_no.trim().toUpperCase()
-        const panHash = IdentityCryptoService.hashPAN(cleanPan)
-        const last4 = cleanPan.slice(-4)
-        if (panHash) {
-          const owner = await db.land_owner.upsert({
-            where: { pan_hash: panHash },
-            update: { full_name: entry.owner_name },
+      for (const entry of data.entries) {
+        let ownerId: string | null = null
+        if (entry.pan_no) {
+          const cleanPan = entry.pan_no.trim().toUpperCase()
+          const panHash = IdentityCryptoService.hashPAN(cleanPan)
+          const last4 = cleanPan.slice(-4)
+          if (panHash) {
+            const owner = await tx.land_owner.upsert({
+              where: { pan_hash: panHash },
+              update: { full_name: entry.owner_name },
+              create: {
+                pan_hash: panHash,
+                pan_last4: last4,
+                full_name: entry.owner_name,
+                owner_type: entry.owner_type === 'GOVT_DEPARTMENT' ? 'DEPARTMENT' : 'PERSON',
+                owner_code: entry.dept_code || null,
+                entry_by: data.actor,
+              },
+            })
+            ownerId = owner.owner_id
+          }
+        }
+
+        let khatianId: string | null = null
+        let khatianPlotId: string | null = null
+        const shareAcres = Number(entry.share_acres) || 0
+
+        if (entry.khatian_no?.trim()) {
+          const cleanKhatianNo = entry.khatian_no.trim()
+          const mouzaLgd = schedMouzaLgd || BigInt(1)
+          const khatianType = getPlotTypeCode(entry.khatian_type) || '1'
+          khatianId = generateKhatianId({ mouzaLgd, khatianType, khatianNo: cleanKhatianNo })
+
+          await tx.khatian.upsert({
+            where: { khatian_id: khatianId },
+            update: { khatian_no: cleanKhatianNo },
             create: {
-              pan_hash: panHash,
-              pan_last4: last4,
-              full_name: entry.owner_name,
-              owner_type: entry.owner_type === 'GOVT_DEPARTMENT' ? 'DEPARTMENT' : 'PERSON',
-              owner_code: entry.dept_code || null,
+              khatian_id: khatianId,
+              khatian_no: cleanKhatianNo,
+              mouza_lgd: mouzaLgd,
+              khatian_type: khatianType,
+              total_area: 0,
               entry_by: data.actor,
             },
           })
-          ownerId = owner.owner_id
+
+          // Upsert khatian_plot mapping with allocated area
+          if (sched.plot_id && shareAcres > 0) {
+            const khatianPlot = await tx.khatian_plot.upsert({
+              where: { khatian_id_plot_id: { khatian_id: khatianId, plot_id: sched.plot_id } },
+              update: { plot_share_acres: { increment: shareAcres }, updt_by: data.actor, updt_ts: BigInt(Math.floor(Date.now() / 1000)) },
+              create: {
+                khatian_id: khatianId,
+                plot_id: sched.plot_id,
+                plot_share_acres: shareAcres,
+                entry_by: data.actor,
+              },
+            })
+            khatianPlotId = khatianPlot.khatian_plot_id
+          }
         }
-      }
 
-      let khatianId: string | null = null
-      let khatianPlotId: string | null = null
-      const shareAcres = Number(entry.share_acres) || 0
-
-      if (entry.khatian_no?.trim()) {
-        const cleanKhatianNo = entry.khatian_no.trim()
-        const mouzaLgd = schedMouzaLgd || BigInt(1)
-        const khatianType = getPlotTypeCode(entry.khatian_type) || '1'
-        khatianId = generateKhatianId({ mouzaLgd, khatianType, khatianNo: cleanKhatianNo })
-
-        await db.khatian.upsert({
-          where: { khatian_id: khatianId },
-          update: { khatian_no: cleanKhatianNo },
-          create: {
+        const shareRegId = `SRG-${randomUUID().slice(0, 8).toUpperCase()}`
+        await tx.share_register.create({
+          data: {
+            share_reg_id: shareRegId,
+            proposal_id: data.proposal_id,
+            schedule_id: schedId,
+            acq_mode_id: proposal.acq_mode_id,
+            plot_id: plotId,
             khatian_id: khatianId,
-            khatian_no: cleanKhatianNo,
-            mouza_lgd: mouzaLgd,
-            khatian_type: khatianType,
-            total_area: 0,
+            owner_id: ownerId,
+            owner_type: entry.owner_type || 'CITIZEN',
+            dept_code: entry.dept_code || null,
+            dept_name: ['GOVT_DEPARTMENT', 'FOREST_DEPARTMENT'].includes(entry.owner_type || '') ? entry.owner_name : null,
+            share_status: ['GOVT_DEPARTMENT', 'FOREST_DEPARTMENT'].includes(entry.owner_type || '') ? 'AUTO_CLAIMED' : 'UNCLAIMED',
             entry_by: data.actor,
           },
         })
 
-        // Upsert khatian_plot mapping with allocated area
-        if (sched.plot_id && shareAcres > 0) {
-          const khatianPlot = await db.khatian_plot.upsert({
-            where: { khatian_id_plot_id: { khatian_id: khatianId, plot_id: sched.plot_id } },
-            update: { plot_share_acres: { increment: shareAcres }, updt_by: data.actor, updt_ts: BigInt(Math.floor(Date.now() / 1000)) },
-            create: {
-              khatian_id: khatianId,
-              plot_id: sched.plot_id,
-              plot_share_acres: shareAcres,
-              entry_by: data.actor,
-            },
-          })
-          khatianPlotId = khatianPlot.khatian_plot_id
-        }
+        ids.push(shareRegId)
       }
 
-      const shareRegId = `SRG-${randomUUID().slice(0, 8).toUpperCase()}`
-      await db.share_register.create({
-        data: {
-          share_reg_id: shareRegId,
-          proposal_id: data.proposal_id,
-          schedule_id: schedId,
-          acq_mode_id: proposal.acq_mode_id,
-          plot_id: plotId,
-          khatian_id: khatianId,
-          owner_id: ownerId,
-          owner_type: entry.owner_type || 'CITIZEN',
-          dept_code: entry.dept_code || null,
-          dept_name: ['GOVT_DEPARTMENT', 'FOREST_DEPARTMENT'].includes(entry.owner_type || '') ? entry.owner_name : null,
-          share_status: ['GOVT_DEPARTMENT', 'FOREST_DEPARTMENT'].includes(entry.owner_type || '') ? 'AUTO_CLAIMED' : 'UNCLAIMED',
-          entry_by: data.actor,
-        },
-      })
-      shareRegIds.push(shareRegId)
-    }
+      return { shareRegIds: ids }
+    })
 
     return { created: shareRegIds.length, share_reg_ids: shareRegIds }
   }

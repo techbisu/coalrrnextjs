@@ -38,6 +38,7 @@ import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { formatNumber } from '@/lib/utils/formatters'
+import { getProposalValuationRateRows } from '@/shared/utils/proposal.utils'
 import { toast } from 'sonner'
 import { ScheduleDetail, MODE_META } from '../types'
 import { Switch } from '@/shared/components/ui/switch'
@@ -334,16 +335,10 @@ export function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
   )
 }
 
-/** Tab 3: Statutory Forms & Dossiers */
+/** Tab 3: Normative Per-Acre Valuation Rates */
 export function ProposalRatesTab({ schedule }: { schedule: ScheduleDetail }) {
   const t = useAppTranslation('land_acquisition')
-  const rateGovt = Number(schedule.rate_govt_land || 0)
-  const rateForest = Number(schedule.rate_forest_land || 0)
-
-  const rateRows: Array<{ labelKey: string; defaultLabel: string; value: number }> = [
-    { labelKey: 'rates.govt', defaultLabel: 'Government Land (Transfer Norm)', value: rateGovt },
-    { labelKey: 'rates.forest', defaultLabel: 'Forest Land (NPV & Compensatory Afforestation)', value: rateForest },
-  ]
+  const rateRows = getProposalValuationRateRows(schedule)
 
   return (
     <div className="space-y-6">
@@ -469,6 +464,10 @@ export function AcquisitionDetailTabs({
         <TabsTrigger value="checklist" className="gap-1.5">
           <ClipboardList className="h-3.5 w-3.5" />
           <span>{t('tabs.checklist', 'Checklist')}</span>
+        </TabsTrigger>
+        <TabsTrigger value="rates" className="gap-1.5">
+          <Landmark className="h-3.5 w-3.5" />
+          <span>{t('tabs.rates', 'Rates')}</span>
         </TabsTrigger>
         <TabsTrigger value="milestones" className="gap-1.5">
           <Calendar className="h-3.5 w-3.5" />

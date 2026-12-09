@@ -492,6 +492,10 @@ export class WorkflowSpineEngine {
     const compiledTasks: WorkflowTaskCompleted[] = []
     const seenTaskIds = new Set<string>()
 
+    // Scope snapshot to the actor and the stage being forwarded FROM
+    const actorIdStr = String(actorId)
+    const fromStage = edge.from ?? proc.state
+
     // 1. Explicit tasks provided by caller
     const explicitTasks = (params.tasksCompleted || params.meta?.tasks_completed || params.meta?.tasksCompleted) as any[]
     if (Array.isArray(explicitTasks)) {
@@ -534,6 +538,16 @@ export class WorkflowSpineEngine {
             checkable_id: proc.entity_id,
             checkable_type: { in: altTypes },
             status: { in: ['SUBMITTED', 'VERIFIED', 'APPROVED', 'PASSED'] },
+            // ACTOR: only submissions this user personally advanced
+            OR: [{ updt_by: actorIdStr }, { entry_by: actorIdStr }],
+            // STAGE: only rules scoped to the stage being forwarded from (or universal rules)
+            checklist_requirement_rule: {
+              is_active: true,
+              OR: [
+                { stage_code: null },
+                { stage_code: { equals: fromStage } },
+              ],
+            },
           },
           include: {
             checklist_requirement_rule: {
@@ -541,6 +555,7 @@ export class WorkflowSpineEngine {
                 chk_code: true,
                 title: true,
                 description: true,
+                stage_code: true,
               },
             },
           },
@@ -583,6 +598,8 @@ export class WorkflowSpineEngine {
           where: {
             entity_id: proc.entity_id,
             entity_type: { in: altTypes },
+            // ACTOR: only milestones this user personally recorded
+            entry_by: actorIdStr,
           },
           orderBy: { entry_ts: 'desc' },
         })

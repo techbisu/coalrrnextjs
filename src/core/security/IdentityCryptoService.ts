@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { env } from '@/core/config/env'
+import { env, sanitizeEnvValue } from '@/core/config/env'
 
 const KNOWN_DEV_SECRETS = new Set([
   'default_secret',
@@ -29,7 +29,10 @@ export class IdentityCryptoService {
    */
   static getEncryptionSecret(): string {
     const isProd = process.env.NODE_ENV === 'production'
-    const raw = (process.env.ENCRYPTION_SECRET || process.env.PAN_HASH_SECRET || process.env.PAN_HASH_PEPPER)?.trim()
+    const raw =
+      sanitizeEnvValue(process.env.ENCRYPTION_SECRET) ||
+      sanitizeEnvValue(process.env.PAN_HASH_SECRET) ||
+      sanitizeEnvValue(process.env.PAN_HASH_PEPPER)
 
     if (isProd) {
       if (!raw || raw.length < 32 || KNOWN_DEV_SECRETS.has(raw)) {
@@ -59,7 +62,10 @@ export class IdentityCryptoService {
    */
   static getPanHashSecret(): string {
     const isProd = process.env.NODE_ENV === 'production'
-    const raw = (process.env.PAN_HASH_SECRET || process.env.PAN_HASH_PEPPER || process.env.ENCRYPTION_SECRET)?.trim()
+    const raw =
+      sanitizeEnvValue(process.env.PAN_HASH_SECRET) ||
+      sanitizeEnvValue(process.env.PAN_HASH_PEPPER) ||
+      sanitizeEnvValue(process.env.ENCRYPTION_SECRET)
 
     if (isProd) {
       if (!raw || raw.length < 32 || KNOWN_DEV_SECRETS.has(raw)) {

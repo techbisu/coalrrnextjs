@@ -6,13 +6,7 @@ import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 import { validateCaptchaUseCase } from '@/infrastructure/di/modules/captcha.di'
-
-const SendOtpSchema = z.object({
-  contact: z.string().trim().min(1, 'Contact value is required'),
-  type: z.enum(['email', 'mobile']),
-  captcha_id: z.string().min(1, 'CAPTCHA ID is required'),
-  captcha_solution: z.string().min(1, 'CAPTCHA solution is required'),
-})
+import { eclSendOtpSchema } from '@/shared/schemas/ecl-registration.schema'
 
 export async function POST(req: NextRequest) {
   // Rate limit: 10 req/min per IP, fail-closed (OTP flood / SMS bombing protection)
@@ -25,7 +19,7 @@ export async function POST(req: NextRequest) {
   }
   try {
     const body = await req.json()
-    const parsed = SendOtpSchema.safeParse(body)
+    const parsed = eclSendOtpSchema.safeParse(body)
     if (!parsed.success) {
       return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
     }

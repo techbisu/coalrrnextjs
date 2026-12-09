@@ -22,6 +22,24 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   reactStrictMode: true,
+  async headers() {
+    return [
+      {
+        // Ensure dynamic App Router pages never get cached/served across HTML vs RSC Flight variants
+        source: '/((?!api|_next/static|_next/image|favicon\\.ico|images/|locales/|.*\\..*).*)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'private, no-cache, no-store, max-age=0, must-revalidate',
+          },
+          {
+            key: 'Vary',
+            value: 'RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch, Next-Url',
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default withNextIntl(nextConfig);

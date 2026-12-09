@@ -1,29 +1,37 @@
 "use client";
 
-import React, { useState, useEffect, useReducer, useRef, useCallback } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogClose,
-} from "@/shared/components/ui/dialog";
+import React, { useState, useEffect } from "react";
+import { Dialog, DialogContent, DialogTitle } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import {
+  Loader2,
+  FileText,
+  ChevronRight,
+  ChevronLeft,
+  PenTool,
+  AlertCircle,
+  X,
+  Download,
+  CheckCircle2,
+  ChevronDown,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/shared/components/ui/card";
 import { Badge } from "@/shared/components/ui/badge";
 import { Separator } from "@/shared/components/ui/separator";
 import { DynamicForm } from "./DynamicForm";
 import { FilePreview } from "@/modules/file-management/components/FilePreview";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
-import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
-import { WizardShell } from "./WizardShell";
-import { DocumentFieldControl, type DocumentFormField } from "./DocumentFieldControl";
-import { DocumentFormStepper } from "./DocumentFormStepper";
-import { DocumentSignatureTimeline, type DocumentSignatureRule } from "./DocumentSignatureTimeline";
-import { Loader2, FileText, ChevronRight, ChevronLeft, PenTool, AlertCircle, X, Download, CheckCircle2, ShieldCheck } from "lucide-react";
-import { useEffect as useUseEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query"
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation';
 
 interface DocumentWorkspaceModalProps {
   isOpen: boolean;
@@ -34,118 +42,6 @@ interface DocumentWorkspaceModalProps {
   extraData?: Record<string, any>;
 }
 
-/** Runtime phase of the workspace modal. */
-type WorkspacePhase =
-  | "loading"
-  | "error"
-  | "intro"
-  | "filling" // user is answering questions
-  | "submitting" // answers submitted, awaiting server response
-  | "generating" // generation in progress
-  | "ready" // generated, no signatures or already signed
-  | "signing" // at least one pending signature
-  | "signed"; // all signatures done
-
-interface WorkspaceState {
-  phase: WorkspacePhase;
-  error?: string | null;
-  isOpen: boolean;
-  fileId?: string | null;
-  instanceId?: string | null;
-  instanceStatus?: string | null;
-  generationStatus?: string | null;
-  polledStatus?: "QUEUED" | "GENERATING" | "GENERATED" | "STALE" | null;
-  formSubmittedAt?: string | null;
-  isFormCollapsed?: boolean;
-  sidebarOpen?: boolean;
-  lastTemplateCode: string;
-  savedAnswers?: Record<string, unknown>;
-  pollRef?: ReturnType<typeof setTimeout>;
-  alreadyInProgress?: boolean;
-  signatureData?: Array<{ signatureText?: string; userName?: string; signedAt?: string }>;
-  signatureRules?: DocumentSignatureRule[];
-  userName?: string;
-  userEmail?: string;
-  userPermissions?: string[];
-  userRoles?: string[];
-  hasTemplateFields?: boolean;
-  fields?: Array<Record<string, unknown>>;
-}
-
-type WorkspaceActionType =
-  | "setPhase"
-  | "setError"
-  | "setFileId"
-  | "setInstanceStatus"
-  | "setGenerationStatus"
-  | "setPolledStatus"
-  | "setFormSubmittedAt"
-  | "setIsFormCollapsed"
-  | "setSidebarOpen"
-  | "setLastTemplateCode"
-  | "setSavedAnswers"
-  | "setPollRef"
-  | "setAlreadyInProgress"
-  | "reset";
-
-interface WorkspaceAction {
-  type: WorkspaceActionType;
-  payload: Partial<WorkspaceState>;
-}
-
-function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
-  switch (action.type) {
-    case "setPhase":
-      return { ...state, phase: action.payload.phase ?? state.phase };
-    case "setError":
-      return { ...state, error: action.payload.error, phase: action.payload.phase ?? "error" };
-    case "setFileId":
-      return { ...state, fileId: action.payload.fileId };
-    case "setInstanceStatus":
-      return { ...state, instanceStatus: action.payload.instanceStatus };
-    case "setGenerationStatus":
-      return { ...state, generationStatus: action.payload.generationStatus ?? null };
-    case "setPolledStatus":
-      return { ...state, polledStatus: action.payload.polledStatus };
-    case "setFormSubmittedAt":
-      return { ...state, formSubmittedAt: action.payload.formSubmittedAt };
-    case "setIsFormCollapsed":
-      return { ...state, isFormCollapsed: action.payload.isFormCollapsed };
-    case "setSidebarOpen":
-      return { ...state, sidebarOpen: action.payload.sidebarOpen };
-    case "setLastTemplateCode":
-      return { ...state, lastTemplateCode: action.payload.lastTemplateCode ?? state.lastTemplateCode };
-    case "setSavedAnswers":
-      return { ...state, savedAnswers: action.payload.savedAnswers ?? state.savedAnswers };
-    case "setPollRef":
-      if (state.pollRef) clearTimeout(state.pollRef);
-      return { ...state, pollRef: action.payload.pollRef };
-    case "setAlreadyInProgress":
-      return { ...state, alreadyInProgress: action.payload.alreadyInProgress };
-    case "reset":
-      return initialState;
-    default:
-      return state;
-  }
-}
-
-const initialState: WorkspaceState = {
-  phase: "loading",
-  error: null,
-  isOpen: false,
-  fileId: null,
-  instanceStatus: null,
-  generationStatus: null,
-  polledStatus: null,
-  formSubmittedAt: null,
-  isFormCollapsed: false,
-  sidebarOpen: true,
-  lastTemplateCode: "",
-  savedAnswers: undefined,
-  pollRef: undefined,
-  alreadyInProgress: false,
-};
-
 export function DocumentWorkspaceModal({
   isOpen,
   onOpenChange,
@@ -155,20 +51,6 @@ export function DocumentWorkspaceModal({
   extraData,
 }: DocumentWorkspaceModalProps) {
   const queryClient = useQueryClient();
-  const t = useAppTranslation("document_engine");
-
-  const [state, dispatch] = useReducer(workspaceReducer, initialState);
-
-  // Sync phase with open/close
-  useUseEffect(() => {
-    if (!isOpen && state.phase !== "loading") {
-      dispatch({ type: "reset", payload: {} });
-    }
-    if (isOpen) {
-      dispatch({ type: "setPhase", payload: { phase: "loading" } });
-      dispatch({ type: "setLastTemplateCode", payload: { lastTemplateCode: templateCode } });
-    }
-  }, [isOpen]);
 
   const invalidateParentCaches = () => {
     queryClient.invalidateQueries({ queryKey: ["checklist"] });
@@ -178,16 +60,55 @@ export function DocumentWorkspaceModal({
     queryClient.invalidateQueries({ queryKey: ["proposal"] });
   };
 
-  // -------------------------------------------------------------------------
-  // Fetch workspace — single place, with AbortController + catch
-  // -------------------------------------------------------------------------
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const fetchWorkspace = useCallback(async () => {
-    if (abortControllerRef.current) abortControllerRef.current.abort();
-    abortControllerRef.current = new AbortController();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-    try {
-      const res = await fetch("/api/document-engine/workspace", {
+  const [instanceId, setInstanceId] = useState<string | null>(null);
+  const [fileId, setFileId] = useState<string | null>(null);
+  const [fields, setFields] = useState<any[]>([]);
+  const [savedValues, setSavedValues] = useState<Record<string, any>>({});
+
+  const [signatureRules, setSignatureRules] = useState<any[]>([]);
+  const [appliedSignatures, setAppliedSignatures] = useState<any[]>([]);
+  const [userRoles, setUserRoles] = useState<string[]>([]);
+  const [userPermissions, setUserPermissions] = useState<string[]>([]);
+  const [userName, setUserName] = useState<string>("");
+  const [signatureInput, setSignatureInput] = useState<string>("");
+  const [isSigning, setIsSigning] = useState<boolean>(false);
+  const [currentState, setCurrentState] = useState<string>("Drafting");
+
+  const [isFormCollapsed, setIsFormCollapsed] = useState<boolean>(false);
+  const [formSubmittedAt, setFormSubmittedAt] = useState<string | null>(null);
+  const [instanceStatus, setInstanceStatus] = useState<string>("DRAFT");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [refreshKey, setRefreshKey] = useState<number>(Date.now());
+
+  useEffect(() => {
+    if (!isOpen) {
+      invalidateParentCaches();
+      setInstanceId(null);
+      setFileId(null);
+      setFields([]);
+      setSavedValues({});
+      setSignatureRules([]);
+      setAppliedSignatures([]);
+      setUserRoles([]);
+      setUserPermissions([]);
+      setSignatureInput("");
+      setIsFormCollapsed(false);
+      setFormSubmittedAt(null);
+      setInstanceStatus("DRAFT");
+      setError(null);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen && templateCode && businessId) {
+      setLoading(true);
+      setError(null);
+      fetch("/api/document-engine/workspace", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -196,145 +117,84 @@ export function DocumentWorkspaceModal({
           extraData,
           contextId: contextId || undefined,
         }),
-        signal: abortControllerRef.current.signal,
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return {
-        success: data.success,
-        instance: data.instance ?? null,
-        fields: data.fields ?? [],
-        signatures: data.signatures ?? [],
-        userRoles: data.userRoles ?? [],
-        userPermissions: data.userPermissions ?? [],
-        userName: data.userName ?? "",
-        userEmail: data.userEmail ?? "",
-        instanceId: data.instance?.id ?? null,
-        pdfFileId: data.instance?.pdf_file_id ?? data.instance?.generated_docx_path ?? null,
-        status: data.instance?.status ?? "DRAFT",
-        formSubmittedAt: data.instance?.form_submitted_at ?? null,
-        signatureData: data.instance?.signature_data ?? [],
-        signatureRules: data.signatures ?? [],
-      };
-    } catch (e: any) {
-      return {
-        success: false,
-        error: e?.message ?? t("workspace.fetchError", "Failed to load workspace"),
-        instance: null,
-        fields: [],
-        signatures: [],
-        userRoles: [],
-        userPermissions: [],
-        userName: "",
-        userEmail: "",
-        instanceId: null,
-        pdfFileId: null,
-        status: "DRAFT",
-        formSubmittedAt: null,
-        signatureData: [],
-        signatureRules: [],
-      };
-    }
-  }, [templateCode, businessId, extraData, contextId, t]);
+      })
+        .then((res) => res.json())
+        .then((res) => {
+          if (res.success && res.instance) {
+            setInstanceId(res.instance.id);
+            setFileId((res.instance as any).pdf_file_id || res.instance.generated_docx_path || null);
+            setFields(res.fields || []);
+            setSavedValues(
+              (res.instance.form_data as Record<string, any>) || {},
+            );
+            setSignatureRules(res.signatures || []);
+            setAppliedSignatures(res.instance.signature_data || []);
+            setFormSubmittedAt(res.instance.form_submitted_at ?? null);
+            setInstanceStatus(res.instance.status ?? "DRAFT");
+            if (res.instance.form_submitted_at || (res.instance.signature_data?.length ?? 0) > 0) {
+              setIsFormCollapsed(true);
+            }
+            setUserRoles(res.userRoles || []);
+            setUserPermissions(res.userPermissions || []);
+            setUserName(res.userName || res.userEmail || "Authorized Signee");
+            if (res.currentState) setCurrentState(res.currentState);
 
-  // -------------------------------------------------------------------------
-  // Poll workspace (bounded interval, stopped on unmount)
-  // -------------------------------------------------------------------------
-  useUseEffect(() => {
-    let cancelled = false;
-    const poll = async () => {
-      try {
-        const data = await fetchWorkspace();
-        if (cancelled) return;
-        if (!data.success) {
-          dispatch({ type: "setError", payload: { error: data.error, phase: "error" } });
-          return;
-        }
-        const { instanceId, pdfFileId, status, formSubmittedAt, signatureData, generationStatus } =
-          data.instance ?? data;
-        const signatureRules = data.signatures ?? [];
-
-        dispatch({ type: "setFileId", payload: { fileId: pdfFileId } });
-        dispatch({ type: "setInstanceStatus", payload: { instanceStatus: status } });
-        dispatch({ type: "setGenerationStatus", payload: { generationStatus } });
-        dispatch({ type: "setFormSubmittedAt", payload: { formSubmittedAt } });
-
-        // Polled status for the pipeline strip
-        let polled: "QUEUED" | "GENERATING" | "GENERATED" | "STALE" = "STALE";
-        if (status === "QUEUED") polled = "QUEUED";
-        else if (status === "GENERATING") polled = "GENERATING";
-        else if (status === "GENERATED") polled = "GENERATED";
-        else if (status === "STALE") polled = "STALE";
-        dispatch({ type: "setPolledStatus", payload: { polledStatus: polled } });
-
-        // Signature data
-        dispatch({
-          type: "setSavedAnswers",
-          payload: {
-            savedAnswers:
-              signatureData?.reduce(
-                (acc, sig) => {
-                  const perm = sig.sig_permission || sig.role || "";
-                  acc[perm] = {
-                    signatureText: sig.signatureText,
-                    userName: sig.userName,
-                    signedAt: sig.signedAt,
-                  };
-                  return acc;
-                },
-                {} as Record<string, { signatureText?: string; userName?: string; signedAt?: string }>
-              ) ?? {},
-          },
-        });
-        dispatch({ type: "setSavedAnswers", payload: { signatureRules } });
-
-        // Phase logic
-        if (!pdfFileId && formSubmittedAt) {
-          // submitted but not generated yet
-        } else if (pdfFileId && !formSubmittedAt) {
-          dispatch({ type: "setPhase", payload: { phase: "generating" } });
-        } else if (pdfFileId && formSubmittedAt) {
-          if (signatureData && signatureData.length > 0) {
-            dispatch({ type: "setPhase", payload: { phase: "signing" } });
+            const noFields = !res.fields || res.fields.length === 0;
+            if (noFields) {
+              setSidebarOpen(false);
+              if (!res.instance.generated_docx_path) {
+                handleGenerate(res.instance.id);
+              }
+            } else {
+              setSidebarOpen(true);
+            }
           } else {
-            dispatch({ type: "setPhase", payload: { phase: "ready" } });
+            setError(res.error || "Failed to start workspace");
           }
-        } else if (!pdfFileId && !formSubmittedAt) {
-          dispatch({ type: "setPhase", payload: { phase: "filling" } });
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+    }
+  }, [isOpen, templateCode, businessId, contextId]);
+
+  const pollWorkspace = (instId: string, attempts = 0) => {
+    fetch(
+      `/api/document-engine/workspace?document_instance_id=${encodeURIComponent(instId)}&application_id=${encodeURIComponent(businessId)}`
+    )
+      .then((res) => res.json())
+      .then((res) => {
+        if (res.success && res.instance) {
+          const nextFile = (res.instance as any).pdf_file_id || res.instance.generated_docx_path;
+          if (nextFile) {
+            setFileId(nextFile);
+            setRefreshKey(Date.now());
+          }
+          if (res.instance.signature_data) {
+            setAppliedSignatures(res.instance.signature_data);
+          }
+          if (res.instance.form_submitted_at !== undefined) {
+            setFormSubmittedAt(res.instance.form_submitted_at);
+          }
+          if (res.instance.status) {
+            setInstanceStatus(res.instance.status);
+          }
+          if (
+            (res.instance.status === "QUEUED" || res.instance.status === "GENERATING") &&
+            attempts < 8
+          ) {
+            setTimeout(() => pollWorkspace(instId, attempts + 1), 1200);
+          } else {
+            invalidateParentCaches();
+          }
         }
-      } catch (_) {
-        // expected when aborted
-      }
-    };
-    const id = setInterval(poll, 1200);
-    poll();
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
-  }, [fetchWorkspace]);
+      })
+      .catch(console.error);
+  };
 
-  // cleanup
-  useUseEffect(() => {
-    return () => {
-      if (abortControllerRef.current) abortControllerRef.current.abort();
-      if (state.pollRef) clearTimeout(state.pollRef);
-    };
-  }, []);
-
-  // -------------------------------------------------------------------------
-  // Handle generate
-  // -------------------------------------------------------------------------
-  const handleGenerate = async (idToUse = state.fileId ?? state.instanceId) => {
-    if (!idToUse) {
-      toast.error(t("workspace.noInstance", "No document instance to generate."));
-      return;
-    }
-    if (state.alreadyInProgress) {
-      toast.info(t("workspace.generationInProgress", "Document generation is already in progress."));
-      return;
-    }
-    dispatch({ type: "setPhase", payload: { phase: "generating" } });
+  const handleGenerate = async (idToUse = instanceId) => {
+    if (!idToUse) return;
+    setIsGenerating(true);
     try {
       const res = await fetch("/api/document-engine/generate", {
         method: "POST",
@@ -343,121 +203,136 @@ export function DocumentWorkspaceModal({
       });
       const data = await res.json();
       if (data.success) {
-        toast.success(t("workspace.genQueued", "Document generation queued."));
+        const genFile = data.pdfFileId || data.fileId;
+        if (genFile) {
+          setFileId(genFile);
+          setRefreshKey(Date.now());
+          toast.success("Document generated successfully");
+          invalidateParentCaches();
+        } else {
+          toast.info("Document generation queued in background...");
+          setTimeout(() => pollWorkspace(idToUse), 1000);
+        }
       } else {
-        toast.error(t("workspace.genFailed", "Failed to queue document: ") + (data.error || "Unknown error"));
-        dispatch({ type: "setPhase", payload: { phase: "ready" } });
+        toast.error(
+          "Failed to generate document: " + (data.error || "Unknown error"),
+        );
       }
     } catch (err: any) {
-      toast.error(t("workspace.genError", "Failed to queue document generation: ") + err.message);
-      dispatch({ type: "setPhase", payload: { phase: "ready" } });
+      toast.error("Failed to generate document: " + err.message);
+    } finally {
+      setIsGenerating(false);
     }
   };
 
-  // -------------------------------------------------------------------------
-  // Handle signature
-  // -------------------------------------------------------------------------
-  const handleSignDocument = async (permission: string) => {
+  const handleSignDocument = async (roleToSign: string) => {
+    if (!instanceId) return;
+    const signText = signatureInput.trim() || userName || "Signed & Vetted";
+    setIsSigning(true);
     try {
       const res = await fetch("/api/document-engine/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          instanceId: state.instanceId ?? "",
-          role: permission,
-          sig_permission: permission,
-          signatureText:
-            (state.savedAnswers?.[permission] as { signatureText?: string } | undefined)
-              ?.signatureText ??
-            state.userName ??
-            "Signed & Vetted",
+          instanceId,
+          role: roleToSign,
+          sig_permission: roleToSign,
+          signatureText: signText,
         }),
       });
       const data = await res.json();
       if (data.success) {
-        toast.success(t("workspace.signSuccess", "Document signed successfully!"));
-        dispatch({
-          type: "setPhase",
-          payload: {
-            phase:
-              state.savedAnswers && Object.keys(state.savedAnswers).length > 0 ? "signing" : "signed",
-          },
-        });
+        toast.success("Document signed successfully!");
+        if (Array.isArray(data.signatures) && data.signatures.length > 0) {
+          setAppliedSignatures(data.signatures);
+        }
+        setSignatureInput("");
+        const signFile = data.pdfFileId || data.fileId;
+        if (signFile) {
+          setFileId(signFile);
+          setRefreshKey(Date.now());
+          invalidateParentCaches();
+        } else {
+          setTimeout(() => pollWorkspace(instanceId), 800);
+        }
       } else {
-        toast.error(data.error || t("workspace.signFailed", "Failed to sign document"));
+        toast.error(data.error || "Failed to sign document");
       }
     } catch (err: any) {
-      toast.error(t("workspace.signError", "Failed to sign document: ") + err.message);
+      toast.error("Failed to sign document: " + err.message);
+    } finally {
+      setIsSigning(false);
     }
   };
 
-  // -------------------------------------------------------------------------
-  // Derived state — defined BEFORE render so it's available in JSX
-  // -------------------------------------------------------------------------
-  const {
-    phase,
-    error,
-    fileId,
-    instanceStatus,
-    generationStatus,
-    polledStatus,
-    formSubmittedAt,
-    isFormCollapsed,
-    sidebarOpen,
-    lastTemplateCode,
-    savedAnswers,
-    hasTemplateFields,
-    fields,
-  } = state;
+  const handleDownloadDocx = () => {
+    if (!fileId) return;
+    window.open(`/api/files/${fileId}/download`, "_blank");
+    toast.success("Word document (.docx) download started");
+  };
 
-  const totalSigned = React.useMemo(() => {
-    if (!savedAnswers) return 0;
-    let count = 0;
-    for (const key of Object.keys(savedAnswers)) {
-      const entry = savedAnswers[key] as { signatureText?: string } | undefined;
-      if (entry?.signatureText) count++;
+  const handleDownloadPdf = async () => {
+    if (!fileId) return;
+    setIsDownloadingPdf(true);
+    try {
+      const response = await fetch(`/api/files/${fileId}/download?format=pdf`);
+      if (!response.ok) {
+        let errMessage = "Failed to download PDF.";
+        try {
+          const errJson = await response.json();
+          if (errJson.error) errMessage = errJson.error;
+        } catch (_) {}
+        throw new Error(errMessage);
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${templateCode}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      toast.success("PDF downloaded successfully");
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Failed to download PDF.");
+    } finally {
+      setIsDownloadingPdf(false);
     }
-    return count;
-  }, [savedAnswers]);
+  };
 
-  // Pipeline strip labels
-  const pipeline = React.useMemo(() => {
-    return {
-      fill: t("pipeline.fill", "Fill"),
-      submit: t("pipeline.submit", "Submit"),
-      generate: t("pipeline.generate", "Generate"),
-      sign: t("pipeline.sign", "Sign"),
-      download: t("pipeline.download", "Download"),
-    };
-  }, [t]);
+  // Check dynamic signature permission: document.sign OR workflow.approve OR proposal.approve OR officer/admin role
+  const hasSigningPermission =
+    userPermissions.includes("document.sign") ||
+    userPermissions.includes("workflow.approve") ||
+    userPermissions.includes("proposal.approve") ||
+    userRoles.some((r) => {
+      const rl = r.toLowerCase();
+      return (
+        rl.includes("admin") ||
+        rl.includes("super") ||
+        rl.includes("officer") ||
+        rl.includes("clerk") ||
+        rl.includes("surveyor") ||
+        rl.includes("gm")
+      );
+    });
 
-  // -------------------------------------------------------------------------
-  // Render
-  // -------------------------------------------------------------------------
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        max-w-none
-        max-h-none
-        rounded-none
-        p-0
-        gap-0
-        overflow-hidden
-        bg-muted-50
-        className="inset-0 translate-x-0 translate-y-0 h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none border-0 p-0 sm:p-0 gap-0 overflow-hidden flex flex-col"
-      >
+      <DialogContent className="max-w-none sm:max-w-none md:max-w-none w-screen h-screen m-0 p-0 rounded-none overflow-hidden flex flex-col bg-muted-50 border-0">
         {/* Header */}
-        <header className="h-16 bg-white/95 backdrop-blur border-b flex items-center justify-between px-6 shrink-0 shadow-sm print:hidden">
+        <header className="h-16 bg-white/95 backdrop-blur border-b flex items-center justify-between px-6 shrink-0 z-10 shadow-sm print:hidden">
           <div className="flex items-center gap-4">
             <div className="bg-primary/10 p-2 rounded-lg shadow-sm">
               <FileText className="w-5 h-5 text-primary" />
             </div>
             <div>
               <DialogTitle className="font-semibold text-lg tracking-tight text-muted-900 leading-tight">
-                {t("modal.title", "Document Workspace")}
+                Document Workspace
               </DialogTitle>
-              <DialogDescription className="flex items-center gap-1 mt-0.5">
+              <div className="flex items-center gap-1 mt-0.5">
                 <span className="text-xs text-muted-foreground">Editing</span>
                 <Badge
                   variant="secondary"
@@ -465,27 +340,87 @@ export function DocumentWorkspaceModal({
                 >
                   {templateCode}
                 </Badge>
-              </DialogDescription>
+              </div>
             </div>
           </div>
 
-          {/* Close button – only one */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onOpenChange(false)}
-            title={t("common.close", "Close")}
-            className="text-muted-500 hover:text-destructive hover:bg-destructive/10 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </Button>
+          <div className="flex items-center gap-2">
+            {fileId && (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadDocx}
+                  className="shadow-sm transition-all duration-200 bg-white text-muted-700 hover:text-muted-900 border-muted-300 font-medium"
+                >
+                  <Download className="w-4 h-4 mr-1.5 text-info-600" />
+                  Download Word (.docx)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadPdf}
+                  disabled={isDownloadingPdf}
+                  className="shadow-sm transition-all duration-200 bg-white text-success-700 hover:text-success-800 hover:bg-success-50 border-success-300 font-medium"
+                >
+                  {isDownloadingPdf ? (
+                    <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                  ) : (
+                    <FileText className="w-4 h-4 mr-1.5 text-success-600" />
+                  )}
+                  Download PDF
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => handleGenerate()}
+                  disabled={isGenerating}
+                  className="shadow-sm transition-all duration-200 bg-primary text-primary-foreground font-medium"
+                >
+                  {isGenerating ? (
+                    <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                  ) : (
+                    <PenTool className="w-4 h-4 mr-1.5" />
+                  )}
+                  Regenerate Document
+                </Button>
+              </div>
+            )}
+
+            <Separator orientation="vertical" className="h-8" />
+
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              title={sidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
+              className="text-muted-500 hover:text-muted-900 bg-muted-50"
+            >
+              {sidebarOpen ? (
+                <ChevronRight className="w-4 h-4" />
+              ) : (
+                <ChevronLeft className="w-4 h-4" />
+              )}
+            </Button>
+
+            <Separator orientation="vertical" className="h-6 mx-1" />
+
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onOpenChange(false)}
+              title="Close"
+              className="text-muted-500 hover:text-destructive hover:bg-destructive/10 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </Button>
+          </div>
         </header>
 
         {/* Body */}
         <div className="flex-1 flex overflow-hidden relative">
-          {/* Left: Preview */}
+          {/* Left Area: Document Preview */}
           <div className="flex-1 h-full overflow-hidden bg-muted-100/50 flex flex-col relative">
-            {phase === "loading" ? (
+            {loading ? (
               <div className="flex-1 flex items-center justify-center">
                 <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
               </div>
@@ -497,50 +432,20 @@ export function DocumentWorkspaceModal({
                       <AlertCircle className="w-6 h-6 text-destructive" />
                     </div>
                     <CardTitle className="text-destructive">
-                      {t("modal.errorTitle", "Workspace Error")}
+                      Workspace Error
                     </CardTitle>
-                    <CardDescription>
-                      {error ?? t("modal.errorBody", "Failed to start workspace")}
-                    </CardDescription>
+                    <CardDescription>{error}</CardDescription>
                   </CardHeader>
                 </Card>
               </div>
             ) : fileId ? (
               <FilePreview
-                key={`${fileId}_${Date.now()}`}
+                key={`${fileId}_${refreshKey}`}
                 file_id={fileId}
                 mime_type="application/pdf"
                 original_name={`${templateCode}.pdf`}
                 className="flex-1 w-full h-full overflow-hidden"
               />
-            ) : phase === "intro" && !hasTemplateFields ? (
-              // No fields for this template – show "no additional info required"
-              <div className="flex-1 flex items-center justify-center p-8">
-                <Card className="max-w-md w-full shadow-sm text-center border-muted-200/60 bg-white/50 backdrop-blur">
-                  <CardContent className="pt-10 pb-8 flex flex-col items-center">
-                    <div className="bg-primary/5 p-4 rounded-full mb-4">
-                      <FileText className="w-10 h-10 text-primary/40" />
-                    </div>
-                    <h3 className="font-semibold text-xl mb-2 text-muted-800">
-                      {t("modal.noFieldsTitle", "No additional information required")}
-                    </h3>
-                    <p className="text-sm text-muted-foreground mb-6">
-                      {t(
-                        "modal.noFieldsBody",
-                        "This template does not have any required information fields. Click Generate to create the document.",
-                        "This template does not have any required information fields. Click Generate to create the document.",
-                      )}
-                    </p>
-                    <Button
-                      onClick={() => handleGenerate()}
-                      disabled={false}
-                      className="shadow-sm"
-                    >
-                      {t("modal.noFieldsGenerate", "Generate Document")}
-                    </Button>
-                  </CardContent>
-                </Card>
-              </div>
             ) : (
               <div className="flex-1 flex items-center justify-center p-8">
                 <Card className="max-w-md w-full shadow-sm text-center border-muted-200/60 bg-white/50 backdrop-blur">
@@ -549,21 +454,24 @@ export function DocumentWorkspaceModal({
                       <FileText className="w-10 h-10 text-primary/40" />
                     </div>
                     <h3 className="font-semibold text-xl mb-2 text-muted-800">
-                      {t("modal.noDocTitle", "No Document Generated Yet")}
+                      No Document Generated Yet
                     </h3>
                     <p className="text-sm text-muted-foreground mb-6">
-                      {t(
-                        "modal.noDocBody",
-                        "Please fill out the required information in the stepper and click Generate when ready.",
-                        "Please fill out the required information in the stepper and click Generate when ready.",
-                      )}
+                      {fields.length > 0
+                        ? "Please fill out the required information in the sidebar and click Generate when ready."
+                        : "Click the generate button below to create your document."}
                     </p>
                     <Button
                       onClick={() => handleGenerate()}
-                      disabled={false}
+                      disabled={isGenerating}
                       className="shadow-sm"
                     >
-                      {t("modal.generateBtn", "Generate Document")}
+                      {isGenerating ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <PenTool className="w-4 h-4 mr-2" />
+                      )}
+                      Generate Document
                     </Button>
                   </CardContent>
                 </Card>
@@ -571,7 +479,7 @@ export function DocumentWorkspaceModal({
             )}
           </div>
 
-          {/* Right: Stepper + Signatures */}
+          {/* Right Area: Form & Signatures */}
           <div
             className={cn(
               "h-full bg-muted-50/30 border-l shadow-[inset_1px_0_0_0_rgba(0,0,0,0.05)] transition-all duration-300 ease-in-out shrink-0 z-10 flex flex-col relative overflow-hidden",
@@ -579,66 +487,307 @@ export function DocumentWorkspaceModal({
             )}
           >
             <div className="flex-1 overflow-y-auto p-6 space-y-6 max-h-full [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-muted-300 [&::-webkit-scrollbar-thumb]:rounded">
+              {/* Dynamic Form Section (Collapsible) */}
+              {fields.length > 0 && instanceId && (() => {
+                const isFormLocked =
+                  Boolean(formSubmittedAt) ||
+                  appliedSignatures.length > 0 ||
+                  String(instanceStatus).toUpperCase() === "SIGNED";
+                const lockReason =
+                  appliedSignatures.length > 0 || String(instanceStatus).toUpperCase() === "SIGNED"
+                    ? "Document is digitally signed and immutable. Form fields are locked."
+                    : undefined;
+                return (
+                <Card className="shadow-sm overflow-hidden border-muted-200/60 bg-white transition-all duration-200">
+                  <CardHeader
+                    className="p-4 bg-muted-50/80 border-b flex flex-row items-center justify-between cursor-pointer hover:bg-muted-100/80 transition-colors select-none"
+                    onClick={() => setIsFormCollapsed(!isFormCollapsed)}
+                  >
+                    <div>
+                      <CardTitle className="text-base font-semibold text-muted-900 flex items-center gap-2">
+                        <span>Additional Information</span>
+                        {(isFormCollapsed || isFormLocked) && (
+                          <Badge
+                            variant="outline"
+                            className="text-xs text-success-700 bg-success-50 border-success-200 font-normal"
+                          >
+                            {isFormLocked ? "Submitted & Locked" : "Submitted"}
+                          </Badge>
+                        )}
+                      </CardTitle>
+                      <CardDescription className="text-xs mt-0.5">
+                        {isFormLocked
+                          ? "Form submitted and locked against post-submission edits"
+                          : isFormCollapsed
+                            ? "Click to expand and modify form fields"
+                            : "Required inputs for generating document placeholders"}
+                      </CardDescription>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-500 shrink-0"
+                    >
+                      {isFormCollapsed ? (
+                        <ChevronDown className="w-4 h-4" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 rotate-90" />
+                      )}
+                    </Button>
+                  </CardHeader>
 
-              {/* Additional Information Stepper */}
-              {hasTemplateFields && !fileId && phase !== "generating" && phase !== "signed" ? (
-                <DocumentFormStepper
-                  fields={(fields ?? []) as unknown as DocumentFormField[]}
-                  templateLabel={templateCode}
-                  initialAnswers={savedAnswers ?? {}}
-                  submitting={phase === "submitting"}
-                  submitLabel={t("form.submit", "Submit & Generate")}
-                  onSubmit={async (answers: Record<string, unknown>) => {
-                    dispatch({ type: "setPhase", payload: { phase: "submitting" } });
-                    try {
-                      const saveRes = await fetch("/api/document-engine/save-form", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          instanceId: state.instanceId ?? "",
-                          formData: answers,
-                        }),
-                      });
-                      const saveData = await saveRes.json();
-                      if (!saveData.success) {
-                        toast.error(
-                          t("workspace.saveFailed", "Failed to save form data: ") + (saveData.error || "Unknown error"),
+                  {!isFormCollapsed && (
+                    <CardContent className="p-5">
+                      <DynamicForm
+                        instanceId={instanceId}
+                        fields={fields}
+                        defaultValues={savedValues}
+                        isLocked={isFormLocked}
+                        submittedAt={formSubmittedAt}
+                        lockReason={lockReason}
+                        onSuccess={() => {
+                          toast.success(
+                            "Form submitted and locked. Auto-collapsing section…",
+                          );
+                          setFormSubmittedAt(new Date().toISOString());
+                          setIsFormCollapsed(true);
+                          handleGenerate();
+                          invalidateParentCaches();
+                        }}
+                      />
+                    </CardContent>
+                  )}
+                </Card>
+                );
+              })()}
+
+              {/* Authorized Signatures & Vetting Section (Sequential Role-Based Execution) */}
+              {signatureRules.length > 0 && (
+                <Card className="shadow-sm overflow-hidden border-info-200/80 bg-white">
+                  <CardHeader className="p-4 bg-info-50/60 border-b border-info-100">
+                    <CardTitle className="text-base font-semibold text-info-950 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-info-600" />
+                        <span>Workflow Signatures</span>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className="bg-white text-info-800 border-info-200 text-xs font-mono"
+                      >
+                        {appliedSignatures.length}/{signatureRules.length}{" "}
+                        Signed
+                      </Badge>
+                    </CardTitle>
+                    <CardDescription className="text-xs text-info-800 mt-1">
+                      Sequential approval workflow ({templateCode}). Previous
+                      signatures must be completed before next role can sign.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-4 space-y-3">
+                    {(() => {
+                      // Sort rules by display_order sequentially
+                      const sortedRules = [...signatureRules].sort(
+                        (a, b) =>
+                          (a.display_order || 0) - (b.display_order || 0),
+                      );
+
+                      return sortedRules.map((rule: any, index: number) => {
+                        const rulePerm = rule.sig_permission || rule.role;
+                        const isSigned = appliedSignatures.some(
+                          (s: any) =>
+                            (s.sig_permission || s.role) === rulePerm ||
+                            s.role === rule.sig_permission ||
+                            s.sig_permission === rule.role
                         );
-                        dispatch({ type: "setPhase", payload: { phase: "filling" } });
-                        return;
-                      }
-                      await handleGenerate(state.instanceId ?? undefined);
-                      dispatch({ type: "setPhase", payload: { phase: "generating" } });
-                    } catch (err: any) {
-                      toast.error(t("workspace.saveError", "Error saving form data: ") + err.message);
-      dispatch({ type: "setPhase", payload: { phase: "filling" } });
-                    }
-                  }}
-                />
-              ) : null}
+                        const signedEntry = appliedSignatures.find(
+                          (s: any) =>
+                            (s.sig_permission || s.role) === rulePerm ||
+                            s.role === rule.sig_permission ||
+                            s.sig_permission === rule.role
+                        );
 
-              {/* Signatures */}
-              {state.instanceStatus && state.instanceStatus !== "DRAFT" && (
-                <DocumentSignatureTimeline
-                  rules={state.signatureRules ?? []}
-                  appliedSignatures={
-                    Object.entries(savedAnswers ?? {}).map(([perm, sig]) => {
-                      const s = sig as { signatureText?: string; userName?: string; signedAt?: string } | undefined;
-                      return ({
-                        sig_permission: perm,
-                        signatureText: s?.signatureText,
-                        userName: s?.userName,
-                        signedAt: s?.signedAt,
+                        // Check if all previous required steps are completed
+                        let isUnlocked = true;
+                        let blockedByRole = "";
+                        const isDraftingOrPrep =
+                          (currentState && currentState.toLowerCase() === 'drafting') ||
+                          (rule.workflow_state && String(rule.workflow_state).toUpperCase().includes('PREPARATION'));
+                        for (let k = 0; k < index; k++) {
+                          const prev = sortedRules[k];
+                          const prevPerm = prev.sig_permission || prev.role;
+                          const isPrevPrep =
+                            prev.workflow_state && String(prev.workflow_state).toUpperCase().includes('PREPARATION');
+                          // In Drafting / Preparation, co-equal unit roles (e.g. Land Clerk and Surveyor for Form-VII and Form-II) can sign in any order
+                          if (
+                            isDraftingOrPrep &&
+                            (isPrevPrep || String(prev.workflow_state).toLowerCase() === 'drafting') &&
+                            (String(rule.sig_permission).includes('form_vii') ||
+                              String(prevPerm).includes('form_vii') ||
+                              String(rule.sig_permission).includes('form_ii') ||
+                              String(prevPerm).includes('form_ii'))
+                          ) {
+                            continue;
+                          }
+                          if (
+                            prev.is_required &&
+                            !appliedSignatures.some(
+                              (s: any) =>
+                                (s.sig_permission || s.role) === prevPerm ||
+                                s.role === prev.sig_permission ||
+                                s.sig_permission === prev.role,
+                            )
+                          ) {
+                            isUnlocked = false;
+                            blockedByRole = prevPerm;
+                            break;
+                          }
+                        }
+
+                        // rule.sig_permission maintains the exact permission name (e.g. form_xxii.sign.area_land_cell_member)
+                        const permName = rule.sig_permission || rule.role;
+                        const labelText = permName.includes(".sign.")
+                          ? permName.split(".sign.")[1].replace(/_/g, " ")
+                          : permName.replace(/_/g, " ");
+
+                        const canCurrentUserSign =
+                          userPermissions.includes(permName) ||
+                          userPermissions.includes("document.sign") ||
+                          userPermissions.includes("*") ||
+                          userRoles.some((ur: string) => {
+                            const urClean = ur
+                              .toLowerCase()
+                              .replace(/[^a-z0-9]/g, "");
+                            return (
+                              urClean.includes("admin") ||
+                              urClean.includes("super")
+                            );
+                          });
+
+                        return (
+                          <div
+                            key={rule.id || rule.role}
+                            className={cn(
+                              "rounded-xl border-2 p-3.5 transition-all flex flex-col gap-2.5 overflow-hidden shadow-xs relative",
+                              isSigned
+                                ? "border-success-300 bg-success-50/40 shadow-emerald-100/50"
+                                : isUnlocked && canCurrentUserSign
+                                  ? "border-info-400 bg-info-50/40 shadow-blue-100/50 ring-2 ring-blue-500/20"
+                                  : isUnlocked
+                                    ? "border-muted-300 bg-muted-50/60"
+                                    : "border-muted-200 bg-muted-100/70 opacity-75",
+                            )}
+                          >
+                            {/* Card Box Header */}
+                            <div className="flex items-center justify-between border-b pb-2 gap-2 border-muted-200/80">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className={cn(
+                                    "w-5 h-5 rounded-full font-mono text-xs flex items-center justify-center font-bold shrink-0",
+                                    isSigned
+                                      ? "bg-success-600 text-white"
+                                      : "bg-muted-700 text-white",
+                                  )}
+                                >
+                                  {index + 1}
+                                </span>
+                                <span className="font-bold text-xs text-muted-900 truncate uppercase tracking-wide">
+                                  {labelText}
+                                </span>
+                              </div>
+
+                              {isSigned ? (
+                                <Badge className="bg-success-600 text-white hover:bg-success-600 text-xs gap-1 font-semibold shrink-0 shadow-2xs">
+                                  <CheckCircle2 className="w-3 h-3" /> Signed
+                                </Badge>
+                              ) : !isUnlocked ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs text-muted-500 border-muted-300 bg-muted-200/60 shrink-0 font-normal"
+                                >
+                                  Step {index} Pending
+                                </Badge>
+                              ) : canCurrentUserSign ? (
+                                <Badge className="bg-info-600 text-white text-xs font-semibold animate-pulse shrink-0">
+                                  Action Required
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs text-warning-800 border-warning-300 bg-warning-50 shrink-0 font-normal"
+                                >
+                                  Awaiting Signee
+                                </Badge>
+                              )}
+                            </div>
+
+                            {/* Card Box Content Body */}
+                            {isSigned && signedEntry ? (
+                              <div className="bg-white p-2.5 rounded-lg border border-success-200 shadow-2xs space-y-1 overflow-hidden">
+                                <div className="flex items-center justify-between text-xs gap-2">
+                                  <span className="text-muted-500 text-xs font-medium shrink-0">
+                                    Signed By:
+                                  </span>
+                                  <span className="font-bold text-muted-900 truncate text-right">
+                                    {signedEntry.signatureText ||
+                                      signedEntry.userName}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-muted-100 gap-2">
+                                  <span className="shrink-0">Timestamp:</span>
+                                  <span className="font-mono font-medium text-success-800 truncate">
+                                    {new Date(
+                                      signedEntry.signedAt,
+                                    ).toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                              </div>
+                            ) : !isUnlocked ? (
+                              <div className="p-2 rounded bg-muted-200/50 text-xs text-muted-600 italic flex items-center gap-1">
+                                <span>🔒 Unlocks after Step {index} signature completion.</span>
+                              </div>
+                            ) : canCurrentUserSign ? (
+                              <div className="space-y-2">
+                                <div className="text-xs bg-white p-2 rounded border border-info-200 flex items-center justify-between gap-2">
+                                  <span className="text-muted-500 text-xs shrink-0">
+                                    Authenticated Signee:
+                                  </span>
+                                  <span className="font-bold text-muted-900 text-xs truncate">
+                                    {userName}
+                                  </span>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  className="w-full text-xs bg-info-700 hover:bg-info-800 text-white h-8 shadow-xs font-bold cursor-pointer gap-1.5"
+                                  disabled={isSigning}
+                                  onClick={() =>
+                                    handleSignDocument(
+                                      rule.sig_permission || rule.role,
+                                    )
+                                  }
+                                >
+                                  {isSigning ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                  ) : (
+                                    <PenTool className="w-3.5 h-3.5 shrink-0" />
+                                  )}
+                                  Sign Document as {labelText}
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="p-2 rounded bg-warning-50/90 border border-warning-200 text-xs text-warning-900">
+                                Requires permission{" "}
+                                <code className="bg-warning-100 px-1 py-0.5 rounded font-mono text-xs font-bold">
+                                  {permName}
+                                </code>{" "}
+                                to sign this step.
+                              </div>
+                            )}
+                          </div>
+                        );
                       });
-                    })
-                  }
-                  userPermissions={state.userPermissions ?? []}
-                  userRoles={state.userRoles ?? []}
-                  userName={state.userName ?? state.userEmail ?? "Authorized Signee"}
-                  currentState={instanceStatus ?? "DRAFT"}
-                  isSigning={phase === "signing"}
-                  onSign={handleSignDocument}
-                />
+                    })()}
+                  </CardContent>
+                </Card>
               )}
             </div>
           </div>
@@ -647,5 +796,3 @@ export function DocumentWorkspaceModal({
     </Dialog>
   );
 }
-
-

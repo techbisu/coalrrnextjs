@@ -149,7 +149,7 @@ export function ReExecuteRouteDialog({
         <div className="space-y-3.5 py-2 text-sm">
           {/* Pre-condition status alert */}
           {isReceivingDeskActed ? (
-            <div className="p-3 rounded-lg bg-warning-500/15 border border-warning-500/30 text-warning-800 dark:text-warning-300 text-xs space-y-1">
+ <div className="p-3 rounded-lg bg-warning-soft border border-warning/40 text-warning-soft-foreground text-xs space-y-1">
               <div className="flex items-center gap-1.5 font-bold">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{t('receiving_desk_acted', 'Receiving Desk Has Acted')}</span>
@@ -162,8 +162,8 @@ export function ReExecuteRouteDialog({
               </p>
             </div>
           ) : (
-            <div className="p-2.5 rounded-lg bg-success-500/10 border border-success-500/20 text-success-800 dark:text-success-300 text-xs flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-success-600" />
+ <div className="p-2.5 rounded-lg bg-success-soft border border-success/40 text-success-soft-foreground text-xs flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success-soft-foreground" />
               <span>{t('re_execute_eligible', 'Pre-condition met: 0 tasks completed in target stage.')}</span>
             </div>
           )}
@@ -284,7 +284,7 @@ export function ReExecuteRouteDialog({
               size="sm"
               onClick={handleSubmit}
               disabled={!isJustificationValid || reExecuteMutation.isPending}
-              className="bg-brand hover:bg-brand-foreground-strong text-white text-xs gap-1.5 shadow-xs font-semibold"
+              className="bg-brand hover:bg-brand/90 text-brand-foreground text-xs gap-1.5 shadow-xs font-semibold"
             >
               {reExecuteMutation.isPending ? (
                 <>

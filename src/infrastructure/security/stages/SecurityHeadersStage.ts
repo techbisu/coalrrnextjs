@@ -6,19 +6,22 @@
  *
  * Clickjacking Protection:
  * - Specific blob viewer route (/documents/viewer) allows same-origin framing:
- *   frame-ancestors 'self', frame-src 'self' blob:, X-Frame-Options: SAMEORIGIN.
+ *   frame-ancestors 'self', frame-src 'self' blob:, X-Frame-Options: SAMEORIGIN (strict/prod default).
  * - Other document / download routes allow same-origin framing without blob:
- *   frame-ancestors 'self', frame-src 'self', X-Frame-Options: SAMEORIGIN.
- * - All other standard application routes enforce strict anti-framing defaults:
+ *   frame-ancestors 'self', frame-src 'self', X-Frame-Options: SAMEORIGIN (strict/prod default).
+ * - All other standard application routes enforce strict anti-framing defaults in production/test:
  *   frame-ancestors 'none', frame-src 'self', X-Frame-Options: DENY.
  *   (Hosting pages can embed same-origin file previews, but cannot be framed themselves,
  *   and blob: iframes remain strictly forbidden outside the dedicated viewer).
+ * - In development or when CSP_FRAME_ANCESTORS permits external origins (e.g. http://localhost:3030),
+ *   frame-ancestors includes those configured origins and X-Frame-Options is omitted so browsers
+ *   do not contradict CSP frame-ancestors with DENY/SAMEORIGIN.
  *
  * Config: all values pulled from securityConfig — never hardcoded inline.
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { securityConfig } from "@/core/config/security.config";
+import { securityConfig, type FramingPolicy } from "@/core/config/security.config";
 
 /**
  * Check if the given pathname corresponds to the specific viewer route requiring blob: in frame-src.
@@ -78,14 +81,7 @@ export function isDocumentViewerRoute(pathname: string): boolean {
   return isBlobViewerRoute(pathname) || isDocumentRoute(pathname)
 }
 
-function buildCspDirectives(framingMode: 'strict' | 'document' | 'blobViewer'): string {
-  const framing =
-    framingMode === 'blobViewer'
-      ? securityConfig.headers.framing.documentViewer
-      : framingMode === 'document'
-        ? securityConfig.headers.framing.document
-        : securityConfig.headers.framing.strict
-
+function buildCspDirectives(framing: FramingPolicy): string {
   return [
     "default-src 'self'",
     "base-uri 'self'",
@@ -100,10 +96,6 @@ function buildCspDirectives(framingMode: 'strict' | 'document' | 'blobViewer'): 
   ].join('; ')
 }
 
-const STRICT_CSP = buildCspDirectives('strict')
-const DOCUMENT_CSP = buildCspDirectives('document')
-const BLOB_VIEWER_CSP = buildCspDirectives('blobViewer')
-
 export const SecurityHeadersStage = {
   /**
    * Apply security headers to the given response.
@@ -115,19 +107,20 @@ export const SecurityHeadersStage = {
     const cfg = securityConfig.headers
     const pathname = req?.nextUrl?.pathname ?? (req?.url ? new URL(req.url).pathname : '/')
 
-    let framing: (typeof cfg.framing)[keyof typeof cfg.framing] = cfg.framing.strict
-    let csp = STRICT_CSP
+    let framing: FramingPolicy = cfg.framing.strict
 
     if (isBlobViewerRoute(pathname)) {
       framing = cfg.framing.documentViewer
-      csp = BLOB_VIEWER_CSP
     } else if (isDocumentRoute(pathname)) {
       framing = cfg.framing.document
-      csp = DOCUMENT_CSP
     }
 
-    res.headers.set('Content-Security-Policy', csp)
-    res.headers.set('X-Frame-Options', framing.xFrameOptions)
+    res.headers.set('Content-Security-Policy', buildCspDirectives(framing))
+    if (framing.xFrameOptions) {
+      res.headers.set('X-Frame-Options', framing.xFrameOptions)
+    } else {
+      res.headers.delete('X-Frame-Options')
+    }
     res.headers.set('X-Content-Type-Options', 'nosniff')
     res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
     res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)')

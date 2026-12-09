@@ -53,10 +53,28 @@ export const CreateProposalSchema = z.object({
 export type CreateProposalInput = z.infer<typeof CreateProposalSchema>;
 
 export const UpdateAdjacentMinesSchema = z.object({
-  adjacentCollieries: z.array(z.string()).default([]),
-});
+  adjacent_collieries: z.array(z.string().trim().min(1, 'validation.required')),
+}).strict();
 
 export type UpdateAdjacentMinesInput = z.infer<typeof UpdateAdjacentMinesSchema>;
+
+export const UpdateProposalSchema = z.object({
+  proposal_title: z.string().trim().min(1, 'validation.required').max(500, 'validation.max_length').optional(),
+  proposalTitle: z.string().trim().min(1, 'validation.required').max(500, 'validation.max_length').optional(),
+  description: z.string().optional(),
+  area_office: z.string().trim().min(1, 'validation.required').optional(),
+  adjacent_collieries: z.array(z.string().trim().min(1, 'validation.required')).optional(),
+  notification_date: z.string().datetime({ message: 'validation.invalid_date' }).optional(),
+  rate_tenancy_land_with_emp: z.number().nonnegative('validation.positive_number').optional(),
+  rate_tenancy_land_no_emp: z.number().nonnegative('validation.positive_number').optional(),
+  rate_govt_land: z.number().nonnegative('validation.positive_number').optional(),
+  rate_forest_land: z.number().nonnegative('validation.positive_number').optional(),
+}).strict().refine(
+  (data) => Object.values(data).some((v) => v !== undefined),
+  { message: 'validation.at_least_one_field' }
+);
+
+export type UpdateProposalInput = z.infer<typeof UpdateProposalSchema>;
 
 export const PlotScheduleLandTypeSchema = z.object({
   schedule_id: z.string(),

@@ -216,7 +216,7 @@ export function ManualMilestonePanel({
     custom_title: '',
     authority: '',
     reference_no: '',
-    outcome: 'APPROVED',
+    outcome: 'COMPLETED',
     remarks: '',
     document_id: null as string | null,
     dispatch_memo_ref: '',
@@ -325,7 +325,7 @@ export function ManualMilestonePanel({
       custom_title: isStandardType ? '' : m.milestone_type,
       authority: m.authority || '',
       reference_no: m.reference_no || '',
-      outcome: m.outcome || 'APPROVED',
+      outcome: !m.outcome || m.outcome === 'APPROVED' ? 'COMPLETED' : m.outcome,
       remarks: m.remarks || '',
       document_id: m.document_id,
       dispatch_memo_ref: m.dispatch_memo_ref || (m.outcome === 'IN_PROGRESS' ? m.reference_no || '' : ''),
@@ -668,7 +668,7 @@ export function ManualMilestonePanel({
                 onChange={(e) => setFormData({ ...formData, outcome: e.target.value })}
                 className="h-8 w-full rounded-md border border-input bg-background px-3 text-xs font-medium"
               >
-                <option value="APPROVED">
+                <option value="COMPLETED">
                   {t('milestones_ui.opt_completed', { defaultValue: 'COMPLETED — Approved / Gazette Published' })}
                 </option>
                 <option value="IN_PROGRESS">

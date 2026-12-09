@@ -13,6 +13,10 @@ import { Audit } from '@/core/audit/services/AuditService'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
 import { Container } from '@/core/di/Container'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { rethrowIfNextControlFlowError } from '@/lib/utils/nextjs-errors'
+import { isCookieSecure, type CookieRequestLike } from '@/lib/utils/cookie'
+
+export { isCookieSecure }
 
 export const CITIZEN_SESSION_COOKIE = authConfig.cookies.citizenSession
 const CITIZEN_SESSION_TTL_MS = 24 * 60 * 60 * 1000 // 24h — citizen sessions are shorter-lived than employee ones
@@ -28,19 +32,22 @@ function isValidEncryptedToken(token: string): boolean {
   }
 }
 
-export function getExpiredCitizenCookieOpts() {
+export function getExpiredCitizenCookieOpts(reqOrProto?: CookieRequestLike | string | null) {
   return {
     maxAge: 0,
     path: '/',
     expires: new Date(0),
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: isCookieSecure(),
+    secure: isCookieSecure(reqOrProto),
   }
 }
 
-export function clearCitizenCookiesOnResponse<T extends NextResponse>(response: T): T {
-  const expiredOpts = getExpiredCitizenCookieOpts()
+export function clearCitizenCookiesOnResponse<T extends NextResponse>(
+  response: T,
+  reqOrProto?: CookieRequestLike | string | null
+): T {
+  const expiredOpts = getExpiredCitizenCookieOpts(reqOrProto)
   response.cookies.set(CITIZEN_SESSION_COOKIE, '', expiredOpts)
   response.cookies.set(authConfig.cookies.citizenSessionTimestamp, '', expiredOpts)
   return response
@@ -50,18 +57,6 @@ function clearCitizenCookies(cookieStore: Awaited<ReturnType<typeof cookies>>): 
   const expiredOpts = getExpiredCitizenCookieOpts()
   cookieStore.set(CITIZEN_SESSION_COOKIE, '', expiredOpts)
   cookieStore.set(authConfig.cookies.citizenSessionTimestamp, '', expiredOpts)
-}
-
-export function isCookieSecure(): boolean {
-  if (process.env.COOKIE_SECURE !== undefined) {
-    return process.env.COOKIE_SECURE === 'true' || process.env.COOKIE_SECURE === '1'
-  }
-  const rawUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.APP_URL ?? ''
-  const appUrl = typeof rawUrl === 'string' ? rawUrl.trim() : String(rawUrl || '')
-  if (appUrl.startsWith('http://') && !appUrl.includes('https://')) {
-    return false
-  }
-  return process.env.NODE_ENV === 'production' && !process.env.ALLOW_HTTP_COOKIES
 }
 
 export interface CitizenAuthUser {
@@ -131,6 +126,7 @@ export const getCurrentCitizen = cache(async function (): Promise<CitizenAuthUse
       try {
         clearCitizenCookies(cookieStore)
       } catch (err) {
+        rethrowIfNextControlFlowError(err)
         console.warn('[citizen-auth] Unable to clear citizen cookies on idle expiry:', err)
       }
       console.warn('[citizen-auth] Citizen session expired due to inactivity', {
@@ -140,6 +136,7 @@ export const getCurrentCitizen = cache(async function (): Promise<CitizenAuthUse
       })
       try {
         const ipAddress = await getRealIp().catch((err) => {
+          rethrowIfNextControlFlowError(err)
           console.warn('[citizen-auth] Failed to resolve IP for idle expiry audit:', err)
           return undefined
         })
@@ -151,6 +148,7 @@ export const getCurrentCitizen = cache(async function (): Promise<CitizenAuthUse
           console.warn('[citizen-auth] Failed to audit citizen idle expiry:', err)
         })
       } catch (err) {
+        rethrowIfNextControlFlowError(err)
         console.warn('[citizen-auth] Unexpected error during citizen idle expiry audit:', err)
       }
       return null
@@ -288,9 +286,16 @@ export async function createCitizenSessionToken(citizen_id: string): Promise<{
   })
 
   // F-07: Audit dispatch failure must be non-blocking for login session issuance
+  let reqProto: string | null = null
   try {
     const ipAddress = await getRealIp()
     const h = await headers()
+    reqProto = h.get('x-forwarded-proto')
+    if (!reqProto) {
+      const originOrRef = h.get('origin') || h.get('referer')
+      if (originOrRef?.startsWith('https://')) reqProto = 'https'
+      else if (originOrRef?.startsWith('http://')) reqProto = 'http'
+    }
     await Audit.logCustomAction({
       activity: 'Citizen logged in',
       userId: citizen_id,
@@ -301,6 +306,7 @@ export async function createCitizenSessionToken(citizen_id: string): Promise<{
       console.warn('[citizen-auth] Non-fatal audit logging failure on citizen login:', err)
     })
   } catch (err) {
+    rethrowIfNextControlFlowError(err)
     // Non-blocking: header retrieval or audit error logged as warning
     console.warn('[citizen-auth] Non-fatal error preparing citizen login audit:', err)
   }
@@ -310,7 +316,7 @@ export async function createCitizenSessionToken(citizen_id: string): Promise<{
     sameSite: 'lax' as const,
     path: '/' as const,
     expires: expires_at,
-    secure: isCookieSecure(),
+    secure: isCookieSecure(reqProto),
   }
 
   return {
@@ -347,7 +353,6 @@ export function applySessionCookies<T extends NextResponse>(
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    secure: isCookieSecure(),
   })
   return response
 }
@@ -366,7 +371,6 @@ export async function createCitizenSession(citizen_id: string): Promise<void> {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    secure: isCookieSecure(),
   })
 }
 
@@ -484,6 +488,7 @@ export async function bindCitizenAccount(opts: {
       console.warn('[citizen-auth] Non-fatal audit logging failure during KYC binding:', err)
     })
   } catch (err) {
+    rethrowIfNextControlFlowError(err)
     // Non-blocking: outer error guard
     console.warn('[citizen-auth] Non-fatal error in KYC consent/audit block:', err)
   }

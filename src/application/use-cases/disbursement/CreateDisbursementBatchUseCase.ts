@@ -34,10 +34,8 @@ export class CreateDisbursementBatchUseCase
 {
   constructor(
     private readonly disbursementRepository: IDisbursementRepository,
-    private readonly convergenceService?: IConvergenceService,
-    private readonly transactionManager: ITransactionManager = {
-      runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),
-    }
+    private readonly transactionManager: ITransactionManager,
+    private readonly convergenceService?: IConvergenceService
   ) {}
 
   async execute(request: CreateDisbursementBatchRequest): Promise<Result<DisbursementOrderDTO>> {

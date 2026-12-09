@@ -335,7 +335,8 @@ describe('EclRegistrationView Component', () => {
         target: { value: '9876543210' },
       })
 
-      // Send & verify email OTP
+      // Solve Step 2 CAPTCHA & send/verify email OTP
+      fireEvent.click(screen.getByText('Simulate Captcha Success'))
       const sendEmailBtn = screen.getAllByRole('button', { name: /Send OTP/i })[0]
       fireEvent.click(sendEmailBtn)
       await waitFor(() => {
@@ -346,10 +347,11 @@ describe('EclRegistrationView Component', () => {
       const verifyEmailBtn = screen.getAllByRole('button', { name: /Verify Code/i })[0]
       fireEvent.click(verifyEmailBtn)
 
-      // Send & verify mobile OTP
+      // Solve refreshed Step 2 CAPTCHA & send/verify mobile OTP
       await waitFor(() => {
-        expect(screen.getAllByRole('button', { name: /Send OTP/i })[0]).toBeDefined()
+        expect(screen.getByText('Simulate Captcha Success')).toBeDefined()
       })
+      fireEvent.click(screen.getByText('Simulate Captcha Success'))
       const sendMobileBtn = screen.getAllByRole('button', { name: /Send OTP/i })[0]
       fireEvent.click(sendMobileBtn)
       await waitFor(() => {
@@ -420,9 +422,10 @@ describe('EclRegistrationView Component', () => {
       fireEvent.change(screen.getByTestId('designation-select'), { target: { value: 'Land Officer (L&RE)' } })
       fireEvent.click(screen.getByRole('button', { name: /Continue to Contact Verification/i }))
 
-      // Enter typo email
+      // Enter typo email, solve Step 2 CAPTCHA, and send OTP
       const emailInput = screen.getByPlaceholderText('officer@easterncoal.gov.in')
       fireEvent.change(emailInput, { target: { value: 'wrong.email@easterncoal.gov.in' } })
+      fireEvent.click(screen.getByText('Simulate Captcha Success'))
       fireEvent.click(screen.getAllByRole('button', { name: /Send OTP/i })[0])
 
       // OTP section appears
@@ -443,6 +446,64 @@ describe('EclRegistrationView Component', () => {
       // Type corrected email
       fireEvent.change(emailInput, { target: { value: 'correct.officer@easterncoal.gov.in' } })
       expect((emailInput as HTMLInputElement).value).toBe('correct.officer@easterncoal.gov.in')
+    })
+
+    it('sends captcha_id and captcha_solution with Step 2 Send OTP and resets CAPTCHA proof after dispatch', async () => {
+      const fetchMock = vi.fn().mockImplementation(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          sessionId: 'test-session-id',
+          message: 'OTP sent successfully to your email.',
+        }),
+      }))
+      global.fetch = fetchMock as any
+
+      renderWithClient(<EclRegistrationView />)
+
+      // Step 1 -> Step 2
+      fireEvent.change(screen.getByPlaceholderText('e.g. Ramesh Kumar'), { target: { value: 'Anand Sharma' } })
+      fireEvent.change(screen.getByPlaceholderText('e.g. ECL10482'), { target: { value: 'ECL99881' } })
+      fireEvent.change(screen.getByTestId('designation-select'), { target: { value: 'Land Officer (L&RE)' } })
+      fireEvent.click(screen.getByRole('button', { name: /Continue to Contact Verification/i }))
+
+      const emailInput = screen.getByPlaceholderText('officer@easterncoal.gov.in')
+      fireEvent.change(emailInput, { target: { value: 'anand.sharma@easterncoal.gov.in' } })
+
+      // Send OTP is disabled until Step 2 CAPTCHA is solved
+      const sendEmailBtn = screen.getAllByRole('button', { name: /Send OTP/i })[0]
+      expect(sendEmailBtn).toBeDisabled()
+
+      // Solve Step 2 CAPTCHA
+      fireEvent.click(screen.getByText('Simulate Captcha Success'))
+      expect(sendEmailBtn).not.toBeDisabled()
+
+      // Send Email OTP
+      fireEvent.click(sendEmailBtn)
+
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          '/api/auth/register/send-otp',
+          expect.objectContaining({
+            method: 'POST',
+            body: JSON.stringify({
+              contact: 'anand.sharma@easterncoal.gov.in',
+              type: 'email',
+              captcha_id: 'test-captcha-id',
+              captcha_solution: 'test-captcha-solution',
+            }),
+          })
+        )
+      })
+
+      // After Email OTP is dispatched, Mobile Send OTP remains disabled until refreshed CAPTCHA is solved
+      fireEvent.change(screen.getByPlaceholderText('9876543210'), { target: { value: '9876543210' } })
+      const sendMobileBtn = screen.getAllByRole('button', { name: /Send OTP/i })[0]
+      expect(sendMobileBtn).toBeDisabled()
+
+      fireEvent.click(screen.getByText('Simulate Captcha Success'))
+      expect(sendMobileBtn).not.toBeDisabled()
     })
   })
 })

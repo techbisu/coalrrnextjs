@@ -7,6 +7,7 @@ import { CollapsibleSectionCard } from '@/shared/components/coalrr'
 import { Badge } from '@/shared/components/ui/badge'
 import { UpdateAdjacentMinesDialog } from '../UpdateAdjacentMinesDialog'
 import { formatNumber } from '@/lib/utils/formatters'
+import { getProposalValuationRateRows } from '@/shared/utils/proposal.utils'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { ScheduleDetail } from '../../types'
 
@@ -44,17 +45,7 @@ export function ProposalMetaBreakdownCard({ schedule }: ProposalMetaBreakdownCar
     }))
     .sort((a, b) => b.acres - a.acres)
 
-  const rateTenancyWithEmp = Number(schedule.rate_tenancy_with_emp || 0)
-  const rateTenancyNoEmp = Number(schedule.rate_tenancy_no_emp || 0)
-  const rateGovt = Number(schedule.rate_govt_land || 0)
-  const rateForest = Number(schedule.rate_forest_land || 0)
-
-  const rateRows: Array<{ labelKey: string; value: number }> = [
-    { labelKey: 'rates.tenancy_with_emp', value: rateTenancyWithEmp },
-    { labelKey: 'rates.tenancy_no_emp', value: rateTenancyNoEmp },
-    { labelKey: 'rates.govt', value: rateGovt },
-    { labelKey: 'rates.forest', value: rateForest },
-  ]
+  const rateRows = getProposalValuationRateRows(schedule)
 
   const adjacentMines =
     Array.isArray(schedule.adjacent_collieries) && schedule.adjacent_collieries.length > 0
@@ -178,7 +169,7 @@ export function ProposalMetaBreakdownCard({ schedule }: ProposalMetaBreakdownCar
                 key={row.labelKey}
                 className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/20 p-2"
               >
-                <span className="font-medium text-muted-foreground">{t(row.labelKey)}</span>
+                <span className="font-medium text-muted-foreground">{t(row.labelKey, row.defaultLabel)}</span>
                 <span className="font-mono font-semibold text-foreground">
                   {row.value > 0
                     ? `₹ ${formatNumber(row.value, 2)} ${t('rates.per_acre')}`

@@ -331,6 +331,7 @@ class MockDisbursementRepository implements IDisbursementRepository {
 
 describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
   let repo: MockDisbursementRepository
+  const mockTx = { runInTransaction: <T>(fn: any) => fn({} as any) } as any
   const sampleProposalId = '22222222-2222-4222-8222-222222222222'
   const sampleCourtId = '33333333-3333-4333-8333-333333333333'
   const samplePanHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
@@ -341,7 +342,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
 
   describe('CreateDisbursementOrderUseCase', () => {
     it('successfully creates order with lines', async () => {
-      const useCase = new CreateDisbursementOrderUseCase(repo)
+      const useCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const result = await useCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.COMBINED,
@@ -381,7 +382,9 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('creates order without lines (header-only)', async () => {
-      const useCase = new CreateDisbursementOrderUseCase(repo)
+      const mockTx = { runInTransaction: <T>(fn: any) => fn({} as any) } as any
+
+      const useCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const result = await useCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -399,7 +402,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('fails when proposal_id is invalid UUID', async () => {
-      const useCase = new CreateDisbursementOrderUseCase(repo)
+      const useCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const result = await useCase.execute({
         proposal_id: 'not-a-uuid',
         order_type: disbursementConfig.orderTypes.LAND,
@@ -413,7 +416,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('fails when entry_by is missing', async () => {
-      const useCase = new CreateDisbursementOrderUseCase(repo)
+      const useCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const result = await useCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -427,7 +430,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('fails when order_type is invalid', async () => {
-      const useCase = new CreateDisbursementOrderUseCase(repo)
+      const useCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const result = await useCase.execute({
         proposal_id: sampleProposalId,
         order_type: 'INVALID_TYPE' as any,
@@ -440,7 +443,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('fails when total_amount is below minimum', async () => {
-      const useCase = new CreateDisbursementOrderUseCase(repo)
+      const useCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const result = await useCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -456,7 +459,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
 
   describe('CheckConvergenceUseCase', () => {
     it('verifies convergence and updates order status', async () => {
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.COMBINED,
@@ -504,7 +507,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     it('releases batch from CONVERGENCE_VERIFIED and settles with UTR reference, firing EventBus', async () => {
       const { EventBus } = await import('@/core/notifications/EventBus')
 
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -531,7 +534,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED)
 
       const formDLedgerService = new FormDLedgerService(repo)
-      const releaseUseCase = new ReleaseDisbursementBatchUseCase(repo, formDLedgerService)
+      const releaseUseCase = new ReleaseDisbursementBatchUseCase(repo, formDLedgerService, mockTx)
       const releaseResult = await releaseUseCase.execute({
         batch_id: orderId,
         actor: 'finance_officer',
@@ -550,7 +553,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       )
 
       // Now settle the batch
-      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService, mockTx)
       const settleResult = await settleUseCase.execute({
         batch_id: orderId,
         batch_utr: 'UTR-TEST-12345',
@@ -580,7 +583,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('rejects DRAFT batch release — requires CONVERGENCE_VERIFIED status', async () => {
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -601,7 +604,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       const orderId = (created as any).value.order_id
       // Order is DRAFT by default — should NOT be releasable
       const formDLedgerService = new FormDLedgerService(repo)
-      const releaseUseCase = new ReleaseDisbursementBatchUseCase(repo, formDLedgerService)
+      const releaseUseCase = new ReleaseDisbursementBatchUseCase(repo, formDLedgerService, mockTx)
       const result = await releaseUseCase.execute({
         batch_id: orderId,
         actor: 'finance_officer',
@@ -612,7 +615,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('rejects settlement from unreleased status (requires RELEASED)', async () => {
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.RNR,
@@ -635,7 +638,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED)
 
       const formDLedgerService = new FormDLedgerService(repo)
-      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService, mockTx)
       const result = await settleUseCase.execute({
         batch_id: orderId,
         batch_utr: 'UTR-CONV-999',
@@ -649,7 +652,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
 
   describe('TransformToTribunalUseCase', () => {
     it('redirects disputed order to court tribunal account', async () => {
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -738,7 +741,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     it('does NOT exhaust employment eligibility when claimant chose JOB (monetary_in_lieu: false)', async () => {
       // Scenario: Ramesh owns 2 acres, chose employment (Field 15 = false).
       // He receives land compensation. His job eligibility must NOT be destroyed.
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -765,7 +768,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.RELEASED)
 
       const formDLedgerService = new FormDLedgerService(repo)
-      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService, mockTx)
       const result = await settleUseCase.execute({
         batch_id: orderId,
         batch_utr: 'UTR-JOB-001',
@@ -780,7 +783,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     it('exhausts employment eligibility when claimant chose MONEY (monetary_in_lieu: true)', async () => {
       // Scenario: Sita owns 1.5 acres, chose cash in lieu of employment (Field 15 = true).
       // She receives land compensation. Her employment eligibility MUST be burned (XOR).
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -807,7 +810,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.RELEASED)
 
       const formDLedgerService = new FormDLedgerService(repo)
-      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService, mockTx)
       const result = await settleUseCase.execute({
         batch_id: orderId,
         batch_utr: 'UTR-MONEY-001',
@@ -830,7 +833,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       const { EventBus } = await import('@/core/notifications/EventBus')
       vi.clearAllMocks()
 
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -870,7 +873,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('rejects approval when order is in DRAFT (requires CONVERGENCE_VERIFIED)', async () => {
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -919,7 +922,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
   // ══════════════════════════════════════════════════════════════════════════
   describe('CheckConvergenceUseCase 6-State Guard', () => {
     it('rejects convergence check if order is not in DRAFT', async () => {
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -947,7 +950,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       const { EventBus } = await import('@/core/notifications/EventBus')
       vi.clearAllMocks()
 
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -976,7 +979,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('rejects tribunal transformation if order is already EXECUTED', async () => {
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -1006,7 +1009,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
   // ══════════════════════════════════════════════════════════════════════════
   describe('Tribunal Possession Unfreeze on Execution (Finding C.1)', () => {
     it('clears tribunal possession freeze upon execution of TRIBUNAL order', async () => {
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.TRIBUNAL,
@@ -1032,7 +1035,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.RELEASED)
 
       const formDLedgerService = new FormDLedgerService(repo)
-      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService, mockTx)
       const result = await settleUseCase.execute({
         batch_id: orderId,
         batch_utr: 'UTR-TRIBUNAL-999',
@@ -1047,7 +1050,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
 
     it('does NOT clear tribunal possession freeze for regular non-tribunal orders', async () => {
-      const createUseCase = new CreateDisbursementOrderUseCase(repo)
+      const createUseCase = new CreateDisbursementOrderUseCase(repo, mockTx)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
         order_type: disbursementConfig.orderTypes.LAND,
@@ -1060,7 +1063,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.RELEASED)
 
       const formDLedgerService = new FormDLedgerService(repo)
-      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService, mockTx)
       await settleUseCase.execute({
         batch_id: orderId,
         batch_utr: 'UTR-REGULAR-123',

@@ -94,16 +94,18 @@ export async function POST(req: NextRequest) {
     })
 
     if (owner) {
+      // land_owner has no date_of_birth column — DOB cannot be verified against it.
+      // Fail closed: PAN-hash match alone is insufficient for service verification.
       return ok({
         success: true,
         legal_name: '',
         father_husband_name: '',
         gender: '',
         pan_number: pan,
-        dob: dob,
+        dob,
         source: 'LAND_RECORDS',
-        matched: true,
-        is_service_verified: true,
+        matched: false,
+        is_service_verified: false,
         read_only_fields: [],
       })
     }

@@ -379,6 +379,7 @@ describe('CreateDisbursementBatchUseCase (Enforcing Convergence Gate)', () => {
     convergenceService = new ConvergenceService(mockConvergenceRepo)
     useCase = new CreateDisbursementBatchUseCase(
       mockDisbursementRepo as unknown as IDisbursementRepository,
+      { runInTransaction: <T>(fn: any) => fn({} as any) } as any,
       convergenceService
     )
   })

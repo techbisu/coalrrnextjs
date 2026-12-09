@@ -3346,6 +3346,7 @@ export const bengaliTranslations: Record<string, Record<string, string>> = {
     'colony.amenities_pending_badge': "নাগরিক সুবিধাদির প্রত্যয়ন অপেক্ষমাণ",
     'colony.approval_status_label': "কলোনি অনুমোদনের অবস্থা:",
     'colony.certify_amenities_btn': "নাগরিক সুবিধাদি প্রত্যয়িত করুন",
+    'colony.checklist_desc': "এলাকা পর্যালোচনার আগে বিধিবদ্ধ স্থান যাচাইকরণ, জরিপের প্রাপ্যতা এবং মূল্যায়ন সংক্রান্ত যাচাই তালিকার বিষয়সমূহ সম্পন্ন করুন।",
     'colony.claim_failed': "কাজের দায়িত্ব গ্রহণ করতে ব্যর্থ হয়েছে",
     'colony.claim_to_desk': "আমার ডেস্কে গ্রহণ করুন",
     'colony.claimed_to_desk': "কলোনির কাজের দায়িত্ব আপনার ডেস্কে গৃহীত হয়েছে",

@@ -1,9 +1,10 @@
 import { authService } from '@/infrastructure/di/Container'
 import { getCurrentUser, type AuthUser } from '@/lib/auth'
-import { unauthorized, forbidden } from '@/app/api/_lib'
+import { unauthorized, forbidden, serverError } from '@/app/api/_lib'
 import { isPrivileged } from '@/core/authorization/privilege'
 import { CITIZEN_CAPABILITIES } from '@/core/authorization/config/citizen-capabilities.config'
 import { ROLE_NAMES } from '@/core/config/rbac.config'
+import { rethrowIfNextControlFlowError } from '@/lib/utils/nextjs-errors'
 import type { NextResponse } from 'next/server'
 
 export interface AuthorizeApiOptions {
@@ -78,10 +79,12 @@ export async function authorizeApi(
 ): Promise<AuthorizeApiResult> {
   const { getCurrentCitizen } = await import('@/lib/citizen-auth')
   const citizen = await getCurrentCitizen().catch((err) => {
+    rethrowIfNextControlFlowError(err)
     console.warn('[authorizeApi] Failed to resolve citizen session:', err)
     return null
   })
   const user = await getCurrentUser().catch((err) => {
+    rethrowIfNextControlFlowError(err)
     console.warn('[authorizeApi] Failed to resolve enterprise user session:', err)
     return null
   })
@@ -136,7 +139,13 @@ export async function authorizeApi(
     return { success: false, response: unauthorized() }
   }
 
-  const hasAccess = await authService.canAny(user.id, perms)
+  let hasAccess = false
+  try {
+    hasAccess = await authService.canAny(user.id, perms)
+  } catch (err: any) {
+    console.error('[authorizeApi] Permission lookup failed:', err.message)
+    return { success: false, response: serverError('authorization.lookup_failed') }
+  }
 
   if (!hasAccess) {
     if (process.env.DEBUG_AUTH === 'true') {
@@ -156,10 +165,12 @@ export async function authorizeApi(
 export async function authorizeModuleApi(moduleCode: string, action: string = 'view'): Promise<AuthorizeApiResult> {
   const { getCurrentCitizen } = await import('@/lib/citizen-auth')
   const citizen = await getCurrentCitizen().catch((err) => {
+    rethrowIfNextControlFlowError(err)
     console.warn('[authorizeModuleApi] Failed to resolve citizen session:', err)
     return null
   })
   const user = await getCurrentUser().catch((err) => {
+    rethrowIfNextControlFlowError(err)
     console.warn('[authorizeModuleApi] Failed to resolve enterprise user session:', err)
     return null
   })

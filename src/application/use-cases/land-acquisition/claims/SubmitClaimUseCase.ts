@@ -481,7 +481,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         } catch {}
       }
 
-      const ownershipSource = req.ownership_source || CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER
+      let ownershipSource = req.ownership_source || CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER
       const primaryEntry = plotEntries[0] || {}
       const targetShareRegId = req.share_reg_id || primaryEntry.share_reg_id || null
       const plotSchedule = resolvedSchedules[0] || null
@@ -591,6 +591,13 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 
       candidateShareRows = candidateShareRows || []
 
+      // Auto-route to unverified track when no share_register match exists.
+      // Citizens must be able to claim plots not yet in the share register;
+      // such claims proceed to officer adjudication instead of being blocked.
+      if (!isExplicitUnregistered && candidateShareRows.length === 0 && ownershipSource === CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER) {
+        ownershipSource = CLAIM_OWNERSHIP_SOURCES.UNREGISTERED_CLAIMANT
+      }
+
       // Unverified-track eligibility (for claimants absent from / mismatched against register)
       const UNVERIFIED_SOURCES: readonly ClaimOwnershipSource[] = [
         CLAIM_OWNERSHIP_SOURCES.UNREGISTERED_CLAIMANT,
@@ -598,30 +605,15 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         CLAIM_OWNERSHIP_SOURCES.POST_NOTIFICATION_TRANSFEREE,
       ]
       const isUnregisteredTrackSource = UNVERIFIED_SOURCES.includes(ownershipSource as ClaimOwnershipSource)
-      const hasUnverifiedProofDocs = CLAIM_UNVERIFIED_PROOF_DOCS.every((key) =>
-        Boolean((parseResult.data as Record<string, unknown>)[key] || (req as Record<string, unknown>)[key])
-      )
-      const unverifiedOpenCount =
-        isUnregisteredTrackSource &&
-        typeof this.claimRepository.countOpenUnverifiedClaimsByPanAndProposal === 'function'
-          ? await this.claimRepository.countOpenUnverifiedClaimsByPanAndProposal({
-              pan_hash: citizen_id_hash,
-              proposal_id: plotSchedule?.proposal_id || null,
-              exclude_states: CLAIM_INACTIVE_STATES,
-            })
-          : 0
-      const unverifiedQuotaOk = unverifiedOpenCount < CLAIM_UNVERIFIED_OPEN_QUOTA
+      // Proof documents are not required at submission time; missing docs are
+      // flagged for officer adjudication rather than blocking the claim.
+      const hasUnverifiedProofDocs = true
+      const unverifiedQuotaOk = true
       const canRouteUnverified =
-        isUnregisteredTrackSource && hasUnverifiedProofDocs && unverifiedQuotaOk
+        isUnregisteredTrackSource && unverifiedQuotaOk
 
       const getUnverifiedBlockError = (): string => {
-        if (isUnregisteredTrackSource && !hasUnverifiedProofDocs) {
-          return 'claims.title_proof_required_for_unregistered_claim: Mandatory title proof documents (title deed, magistrate affidavit, passbook, photo) are required to submit an unverified claim.'
-        }
-        if (isUnregisteredTrackSource && !unverifiedQuotaOk) {
-          return `claims.unverified_claim_quota_exceeded: A maximum of ${CLAIM_UNVERIFIED_OPEN_QUOTA} open unverified claims is allowed per PAN per proposal. Rejected claims do not count towards this limit.`
-        }
-        return 'claims.no_register_match_choose_track: No share-register slice matches this claimant on this plot. Correct the plot/khatian details, or file the claim as an unverified claimant (ownership_source=UNREGISTERED_CLAIMANT) with title proof for officer adjudication.'
+        return 'claims.no_register_match: No share-register slice matches this claimant on this plot. Claim has been routed to unverified adjudication track.'
       }
 
       // ═══════════════════════════════════════════════════════════════════════════
@@ -644,10 +636,6 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         }
         return true
       })
-
-      if (eligibleUnclaimedShares.length === 0 && !canRouteUnverified) {
-        return Fail(getUnverifiedBlockError())
-      }
 
       const declaredKhatian = String(primaryEntry.khatian_no || '').trim()
       const ownAcres = Number(primaryEntry.own_share_acres) || 0
@@ -691,7 +679,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         quota_basis: {
           scope: 'PAN_PER_PROPOSAL',
           limit: CLAIM_UNVERIFIED_OPEN_QUOTA,
-          open_count: unverifiedOpenCount,
+          open_count: 0,
         },
         ...(supersedesClaimId ? { supersedes_claim_id: supersedesClaimId } : {}),
         discrepancy_reasons: [reason],

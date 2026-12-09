@@ -140,42 +140,42 @@ export function RoutingHistoryDrawer({
     switch (actionType) {
       case 'FORWARD':
         return (
-          <Badge className="bg-success-600 hover:bg-success-700 text-white gap-1 text-xs font-semibold">
+          <Badge variant="success" className="gap-1 text-xs font-semibold">
             <ArrowRight className="h-3 w-3" />
             {t('action_forward', 'FORWARD')}
           </Badge>
         )
       case 'RETURN':
         return (
-          <Badge className="bg-warning-600 hover:bg-warning-700 text-white gap-1 text-xs font-semibold">
+          <Badge variant="warning" className="gap-1 text-xs font-semibold">
             <Undo2 className="h-3 w-3" />
             {t('action_return', 'RETURN')}
           </Badge>
         )
       case 'ESCALATE':
         return (
-          <Badge className="bg-brand hover:bg-brand-foreground-strong text-white gap-1 text-xs font-semibold">
+          <Badge className="bg-brand text-brand-foreground gap-1 text-xs font-semibold">
             <AlertTriangle className="h-3 w-3" />
             {t('action_escalate', 'ESCALATE')}
           </Badge>
         )
       case 'REVIEW_REQUEST':
         return (
-          <Badge className="bg-info-600 hover:bg-info-700 text-white gap-1 text-xs font-semibold">
+          <Badge variant="info" className="gap-1 text-xs font-semibold">
             <HelpCircle className="h-3 w-3" />
             {t('action_review_request', 'REVIEW REQUEST')}
           </Badge>
         )
       case 'REVIEW_RESPONSE':
         return (
-          <Badge className="bg-info-600 hover:bg-info-700 text-white gap-1 text-xs font-semibold">
+          <Badge variant="info" className="gap-1 text-xs font-semibold">
             <CheckCircle2 className="h-3 w-3" />
             {t('action_review_response', 'REVIEW RESPONSE')}
           </Badge>
         )
       case 'RE_EXECUTE':
         return (
-          <Badge className="bg-info-600 hover:bg-info-strong text-white gap-1 text-xs font-semibold">
+          <Badge variant="info" className="gap-1 text-xs font-semibold">
             <RefreshCw className="h-3 w-3" />
             {t('action_re_execute', 'RE-EXECUTE')}
           </Badge>
@@ -293,14 +293,14 @@ export function RoutingHistoryDrawer({
                       <span
                         className={`absolute -left-[27px] top-4.5 h-3.5 w-3.5 rounded-full border-2 bg-background ${
                           actionType === 'FORWARD'
-                            ? 'border-success-600'
+                            ? 'border-success/40'
                             : actionType === 'RETURN'
-                            ? 'border-warning-600'
+                            ? 'border-warning/40'
                             : actionType === 'ESCALATE'
-                            ? 'border-brand-600'
+                            ? 'border-brand'
                             : actionType === 'RE_EXECUTE'
-                            ? 'border-info-600'
-                            : 'border-info-600'
+                            ? 'border-info/40'
+                            : 'border-info/40'
                         }`}
                       />
 
@@ -369,15 +369,15 @@ export function RoutingHistoryDrawer({
                         const itemTasks: any[] = item.tasksCompleted || item.tasks_completed || item.meta?.tasks_completed || []
                         if (itemTasks.length === 0) return null
                         return (
-                          <div className="mt-2 text-xs bg-success-500/5 border border-success-500/20 p-2.5 rounded-lg space-y-1.5">
+                          <div className="mt-2 text-xs bg-success-soft border border-success/40 p-2.5 rounded-lg space-y-1.5">
                             <div className="flex items-center gap-1.5 font-bold text-foreground">
-                              <ListChecks className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
+ <ListChecks className="h-3.5 w-3.5 text-success-soft-foreground " />
                               <span>{t('tasks_completed_heading', 'Tasks Completed')} ({itemTasks.length}):</span>
                             </div>
                             <div className="space-y-1">
                               {itemTasks.slice(0, 3).map((task: any, tIdx: number) => (
                                 <div key={task.id || tIdx} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                  <CheckCircle2 className="h-3 w-3 text-success-600 dark:text-success-400 shrink-0" />
+ <CheckCircle2 className="h-3 w-3 text-success-soft-foreground shrink-0" />
                                   <span className="font-medium text-foreground truncate">{task.title}</span>
                                   {task.referenceNo && <span className="opacity-75">({task.referenceNo})</span>}
                                 </div>
@@ -394,7 +394,7 @@ export function RoutingHistoryDrawer({
 
                       {/* Return Entry Link: "reverses FORWARD of {date}" */}
                       {item.action_type === 'RETURN' && item.parent_return_id && (
-                        <div className="mt-2 text-xs bg-warning-500/10 border border-warning-500/20 p-2 rounded-lg text-warning-800 dark:text-warning-300 flex items-center justify-between">
+ <div className="mt-2 text-xs bg-warning-soft border border-warning/40 p-2 rounded-lg text-warning-soft-foreground flex items-center justify-between">
                           <span>
                             {t('reverses_action', 'Reverses prior forward')} · {timeAgo(new Date(item.created_at).getTime())}
                           </span>
@@ -411,7 +411,7 @@ export function RoutingHistoryDrawer({
 
                       {/* Superseded Entry Link */}
                       {item.supersedes_id && (
-                        <div className="mt-2 text-xs bg-info-soft/10 border border-info-soft/20 p-2 rounded-lg text-info-strong dark:text-info-soft flex items-center justify-between">
+                        <div className="mt-2 text-xs bg-info-soft/10 border border-info-soft/20 p-2 rounded-lg text-info-soft-foreground flex items-center justify-between">
                           <span>{t('corrects_action', 'Corrects and supersedes prior dispatch')}</span>
                           <button
                             type="button"

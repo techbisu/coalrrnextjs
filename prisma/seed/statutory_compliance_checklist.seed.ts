@@ -11,6 +11,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
     { module_code: MODULE_CODES.PAF_CENSUS, name: 'PAF Baseline Census Survey', desc: 'M6 Project Affected Families socio-economic baseline survey' },
     { module_code: MODULE_CODES.COMPENSATION_PAYROLL, name: 'Land Compensation Payroll', desc: 'M4 Land compensation award generation and disbursement lines' },
     { module_code: MODULE_CODES.RNR_PAYROLL, name: 'Rehabilitation & Resettlement Payroll', desc: 'M7 R&R monetary entitlement and resettlement award' },
+    { module_code: MODULE_CODES.RNR_COLONY, name: 'Resettlement Colony', desc: 'M10 Resettlement colony planning, civic amenities certification, and displaced PAF plot allotment' },
     { module_code: MODULE_CODES.EMPLOYMENT_APP, name: 'Employment Application Verification', desc: 'M10 Land loser employment verification and appointment' },
   ]
 
@@ -912,7 +913,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
     // Colony Checklist (RNR_COLONY) - CL-3 equivalent for colony rehab proposal approval flow
     {
       chk_code: 'RNR_COL_001',
-      module_code: MODULE_CODES.RNR_PAYROLL,
+      module_code: MODULE_CODES.RNR_COLONY,
       requirement_type: 'DOCUMENT_UPLOAD',
       title: 'Census Report & PAF Entitlement Verification',
       description: 'Verified census report confirming PAF family details, land loss particulars, and entitlement baseline per CIL R&R Policy.',
@@ -933,7 +934,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
     },
     {
       chk_code: 'RNR_COL_002',
-      module_code: MODULE_CODES.RNR_PAYROLL,
+      module_code: MODULE_CODES.RNR_COLONY,
       requirement_type: 'DOCUMENT_UPLOAD',
       title: 'Site-Area & Plot-Particulars Declaration',
       description: 'Declaration of site-area measurements and plot-area particulars for colony rehabilitation site, including boundary descriptions and area calculations.',
@@ -955,7 +956,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
     },
     {
       chk_code: 'RNR_COL_003',
-      module_code: MODULE_CODES.RNR_PAYROLL,
+      module_code: MODULE_CODES.RNR_COLONY,
       requirement_type: 'DOCUMENT_UPLOAD',
       title: 'Valuation Basis & Deviations/Relaxations Report',
       description: 'Valuation basis document establishing land value, plus any claimed deviations or relaxations from statutory valuation standards with justification.',
@@ -976,7 +977,7 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
     },
     {
       chk_code: 'RNR_COL_004',
-      module_code: MODULE_CODES.RNR_PAYROLL,
+      module_code: MODULE_CODES.RNR_COLONY,
       requirement_type: 'BOOLEAN_DECLARATION',
       title: 'Colony Rehabilitation Commencement Clearance',
       description: 'Statutory clearance confirming all CL-3 annexures are verified complete and colony rehab proposal may proceed to next workflow stage.',

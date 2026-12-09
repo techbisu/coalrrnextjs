@@ -15,6 +15,7 @@ import { DocxGeneratorEngine } from '@/lib/engines';
 import { Audit } from '@/core/audit/services/AuditService';
 import { EventBus } from '@/core/notifications/EventBus';
 import { MODULE_CODES } from '@/core/config/module-codes.config';
+import { compensationPayrollConfig } from '@/core/config/compensation-payroll.config';
 import Decimal from 'decimal.js';
 
 import {
@@ -208,7 +209,7 @@ export class GenerateFormXXIIAwardUseCase implements IUseCase<GenerateFormXXIIAw
         entity_type: 'compensation_award',
         status: 'AWARD_GENERATED',
         comments: request.comments,
-        website_url: request.website_url || 'https://www.easterncoal.nic.in/land-awards',
+        website_url: request.website_url || compensationPayrollConfig.awardWebsiteUrl,
         newspaper_references: request.newspaper_references || [],
         village_pasting_confirmed: Boolean(request.village_pasting_confirmed),
       };

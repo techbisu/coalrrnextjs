@@ -67,6 +67,9 @@ export function AuthView() {
   const [resending, setResending] = React.useState(false)
   const [expiresIn, setExpiresIn] = React.useState(600)
   const [resendCooldown, setResendCooldown] = React.useState(30)
+  const [showResendCaptcha, setShowResendCaptcha] = React.useState(false)
+  const [resendCaptchaProof, setResendCaptchaProof] = React.useState<{ id: string; solution: string } | null>(null)
+  const [resendCaptchaNonce, setResendCaptchaNonce] = React.useState(0)
 
   // Citizen 3-Step Registration State
   const [citizenStep, setCitizenStep] = React.useState<1 | 2 | 3>(1)
@@ -374,11 +377,29 @@ export function AuthView() {
 
   const handleResendOTP = async () => {
     if (!sessionId || resendCooldown > 0) return
+    if (!resendCaptchaProof) {
+      setShowResendCaptcha(true)
+      return
+    }
     setResending(true)
     try {
-      const r = await fetch('/api/auth/resend-otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId }) })
+      const r = await fetch('/api/auth/resend-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          captcha_id: resendCaptchaProof.id,
+          captcha_solution: resendCaptchaProof.solution,
+        }),
+      })
       const data = await r.json()
-      if (!r.ok) throw new Error(data.error)
+      if (!r.ok) {
+        if (/captcha/i.test(String(data.error || ''))) {
+          setResendCaptchaProof(null)
+          setResendCaptchaNonce((n) => n + 1)
+        }
+        throw new Error(data.error)
+      }
       toast.success(
         data.message,
         data.devOtp
@@ -386,6 +407,9 @@ export function AuthView() {
           : undefined
       )
       setResendCooldown(30)
+      setShowResendCaptcha(false)
+      setResendCaptchaProof(null)
+      setResendCaptchaNonce((n) => n + 1)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to resend OTP')
     } finally { setResending(false) }
@@ -1082,10 +1106,20 @@ export function AuthView() {
                     {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
                     {t('verify_sign_in_btn', 'Verify & Sign In')}
                   </Button>
+                  {showResendCaptcha && (
+                    <Captcha
+                      key={resendCaptchaNonce}
+                      purpose="resend-otp"
+                      consumeOnVerify={false}
+                      onVerified={(captchaId, solution) => {
+                        setResendCaptchaProof({ id: captchaId, solution })
+                      }}
+                    />
+                  )}
                   <Button
                     variant="ghost"
                     onClick={handleResendOTP}
-                    disabled={resending || resendCooldown > 0 || expiresIn === 0}
+                    disabled={resending || resendCooldown > 0 || expiresIn === 0 || (showResendCaptcha && !resendCaptchaProof)}
                     className="w-full text-xs text-muted-foreground hover:text-foreground h-9"
                   >
                     {resending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
@@ -1093,7 +1127,12 @@ export function AuthView() {
                   </Button>
                   <Button
                     variant="link"
-                    onClick={() => { setAuthStep('credentials'); setOtpValue('') }}
+                    onClick={() => {
+                      setAuthStep('credentials')
+                      setOtpValue('')
+                      setShowResendCaptcha(false)
+                      setResendCaptchaProof(null)
+                    }}
                     className="w-full text-xs text-muted-foreground hover:text-foreground"
                   >
                     {t('back_to_login_link', 'Back to login')}

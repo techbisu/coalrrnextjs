@@ -25,6 +25,19 @@ export class ProposalState {
     return this.value === WORKFLOW_STAGE.DRAFTING || this.value === WORKFLOW_STAGE.LIMIT_BREACHED
   }
 
+  /**
+   * Adjacent collieries can be tagged/updated during drafting and pre-dispatch
+   * unit/area vetting stages before cross-colliery verification or HQ/terminal lock.
+   */
+  canUpdateAdjacentMines(): boolean {
+    return (
+      this.value === WORKFLOW_STAGE.DRAFTING ||
+      this.value === WORKFLOW_STAGE.LIMIT_BREACHED ||
+      this.value === WORKFLOW_STAGE.UNIT_SUBMITTED ||
+      this.value === WORKFLOW_STAGE.AREA_VETTING
+    )
+  }
+
   /** Submission is allowed from Drafting or LimitBreached (resubmission after adjustment) */
   canBeSubmitted(): boolean {
     return this.value === WORKFLOW_STAGE.DRAFTING || this.value === WORKFLOW_STAGE.LIMIT_BREACHED

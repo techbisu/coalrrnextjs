@@ -16,13 +16,17 @@ export async function GET(req: NextRequest) {
     const auth = await authorizeApi(['claim.view', 'dashboard.view', '*'])
     if (!auth.success) return auth.response
 
-    // 1. Fetch published claims
+    // 1. Fetch published claims (never leak DRAFTING / UNIT_SUBMITTED claims with pre-populated timestamps)
     const publishedClaims = await db.form_i_claim.findMany({
       where: {
-        OR: [
-          { state: CLAIM_STATES.PUBLISHED },
-          { transparency_window_ends_at: { not: null } },
-        ],
+        state: {
+          in: [
+            CLAIM_STATES.PUBLISHED,
+            CLAIM_STATES.PAYMENT_ELIGIBLE,
+            CLAIM_STATES.APPROVED_FOR_COMPENSATION,
+            CLAIM_STATES.PAID,
+          ],
+        },
       },
       select: {
         id: true,

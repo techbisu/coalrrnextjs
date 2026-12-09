@@ -14,6 +14,8 @@ import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 import { FLOWS } from '@/core/workflow/spine/registry'
 import type { WorkflowSpineEngine } from '../spine/engine'
 import type { FlowDefinition, TransitionEdge } from '../spine/types'
+import { freezeAcquisitionBaselineUseCase } from '@/modules/land-acquisition/application/use-cases/FreezeAcquisitionBaselineUseCase'
+import { openClaimsWindowUseCase } from '@/modules/land-acquisition/application/use-cases/OpenClaimsWindowUseCase'
 
 export interface HandleMilestoneCompletedRequest {
   entityType: string
@@ -157,70 +159,49 @@ export class ProposalMilestoneProgressionService {
 
       const finalState = edge.to
 
-      // 6. Sync entity projection table for payroll modules
+      // 8. Fire milestone-driven side-effects (decoupled from terminal state)
+      //    Freeze fires at declaration milestone; claims window fires at vesting milestone.
       try {
-        if (proc.flow_code.includes('COMPENSATION_PAYROLL') || proc.flow_code === 'PAYROLL') {
-          if (typeof client?.compensation_payroll?.update === 'function') {
-            await client.compensation_payroll.update({
-              where: { id: req.entityId },
-              data: { state: finalState },
-            })
-          }
-        } else if (proc.flow_code === MODULE_CODES.RNR_PAYROLL) {
-          if (typeof client?.payroll?.update === 'function') {
-            await client.payroll.update({
-              where: { id: req.entityId },
-              data: { state: finalState },
-            })
-          }
-        }
-      } catch (syncErr) {
-        console.error('[ProposalMilestoneProgressionService] sync projection error:', syncErr)
-      }
+        const actorIdStr = String(actorId)
+        const milestoneUpper = req.milestoneType.trim().toUpperCase()
 
-      // 7. Publish domain events (data-driven isAcquisitionNotified check — D15)
-      try {
-        if (this.eventBus?.publish) {
-          const eventModule = normalizeModuleCode(canonicalEntityType) ?? flow.moduleCode
-
-          await this.eventBus.publish({
-            event_name: 'MILESTONE_PROGRESSION_COMPLETED',
-            module: eventModule,
-            entity_id: req.entityId,
-            user_id: String(actorId),
-            data: {
-              proposalId: req.entityId,
-              milestoneType: req.milestoneType,
-              fromState: currentState,
-              toState: finalState,
-              action: edge.action,
-              actorId,
-              referenceNo: req.referenceNo,
-              documentId: req.documentId,
-            },
+        // Declaration milestones → satellite baseline freeze
+        if (
+          milestoneUpper === 'SECTION_9_NOTIFIED' ||
+          milestoneUpper === 'SEC_19_NOTIFIED' ||
+          milestoneUpper === 'DEED_EXECUTED'
+        ) {
+          await freezeAcquisitionBaselineUseCase.execute({
+            proposalId: req.entityId,
+            actorUserId: actorId,
+            triggerEvent: req.milestoneType as any,
+            skipTransaction: true,
           })
-
-          if (flow.states[edge.to]?.isAcquisitionNotified === true) {
-            await this.eventBus.publish({
-              event_name: 'ACQUISITION_NOTIFIED',
-              module: eventModule,
-              entity_id: req.entityId,
-              user_id: String(actorId),
-              data: {
-                proposal_id: req.entityId,
-                proj_cd: req.proj_cd,
-                acq_mode_id: req.acq_mode_id,
-                gazette_ref: req.gazette_ref,
-                trigger_event: req.milestoneType,
-                actor: String(actorId),
-              },
-            })
-          }
         }
-      } catch (evtErr) {
+
+        // Vesting milestones → open claims window
+        if (
+          milestoneUpper === 'SECTION_11_NOTIFIED' ||
+          milestoneUpper === 'SEC_19_NOTIFIED' ||
+          milestoneUpper === 'DEED_EXECUTED'
+        ) {
+          await openClaimsWindowUseCase.execute({
+            proposalId: req.entityId,
+            actorUserId: actorId,
+            gazetteRef: req.gazette_ref,
+            notificationRefNo: req.referenceNo,
+            notificationDate: undefined,
+            notificationDocumentId: req.documentId,
+            notificationAuthority: undefined,
+            force: false,
+            skipTransaction: true,
+          })
+        }
+      } catch (sideEffectErr) {
+        // Side-effects must not block milestone progression
         console.error(
-          '[ProposalMilestoneProgressionService] Failed to publish domain event:',
-          evtErr
+          '[ProposalMilestoneProgressionService] Side-effect error:',
+          sideEffectErr
         )
       }
 

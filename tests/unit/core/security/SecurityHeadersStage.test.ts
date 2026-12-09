@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   SecurityHeadersStage,
@@ -185,6 +185,135 @@ describe('SecurityHeadersStage & Clickjacking Mitigation', () => {
       const modified = SecurityHeadersStage.apply(req, res)
       expect(modified.headers.get('X-Powered-By')).toBeNull()
       expect(modified.headers.get('Server')).toBeNull()
+    })
+  })
+
+  describe('Environment & CSP_FRAME_ANCESTORS Configuration', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      vi.resetModules()
+    })
+
+    it('allows http://localhost:3030 and omits X-Frame-Options in development when CSP_FRAME_ANCESTORS is unset', async () => {
+      vi.resetModules()
+      vi.stubEnv('NODE_ENV', 'development')
+      vi.stubEnv('CSP_FRAME_ANCESTORS', '')
+
+      const { SecurityHeadersStage: DevStage } = await import(
+        '@/infrastructure/security/stages/SecurityHeadersStage'
+      )
+
+      for (const route of [
+        'http://localhost:3030/',
+        'http://localhost:3000/dashboard',
+        'http://localhost:3030/api/files/doc-1/download',
+        'http://localhost:3030/documents/viewer/doc-1',
+      ]) {
+        const req = makeRequest(route)
+        const res = NextResponse.next()
+        res.headers.set('X-Frame-Options', 'DENY')
+
+        const modified = DevStage.apply(req, res)
+        const csp = modified.headers.get('Content-Security-Policy') ?? ''
+        const frameAncestors = csp
+          .split(';')
+          .find((d) => d.trim().startsWith('frame-ancestors'))
+          ?.trim()
+
+        expect(frameAncestors).toBe(
+          "frame-ancestors 'self' http://localhost:3000 http://localhost:3030 http://127.0.0.1:3000 http://127.0.0.1:3030"
+        )
+        expect(csp).not.toContain("frame-ancestors 'none'")
+        expect(modified.headers.get('X-Frame-Options')).toBeNull()
+      }
+    })
+
+    it('enforces fail-safe strict defaults in production when CSP_FRAME_ANCESTORS is unset', async () => {
+      vi.resetModules()
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('CSP_FRAME_ANCESTORS', '')
+
+      const { SecurityHeadersStage: ProdStage } = await import(
+        '@/infrastructure/security/stages/SecurityHeadersStage'
+      )
+
+      const strictRes = ProdStage.apply(makeRequest('https://coalrr.gov.in/'), NextResponse.next())
+      expect(strictRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'")
+      expect(strictRes.headers.get('X-Frame-Options')).toBe('DENY')
+
+      const docRes = ProdStage.apply(
+        makeRequest('https://coalrr.gov.in/api/files/doc-1/download'),
+        NextResponse.next()
+      )
+      expect(docRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'self'")
+      expect(docRes.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')
+    })
+
+    it('supports explicit CSP_FRAME_ANCESTORS origins and prevents contradictory X-Frame-Options', async () => {
+      vi.resetModules()
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('CSP_FRAME_ANCESTORS', "'self' http://localhost:3030")
+
+      const { SecurityHeadersStage: CustomStage } = await import(
+        '@/infrastructure/security/stages/SecurityHeadersStage'
+      )
+
+      const modified = CustomStage.apply(makeRequest('http://localhost:3030/'), NextResponse.next())
+      const csp = modified.headers.get('Content-Security-Policy') ?? ''
+      const frameAncestors = csp
+        .split(';')
+        .find((d) => d.trim().startsWith('frame-ancestors'))
+        ?.trim()
+
+      expect(frameAncestors).toBe("frame-ancestors 'self' http://localhost:3030")
+      expect(modified.headers.get('X-Frame-Options')).toBeNull()
+    })
+
+    it('normalizes CSP_FRAME_ANCESTORS without explicit self token and enforces SAMEORIGIN when set to self only', async () => {
+      vi.resetModules()
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('CSP_FRAME_ANCESTORS', 'http://localhost:3030')
+
+      const { SecurityHeadersStage: OriginOnlyStage } = await import(
+        '@/infrastructure/security/stages/SecurityHeadersStage'
+      )
+
+      const modified = OriginOnlyStage.apply(makeRequest('http://localhost:3000/'), NextResponse.next())
+      expect(modified.headers.get('Content-Security-Policy')).toContain(
+        "frame-ancestors 'self' http://localhost:3030"
+      )
+      expect(modified.headers.get('X-Frame-Options')).toBeNull()
+
+      vi.resetModules()
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('CSP_FRAME_ANCESTORS', "'self'")
+
+      const { SecurityHeadersStage: SelfOnlyStage } = await import(
+        '@/infrastructure/security/stages/SecurityHeadersStage'
+      )
+
+      const selfRes = SelfOnlyStage.apply(makeRequest('https://coalrr.gov.in/'), NextResponse.next())
+      expect(selfRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'self'")
+      expect(selfRes.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')
+
+      vi.resetModules()
+      vi.stubEnv('NODE_ENV', 'development')
+      vi.stubEnv('CSP_FRAME_ANCESTORS', "'none'")
+
+      const { SecurityHeadersStage: NoneOverrideStage } = await import(
+        '@/infrastructure/security/stages/SecurityHeadersStage'
+      )
+
+      const strictNoneRes = NoneOverrideStage.apply(makeRequest('http://localhost:3030/'), NextResponse.next())
+      expect(strictNoneRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'")
+      expect(strictNoneRes.headers.get('X-Frame-Options')).toBe('DENY')
+
+      const docSelfRes = NoneOverrideStage.apply(
+        makeRequest('http://localhost:3030/api/files/doc-1/download'),
+        NextResponse.next()
+      )
+      expect(docSelfRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'self'")
+      expect(docSelfRes.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')
     })
   })
 })

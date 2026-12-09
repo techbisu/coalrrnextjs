@@ -67,14 +67,21 @@ function DialogContent({
   showCloseButton?: boolean
   size?: keyof typeof dialogSizeClasses
 }) {
+  const isScreen = size === "screen"
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-card data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[90vh] w-full max-w-[calc(100%-2rem)] overflow-y-auto overscroll-contain translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-4 sm:p-6 shadow-lg duration-200",
-          dialogSizeClasses[size],
+          "bg-card data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed z-50 overscroll-contain shadow-lg duration-200",
+          isScreen
+            ? "inset-0 h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none border-0 p-0 gap-0 overflow-hidden flex flex-col"
+            : [
+                "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 top-[50%] left-[50%] grid max-h-[90vh] w-full max-w-[calc(100%-2rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-4 sm:p-6",
+                dialogSizeClasses[size],
+              ],
           className
         )}
         {...props}

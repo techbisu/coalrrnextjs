@@ -12,6 +12,7 @@ import { ProposalId } from './ProposalId'
 import { ScheduleCode } from './ScheduleCode'
 import { ProposalState } from './ProposalState'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
+import { parseCrossCollieryCodes } from '@/shared/utils/proposal.utils'
 import { Checklist } from './Checklist'
 
 export interface ProposalProps {
@@ -219,7 +220,7 @@ export class Proposal extends AggregateRoot<string> {
     }
 
     if (errors.length > 0) {
-      return Fail(`'Validation failed', errors`)
+      return Fail(errors.map((e) => `${e.field}: ${e.message}`).join('; '))
     }
 
     const proposalId = id ? ProposalId.fromString(id) : ProposalId.create()
@@ -340,9 +341,35 @@ export class Proposal extends AggregateRoot<string> {
   }
 
   // Business behaviors
+  updateAdjacentCollieries(adjacentCollieries: string[]): Result<void> {
+    if (!this._state.canUpdateAdjacentMines()) {
+      return Fail(`Adjacent collieries cannot be updated in state '${this._state.value}'`)
+    }
+
+    this._adjacentCollieries = parseCrossCollieryCodes(adjacentCollieries)
+    this._updatedAt = new Date()
+    return { isSuccess: true, isFailure: false, value: undefined, error: null }
+  }
+
   update(props: UpdateProposalProps): Result<void> {
+    // Adjacent collieries can be updated during drafting and pre-dispatch
+    // unit/area vetting stages before cross-colliery verification or HQ/terminal lock.
+    const onlyAdjacentCollieries = props.adjacentCollieries !== undefined &&
+      props.proposalTitle === undefined &&
+      props.description === undefined &&
+      props.areaOffice === undefined &&
+      props.notificationDate === undefined &&
+      props.rateTenancyWithEmp === undefined &&
+      props.rateTenancyNoEmp === undefined &&
+      props.rateGovtLand === undefined &&
+      props.rateForestLand === undefined
+
+    if (onlyAdjacentCollieries) {
+      return this.updateAdjacentCollieries(props.adjacentCollieries!)
+    }
+
     if (!this._state.canBeEdited()) {
-      return Fail('Invalid state')
+      return Fail(`Proposal cannot be edited in state '${this._state.value}'`)
     }
 
     const errors: Array<{ field: string; message: string }> = []
@@ -366,7 +393,7 @@ export class Proposal extends AggregateRoot<string> {
     }
 
     if (props.adjacentCollieries !== undefined) {
-      this._adjacentCollieries = props.adjacentCollieries
+      this._adjacentCollieries = parseCrossCollieryCodes(props.adjacentCollieries)
     }
 
     if (props.notificationDate !== undefined) {
@@ -406,7 +433,7 @@ export class Proposal extends AggregateRoot<string> {
     }
 
     if (errors.length > 0) {
-      return Fail(`'Validation failed', errors`)
+      return Fail(errors.map((e) => `${e.field}: ${e.message}`).join('; '))
     }
 
     this._updatedAt = new Date()

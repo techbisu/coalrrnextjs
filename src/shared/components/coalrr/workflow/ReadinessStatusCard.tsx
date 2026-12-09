@@ -159,18 +159,18 @@ export function ReadinessStatusCard({
             className={cn(
               'px-2.5 py-1 text-xs font-bold gap-1.5 border shadow-xs',
               isReady
-                ? 'bg-success-500/15 text-success-700 dark:text-success-400 border-success-500/30'
-                : 'bg-warning-500/15 text-warning-700 dark:text-warning-400 border-warning-500/30'
+ ? 'bg-success-soft text-success-soft-foreground border-success/40'
+ : 'bg-warning-soft text-warning-soft-foreground border-warning/40'
             )}
           >
             {isReady ? (
               <>
-                <CheckCircle2 className="h-3.5 w-3.5 text-success-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-success-soft-foreground" />
                 <span>{t('ready_for_forward', 'Ready for Forward')}</span>
               </>
             ) : (
               <>
-                <AlertTriangle className="h-3.5 w-3.5 text-warning-600" />
+                <AlertTriangle className="h-3.5 w-3.5 text-warning-soft-foreground" />
                 <span>{t('requirements_pending', 'Requirements Pending')}</span>
               </>
             )}
@@ -261,8 +261,8 @@ export function ReadinessStatusCard({
 
       {/* Footer advice when blocked */}
       {!isReady && (
-        <div className="p-3 rounded-lg bg-warning-500/10 border border-warning-500/20 text-xs text-warning-900 dark:text-warning-200 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-warning-600 dark:text-warning-400 mt-0.5" />
+ <div className="p-3 rounded-lg bg-warning-soft border border-warning/40 text-xs text-warning-soft-foreground flex items-start gap-2">
+ <AlertTriangle className="h-4 w-4 shrink-0 text-warning-soft-foreground mt-0.5" />
           <div className="space-y-0.5">
             <p className="font-semibold">{t('action_blocked_title', 'Stage Advancement Blocked')}</p>
             <p className="text-xs opacity-90">
@@ -290,7 +290,7 @@ function GateRow({
       className={cn(
         'p-2.5 rounded-lg border flex items-center justify-between gap-2 text-xs transition-colors',
         gate.passed
-          ? 'bg-success-500/5 border-success-500/20 text-foreground'
+          ? 'bg-success-soft border-success/40 text-foreground'
           : 'bg-destructive/5 border-destructive/20 text-foreground'
       )}
     >
@@ -309,13 +309,13 @@ function GateRow({
           className={cn(
             'text-xs gap-1 px-1.5 py-0 font-bold',
             gate.passed
-              ? 'text-success-700 dark:text-success-300 border-success-500/30 bg-success-500/10'
+ ? 'text-success-soft-foreground border-success/40 bg-success-soft'
               : 'text-destructive border-destructive/30 bg-destructive/10'
           )}
         >
           {gate.passed ? (
             <>
-              <Check className="h-3 w-3 text-success-600 dark:text-success-400" />
+ <Check className="h-3 w-3 text-success-soft-foreground " />
               <span>Satisfied</span>
             </>
           ) : (

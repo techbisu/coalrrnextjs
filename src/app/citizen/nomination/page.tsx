@@ -1,7 +1,7 @@
 import React from 'react'
 import { redirect } from 'next/navigation'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
-import { pafRepository, claimRepository } from '@/infrastructure/di/Container'
+import { pafRepository } from '@/infrastructure/di/Container'
 import { CitizenNominationView } from './CitizenNominationView'
 
 export const dynamic = 'force-dynamic'
@@ -17,10 +17,26 @@ export default async function CitizenNominationPage() {
     redirect('/')
   }
 
-  let familyMembers: any[] = []
+  let familyMembers: Array<{
+    member_id: string
+    member_name: string
+    relation: string
+    gender: string | null
+    pan_last4: string | null
+    aadhaar_last4: string | null
+  }> = []
   try {
     const pafFamilies = await pafRepository.findByCitizen(citizen.pan_hash, citizen.owner_id)
-    familyMembers = (pafFamilies || []).flatMap((f: any) => f.members || f.paf_family_member || [])
+    familyMembers = (pafFamilies || [])
+      .flatMap((f: any) => f.members || f.paf_family_member || [])
+      .map((m: any) => ({
+        member_id: String(m.member_id ?? m.id ?? ''),
+        member_name: String(m.member_name ?? m.name ?? ''),
+        relation: String(m.relation ?? m.relationship ?? ''),
+        gender: m.gender ?? null,
+        pan_last4: m.pan_last4 ?? null,
+        aadhaar_last4: m.aadhaar_last4 ?? null,
+      }))
   } catch (err) {
     console.error('Failed to prefetch citizen PAF family members:', err)
   }
@@ -31,7 +47,6 @@ export default async function CitizenNominationPage() {
         id: citizen.id,
         full_name: citizen.full_name,
         pan_last4: citizen.pan_last4,
-        pan_number: citizen.pan_number,
         kyc_status: citizen.kyc_status,
       }}
       initialFamilyMembers={familyMembers}

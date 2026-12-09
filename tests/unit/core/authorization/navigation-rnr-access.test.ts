@@ -177,5 +177,53 @@ describe('M07 R&R Asset Proposal Navigation & RBAC Guard', () => {
     const m7Item = visible.find((item) => item.key === 'rnr-asset')
     expect(m7Item).toBeUndefined()
   })
+
+  it('grants colony.* permissions across operational tiers in role.seed.ts', () => {
+    expect(baseViewPerms).toContain('colony.view')
+    expect(unitOperatorPerms).toEqual(
+      expect.arrayContaining(['colony.view', 'colony.create', 'colony.plot.demarcate', 'colony.allotment.initiate'])
+    )
+    expect(areaReviewerPerms).toEqual(
+      expect.arrayContaining(['colony.view', 'colony.allotment.initiate', 'colony.plot.demarcate'])
+    )
+    expect(roleDefinitions[ROLE_NAMES.AREA_GENERAL_MANAGER].permissions).toContain('colony.allotment.sanction')
+    expect(hqApproverPerms).toEqual(
+      expect.arrayContaining([
+        'colony.view',
+        'colony.create',
+        'colony.allotment.initiate',
+        'colony.allotment.sanction',
+        'colony.plot.demarcate',
+      ])
+    )
+  })
+
+  it('allows operational roles to see resettlement-colony (M10) in sidebar while hiding it from Citizen', () => {
+    const operationalRoles = [
+      ROLE_NAMES.UNIT_SURVEYOR,
+      ROLE_NAMES.UNIT_DEO,
+      ROLE_NAMES.AREA_LAND_OFFICER,
+      ROLE_NAMES.AREA_GENERAL_MANAGER,
+      ROLE_NAMES.LAND_OFFICER_LRE,
+      ROLE_NAMES.GM_LRE,
+    ]
+    for (const role of operationalRoles) {
+      const def = roleDefinitions[role]
+      const visible = filterVisibleNav({
+        tenant_id: 'ecl',
+        roles: [role],
+        permissions: def.permissions,
+      })
+      expect(visible.find((item) => item.key === 'resettlement-colony'), `${role} must see resettlement-colony`).toBeDefined()
+    }
+
+    const citizenDef = roleDefinitions[ROLE_NAMES.CITIZEN]
+    const citizenVisible = filterVisibleNav({
+      tenant_id: 'ecl',
+      roles: [ROLE_NAMES.CITIZEN],
+      permissions: citizenDef.permissions,
+    })
+    expect(citizenVisible.find((item) => item.key === 'resettlement-colony')).toBeUndefined()
+  })
 })
 

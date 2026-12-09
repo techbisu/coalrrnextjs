@@ -21,6 +21,7 @@ const generationUpdateColumns: Record<string, { column: string; json?: boolean }
   generated_docx_path: { column: 'generated_docx_path' },
   pdf_file_id: { column: 'pdf_file_id' },
   pdf_fingerprint: { column: 'pdf_fingerprint' },
+  document_fingerprint: { column: 'document_fingerprint' },
   pdf_status: { column: 'pdf_status' },
   pdf_generated_ts: { column: 'pdf_generated_ts' },
   pdf_error_details: { column: 'pdf_error_details' },

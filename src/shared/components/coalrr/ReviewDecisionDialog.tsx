@@ -161,11 +161,11 @@ export function ReviewDecisionDialog({
               onClick={() => setDecision('APPROVED')}
               className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border p-2.5 text-xs font-medium transition-all ${
                 decision === 'APPROVED'
-                  ? 'border-success-600 bg-success-50 text-success-900 shadow-sm dark:bg-success-950/40 dark:text-success-200'
+ ? 'border-success/40 bg-success-soft text-success-soft-foreground shadow-sm '
                   : 'border-border bg-card text-muted-foreground hover:bg-muted/50'
               }`}
             >
-              <CheckCircle2 className={`h-4 w-4 ${decision === 'APPROVED' ? 'text-success-600' : 'text-muted-foreground'}`} />
+              <CheckCircle2 className={`h-4 w-4 ${decision === 'APPROVED' ? 'text-success-soft-foreground' : 'text-muted-foreground'}`} />
               <span>{t('decision_approve', 'Approve')}</span>
             </button>
 
@@ -174,11 +174,11 @@ export function ReviewDecisionDialog({
               onClick={() => setDecision('QUERY_RAISED')}
               className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border p-2.5 text-xs font-medium transition-all ${
                 decision === 'QUERY_RAISED'
-                  ? 'border-warning-500 bg-warning-50 text-warning-900 shadow-sm dark:bg-warning-950/40 dark:text-warning-200'
+ ? 'border-warning/40 bg-warning-soft text-warning-soft-foreground shadow-sm '
                   : 'border-border bg-card text-muted-foreground hover:bg-muted/50'
               }`}
             >
-              <HelpCircle className={`h-4 w-4 ${decision === 'QUERY_RAISED' ? 'text-warning-500' : 'text-muted-foreground'}`} />
+              <HelpCircle className={`h-4 w-4 ${decision === 'QUERY_RAISED' ? 'text-warning-soft-foreground' : 'text-muted-foreground'}`} />
               <span>{t('decision_query', 'Query / Return')}</span>
             </button>
 
@@ -187,11 +187,11 @@ export function ReviewDecisionDialog({
               onClick={() => setDecision('REJECTED')}
               className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border p-2.5 text-xs font-medium transition-all ${
                 decision === 'REJECTED'
-                  ? 'border-destructive-600 bg-destructive-50 text-destructive-900 shadow-sm dark:bg-destructive-950/40 dark:text-destructive-200'
+ ? 'border-destructive/40 bg-destructive-soft text-destructive shadow-sm dark:text-destructive'
                   : 'border-border bg-card text-muted-foreground hover:bg-muted/50'
               }`}
             >
-              <XCircle className={`h-4 w-4 ${decision === 'REJECTED' ? 'text-destructive-600' : 'text-muted-foreground'}`} />
+              <XCircle className={`h-4 w-4 ${decision === 'REJECTED' ? 'text-destructive' : 'text-muted-foreground'}`} />
               <span>{t('decision_reject', 'Reject')}</span>
             </button>
           </div>
@@ -242,10 +242,10 @@ export function ReviewDecisionDialog({
             disabled={isSubmitDisabled}
             className={
               decision === 'APPROVED'
-                ? 'bg-success-600 hover:bg-success-700 text-white'
+                ? 'bg-success-solid hover:bg-success-solid/90 text-success-foreground'
                 : decision === 'REJECTED'
-                ? 'bg-destructive-600 hover:bg-destructive-700 text-white'
-                : 'bg-warning-600 hover:bg-warning-700 text-white'
+                ? 'bg-destructive hover:bg-destructive/90 text-white'
+                : 'bg-warning-solid hover:bg-warning-solid/90 text-warning-foreground'
             }
           >
             {submitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}

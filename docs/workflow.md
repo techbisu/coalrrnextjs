@@ -174,3 +174,13 @@ Events are ordered strictly by timestamp (`nowEpoch`), with superseded routing a
 | **`isDraftingState` / `DRAFTING_PHASES`** | Hardcoded static JavaScript `Set<string>` containing 12 phase strings; diverged when states were renamed in PostgreSQL. | Purged in M74. Dynamic query to `public.workflow_states.allows_edit` via `ConfigCacheService` (DEC-4). |
 | **`workflow_review_task`** | Disconnected legacy table that caused blank inbox bugs. | Purged in M72. Unified runtime tasks in `public.workflow_task` + routing actions in `workflow_routing_action`. |
 | **Upper-case entity types (`LAND_SCHEDULE`)** | Mismatched entity types required dual `OR: [{ entity_type }, { workflow_code }]` queries. | Standardized on canonical `CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE` (`'acq_land_schedule'`). |
+
+
+## 9. Routing Dialog Visual Integrity
+
+The Approve & Forward routing dialog (`UnifiedRoutingActionDialog`) is styled exclusively from the semantic status contract (`docs/ui-design-system.md`, DEC-62):
+
+- Confirmation CTAs use `Button` variants — `brand` for forward, `warning` for return, `info` for advisory — never ad-hoc fills.
+- Pre-flight readiness chips, destination cards, and the claim-lock banner use the soft status tokens, so a selected forward/return target is visibly marked in both themes.
+- Action-intent pills use `bg-<status>-solid` + `text-<status>-foreground`; routing-history badges use `Badge variant="success|warning|info"`.
+- The dialog uses `DialogContent size="xl"` (no competing `max-w-*` override) and keeps the primitive's footer gap.

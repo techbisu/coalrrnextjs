@@ -7,7 +7,7 @@ import { ColonyPlotAllotmentSchema } from '@/shared/schemas/rnr-payroll.schema'
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await authorizeApi(['rnr.create', 'rnr.assemble', 'possession.edit'])
+    const auth = await authorizeApi(['rnr.create', 'rnr.assemble', 'colony.allotment.initiate', 'possession.edit', '*'])
     if (!auth.success) return auth.response
 
     const body = await readJson<Record<string, unknown>>(req)

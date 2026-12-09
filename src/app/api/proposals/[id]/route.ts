@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { getProposalDetailsUseCase, updateProposalUseCase } from '@/infrastructure/di/Container';
 import { runWithRequestContext } from '@/core/context/RequestContext';
+import { UpdateProposalSchema } from '@/shared/schemas/proposal.schema';
 import { z } from 'zod';
 
 export async function GET(
@@ -73,16 +74,43 @@ export async function PATCH(
     async () => {
       try {
         const paramsData = await params;
-        const proposalId = paramsData.id;
-        const body = await request.json();
+        const idParsed = z.string().uuid('validation.invalid_uuid').safeParse(paramsData.id);
+        if (!idParsed.success) {
+          return NextResponse.json(
+            { error: idParsed.error.issues[0]?.message || 'validation.invalid_uuid' },
+            { status: 400 }
+          );
+        }
+        const proposalId = idParsed.data;
 
+        const body = await request.json();
+        const bodyParsed = UpdateProposalSchema.safeParse(body);
+        if (!bodyParsed.success) {
+          return NextResponse.json(
+            {
+              error: bodyParsed.error.issues[0]?.message || 'validation.invalid_input',
+              details: bodyParsed.error.flatten(),
+            },
+            { status: 400 }
+          );
+        }
+
+        const data = bodyParsed.data;
         const result = await updateProposalUseCase.execute({
           proposalId,
           user_id: userId,
           userId,
           tenantId,
           tenantContext,
-          ...body
+          proposalTitle: data.proposal_title ?? data.proposalTitle,
+          description: data.description,
+          area_office: data.area_office,
+          adjacent_collieries: data.adjacent_collieries,
+          notification_date: data.notification_date ? new Date(data.notification_date) : undefined,
+          rate_tenancy_land_with_emp: data.rate_tenancy_land_with_emp,
+          rate_tenancy_land_no_emp: data.rate_tenancy_land_no_emp,
+          rate_govt_land: data.rate_govt_land,
+          rate_forest_land: data.rate_forest_land,
         });
 
         if (result.isFailure) {
@@ -90,18 +118,6 @@ export async function PATCH(
             return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
           }
           return NextResponse.json({ error: result.error }, { status: 400 });
-        }
-
-        // Auto-complete the ADJACENT_MINES_SELECTED workflow task when adjacent
-        // mines are part of this update (otherwise the task can never complete and
-        // the proposal can never leave the PREPARATION phase).
-        if (body && Array.isArray(body.adjacent_collieries) && body.adjacent_collieries.length > 0) {
-          try {
-            const { landAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-            await landAcqWorkflowService.onAdjacentMinesSelected(proposalId, Number(userId) || 1);
-          } catch (wfErr: any) {
-            console.error('[PATCH /api/proposals/:id] adjacent-mines task completion failed:', wfErr);
-          }
         }
 
         return NextResponse.json({ success: true, data: result.value }, { status: 200 });

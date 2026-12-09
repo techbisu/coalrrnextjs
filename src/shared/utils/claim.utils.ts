@@ -6,6 +6,41 @@
  */
 
 import { CLAIM_INACTIVE_STATES, CLAIM_MATCH_STATUS, CLAIM_STATES } from '@/core/config/claims.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
+
+const CLAIM_DRAFT_STATE_KEYS = new Set<string>([
+  CLAIM_STATES.DRAFTING,
+  WORKFLOW_STAGE.DRAFT,
+  WORKFLOW_STAGE.DRAFTING,
+])
+
+/**
+ * True when the claim is still in an unsubmitted draft state where staged
+ * file_attachment rows must never masquerade as a submitted signed Form-I.
+ */
+export function isClaimDraftState(state?: string | null): boolean {
+  const upper = String(state || '').trim().toUpperCase()
+  return upper.length === 0 || CLAIM_DRAFT_STATE_KEYS.has(upper)
+}
+
+/**
+ * Resolves the authoritative submitted signed Form-I file ID for a claim.
+ * Always prioritizes `claims.form_i_claim.signed_form_i_doc_id` and only falls
+ * back to `file_attachment` (`SIGNED_FORM_I`) once the claim has left draft state.
+ */
+export function resolveSignedFormIDocId(
+  claim: { signed_form_i_doc_id?: string | null; state?: string | null } | null | undefined,
+  attachmentFileId?: string | null
+): string | null {
+  const persisted = claim?.signed_form_i_doc_id
+  if (persisted && String(persisted).trim().length > 0) {
+    return String(persisted).trim()
+  }
+  if (!isClaimDraftState(claim?.state) && attachmentFileId && String(attachmentFileId).trim().length > 0) {
+    return String(attachmentFileId).trim()
+  }
+  return null
+}
 
 /** Parses claims.form_i_claim.match_detail (Json column, may be string in legacy rows). */
 export function parseClaimMatchDetail(value: unknown): Record<string, any> {
@@ -72,6 +107,47 @@ export function isPaymentEligibleClaimState(state?: string | null): boolean {
  */
 export function isClaimInactive(state?: string | null): boolean {
   return (CLAIM_INACTIVE_STATES as readonly string[]).includes(String(state || '').trim())
+}
+
+const PUBLIC_NOTICE_CLAIM_STATE_KEYS = new Set(
+  [
+    CLAIM_STATES.PUBLISHED,
+    CLAIM_STATES.PAYMENT_ELIGIBLE,
+    CLAIM_STATES.APPROVED_FOR_COMPENSATION,
+    CLAIM_STATES.PAID,
+    CLAIM_STATES.TRIBUNAL_DEPOSITED,
+    WORKFLOW_STAGE.AWARD_PUBLISHED,
+  ].map(normalizeClaimStateKey)
+)
+
+/**
+ * True only after Form-III / statutory award notice has been published (BR-8).
+ * Newly submitted Form-I claims (DRAFTING / UNIT_SUBMITTED / TITLE_SCRUTINY) have
+ * not yet been verified, approved, or published, so the 21-day SLA window must stay hidden.
+ */
+export function isClaimPublicNoticePublished(state?: string | null): boolean {
+  const key = normalizeClaimStateKey(state)
+  return key.length > 0 && PUBLIC_NOTICE_CLAIM_STATE_KEYS.has(key)
+}
+
+const PUBLISHED_PAYROLL_AWARD_STATES = new Set<string>([
+  WORKFLOW_STAGE.AWARD_PUBLISHED,
+  WORKFLOW_STAGE.PUBLISHED,
+  WORKFLOW_STAGE.SANCTION_APPROVED,
+  WORKFLOW_STAGE.APPROVED,
+  WORKFLOW_STAGE.PAYMENT_READY,
+  WORKFLOW_STAGE.PAYMENT_COMPLETED,
+  WORKFLOW_STAGE.SETTLED,
+  WORKFLOW_STAGE.RELEASED,
+])
+
+/**
+ * True when a compensation payroll header has reached an approved/published award state
+ * so citizen-facing payment progress may be displayed.
+ */
+export function isPublishedPayrollAwardState(state?: string | null): boolean {
+  const upper = String(state || '').trim().toUpperCase()
+  return upper.length > 0 && PUBLISHED_PAYROLL_AWARD_STATES.has(upper)
 }
 
 export interface CitizenClaimOwnershipActor {

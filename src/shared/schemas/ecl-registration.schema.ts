@@ -107,3 +107,27 @@ export const eclRegistrationSchema = z
   )
 
 export type EclRegistrationInput = z.infer<typeof eclRegistrationSchema>
+
+/**
+ * Shared validation schema for ECL Employee Self-Registration OTP dispatch.
+ */
+export const eclSendOtpSchema = z.object({
+  contact: z.string({ error: 'Contact value is required' }).trim().min(1, 'Contact value is required'),
+  type: z.enum(['email', 'mobile']),
+  captcha_id: z.string({ error: 'CAPTCHA ID is required' }).min(1, 'CAPTCHA ID is required'),
+  captcha_solution: z.string({ error: 'CAPTCHA solution is required' }).min(1, 'CAPTCHA solution is required'),
+})
+
+export type EclSendOtpInput = z.infer<typeof eclSendOtpSchema>
+
+/**
+ * Shared validation schema for ECL Employee Self-Registration OTP verification.
+ */
+export const eclVerifyOtpSchema = z.object({
+  sessionId: z.string({ error: 'Session ID is required' }).min(1, 'Session ID is required'),
+  otp: z.string({ error: 'OTP must be 6 digits' }).trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+  contact: z.string({ error: 'Contact value is required' }).trim().min(1, 'Contact value is required'),
+  type: z.enum(['email', 'mobile']),
+})
+
+export type EclVerifyOtpInput = z.infer<typeof eclVerifyOtpSchema>

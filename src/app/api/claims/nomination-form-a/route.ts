@@ -582,6 +582,11 @@ export async function POST(req: NextRequest) {
 
     // Re-validate write-side XOR condition (employment vs monetary compensation)
     const targetPlotId = (parseResult.data as any).plot_id || (body as any).plot_id
+    const matchedTargetPlot = targetPlotId
+      ? (claim.form_i_claim_plot || []).find(
+          (p: any) => p.id === targetPlotId || p.plot_no === targetPlotId
+        ) || null
+      : null
     if (targetPlotId) {
       const targetPlot = db.form_i_claim_plot?.findFirst
         ? await db.form_i_claim_plot.findFirst({
@@ -666,7 +671,7 @@ export async function POST(req: NextRequest) {
     const nomineeHash = effectivePan ? IdentityCryptoService.hashPAN(effectivePan)! : IdentityCryptoService.hashPAN(cleanNomineeId)!
     const nomineePanLast4 = effectivePan ? effectivePan.slice(-4) : cleanNomineeId.slice(-4)
 
-    const actorId = staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'PORTAL')
+    const actorId = (staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'PORTAL')).slice(0, 64)
 
     // Strict fail-loud project resolution from body, claim, proposal, plot schedule, or plots
     let targetProjCd = (body as any).proj_cd || (body as any).project_id || (claim as any).proj_cd
@@ -722,15 +727,19 @@ export async function POST(req: NextRequest) {
       return badRequest(`PROJECT_RESOLUTION_FAILED: Project '${targetProjCd}' does not exist in master.project`)
     }
 
-    // Verify share_register entry exists for statutory nomination
-    const shareReg = await db.share_register.findFirst({
-      where: {
-        OR: [
-          { claim_id: claim.id },
-          { share_reg_id: claim.id },
-        ],
-      },
-    })
+    // Verify share_register entry exists for statutory nomination (prefer target plot's share_reg_id for multi-khatian claims)
+    const shareReg = matchedTargetPlot?.share_reg_id
+      ? await db.share_register.findFirst({
+          where: { share_reg_id: matchedTargetPlot.share_reg_id },
+        })
+      : await db.share_register.findFirst({
+          where: {
+            OR: [
+              { claim_id: claim.id },
+              { share_reg_id: claim.id },
+            ],
+          },
+        })
 
     if (!shareReg) {
       return badRequest(
@@ -738,7 +747,7 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    if (shareReg.share_status === 'EXHAUSTED_MONETARY') {
+    if (shareReg.share_status === 'EXHAUSTED_MONETARY' || shareReg.share_status === 'CANCELLED') {
       return badRequest('Plot has opted for monetary compensation in lieu of employment. Cannot be pledged for nominee employment.')
     }
 
@@ -831,37 +840,76 @@ export async function POST(req: NextRequest) {
         throw new Error('MONETARY_XOR_VIOLATION')
       }
 
-      // Create or update contribution link
-      const contribution = await tx.employment_nominee_pool_contribution.upsert({
+      if (typeof (tx as any).$executeRaw === 'function') {
+        const lockKey = `npc:${shareRegId}`
+        await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+      }
+
+      // Create, update, or reactivate (from REVOKED) contribution link (find-then-mutate instead of upsert,
+      // because Prisma upsert emits ON CONFLICT that conflicts with PostgreSQL partial unique index
+      // uq_nominee_pool_contrib_share_active WHERE (status <> 'REVOKED') and compound constraint
+      // uq_contribution_pool_share, causing SQLSTATE 42P10).
+      const existingContrib = await tx.employment_nominee_pool_contribution.findFirst({
         where: {
-          pool_id_share_reg_id: {
-            pool_id: poolRecord.pool_id,
-            share_reg_id: shareRegId,
-          },
-        },
-        update: {
-          share_acres: totalShareAcres as any,
-          form_i_claim_id: claim.id,
-          status: 'ACTIVE',
-          updt_by: actorId,
-        },
-        create: {
-          id: randomUUID(),
           pool_id: poolRecord.pool_id,
           share_reg_id: shareRegId,
-          form_i_claim_id: claim.id,
-          share_acres: totalShareAcres as any,
-          status: 'ACTIVE',
-          nomination_source: 'PORTAL',
-          entry_by: actorId,
         },
       })
+
+      if (existingContrib?.status === employmentConfig.contributionStatuses.CONSUMED) {
+        throw new Error('CONTRIBUTION_ALREADY_CONSUMED')
+      }
+
+      if (!existingContrib || existingContrib.status === employmentConfig.contributionStatuses.REVOKED) {
+        const activeElsewhere = await tx.employment_nominee_pool_contribution.findFirst({
+          where: {
+            share_reg_id: shareRegId,
+            status: { not: employmentConfig.contributionStatuses.REVOKED },
+            pool_id: { not: poolRecord.pool_id },
+          },
+        })
+        if (activeElsewhere) {
+          throw new Error('SHARE_ALREADY_PLEDGED')
+        }
+      }
+
+      const nowTs = nowEpoch()
+      const contribution = existingContrib
+        ? await tx.employment_nominee_pool_contribution.update({
+            where: { id: existingContrib.id },
+            data: {
+              share_acres: totalShareAcres as any,
+              form_i_claim_id: claim.id,
+              status: employmentConfig.contributionStatuses.ACTIVE,
+              revoked_reason: null,
+              revoked_at: null,
+              updt_by: actorId,
+              updt_ts: nowTs,
+            },
+          })
+        : await tx.employment_nominee_pool_contribution.create({
+            data: {
+              id: randomUUID(),
+              pool_id: poolRecord.pool_id,
+              share_reg_id: shareRegId,
+              form_i_claim_id: claim.id,
+              ...(matchedTargetPlot?.id ? { form_i_claim_plot_id: matchedTargetPlot.id } : {}),
+              ...(claim.owner_id || citizen?.owner_id ? { owner_id: claim.owner_id || citizen?.owner_id } : {}),
+              ...(matchedTargetPlot?.plot_no || claim.plot_id ? { plot_id: matchedTargetPlot?.plot_no || claim.plot_id } : {}),
+              share_acres: totalShareAcres as any,
+              status: employmentConfig.contributionStatuses.ACTIVE,
+              nomination_source: employmentConfig.nominationSources.PORTAL,
+              entry_by: actorId,
+              entry_ts: nowTs,
+              updt_ts: nowTs,
+            },
+          })
 
       // Authoritative SUM recomputation of pooled_acreage across all ACTIVE contributions
       const activeContributions = (await tx.employment_nominee_pool_contribution.findMany({
         where: {
           pool_id: poolRecord.pool_id,
-          status: 'ACTIVE',
+          status: employmentConfig.contributionStatuses.ACTIVE,
         },
         select: { share_acres: true },
       })) || []
@@ -878,8 +926,8 @@ export async function POST(req: NextRequest) {
           pooled_acreage: totalPooledAcreage.toFixed(4) as any,
           threshold_met: isThresholdMet,
           apply_button_unlocked: isThresholdMet,
-          status: isThresholdMet ? 'THRESHOLD_MET' : 'FORMING',
-          updt_ts: nowEpoch(),
+          status: isThresholdMet ? employmentConfig.poolStatuses.THRESHOLD_MET : employmentConfig.poolStatuses.FORMING,
+          updt_ts: nowTs,
         },
       })
 
@@ -909,6 +957,15 @@ export async function POST(req: NextRequest) {
   } catch (e: any) {
     if (e.message === 'MONETARY_XOR_VIOLATION') {
       return badRequest('Plot has opted for monetary compensation in lieu of employment. Cannot be pledged for nominee employment.')
+    }
+    if (e.message === 'SHARE_ALREADY_PLEDGED') {
+      return badRequest('This land share is already pledged to another active or consumed nominee pool.')
+    }
+    if (e.message === 'CONTRIBUTION_ALREADY_CONSUMED') {
+      return badRequest('This contribution has already been consumed for an employment appointment and cannot be modified.')
+    }
+    if (typeof e?.message === 'string' && e.message.includes('STATUTORY_VIOLATION')) {
+      return badRequest(e.message)
     }
     if (e.message?.startsWith('CROSS_PROJECT_POOLING_VIOLATION')) {
       return badRequest(e.message)
@@ -1087,7 +1144,7 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    const actorId = staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'system')
+    const actorId = (staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'system')).slice(0, 64)
 
     // 1. If contribution_id is determined, attach at contribution level
     if (targetContributionId) {

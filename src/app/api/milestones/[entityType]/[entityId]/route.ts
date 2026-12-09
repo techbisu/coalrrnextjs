@@ -106,7 +106,7 @@ export async function POST(
         authority,
         reference_no,
         milestone_date: new Date(),
-        outcome: outcome || 'APPROVED',
+        outcome: outcome || 'COMPLETED',
         remarks,
         proof_document_id: document_id,
         user_id: String(auth.user?.id || 'system'),

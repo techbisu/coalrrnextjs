@@ -184,6 +184,7 @@ function getStatusBadgeClass(status: string): string {
 export function AllotmentDocketView({ allotmentId }: AllotmentDocketViewProps) {
   const queryClient = useQueryClient()
   const t = useAppTranslation('rnr')
+  const tWorkflow = useAppTranslation('workflow')
 
   const { data, isLoading, error } = useQuery<DocketResponse>({
     queryKey: ['allotment-docket', allotmentId],
@@ -297,6 +298,43 @@ export function AllotmentDocketView({ allotmentId }: AllotmentDocketViewProps) {
     },
   })
 
+  const claimMutation = useMutation({
+    mutationFn: async ({
+      processId,
+      action,
+    }: {
+      processId: string
+      action: 'CLAIM' | 'RELEASE'
+    }) => {
+      const res = await fetch('/api/workflow/spine/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ processId, action }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to update desk claim')
+      }
+      return json
+    },
+    onSuccess: (_res, vars) => {
+      toast.success(
+        vars.action === 'CLAIM'
+          ? tWorkflow('claim_success', 'Proposal pinned to your desk')
+          : tWorkflow('release_success', 'Proposal released from your desk')
+      )
+      queryClient.invalidateQueries({ queryKey: ['allotment-docket', allotmentId] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-inbox'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-spine-inbox'] })
+      queryClient.invalidateQueries({ queryKey: ['colony-detail'] })
+    },
+    onError: (err: Error) => {
+      toast.error(t('colony.claim_failed', 'Failed to claim workflow'), {
+        description: err.message,
+      })
+    },
+  })
+
   const translateValidation = React.useCallback(
     (key: string) => t(key, VALIDATION_FALLBACKS[key] ?? key),
     [t]
@@ -340,6 +378,13 @@ export function AllotmentDocketView({ allotmentId }: AllotmentDocketViewProps) {
   const hasCloseTransition = transitions.some((tr) => tr.to === 'CLOSED')
   const linearStates = workflow.states.filter((s) => s.state_code !== 'CANCELLED')
   const currentStepIdx = linearStates.findIndex((s) => s.state_code === docket.status)
+  const isTerminalState =
+    Boolean(workflow.currentState?.isTerminal) ||
+    docket.status === 'CLOSED' ||
+    docket.status === 'CANCELLED'
+  const workflowProcessId = workflow.process?.id ?? null
+  const isClaimed = Boolean(workflow.claim?.isClaimed)
+  const isClaimedByMe = Boolean(workflow.claim?.isClaimedByMe)
 
   const handleActionClick = (tr: (typeof transitions)[number]) => {
     form.setValue('action', tr.action, { shouldValidate: false })
@@ -529,16 +574,79 @@ export function AllotmentDocketView({ allotmentId }: AllotmentDocketViewProps) {
       {/* Workflow Action Panel (React Hook Form + Shared Zod Schema) */}
       <Card className="border-border/60 shadow-xs">
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-success-600" />
-            {t('docket.action_panel_title', 'Workflow Action Panel')}
-          </CardTitle>
-          <CardDescription className="text-xs">
-            {t(
-              'docket.action_panel_desc',
-              'Advance, return, or cancel this docket with mandatory statutory justification (minimum 20 characters).'
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="space-y-1">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-success-600" />
+                {t('docket.action_panel_title', 'Workflow Action Panel')}
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {t(
+                  'docket.action_panel_desc',
+                  'Advance, return, or cancel this docket with mandatory statutory justification (minimum 20 characters).'
+                )}
+              </CardDescription>
+            </div>
+
+            {workflowProcessId && !isTerminalState && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {!isClaimed ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={claimMutation.isPending}
+                    onClick={() =>
+                      claimMutation.mutate({ processId: workflowProcessId, action: 'CLAIM' })
+                    }
+                    className="h-8 text-xs gap-1.5"
+                  >
+                    {claimMutation.isPending && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    {t('colony.claim_to_desk', 'Claim to My Desk')}
+                  </Button>
+                ) : isClaimedByMe ? (
+                  <>
+                    <Badge
+                      variant="outline"
+                      data-testid="docket-claimed-badge"
+                      className="border-success-500/40 bg-success-500/10 text-success-700 dark:text-success-300 text-xs gap-1"
+                    >
+                      <UserCheck className="h-3 w-3" />
+                      {tWorkflow('claimed_by_you', 'Claimed by You')}
+                    </Badge>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={claimMutation.isPending}
+                      onClick={() =>
+                        claimMutation.mutate({ processId: workflowProcessId, action: 'RELEASE' })
+                      }
+                      className="h-8 text-xs gap-1.5"
+                    >
+                      {claimMutation.isPending && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      {tWorkflow('release_claim', 'Release / Unclaim Desk')}
+                    </Button>
+                  </>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    data-testid="docket-claimed-badge"
+                    className="border-warning-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs gap-1"
+                  >
+                    <UserCheck className="h-3 w-3" />
+                    {workflow.claim?.claimedBy
+                      ? `${tWorkflow('claimed_by', 'Claimed by')} #${workflow.claim.claimedBy}`
+                      : tWorkflow('claimed_by', 'Claimed by')}
+                  </Badge>
+                )}
+              </div>
             )}
-          </CardDescription>
+          </div>
         </CardHeader>
         <CardContent>
           {transitions.length === 0 ? (

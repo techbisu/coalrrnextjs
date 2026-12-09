@@ -9,7 +9,7 @@
 import { IUseCase, Result, Ok, Fail } from '@/core'
 import { MODULE_CODES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { nowEpoch } from '@/shared/utils/epoch'
-import { randomUUID } from 'crypto'
+import { v4 as randomUUID } from 'uuid'
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
 
 export interface ReleasePlotsToM3Request {

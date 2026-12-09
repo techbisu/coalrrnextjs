@@ -279,7 +279,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
         id: 'rates',
         label: t('tabs.rates', 'Rates'),
         icon: Landmark,
-        content: <div className="p-4">{t('tabs.rates', 'Rates')}</div>,
+        content: <ProposalRatesTab schedule={schedule} />,
       },
       {
         id: 'milestones',

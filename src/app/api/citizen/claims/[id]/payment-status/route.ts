@@ -7,10 +7,13 @@ import { hasRole, isPrivileged, hasPermission } from '@/core/authorization/utils
 import { db } from '@/lib/db'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { parseTimestamp } from '@/shared/utils/epoch'
+import { isPaymentEligibleClaimState, isPublishedPayrollAwardState } from '@/shared/utils/claim.utils'
+
+type MappedDisbursementStatus = 'PENDING' | 'APPROVED' | 'RELEASED' | 'SETTLED' | 'PAID'
 
 type Ctx = { params: Promise<{ id: string }> }
 
-function mapDisbursementStatus(orderStatus?: string | null, rtgsStatus?: string | null): 'PENDING' | 'APPROVED' | 'RELEASED' | 'SETTLED' | 'PAID' {
+function mapDisbursementStatus(orderStatus?: string | null, rtgsStatus?: string | null): MappedDisbursementStatus {
   if (!orderStatus) return 'PENDING'
   const s = orderStatus.toUpperCase()
   const r = (rtgsStatus || '').toUpperCase()
@@ -45,7 +48,13 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const claim = await db.form_i_claim.findUnique({
       where: { id },
       include: {
-        compensation_payroll_line: true,
+        compensation_payroll_line: {
+          include: {
+            compensation_payroll: {
+              select: { state: true, award_no: true },
+            },
+          },
+        },
       },
     })
 
@@ -95,32 +104,33 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       }
     }
 
-    // Find linked order lines and orders
-    const [orderLine, matchedOrders] = await Promise.all([
-      db.order_line.findFirst({
-        where: { claim_id: claim.id },
-        include: { order: true },
-      }),
-      claim.citizen_id_hash
-        ? db.order.findMany({
-            where: { payee_pan_hash: claim.citizen_id_hash },
-          })
-        : Promise.resolve([]),
-    ])
+    // Find order lines linked specifically to this claim
+    const orderLine = await db.order_line.findFirst({
+      where: { claim_id: claim.id },
+      include: { order: true },
+    })
 
-    const order = orderLine?.order || (matchedOrders.length > 0 ? matchedOrders[0] : null)
+    const order = orderLine?.order || null
 
     const payrollLines = claim.compensation_payroll_line || []
-    const totalPayrollAward = payrollLines.reduce(
+    const publishedPayrollLines = payrollLines.filter((p: any) =>
+      isPublishedPayrollAwardState(p.compensation_payroll?.state)
+    )
+    const totalPayrollAward = publishedPayrollLines.reduce(
       (sum, p) => sum + (Number(p.total_award) || 0),
       0
     )
 
-    const totalAward = Number(
-      order?.total_amount ?? (totalPayrollAward > 0 ? totalPayrollAward : 0)
-    )
+    const hasPublishedAward = publishedPayrollLines.length > 0 && totalPayrollAward > 0
+    const isAwardedOrEligible = Boolean(order) || (hasPublishedAward && isPaymentEligibleClaimState(claim.state))
 
-    const disbursementStatus = mapDisbursementStatus(order?.status, order?.rtgs_status)
+    const totalAward = isAwardedOrEligible
+      ? Number(order?.total_amount ?? (totalPayrollAward > 0 ? totalPayrollAward : 0))
+      : 0
+
+    const disbursementStatus: MappedDisbursementStatus | null = isAwardedOrEligible
+      ? mapDisbursementStatus(order?.status, order?.rtgs_status)
+      : null
 
     const rawBankAcct = claim.bank_account_number || ''
     const acctLast4 = rawBankAcct ? rawBankAcct.slice(-4) : ''
@@ -130,12 +140,12 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       claim_code: claim.claim_code,
       total_award: totalAward,
       disbursement_status: disbursementStatus,
-      release_date: toIso(order?.executed_ts),
-      settlement_date: toIso(order?.reconciled_ts),
+      release_date: isAwardedOrEligible ? toIso(order?.executed_ts) : null,
+      settlement_date: isAwardedOrEligible ? toIso(order?.reconciled_ts) : null,
       bank_name: claim.bank_name || null,
       account_number_mask: acctLast4 ? `•••• ${acctLast4}` : null,
       ifsc: claim.bank_ifsc || null,
-      reference_number: order?.order_no || order?.rtgs_urn || null,
+      reference_number: isAwardedOrEligible ? (order?.order_no || order?.rtgs_urn || null) : null,
     }
 
     return ok(status)

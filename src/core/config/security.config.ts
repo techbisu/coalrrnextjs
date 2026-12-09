@@ -1,9 +1,114 @@
 /**
- * Security configuration — inactivity timeouts, session update debounce.
- * All values are env-overridable; never hardcode durations inline.
+ * Security configuration — inactivity timeouts, session update debounce, framing headers.
+ * All values are env-overridable; never hardcode durations or origins inline.
  *
  * Config: added to security.config.ts (S2 plan).
  */
+import { env } from './env'
+
+export type FramingMode = 'strict' | 'document' | 'documentViewer'
+
+export interface FramingPolicy {
+  readonly xFrameOptions?: 'DENY' | 'SAMEORIGIN'
+  readonly frameAncestors: string
+  readonly frameSrc: string
+  readonly objectSrc: string
+}
+
+const DEV_DEFAULT_FRAME_ANCESTORS = [
+  "'self'",
+  'http://localhost:3000',
+  'http://localhost:3030',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:3030',
+] as const
+
+function normalizeCspSourceToken(token: string): string {
+  const trimmed = token.trim()
+  const unquoted = trimmed.toLowerCase().replace(/^'+|'+$/g, '')
+  if (unquoted === 'self') return "'self'"
+  if (unquoted === 'none') return "'none'"
+  return trimmed
+}
+
+function resolveFrameAncestorsPolicy(
+  mode: FramingMode,
+  rawEnvValue: string | undefined,
+  nodeEnv: string
+): { frameAncestors: string; xFrameOptions?: 'DENY' | 'SAMEORIGIN' } {
+  const trimmed = rawEnvValue?.trim()
+
+  if (trimmed) {
+    const tokens = trimmed
+      .split(/[\s,]+/)
+      .map(normalizeCspSourceToken)
+      .filter(Boolean)
+
+    if (tokens.length > 0) {
+      if (tokens.every((t) => t === "'none'")) {
+        return mode === 'strict'
+          ? { frameAncestors: "'none'", xFrameOptions: 'DENY' }
+          : { frameAncestors: "'self'", xFrameOptions: 'SAMEORIGIN' }
+      }
+
+      const nonNoneTokens = tokens.filter((t) => t !== "'none'")
+      const deduped = Array.from(
+        new Set(nonNoneTokens.includes("'self'") ? nonNoneTokens : ["'self'", ...nonNoneTokens])
+      )
+      const hasExternalOrigins = deduped.some((t) => t !== "'self'")
+
+      return {
+        frameAncestors: deduped.join(' '),
+        xFrameOptions: hasExternalOrigins ? undefined : 'SAMEORIGIN',
+      }
+    }
+  }
+
+  if (nodeEnv === 'development') {
+    return {
+      frameAncestors: DEV_DEFAULT_FRAME_ANCESTORS.join(' '),
+      xFrameOptions: undefined,
+    }
+  }
+
+  if (mode === 'strict') {
+    return { frameAncestors: "'none'", xFrameOptions: 'DENY' }
+  }
+  return { frameAncestors: "'self'", xFrameOptions: 'SAMEORIGIN' }
+}
+
+function buildFramingPolicy(mode: FramingMode): FramingPolicy {
+  const { frameAncestors, xFrameOptions } = resolveFrameAncestorsPolicy(
+    mode,
+    env.CSP_FRAME_ANCESTORS,
+    env.NODE_ENV
+  )
+
+  if (mode === 'documentViewer') {
+    return {
+      xFrameOptions,
+      frameAncestors,
+      frameSrc: "'self' blob:",
+      objectSrc: "'self' blob:",
+    }
+  }
+
+  if (mode === 'document') {
+    return {
+      xFrameOptions,
+      frameAncestors,
+      frameSrc: "'self'",
+      objectSrc: "'self'",
+    }
+  }
+
+  return {
+    xFrameOptions,
+    frameAncestors,
+    frameSrc: "'self'",
+    objectSrc: "'none'",
+  }
+}
 /**
  * Sandbox attribute tokens for untrusted arbitrary HTML preview iframes.
  * Enforces least-privilege while allowing script execution and popup links.
@@ -99,26 +204,23 @@ export const securityConfig = {
     ] as const,
 
     /**
+     * Default allowed frame ancestors in development when CSP_FRAME_ANCESTORS is unset.
+     */
+    devDefaultFrameAncestors: DEV_DEFAULT_FRAME_ANCESTORS,
+
+    /**
      * Framing policy directives per route type for clickjacking mitigation.
+     * Driven by CSP_FRAME_ANCESTORS (via env.ts) and NODE_ENV.
      */
     framing: {
-      strict: {
-        xFrameOptions: 'DENY',
-        frameAncestors: "'none'",
-        frameSrc: "'self'",
-        objectSrc: "'none'",
+      get strict(): FramingPolicy {
+        return buildFramingPolicy('strict')
       },
-      document: {
-        xFrameOptions: 'SAMEORIGIN',
-        frameAncestors: "'self'",
-        frameSrc: "'self'",
-        objectSrc: "'self'",
+      get document(): FramingPolicy {
+        return buildFramingPolicy('document')
       },
-      documentViewer: {
-        xFrameOptions: 'SAMEORIGIN',
-        frameAncestors: "'self'",
-        frameSrc: "'self' blob:",
-        objectSrc: "'self' blob:",
+      get documentViewer(): FramingPolicy {
+        return buildFramingPolicy('documentViewer')
       },
     },
 

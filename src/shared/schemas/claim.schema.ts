@@ -178,6 +178,8 @@ export type PlotEntryInput = z.infer<typeof plotEntrySchema>
 export const approveClaimSchema = z.object({
   remarks: z.string().optional(),
   heir_verified: z.boolean().optional(),
+  /** Optional: share-register slice to link for UNVERIFIED claims (adjudication). */
+  share_reg_id: z.string().optional(),
 })
 
 export type ApproveClaimInput = z.infer<typeof approveClaimSchema>

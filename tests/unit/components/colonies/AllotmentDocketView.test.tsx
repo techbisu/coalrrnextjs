@@ -78,7 +78,13 @@ function buildDocketFetchMock(options: {
     blockedReason?: string
     metadata?: { label?: string }
   }>
+  claim?: {
+    isClaimed: boolean
+    claimedBy: number | null
+    isClaimedByMe: boolean
+  } | null
   onAdvance?: (body: Record<string, unknown>) => void
+  onClaim?: (body: Record<string, unknown>) => void
 }) {
   const states = Object.values(RNR_ALLOTMENT_STATES).map((code, idx) => ({
     state_code: code,
@@ -144,7 +150,10 @@ function buildDocketFetchMock(options: {
               process: { id: 'proc-allot-100', current_state: options.status },
               states,
               availableTransitions: options.availableTransitions,
-              claim: { isClaimed: true },
+              claim:
+                options.claim !== undefined
+                  ? options.claim
+                  : { isClaimed: true, claimedBy: null, isClaimedByMe: false },
             },
             history: [
               {
@@ -177,6 +186,18 @@ function buildDocketFetchMock(options: {
             fromState: options.status,
             toState: body.toState,
           },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (url === '/api/workflow/spine/claim' && method === 'POST') {
+      const body = JSON.parse(String(init?.body || '{}'))
+      options.onClaim?.(body)
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          data: { id: body.processId, claimedBy: body.action === 'CLAIM' ? 101 : null },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       )
@@ -316,6 +337,80 @@ describe('AllotmentDocketView', () => {
       action: 'CLOSE_DEED',
       toState: 'CLOSED',
       deed_reg_no: 'DEED/ECL/2026/0091',
+    })
+  })
+
+  it('renders Claim to My Desk when unclaimed and posts CLAIM to /api/workflow/spine/claim', async () => {
+    const onClaim = vi.fn()
+    vi.stubGlobal(
+      'fetch',
+      buildDocketFetchMock({
+        status: 'PAF_ELIGIBILITY_VERIFIED',
+        civicAmenitiesCertified: false,
+        availableTransitions: [
+          {
+            action: 'CONFIRM_DISPLACED',
+            to: 'DISPLACED_STATUS_CONFIRMED',
+            allowed: true,
+            metadata: { label: 'Confirm Displaced Status' },
+          },
+        ],
+        claim: { isClaimed: false, claimedBy: null, isClaimedByMe: false },
+        onClaim,
+      })
+    )
+
+    renderWithClient(<AllotmentDocketView allotmentId="allot-uuid-100" />)
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Claim to My Desk/i })).toBeTruthy()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Claim to My Desk/i }))
+
+    await waitFor(() => {
+      expect(onClaim).toHaveBeenCalledWith({
+        processId: 'proc-allot-100',
+        action: 'CLAIM',
+      })
+    })
+    expect(toastSuccessMock).toHaveBeenCalled()
+  })
+
+  it('renders Claimed by You badge and Release button when claimed by current user', async () => {
+    const onClaim = vi.fn()
+    vi.stubGlobal(
+      'fetch',
+      buildDocketFetchMock({
+        status: 'PAF_ELIGIBILITY_VERIFIED',
+        civicAmenitiesCertified: false,
+        availableTransitions: [
+          {
+            action: 'CONFIRM_DISPLACED',
+            to: 'DISPLACED_STATUS_CONFIRMED',
+            allowed: true,
+            metadata: { label: 'Confirm Displaced Status' },
+          },
+        ],
+        claim: { isClaimed: true, claimedBy: 101, isClaimedByMe: true },
+        onClaim,
+      })
+    )
+
+    renderWithClient(<AllotmentDocketView allotmentId="allot-uuid-100" />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('docket-claimed-badge').textContent).toContain('Claimed by You')
+      expect(screen.getByRole('button', { name: /Release \/ Unclaim Desk/i })).toBeTruthy()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Release \/ Unclaim Desk/i }))
+
+    await waitFor(() => {
+      expect(onClaim).toHaveBeenCalledWith({
+        processId: 'proc-allot-100',
+        action: 'RELEASE',
+      })
     })
   })
 })

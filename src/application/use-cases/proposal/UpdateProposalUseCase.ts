@@ -48,21 +48,34 @@ export class UpdateProposalUseCase implements IUseCase<UpdateProposalRequest, Up
     // 1. Find proposal
     const proposal = await this.proposalRepository.findById(request.proposalId)
     if (!proposal) {
-      return Fail('Proposal')
+      return Fail('Proposal not found')
     }
 
     // 2. Execute business behavior (includes state validation)
-    const updateResult = proposal.update({
-      proposalTitle: request.proposalTitle,
-      description: request.description,
-      areaOffice: request.area_office,
-      adjacentCollieries: request.adjacent_collieries,
-      notificationDate: request.notification_date,
-      rateTenancyWithEmp: request.rate_tenancy_land_with_emp,
-      rateTenancyNoEmp: request.rate_tenancy_land_no_emp,
-      rateGovtLand: request.rate_govt_land,
-      rateForestLand: request.rate_forest_land,
-    })
+    const hasNonAdjacentFields =
+      request.proposalTitle !== undefined ||
+      request.description !== undefined ||
+      request.area_office !== undefined ||
+      request.notification_date !== undefined ||
+      request.rate_tenancy_land_with_emp !== undefined ||
+      request.rate_tenancy_land_no_emp !== undefined ||
+      request.rate_govt_land !== undefined ||
+      request.rate_forest_land !== undefined
+
+    const updateResult =
+      !hasNonAdjacentFields && request.adjacent_collieries !== undefined && typeof proposal.updateAdjacentCollieries === 'function'
+        ? proposal.updateAdjacentCollieries(request.adjacent_collieries)
+        : proposal.update({
+            proposalTitle: request.proposalTitle,
+            description: request.description,
+            areaOffice: request.area_office,
+            adjacentCollieries: request.adjacent_collieries,
+            notificationDate: request.notification_date,
+            rateTenancyWithEmp: request.rate_tenancy_land_with_emp,
+            rateTenancyNoEmp: request.rate_tenancy_land_no_emp,
+            rateGovtLand: request.rate_govt_land,
+            rateForestLand: request.rate_forest_land,
+          })
 
     if (updateResult.isFailure) {
       return Fail(String(updateResult.error!))
@@ -122,8 +135,10 @@ export class UpdateProposalUseCase implements IUseCase<UpdateProposalRequest, Up
 
     // 5.6 Auto-complete adjacent mines workflow task if adjacent collieries were provided
     if (request.adjacent_collieries !== undefined) {
-      const actorId = parseInt(request.user_id, 10) || 1
-      await this.landAcqWorkflowService.onAdjacentMinesSelected(proposal.id, actorId)
+      const parsedActorId = Number(request.user_id)
+      if (Number.isInteger(parsedActorId) && parsedActorId > 0) {
+        await this.landAcqWorkflowService.onAdjacentMinesSelected(proposal.id, parsedActorId)
+      }
     }
 
     // 6. Return response

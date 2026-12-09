@@ -14,6 +14,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { authConfig } from '@/core/config/auth.config'
+import { isCookieSecure } from '@/lib/utils/cookie'
 import {
   SecurityHeadersStage,
   HostValidationStage,
@@ -23,6 +24,46 @@ import {
 
 // Regular expression matching static files and Next.js internal assets
 const STATIC_ASSET_REGEX = /\.(svg|png|jpg|jpeg|gif|webp|ico|css|js)$/i
+
+const RSC_VARY_HEADERS = [
+  'RSC',
+  'Next-Router-State-Tree',
+  'Next-Router-Prefetch',
+  'Next-Router-Segment-Prefetch',
+  'Next-Url',
+] as const
+
+/**
+ * Prevent browser/proxy cache collisions between RSC Flight (`text/x-component`)
+ * responses and full HTML document (`text/html`) navigations on dynamic routes.
+ */
+function applyNavigationHeaders(pathname: string, res: NextResponse): NextResponse {
+  if (pathname.startsWith('/api/') || isStaticAssetRequest(pathname)) {
+    return res
+  }
+
+  const existingVary = res.headers.get('Vary')
+  const varyTokens = new Set(
+    (existingVary ?? '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean)
+  )
+  const lowerTokens = new Set(Array.from(varyTokens).map((t) => t.toLowerCase()))
+  for (const header of RSC_VARY_HEADERS) {
+    if (!lowerTokens.has(header.toLowerCase())) {
+      varyTokens.add(header)
+      lowerTokens.add(header.toLowerCase())
+    }
+  }
+  res.headers.set('Vary', Array.from(varyTokens).join(', '))
+
+  if (!res.headers.has('Cache-Control')) {
+    res.headers.set('Cache-Control', 'private, no-cache, no-store, max-age=0, must-revalidate')
+  }
+
+  return res
+}
 
 /**
  * Check if the request targets a static asset that should bypass security checks.
@@ -81,28 +122,17 @@ function isInternalStaffRoute(pathname: string): boolean {
   )
 }
 
-function isCookieSecure(): boolean {
-  if (process.env.COOKIE_SECURE !== undefined) {
-    return process.env.COOKIE_SECURE === 'true' || process.env.COOKIE_SECURE === '1'
-  }
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || ''
-  if (appUrl.startsWith('http://') && !appUrl.includes('https://')) {
-    return false
-  }
-  return process.env.NODE_ENV === 'production' && !process.env.ALLOW_HTTP_COOKIES
-}
-
 /**
  * Clear authentication and activity cookies for a specific realm with Max-Age=0.
  */
-function clearRealmCookies(res: NextResponse, realm: 'citizen' | 'staff'): void {
+function clearRealmCookies(res: NextResponse, realm: 'citizen' | 'staff', req?: NextRequest): void {
   const expiredOpts = {
     maxAge: 0,
     path: '/',
     expires: new Date(0),
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: isCookieSecure(),
+    secure: isCookieSecure(req),
   }
   if (realm === 'citizen') {
     res.cookies.set(authConfig.cookies.citizenSession, '', expiredOpts)
@@ -116,9 +146,9 @@ function clearRealmCookies(res: NextResponse, realm: 'citizen' | 'staff'): void 
 /**
  * Clear all authentication and activity cookies with Max-Age=0.
  */
-function clearAuthCookies(res: NextResponse): void {
-  clearRealmCookies(res, 'staff')
-  clearRealmCookies(res, 'citizen')
+function clearAuthCookies(res: NextResponse, req?: NextRequest): void {
+  clearRealmCookies(res, 'staff', req)
+  clearRealmCookies(res, 'citizen', req)
 }
 
 /**
@@ -227,9 +257,9 @@ export function proxy(req: NextRequest): NextResponse {
     }
 
     // Clear active session and timestamp cookies with Max-Age=0
-    clearAuthCookies(response)
+    clearAuthCookies(response, req)
 
-    return SecurityHeadersStage.apply(req, response)
+    return SecurityHeadersStage.apply(req, applyNavigationHeaders(pathname, response))
   }
 
   const secondaryRealm: 'citizen' | 'staff' | null = bothCookiesPresent
@@ -252,7 +282,7 @@ export function proxy(req: NextRequest): NextResponse {
     // If pathname === '/' or targets internal dashboard/staff routes, redirect immediately to /citizen
     if (isCitizen && isInternalStaffRoute(pathname)) {
       const redirectRes = NextResponse.redirect(new URL('/citizen', req.url))
-      return SecurityHeadersStage.apply(req, redirectRes)
+      return SecurityHeadersStage.apply(req, applyNavigationHeaders(pathname, redirectRes))
     }
 
     // When an enterprise staff user is active and requests /citizen or /citizen/:path*
@@ -263,7 +293,7 @@ export function proxy(req: NextRequest): NextResponse {
       (pathname === '/citizen' || pathname.startsWith('/citizen/'))
     ) {
       const redirectRes = NextResponse.redirect(new URL('/', req.url))
-      return SecurityHeadersStage.apply(req, redirectRes)
+      return SecurityHeadersStage.apply(req, applyNavigationHeaders(pathname, redirectRes))
     }
   }
 
@@ -313,7 +343,7 @@ export function proxy(req: NextRequest): NextResponse {
   })
 
   if (secondaryExpired && secondaryRealm) {
-    clearRealmCookies(response, secondaryRealm)
+    clearRealmCookies(response, secondaryRealm, req)
   }
 
   // Sliding window: refresh activity timestamp for active sessions (never on logout routes or cleared cookies)
@@ -335,12 +365,12 @@ export function proxy(req: NextRequest): NextResponse {
       path: '/',
       httpOnly: true,
       sameSite: 'lax',
-      secure: isCookieSecure(),
+      secure: isCookieSecure(req),
     })
   }
 
-  // 8. Apply Security Headers
-  return SecurityHeadersStage.apply(req, response)
+  // 8. Apply Navigation Cache/Vary Guards & Security Headers
+  return SecurityHeadersStage.apply(req, applyNavigationHeaders(pathname, response))
 }
 
 // Backward-compatible alias if needed during transition

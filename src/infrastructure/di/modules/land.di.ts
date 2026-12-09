@@ -13,6 +13,7 @@ import { GetClaimsUseCase } from '@/application/use-cases/land-acquisition/claim
 import { SubmitClaimUseCase } from '@/application/use-cases/land-acquisition/claims/SubmitClaimUseCase'
 import { EventBus } from '@/core/notifications/EventBus'
 import { UpdateDraftClaimUseCase } from '@/application/use-cases/land-acquisition/claims/UpdateDraftClaimUseCase'
+import { Audit } from '@/core/audit/services/AuditService'
 // (GetPlotsUseCase consolidated into PlotQueryService)
 import { PlotSchedulePrerequisitePlugin } from '@/modules/land-acquisition/plugins/PlotSchedulePrerequisitePlugin'
 import { entityPrerequisiteRegistry } from '@/core/workflow/plugins/EntityPrerequisiteRegistry'
@@ -84,7 +85,7 @@ const globalForLandDI = globalThis as unknown as {
 
 export const getClaimsUseCase = new GetClaimsUseCase(claimRepository)
 export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new SubmitClaimUseCase(claimRepository, plotRepository, EventBus)
-export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?? new UpdateDraftClaimUseCase(claimRepository)
+export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?? new UpdateDraftClaimUseCase(claimRepository, Audit)
 
 export const transitionClaimStateUseCase = globalForLandDI.transitionClaimStateUseCase ?? new TransitionClaimStateUseCase(claimRepository)
 export const approveClaimUseCase = globalForLandDI.approveClaimUseCase ?? new ApproveClaimUseCase(transactionManager, materializeClaimUseCase)

@@ -3,19 +3,12 @@ import { verifyOTP } from '@/lib/otp'
 import { RegistrationContactTokenService } from '@/modules/admin/users/application/services/RegistrationContactTokenService'
 import { ok, badRequest, serverError } from '../../../_lib'
 import type { NextRequest } from 'next/server'
-import { z } from 'zod'
-
-const VerifyOtpSchema = z.object({
-  sessionId: z.string().min(1, 'Session ID is required'),
-  otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
-  contact: z.string().trim().min(1, 'Contact value is required'),
-  type: z.enum(['email', 'mobile']),
-})
+import { eclVerifyOtpSchema } from '@/shared/schemas/ecl-registration.schema'
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const parsed = VerifyOtpSchema.safeParse(body)
+    const parsed = eclVerifyOtpSchema.safeParse(body)
     if (!parsed.success) {
       return badRequest('Invalid request body: ' + parsed.error.issues.map((i) => i.message).join(', '))
     }

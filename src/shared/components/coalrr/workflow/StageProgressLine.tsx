@@ -201,18 +201,18 @@ export function StageProgressLine({
       ? {
           icon: AlertTriangle,
           label: t('stepper.branch_incomplete', 'Incomplete — Obstruction Pending'),
-          cls: 'border-warning-500/40 bg-warning-50 text-warning-700 dark:bg-warning-950/40 dark:text-warning-300',
+ cls: 'border-warning/40 bg-warning-soft text-warning-soft-foreground ',
         }
       : currentStateCode === P.REJECTED
       ? {
           icon: XCircle,
           label: t('stepper.branch_rejected', 'Rejected — Re-survey Required'),
-          cls: 'border-destructive-500/40 bg-destructive-50 text-destructive-700 dark:bg-destructive-950/40 dark:text-destructive-300',
+ cls: 'border-destructive/40 bg-destructive-soft text-destructive dark:text-destructive',
         }
       : {
           icon: AlertTriangle,
           label: currentMatchedState?.label || currentStateCode,
-          cls: 'border-warning-500/40 bg-warning-50 text-warning-700 dark:bg-warning-950/40 dark:text-warning-300',
+ cls: 'border-warning/40 bg-warning-soft text-warning-soft-foreground ',
         }
 
   return (

@@ -234,7 +234,7 @@ export function CitizenNominationView({
     setNomineeName(m.member_name || m.name || '')
     setRelationship(m.relation || m.relationship || 'Son')
     if (m.gender) setGender(m.gender === 'F' || m.gender === 'Female' ? 'Female' : 'Male')
-    if (m.pan_last4 && citizen.pan_number) {
+    if (m.pan_last4) {
       setNomineePan(`PAN••••${m.pan_last4}`)
     }
     if (m.aadhaar_last4) {
@@ -244,11 +244,25 @@ export function CitizenNominationView({
   }
 
   // Handle relationship change with auto-fill for Self
-  const handleRelationshipChange = (val: string) => {
+  const handleRelationshipChange = async (val: string) => {
     setRelationship(val)
     if (val === 'Self' && citizen) {
       if (citizen.full_name) setNomineeName(citizen.full_name)
-      if (citizen.pan_number) setNomineePan(citizen.pan_number)
+      if (citizen.pan_number) {
+        setNomineePan(citizen.pan_number)
+      } else {
+        try {
+          const res = await fetch('/api/citizen/auth/me')
+          if (res.ok) {
+            const json = await res.json()
+            if (json?.citizen?.pan_number) {
+              setNomineePan(json.citizen.pan_number)
+            }
+          }
+        } catch {
+          // User can enter PAN manually if lookup fails
+        }
+      }
       toast.success('Self particulars prefilled from verified Landowner profile')
     }
   }
@@ -496,7 +510,7 @@ export function CitizenNominationView({
                       className={cn(
                         'flex h-9 w-8 items-center justify-center rounded-lg text-xs font-bold shrink-0',
                         isCurrent
-                          ? 'bg-success-600 text-white'
+                          ? 'bg-success-solid text-white'
                           : isDone
                           ? 'bg-success-500/20 text-success-600'
                           : 'bg-muted text-muted-foreground'
@@ -653,9 +667,10 @@ export function CitizenNominationView({
                 </Button>
                 <Button
                   size="sm"
+                  variant="success"
                   disabled={selectedPlotIds.size === 0}
                   onClick={() => setWizardStep(2)}
-                  className="bg-success-600 hover:bg-success-700 text-white gap-1.5"
+                  className="gap-1.5"
                 >
                   Continue to Nominee Details <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -854,6 +869,7 @@ export function CitizenNominationView({
                 </Button>
                 <Button
                   size="sm"
+                  variant="success"
                   disabled={
                     submitNominationMutation.isPending ||
                     !nomineeName.trim() ||
@@ -861,7 +877,7 @@ export function CitizenNominationView({
                     !declarationAccepted
                   }
                   onClick={() => submitNominationMutation.mutate()}
-                  className="bg-success-600 hover:bg-success-700 text-white gap-1.5"
+                  className="gap-1.5"
                 >
                   {submitNominationMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -934,9 +950,9 @@ export function CitizenNominationView({
                   <div className="flex flex-wrap gap-3 pt-3">
                     <Button
                       asChild
-                      variant="default"
+                      variant="success"
                       size="sm"
-                      className="bg-success-600 hover:bg-success-700 text-white gap-2 text-xs"
+                      className="gap-2 text-xs"
                     >
                       <a
                         href={`/api/claims/nomination-form-a/download?pool_id=${activePoolId}${activeContributionId ? `&contribution_id=${activeContributionId}` : ''}&format=pdf`}
@@ -973,8 +989,9 @@ export function CitizenNominationView({
                 </Button>
                 <Button
                   size="sm"
+                  variant="success"
                   onClick={() => setWizardStep(4)}
-                  className="bg-success-600 hover:bg-success-700 text-white gap-1.5"
+                  className="gap-1.5"
                 >
                   Proceed to Upload Signed Copy <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -1050,11 +1067,12 @@ export function CitizenNominationView({
               </div>
               <Button
                 size="sm"
+                variant="success"
                 onClick={() => {
                   setActiveMainTab('wizard')
                   setWizardStep(1)
                 }}
-                className="bg-success-600 hover:bg-success-700 text-white gap-1.5 text-xs"
+                className="gap-1.5 text-xs"
               >
                 <Plus className="h-3.5 w-3.5" /> New Nomination Act
               </Button>
@@ -1069,11 +1087,12 @@ export function CitizenNominationView({
                 </p>
                 <Button
                   size="sm"
+                  variant="success"
                   onClick={() => {
                     setActiveMainTab('wizard')
                     setWizardStep(1)
                   }}
-                  className="bg-success-600 hover:bg-success-700 text-white text-xs mt-2"
+                  className="text-xs mt-2"
                 >
                   Start Form-A Nomination
                 </Button>
@@ -1221,7 +1240,7 @@ export function CitizenNominationView({
                               <div className="space-y-0.5">
                                 <div className="flex items-center gap-1.5">
                                   <span className="font-semibold text-foreground">Your Contributed Share:</span>
-                                  <Badge className="text-xs font-mono bg-success-600 text-white font-bold py-0 px-1.5">
+                                  <Badge className="text-xs font-mono bg-success-solid text-white font-bold py-0 px-1.5">
                                     {formatNumber(myShareAcres > 0 ? myShareAcres : nom.pooled_acreage, 4)} Ac
                                   </Badge>
                                 </div>
@@ -1332,7 +1351,8 @@ export function CitizenNominationView({
                             )
                             setUploadModalOpen(true)
                           }}
-                          className="h-9 text-xs bg-success-600 hover:bg-success-700 text-white gap-1.5"
+                          className="h-9 text-xs gap-1.5"
+                          variant="success"
                         >
                           <UploadCloud className="h-3.5 w-3.5" />
                           {(nom.my_signed_form_a_doc_id || nom.signed_form_a_doc_id) ? 'Replace Signed Copy' : 'Upload Signed Copy'}

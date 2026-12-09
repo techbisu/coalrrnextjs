@@ -110,14 +110,18 @@ const envSchema = z.object({
   CRON_SECRET: z.string().optional(),
   FILE_TOKEN_SECRET: z.string().optional(),
   ENABLE_DEV_ENDPOINTS: z.string().optional().transform(v => v === 'true'),
+
+  // Security Headers — space-separated allowed CSP frame-ancestors origins
+  CSP_FRAME_ANCESTORS: z.string().optional(),
 })
 
 // Sanitize env values (strips surrounding quotes and CRLF from container --env-file)
+export function sanitizeEnvValue<T>(val: T): T {
+  return (typeof val === 'string' ? val.trim().replace(/^["']|["']$/g, '').trim() : val) as T
+}
+
 const sanitizedEnv = Object.fromEntries(
-  Object.entries(process.env).map(([k, v]) => [
-    k,
-    typeof v === 'string' ? v.trim().replace(/^["']|["']$/g, '').trim() : v,
-  ])
+  Object.entries(process.env).map(([k, v]) => [k, sanitizeEnvValue(v)])
 )
 
 // Validate env vars

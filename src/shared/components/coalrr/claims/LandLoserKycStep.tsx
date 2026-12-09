@@ -41,7 +41,7 @@ export function LandLoserKycStep({
   mobile,
   aadhaarLast4,
   permanentAddress,
-  hmacVerified = true,
+  hmacVerified = false,
 }: LandLoserKycStepProps) {
   const [checking, setChecking] = React.useState(false)
   const [detectedProfile, setDetectedProfile] = React.useState<any>(null)
@@ -96,16 +96,18 @@ export function LandLoserKycStep({
         setDetectedProfile(data.profile)
         onProfileDetected(data.profile)
         toast.success(`Existing Land Loser profile detected: ${data.profile.full_name}`)
+        // Only unlock the form once the lookup has verifiably succeeded
+        setOtpVerified(true)
+        toast.success('PAN Validated & Identity Locked', {
+          description: `Permanent Account Number (${validation.cleanValue}) verified. Claim form unlocked below.`,
+        })
       } else {
         setDetectedProfile(null)
         onProfileDetected({ panNumber: validation.cleanValue })
+        // No verifiable profile → do NOT unlock the form
+        setOtpVerified(false)
+        toast.warning('No verified Land Loser profile found for this PAN. Identity not unlocked.')
       }
-
-      // Only unlock the form once the lookup has verifiably succeeded
-      setOtpVerified(true)
-      toast.success('PAN Validated & Identity Locked', {
-        description: `Permanent Account Number (${validation.cleanValue}) verified. Claim form unlocked below.`,
-      })
     } catch {
       // C12 FIX: Network/parse errors must NOT silently verify the citizen.
       setOtpVerified(false)

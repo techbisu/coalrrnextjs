@@ -94,6 +94,9 @@ vi.mock('@/lib/db', () => ({
     user_org_scope: {
       findMany: vi.fn().mockResolvedValue([]),
     },
+    document_template_signature: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     role_has_permission: {
       findMany: vi.fn().mockResolvedValue([]),
     },

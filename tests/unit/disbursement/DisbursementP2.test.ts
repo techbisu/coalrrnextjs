@@ -377,7 +377,9 @@ describe('Disbursement & Permanent Ledger Phase 2 (M8 P2)', () => {
         entry_by: 'user-finance-1',
       })
 
-      const sweepUseCase = new ProcessMonthlyAnnuitiesUseCase(repo)
+      const mockTx = { runInTransaction: <T>(fn: any) => fn({} as any) } as any
+
+      const sweepUseCase = new ProcessMonthlyAnnuitiesUseCase(repo, mockTx)
       // Sweep with cutoff date that covers first 2 months
       const sweepResult = await sweepUseCase.execute({
         cutoff_date: '2026-02-15',

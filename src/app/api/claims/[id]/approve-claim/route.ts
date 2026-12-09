@@ -42,6 +42,14 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       claim_id: id,
       approved_by: approvedBy,
       heir_verified: parsed.data.heir_verified,
+      ...(parsed.data.share_reg_id
+        ? {
+            adjudication: {
+              share_reg_id: parsed.data.share_reg_id,
+              provenance: { source: 'approve-claim-api', actor_user_id: approvedBy },
+            },
+          }
+        : {}),
     })
 
     if (result.isFailure) {

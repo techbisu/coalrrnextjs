@@ -11,6 +11,7 @@ import { Button } from '@/shared/components/ui/button'
 import { ClaimStatusBadge } from '@/shared/components/coalrr/claims/ClaimStatusBadge'
 import { PaymentStatusBadge } from '@/app/citizen/components/PaymentStatusBadge'
 import type { Claim } from '@/shared/components/coalrr/claims/ClaimTypes'
+import { isClaimPublicNoticePublished } from '@/shared/utils/claim.utils'
 
 function formatNumber(value: string | number | undefined | null, decimals = 2): string {
   const num = typeof value === 'number' ? value : parseFloat(String(value || 0))
@@ -40,7 +41,7 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
 }
 
 export interface PaymentStatus {
-  disbursement_status?: string
+  disbursement_status?: string | null
   total_award?: number
 }
 
@@ -90,7 +91,7 @@ export function createCitizenDashboardColumns(
       key: 'payment_status',
       header: t('table.payment_progress', 'Payment Progress'),
       sortable: true,
-      render: (r: Claim) => renderPaymentStatus(r, t, paymentStatusByClaimId),
+      render: (r: Claim) => renderPaymentStatus(r, t, paymentStatusByClaimId, callbacks),
     },
     {
       key: 'sla',
@@ -102,7 +103,7 @@ export function createCitizenDashboardColumns(
       key: 'actions',
       header: t('table.actions', 'Action'),
       align: 'center',
-      render: (r: Claim) => renderActions(r, t, callbacks),
+      render: (r: Claim) => renderActions(r, t, callbacks, paymentStatusByClaimId),
     },
   ] as Column<Claim>[]
 }
@@ -213,17 +214,21 @@ function renderClaimStatus(r: Claim, paymentStatusByClaimId: Map<string, Payment
 function renderPaymentStatus(
   r: Claim,
   t: TranslationFn,
-  paymentStatusByClaimId: Map<string, PaymentStatus>
+  paymentStatusByClaimId: Map<string, PaymentStatus>,
+  callbacks: CitizenDashboardCallbacks
 ) {
   const payStatus = paymentStatusByClaimId.get(r.id)
+  if (!payStatus?.disbursement_status) {
+    return <span className="text-xs text-muted-foreground">—</span>
+  }
   return (
     <div className="flex flex-col gap-1 items-start">
       <PaymentStatusBadge
-        status={payStatus?.disbursement_status}
-        totalAward={payStatus?.total_award}
-        onClick={() => {}}
+        status={payStatus.disbursement_status}
+        totalAward={payStatus.total_award}
+        onClick={() => callbacks.onTrackPayment(r)}
       />
-      {payStatus?.total_award ? (
+      {payStatus.total_award ? (
         <span className="text-xs font-mono font-medium text-muted-foreground">
           ₹{Number(payStatus.total_award).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
         </span>
@@ -233,14 +238,12 @@ function renderPaymentStatus(
 }
 
 function renderSla(r: Claim) {
-  const twEnds = r.transparency_window_ends_at
-    ? new Date(r.transparency_window_ends_at).getTime()
-    : (r.submitted_at
-      ? new Date(r.submitted_at).getTime() + 21 * 86400000
-      : (r.entry_ts
-        ? new Date(r.entry_ts).getTime() + 21 * 86400000
-        : null))
-  if (!twEnds) return <span className="text-xs text-muted-foreground">—</span>
+  // Statutory 21-day objection window begins only when Form-III / Award is published (BR-8)
+  if (!isClaimPublicNoticePublished(r.state) || !r.transparency_window_ends_at) {
+    return <span className="text-xs text-muted-foreground">—</span>
+  }
+  const twEnds = new Date(r.transparency_window_ends_at).getTime()
+  if (isNaN(twEnds)) return <span className="text-xs text-muted-foreground">—</span>
   const days = r.daysRemaining !== null && r.daysRemaining !== undefined
     ? r.daysRemaining
     : Math.ceil((twEnds - Date.now()) / 86400000)
@@ -261,13 +264,19 @@ function renderSla(r: Claim) {
   )
 }
 
-function renderActions(r: Claim, t: TranslationFn, callbacks: CitizenDashboardCallbacks) {
+function renderActions(
+  r: Claim,
+  t: TranslationFn,
+  callbacks: CitizenDashboardCallbacks,
+  paymentStatusByClaimId: Map<string, PaymentStatus>
+) {
   const isSignedSubmitted = !!r.signed_form_i_doc_id
+  const hasPaymentProgress = Boolean(paymentStatusByClaimId.get(r.id)?.disbursement_status)
   return (
     <div className="flex items-center justify-center gap-1 flex-wrap">
       {isSignedSubmitted && (
         <a
-          href={`/api/files/download/${r.signed_form_i_doc_id}`}
+          href={`/api/files/${r.signed_form_i_doc_id}/download`}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 h-9 px-2 text-xs border border-success-600 text-success-700 hover:bg-success-50 dark:text-success-300 dark:border-success-700 dark:hover:bg-success-950/40 shadow-2xs font-semibold rounded-md cursor-pointer"
@@ -310,15 +319,17 @@ function renderActions(r: Claim, t: TranslationFn, callbacks: CitizenDashboardCa
         <Eye className="h-3 w-3" /> {t('actions.view', 'View')}
       </Button>
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => callbacks.onTrackPayment(r)}
-        className="h-9 px-2 gap-1 text-xs border-info-600 text-info-700 hover:bg-info-50 dark:text-info-300 dark:border-info-700 dark:hover:bg-info-950/40 shadow-2xs font-semibold cursor-pointer"
-        title={t('actions.track_payment', 'Track Payment Progress')}
-      >
-        <Landmark className="h-3 w-3" /> {t('actions.payment_progress', 'Payment Progress')}
-      </Button>
+      {hasPaymentProgress && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => callbacks.onTrackPayment(r)}
+          className="h-9 px-2 gap-1 text-xs border-info-600 text-info-700 hover:bg-info-50 dark:text-info-300 dark:border-info-700 dark:hover:bg-info-950/40 shadow-2xs font-semibold cursor-pointer"
+          title={t('actions.track_payment', 'Track Payment Progress')}
+        >
+          <Landmark className="h-3 w-3" /> {t('actions.payment_progress', 'Payment Progress')}
+        </Button>
+      )}
 
       <a
         href={`/api/claims/${encodeURIComponent(r.id)}/acknowledgment`}

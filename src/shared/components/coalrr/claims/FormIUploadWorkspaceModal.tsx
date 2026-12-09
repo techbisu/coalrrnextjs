@@ -9,7 +9,6 @@ import { ClaimStatusBadge } from "./ClaimStatusBadge";
 import type { Claim } from "./ClaimTypes";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { CHECKABLE_ENTITY_TYPES } from "@/core/config/module-codes.config";
 import {
   FileText,
   CheckCircle2,
@@ -205,6 +204,7 @@ export function FormIUploadWorkspaceModal({
       );
       qc.invalidateQueries({ queryKey: ["claims"] });
       qc.invalidateQueries({ queryKey: ["citizen-claims"] });
+      qc.invalidateQueries({ queryKey: ["citizen-capabilities"] });
       onClose();
     } catch (e: any) {
       toast.error("Failed to save document", { description: e.message });
@@ -253,7 +253,7 @@ export function FormIUploadWorkspaceModal({
           <Button
             onClick={handleRealGenerate}
             disabled={isGenerating}
-            className="h-8 gap-1.5 text-xs bg-success-600 hover:bg-success-700 font-bold shadow-2xs"
+            className="h-8 gap-1.5 text-xs bg-success-600 hover:bg-success-700 text-white font-bold shadow-2xs"
           >
             {isGenerating ? (
               <>
@@ -325,8 +325,6 @@ export function FormIUploadWorkspaceModal({
             checklist_item_key="SIGNED_FORM_I"
             label="Signed Form-I Document (PDF/JPG)"
             mode="single"
-            entity_type={CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM}
-            entity_id={claim.id}
             module="SIGNED_FORM_I"
             hideExisting={true}
             disabled={!!claim.signed_form_i_doc_id}
@@ -357,7 +355,7 @@ export function FormIUploadWorkspaceModal({
           className={cn(
             "font-bold gap-1.5 text-xs shadow-2xs",
             claim.signed_form_i_doc_id
-              ? "bg-muted-200 text-muted-500 cursor-not-allowed hover:bg-muted-200"
+              ? "bg-muted-200 text-muted-700 dark:text-muted-300 cursor-not-allowed hover:bg-muted-200"
               : "bg-success-600 hover:bg-success-700 text-white"
           )}
         >

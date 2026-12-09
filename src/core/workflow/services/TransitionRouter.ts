@@ -445,7 +445,9 @@ export async function usersForDesk(
   let holders = await db.model_has_role.findMany({
     where: {
       model_type: 'user',
-      role: { name: matchingRoleNames.length === 1 ? matchingRoleNames[0] : ({ in: matchingRoleNames } as any) },
+      role: {
+        name: { in: matchingRoleNames, mode: 'insensitive' },
+      },
     },
     select: { model_id: true, role: { select: { name: true } } },
   })
@@ -453,7 +455,7 @@ export async function usersForDesk(
   if (holders.length === 0 && matchingRoleNames.length > 1) {
     for (const rName of matchingRoleNames) {
       const h = await db.model_has_role.findMany({
-        where: { model_type: 'user', role: { name: rName } },
+        where: { model_type: 'user', role: { name: { equals: rName, mode: 'insensitive' } } },
         select: { model_id: true, role: { select: { name: true } } },
       })
       if (h.length > 0) {
@@ -463,25 +465,41 @@ export async function usersForDesk(
   }
 
   const userIds = holders.map(h => Number(h.model_id)).filter(n => Number.isFinite(n))
-  if (userIds.length === 0) return []
 
-  const where: Record<string, unknown> = { user_id: { in: userIds }, is_active: true }
+  const where: Record<string, unknown> = { is_active: true }
+  // Only filter by user_id if we have role holders; otherwise return all active users
+  // within scope so the desk is never blank (role fallback applied in mapping below).
+  if (userIds.length > 0) {
+    where.user_id = { in: userIds }
+  }
   if (scope.level === 'AREA' && scope.areaCd) {
     where.user_org_scopes = { some: { area_cd: scope.areaCd } }
-  } else if (scope.level === 'UNIT' && scope.areaCd && scope.mineCd) {
-    where.user_org_scopes = {
-      some: {
-        area_cd: scope.areaCd,
-        mine_cd: scope.mineCd,
-      },
+  } else if (scope.level === 'UNIT') {
+    // Unit-level visibility: show all users with matching roles in the same area
+    // (any mine), so unit users can see peers across mines and area-level officers
+    // are shown via separate AREA-scope desks.
+    if (scope.areaCd) {
+      where.user_org_scopes = { some: { area_cd: scope.areaCd } }
+    } else if (scope.mineCd) {
+      where.user_org_scopes = { some: { mine_cd: scope.mineCd } }
     }
   } // HQ: unscoped enterprise-wide
 
-  const users = await db.user.findMany({
+  let users = await db.user.findMany({
     where,
     select: { user_id: true, name: true, email: true },
     orderBy: { user_id: 'asc' },
   })
+
+  // Fallback: if org-scoped lookup returned nothing, show all active users
+  // with matching roles so the desk is never blank (user scope visibility).
+  if (users.length === 0 && scope.level !== 'HQ') {
+    users = await db.user.findMany({
+      where: { user_id: { in: userIds }, is_active: true },
+      select: { user_id: true, name: true, email: true },
+      orderBy: { user_id: 'asc' },
+    })
+  }
 
   const userRoleMap = new Map<number, string>()
   for (const h of holders) {
@@ -546,6 +564,31 @@ export async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | n
   }
 
   return null
+}
+
+/**
+ * Resolve the tier of the actor (user) initiating the transition.
+ * Looks up the actor's assigned roles via model_has_role and returns the
+ * highest precedence tier found (hq > area > unit). Defaults to 'unit'.
+ */
+export async function actorTier(actorUserId: number | string): Promise<'unit' | 'area' | 'hq'> {
+  const numericId = Number(actorUserId)
+  if (!Number.isFinite(numericId)) return 'unit'
+  try {
+    const holdings = await db.model_has_role.findMany({
+      where: { model_type: 'user', model_id: String(numericId) },
+      select: { role: { select: { name: true } } },
+    })
+    let best: 'unit' | 'area' | 'hq' = 'unit'
+    const rank: Record<'unit' | 'area' | 'hq', number> = { unit: 0, area: 1, hq: 2 }
+    for (const h of holdings) {
+      const t = await roleTier(h.role.name)
+      if (t && rank[t] > rank[best]) best = t
+    }
+    return best
+  } catch {
+    return 'unit'
+  }
 }
 
 export class TransitionRouter {
@@ -644,7 +687,7 @@ export class TransitionRouter {
             : entityType,
         entity_id: entityId,
       },
-      select: { flow_code: true },
+      select: { flow_code: true, state: true },
     })
     if (
       !proc &&
@@ -665,7 +708,7 @@ export class TransitionRouter {
             entity_type: { in: [CHECKABLE_ENTITY_TYPES.RNR_COLONY, 'RNR_COLONY'] },
             entity_id: { in: [colony.colony_id, colony.colony_code] },
           },
-          select: { flow_code: true },
+          select: { flow_code: true, state: true },
         })
       }
     }
@@ -725,9 +768,23 @@ export class TransitionRouter {
     const entityScope = await loadEntityScope(entityId, entityType)
     const warnings: string[] = []
     const desks: RouteDesk[] = []
+
+    // Actor's own org scope — used as fallback for cross-colliery scoping
+    const actorNumId = Number(actorUserId)
+    const actorScope = Number.isFinite(actorNumId)
+      ? await db.user_org_scope.findFirst({
+          where: {
+            user_id: actorNumId,
+            effective_to: null,
+          },
+          select: { area_cd: true, mine_cd: true },
+          orderBy: { effective_from: 'desc' },
+        })
+      : null
+
     const isMultiTarget =
-      isMultiTargetState(targetState) &&
-      Boolean(entityScope.crossCollieryCds && entityScope.crossCollieryCds.length > 0)
+      isMultiTargetState(targetState) ||
+      proc?.state === 'CROSS_COLLIERY_VERIFICATION'
     const isPeer = action === 'PEER_FORWARD' || intent === 'peer_forward'
     const scopeMode: RouteScopeMode =
       intent === 'return' ? 'RETURN' : isMultiTarget ? 'MULTI_TARGET' : 'SAME_TIER'
@@ -742,10 +799,24 @@ export class TransitionRouter {
         }
 
         if (tier === 'unit') {
+          // Cross-Colliery Verification desk scoping depends on actor tier:
+          //  - Unit-level actor forwards → unit-level cross-colliery users (adjacent mine surveyors)
+          //  - Area/HQ-level actor forwards → area-level cross-colliery officers (adjacent area ALDO/GM)
+          const actorT = await actorTier(actorUserId)
+          const isCrossColliery = targetState === 'CROSS_COLLIERY_VERIFICATION'
+          const effectiveRole = isCrossColliery && (actorT === 'area' || actorT === 'hq')
+            ? ROLE_NAMES.AREA_LAND_OFFICER
+            : role
           if (isMultiTarget) {
-            // MULTI_TARGET: dispatch to adjacent colliery surveyor(s)
-            for (const adjMineCd of entityScope.crossCollieryCds) {
-              let adjAreaCd = entityScope.areaCd
+            // MULTI_TARGET: dispatch to adjacent colliery desks
+            // Collect unique adjacent area codes (multiple mines may share one area).
+            const adjAreaCds = new Set<string>()
+            const actorT = await actorTier(actorUserId)
+            const actorAreaCd = actorScope?.area_cd ?? null
+            const entityAreaCd = entityScope.areaCd ?? null
+
+            for (const adjMineCd of entityScope.crossCollieryCds ?? []) {
+              let adjAreaCd = entityAreaCd
               try {
                 const mine = db.mine?.findUnique
                   ? await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
@@ -755,19 +826,119 @@ export class TransitionRouter {
                 console.error('TransitionRouter: adjacent mine area lookup failed; falling back to entity areaCd', {
                   entityId,
                   adjMineCd,
-                  fallbackAreaCd: entityScope.areaCd,
+                  fallbackAreaCd: entityAreaCd,
                   error,
                 })
               }
-              const scope = { level: 'UNIT' as const, areaCd: adjAreaCd, mineCd: adjMineCd }
-              const assignees = await usersForDesk(role, scope)
-              if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' on adjacent mine ${adjMineCd}`)
-              desks.push({ role, scope, scopeMode: 'MULTI_TARGET', assignees, vacant: assignees.length === 0 })
+              if (adjAreaCd) adjAreaCds.add(adjAreaCd)
+            }
+            // Always include actor's own area and entity's own area as fallback
+            if (actorAreaCd) adjAreaCds.add(actorAreaCd)
+            if (entityAreaCd) adjAreaCds.add(entityAreaCd)
+
+            if (actorT === 'area' || actorT === 'hq') {
+              // Area-level: show BOTH area-level officers (adjacent areas)
+              // AND unit-level surveyors (adjacent mines) so the Cross Area GM
+              // can forward to either level for advisory review.
+              for (const adjAreaCd of adjAreaCds) {
+                const scope = { level: 'AREA' as const, areaCd: adjAreaCd, mineCd: null }
+                const assignees = await usersForDesk(ROLE_NAMES.AREA_LAND_OFFICER, scope)
+                if (assignees.length === 0) warnings.push(`Vacant desk: no active 'AREA_LAND_OFFICER' in adjacent area ${adjAreaCd}`)
+                desks.push({ role: ROLE_NAMES.AREA_LAND_OFFICER, scope, scopeMode: 'MULTI_TARGET', assignees, vacant: assignees.length === 0 })
+              }
+              // Also surface unit-level surveyors from adjacent mines as fallback desks
+              const mineCds = [...(entityScope.crossCollieryCds ?? []), ...(entityScope.mineCd ? [entityScope.mineCd] : [])]
+              for (const adjMineCd of mineCds) {
+                let adjAreaCd = entityAreaCd
+                try {
+                  const mine = db.mine?.findUnique
+                    ? await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
+                    : null
+                  if (mine?.area_cd) adjAreaCd = mine.area_cd
+                } catch (error) {
+                  console.error('TransitionRouter: adjacent mine area lookup failed; falling back to entity areaCd', {
+                    entityId,
+                    adjMineCd,
+                    fallbackAreaCd: entityAreaCd,
+                    error,
+                  })
+                }
+                const scope = { level: 'UNIT' as const, areaCd: adjAreaCd ?? null, mineCd: adjMineCd }
+                const assignees = await usersForDesk(ROLE_NAMES.UNIT_SURVEYOR, scope)
+                if (assignees.length === 0) warnings.push(`Vacant desk: no active 'UNIT_SURVEYOR' on mine ${adjMineCd}`)
+                desks.push({ role: ROLE_NAMES.UNIT_SURVEYOR, scope, scopeMode: 'MULTI_TARGET', assignees, vacant: assignees.length === 0 })
+              }
+            } else {
+              // Unit-level at Cross-Colliery Verification: show BOTH
+              // unit-level surveyors (adjacent mines) AND area-level officers
+              // (adjacent areas + own area) so unit users can forward upward.
+              const mineCds = [...(entityScope.crossCollieryCds ?? []), ...(entityScope.mineCd ? [entityScope.mineCd] : [])]
+              for (const adjMineCd of mineCds) {
+                let adjAreaCd = entityAreaCd
+                try {
+                  const mine = db.mine?.findUnique
+                    ? await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
+                    : null
+                  if (mine?.area_cd) adjAreaCd = mine.area_cd
+                } catch (error) {
+                  console.error('TransitionRouter: adjacent mine area lookup failed; falling back to entity areaCd', {
+                    entityId,
+                    adjMineCd,
+                    fallbackAreaCd: entityAreaCd,
+                    error,
+                  })
+                }
+                const scope = { level: 'UNIT' as const, areaCd: adjAreaCd ?? null, mineCd: adjMineCd }
+                const assignees = await usersForDesk(effectiveRole, scope)
+                if (assignees.length === 0) warnings.push(`Vacant desk: no active '${effectiveRole}' on mine ${adjMineCd}`)
+                desks.push({ role: effectiveRole, scope, scopeMode: 'MULTI_TARGET', assignees, vacant: assignees.length === 0 })
+              }
+              // Also surface area-level officers from adjacent areas + own area
+              const unitAdjAreaCds = new Set<string>()
+              for (const adjMineCd of entityScope.crossCollieryCds ?? []) {
+                let adjAreaCd = entityAreaCd
+                try {
+                  const mine = db.mine?.findUnique
+                    ? await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
+                    : null
+                  if (mine?.area_cd) adjAreaCd = mine.area_cd
+                } catch (error) {
+                  console.error('TransitionRouter: adjacent mine area lookup failed; falling back to entity areaCd', {
+                    entityId,
+                    adjMineCd,
+                    fallbackAreaCd: entityAreaCd,
+                    error,
+                  })
+                }
+                if (adjAreaCd) unitAdjAreaCds.add(adjAreaCd)
+              }
+              if (entityAreaCd) unitAdjAreaCds.add(entityAreaCd)
+              for (const adjAreaCd of unitAdjAreaCds) {
+                const scope = { level: 'AREA' as const, areaCd: adjAreaCd, mineCd: null }
+                const assignees = await usersForDesk(ROLE_NAMES.AREA_LAND_OFFICER, scope)
+                if (assignees.length === 0) warnings.push(`Vacant desk: no active 'AREA_LAND_OFFICER' in area ${adjAreaCd}`)
+                desks.push({ role: ROLE_NAMES.AREA_LAND_OFFICER, scope, scopeMode: 'MULTI_TARGET', assignees, vacant: assignees.length === 0 })
+              }
+              // Fallback: if no desks were created at all (no crossCollieryCds, no mineCd,
+              // no areaCd), create a fallback desk so the user list is not empty for unit users.
+              if (desks.length === 0) {
+                const fallbackScope = { level: 'UNIT' as const, areaCd: entityAreaCd ?? null, mineCd: entityScope.mineCd ?? null }
+                const assignees = await usersForDesk(effectiveRole, fallbackScope)
+                desks.push({ role: effectiveRole, scope: fallbackScope, scopeMode: 'MULTI_TARGET', assignees, vacant: assignees.length === 0 })
+              }
             }
           } else {
-            // SAME_TIER: the entity's own mine.
+            // SAME_TIER: the entity's own mine. Gracefully handle missing
+            // area_cd/mine_cd instead of crashing — return an empty desk.
             if (!entityScope.mineCd || !entityScope.areaCd) {
-              throw new Error(`TransitionRouter: proposal ${entityId} lacks area_cd/mine_cd for unit-desk scoping (BR-21)`)
+              desks.push({
+                role,
+                scope: { level: 'UNIT' as const, areaCd: null, mineCd: null },
+                scopeMode: 'SAME_TIER',
+                assignees: [],
+                vacant: true,
+              })
+              break
             }
             const scope = { level: 'UNIT' as const, areaCd: entityScope.areaCd, mineCd: entityScope.mineCd }
             const assignees = await usersForDesk(role, scope)
@@ -780,14 +951,88 @@ export class TransitionRouter {
           }
         } else if (tier === 'area') {
           // LEVEL_UP if coming from unit; SAME_TIER if peer forward within area.
-          if (!entityScope.areaCd) {
-            throw new Error(`TransitionRouter: proposal ${entityId} lacks area_cd for area-desk scoping (BR-21)`)
+          // Cross-Colliery Verification: scope to adjacent areas/mines from
+          // cross_colliery_cds PLUS the actor's own area AND the entity's own area
+          // so that advisory forward always shows at least one desk.
+          const isFromCrossColliery = proc?.state
+            ? String(proc.state).toUpperCase() === 'CROSS_COLLIERY_VERIFICATION'
+            : false
+          const actorAreaCd = actorScope?.area_cd ?? null
+          const entityAreaCd = entityScope.areaCd ?? null
+
+          const adjAreaCds = new Set<string>()
+          // Collect adjacent areas from cross_colliery_cds mines
+          for (const adjMineCd of entityScope.crossCollieryCds ?? []) {
+            let adjAreaCd = entityAreaCd
+            try {
+              const mine = db.mine?.findUnique
+                ? await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
+                : null
+              if (mine?.area_cd) adjAreaCd = mine.area_cd
+            } catch (error) {
+              console.error('TransitionRouter: adjacent mine area lookup failed; falling back to entity areaCd', {
+                entityId,
+                adjMineCd,
+                fallbackAreaCd: entityAreaCd,
+                error,
+              })
+            }
+            if (adjAreaCd) adjAreaCds.add(adjAreaCd)
           }
-          const deskScopeMode: RouteScopeMode = isPeer ? 'SAME_TIER' : 'LEVEL_UP'
-          const scope = { level: 'AREA' as const, areaCd: entityScope.areaCd, mineCd: null }
-          const assignees = await usersForDesk(role, scope)
-          if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' in area ${entityScope.areaCd}`)
-          desks.push({ role, scope, scopeMode: deskScopeMode, assignees, vacant: assignees.length === 0 })
+          // Always include actor's own area and entity's own area as fallback
+          if (actorAreaCd) adjAreaCds.add(actorAreaCd)
+          if (entityAreaCd) adjAreaCds.add(entityAreaCd)
+
+          if (isFromCrossColliery && adjAreaCds.size > 0) {
+            // Area-level desks: one per adjacent area + actor's own area + entity's own area
+            for (const adjAreaCd of adjAreaCds) {
+              const scope = { level: 'AREA' as const, areaCd: adjAreaCd, mineCd: null }
+              const assignees = await usersForDesk(role, scope)
+              if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' in area ${adjAreaCd}`)
+              desks.push({ role, scope, scopeMode: 'MULTI_TARGET', assignees, vacant: assignees.length === 0 })
+            }
+            // Unit-level desks: one per adjacent mine (fallback for Cross Area GM)
+            const mineCds = [...entityScope.crossCollieryCds, ...(entityScope.mineCd ? [entityScope.mineCd] : [])]
+            for (const adjMineCd of mineCds) {
+              let adjAreaCd = entityAreaCd
+              try {
+                const mine = db.mine?.findUnique
+                  ? await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
+                  : null
+                if (mine?.area_cd) adjAreaCd = mine.area_cd
+              } catch (error) {
+                console.error('TransitionRouter: adjacent mine area lookup failed; falling back to entity areaCd', {
+                  entityId,
+                  adjMineCd,
+                  fallbackAreaCd: entityAreaCd,
+                  error,
+                })
+              }
+              const scope = { level: 'UNIT' as const, areaCd: adjAreaCd ?? null, mineCd: adjMineCd }
+              const assignees = await usersForDesk(ROLE_NAMES.UNIT_SURVEYOR, scope)
+              if (assignees.length === 0) warnings.push(`Vacant desk: no active 'UNIT_SURVEYOR' on mine ${adjMineCd}`)
+              desks.push({ role: ROLE_NAMES.UNIT_SURVEYOR, scope, scopeMode: 'MULTI_TARGET', assignees, vacant: assignees.length === 0 })
+            }
+          } else {
+            // SAME_TIER scoping: entity's own area. Gracefully handle missing
+            // area_cd instead of crashing — return an empty desk so the UI
+            // can display "no users available" rather than a 500 error.
+            if (!entityAreaCd) {
+              desks.push({
+                role,
+                scope: { level: 'AREA' as const, areaCd: null, mineCd: null },
+                scopeMode: 'SAME_TIER',
+                assignees: [],
+                vacant: true,
+              })
+              break
+            }
+            const deskScopeMode: RouteScopeMode = isPeer ? 'SAME_TIER' : 'LEVEL_UP'
+            const scope = { level: 'AREA' as const, areaCd: entityAreaCd, mineCd: null }
+            const assignees = await usersForDesk(role, scope)
+            if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' in area ${entityAreaCd}`)
+            desks.push({ role, scope, scopeMode: deskScopeMode, assignees, vacant: assignees.length === 0 })
+          }
         } else {
           // HQ: unscoped.
           const scope = { level: 'HQ' as const, areaCd: null, mineCd: null }

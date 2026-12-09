@@ -163,7 +163,7 @@ function ActionCompletedTasksList({
       case 'CHECKLIST':
         return {
           label: t('task_type_checklist', 'Checklist Rule'),
-          badgeClass: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300',
+ badgeClass: 'bg-info-soft text-info-soft-foreground border-info/40 ',
         }
       case 'MILESTONE':
         return {
@@ -173,17 +173,17 @@ function ActionCompletedTasksList({
       case 'DOCUMENT':
         return {
           label: t('task_type_document', 'Document Attached'),
-          badgeClass: 'bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300',
+ badgeClass: 'bg-warning-soft text-warning-soft-foreground border-warning/40 ',
         }
       case 'GATE':
         return {
           label: t('task_type_gate', 'Prerequisite Gate'),
-          badgeClass: 'bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300',
+ badgeClass: 'bg-success-soft text-success-soft-foreground border-success/40 ',
         }
       default:
         return {
           label: t('task_type_custom', 'Action Item'),
-          badgeClass: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300',
+ badgeClass: 'bg-info-soft text-info-soft-foreground border-info/40 ',
         }
     }
   }
@@ -214,7 +214,7 @@ function ActionCompletedTasksList({
               className="flex items-start justify-between gap-2 p-2 rounded-md bg-muted/40 hover:bg-muted/60 transition-colors border border-border/40"
             >
               <div className="flex items-start gap-2 min-w-0">
-                <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400 shrink-0 mt-0.5" />
+ <CheckCircle2 className="h-3.5 w-3.5 text-success-soft-foreground shrink-0 mt-0.5" />
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-semibold text-foreground leading-tight">
@@ -266,7 +266,7 @@ function ActionCompletedTasksList({
                     <span>{t('doc_short', 'Doc')}</span>
                   </Button>
                 )}
-                <Badge variant="outline" className="text-xs py-0 px-1 font-semibold text-success-700 dark:text-success-400 bg-success-50 dark:bg-success-950/40 border-success-500/30">
+ <Badge variant="outline" className="text-xs py-0 px-1 font-semibold text-success-soft-foreground bg-success-soft border-success/40">
                   {task.status || 'COMPLETED'}
                 </Badge>
               </div>
@@ -600,7 +600,7 @@ export function UnifiedWorkflowTimeline({
     if (act === 'DOSSIER_SEALED') {
       return {
         icon: Lock,
-        iconClass: 'text-info-600 dark:text-info-400 bg-info-soft dark:bg-info-strong/40 border-info-soft/30',
+ iconClass: 'text-info-soft-foreground bg-info-soft dark:bg-info/20 border-info-soft/30',
                 badgeClass: 'bg-info-soft/15 text-info-soft-foreground dark:text-info-soft border-info-soft/30',
         label: t('action_dossier_sealed', 'Dossier Sealed'),
       }
@@ -608,24 +608,24 @@ export function UnifiedWorkflowTimeline({
     if (act.includes('INCOMPLETE') && !act.includes('RE_CAPTURE')) {
       return {
         icon: AlertTriangle,
-        iconClass: 'text-warning-600 dark:text-warning-400 bg-warning-50 dark:bg-warning-950/40 border-warning-500/30',
-        badgeClass: 'bg-warning-500/15 text-warning-700 dark:text-warning-300 border-warning-500/30',
+ iconClass: 'text-warning-soft-foreground bg-warning-soft border-warning/40',
+ badgeClass: 'bg-warning-soft text-warning-soft-foreground border-warning/40',
         label: t('action_flagged_incomplete', 'Flagged Incomplete'),
       }
     }
     if (act.includes('REJECT') && !act.includes('RE_CAPTURE')) {
       return {
         icon: AlertTriangle,
-        iconClass: 'text-destructive-600 dark:text-destructive-400 bg-destructive-50 dark:bg-destructive-950/40 border-destructive-500/30',
-        badgeClass: 'bg-destructive-500/15 text-destructive-700 dark:text-destructive-300 border-destructive-500/30',
+ iconClass: 'text-destructive dark:text-destructive bg-destructive-soft border-destructive/40',
+        badgeClass: 'bg-destructive-soft text-destructive dark:text-destructive border-destructive/40',
         label: t('action_rejected', 'Stage Rejected'),
       }
     }
     if (act === 'RETURN') {
       return {
         icon: Undo2,
-        iconClass: 'text-warning-600 dark:text-warning-400 bg-warning-50 dark:bg-warning-950/40 border-warning-500/30',
-        badgeClass: 'bg-warning-500/15 text-warning-700 dark:text-warning-300 border-warning-500/30',
+ iconClass: 'text-warning-soft-foreground bg-warning-soft border-warning/40',
+ badgeClass: 'bg-warning-soft text-warning-soft-foreground border-warning/40',
         label: t('action_returned', 'Stage Returned'),
       }
     }
@@ -639,8 +639,8 @@ export function UnifiedWorkflowTimeline({
     }
     return {
       icon: CheckCircle2,
-      iconClass: 'text-success-600 dark:text-success-400 bg-success-50 dark:bg-success-950/40 border-success-500/30',
-      badgeClass: 'bg-success-500/15 text-success-700 dark:text-success-300 border-success-500/30',
+ iconClass: 'text-success-soft-foreground bg-success-soft border-success/40',
+ badgeClass: 'bg-success-soft text-success-soft-foreground border-success/40',
       label: t(`action_${act.toLowerCase()}`, formatActionLabel(act)),
     }
   }
@@ -662,7 +662,7 @@ export function UnifiedWorkflowTimeline({
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
+ <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-soft-foreground ">
             <Clock className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -708,8 +708,8 @@ export function UnifiedWorkflowTimeline({
                     className={cn(
                       'font-mono text-xs font-semibold border',
                       possessionBranchState.code === WORKFLOW_STATES.POSSESSION.REJECTED
-                        ? 'border-destructive-500/40 bg-destructive-50 text-destructive-700 dark:bg-destructive-950/40 dark:text-destructive-300'
-                        : 'border-warning-500/40 bg-warning-50 text-warning-700 dark:bg-warning-950/40 dark:text-warning-300'
+ ? 'border-destructive/40 bg-destructive-soft text-destructive dark:text-destructive'
+ : 'border-warning/40 bg-warning-soft text-warning-soft-foreground '
                     )}
                   >
                     {possessionBranchState.label}
@@ -778,7 +778,7 @@ export function UnifiedWorkflowTimeline({
           {/* HQ Parallel Review Clearance Status */}
           {parallelTasks.length > 0 && (
             <div className="p-3 rounded-lg bg-info-soft/70 border border-info dark:bg-info-soft/30 dark:border-info text-xs space-y-2">
-              <div className="flex items-center gap-2 font-semibold text-info-soft-foreground dark:text-info-soft-foreground">
+ <div className="flex items-center gap-2 font-semibold text-info-soft-foreground ">
                 <GitBranch className="w-3.5 h-3.5 text-info-soft-foreground" />
                 {t('hq_parallel_vetting_status', 'HQ Parallel Vetting Clearance Status')}:
               </div>
@@ -788,10 +788,10 @@ export function UnifiedWorkflowTimeline({
                     key={task.review_task_id}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium ${
                       task.status === 'approved'
-                        ? 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground'
+ ? 'bg-success-soft text-success-soft-foreground border-success '
                         : task.status === 'rejected'
-                        ? 'bg-destructive-soft text-destructive-soft-foreground border-destructive/30 dark:bg-destructive-soft/40 dark:text-destructive-soft-foreground'
-                        : 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground'
+ ? 'bg-destructive-soft text-destructive-soft-foreground border-destructive/30 dark:bg-destructive-soft/40 '
+ : 'bg-warning-soft text-warning-soft-foreground border-warning '
                     }`}
                   >
                     <span className="font-semibold">{task.role.replace(/_/g, ' ')}:</span>
@@ -835,8 +835,8 @@ export function UnifiedWorkflowTimeline({
                         className={cn(
                           'text-xs uppercase font-bold px-2 py-0.5 border',
                           possessionBranchState.code === WORKFLOW_STATES.POSSESSION.REJECTED
-                            ? 'border-destructive-500/40 bg-destructive-50 text-destructive-700 dark:bg-destructive-950/40 dark:text-destructive-300'
-                            : 'border-warning-500/40 bg-warning-50 text-warning-700 dark:bg-warning-950/40 dark:text-warning-300'
+ ? 'border-destructive/40 bg-destructive-soft text-destructive dark:text-destructive'
+ : 'border-warning/40 bg-warning-soft text-warning-soft-foreground '
                         )}
                       >
                         {possessionBranchState.code === WORKFLOW_STATES.POSSESSION.REJECTED
@@ -900,7 +900,7 @@ export function UnifiedWorkflowTimeline({
                             <div className="space-y-0.5 min-w-0">
                               <div className="font-semibold text-foreground flex items-center gap-2">
                                 {isDone ? (
-                                  <Badge className="bg-brand text-white text-xs font-bold uppercase px-1.5 py-0.5">
+                                  <Badge className="bg-brand text-brand-foreground text-xs font-bold uppercase px-1.5 py-0.5">
                                     ✓ {t('status_completed', 'Completed')}
                                   </Badge>
                                 ) : (
@@ -948,7 +948,7 @@ export function UnifiedWorkflowTimeline({
                         <Button
                           key={t.transitionId || t.name}
                           size="sm"
-                          className="bg-brand hover:bg-brand/90 text-white font-semibold text-xs h-9 px-3 shadow-xs gap-1.5"
+                          className="bg-brand hover:bg-brand/90 text-brand-foreground font-semibold text-xs h-9 px-3 shadow-xs gap-1.5"
                           onClick={() => onExecuteTransition && onExecuteTransition(t)}
                         >
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -1168,13 +1168,13 @@ export function UnifiedWorkflowTimeline({
                                             <div className="p-3.5 rounded-xl border border-info-soft/30 bg-info-soft/5 text-xs space-y-2.5">
                                               <div className="flex items-center justify-between gap-2 flex-wrap">
                                                 <div className="flex items-center gap-2">
-                                                  <Lock className="h-4 w-4 text-info-600 dark:text-info-400" />
-                                                  <span className="font-bold text-info-strong dark:text-info-soft">
+ <Lock className="h-4 w-4 text-info-soft-foreground " />
+                                                  <span className="font-bold text-info-soft-foreground">
                                                     {t('dossier_seal_certified', 'Case Dossier Sealed')}
                                                   </span>
                                                 </div>
                                                 {manifestHash && (
-                                                  <Badge variant="outline" className="font-mono text-xs bg-background border-info-soft/30 text-info-strong dark:text-info-soft shrink-0">
+                                                  <Badge variant="outline" className="font-mono text-xs bg-background border-info-soft/30 text-info-soft-foreground shrink-0">
                                                     SHA-256: {String(manifestHash).slice(0, 16)}...
                                                   </Badge>
                                                 )}

@@ -339,6 +339,7 @@ export async function GET(request: NextRequest) {
       project_name: (pool.project as any)?.projNm || pool.proj_cd,
       pooled_acreage: Number(pool.pooled_acreage).toFixed(4),
       contributing_plots: contributingPlots,
+      signed_form_a_doc_id: (pool as any).signed_form_a_doc_id || null,
       form_v: {
         nominee_name: nomineeName,
         nominee_father_name: nomineeFatherName,

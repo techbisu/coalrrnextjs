@@ -260,6 +260,7 @@ export function NomineeDashboardView({
         <NomineeApplicationWizardView
           poolId={activePool?.pool_id || activePool?.id}
           citizen={citizen}
+          signedFormADocId={activePool?.signed_form_a_doc_id || null}
           onBack={() => setIsApplicationWizardOpen(false)}
           onSuccess={(app) => {
             setIsApplicationWizardOpen(false)
@@ -548,7 +549,9 @@ export function NomineeDashboardView({
             </div>
             <Button
               disabled
-              className="bg-warning-600/50 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-not-allowed"
+              variant="warning"
+              size="sm"
+              className="cursor-not-allowed shrink-0 gap-1.5"
             >
               <Lock className="h-4 w-4" />
               {t('nominee.start_application', { forms: 'Form-V & VI' })}
@@ -578,7 +581,9 @@ export function NomineeDashboardView({
             </div>
             <Button
               onClick={() => setIsApplicationWizardOpen(true)}
-              className="bg-success-600 hover:bg-success-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
+              variant="success"
+              size="sm"
+              className="shrink-0 gap-1.5"
             >
               {t('nominee.start_application', { forms: 'Form-V & VI' })}
               <ArrowRight className="h-4 w-4" />
@@ -1208,7 +1213,8 @@ export function NomineeDashboardView({
               size="sm"
               disabled={isUploading || !uploadFile}
               onClick={handleUploadSignedFormA}
-              className="bg-brand hover:bg-brand-foreground-strong text-white gap-1.5"
+              variant="brand"
+              className="gap-1.5"
             >
               {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
               Upload &amp; Attach Form-A

@@ -51,9 +51,7 @@ export class SettleDisbursementBatchUseCase
   constructor(
     private readonly disbursementRepository: IDisbursementRepository,
     private readonly formDLedgerService: FormDLedgerService,
-    private readonly transactionManager: ITransactionManager = {
-      runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),
-    }
+    private readonly transactionManager: ITransactionManager
   ) {}
 
   async execute(

@@ -238,21 +238,21 @@ export function WorkflowConfigViewer() {
                         </td>
                         <td className="p-2.5 text-center">
                           {st.allows_edit ? (
-                            <CheckCircle2 className="h-4 w-4 text-success-600 inline" />
+                            <CheckCircle2 className="h-4 w-4 text-success-soft-foreground inline" />
                           ) : (
                             <Lock className="h-3.5 w-3.5 text-muted-foreground inline opacity-60" />
                           )}
                         </td>
                         <td className="p-2.5 text-center">
                           {st.allows_plot_edit ? (
-                            <CheckCircle2 className="h-4 w-4 text-success-600 inline" />
+                            <CheckCircle2 className="h-4 w-4 text-success-soft-foreground inline" />
                           ) : (
                             <Lock className="h-3.5 w-3.5 text-muted-foreground inline opacity-60" />
                           )}
                         </td>
                         <td className="p-2.5 text-center pr-4">
                           {st.requires_review ? (
-                            <Badge className="bg-warning-500/15 text-warning-700 dark:text-warning-300 border-warning-500/30 text-xs">
+ <Badge className="bg-warning-soft text-warning-soft-foreground border-warning/40 text-xs">
                               YES
                             </Badge>
                           ) : (
@@ -295,7 +295,7 @@ export function WorkflowConfigViewer() {
                         <td className="p-2.5 pl-4 font-mono font-bold text-foreground">
                           <span>{tr.from_state}</span>
                           <span className="text-muted-foreground mx-1">→</span>
-                          <span className="text-success-700 dark:text-success-400">{tr.to_state}</span>
+ <span className="text-success-soft-foreground ">{tr.to_state}</span>
                         </td>
                         <td className="p-2.5 font-medium">{tr.required_role}</td>
                         <td className="p-2.5 font-mono text-xs text-muted-foreground">
@@ -346,7 +346,7 @@ export function WorkflowConfigViewer() {
                       <td className="p-2.5 font-mono font-semibold text-foreground">{g.group_code}</td>
                       <td className="p-2.5">{g.group_name}</td>
                       <td className="p-2.5 font-mono text-primary font-medium">{g.workflow_state_code}</td>
-                      <td className="p-2.5 pr-4 font-mono text-success-700 dark:text-success-400 font-semibold">
+ <td className="p-2.5 pr-4 font-mono text-success-soft-foreground font-semibold">
                         {g.required_for_transition || 'NONE'}
                       </td>
                     </tr>
@@ -451,12 +451,12 @@ export function WorkflowConfigViewer() {
                         <td className="p-2.5 font-mono text-xs text-muted-foreground">
                           {r.completionKey || '—'}
                         </td>
-                        <td className="p-2.5 font-mono text-xs font-semibold text-success-700 dark:text-success-400">
+ <td className="p-2.5 font-mono text-xs font-semibold text-success-soft-foreground ">
                           {r.sectionKey || '—'}
                         </td>
                         <td className="p-2.5 pr-4 text-center">
                           {r.isBlocking ? (
-                            <Badge className="bg-warning-500/15 text-warning-700 dark:text-warning-300 border-warning-500/30 text-xs">
+ <Badge className="bg-warning-soft text-warning-soft-foreground border-warning/40 text-xs">
                               GATE
                             </Badge>
                           ) : (

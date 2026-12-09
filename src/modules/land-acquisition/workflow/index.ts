@@ -62,20 +62,30 @@ export async function handleLandAcquisitionTransition(
   const actor = String(actionDTO.actorId || 'system')
   const epoch = nowEpoch()
 
-  // 1. Sync acq_proposal.overall_status for ALL transitions within the transaction boundary (A1)
+  // 1. Sync acq_proposal.overall_status for FORWARD/SANCTION transitions only (A1).
+  //    RETURN/PEER_FORWARD must NOT decrement overall_status below the vesting
+  //    milestone, otherwise statutory_vested would flip back to false and the
+  //    M3 claims window would incorrectly close.
   if (client.acq_proposal?.update && proposalId) {
-    try {
-      await client.acq_proposal.update({
-        where: { proposal_id: proposalId },
-        data: {
-          overall_status: toState,
-          updt_by: actor.slice(0, 10),
-          updt_ts: epoch,
-        },
-      })
-    } catch (err: any) {
-      // In isolated mock tests where proposal table isn't seeded, don't fail unless real DB
-      console.warn('[handleLandAcquisitionTransition] overall_status update warning:', err?.message)
+    const isForwardOrSanction =
+      actionDTO.action === 'FORWARD' || actionDTO.action === 'SANCTION'
+    if (isForwardOrSanction) {
+      try {
+        await client.acq_proposal.update({
+          where: { proposal_id: proposalId },
+          data: {
+            overall_status: toState,
+            updt_by: actor.slice(0, 10),
+            updt_ts: epoch,
+          },
+        })
+      } catch (err: any) {
+        // In isolated mock tests where proposal table isn't seeded, don't fail unless real DB
+        console.warn(
+          '[handleLandAcquisitionTransition] overall_status update warning:',
+          err?.message
+        )
+      }
     }
   }
 

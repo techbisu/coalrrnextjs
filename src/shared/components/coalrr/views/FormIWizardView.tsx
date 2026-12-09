@@ -59,7 +59,7 @@ import dynamic from "next/dynamic";
 import { SectionSkeleton } from "@/shared/components/coalrr/SectionSkeleton";
 import { formatFixedNumber } from "@/lib/utils/formatters";
 import { WORKFLOW_STAGE } from "@/core/config/workflow-stages";
-import { isCitizenClaimOwner } from "@/shared/utils/claim.utils";
+import { isCitizenClaimOwner, isClaimPublicNoticePublished } from "@/shared/utils/claim.utils";
 
 /**
  * The Form-I wizard is ~4,200 lines and only mounts in `mode === "wizard"`.
@@ -259,6 +259,14 @@ export function FormIWizardView({
   );
   const [editingClaim, setEditingClaim] = React.useState<Claim | null>(initialClaim);
   const [submittedSuccessClaim, setSubmittedSuccessClaim] = React.useState<Claim | null>(null);
+
+  // Synchronize viewingClaim & editingClaim when initialClaim changes.
+  // This prevents a blank page when switching from list to view mode
+  // before the async fetchFullClaim() completes.
+  React.useEffect(() => {
+    setViewingClaim(initialClaim)
+    setEditingClaim(initialClaim)
+  }, [initialClaim])
 
   // Synchronize mode to 'list' when apply is no longer available (canApply=false)
   // and we're in wizard mode without an editing claim. This is a legitimate
@@ -1109,13 +1117,17 @@ export function FormIWizardView({
                         header: "21-day SLA",
                         align: "right",
                         render: (r) => {
-                          const twEnds = r.transparency_window_ends_at
-                            ? new Date(r.transparency_window_ends_at).getTime()
-                            : (r.submitted_at ? new Date(r.submitted_at).getTime() + 21 * 86400000 : (r.entry_ts ? new Date(r.entry_ts).getTime() + 21 * 86400000 : null));
-                          if (!twEnds)
+                          if (!isClaimPublicNoticePublished(r.state) || !r.transparency_window_ends_at) {
                             return (
                               <span className="text-xs text-muted-foreground">—</span>
                             );
+                          }
+                          const twEnds = new Date(r.transparency_window_ends_at).getTime();
+                          if (isNaN(twEnds)) {
+                            return (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            );
+                          }
                           const days = r.daysRemaining !== null && r.daysRemaining !== undefined
                             ? r.daysRemaining
                             : Math.ceil((twEnds - Date.now()) / 86400000);

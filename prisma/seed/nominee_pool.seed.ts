@@ -280,67 +280,87 @@ export async function seedNomineePool(db: PrismaClient) {
   const shareNirmal = await db.share_register.findFirst({ where: { share_reg_id: 'SR-235D-4101-205' } })
 
   if (shareKamal) {
-    await db.employment_nominee_pool_contribution.upsert({
+    const existingKamalContrib = await db.employment_nominee_pool_contribution.findFirst({
       where: {
-        pool_id_share_reg_id: {
-          pool_id: readyPoolId,
-          share_reg_id: shareKamal.share_reg_id,
-        },
-      },
-      update: {
-        share_acres: 1.1000,
-        status: 'ACTIVE',
-        xor_checked: true,
-      },
-      create: {
-        id: 'e1010002-0000-4000-8000-000000000003',
         pool_id: readyPoolId,
         share_reg_id: shareKamal.share_reg_id,
-        form_i_claim_id: shareKamal.claim_id,
-        owner_id: kamalOwnerId,
-        plot_id: shareKamal.plot_id?.toString() ?? '115',
-        share_acres: 1.1000,
-        status: 'ACTIVE',
-        nomination_source: 'PORTAL',
-        xor_checked: true,
-        form_i_claim_plot_id: 'CLM-PLOT-4101-0212',
-        entry_by: 'system',
-        entry_ts: nowEpoch,
-        updt_ts: nowEpoch,
       },
     })
+    if (existingKamalContrib) {
+      await db.employment_nominee_pool_contribution.update({
+        where: { id: existingKamalContrib.id },
+        data: {
+          share_acres: 1.1000,
+          status: 'ACTIVE',
+          revoked_reason: null,
+          revoked_at: null,
+          xor_checked: true,
+          updt_by: 'system',
+          updt_ts: nowEpoch,
+        },
+      })
+    } else {
+      await db.employment_nominee_pool_contribution.create({
+        data: {
+          id: 'e1010002-0000-4000-8000-000000000003',
+          pool_id: readyPoolId,
+          share_reg_id: shareKamal.share_reg_id,
+          form_i_claim_id: shareKamal.claim_id,
+          owner_id: kamalOwnerId,
+          plot_id: shareKamal.plot_id?.toString() ?? '115',
+          share_acres: 1.1000,
+          status: 'ACTIVE',
+          nomination_source: 'PORTAL',
+          xor_checked: true,
+          form_i_claim_plot_id: 'CLM-PLOT-4101-0212',
+          entry_by: 'system',
+          entry_ts: nowEpoch,
+          updt_ts: nowEpoch,
+        },
+      })
+    }
   }
 
   if (shareNirmal) {
-    await db.employment_nominee_pool_contribution.upsert({
+    const existingNirmalContrib = await db.employment_nominee_pool_contribution.findFirst({
       where: {
-        pool_id_share_reg_id: {
-          pool_id: readyPoolId,
-          share_reg_id: shareNirmal.share_reg_id,
-        },
-      },
-      update: {
-        share_acres: 1.0000,
-        status: 'ACTIVE',
-        xor_checked: true,
-      },
-      create: {
-        id: 'e1010002-0000-4000-8000-000000000004',
         pool_id: readyPoolId,
         share_reg_id: shareNirmal.share_reg_id,
-        form_i_claim_id: shareNirmal.claim_id,
-        owner_id: nirmalOwnerId,
-        plot_id: shareNirmal.plot_id?.toString() ?? '46',
-        share_acres: 1.0000,
-        status: 'ACTIVE',
-        nomination_source: 'PORTAL',
-        xor_checked: true,
-        form_i_claim_plot_id: 'CLM-PLOT-4101-0205',
-        entry_by: 'system',
-        entry_ts: nowEpoch,
-        updt_ts: nowEpoch,
       },
     })
+    if (existingNirmalContrib) {
+      await db.employment_nominee_pool_contribution.update({
+        where: { id: existingNirmalContrib.id },
+        data: {
+          share_acres: 1.0000,
+          status: 'ACTIVE',
+          revoked_reason: null,
+          revoked_at: null,
+          xor_checked: true,
+          updt_by: 'system',
+          updt_ts: nowEpoch,
+        },
+      })
+    } else {
+      await db.employment_nominee_pool_contribution.create({
+        data: {
+          id: 'e1010002-0000-4000-8000-000000000004',
+          pool_id: readyPoolId,
+          share_reg_id: shareNirmal.share_reg_id,
+          form_i_claim_id: shareNirmal.claim_id,
+          owner_id: nirmalOwnerId,
+          plot_id: shareNirmal.plot_id?.toString() ?? '46',
+          share_acres: 1.0000,
+          status: 'ACTIVE',
+          nomination_source: 'PORTAL',
+          xor_checked: true,
+          form_i_claim_plot_id: 'CLM-PLOT-4101-0205',
+          entry_by: 'system',
+          entry_ts: nowEpoch,
+          updt_ts: nowEpoch,
+        },
+      })
+    }
   }
 
   // ───────────────────────────────────────────────────────────────────────────

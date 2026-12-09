@@ -70,6 +70,12 @@ export interface WizardContextType {
   setTouched: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   plotEntries: any[];
   setPlotEntries: React.Dispatch<React.SetStateAction<any[]>>;
+  fetchedPlots: any[];
+  isFetchingPlots: boolean;
+  filteredPlots: any[];
+  handleSelectPlotFromSearch: (plot: any, preferredSlice?: any) => void;
+  removePlotEntry: (index: number) => void;
+  updatePlotEntry: (index: number, field: string, value: any) => void;
   uploadedDocs: any;
   setUploadedDocs: React.Dispatch<React.SetStateAction<any>>;
   isFileUploading: boolean;
@@ -87,8 +93,6 @@ export interface WizardContextType {
   setPlotFilterMouza: React.Dispatch<React.SetStateAction<string>>;
   plotSearchQuery: string;
   setPlotSearchQuery: React.Dispatch<React.SetStateAction<string>>;
-  fetchedPlots: any[];
-  isFetchingPlots: boolean;
   // Document upload state
   selectedUploadDocType: string;
   setSelectedUploadDocType: React.Dispatch<React.SetStateAction<string>>;

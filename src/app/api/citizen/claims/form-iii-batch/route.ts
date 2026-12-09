@@ -18,13 +18,17 @@ export async function GET(req: NextRequest) {
       return unauthorized('Citizen authentication required to view Form-III notices')
     }
 
-    // 1. Fetch published claims or claims with active transparency window
+    // 1. Fetch published claims (never expose DRAFTING / UNIT_SUBMITTED claims as Form-III public notices)
     const publishedClaims = await db.form_i_claim.findMany({
       where: {
-        OR: [
-          { state: CLAIM_STATES.PUBLISHED },
-          { transparency_window_ends_at: { not: null } },
-        ],
+        state: {
+          in: [
+            CLAIM_STATES.PUBLISHED,
+            CLAIM_STATES.PAYMENT_ELIGIBLE,
+            CLAIM_STATES.APPROVED_FOR_COMPENSATION,
+            CLAIM_STATES.PAID,
+          ],
+        },
       },
       select: {
         id: true,

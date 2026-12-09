@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -59,9 +60,10 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { CreateColonyDialog } from '@/shared/components/coalrr/colonies/CreateColonyDialog'
 import { ManualMilestonePanel, type Milestone } from '@/shared/components/coalrr/ManualMilestonePanel'
+import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { usePermission } from '@/core/authorization/hooks'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 import { RNR_COLONY_STATES } from '@/core/workflow/flows/rnr.flow'
 import {
   AdvanceColonyWorkflowSchema,
@@ -211,7 +213,10 @@ function getDocketStatusBadgeClass(status: string): string {
 
 export function ResettlementColonyView() {
   const queryClient = useQueryClient()
+  const searchParams = useSearchParams()
+  const colonyQueryParam = searchParams?.get('colony')?.trim() || ''
   const t = useAppTranslation('rnr')
+  const tWorkflow = useAppTranslation('workflow')
   const { hasAnyPermission } = usePermission()
   const canCreateColony = hasAnyPermission(['rnr.create', 'colony.create', 'admin', '*'])
   const canCertifyAmenities = hasAnyPermission([
@@ -225,6 +230,7 @@ export function ResettlementColonyView() {
   ])
 
   const [selectedColonyCode, setSelectedColonyCode] = React.useState<string>('')
+  const lastAppliedQueryParamRef = React.useRef<string>('')
   const [plotFilter, setPlotFilter] = React.useState<PlotFilterStatus>('ALL')
   const [searchQuery, setSearchQuery] = React.useState<string>('')
 
@@ -274,10 +280,29 @@ export function ResettlementColonyView() {
   })
 
   React.useEffect(() => {
-    if (colonies.length > 0 && !selectedColonyCode) {
+    if (colonies.length === 0) return
+
+    if (colonyQueryParam && lastAppliedQueryParamRef.current !== colonyQueryParam) {
+      const targetUpper = colonyQueryParam.toUpperCase()
+      const matched = colonies.find(
+        (c) =>
+          c.colony_code === colonyQueryParam ||
+          c.colony_id === colonyQueryParam ||
+          c.colony_code.toUpperCase() === targetUpper ||
+          c.colony_id.toUpperCase() === targetUpper
+      )
+      if (matched) {
+        lastAppliedQueryParamRef.current = colonyQueryParam
+        setSelectedColonyCode(matched.colony_code)
+        setPlotFilter('ALL')
+        return
+      }
+    }
+
+    if (!selectedColonyCode) {
       setSelectedColonyCode(colonies[0].colony_code)
     }
-  }, [colonies, selectedColonyCode])
+  }, [colonies, colonyQueryParam, selectedColonyCode])
 
   const selectedListColony = React.useMemo(() => {
     return (
@@ -385,6 +410,8 @@ export function ResettlementColonyView() {
     queryClient.invalidateQueries({ queryKey: ['eligible-displaced-pafs'] })
     queryClient.invalidateQueries({ queryKey: ['colony-milestones', activeColony?.colony_id] })
     queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
+    queryClient.invalidateQueries({ queryKey: ['workflow-inbox'] })
+    queryClient.invalidateQueries({ queryKey: ['workflow-spine-inbox'] })
   }, [queryClient, activeColony?.colony_code, activeColony?.colony_id])
 
   const advanceColonyMutation = useMutation({
@@ -427,7 +454,7 @@ export function ResettlementColonyView() {
       const res = await fetch('/api/workflow/spine/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ processId, action: 'claim' }),
+        body: JSON.stringify({ processId, action: 'CLAIM' }),
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(json.error || 'Failed to claim colony workflow')
@@ -1043,6 +1070,27 @@ export function ResettlementColonyView() {
                   </CardContent>
                 </Card>
               )}
+
+              {/* Statutory Checklist Workspace (RNR_COLONY — enforces UNIT_SUBMITTED -> AREA_VETTING guard) */}
+              <GenericChecklistWorkspace
+                moduleCode={MODULE_CODES.RNR_COLONY}
+                checkableType={CHECKABLE_ENTITY_TYPES.RNR_COLONY}
+                checkableId={activeColony.colony_id}
+                title={tWorkflow('checklist_rules', 'Statutory Checklist Requirements')}
+                description={t(
+                  'colony.checklist_desc',
+                  'Complete statutory site verification, census entitlement, and valuation checklist items before Area Vetting.'
+                )}
+                readonly={isColonyActive || isColonyRejected}
+                onChanged={() => {
+                  queryClient.invalidateQueries({
+                    queryKey: ['colony-detail', activeColony.colony_code],
+                  })
+                  queryClient.invalidateQueries({
+                    queryKey: ['resettlement-colonies'],
+                  })
+                }}
+              />
             </div>
           </>
         )}

@@ -70,6 +70,9 @@ async function handleDraftUpdate(req: NextRequest, ctx: Ctx, fallbackErrorMsg: s
     }
 
     const isCitizen = isCitizenAuthUser(auth.user)
+    const panHashes = isCitizen
+      ? buildPanHashes(auth.user.pan_hash, auth.user.pan_number)
+      : undefined
     const result = await updateDraftClaimUseCase.execute({
       id,
       body: parsed.data,
@@ -77,6 +80,7 @@ async function handleDraftUpdate(req: NextRequest, ctx: Ctx, fallbackErrorMsg: s
         id: String(auth.user.id),
         isCitizen,
         panHash: auth.user.pan_hash ?? null,
+        panHashes,
         ownerId: auth.user.owner_id ?? null,
       },
     })

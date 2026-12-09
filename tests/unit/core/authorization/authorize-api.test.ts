@@ -441,4 +441,76 @@ describe('authorizeApi Contract & Milestone Routes', () => {
       }
     });
   });
+
+  describe('Next.js DYNAMIC_SERVER_USAGE & Session Error Handling', () => {
+    it('rethrows DYNAMIC_SERVER_USAGE from authorizeApi() without logging session resolution warnings', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const dynamicErr = Object.assign(
+        new Error('Dynamic server usage: Route /workflows couldn\'t be rendered statically because it used cookies.'),
+        { digest: 'DYNAMIC_SERVER_USAGE' }
+      );
+
+      try {
+        vi.mocked(getCurrentCitizen).mockRejectedValueOnce(dynamicErr);
+        await expect(authorizeApi('workflow.view')).rejects.toThrow(dynamicErr);
+        expect(warnSpy).not.toHaveBeenCalled();
+
+        vi.mocked(getCurrentCitizen).mockResolvedValueOnce(null);
+        vi.mocked(getCurrentUser).mockRejectedValueOnce(dynamicErr);
+        await expect(authorizeApi('workflow.view')).rejects.toThrow(dynamicErr);
+        expect(warnSpy).not.toHaveBeenCalled();
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('rethrows DYNAMIC_SERVER_USAGE from authorizeModuleApi() without logging session resolution warnings', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const dynamicErr = Object.assign(
+        new Error('Dynamic server usage: Route /rnr-asset couldn\'t be rendered statically because it used cookies.'),
+        { digest: 'DYNAMIC_SERVER_USAGE' }
+      );
+
+      try {
+        vi.mocked(getCurrentCitizen).mockRejectedValueOnce(dynamicErr);
+        await expect(authorizeModuleApi('LAND_SCHEDULE', 'view')).rejects.toThrow(dynamicErr);
+        expect(warnSpy).not.toHaveBeenCalled();
+
+        vi.mocked(getCurrentCitizen).mockResolvedValueOnce(null);
+        vi.mocked(getCurrentUser).mockRejectedValueOnce(dynamicErr);
+        await expect(authorizeModuleApi('LAND_SCHEDULE', 'view')).rejects.toThrow(dynamicErr);
+        expect(warnSpy).not.toHaveBeenCalled();
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('still logs console.warn and returns 401 when genuine non-Next errors occur during session resolution', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const citizenDbErr = new Error('Citizen DB connection timeout');
+      const staffDbErr = new Error('Staff DB connection timeout');
+
+      try {
+        vi.mocked(getCurrentCitizen).mockRejectedValueOnce(citizenDbErr);
+        vi.mocked(getCurrentUser).mockRejectedValueOnce(staffDbErr);
+
+        const res = await authorizeApi('workflow.view');
+        expect(res.success).toBe(false);
+        if (!res.success) {
+          expect(res.response.status).toBe(401);
+        }
+
+        expect(warnSpy).toHaveBeenCalledWith(
+          '[authorizeApi] Failed to resolve citizen session:',
+          citizenDbErr
+        );
+        expect(warnSpy).toHaveBeenCalledWith(
+          '[authorizeApi] Failed to resolve enterprise user session:',
+          staffDbErr
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+  });
 });

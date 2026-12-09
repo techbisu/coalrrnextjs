@@ -3,6 +3,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { Proposal, ProposalNotEditableException, ProposalNotSubmittableException, ChecklistItemNotFoundException } from '@/domain/entities/proposal/Proposal'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { ValidationException } from '@/core/errors'
 import { Area } from '@/domain/value-objects/Area'
 
@@ -24,7 +25,7 @@ describe('Proposal Entity', () => {
       expect(proposal.projectId).toBe('proj_123')
       expect(proposal.proposalTitle).toBe('Test Acquisition Proposal')
       expect(proposal.acq_mode_id).toBe(2)
-      expect(proposal.state.value).toBe('Drafting')
+      expect(proposal.state.value).toBe(WORKFLOW_STAGE.DRAFTING)
       expect(proposal.totalArea.toNumber()).toBe(0)
       expect(proposal.plotIds).toHaveLength(0)
       
@@ -159,7 +160,7 @@ describe('Proposal Entity', () => {
 
       expect(submitResult.isFailure).toBe(true)
       expect(String(submitResult.error)).toBeDefined()
-      expect(proposal.state.value).toBe('Drafting')
+      expect(proposal.state.value).toBe(WORKFLOW_STAGE.DRAFTING)
     })
 
     it('should allow submission when all required checklist items are complete', () => {
@@ -181,7 +182,7 @@ describe('Proposal Entity', () => {
       const submitResult = proposal.submit()
 
       expect(submitResult.isSuccess).toBe(true)
-      expect(proposal.state.value).toBe('AreaVetting')
+      expect(proposal.state.value).toBe(WORKFLOW_STAGE.AREA_VETTING)
     })
 
     it('should prevent editing after submission', () => {

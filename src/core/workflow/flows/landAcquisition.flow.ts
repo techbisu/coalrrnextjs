@@ -220,6 +220,14 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       metadata: { label: 'Concurrence Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
+      action: 'REQUEST_REVIEW',
+      from: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
+      to: LA_CBA_STATES.AREA_VETTING,
+      requiredRoles: [TIER_PERMISSION_CODES.AREA_OFFICE, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      guards: ['adjacentConcurrenceSigned', 'formViiCleared'],
+      metadata: { label: 'Advisory Review / Return to Area Vetting', variant: 'secondary' },
+    },
+    {
       action: 'RETURN',
       from: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_CBA_STATES.AREA_VETTING,
@@ -667,6 +675,14 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       metadata: { label: 'Concurrence Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
+      action: 'REQUEST_REVIEW',
+      from: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
+      to: LA_DP_STATES.AREA_VETTING,
+      requiredRoles: [ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      guards: ['adjacentConcurrenceSigned', 'formViiCleared'],
+      metadata: { label: 'Advisory Review / Return to Area Vetting', variant: 'secondary' },
+    },
+    {
       action: 'RETURN',
       from: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_DP_STATES.AREA_VETTING,
@@ -893,18 +909,16 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       requiredRoles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['milestoneRecorded'],
       metadata: { label: 'Mutation Completed — Title Vested in ECL', variant: 'secondary' },
-    },
-  ],
-
-    // 5. Self-loop Review & Delegation Transitions (Directives 1 & 4)
-    ...Object.values(LA_DP_STATES)
-      .filter((st) => st !== LA_DP_STATES.PUBLISHED && st !== LA_DP_STATES.REJECTED)
-      .map((st) => ({
-        action: 'REQUEST_REVIEW',
-        from: st,
-        to: st,
-        metadata: { label: 'Request Review / Delegate Desk', variant: 'secondary' as const },
-      })),
+      },
+      ...Object.values(LA_DP_STATES)
+        .filter((st) => st !== LA_DP_STATES.PUBLISHED && st !== LA_DP_STATES.REJECTED)
+        .map((st) => ({
+          action: 'REQUEST_REVIEW',
+          from: st,
+          to: st,
+          metadata: { label: 'Request Review / Delegate Desk', variant: 'secondary' as const },
+        })),
+      ],
 
 }
 
@@ -1070,6 +1084,14 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       requiredRoles: [ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['adjacentConcurrenceSigned', 'formViiCleared'],
       metadata: { label: 'Concurrence Granted / Return to Area Vetting', variant: 'primary' },
+    },
+    {
+      action: 'REQUEST_REVIEW',
+      from: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
+      to: LA_RFCTLARR_STATES.AREA_VETTING,
+      requiredRoles: [ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      guards: ['adjacentConcurrenceSigned', 'formViiCleared'],
+      metadata: { label: 'Advisory Review / Return to Area Vetting', variant: 'secondary' },
     },
     {
       action: 'RETURN',
@@ -1259,5 +1281,13 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       guards: ['milestoneRecorded'],
       metadata: { label: 'Mutation Completed — Title Vested in ECL', variant: 'secondary' },
     },
+    ...Object.values(LA_RFCTLARR_STATES)
+      .filter((st) => st !== LA_RFCTLARR_STATES.PUBLISHED && st !== LA_RFCTLARR_STATES.REJECTED)
+      .map((st) => ({
+        action: 'REQUEST_REVIEW',
+        from: st,
+        to: st,
+        metadata: { label: 'Request Review / Delegate Desk', variant: 'secondary' as const },
+      })),
   ],
 }

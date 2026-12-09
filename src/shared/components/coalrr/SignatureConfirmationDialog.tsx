@@ -109,7 +109,7 @@ export function SignatureConfirmationDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success-500/10 text-success-600 dark:text-success-400">
+ <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success-soft text-success-soft-foreground ">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
@@ -146,7 +146,7 @@ export function SignatureConfirmationDialog({
           {task.assigned_role && (
             <div className="flex justify-between items-center">
               <span className="text-muted-foreground">{t('col_role', 'Signatory Authority')}:</span>
-              <span className="font-semibold text-success-700 dark:text-success-300">{task.assigned_role}</span>
+ <span className="font-semibold text-success-soft-foreground ">{task.assigned_role}</span>
             </div>
           )}
         </div>
@@ -222,7 +222,7 @@ export function SignatureConfirmationDialog({
             size="sm"
             onClick={handleSubmit}
             disabled={isSubmitDisabled}
-            className="bg-success-600 hover:bg-success-700 text-white"
+            className="bg-success-solid hover:bg-success-solid/90 text-success-foreground"
           >
             {submitting ? (
               <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />

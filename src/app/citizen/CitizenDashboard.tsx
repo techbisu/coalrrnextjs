@@ -24,6 +24,7 @@ import type { CitizenPaymentStatus } from './components/PaymentStatusBadge'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { citizenConfig } from '@/core/config/citizen.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
+import { isClaimPublicNoticePublished } from '@/shared/utils/claim.utils'
 import { createCitizenDashboardColumns, type CitizenDashboardCallbacks } from './CitizenDashboardColumns'
 
 const FormIWizardView = dynamic(
@@ -256,14 +257,14 @@ export function CitizenDashboard({
         gender: c.gender || null,
         state: c.state,
         submitted_at: c.submitted_at,
-        transparency_window_ends_at: c.transparency_window_ends_at || (c.submitted_at ? new Date(new Date(c.submitted_at).getTime() + 21 * 86400000).toISOString() : null),
-        daysRemaining: c.daysRemaining !== null && c.daysRemaining !== undefined
-          ? c.daysRemaining
-          : (c.transparency_window_ends_at
-              ? Math.ceil((new Date(c.transparency_window_ends_at).getTime() - Date.now()) / 86400000)
-              : (c.submitted_at
-                  ? Math.ceil((new Date(c.submitted_at).getTime() + 21 * 86400000 - Date.now()) / 86400000)
-                  : null)),
+        transparency_window_ends_at: isClaimPublicNoticePublished(c.state)
+          ? (c.transparency_window_ends_at || null)
+          : null,
+        daysRemaining: isClaimPublicNoticePublished(c.state) && c.transparency_window_ends_at
+          ? (c.daysRemaining !== null && c.daysRemaining !== undefined
+              ? c.daysRemaining
+              : Math.ceil((new Date(c.transparency_window_ends_at).getTime() - Date.now()) / 86400000))
+          : null,
         signed_form_i_doc_id: c.signed_form_i_doc_id || null,
         ecl_approval_status: c.ecl_approval_status,
         plots: c.plots || [],
@@ -554,11 +555,12 @@ export function CitizenDashboard({
                 </Button>
                 <Button
                   size="sm"
+                  variant="success"
                   onClick={() => {
                     setSelectedClaim(null)
                     setFormIMode('wizard')
                   }}
-                  className="h-9 text-xs font-semibold bg-success-600 hover:bg-success-700 text-white cursor-pointer"
+                  className="h-9 text-xs font-semibold cursor-pointer"
                 >
                   <FilePlus2 className="h-3.5 w-3.5 mr-1" />
                   + File Form-I Claim
@@ -796,7 +798,7 @@ export function CitizenDashboard({
                       className={cn(
                         'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer',
                         dualPersonaMode === 'LANDOWNER'
-                          ? 'bg-success-600 text-white shadow-xs'
+                          ? 'bg-success-solid text-white shadow-xs'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       )}
                     >
@@ -902,8 +904,11 @@ export function CitizenDashboard({
               <div
                 className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-info-300 dark:hover:border-info-800 cursor-pointer"
                 onClick={() => {
-                  if (claimsList.length > 0) {
-                    setSelectedPaymentClaimId(claimsList[0].id)
+                  const firstPayable = claimsList.find((c) =>
+                    Boolean(paymentStatusByClaimId.get(c.id)?.disbursement_status)
+                  )
+                  if (firstPayable) {
+                    setSelectedPaymentClaimId(firstPayable.id)
                     setIsPaymentModalOpen(true)
                   } else {
                     document.getElementById('claims-section')?.scrollIntoView({ behavior: 'smooth' })
@@ -938,16 +943,20 @@ export function CitizenDashboard({
                     )}
                   </div>
                   <div className="flex items-center gap-1 text-xs font-semibold text-info-600 dark:text-info-400 group-hover:translate-x-0.5 transition-transform">
-                    <span>View Payment Progress</span>
+                    <span>
+                      {paymentStatusesData.some((p) => Boolean(p.disbursement_status))
+                        ? 'View Payment Progress'
+                        : 'View Claim Status'}
+                    </span>
                     <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-info-600 transition-colors" />
                   </div>
                 </div>
               </div>
 
               {/* Employment Status */}
-              <div
-                onClick={() => router.push('/citizen/nomination')}
-                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-brand-soft-ring dark:hover:border-brand-foreground-strong cursor-pointer"
+              <Link
+                href="/citizen/nomination"
+                className="block group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-brand-soft-ring dark:hover:border-brand-foreground-strong focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-ring"
               >
                 <div className="flex items-start gap-3">
                   <div className="rounded-lg bg-brand-soft p-2.5 dark:bg-brand-foreground-strong/40 shrink-0">
@@ -966,7 +975,7 @@ export function CitizenDashboard({
                   </Badge>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-brand transition-colors" />
                 </div>
-              </div>
+              </Link>
 
               {/* Share Register */}
               {shareEntries.length > 0 && (
@@ -991,9 +1000,9 @@ export function CitizenDashboard({
               )}
 
               {/* Nominee / Family Census */}
-              <div
-                onClick={() => router.push('/citizen/family')}
-                className="group relative overflow-hidden rounded-xl border border-brand-200/80 bg-gradient-to-br from-info-50/40 via-card to-card dark:border-brand-900/60 dark:from-info-950/20 p-5 transition-all hover:shadow-md hover:border-brand-400 dark:hover:border-brand-700 cursor-pointer"
+              <Link
+                href="/citizen/family"
+                className="block group relative overflow-hidden rounded-xl border border-brand-200/80 bg-gradient-to-br from-info-50/40 via-card to-card dark:border-brand-900/60 dark:from-info-950/20 p-5 transition-all hover:shadow-md hover:border-brand-400 dark:hover:border-brand-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-ring"
               >
                 <div className="flex items-start gap-3">
                   <div className="rounded-lg bg-brand-100/70 p-2.5 dark:bg-brand-900/40 shrink-0">
@@ -1012,7 +1021,7 @@ export function CitizenDashboard({
                   </Badge>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-brand-600 transition-colors" />
                 </div>
-              </div>
+              </Link>
 
               {/* Help & Guides (Public Citizen User Manual) */}
               <Link

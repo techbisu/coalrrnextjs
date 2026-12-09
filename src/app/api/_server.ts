@@ -13,6 +13,7 @@ import { headers } from 'next/headers'
 import { getCurrentUser } from '@/lib/auth'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
 import { runWithRequestContext } from '@/core/context/RequestContext'
+import { rethrowIfNextControlFlowError } from '@/lib/utils/nextjs-errors'
 
 /**
  * Wraps a route handler inside a bound RequestContext.
@@ -37,8 +38,14 @@ export async function withRequestContext<T>(
   fn: () => Promise<T>
 ): Promise<T> {
   const h = await headers()
-  const user = await getCurrentUser().catch(() => null)
-  const ipAddress = await getRealIp().catch(() => undefined)
+  const user = await getCurrentUser().catch((err) => {
+    rethrowIfNextControlFlowError(err)
+    return null
+  })
+  const ipAddress = await getRealIp().catch((err) => {
+    rethrowIfNextControlFlowError(err)
+    return undefined
+  })
   const tenantId = user?.tenant_id || (user as any)?.scope?.tenant_id || (user?.id ? 'DEFAULT_TENANT' : undefined)
   return runWithRequestContext(
     {

@@ -269,7 +269,7 @@ export function WorkflowInboxView() {
       )
     }
     return (
-      <Badge variant="outline" className="text-xs bg-success-500/10 text-success-700 dark:text-success-300 border-success-500/30 font-semibold gap-1">
+ <Badge variant="outline" className="text-xs bg-success-soft text-success-soft-foreground border-success/40 font-semibold gap-1">
         <CheckCircle2 className="h-2.5 w-2.5" />
         <span>ACTIVE</span>
       </Badge>
@@ -290,8 +290,8 @@ export function WorkflowInboxView() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {t('title', 'Workflow Dynamic Inbox')}
             </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-success-500/10 px-2.5 py-0.5 text-xs font-medium text-success-600 dark:text-success-400 border border-success-500/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-success-500 animate-pulse" />
+ <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success-soft-foreground border border-success/40">
+              <span className="h-1.5 w-1.5 rounded-full bg-success-soft animate-pulse" />
               <span>{t('spine_connected', 'Workflow Connected')}</span>
             </span>
           </div>
@@ -509,7 +509,7 @@ export function WorkflowInboxView() {
 
                         <td className="py-3 px-4">
                           {isClaimedByMe ? (
-                            <Badge className="bg-success-600 text-white text-xs font-semibold gap-1">
+                            <Badge variant="success" className="text-xs font-semibold gap-1">
                               <UserCheck className="h-2.5 w-2.5" />
                               <span>{t('claimed_by_you', 'Claimed by You')}</span>
                             </Badge>
@@ -547,7 +547,7 @@ export function WorkflowInboxView() {
                                 variant="outline"
                                 onClick={() => claimMutation.mutate({ processId: item.id, action: 'CLAIM' })}
                                 disabled={claimMutation.isPending}
-                                className="h-7 text-xs gap-1 hover:bg-success-500/10 hover:text-success-700"
+                                className="h-7 text-xs gap-1 hover:bg-success-soft hover:text-success-soft-foreground"
                               >
                                 <UserCheck className="h-3 w-3" />
                                 <span>Claim Desk</span>
@@ -616,7 +616,7 @@ export function WorkflowInboxView() {
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40">
                       <div>
                         {isClaimedByMe ? (
-                          <Badge className="bg-success-600 text-white text-xs">
+                          <Badge variant="success" className="text-xs">
                             {t('claimed_by_you', 'Claimed by You')}
                           </Badge>
                         ) : !item.claimedBy ? (

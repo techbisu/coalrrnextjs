@@ -69,7 +69,7 @@ export function WizardShell({
     <div className="space-y-6">
       {/* Stepper */}
       <div className="rounded-lg border border-border/60 bg-card p-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1">
           {steps.map((s, i) => {
             const st = stateOf(i)
             const Icon = s.icon
@@ -81,7 +81,8 @@ export function WizardShell({
                   disabled={!clickable}
                   onClick={() => clickable && onStepChange?.(i)}
                   className={cn(
-                    'group flex flex-1 flex-col items-center gap-1.5 text-center transition',
+                    'group flex flex-col items-center gap-1.5 text-center transition',
+                    steps.length > 6 ? 'shrink-0 px-1' : 'flex-1',
                     clickable ? 'cursor-pointer' : 'cursor-default',
                   )}
                 >
@@ -97,7 +98,7 @@ export function WizardShell({
                     {st === 'complete' ? <Check className="h-4 w-4" /> : Icon ? <Icon className="h-4 w-4" /> : i + 1}
                   </span>
                   <span className={cn(
-                    'hidden text-xs font-medium sm:block',
+                    'hidden text-xs font-medium sm:block truncate max-w-[140px]',
                     st === 'active' ? 'text-foreground' : 'text-muted-foreground',
                   )}>
                     {s.title}

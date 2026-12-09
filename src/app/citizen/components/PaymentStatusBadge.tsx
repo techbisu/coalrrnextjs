@@ -10,7 +10,7 @@ export interface CitizenPaymentStatus {
   claim_id: string
   claim_code: string | null
   total_award: number
-  disbursement_status: CitizenDisbursementStatus
+  disbursement_status: CitizenDisbursementStatus | null
   release_date: string | null
   settlement_date: string | null
   bank_name: string | null
@@ -71,8 +71,14 @@ export function PaymentStatusBadge({
   onClick?: () => void
   className?: string
 }) {
-  const normStatus = (status ? status.toUpperCase() : 'PENDING') as CitizenDisbursementStatus
-  const meta = DISBURSEMENT_STATE_META[normStatus] || DISBURSEMENT_STATE_META.PENDING
+  if (!status) {
+    return null
+  }
+  const normStatus = status.toUpperCase() as CitizenDisbursementStatus
+  const meta = DISBURSEMENT_STATE_META[normStatus]
+  if (!meta) {
+    return null
+  }
 
   return (
     <button

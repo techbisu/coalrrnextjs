@@ -215,6 +215,26 @@ describe('isCookieSecure() resilience and security policy', () => {
     process.env.NEXT_PUBLIC_APP_URL = 'https://coalrr.gov.in'
     expect(isCookieSecure()).toBe(true)
   })
+
+  it('respects x-forwarded-proto for ngrok HTTPS vs http://localhost', () => {
+    delete process.env.COOKIE_SECURE
+    delete process.env.ALLOW_HTTP_COOKIES
+    ;(process.env as any).NODE_ENV = 'development'
+    process.env.NEXT_PUBLIC_APP_URL = '"http://localhost:3000"'
+
+    expect(isCookieSecure('https')).toBe(true)
+    expect(isCookieSecure({ headers: new Headers({ 'x-forwarded-proto': 'https, http' }) })).toBe(true)
+    expect(isCookieSecure('http')).toBe(false)
+
+    ;(process.env as any).NODE_ENV = 'production'
+    expect(isCookieSecure('http')).toBe(false)
+    expect(isCookieSecure()).toBe(false)
+
+    process.env.ALLOW_HTTP_COOKIES = 'false'
+    expect(isCookieSecure('https')).toBe(true)
+    process.env.ALLOW_HTTP_COOKIES = 'true'
+    expect(isCookieSecure('https')).toBe(false)
+  })
 })
 
 describe('applySessionCookies() helper contract', () => {

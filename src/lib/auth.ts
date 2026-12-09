@@ -25,6 +25,8 @@ import { cache } from 'react'
 import { UserScopeService, type UserScopeDetails } from '@/core/authorization/services/UserScopeService'
 import { Audit } from '@/core/audit/services/AuditService'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
+import { rethrowIfNextControlFlowError } from '@/lib/utils/nextjs-errors'
+import { isCookieSecure } from '@/lib/utils/cookie'
 
 /**
  * Determine inactivity timeout in ms based on user realm.
@@ -86,12 +88,14 @@ export const getCurrentUser = cache(async function (): Promise<AuthUser | null> 
     // Handlers and Server Actions clear it successfully on their next response.
     try {
       ;(await cookies()).delete(SESSION_COOKIE)
-    } catch {
+    } catch (err) {
+      rethrowIfNextControlFlowError(err)
       // Intentionally silent — see comment above.
     }
 
     // Audit the forced logout — fire-and-forget
     const ipAddress = await getRealIp().catch((err) => {
+      rethrowIfNextControlFlowError(err)
       console.warn('[auth] Failed to resolve client IP for idle expiry audit:', err)
       return undefined
     })
@@ -148,9 +152,16 @@ export async function createSession(user_id: string): Promise<AuthUser> {
       updt_ts: new Date(),
     },
   })
+  const h = await headers()
+  let reqProto = h.get('x-forwarded-proto')
+  if (!reqProto) {
+    const originOrRef = h.get('origin') || h.get('referer')
+    if (originOrRef?.startsWith('https://')) reqProto = 'https'
+    else if (originOrRef?.startsWith('http://')) reqProto = 'http'
+  }
   const cookieStore = await cookies()
   cookieStore.set(SESSION_COOKIE, token, {
-    httpOnly: true, sameSite: 'lax', path: '/', expires: expires_at, secure: process.env.NODE_ENV === 'production',
+    httpOnly: true, sameSite: 'lax', path: '/', expires: expires_at, secure: isCookieSecure(reqProto),
   })
   const u = await db.user.findUnique({ where: { user_id: numericId } })
   if (!u) throw new Error('user vanished')
@@ -167,7 +178,6 @@ export async function createSession(user_id: string): Promise<AuthUser> {
   const scope = UserScopeService.buildEffectiveScope(activeScopes)
   const scope_details = UserScopeService.resolveScopeDetails({ roles, permissions, scope })
 
-  const h = await headers()
   const ipAddress = await getRealIp()
   const userAgent = h.get('user-agent') || null
 
@@ -217,6 +227,7 @@ export async function destroySession(): Promise<void> {
       userAgent: userAgent ?? undefined
     })
   } catch (err) {
+    rethrowIfNextControlFlowError(err)
     console.warn('[auth] Failed to audit user logout:', err)
   }
 }

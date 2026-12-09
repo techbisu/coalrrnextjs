@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Proposal } from '@/domain/entities/proposal/Proposal'
 import { ACQ_LAND_SCHEDULE, MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { SubmitProposalUseCase } from '@/application/use-cases/proposal/SubmitProposalUseCase'
 import { Result } from '@/core'
 
@@ -73,7 +74,7 @@ describe('Proposal Module Workflow State & Canonical Constants Suite', () => {
       const proposal = propResult.value!
       expect(proposal.acq_mode_id).toBe(1)
       expect(proposal.checklist.checklistCode).toBe('CL-1.1')
-      expect(proposal.state.value).toBe('Drafting')
+      expect(proposal.state.value).toBe(WORKFLOW_STAGE.DRAFTING)
     })
 
     it('should create Mode 2 (RFCTLARR) proposal with CL-1.3 checklist', () => {
@@ -90,7 +91,7 @@ describe('Proposal Module Workflow State & Canonical Constants Suite', () => {
       const proposal = propResult.value!
       expect(proposal.acq_mode_id).toBe(2)
       expect(proposal.checklist.checklistCode).toBe('CL-1.3')
-      expect(proposal.state.value).toBe('Drafting')
+      expect(proposal.state.value).toBe(WORKFLOW_STAGE.DRAFTING)
     })
 
     it('should create Mode 6 (Direct Purchase) proposal with CL-1.2 checklist', () => {
@@ -107,7 +108,7 @@ describe('Proposal Module Workflow State & Canonical Constants Suite', () => {
       const proposal = propResult.value!
       expect(proposal.acq_mode_id).toBe(6)
       expect(proposal.checklist.checklistCode).toBe('CL-1.2')
-      expect(proposal.state.value).toBe('Drafting')
+      expect(proposal.state.value).toBe(WORKFLOW_STAGE.DRAFTING)
     })
   })
 
@@ -191,7 +192,7 @@ describe('Proposal Module Workflow State & Canonical Constants Suite', () => {
       })
 
       expect(result.isSuccess).toBe(true)
-      expect(proposal.state.value).toBe('AreaVetting')
+      expect(proposal.state.value).toBe(WORKFLOW_STAGE.AREA_VETTING)
       expect(mockProposalRepo.save).toHaveBeenCalledWith(proposal)
     })
   })

@@ -77,16 +77,14 @@ export class TriggerM3ClaimsUseCase
   } {
     if (modeId === ACQ_MODE_ID.CBA) {
       return {
-        requiredState: WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED,
+        requiredState: WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S11_PUBLISHED,
         validStates: [
-          WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED,
-          WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S11_PENDING,
           WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S11_PUBLISHED,
           WORKFLOW_STATES.LAND_SCHEDULE_CBA.MUTATION_PENDING,
           WORKFLOW_STATES.LAND_SCHEDULE_CBA.PUBLISHED,
         ],
-        notificationType: 'SECTION_9',
-        freezeTriggerEvent: 'S9_NOTIFIED',
+        notificationType: 'SECTION_11',
+        freezeTriggerEvent: 'S11_NOTIFIED',
       }
     }
 

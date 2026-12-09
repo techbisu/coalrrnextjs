@@ -502,7 +502,7 @@ export function WorkflowActionCommandCenter({
             )}
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="gap-2">
             <Button
               type="button"
               variant="outline"
@@ -516,11 +516,9 @@ export function WorkflowActionCommandCenter({
             <Button
               type="submit"
               size="sm"
-              variant={isReturn ? 'destructive' : 'default'}
+              variant={isReturn ? 'destructive' : 'brand'}
               disabled={isSubmitting || !canExecute}
-              className={`gap-1.5 text-xs font-medium ${
-                isReturn ? 'bg-brand hover:bg-brand/90' : 'bg-brand hover:bg-brand/90'
-              } text-white`}
+              className="gap-1.5 text-xs font-medium"
             >
               {isSubmitting ? (
                 <>

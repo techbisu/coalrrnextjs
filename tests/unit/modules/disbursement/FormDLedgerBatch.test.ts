@@ -177,8 +177,8 @@ describe('Wave 3: Form-D Ledger & RTGS Payment Batches ($C9$, BR-6)', () => {
     vi.clearAllMocks()
     repository = new InMemoryDisbursementRepository()
     formDLedgerService = new FormDLedgerService(repository as any)
-    releaseUseCase = new ReleaseDisbursementBatchUseCase(repository as any, formDLedgerService)
-    settleUseCase = new SettleDisbursementBatchUseCase(repository as any, formDLedgerService)
+    releaseUseCase = new ReleaseDisbursementBatchUseCase(repository as any, formDLedgerService, { runInTransaction: <T>(fn: any) => fn({} as any) } as any)
+    settleUseCase = new SettleDisbursementBatchUseCase(repository as any, formDLedgerService, { runInTransaction: <T>(fn: any) => fn({} as any) } as any)
 
     // Seed mock claims
     repository.claims.set(mockClaimId1, { id: mockClaimId1, state: 'PaymentEligible' })

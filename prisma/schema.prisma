@@ -2724,8 +2724,8 @@ model employment_nominee_pool_contribution {
   form_i_claim_id      String?
   revoked_reason       String?
   revoked_at           BigInt?
-  entry_by             String?                 @db.VarChar(10)
-  updt_by              String?                 @db.VarChar(10)
+  entry_by             String?                 @db.VarChar(64)
+  updt_by              String?                 @db.VarChar(64)
   entry_ts             BigInt                  @default(dbgenerated("date_part('epoch'::text, now())"))
   updt_ts              BigInt                  @default(dbgenerated("date_part('epoch'::text, now())"))
   xor_checked          Boolean                 @default(false)

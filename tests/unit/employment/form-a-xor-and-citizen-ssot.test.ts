@@ -42,7 +42,9 @@ vi.mock('@/lib/db', () => ({
       update: vi.fn(),
     },
     employment_nominee_pool_contribution: {
-      upsert: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
       findMany: vi.fn(),
     },
     acq_proposal: {
@@ -290,7 +292,8 @@ describe('Form-A Write-Side XOR Check & Statutory Guards (3.7 & 3.10)', () => {
       pool_id: 'pool-5',
       proj_cd: 'KOC-P1',
     } as any)
-    vi.mocked(db.employment_nominee_pool_contribution.upsert).mockResolvedValue({
+    vi.mocked(db.employment_nominee_pool_contribution.findFirst).mockResolvedValue(null)
+    vi.mocked(db.employment_nominee_pool_contribution.create).mockResolvedValue({
       id: 'contrib-5',
       pool_id: 'pool-5',
       share_acres: 2.2,

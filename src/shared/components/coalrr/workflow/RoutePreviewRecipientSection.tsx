@@ -232,7 +232,7 @@ export function RoutePreviewRecipientSection({
             onClick={() => onModeChange('override')}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-md transition-colors ${
               mode === 'override'
-                ? 'bg-destructive text-destructive-foreground font-medium'
+                ? 'bg-destructive text-white font-medium'
                 : 'hover:bg-muted'
             }`}
           >
@@ -267,7 +267,7 @@ export function RoutePreviewRecipientSection({
                   </span>
                 </div>
                 {d.vacant ? (
-                  <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-warning-100 text-warning-900 dark:bg-warning-900/40 dark:text-warning-200 font-medium shrink-0">
+ <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-warning-soft text-warning-soft-foreground font-medium shrink-0">
                     <Inbox className="w-3 h-3" /> WAITING_ON_ASSIGNEE
                   </span>
                 ) : (
@@ -283,7 +283,7 @@ export function RoutePreviewRecipientSection({
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Suggested recipient:</span>
                   <span className="font-semibold text-foreground">{topSuggestion.name}</span>
-                  <span className="px-1.5 py-0.5 text-xs font-semibold rounded bg-warning-100 text-warning-900 dark:bg-warning-900/40 dark:text-warning-200">
+ <span className="px-1.5 py-0.5 text-xs font-semibold rounded bg-warning-soft text-warning-soft-foreground ">
                     Last Forwarder
                   </span>
                 </div>
@@ -321,7 +321,7 @@ export function RoutePreviewRecipientSection({
                     }}
                     className={`flex items-center justify-between p-2.5 rounded-md cursor-pointer text-xs transition-colors ${
                       selectedUserId === r.userId
-                        ? 'bg-success-soft border border-success dark:bg-success-soft dark:border-success font-medium'
+ ? 'bg-success-soft border border-success dark:border-success font-medium'
                         : 'hover:bg-muted border border-transparent'
                     }`}
                   >
@@ -329,12 +329,12 @@ export function RoutePreviewRecipientSection({
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-foreground">{r.name}</span>
                         {isLastForwarder && (
-                          <span className="px-1.5 py-0.5 text-xs font-semibold rounded bg-warning-100 text-warning-900 dark:bg-warning-900/40 dark:text-warning-200">
+ <span className="px-1.5 py-0.5 text-xs font-semibold rounded bg-warning-soft text-warning-soft-foreground ">
                             Last Forwarder
                           </span>
                         )}
                         {r.isAdjacentRecipient && (
-                          <span className="px-1.5 py-0.5 text-xs font-semibold bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground rounded">
+ <span className="px-1.5 py-0.5 text-xs font-semibold bg-info-soft text-info-soft-foreground rounded">
                             Adjacent Officer
                           </span>
                         )}
@@ -434,7 +434,7 @@ export function WorkflowJustificationField({
           id={hintId}
           className={
             isValid
-              ? 'text-success-600 dark:text-success-400 font-medium'
+ ? 'text-success-soft-foreground font-medium'
               : 'text-muted-foreground'
           }
         >

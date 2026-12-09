@@ -2,7 +2,16 @@
 import { ok, notFound, badRequest, serverError, readJson } from '../../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { z } from 'zod'
 import { Container, updateRnrPayrollLineUseCase, deleteRnrPayrollLineUseCase } from '@/infrastructure/di/Container'
+
+const RnrPayrollLinePatchSchema = z.object({
+  beneficiary_name: z.string().optional(),
+  entitlement_type: z.string().optional(),
+  valuation_amount: z.number().positive().optional(),
+  pwd_rate_reference: z.string().optional(),
+  formula_snapshot: z.string().optional(),
+})
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string; lineId: string }> }) {
   try {
@@ -13,14 +22,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const body = await readJson<Record<string, unknown>>(req)
     if (!body) return badRequest('Invalid body')
 
+    const parsed = RnrPayrollLinePatchSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
+    }
+
     const result = await updateRnrPayrollLineUseCase.execute({
       payroll_id: id,
       lineId,
-      beneficiary_name: body.beneficiary_name ? String(body.beneficiary_name) : undefined,
-      entitlement_type: body.entitlement_type ? String(body.entitlement_type) : undefined,
-      valuation_amount: body.valuation_amount ? String(body.valuation_amount) : undefined,
-      pwd_rate_reference: body.pwd_rate_reference !== undefined ? (body.pwd_rate_reference ? String(body.pwd_rate_reference) : null) : undefined,
-      formula_snapshot: body.formula_snapshot ? String(body.formula_snapshot) : undefined,
+      beneficiary_name: parsed.data.beneficiary_name,
+      entitlement_type: parsed.data.entitlement_type,
+      valuation_amount: parsed.data.valuation_amount,
+      pwd_rate_reference: parsed.data.pwd_rate_reference,
+      formula_snapshot: parsed.data.formula_snapshot,
     })
     
     if (result.isSuccess) {

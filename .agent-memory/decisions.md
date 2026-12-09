@@ -1369,3 +1369,17 @@ possession milestones present) — `db/migrations/README.md` was stale, not the 
 - **Consequences**:
   - Eliminates cross-realm privilege escalation, IDOR paths, and substring PAN collisions across both API routes and shared React views.
   - Guarantees fail-closed production cryptography and deterministic dual-cookie/logout session hygiene.
+
+
+### DEC-62: Status Colour Contract — No Numbered Status Scale
+
+- **Date**: 2026-12-07
+- **Status**: Ratified
+- **Context**: `src/app/globals.css` exposes status colour only as `--color-success|warning|info` (+ `-foreground`, `-soft`, `-soft-foreground`, `-solid`) and `--color-destructive` (+ `-soft`, `-soft-foreground`). An earlier palette migration replaced raw Tailwind classes (`emerald-600`, `amber-500`, `sky-600`, `rose-300`) with numbered **status** classes (`bg-success-600`, `text-warning-700`, `border-info-500/30`). Tailwind v4 resolves `bg-<name>` strictly against `--color-<name>`, so every numbered status utility was silently dropped — no build error, no CSS.
+- **Observed Defect**: The workflow "Approve & Forward Proposal" dialog's primary submit button (`bg-success-600 … text-white`) rendered white text on the white dialog card — an invisible confirmation CTA. The inbox "Claimed by You" badges were equally invisible. Verified with an in-memory Tailwind 4.3.2 compile: `bg-success-600` MISSING, `bg-success-500/10` MISSING, `text-success-700` MISSING, `text-white` GENERATED, `bg-success-solid` GENERATED.
+- **Decision**:
+  1. The status contract is exactly `success|warning|info` × {base, `-foreground`, `-soft`, `-soft-foreground`, `-solid`} and `destructive` × {base, `-soft`, `-soft-foreground`}. Numbered status utilities are invalid and must never be introduced.
+  2. Filled status surfaces: `bg-<status>-solid` + `text-<status>-foreground`. Tinted surfaces: `bg-<status>-soft` + `text-<status>-soft-foreground` + `border-<status>/30`. Interactive status badges: `<Badge variant="success|warning|info">`. Status actions: `<Button variant="brand|warning|info|success">`.
+  3. `text-white` is confined to `bg-brand` (`text-brand-foreground`), `bg-destructive`, and pairs that own a `-foreground` token.
+  4. Verification for status-colour changes must compile the real theme and assert each utility emits CSS (a class that is silently dropped is indistinguishable from a correct one at review time).
+- **Consequences**: The workflow routing surface (14 components) is token-correct in light and dark. ~3,300 numbered-status occurrences remain outside the workflow module (citizen, admin, claims, payroll, registration, checklist) and still render unstyled; that sweep must apply the same mapping before an ESLint guard for numbered status classes can be enabled.
