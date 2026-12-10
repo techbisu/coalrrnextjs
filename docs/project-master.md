@@ -10,14 +10,15 @@ The Project Master module manages the creation, configuration, and lifecycle of 
 - **UI Module:** `src/modules/project-master/`
   - **Project List:** Uses a data-dense Enterprise Dashboard pattern powered by `@tanstack/react-table` and `shadcn/ui` instead of card grids, featuring embedded metrics (progress bars) and elegant status badges for scalable record viewing.
   - **Project Forms:** Uses cascading Master Lookups (State -> District -> Block -> Mouza) enforcing parent-child hierarchy filters natively.
-- **Validation Schemas:** `src/core/validation/schemas/project.schema.ts`
+- **Validation Schemas:** `src/shared/schemas/project.schema.ts`
 
 ## API Endpoints
 
 | Method | Route | Permission | Description |
 |--------|-------|------------|-------------|
 | GET | `/api/projects` | `project.view` | List all projects |
-| POST | `/api/projects` | `project.create` | Create a new project |
+| POST | `/api/projects` | `project.create` | Create a new project (returns `409` on duplicate `proj_cd` / `ecl_proj_cd`) |
+| POST | `/api/projects/generate-ref` | `project.create` / `project.edit` / `project.view` | Non-mutating preview of the next sequential `proj_cd` and `ecl_proj_cd` |
 | GET | `/api/projects/[id]` | `project.view` | Get single project |
 | PATCH | `/api/projects/[id]` | `project.edit` | Update project metadata |
 | DELETE | `/api/projects/[id]` | `project.delete` | Delete project |
@@ -30,6 +31,7 @@ The Project Master module manages the creation, configuration, and lifecycle of 
 ## Database Schema & Relational Architecture
 
 - **`master.project`** (`proj_cd` PK): Pure project entity storing project code, name, description, tenant ID, land budget (INR), R&R budget (INR), GIS boundary polygon (`boundary`), statutory clearances JSON (`statutory_clearances`), combo project flag (`is_combo_project`), and lock status (`lockedAt`).
+  - **Reference Code Sequence Allocation (`MST_PROJECT`)**: `proj_cd` (`<state_lgd><area_cd><mine_cd><4-digit-serial>`) and `ecl_proj_cd` (`ECL/<area_short_nm>/<mine_cd>/<4-digit-serial>`) are previewed non-mutatingly via `POST /api/projects/generate-ref` and atomically allocated at create time via `PrismaProjectRepository.generateProjectCodes()` using `pg_advisory_xact_lock` + `master.entity_sequence` (`entity_type = 'MST_PROJECT'`, `scope_id = '<area_cd>_<mine_cd>'`) synchronized against `MAX(existing serial)`. `CreateProjectUseCase` enforces strict `create()` persistence (never silently overwriting via `save()`/`update()`), returning `409 Conflict` on duplicate `proj_cd` or `ecl_proj_cd`.
 - **`master.project_mine`** (`proj_cd`, `mine_cd` Composite PK): Unified junction table storing project-to-mine relationships for ALL projects (single-mine and multi-mine combo projects).
   - `is_primary`: Flag indicating the primary colliery unit.
   - **Symmetry & 3NF**: Resolves Area Office automatically via `master.mine.area_cd` with full Foreign Key CASCADE safety.

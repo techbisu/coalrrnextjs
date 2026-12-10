@@ -246,7 +246,7 @@ model village {
 
 model Project {
   projCd                    String                    @id(map: "pk_project") @map("proj_cd") @db.VarChar(30)
-  eclProjCd                 String?                   @map("ecl_proj_cd") @db.VarChar(30)
+  eclProjCd                 String?                   @unique(map: "uq_project_ecl_proj_cd", where: raw("(ecl_proj_cd IS NOT NULL)")) @map("ecl_proj_cd") @db.VarChar(30)
   projNm                    String                    @map("proj_nm") @db.VarChar(255)
   projectDesc               String?                   @map("project_desc")
   totalApprovedArea         Decimal?                  @default(0) @map("total_approved_area") @db.Decimal(12, 4)
@@ -2264,7 +2264,7 @@ model entitlement_ledger {
   proj_cd              String   @db.VarChar(30)
   delta_type           String   @db.VarChar(30)
   owner_id             String?  @db.Uuid
-  payee_pan_hash       String?  @db.Char(64)
+  payee_pan_hash       String?  @unique(map: "uq_entitlement_ledger_job_consumed_pan", where: raw("(((delta_type)::text = 'JOB_CONSUMED'::text) AND (payee_pan_hash IS NOT NULL))")) @db.Char(64)
   share_reg_id         String?
   form_i_claim_plot_id String?  @db.VarChar(36)
   nominee_pool_id      String?
@@ -2443,7 +2443,7 @@ model employment_nominee_pool {
   proj_cd                     String                                 @db.VarChar(30)
   nominee_name                String                                 @db.VarChar(255)
   pooled_acreage              Decimal                                @default(0.0000) @db.Decimal(10, 4)
-  status                      String                                 @default("FORMING") @db.VarChar(20)
+  status                      String                                 @default("FORMING") @db.VarChar(32)
   threshold_met               Boolean                                @default(false)
   apply_button_unlocked       Boolean                                @default(false)
   consumed_ts                 BigInt?
@@ -2455,7 +2455,7 @@ model employment_nominee_pool {
   nominee_pan_last4           String?
   relationship_with_landloser String?
   owner_id                    String?                                @db.Uuid
-  application                 application[]
+  application                 application?
   land_owner                  land_owner?                            @relation(fields: [owner_id], references: [owner_id], map: "fk_nominee_pool_owner")
   project                     Project                                @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "nominee_pool_proj_cd_fkey")
   nominee_pool_contribution   employment_nominee_pool_contribution[]
@@ -2751,7 +2751,8 @@ model application {
   application_id             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   application_code           String                  @unique @db.VarChar(50)
   proj_cd                    String                  @db.VarChar(30)
-  pool_id                    String                  @db.Uuid
+  /// Partial unique index uq_emp_app_pool_active (WHERE state <> 'REJECTED') is enforced natively in PostgreSQL (M114) and modeled via @@index below to preserve 1:N history with rejected applications.
+  pool_id                    String                  @unique(map: "uq_emp_app_pool_active", where: raw("((state)::text <> 'REJECTED'::text)")) @db.Uuid
   nominee_pan_hash           String                  @unique(map: "uq_employment_application_appointed_pan_lifetime", where: raw("(((state)::text = 'APPOINTED'::text) OR (job_serial_no IS NOT NULL))")) @db.Char(64)
   nominee_owner_id           String?                 @db.Uuid
   nominee_name               String                  @db.VarChar(255)
@@ -2761,7 +2762,7 @@ model application {
   nominee_education          String?                 @db.VarChar(100)
   nominee_address            String?
   nominee_phone              String?                 @db.VarChar(15)
-  state                      String                  @default("POOLING") @db.VarChar(40)
+  state                      String                  @default("FORM_V_SUBMITTED") @db.VarChar(40)
   form_v_data                Json?
   form_vi_data               Json?
   form_c_data                Json?
@@ -2777,6 +2778,7 @@ model application {
   updt_by                    String?                 @db.VarChar(64)
   entry_ts                   BigInt                  @default(dbgenerated("date_part('epoch'::text, now())"))
   updt_ts                    BigInt                  @default(dbgenerated("date_part('epoch'::text, now())"))
+  proposal_details           Json?
   nominee_pool               employment_nominee_pool @relation(fields: [pool_id], references: [pool_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_application_nominee_pool")
   project                    Project                 @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "fk_application_project")
 

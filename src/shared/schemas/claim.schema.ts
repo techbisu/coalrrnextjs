@@ -168,6 +168,10 @@ export const adjudicateUnverifiedClaimSchema = z.object({
   /** Existing UNCLAIMED share_register slice to link. Omit to request amendment. */
   share_reg_id: z.string().optional(),
   remarks: z.string().optional(),
+  /** Officer confirmation to override PAN/area mismatches (audit logged). */
+  officer_override: z.boolean().optional(),
+  /** Officer ID who authorized the override (for audit). */
+  override_authorized_by: z.string().optional(),
 })
 
 export type AdjudicateUnverifiedClaimInput = z.infer<typeof adjudicateUnverifiedClaimSchema>

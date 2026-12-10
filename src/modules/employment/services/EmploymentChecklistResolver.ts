@@ -1,6 +1,7 @@
 import { IChecklistContextResolver } from '@/core/checklist/interfaces/IChecklistContextResolver'
 import { db } from '@/lib/db'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { employmentConfig } from '@/core/config/employment.config'
 import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextBuilder'
 
 export class EmploymentChecklistResolver implements IChecklistContextResolver {
@@ -29,7 +30,7 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
         nominee_pool: {
           include: {
             nominee_pool_contribution: {
-              where: { status: 'ACTIVE' },
+              where: { status: employmentConfig.contributionStatuses.ACTIVE },
               include: {
                 share_register: true,
               },
@@ -109,7 +110,7 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
 
     const pool = app.nominee_pool
     const pooledAcreage = Number(pool?.pooled_acreage || 0)
-    const isFemale = app.nominee_gender === 'F'
+    const isFemale = app.nominee_gender === employmentConfig.genders.FEMALE
 
     return {
       application_id: app.application_id,
@@ -130,9 +131,9 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
       current_state: app.state,
       // Legacy show_if compatibility key backed by employment.application.state
       current_stage_cd: app.state,
-      pool_threshold_met: pooledAcreage >= 2.0,
+      pool_threshold_met: pooledAcreage >= employmentConfig.minPoolAcreage,
       pool_pooled_acreage: pooledAcreage,
-      pool_status: pool?.status ?? 'FORMING',
+      pool_status: pool?.status ?? employmentConfig.poolStatuses.FORMING,
       ...factContext, // Overrides from entity_flag take highest precedence
     }
   }

@@ -260,6 +260,11 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
 
       if (bakedPdfBuf) {
         if (generationLeaseToken) {
+          // Renew lease before asserting — PDF conversion/upload may take longer than lease duration
+          const renewLease = this.instanceRepository.renewGenerationLease
+          if (renewLease) {
+            await renewLease.call(this.instanceRepository, instanceId, generationLeaseToken)
+          }
           await this.assertGenerationLease(instanceId, generationLeaseToken)
         }
         const pdfFileName = `${template.template_code}_${instance.application_id}.pdf`
@@ -284,6 +289,11 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           pdfErrorDetails = (pdfUploadResult.error as string) || 'Failed to store baked PDF artifact'
         }
         if (generationLeaseToken) {
+          // Renew lease before final assert — upload may have consumed remaining lease time
+          const renewLease = this.instanceRepository.renewGenerationLease
+          if (renewLease) {
+            await renewLease.call(this.instanceRepository, instanceId, generationLeaseToken)
+          }
           await this.assertGenerationLease(instanceId, generationLeaseToken)
         }
       }

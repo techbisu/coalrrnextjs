@@ -106,10 +106,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         if (targetState === EMPLOYMENT_STATES.REJECTED) {
           action = 'REJECT'
         } else if (
-          (app.state === EMPLOYMENT_STATES.THRESHOLD_MET && targetState === EMPLOYMENT_STATES.POOLING) ||
-          (app.state === EMPLOYMENT_STATES.FORM_V_SUBMITTED && targetState === EMPLOYMENT_STATES.THRESHOLD_MET) ||
-          (app.state === EMPLOYMENT_STATES.UNIT_VERIFICATION && targetState === EMPLOYMENT_STATES.FORM_V_SUBMITTED) ||
-          (app.state === EMPLOYMENT_STATES.AREA_VERIFICATION && targetState === EMPLOYMENT_STATES.UNIT_VERIFICATION) ||
+          (app.state === EMPLOYMENT_STATES.ACCEPTED && targetState === EMPLOYMENT_STATES.FORM_V_SUBMITTED) ||
+          (app.state === EMPLOYMENT_STATES.UNIT_VERIFICATION && targetState === EMPLOYMENT_STATES.ACCEPTED) ||
+          (app.state === EMPLOYMENT_STATES.PROPOSAL_DRAFTED && targetState === EMPLOYMENT_STATES.UNIT_VERIFICATION) ||
+          (app.state === EMPLOYMENT_STATES.AREA_VERIFICATION && targetState === EMPLOYMENT_STATES.PROPOSAL_DRAFTED) ||
           (app.state === EMPLOYMENT_STATES.HQ_SCREENING && targetState === EMPLOYMENT_STATES.AREA_VERIFICATION) ||
           (app.state === EMPLOYMENT_STATES.WEBSITE_PUBLICATION && targetState === EMPLOYMENT_STATES.HQ_SCREENING)
         ) {

@@ -35,6 +35,14 @@ import {
   X,
   Paperclip,
   Download,
+  Search,
+  Link,
+  AlertTriangle,
+  Shield,
+  RefreshCw,
+  Check,
+  XCircle,
+  Phone,
 } from "lucide-react";
 
 export function ClaimECLView({
@@ -57,6 +65,174 @@ export function ClaimECLView({
   const [savingCert, setSavingCert] = React.useState(false);
   const [isWorkspaceOpen, setIsWorkspaceOpen] = React.useState(false);
   const [workspaceTemplateCode, setWorkspaceTemplateCode] = React.useState("FORM_II");
+
+  // Candidate Shares Panel State (for UNVERIFIED claims)
+  const [candidateShares, setCandidateShares] = React.useState<any[]>([]);
+  const [candidateSharesLoading, setCandidateSharesLoading] = React.useState(false);
+  const [candidateSharesError, setCandidateSharesError] = React.useState<string | null>(null);
+  const [adjudicatingShareId, setAdjudicatingShareId] = React.useState<string | null>(null);
+  const [adjudicationRemarks, setAdjudicationRemarks] = React.useState("");
+  const [officerOverride, setOfficerOverride] = React.useState(false);
+
+  // Fetch candidate shares for UNVERIFIED claims
+  const fetchCandidateShares = React.useCallback(async () => {
+    if (!claim.id || claim.match_status !== "UNVERIFIED") return;
+    // Prevent duplicate fetches using ref
+    if (fetchedClaimIdRef.current !== claim.id) return;
+    setCandidateSharesLoading(true);
+    setCandidateSharesError(null);
+    try {
+      const res = await fetch(`/api/claims/${claim.id}/candidate-shares`, {
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCandidateSharesError(data.error || `HTTP ${res.status}: Failed to fetch candidate shares`);
+        return;
+      }
+      // API returns raw data (no success wrapper), check for candidate_shares array
+      if (data.candidate_shares !== undefined) {
+        setCandidateShares(data.candidate_shares || []);
+      } else if (data.error) {
+        setCandidateSharesError(data.error);
+      } else {
+        setCandidateSharesError("Unexpected response format");
+      }
+    } catch (err: any) {
+      setCandidateSharesError(err.message || "Failed to fetch candidate shares");
+    } finally {
+      setCandidateSharesLoading(false);
+    }
+  }, [claim.id, claim.match_status]);
+
+  // Track if we've already fetched for this claim
+  const fetchedClaimIdRef = React.useRef<string | null>(null);
+
+  // Auto-fetch when claim is UNVERIFIED
+  React.useEffect(() => {
+    if (claim.match_status === "UNVERIFIED" && claim.id) {
+      // Only fetch if we haven't fetched for this claim ID yet
+      if (fetchedClaimIdRef.current !== claim.id) {
+        fetchedClaimIdRef.current = claim.id;
+        fetchCandidateShares();
+      }
+    } else {
+      // Reset when claim changes to non-UNVERIFIED or different claim
+      fetchedClaimIdRef.current = null;
+    }
+  }, [claim.id, claim.match_status]);
+
+  const [rejectingClaim, setRejectingClaim] = React.useState(false);
+  const [rejectionReason, setRejectionReason] = React.useState<"TITLE_DEFECT" | "NOT_REGISTER_HOLDER" | "DUPLICATE_CLAIM" | "SLICE_ALREADY_CLAIMED" | "INSUFFICIENT_TITLE_PROOF">("TITLE_DEFECT");
+  const [rejectionRemarks, setRejectionRemarks] = React.useState("");
+  const [showRejectDialog, setShowRejectDialog] = React.useState(false);
+
+  const handleRejectEntireClaim = async () => {
+    if (!rejectionRemarks.trim()) {
+      toast.error("Rejection remarks are mandatory.");
+      return;
+    }
+    setRejectingClaim(true);
+    try {
+      const res = await fetch(`/api/claims/${claim.id}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          reason_code: rejectionReason,
+          remarks: rejectionRemarks.trim(),
+          actor_user_id: "officer",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to reject claim");
+      }
+      toast.success(`Form-I Claim ${claim.claim_code} rejected. Share register slice released. Citizen may re-submit.`);
+      qc.invalidateQueries({ queryKey: ["claims"] });
+      qc.invalidateQueries({ queryKey: ["claim", claim.id] });
+      setShowRejectDialog(false);
+      setRejectionRemarks("");
+      onDone?.();
+    } catch (err: any) {
+      toast.error(err.message || "Rejection failed");
+    } finally {
+      setRejectingClaim(false);
+    }
+  };
+
+  const handleAdjudicateShare = async (share: any, useOverride: boolean) => {
+    setAdjudicatingShareId(share.share_reg_id);
+    setOfficerOverride(useOverride);
+    if (useOverride && !adjudicationRemarks.trim()) {
+      toast.error("Remarks required for officer override");
+      setAdjudicatingShareId(null);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/claims/${claim.id}/adjudicate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          share_reg_id: share.share_reg_id,
+          remarks: adjudicationRemarks || "Adjudicated via Candidate Shares panel",
+          officer_override: useOverride,
+          override_authorized_by: "officer",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Adjudication failed");
+      }
+      if (data.success) {
+        toast.success("Claim adjudicated successfully! Refreshing...");
+        setAdjudicationRemarks("");
+        qc.invalidateQueries({ queryKey: ["claims"] });
+        qc.invalidateQueries({ queryKey: ["claim", claim.id] });
+        fetchCandidateShares();
+        onDone?.();
+      } else {
+        toast.error(data.error || "Adjudication failed");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Adjudication failed");
+    } finally {
+      setAdjudicatingShareId(null);
+    }
+  };
+
+  const handleApproveWithShare = async (share: any) => {
+    setAdjudicatingShareId(share.share_reg_id);
+    try {
+      const res = await fetch(`/api/claims/${claim.id}/approve-claim`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          share_reg_id: share.share_reg_id,
+          heir_verified: false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Approval failed");
+      }
+      if (data.success) {
+        toast.success("Claim approved and title cleared!");
+        qc.invalidateQueries({ queryKey: ["claims"] });
+        qc.invalidateQueries({ queryKey: ["claim", claim.id] });
+        onDone?.();
+      } else {
+        toast.error(data.error || "Approval failed");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Approval failed");
+    } finally {
+      setAdjudicatingShareId(null);
+    }
+  };
 
   const initialPlotsList = React.useMemo(() => {
     return Array.isArray(claim.plots) && claim.plots.length > 0
@@ -352,6 +528,13 @@ export function ClaimECLView({
               <span className="font-mono font-bold text-success-700 dark:text-success-300 text-xs">{claim.pan_number || "—"}</span>
             </div>
             <div className="p-2 rounded border bg-muted/20">
+              <span className="text-muted-foreground font-medium block text-xs flex items-center gap-1">
+                <Phone className="h-3 w-3 text-muted-400" />
+                Mobile Number
+              </span>
+              <span className="font-mono font-bold text-muted-800 dark:text-muted-200 text-xs">{claim.primary_mobile_no || "—"}</span>
+            </div>
+            <div className="p-2 rounded border bg-muted/20">
               <span className="text-muted-foreground font-medium block text-xs">Date of Birth (DOB)</span>
               <span className="font-semibold text-muted-900 dark:text-muted-100 text-xs">{claim.date_of_birth || "—"}</span>
             </div>
@@ -551,6 +734,387 @@ export function ClaimECLView({
           </div>
         </div>
       </div>
+
+      {/* Candidate Shares Panel — Only for UNVERIFIED claims */}
+      {claim.match_status === "UNVERIFIED" && (
+        <div className="rounded-lg border border-border bg-card p-3 space-y-3 shadow-2xs border-l-4 border-l-orange-600">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300">
+                <Search className="h-4 w-4" />
+              </div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-900 dark:text-muted-100">
+                Candidate Shares for Adjudication
+              </h4>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs font-medium">
+                {claim.match_status === "UNVERIFIED" && (
+                  <span className="flex items-center gap-1 text-orange-700 dark:text-orange-300">
+                    <AlertTriangle className="h-3 w-3" /> UNVERIFIED
+                  </span>
+                )}
+              </Badge>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={fetchCandidateShares}
+                disabled={candidateSharesLoading}
+                className="h-7 text-xs gap-1 border-orange-300 text-orange-700 hover:bg-orange-50 cursor-pointer"
+                title="Refresh candidate shares"
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", candidateSharesLoading && "animate-spin")} />
+                Refresh
+              </Button>
+            </div>
+          </div>
+
+          {candidateSharesError && (
+            <div className="p-3 bg-destructive-50 dark:bg-destructive-950/30 border border-destructive-200 rounded-lg">
+              <p className="text-xs text-destructive-700 dark:text-destructive-300 flex items-center gap-1">
+                <AlertTriangle className="h-3.5 w-3.5" /> {candidateSharesError}
+              </p>
+            </div>
+          )}
+
+          {candidateSharesLoading ? (
+            <div className="flex items-center justify-center py-6 text-xs text-muted-foreground">
+              <RefreshCw className="h-4 w-4 animate-spin text-orange-600 mr-2" />
+              Loading candidate shares from share register...
+            </div>
+          ) : candidateShares.length === 0 ? (
+            <div className="p-4 bg-muted-50 dark:bg-muted-800/50 border border-dashed border-muted-300 rounded-lg text-center">
+              <AlertTriangle className="h-8 w-8 text-muted-400 mx-auto mb-2" />
+              <p className="text-xs text-muted-600 dark:text-muted-400">
+                No candidate shares found in share register for this claim's plots/schedules.
+              </p>
+              <p className="text-xs text-muted-500 dark:text-muted-500 mt-1">
+                Surveyor must create share register entries (Module 3) before adjudication.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Summary Badges */}
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="outline" className="bg-success-50 text-success-800 border-success-200 text-xs gap-1">
+                  <Check className="h-3 w-3" />
+                  EXACT: {candidateShares.filter((s) => s.match_level === "EXACT").length}
+                </Badge>
+                <Badge variant="outline" className="bg-warning-50 text-warning-800 border-warning-200 text-xs gap-1">
+                  <AlertTriangle className="h-3 w-3" />
+                  PARTIAL: {candidateShares.filter((s) => s.match_level === "PARTIAL").length}
+                </Badge>
+                <Badge variant="outline" className="bg-destructive-50 text-destructive-800 border-destructive-200 text-xs gap-1">
+                  <XCircle className="h-3 w-3" />
+                  MISMATCH: {candidateShares.filter((s) => s.match_level === "MISMATCH").length}
+                </Badge>
+                <Badge variant="outline" className="bg-muted-100 text-muted-600 border-muted-200 text-xs gap-1">
+                  <Shield className="h-3 w-3" />
+                  BLOCKED: {candidateShares.filter((s) => s.match_level === "BLOCKED").length}
+                </Badge>
+              </div>
+
+              {/* EXACT Matches */}
+              {candidateShares.filter((s) => s.match_level === "EXACT").length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-success-700 dark:text-success-300">
+                    <Check className="h-3.5 w-3.5" /> EXACT MATCHES — Ready for One-Click Approval
+                  </div>
+                  {candidateShares
+                    .filter((s) => s.match_level === "EXACT")
+                    .map((share) => (
+                      <div
+                        key={share.share_reg_id}
+                        className="p-3 bg-success-50/30 dark:bg-success-950/20 border border-success-200 rounded-lg shadow-xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0 space-y-1 text-xs">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono font-bold text-success-800 dark:text-success-200">
+                                {share.share_reg_id}
+                              </span>
+                              <Badge variant="outline" className="bg-success-100 text-success-800 border-success-300 text-[10px] font-bold">
+                                EXACT
+                              </Badge>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-mono">Khatian: {share.khatian_no || "—"}</span>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-mono">Schedule: {share.schedule_id || "—"}</span>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-bold text-muted-900 dark:text-muted-100">
+                                {Number(share.share_acres).toFixed(4)} ac
+                              </span>
+                              <span className="text-muted-500">|</span>
+                              <span className="text-success-600">{share.owner_name || "Unknown Owner"}</span>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-mono text-xs text-success-700">PAN: MATCH ✓</span>
+                            </div>
+                            {share.warnings && share.warnings.length > 0 && (
+                              <div className="text-xs text-warning-700 dark:text-warning-300">
+                                {share.warnings.map((w, i) => (
+                                  <span key={i} className="block">⚠ {w}</span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {adjudicatingShareId === share.share_reg_id ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-success-600" />
+                            ) : (
+                              <Button
+                                size="sm"
+                                onClick={() => handleApproveWithShare(share)}
+                                className="h-8 gap-1.5 text-xs bg-success-600 hover:bg-success-700 text-white font-bold shadow-2xs cursor-pointer"
+                                title="Link share & approve claim (one-step)"
+                              >
+                                <Link className="h-3.5 w-3.5" /> Link & Approve
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {/* PARTIAL Matches */}
+              {candidateShares.filter((s) => s.match_level === "PARTIAL").length > 0 && (
+                <div className="space-y-2 border-t pt-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-warning-700 dark:text-warning-300">
+                    <AlertTriangle className="h-3.5 w-3.5" /> PARTIAL MATCHES — Officer Override Required
+                  </div>
+                  {candidateShares
+                    .filter((s) => s.match_level === "PARTIAL")
+                    .map((share) => (
+                      <div
+                        key={share.share_reg_id}
+                        className="p-3 bg-warning-50/30 dark:bg-warning-950/20 border border-warning-200 rounded-lg shadow-xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0 space-y-1 text-xs">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono font-bold text-warning-800 dark:text-warning-200">
+                                {share.share_reg_id}
+                              </span>
+                              <Badge variant="outline" className="bg-warning-100 text-warning-800 border-warning-300 text-[10px] font-bold">
+                                PARTIAL
+                              </Badge>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-mono">Khatian: {share.khatian_no || "—"}</span>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-mono">Schedule: {share.schedule_id || "—"}</span>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-bold text-muted-900 dark:text-muted-100">
+                                {Number(share.share_acres).toFixed(4)} ac
+                              </span>
+                              <span className="text-muted-500">|</span>
+                              <span className="text-warning-600">{share.owner_name || "Unknown Owner"}</span>
+                            </div>
+                            {share.warnings && share.warnings.length > 0 && (
+                              <div className="text-xs text-warning-700 dark:text-warning-300">
+                                {share.warnings.map((w, i) => (
+                                  <span key={i} className="block">⚠ {w}</span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {adjudicatingShareId === share.share_reg_id ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-warning-600" />
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setAdjudicatingShareId(share.share_reg_id);
+                                  setOfficerOverride(true);
+                                }}
+                                className="h-8 gap-1.5 text-xs border-warning-600 text-warning-700 hover:bg-warning-50 font-bold shadow-2xs cursor-pointer"
+                                title="Adjudicate with officer override (remarks required)"
+                              >
+                                <AlertTriangle className="h-3.5 w-3.5" /> Override & Adjudicate
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Officer Override Remarks Input */}
+                        {adjudicatingShareId === share.share_reg_id && officerOverride && (
+                          <div className="mt-3 p-3 bg-warning-50 dark:bg-warning-950/30 border border-warning-200 rounded-lg space-y-2">
+                            <Label className="text-xs font-bold text-warning-800 dark:text-warning-200 block">
+                              Officer Override Remarks (Required)
+                            </Label>
+                            <textarea
+                              value={adjudicationRemarks}
+                              onChange={(e) => setAdjudicationRemarks(e.target.value)}
+                              placeholder="Explain why this share is being adjudicated despite mismatches..."
+                              className="w-full text-xs p-2 rounded border border-warning-300 bg-white dark:bg-muted-900 text-muted-900 dark:text-muted-100 min-h-[60px] resize-y"
+                              rows={3}
+                            />
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setAdjudicatingShareId(null);
+                                  setOfficerOverride(false);
+                                  setAdjudicationRemarks("");
+                                }}
+                                className="text-xs"
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                size="sm"
+                                onClick={() => handleAdjudicateShare(share, true)}
+                                disabled={!adjudicationRemarks.trim()}
+                                className="h-8 gap-1.5 text-xs bg-warning-600 hover:bg-warning-700 text-white font-bold shadow-2xs cursor-pointer"
+                              >
+                                <Shield className="h-3.5 w-3.5" /> Confirm Override & Adjudicate
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {/* MISMATCH Matches */}
+              {candidateShares.filter((s) => s.match_level === "MISMATCH").length > 0 && (
+                <div className="space-y-2 border-t pt-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-destructive-700 dark:text-destructive-300">
+                    <XCircle className="h-3.5 w-3.5" /> PAN MISMATCHES — Strong Justification Required
+                  </div>
+                  {candidateShares
+                    .filter((s) => s.match_level === "MISMATCH")
+                    .map((share) => (
+                      <div
+                        key={share.share_reg_id}
+                        className="p-3 bg-destructive-50/30 dark:bg-destructive-950/20 border border-destructive-200 rounded-lg shadow-xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0 space-y-1 text-xs">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono font-bold text-destructive-800 dark:text-destructive-200">
+                                {share.share_reg_id}
+                              </span>
+                              <Badge variant="outline" className="bg-destructive-100 text-destructive-800 border-destructive-300 text-[10px] font-bold">
+                                MISMATCH
+                              </Badge>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-mono">Khatian: {share.khatian_no || "—"}</span>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-mono">Schedule: {share.schedule_id || "—"}</span>
+                              <span className="text-muted-500">|</span>
+                              <span className="font-bold text-muted-900 dark:text-muted-100">
+                                {Number(share.share_acres).toFixed(4)} ac
+                              </span>
+                              <span className="text-muted-500">|</span>
+                              <span className="text-destructive-600">{share.owner_name || "Unknown Owner"}</span>
+                            </div>
+                            {share.warnings && share.warnings.length > 0 && (
+                              <div className="text-xs text-destructive-700 dark:text-destructive-300">
+                                {share.warnings.map((w, i) => (
+                                  <span key={i} className="block">⚠ {w}</span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {adjudicatingShareId === share.share_reg_id ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-destructive-600" />
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setAdjudicatingShareId(share.share_reg_id);
+                                  setOfficerOverride(true);
+                                }}
+                                className="h-8 gap-1.5 text-xs border-destructive-600 text-destructive-700 hover:bg-destructive-50 font-bold shadow-2xs cursor-pointer"
+                                title="Adjudicate with officer override (strong justification required)"
+                              >
+                                <AlertTriangle className="h-3.5 w-3.5" /> Override & Adjudicate
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Officer Override Remarks Input */}
+                        {adjudicatingShareId === share.share_reg_id && officerOverride && (
+                          <div className="mt-3 p-3 bg-destructive-50 dark:bg-destructive-950/30 border border-destructive-200 rounded-lg space-y-2">
+                            <Label className="text-xs font-bold text-destructive-800 dark:text-destructive-200 block">
+                              Officer Override Remarks (Required - Strong Justification)
+                            </Label>
+                            <textarea
+                              value={adjudicationRemarks}
+                              onChange={(e) => setAdjudicationRemarks(e.target.value)}
+                              placeholder="Provide strong justification for adjudicating despite PAN mismatch..."
+                              className="w-full text-xs p-2 rounded border border-destructive-300 bg-white dark:bg-muted-900 text-muted-900 dark:text-muted-100 min-h-[60px] resize-y"
+                              rows={3}
+                            />
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setAdjudicatingShareId(null);
+                                  setOfficerOverride(false);
+                                  setAdjudicationRemarks("");
+                                }}
+                                className="text-xs"
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                size="sm"
+                                onClick={() => handleAdjudicateShare(share, true)}
+                                disabled={!adjudicationRemarks.trim()}
+                                className="h-8 gap-1.5 text-xs bg-destructive-600 hover:bg-destructive-700 text-white font-bold shadow-2xs cursor-pointer"
+                              >
+                                <Shield className="h-3.5 w-3.5" /> Confirm Override & Adjudicate
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {/* BLOCKED Shares */}
+              {candidateShares.filter((s) => s.match_level === "BLOCKED").length > 0 && (
+                <div className="space-y-2 border-t pt-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-muted-600 dark:text-muted-400">
+                    <Shield className="h-3.5 w-3.5" /> BLOCKED — Already Claimed
+                  </div>
+                  {candidateShares
+                    .filter((s) => s.match_level === "BLOCKED")
+                    .map((share) => (
+                      <div
+                        key={share.share_reg_id}
+                        className="p-3 bg-muted-50/50 dark:bg-muted-800/30 border border-muted-200 rounded-lg text-xs text-muted-600 dark:text-muted-400"
+                      >
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-bold">{share.share_reg_id}</span>
+                          <Badge variant="secondary" className="text-[10px]">
+                            BLOCKED
+                          </Badge>
+                          <span className="text-muted-500">|</span>
+                          <span>Status: {share.share_status}</span>
+                          <span className="text-muted-500">|</span>
+                          <span>Claimed by: {share.claim_source || "Other"}</span>
+                        </div>
+                        <p className="mt-1">Cannot adjudicate — share register slice already linked to another claim.</p>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {/* Title Certification Dialog */}
       <Dialog
@@ -839,9 +1403,11 @@ export function ClaimECLView({
             <p className="text-xs text-muted-foreground mt-1">
               {claimApproved
                 ? `Form-I Claim Code ${claim.claim_code} is APPROVED and legally finalized.`
-                : allPlotsApproved
-                  ? `All ${rawPlotsList.length} plot(s) have been verified & Title-Certified. Click below to approve the entire claim.`
-                  : `Currently ${approvedCount} of ${rawPlotsList.length} plot(s) are Title-Approved. Approve all plots to unlock overall claim approval.`}
+                : claim.state === "REJECTED"
+                  ? `Form-I Claim Code ${claim.claim_code} is REJECTED. Citizen may re-submit a fresh Form-I.`
+                  : allPlotsApproved
+                    ? `All ${rawPlotsList.length} plot(s) have been verified & Title-Certified. You can approve or reject the entire claim.`
+                    : `Currently ${approvedCount} of ${rawPlotsList.length} plot(s) are Title-Approved. You can still reject the entire claim if title clearance is not possible.`}
             </p>
           </div>
 
@@ -852,30 +1418,126 @@ export function ClaimECLView({
                   <CheckCircle2 className="h-4 w-4 text-success-600" /> Form-I Claim Approved
                 </Badge>
               </div>
-            ) : allPlotsApproved ? (
-              <Button
-                onClick={handleApproveEntireClaim}
-                disabled={approvingClaim}
-                className="bg-success-600 hover:bg-success-700 text-white font-bold text-xs gap-2 px-4 py-2 shadow-2xs cursor-pointer"
-              >
-                {approvingClaim ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Approving Claim...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" /> Approve & Finalize Form-I Claim
-                  </>
-                )}
-              </Button>
+            ) : claim.state === "REJECTED" ? (
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="bg-destructive-100 text-destructive-950 border-destructive-300 font-bold px-3 py-1.5 text-xs gap-1.5 shadow-2xs">
+                  <XCircle className="h-4 w-4 text-destructive-600" /> Form-I Claim Rejected
+                </Badge>
+              </div>
             ) : (
-              <Badge variant="outline" className="bg-warning-50 text-warning-900 border-warning-300 font-semibold px-3 py-1 text-xs gap-1">
-                <Clock className="h-3.5 w-3.5 text-warning-600 animate-pulse" /> Pending All Plot Title Certifications ({approvedCount}/{rawPlotsList.length})
-              </Badge>
+              <>
+                {allPlotsApproved ? (
+                  <Button
+                    onClick={handleApproveEntireClaim}
+                    disabled={approvingClaim}
+                    className="bg-success-600 hover:bg-success-700 text-white font-bold text-xs gap-2 px-4 py-2 shadow-2xs cursor-pointer"
+                  >
+                    {approvingClaim ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" /> Approving Claim...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4" /> Approve & Finalize Form-I Claim
+                      </>
+                    )}
+                  </Button>
+                ) : null}
+                <Button
+                  onClick={() => setShowRejectDialog(true)}
+                  disabled={approvingClaim || claim.state === "REJECTED" || claimApproved}
+                  className="h-8 gap-1.5 text-xs bg-destructive-600 hover:bg-destructive-700 text-white font-bold shadow-2xs cursor-pointer"
+                >
+                  <XCircle className="h-3.5 w-3.5" /> Reject Entire Claim
+                </Button>
+              </>
             )}
           </div>
         </div>
       </div>
+
+      {/* Claim Rejection Dialog */}
+      <Dialog
+        open={showRejectDialog}
+        onOpenChange={setShowRejectDialog}
+      >
+        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto p-5 space-y-4">
+          <DialogTitle className="sr-only">Reject Entire Form-I Claim</DialogTitle>
+          <div className="space-y-4">
+            <div className="p-3 bg-destructive-50 dark:bg-destructive-950/30 border border-destructive-200 rounded-lg">
+              <h3 className="text-base font-bold text-destructive-800 dark:text-destructive-200 flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-destructive-600" />
+                Reject Entire Claim
+              </h3>
+              <p className="text-xs text-destructive-700 dark:text-destructive-300 mt-1">
+                This will reject the entire Form-I Claim <strong>{claim.claim_code}</strong>. The claimant will need to re-submit a fresh Form-I for the same plots.
+              </p>
+              <ul className="text-xs text-muted-600 dark:text-muted-400 mt-2 space-y-1 list-disc list-inside">
+                <li>State becomes <strong>REJECTED</strong> — claim no longer blocks fresh submission.</li>
+                <li>Share register slice is released back to <strong>UNCLAIMED</strong> (if linked).</li>
+                <li>Rejection reason &amp; remarks are recorded for audit.</li>
+                <li>Cannot be undone — citizen must file a new claim.</li>
+              </ul>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-muted-900 block">
+                Rejection Reason:
+              </Label>
+              <select
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value as any)}
+                className="w-full text-xs font-semibold p-2.5 rounded-lg border-2 border-muted-300 bg-background text-muted-900 focus:outline-hidden focus:ring-2 focus:ring-destructive-500 cursor-pointer"
+              >
+                <option value="TITLE_DEFECT">Title Defect</option>
+                <option value="NOT_REGISTER_HOLDER">Not Register Holder</option>
+                <option value="DUPLICATE_CLAIM">Duplicate Claim</option>
+                <option value="SLICE_ALREADY_CLAIMED">Slice Already Claimed</option>
+                <option value="INSUFFICIENT_TITLE_PROOF">Insufficient Title Proof</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-muted-900 block">
+                Rejection Remarks (Mandatory):
+              </Label>
+              <textarea
+                rows={3}
+                value={rejectionRemarks}
+                onChange={(e) => setRejectionRemarks(e.target.value)}
+                placeholder="Specify the legal reason for rejecting this entire claim..."
+                className="w-full text-xs p-2 rounded-md border border-muted-300 bg-background font-sans focus:outline-hidden focus:ring-2 focus:ring-destructive-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowRejectDialog(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleRejectEntireClaim}
+                disabled={rejectingClaim || !rejectionRemarks.trim()}
+                className="h-8 gap-1.5 text-xs bg-destructive-600 hover:bg-destructive-700 text-white font-bold shadow-2xs cursor-pointer"
+              >
+                {rejectingClaim ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Rejecting...
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="h-3.5 w-3.5" /> Confirm Reject Claim
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Document Engine Workspace Modal inside ECL View */}
       <DocumentWorkspaceModal

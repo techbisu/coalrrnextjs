@@ -1,6 +1,6 @@
 import 'server-only'
 import { db } from '@/lib/db'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 import { ROLE_NAMES } from '@/core/config/rbac.config'
 import { PAF_FAMILY_FLOW_CODE } from '@/core/workflow/flows/paf.flow'
 import {
@@ -169,11 +169,88 @@ export async function loadEntityScope(entityId: string, entityType?: string): Pr
   if (entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
     const app = await db.application?.findUnique({
       where: { application_id: entityId },
-      select: { proj_cd: true },
+      select: {
+        proj_cd: true,
+        pool_id: true,
+        appointment_data: true,
+      },
     })
     if (app?.proj_cd) {
+      // 1. Prefer explicit unit/mine linkage recorded in appointment_data (or proposal_details once M114 lands)
+      const apptUnitCd =
+        app.appointment_data && typeof app.appointment_data === 'object'
+          ? (app.appointment_data as Record<string, unknown>).unit_cd
+          : undefined
+      if (typeof apptUnitCd === 'string' && apptUnitCd.trim() && db.mine?.findUnique) {
+        const explicitMine = await db.mine.findUnique({
+          where: { mine_cd: apptUnitCd.trim() },
+          select: { area_cd: true, mine_cd: true },
+        })
+        if (explicitMine) {
+          return {
+            areaCd: explicitMine.area_cd,
+            mineCd: explicitMine.mine_cd,
+            crossCollieryCds: [],
+          }
+        }
+      }
+
+      // 2. Otherwise resolve from the originating pool contribution's land acquisition proposal
+      if (
+        app.pool_id &&
+        typeof db.employment_nominee_pool_contribution?.findFirst === 'function' &&
+        typeof db.acq_proposal?.findUnique === 'function'
+      ) {
+        const contrib = await db.employment_nominee_pool_contribution.findFirst({
+          where: { pool_id: app.pool_id, status: { not: 'REVOKED' } },
+          select: { share_register: { select: { proposal_id: true } } },
+          orderBy: { entry_ts: 'asc' },
+        })
+        if (contrib?.share_register?.proposal_id) {
+          const prop = await db.acq_proposal.findUnique({
+            where: { proposal_id: contrib.share_register.proposal_id },
+            select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+          })
+          if (prop?.area_cd && prop?.mine_cd) {
+            return {
+              areaCd: prop.area_cd,
+              mineCd: prop.mine_cd,
+              crossCollieryCds: (prop.cross_colliery_cds as string[] | null) ?? [],
+            }
+          }
+        }
+      }
+
+      // 3. Deterministic project_mine lookup (primary mine first, then most recently updated)
+      if (typeof db.project_mine?.findMany === 'function') {
+        const pms = await db.project_mine.findMany({
+          where: { proj_cd: app.proj_cd, mine: { is_active: true, del_ts: null } },
+          orderBy: [{ is_primary: 'desc' }, { updt_ts: 'desc' }, { mine_cd: 'asc' }],
+          include: { mine: { select: { area_cd: true, mine_cd: true } } },
+          take: 2,
+        })
+        if (pms.length > 1 && !pms[0]?.is_primary) {
+          console.warn(
+            'TransitionRouter: multiple active mines exist for employment project without primary or explicit mine_id; falling back deterministically to latest updated mine',
+            {
+              entityId,
+              proj_cd: app.proj_cd,
+              selected_mine_cd: pms[0]?.mine?.mine_cd ?? null,
+            }
+          )
+        }
+        if (pms[0]?.mine) {
+          return {
+            areaCd: pms[0].mine.area_cd,
+            mineCd: pms[0].mine.mine_cd,
+            crossCollieryCds: [],
+          }
+        }
+      }
+
       const pm = await db.project_mine?.findFirst({
         where: { proj_cd: app.proj_cd },
+        orderBy: [{ is_primary: 'desc' }, { updt_ts: 'desc' }, { mine_cd: 'asc' }],
         include: { mine: { select: { area_cd: true, mine_cd: true } } },
       })
       if (pm?.mine) {
@@ -591,6 +668,42 @@ export async function actorTier(actorUserId: number | string): Promise<'unit' | 
   }
 }
 
+function resolveDefaultMachineCode(entityType: string): string {
+  switch (entityType) {
+    case CHECKABLE_ENTITY_TYPES.PAF_FAMILY:
+      return PAF_FAMILY_FLOW_CODE
+    case CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL:
+      return MODULE_CODES.COMPENSATION_PAYROLL
+    case CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION:
+    case MODULE_CODES.EMPLOYMENT_APP:
+      return MODULE_CODES.EMPLOYMENT_APP
+    case CHECKABLE_ENTITY_TYPES.RNR_PAYROLL:
+    case MODULE_CODES.RNR_PAYROLL:
+      return MODULE_CODES.RNR_PAYROLL
+    case CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT:
+    case 'RNR_ALLOTMENT':
+      return MODULE_CODES.RNR_ALLOTMENT
+    case CHECKABLE_ENTITY_TYPES.RNR_COLONY:
+    case 'RNR_COLONY':
+      return MODULE_CODES.RNR_COLONY
+    case CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD:
+    case MODULE_CODES.POSSESSION:
+      return MODULE_CODES.POSSESSION
+    case CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM:
+    case MODULE_CODES.FORM_I_CLAIM:
+      return MODULE_CODES.FORM_I_CLAIM
+    case CHECKABLE_ENTITY_TYPES.DISBURSEMENT_ORDER:
+    case MODULE_CODES.DISBURSEMENT:
+      return MODULE_CODES.DISBURSEMENT
+    case CHECKABLE_ENTITY_TYPES.PROJECT:
+    case MODULE_CODES.PROJECT_MASTER:
+    case MODULE_CODES.PROJECT:
+      return MODULE_CODES.PROJECT_MASTER
+    default:
+      return MODULE_CODES.LAND_SCHEDULE_CBA
+  }
+}
+
 export class TransitionRouter {
   /**
    * Resolves a single desk route for an explicit role and entity scope.
@@ -733,23 +846,7 @@ export class TransitionRouter {
       }
     }
     if (!machineCode) {
-      if (entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
-        machineCode = PAF_FAMILY_FLOW_CODE
-      } else if (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
-        machineCode = 'COMPENSATION_PAYROLL'
-      } else if (
-        entityType === CHECKABLE_ENTITY_TYPES.RNR_ALLOTMENT ||
-        entityType === 'RNR_ALLOTMENT'
-      ) {
-        machineCode = 'RNR_ALLOTMENT'
-      } else if (
-        entityType === CHECKABLE_ENTITY_TYPES.RNR_COLONY ||
-        entityType === 'RNR_COLONY'
-      ) {
-        machineCode = 'RNR_COLONY'
-      } else {
-        machineCode = 'LAND_SCHEDULE_CBA'
-      }
+      machineCode = resolveDefaultMachineCode(entityType)
     }
     const targetState = targetStateOrPhase
 

@@ -6,6 +6,7 @@ import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { nowEpoch } from '@/shared/utils/epoch'
 import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { PrismaEmploymentRepository } from '@/infrastructure/persistence/repositories/PrismaEmploymentRepository'
+import { db } from '@/lib/db'
 
 export interface GateResult {
   gate_no: number
@@ -16,6 +17,11 @@ export interface GateResult {
   details?: Record<string, unknown>
 }
 
+export interface CheckApplicationGatesOptions {
+  /** Override the expected pre-appointment state (default: WEBSITE_PUBLICATION). */
+  expectedState?: string | string[]
+}
+
 export interface CheckApplicationGatesResult {
   application_id: string
   application_code: string
@@ -23,17 +29,23 @@ export interface CheckApplicationGatesResult {
   can_appoint: boolean
   current_state: string
   gates: GateResult[]
+  blocking_reasons: string[]
+  summary: Record<string, unknown>
 }
 
-export class CheckApplicationGatesUseCase implements IUseCase<string, CheckApplicationGatesResult> {
+export class CheckApplicationGatesUseCase implements IUseCase<{ applicationId: string; tx?: unknown; options?: CheckApplicationGatesOptions }, CheckApplicationGatesResult> {
   constructor(
     private readonly employmentRepository: IEmploymentRepository = new PrismaEmploymentRepository()
   ) {}
 
-  async execute(applicationId: string): Promise<Result<CheckApplicationGatesResult>> {
+  async execute(request: { applicationId: string; tx?: unknown; options?: CheckApplicationGatesOptions }): Promise<Result<CheckApplicationGatesResult>> {
     try {
-      const app = await this.employmentRepository.findApplicationById(applicationId)
+      const { applicationId, tx, options } = request
+      if (!applicationId) return Result.fail('validation.application_id_required')
 
+      const client: any = tx ?? db
+
+      const app = await this.employmentRepository.findApplicationById(applicationId)
       if (!app) {
         return Result.fail(`Application with ID ${applicationId} not found`)
       }
@@ -42,25 +54,41 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       const contributions = pool?.nominee_pool_contribution ?? []
       const project = await this.employmentRepository.getProjectByCode(app.proj_cd)
 
-      const gates: GateResult[] = []
+      // Resolve expected pre-appointment state (Part B2 predecessor of APPOINTED)
+      const expectedStates = options?.expectedState
+        ? Array.isArray(options.expectedState)
+          ? options.expectedState
+          : [options.expectedState]
+        : [WORKFLOW_STAGE.WEBSITE_PUBLICATION]
 
-      // ── Gate 1: Pool Threshold Met (min 2.00 ac) ──
+      const gates: GateResult[] = []
+      const blockingReasons: string[] = []
+
+      // ── Gate 1: Pool Threshold Met ──
+      // Require pool.status === THRESHOLD_MET or APPLICATION_SUBMITTED AND pooled_acreage >= minPoolAcreage
+      // Removes the dangerous OR bypass that allowed FORMING/CANCELLED pools to pass.
       const pooledAcreage = Number(pool?.pooled_acreage ?? 0)
-      const thresholdMet = pool?.status === 'THRESHOLD_MET' || pooledAcreage >= employmentConfig.minPoolAcreage
+      const poolStatusOk = pool?.status === employmentConfig.poolStatuses.THRESHOLD_MET ||
+        pool?.status === employmentConfig.poolStatuses.APPLICATION_SUBMITTED
+      const acreageOk = pooledAcreage >= employmentConfig.minPoolAcreage
+      const gate1Passed = poolStatusOk && acreageOk
       gates.push({
         gate_no: employmentConfig.gates.POOL_THRESHOLD,
         code: 'GATE_1_POOL_THRESHOLD',
-        title: 'Pool Threshold (>= 2.00 Acres)',
-        status: thresholdMet ? 'PASSED' : 'FAILED',
-        message: thresholdMet
+        title: 'Pool Threshold Met',
+        status: gate1Passed ? 'PASSED' : 'FAILED',
+        message: gate1Passed
           ? `Pool threshold met: ${pooledAcreage.toFixed(4)} acres pooled (status: ${pool?.status})`
-          : `Insufficient acreage: ${pooledAcreage.toFixed(4)} ac pooled (min required: ${employmentConfig.minPoolAcreage.toFixed(4)} ac)`,
-        details: { pooledAcreage, minRequired: employmentConfig.minPoolAcreage, poolStatus: pool?.status },
+          : `Insufficient acreage or invalid pool status: ${pooledAcreage.toFixed(4)} ac pooled (min required: ${employmentConfig.minPoolAcreage.toFixed(4)} ac, status: ${pool?.status ?? 'NONE'})`,
+        details: { pooledAcreage, minRequired: employmentConfig.minPoolAcreage, poolStatus: pool?.status, poolStatusOk, acreageOk },
       })
+      if (!gate1Passed) blockingReasons.push('Gate 1: Pool threshold not met (invalid pool status or insufficient acreage)')
 
-      // ── Gate 2: No Revoked Contributions ──
-      const revokedCount = contributions.filter((c) => c.status === 'REVOKED').length
-      const gate2Passed = revokedCount === 0 && contributions.length > 0
+      // ── Gate 2: All Contributions Active ──
+      // Fail closed if no contributions or any contribution is not ACTIVE.
+      const activeContributions = contributions.filter((c) => c.status === employmentConfig.contributionStatuses.ACTIVE)
+      const revokedCount = contributions.filter((c) => c.status === employmentConfig.contributionStatuses.REVOKED).length
+      const gate2Passed = contributions.length > 0 && activeContributions.length === contributions.length
       gates.push({
         gate_no: employmentConfig.gates.ALL_CONTRIBUTIONS_ACTIVE,
         code: 'GATE_2_CONTRIBUTIONS_ACTIVE',
@@ -68,72 +96,78 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
         status: gate2Passed ? 'PASSED' : 'FAILED',
         message: gate2Passed
           ? `All ${contributions.length} contributing family shares are ACTIVE`
-          : `${revokedCount} contribution(s) are REVOKED in nominee pool`,
-        details: { totalContributions: contributions.length, revokedCount },
+          : `${revokedCount} contribution(s) are REVOKED; ${contributions.length - activeContributions.length} contribution(s) not ACTIVE`,
+        details: { totalContributions: contributions.length, activeContributions: activeContributions.length, revokedCount },
       })
+      if (!gate2Passed) blockingReasons.push('Gate 2: Not all contributions are active')
 
-      // ── Gate 3: Application State Valid ──
-      // In appointment procedure: requires WEBSITE_PUBLICATION (or already APPOINTED)
-      const isStateValid = app.state === WORKFLOW_STAGE.WEBSITE_PUBLICATION || app.state === WORKFLOW_STAGE.APPOINTED
+      // ── Gate 3: Canonical Application State ──
+      // Default expected state is WEBSITE_PUBLICATION (Part B2 predecessor of APPOINTED).
+      const isStateValid = expectedStates.includes(app.state)
       gates.push({
         gate_no: employmentConfig.gates.APPLICATION_STATE,
         code: 'GATE_3_APPLICATION_STATE',
-        title: 'Application State (WEBSITE_PUBLICATION)',
-        status: isStateValid ? 'PASSED' : (app.state === WORKFLOW_STAGE.REJECTED ? 'FAILED' : 'PENDING'),
+        title: 'Application State Valid',
+        status: isStateValid ? 'PASSED' : 'FAILED',
         message: isStateValid
           ? `Application state '${app.state}' is eligible for appointment`
-          : `Current stage '${app.state}'; expected stage 'WEBSITE_PUBLICATION'`,
-        details: { currentState: app.state },
+          : `Current stage '${app.state}'; expected stage(s) ${expectedStates.join(' or ')}`,
+        details: { currentState: app.state, expectedStates },
       })
+      if (!isStateValid) blockingReasons.push(`Gate 3: Application state '${app.state}' is not eligible for appointment`)
 
       // ── Gate 4: 21-Day Publication Window Cleared ──
+      // Require notice_end_ts <= nowEpoch() AND zero active EMPLOYMENT_FROZEN / WEBSITE_PUBLICATION freezes.
       const activeFreezes = await this.employmentRepository.getActiveFreezesForEntity(
         CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
         applicationId
       )
-      const isFreezeActive = activeFreezes.length > 0
+      const employmentFrozenFreezes = activeFreezes.filter(
+        (f) => f.freeze_type === employmentConfig.freezeType || employmentConfig.legacyFreezeAliases.includes(f.freeze_type)
+      )
       const nowTs = Number(nowEpoch())
       const pubExpiresTs = app.publication_expires_ts ? Number(app.publication_expires_ts) : null
-      const isTimeCleared = pubExpiresTs ? nowTs >= pubExpiresTs : !isFreezeActive
-
-      const gate4Passed = !isFreezeActive && isTimeCleared
+      const isTimeCleared = pubExpiresTs ? nowTs >= pubExpiresTs : false
+      const gate4Passed = employmentFrozenFreezes.length === 0 && isTimeCleared
       gates.push({
         gate_no: employmentConfig.gates.PUBLICATION_WINDOW_CLEARED,
         code: 'GATE_4_PUBLICATION_WINDOW',
-        title: '21-Day Statutory Notice Window',
-        status: gate4Passed ? 'PASSED' : (isFreezeActive ? 'FAILED' : 'PENDING'),
+        title: '21-Day Statutory Notice Window Cleared',
+        status: gate4Passed ? 'PASSED' : 'FAILED',
         message: gate4Passed
           ? '21-day statutory public objection notice window completed and cleared'
-          : (isFreezeActive
-              ? '21-day public objection freeze is still ACTIVE on workflow'
-              : 'Publication window has not yet completed'),
-        details: { activeFreezesCount: activeFreezes.length, pubExpiresTs },
+          : employmentFrozenFreezes.length > 0
+            ? `${employmentFrozenFreezes.length} active EMPLOYMENT_FROZEN freeze(s) still blocking appointment`
+            : 'Publication window has not yet completed',
+        details: { activeFreezesCount: employmentFrozenFreezes.length, pubExpiresTs, nowTs, isTimeCleared },
       })
+      if (!gate4Passed) blockingReasons.push('Gate 4: 21-day publication window not cleared or active freeze exists')
 
-      // ── Gate 5: Female Nominee Counselling (Form-XXIII) ──
-      const isFemale = app.nominee_gender === 'F'
+      // ── Gate 5: Female Nominee Counselling ──
+      const isFemale = app.nominee_gender === employmentConfig.genders.FEMALE
       const hasCounselling = app.female_counselling_data != null
       let gate5Status: 'PASSED' | 'FAILED' | 'NOT_APPLICABLE' = 'NOT_APPLICABLE'
-      let gate5Msg = 'Male/Transgender nominee — Form-XXIII counseling not required'
+      let gate5Msg = 'Male/Transgender nominee — Form-XXIII counselling not required'
 
       if (isFemale) {
         if (hasCounselling) {
           gate5Status = 'PASSED'
-          gate5Msg = 'Female nominee Form-XXIII counseling verified and attached'
+          gate5Msg = 'Female nominee Form-XXIII counselling verified and attached'
         } else {
           gate5Status = 'FAILED'
-          gate5Msg = 'Female nominee requires mandatory Form-XXIII counseling before appointment'
+          gate5Msg = 'Female nominee requires mandatory Form-XXIII counselling before appointment'
         }
       }
 
       gates.push({
         gate_no: employmentConfig.gates.FEMALE_COUNSELLING,
         code: 'GATE_5_FEMALE_COUNSELLING',
-        title: 'Female Nominee Counseling (Form-XXIII)',
+        title: 'Female Nominee Counselling (Form-XXIII)',
         status: gate5Status,
         message: gate5Msg,
         details: { isFemale, hasCounsellingData: hasCounselling },
       })
+      if (gate5Status === 'FAILED') blockingReasons.push('Gate 5: Female nominee counselling not completed')
 
       // ── Gate 6: Cross-Project PAN Duplicity Check ──
       const existingJob = await this.employmentRepository.getExistingJobConsumption(
@@ -151,9 +185,11 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
           : 'Nominee PAN has no prior employment records across ECL projects',
         details: { nomineePanHash: app.nominee_pan_hash, duplicateRecord: existingJob?.entry_id },
       })
+      if (isPanDuplicate) blockingReasons.push('Gate 6: Nominee PAN already employed in another project')
 
       // ── Gate 7: Project Employment Quota Remaining ──
-      const totalSanctioned = Number(project?.totalEmpSanctioned ?? 50)
+      // Fail-closed: missing project or NULL/0 quota defaults to 0 (defaultQuotaFallback).
+      const totalSanctioned = Number(project?.totalEmpSanctioned ?? employmentConfig.defaultQuotaFallback)
       const consumedCount = await this.employmentRepository.countConsumedJobsForProject(app.proj_cd)
       const remainingQuota = totalSanctioned - consumedCount
       const gate7Passed = remainingQuota >= 1 || app.state === 'APPOINTED'
@@ -167,6 +203,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
           : `Employment quota exhausted: ${consumedCount} of ${totalSanctioned} already consumed`,
         details: { totalSanctioned, consumedCount, remainingQuota },
       })
+      if (!gate7Passed) blockingReasons.push('Gate 7: Employment quota exhausted')
 
       // ── Gate 8: Patta Possession Taken ──
       // Dynamic verification per M40 aligned procedure
@@ -200,61 +237,78 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
           : gate8Msg,
       })
 
-      // ── Gate 9: BR-02 XOR — Share Not Exhausted by Monetary Compensation ──
+      // ── Gate 9: Statutory Offline Milestones Cleared ──
+      // Verify all mandatory offline clearances are COMPLETED in master.manual_milestone.
+      const mandatoryMilestones = [
+        employmentConfig.milestoneCodes.SCREENING_COMMITTEE,
+        employmentConfig.milestoneCodes.GAZETTE_PUBLICATION,
+        employmentConfig.milestoneCodes.MEDICAL_FITNESS,
+        employmentConfig.milestoneCodes.POLICE_VERIFICATION,
+        employmentConfig.milestoneCodes.DIRECTOR_PERSONNEL,
+        employmentConfig.milestoneCodes.CMD_SANCTION,
+        employmentConfig.milestoneCodes.BOARD_RESOLUTION,
+      ]
+
       let gate9Passed = true
-      let gate9Msg =
-        'All pledged land shares retain employment eligibility (not exhausted by monetary compensation)'
-      let exhaustedShares: Array<{
-        share_reg_id: string
-        plot_no: string
-        owner_name?: string
-        reason?: string
-      }> = []
+      let gate9Msg = 'All statutory offline milestones cleared'
+      const missingMilestones: string[] = []
+      const milestoneDetails: Array<{ code: string; status: string }> = []
 
       try {
-        const poolId = app.pool_id || (app as any).nominee_pool_id
-        if (!poolId) {
-          gate9Passed = false
-          gate9Msg = 'BR-02 XOR verification failed: Nominee pool ID missing'
-        } else if (typeof this.employmentRepository.getMonetaryExhaustedSharesForPool !== 'function') {
-          gate9Passed = false
-          gate9Msg = 'BR-02 XOR verification failed: Repository share-exhaustion check unavailable'
-        } else {
-          exhaustedShares = await this.employmentRepository.getMonetaryExhaustedSharesForPool(poolId)
-          if (exhaustedShares.length > 0) {
+        for (const code of mandatoryMilestones) {
+          const milestone = await client.manual_milestone?.findFirst?.({
+            where: {
+              entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+              entity_id: applicationId,
+              milestone_type: code,
+              outcome: 'COMPLETED',
+            },
+          }) ?? null
+
+          const status = milestone ? 'COMPLETED' : 'PENDING'
+          milestoneDetails.push({ code, status })
+
+          if (!milestone) {
             gate9Passed = false
-            const shareSummary = exhaustedShares
-              .map(
-                (s) =>
-                  `${s.share_reg_id}${s.plot_no ? ` (Plot ${s.plot_no})` : ''}${s.reason ? ` [${s.reason}]` : ''}`
-              )
-              .join(', ')
-            gate9Msg = `BR-02 XOR violation: ${exhaustedShares.length} pledged share(s) exhausted by monetary compensation in lieu of employment: ${shareSummary}`
+            missingMilestones.push(code)
           }
         }
+
+        gate9Msg = gate9Passed
+          ? 'All statutory offline milestones cleared'
+          : `Missing offline milestone clearances: ${missingMilestones.join(', ')}`
       } catch (err: any) {
-        // Fail closed per BR-02 / BR-21
         gate9Passed = false
-        gate9Msg = `BR-02 XOR verification failed: ${err instanceof Error ? err.message : String(err)}`
+        gate9Msg = `Statutory milestone verification failed: ${err instanceof Error ? err.message : String(err)}`
       }
 
       gates.push({
         gate_no: employmentConfig.gates.MONETARY_NOT_EXHAUSTED,
-        code: 'GATE_9_MONETARY_NOT_EXHAUSTED',
-        title: 'BR-02 XOR — Share Not Exhausted by Monetary Compensation',
+        code: 'GATE_9_STATUTORY_MILESTONES',
+        title: 'Statutory Offline Milestones Cleared',
         status: gate9Passed ? 'PASSED' : 'FAILED',
         message: gate9Msg,
         details: {
-          exhaustedSharesCount: exhaustedShares.length,
-          exhaustedShares,
+          mandatoryMilestones,
+          milestoneDetails,
+          missingMilestones,
         },
       })
+      if (!gate9Passed) blockingReasons.push(`Gate 9: Missing statutory milestones: ${missingMilestones.join(', ')}`)
 
       const allGatesPassed = gates.every(
         (g) => g.status === 'PASSED' || g.status === 'NOT_APPLICABLE'
       )
 
       const canAppoint = allGatesPassed && app.state === 'WEBSITE_PUBLICATION'
+
+      const summary: Record<string, unknown> = {
+        totalGates: gates.length,
+        passedGates: gates.filter((g) => g.status === 'PASSED').length,
+        failedGates: gates.filter((g) => g.status === 'FAILED').length,
+        notApplicableGates: gates.filter((g) => g.status === 'NOT_APPLICABLE').length,
+        blockingReasonCount: blockingReasons.length,
+      }
 
       return Result.ok({
         application_id: app.application_id,
@@ -263,6 +317,8 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
         can_appoint: canAppoint,
         current_state: app.state,
         gates,
+        blocking_reasons: blockingReasons,
+        summary,
       })
     } catch (error) {
       console.error('[CheckApplicationGatesUseCase] Error evaluating gates:', error)

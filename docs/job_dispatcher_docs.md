@@ -67,5 +67,5 @@ To process the jobs enqueued in Redis by the web server in production, a dedicat
   - Automatically wraps job execution in `runWithRequestContext({ userId: 'WORKER:<jobName>' })` for consistent audit trail tracking.
   - Graceful shutdown on `SIGINT` / `SIGTERM` signals via `await worker.close()`.
 - **Podman / Container Deployment**:
-  In `coalrr-pod.yaml`, a dedicated container `coalrr-worker` shares the same `coalrr-app:latest` image and persistent volumes (`coalrr_uploads`), executing `["node", "worker.js"]` alongside PostgreSQL, Redis, and the Next.js app.
+  In both the host-networked runner setup ([Podman Setup & Runner Guide](./podman-setup.md)) and `coalrr-pod.yaml`, a dedicated `coalrr-worker` container shares the `localhost/coalrr-app:latest` image and persistent volume (`coalrr_uploads`), executing `["node", "worker.js"]` alongside Redis and the Next.js app.
 

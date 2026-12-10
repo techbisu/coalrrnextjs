@@ -1,5 +1,6 @@
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from './module-codes.config';
 import { ROLE_NAMES } from './rbac.config';
+import { employmentConfig } from './employment.config';
 
 /**
  * Milestone authorization config — the ONLY remaining milestone code config.
@@ -89,13 +90,47 @@ export function getSeedMilestoneDefinitions() {
 
   // Employment Application (Module 10) milestones
   const EMPLOYMENT: Array<{ id: string; label: string; requires: string[] }> = [
-    { id: 'BOARD_RESOLUTION', label: 'Corporate Board Sanction Order', requires: [] },
-    { id: 'CMD_SANCTION', label: 'CMD Executive Sanction Order', requires: ['BOARD_RESOLUTION'] },
-    { id: 'DIRECTOR_PERSONNEL_SANCTION', label: 'Director (Personnel) Administrative Sanction for Employment', requires: [] },
-    { id: 'SCREENING_COMMITTEE_CLEARANCE', label: 'HQ 3-Member Screening Committee Clearance', requires: [] },
-    { id: 'GAZETTE_PUBLICATION', label: '21-Day Statutory Notice Gazette Publication', requires: [] },
-    { id: 'MEDICAL_FITNESS_CERTIFICATE', label: 'Colliery Medical Board Fitness Certificate (Form-XXII)', requires: [] },
-    { id: 'POLICE_VERIFICATION_CLEARANCE', label: 'District Police Verification & Character Clearance', requires: [] },
+    { id: employmentConfig.milestoneCodes.BOARD_RESOLUTION, label: 'Corporate Board Sanction Order', requires: [] },
+    {
+      id: employmentConfig.milestoneCodes.CMD_SANCTION,
+      label: 'CMD Executive Sanction Order',
+      requires: [employmentConfig.milestoneCodes.BOARD_RESOLUTION],
+    },
+    {
+      id: employmentConfig.milestoneCodes.DIRECTOR_PERSONNEL,
+      label: 'Director (Personnel) Administrative Sanction for Employment',
+      requires: [],
+    },
+    {
+      id: employmentConfig.milestoneCodes.SCREENING_COMMITTEE,
+      label: 'HQ 3-Member Screening Committee Clearance',
+      requires: [],
+    },
+    {
+      id: employmentConfig.milestoneCodes.GAZETTE_PUBLICATION,
+      label: '21-Day Statutory Notice Gazette Publication',
+      requires: [],
+    },
+    {
+      id: employmentConfig.milestoneCodes.MEDICAL_FITNESS,
+      label: 'Colliery Medical Board Fitness Certificate (Form-XXII)',
+      requires: [],
+    },
+    {
+      id: employmentConfig.milestoneCodes.POLICE_VERIFICATION,
+      label: 'District Police Verification & Character Clearance',
+      requires: [],
+    },
+    {
+      id: employmentConfig.milestoneCodes.FORM_A_EXECUTED,
+      label: 'Signed Statutory Form-A Nomination Deed Executed',
+      requires: [],
+    },
+    {
+      id: employmentConfig.milestoneCodes.APPOINTMENT_ISSUED,
+      label: 'Appointment Letter Issued & Permanent Job Serial Allocated',
+      requires: [],
+    },
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
   ];
 

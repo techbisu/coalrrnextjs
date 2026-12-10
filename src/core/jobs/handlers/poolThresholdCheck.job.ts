@@ -1,20 +1,26 @@
 import { db } from '@/lib/db'
 import { Decimal } from 'decimal.js'
 import { employmentConfig } from '@/core/config/employment.config'
+import { nowEpoch } from '@/shared/utils/epoch'
 
 /**
- * Safety-net job: scans all non-CONSUMED pools and corrects any drift between
- * pooled_acreage / threshold_met / apply_button_unlocked that the DB trigger
- * (trg_pool_progress, M49) may have missed. Should be a rare no-op in production.
- * Never deletes pools — indefinite pool lifecycle is a design invariant.
+ * Safety-net job: scans open pools (excluding CONSUMED, APPLICATION_SUBMITTED, and CANCELLED)
+ * and corrects any drift between pooled_acreage / threshold_met / apply_button_unlocked that
+ * the DB trigger (trg_pool_progress) may have missed. Never reverts submitted/consumed/cancelled
+ * pools back to THRESHOLD_MET or FORMING.
  */
-export async function poolThresholdCheckJob(payload?: any): Promise<{ corrected: number }> {
+export async function poolThresholdCheckJob(_payload?: unknown): Promise<{ corrected: number }> {
   let corrected = 0
+
+  const protectedStatuses: readonly string[] = [
+    employmentConfig.poolStatuses.CONSUMED,
+    employmentConfig.poolStatuses.APPLICATION_SUBMITTED,
+    employmentConfig.poolStatuses.CANCELLED,
+  ]
 
   const pools = await db.employment_nominee_pool.findMany({
     where: {
-      // CONSUMED pools are terminal — never touch them
-      status: { not: employmentConfig.poolStatuses.CONSUMED }
+      status: { notIn: [...protectedStatuses] },
     },
     include: {
       nominee_pool_contribution: true,
@@ -22,6 +28,11 @@ export async function poolThresholdCheckJob(payload?: any): Promise<{ corrected:
   })
 
   for (const pool of pools) {
+    // Defensive guard for mocked tests or stale snapshots
+    if (protectedStatuses.includes(pool.status)) {
+      continue
+    }
+
     // Only ACTIVE contributions count toward the threshold.
     const activeContributions = pool.nominee_pool_contribution.filter(
       (c) => c.status === employmentConfig.contributionStatuses.ACTIVE
@@ -50,7 +61,7 @@ export async function poolThresholdCheckJob(payload?: any): Promise<{ corrected:
           threshold_met: isThresholdMet,
           apply_button_unlocked: isThresholdMet,
           status: expectedStatus,
-          updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+          updt_ts: nowEpoch(),
         },
       })
       corrected++

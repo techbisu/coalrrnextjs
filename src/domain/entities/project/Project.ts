@@ -107,6 +107,12 @@ export class ProjectAlreadyLockedException extends DomainException {
   }
 }
 
+export class DuplicateProjectException extends DomainException {
+  constructor(message: string, code: string = 'DUPLICATE_PROJECT_CODE') {
+    super(message, code)
+  }
+}
+
 export class Project extends AggregateRoot<string> {
   private _projNm: string
   private _eclProjCd: string | null

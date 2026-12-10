@@ -11,6 +11,9 @@ export interface NomineePoolListItem {
   threshold_met: boolean;
   status: string;
   contribution_count: number;
+  signed_form_a_count: number;
+  active_contribution_count: number;
+  all_form_a_uploaded: boolean;
   application: {
     application_id: string;
     application_code: string;
@@ -47,6 +50,7 @@ export interface NomineePoolDetailDto {
     poss_status: string;
     xor_exhausted: boolean;
     status: string;
+    signed_form_a_doc_id: string | null;
   }>;
   nominating_pafs: Array<{
     paf_id: string;
@@ -66,6 +70,9 @@ export interface NomineePoolDetailDto {
   } | null;
   entry_ts: number;
   threshold_met_ts: number | null;
+  signed_form_a_count: number;
+  active_contribution_count: number;
+  all_form_a_uploaded: boolean;
 }
 
 export interface PoolDashboardDto {
@@ -155,39 +162,43 @@ export interface PaginatedNomineePoolsResult {
 }
 
 export interface INomineePoolRepository {
-  findAllPools(params?: { proj_cd?: string; status?: string; search?: string }): Promise<any[]>;
-  findPoolById(id: string): Promise<any | null>;
-  findByNomineePan(panHash: string): Promise<any | null>;
-  listContributions(poolId: string): Promise<any[]>;
-  getPoolDashboard(poolId: string): Promise<PoolDashboardDto | null>;
-  create(data: CreatePoolInput): Promise<any>;
-  updateStatus(poolId: string, status: string): Promise<void>;
-  addContribution(data: AddContributionInput): Promise<any>;
-  revokeContribution(contributionId: string, reason: string, actorId?: string): Promise<void>;
-  revokeAllForShare(shareRegId: string, reason: string): Promise<number>;
-  nominateClaim(data: NominateEmploymentInput): Promise<any>;
-  saveNominationFormD(data: FormDNominationInput): Promise<any>;
-  updateSignedFormADocId(poolId: string, signedFormADocId: string, actorId?: string): Promise<void>;
-  getNominationFormDOverview(userFilter?: { userId?: string; userEmail?: string; userAadhaarHash?: string; isCitizen?: boolean }): Promise<any>;
+  findAllPools(params?: { proj_cd?: string; status?: string; search?: string }): Promise<any[]>
+  findPoolById(id: string): Promise<any | null>
+  findByNomineePan(panHash: string): Promise<any | null>
+  listContributions(poolId: string): Promise<any[]>
+  getPoolDashboard(poolId: string): Promise<PoolDashboardDto | null>
+  create(data: CreatePoolInput): Promise<any>
+  updateStatus(poolId: string, status: string): Promise<void>
+  addContribution(data: AddContributionInput): Promise<any>
+  revokeContribution(contributionId: string, reason: string, actorId?: string): Promise<void>
+  revokeAllForShare(shareRegId: string, reason: string): Promise<number>
+  nominateClaim(data: NominateEmploymentInput): Promise<any>
+  saveNominationFormD(data: FormDNominationInput): Promise<any>
+  updateSignedFormADocId(poolId: string, signedFormADocId: string, actorId?: string): Promise<void>
+  getNominationFormDOverview(userFilter?: { userId?: string; userEmail?: string; userAadhaarHash?: string; isCitizen?: boolean }): Promise<any>
 
   // Wave 3 Aggregation & Verification Methods
-  createNomineePoolWithContributions(params: CreateNomineePoolParams, tx?: any): Promise<any>;
-  findActiveContributionByShare(shareRegId: string, tx?: any): Promise<any | null>;
-  verifyPool(poolId: string, actorId: string, remarks?: string, tx?: any): Promise<any>;
-  findPoolsPaginated(query: { page: number; limit: number; status?: string; proj_cd?: string; search?: string }): Promise<PaginatedNomineePoolsResult>;
-  findPoolDetail(poolId: string): Promise<any | null>;
+  createNomineePoolWithContributions(params: CreateNomineePoolParams, tx?: any): Promise<any>
+  findActiveContributionByShare(shareRegId: string, tx?: any): Promise<any | null>
+  verifyPool(poolId: string, actorId: string, remarks?: string, tx?: any): Promise<any>
+  findPoolsPaginated(query: { page: number; limit: number; status?: string; proj_cd?: string; search?: string }): Promise<PaginatedNomineePoolsResult>
+  findPoolDetail(poolId: string): Promise<any | null>
 
   // Eligibility Verification Methods (BR-1, BR-2, Land & Possession Guards)
-  hasAppointedApplication(nomineePanHash: string): Promise<boolean>;
-  hasJobConsumed(nomineePanHash: string): Promise<boolean>;
-  isMonetaryExhausted(params: { nomineePanHash?: string; shareRegId?: string }): Promise<boolean>;
-  hasMonetaryInLieuOpted(claimId: string): Promise<boolean>;
-  getShareAndPlotStatus(shareRegId: string): Promise<{ shareStatus: string; possStatus?: string | null } | null>;
-  hasCandidateJobConsumed(candidateHashes: string[]): Promise<boolean>;
-  hasCandidateAppointedApplication(candidateHashes: string[]): Promise<boolean>;
-  hasActiveNomineePoolForCandidates(candidateHashes: string[]): Promise<boolean>;
-  isPafMemberUnderage(candidateHashes: string[]): Promise<boolean>;
-  isShareMonetaryExhausted(shareRegId: string): Promise<{ isExhausted: boolean; reason?: 'LEDGER_MONETARY' | 'SHARE_STATUS' | 'OPTED_MONETARY_IN_LIEU' }>;
-  hasShareOptedMonetaryInLieu(shareRegId: string): Promise<boolean>;
-  findSharePlotDetails(query: { form_i_claim_id?: string; share_reg_id?: string }): Promise<{ own_share_acres: any; opted_monetary_in_lieu: boolean | null } | null>;
+  hasAppointedApplication(nomineePanHash: string): Promise<boolean>
+  hasJobConsumed(nomineePanHash: string): Promise<boolean>
+  isMonetaryExhausted(params: { nomineePanHash?: string; shareRegId?: string }): Promise<boolean>
+  hasMonetaryInLieuOpted(claimId: string): Promise<boolean>
+  getShareAndPlotStatus(shareRegId: string): Promise<{ shareStatus: string; possStatus?: string | null } | null>
+  hasCandidateJobConsumed(candidateHashes: string[]): Promise<boolean>
+  hasCandidateAppointedApplication(candidateHashes: string[]): Promise<boolean>
+  hasActiveNomineePoolForCandidates(candidateHashes: string[]): Promise<boolean>
+  isPafMemberUnderage(candidateHashes: string[]): Promise<boolean>
+  isShareMonetaryExhausted(shareRegId: string): Promise<{ isExhausted: boolean; reason?: 'LEDGER_MONETARY' | 'SHARE_STATUS' | 'OPTED_MONETARY_IN_LIEU' }>
+  hasShareOptedMonetaryInLieu(shareRegId: string): Promise<boolean>
+  findSharePlotDetails(query: { form_i_claim_id?: string; share_reg_id?: string }): Promise<{ own_share_acres: any; opted_monetary_in_lieu: boolean | null } | null>
+
+  // Form-A attachment verification (BR-56, Plan 16.05)
+  countSignedFormAContributions(poolId: string, tx?: any): Promise<number>
+  countActiveContributions(poolId: string, tx?: any): Promise<number>
 }

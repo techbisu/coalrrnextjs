@@ -28,7 +28,7 @@ export interface IEmploymentRepository {
   findApplicationById(id: string): Promise<any | null>
   getProjectByCode(projCd: string): Promise<{ projCd: string; totalEmpSanctioned?: number | null } | null>
   getActiveFreezesForEntity(entityType: string, entityId: string): Promise<any[]>
-  getExistingJobConsumption(panHash: string, excludeApplicationId: string): Promise<any | null>
+  getExistingJobConsumption(panHash: string, excludeApplicationId?: string): Promise<any | null>
   countConsumedJobsForProject(projCd: string): Promise<number>
   getUnpossessedPlots(poolId: string): Promise<any[]>
   getMonetaryExhaustedSharesForPool?(
@@ -44,7 +44,7 @@ export interface IEmploymentRepository {
   findPoolById(poolId: string): Promise<any | null>
   findPoolsByPanHash?(panHash: string): Promise<any[]>
   findApplicationsByPanHash?(panHash: string): Promise<any[]>
-  upsertApplication(params: {
+  createApplication(data: {
     poolId: string
     projCd: string
     nomineePanHash: string
@@ -60,6 +60,9 @@ export interface IEmploymentRepository {
     state: string
     actorId: string
     nomineeOwnerId?: string | null
-  }): Promise<ApplicationDTO>
+  }, tx?: unknown): Promise<ApplicationDTO>
+  updateApplicationFields(id: string, data: Record<string, any>, tx?: unknown): Promise<ApplicationDTO | null>
+  updateProposalDetails(id: string, details: Record<string, any>, actorId: string, tx?: unknown): Promise<void>
+  getPrimaryMineCodeForProject(projCd: string, tx?: unknown): Promise<string | null>
   updatePoolStatus(poolId: string, status: string, actorId?: string): Promise<void>
 }

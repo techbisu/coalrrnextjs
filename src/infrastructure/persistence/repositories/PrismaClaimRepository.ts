@@ -645,6 +645,7 @@ export class PrismaClaimRepository implements IClaimRepository {
               claim_id: claim.id,
               claim_source: 'CITIZEN',
               owner_id: payload.owner_id || undefined,
+              pan_hash: claimData.citizen_id_hash || undefined,
               updt_by: claimData.entry_by || 'citizen',
             },
           });

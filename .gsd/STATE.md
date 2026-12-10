@@ -1,26 +1,27 @@
 ---
-updated: 2026-12-03T21:50:00+05:30
+updated: 2026-12-10T12:45:00+05:30
 ---
 
 # Project State
 
 ## Current Position
 
-**Milestone:** portal-separation-and-security-hardening
-**Phase:** 15 (Portal Separation, Cross-Citizen IDOR Closure, Fail-Closed Session/Crypto & Authorization Hardening)
-**Status:** complete
-**Plan:** Plans 15.01–15.05 complete across Waves 1–4 (`VERIFICATION.md` passed 6/6 must-haves)
+**Milestone:** employment-production-readiness
+**Phase:** 16 (Employment Module M9/M10 Production-Readiness Remediation)
+**Status:** Wave 1 complete, Wave 2 ready
+**Plan:** Plans 16.01 & 16.02 complete (Wave 1); ready for Wave 2 (`16.03` & `16.04` in parallel; `M115` manual SQL gate in `16.04`)
 
 ## Last Action
 
-Completed **Phase 15 Wave 4 — Plan 15.05** (`End-to-End Portal Separation, IDOR & Auth Verification Suite`) and verified all Phase 15 deliverables (`15.01`–`15.05`):
-- Extended `tests/unit/security/IdentityCryptoService.test.ts` (25 tests) and `tests/unit/core/authorization/authorize-api.test.ts` (16 tests), and created `tests/unit/auth/session-and-ratelimit-hardening.test.ts` (14 tests), `tests/unit/citizen/portal-separation-idor.test.ts` (12 tests), and `tests/unit/citizen/citizen-endpoints-hardening.test.ts` (8 tests).
-- Verified `npx tsc --noEmit --pretty false` has 0 errors across `src/` and `tests/` (exit code 1 solely due to 3 pre-existing uncommitted `prisma/seed/*` syntax errors).
-- Verified clean 59-file / 575-test Phase 15 Vitest sweep (`0 failed, 0 skipped`) across `security/`, `auth/`, `core/security/`, `core/authorization/` (non-seed-importing), `citizen/`, `claims/`, `document-engine/`, `citizen-repository-and-auth.test.ts`, and `docs/`, plus documented `05-SUMMARY.md` and `VERIFICATION.md`.
+Completed **Phase 16 Wave 1** (`16-01-PLAN.md` & `16-02-PLAN.md`):
+- **`16.01` (`M114` DDL + Prisma Sync)**: Authored and manually executed `db/migrations/M114_employment_production_readiness_ddl.sql` against live PostgreSQL (`chk_pool_status` + `nominee_pool.status` `VARCHAR(32)` + `fn_update_pool_progress()` preserving `APPLICATION_SUBMITTED`/`CONSUMED`/`CANCELLED`, `chk_app_state` Part B2 states + `proposal_details`/`appointment_data` JSONB + `DEFAULT 'FORM_V_SUBMITTED'`, partial unique indexes `uq_emp_app_pool_active` & `uq_entitlement_ledger_job_consumed_pan`), verified live catalog state, synced `prisma/schema.prisma` (with `@@index` for `uq_emp_app_pool_active` to preserve 1:N `application[]` history across rejected rows) and `@/lib/generated/prisma/client`, and updated `db/migrations/README.md` (`M114` `✅ APPLIED`, `M110–M113` sequence note).
+- **`16.02` (Configs, Stage Map, Milestones, Strict Schemas & Standalone Fixes)**: Updated `employment.config.ts`, `workflow-stages.ts`, `workflow-states.config.ts`, `milestone.config.ts`, `milestone_definition.seed.ts`, `employment-application.schema.ts`, `nominee-pool.schema.ts`, `poolThresholdCheck.job.ts`, `TransitionRouter.ts`, `EmploymentChecklistResolver.ts`, and `handleEmploymentCustomTasks` in `src/modules/employment/workflow/index.ts`.
 
 ## Next Steps
 
-1. Resume Phase 14 Waves 4–6 (`14.06`–`14.10`) as scheduled (and resolve the pre-existing uncommitted syntax errors in `prisma/seed/role.seed.ts` and `prisma/seed/statutory_compliance_checklist.seed.ts` plus `schema-memory-fresh.test.ts` count assertions when touching seeds/schema memory).
+1. Execute **Phase 16 Wave 2** in parallel: `16.03` (9-Gate `CheckApplicationGatesUseCase`, `tx`-aware Spine guards, checklist stage map) & `16.04` (`employment.flow.ts` Part B2 8-state cleanup, atomic `APPOINT` Spine transition, `M115` stored-proc simplification + manual DB checkpoint).
+2. Progress **Wave 3 (`16.05`, `16.06`)** and **Wave 4 (`16.07`, `16.08`)** once Wave 2 completes.
+3. After Phase 16 completes, resume Phase 14 Waves 4–6 (`14.06`–`14.10`) as scheduled (and resolve the pre-existing uncommitted syntax errors in `prisma/seed/role.seed.ts` and `prisma/seed/statutory_compliance_checklist.seed.ts`).
 
 ## Active Decisions
 

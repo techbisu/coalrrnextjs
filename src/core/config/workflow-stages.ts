@@ -62,7 +62,9 @@ export type WorkflowStage =
   | 'PAF_LOCKED'
   | 'PAF_REGISTRATION'
   | 'FORM_V_SUBMITTED'
+  | 'ACCEPTED'
   | 'UNIT_VERIFICATION'
+  | 'PROPOSAL_DRAFTED'
   | 'AREA_VERIFICATION'
   | 'HQ_SCREENING'
   | 'WEBSITE_PUBLICATION'
@@ -237,14 +239,18 @@ export const WORKFLOW_STAGE: Readonly<Record<WorkflowStage, WorkflowStage>> = {
   SIGNED_LOCKED: 'SIGNED_LOCKED',
   INCOMPLETE: 'INCOMPLETE',
 
-  // Employment
-  POOLING: 'POOLING',
-  THRESHOLD_MET: 'THRESHOLD_MET',
+  // Employment (Part B2 canonical sequence + Wave 1 deprecated pool aliases for Plan 16.04 transition)
   FORM_V_SUBMITTED: 'FORM_V_SUBMITTED',
+  ACCEPTED: 'ACCEPTED',
   UNIT_VERIFICATION: 'UNIT_VERIFICATION',
+  PROPOSAL_DRAFTED: 'PROPOSAL_DRAFTED',
   AREA_VERIFICATION: 'AREA_VERIFICATION',
   HQ_SCREENING: 'HQ_SCREENING',
   WEBSITE_PUBLICATION: 'WEBSITE_PUBLICATION',
+  /** @deprecated Legacy pre-Part-B2 pool stage — retained solely until Plan 16.04 migrates employment.flow.ts */
+  POOLING: 'POOLING',
+  /** @deprecated Legacy pre-Part-B2 pool stage — retained solely until Plan 16.04 migrates employment.flow.ts */
+  THRESHOLD_MET: 'THRESHOLD_MET',
 
   // Claims / disbursement
   CONVERGENCE_VERIFIED: 'CONVERGENCE_VERIFIED',
@@ -375,3 +381,103 @@ export function isTerminalStage(stage?: string | null): boolean {
   const upper = stage.trim().toUpperCase();
   return TERMINAL_STATES.has(upper as WorkflowStage);
 }
+
+/**
+ * Canonical Part B2 Employment Workflow Stage Metadata (DEC-62 semantic tokens).
+ * Excludes obsolete POOLING / THRESHOLD_MET pool lifecycle states.
+ */
+export interface EmploymentWorkflowStageMeta {
+  readonly code: WorkflowStage;
+  readonly order: number;
+  readonly labelKey: string;
+  readonly stepGroup: 'UNIT_VERIFICATION' | 'AREA_SCRUTINY' | 'HQ_SANCTION';
+  readonly terminal: boolean;
+  readonly colorToken: string;
+}
+
+export const EMPLOYMENT_WORKFLOW_STAGES = [
+  WORKFLOW_STAGE.FORM_V_SUBMITTED,
+  WORKFLOW_STAGE.ACCEPTED,
+  WORKFLOW_STAGE.UNIT_VERIFICATION,
+  WORKFLOW_STAGE.PROPOSAL_DRAFTED,
+  WORKFLOW_STAGE.AREA_VERIFICATION,
+  WORKFLOW_STAGE.HQ_SCREENING,
+  WORKFLOW_STAGE.WEBSITE_PUBLICATION,
+  WORKFLOW_STAGE.APPOINTED,
+  WORKFLOW_STAGE.REJECTED,
+] as const;
+
+export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentWorkflowStageMeta>> = {
+  [WORKFLOW_STAGE.FORM_V_SUBMITTED]: {
+    code: WORKFLOW_STAGE.FORM_V_SUBMITTED,
+    order: 1,
+    labelKey: 'employment.stage.form_v_submitted',
+    stepGroup: 'UNIT_VERIFICATION',
+    terminal: false,
+    colorToken: 'bg-info-soft text-info-soft-foreground border-info/30',
+  },
+  [WORKFLOW_STAGE.ACCEPTED]: {
+    code: WORKFLOW_STAGE.ACCEPTED,
+    order: 2,
+    labelKey: 'employment.stage.accepted',
+    stepGroup: 'UNIT_VERIFICATION',
+    terminal: false,
+    colorToken: 'bg-info-soft text-info-soft-foreground border-info/30',
+  },
+  [WORKFLOW_STAGE.UNIT_VERIFICATION]: {
+    code: WORKFLOW_STAGE.UNIT_VERIFICATION,
+    order: 3,
+    labelKey: 'employment.stage.unit_verification',
+    stepGroup: 'UNIT_VERIFICATION',
+    terminal: false,
+    colorToken: 'bg-info-soft text-info-soft-foreground border-info/30',
+  },
+  [WORKFLOW_STAGE.PROPOSAL_DRAFTED]: {
+    code: WORKFLOW_STAGE.PROPOSAL_DRAFTED,
+    order: 4,
+    labelKey: 'employment.stage.proposal_drafted',
+    stepGroup: 'UNIT_VERIFICATION',
+    terminal: false,
+    colorToken: 'bg-warning-soft text-warning-soft-foreground border-warning/30',
+  },
+  [WORKFLOW_STAGE.AREA_VERIFICATION]: {
+    code: WORKFLOW_STAGE.AREA_VERIFICATION,
+    order: 5,
+    labelKey: 'employment.stage.area_verification',
+    stepGroup: 'AREA_SCRUTINY',
+    terminal: false,
+    colorToken: 'bg-warning-soft text-warning-soft-foreground border-warning/30',
+  },
+  [WORKFLOW_STAGE.HQ_SCREENING]: {
+    code: WORKFLOW_STAGE.HQ_SCREENING,
+    order: 6,
+    labelKey: 'employment.stage.hq_screening',
+    stepGroup: 'HQ_SANCTION',
+    terminal: false,
+    colorToken: 'bg-warning-soft text-warning-soft-foreground border-warning/30',
+  },
+  [WORKFLOW_STAGE.WEBSITE_PUBLICATION]: {
+    code: WORKFLOW_STAGE.WEBSITE_PUBLICATION,
+    order: 7,
+    labelKey: 'employment.stage.website_publication',
+    stepGroup: 'HQ_SANCTION',
+    terminal: false,
+    colorToken: 'bg-info-soft text-info-soft-foreground border-info/30',
+  },
+  [WORKFLOW_STAGE.APPOINTED]: {
+    code: WORKFLOW_STAGE.APPOINTED,
+    order: 8,
+    labelKey: 'employment.stage.appointed',
+    stepGroup: 'HQ_SANCTION',
+    terminal: true,
+    colorToken: 'bg-success-soft text-success-soft-foreground border-success/30',
+  },
+  [WORKFLOW_STAGE.REJECTED]: {
+    code: WORKFLOW_STAGE.REJECTED,
+    order: 9,
+    labelKey: 'employment.stage.rejected',
+    stepGroup: 'HQ_SANCTION',
+    terminal: true,
+    colorToken: 'bg-destructive-soft text-destructive-soft-foreground border-destructive/30',
+  },
+} as const;

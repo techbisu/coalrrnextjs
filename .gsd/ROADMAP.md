@@ -235,6 +235,23 @@ updated: 2026-12-03T21:50:00+05:30
 
 ---
 
+### Phase 16: Employment Module (M9/M10) Production-Readiness Remediation
+**Status:** 🚧 In Progress (Wave 1 Complete, Wave 2 Ready)
+**Goal:** Eliminate single-writer violations, fail-open error swallows, missing DB partial unique indexes, workflow-to-guard/UI drift, and role-fallback bypasses across Modules M9/M10 (`employment.application`, `nominee_pool`, `entitlement_ledger`, Spine guards, API routes, and UI/i18n).
+**Depends on:** Phase 15 (Portal Separation & Authorization Hardening)
+**Research:** `.gsd/phases/16/RESEARCH.md`
+**Plans:**
+- [x] `16-01-PLAN.md` (Wave 1, manual SQL gate) — DB Schema Foundation SQL (`M114`: `chk_pool_status` + `fn_update_pool_progress()` `APPLICATION_SUBMITTED`, `chk_app_state` Part B2 states w/ `ACCEPTED`/`PROPOSAL_DRAFTED`, `proposal_details` & `appointment_data` JSONB, `uq_emp_app_pool_active`, `uq_entitlement_ledger_job_consumed_pan`) & `prisma db pull` sync
+- [x] `16-02-PLAN.md` (Wave 1) — Config, Stage Map, Milestones (`APPOINTMENT_ISSUED`, `EMPLOYMENT_FROZEN`, `defaultQuotaFallback: 0`, `defaultPostTitle`), Deduplicated `.strict()` Schemas (`ProposalDraftSchema` advisory vs `AppointNomineeSchema` `{post_title, unit_cd, joining_date}`), & Standalone Bugfixes (`poolThresholdCheck.job.ts`, `TransitionRouter.ts`, `EmploymentChecklistResolver.ts`, `share_acres`)
+- [ ] `16-03-PLAN.md` (Wave 2) — Canonical 9-Gate Service (`CheckApplicationGatesUseCase` `WEBSITE_PUBLICATION` parity w/ `tx`), `tx`-Aware Spine Guards (`src/modules/employment/workflow/employment.guards.ts` + `spine/guards.ts`, offline milestone checks), & `GetChecklistStatusUseCase` Stage Map (`ACCEPTED`/`PROPOSAL_DRAFTED` -> `UNIT_VERIFICATION`)
+- [ ] `16-04-PLAN.md` (Wave 2, manual SQL gate) — `employment.flow.ts` Canonical Part B2 8-State Machine Cleanup (`FORM_V_SUBMITTED -> ACCEPTED -> UNIT_VERIFICATION -> PROPOSAL_DRAFTED -> AREA_VERIFICATION -> HQ_SCREENING -> WEBSITE_PUBLICATION -> APPOINTED`, removing `POOLING`, `THRESHOLD_MET`, 3 duplicate `FORWARD` clones; `GM_LRE`-only `APPOINT`), Atomic `APPOINT` in `handleEmploymentTransition` (`ctx.tx`), & `M115_simplify_appoint_nominee_proc.sql` (asserting `WEBSITE_PUBLICATION`, writing `appointment_data`, stripping duplicate gates/`state` write/`EXCEPTION WHEN OTHERS`)
+- [ ] `16-05-PLAN.md` (Wave 3) — Single-Writer `ApplyEmploymentUseCase` & `AdvanceEmploymentWorkflowUseCase` (ITransactionManager tx, Spine `createProcess`/`route`, `PROPOSAL_DRAFTED` advisory persistence, `APPOINT` `{post_title, unit_cd, joining_date}` forwarding, `EventBus.publish(..., tx)` fixing `undefined` IDs) & Hardened Repositories (`PrismaEmploymentRepository` `getPrimaryMineCodeForProject`, `PrismaNomineePoolRepository`)
+- [ ] `16-06-PLAN.md` (Wave 3) — Full `employment.di.ts` + `Container` Wiring, Registered `employmentAppointed` Job, Spine-Only `AppointNomineeUseCase` (`AppointNomineeSchema` + idempotency + `GM_LRE`), Atomic `PublishEmploymentApplicationUseCase` (`EMPLOYMENT_FROZEN`), & Hardened `appoint`, `publish`, `PATCH [id]` (BR-29/bio lock from `UNIT_VERIFICATION` onwards), `apply`, and `citizen/employment/apply` Routes
+- [ ] `16-07-PLAN.md` (Wave 4) — Frontend UI Alignment (`EmploymentView`, `EmploymentWizardView`, `NominationView`, `NomineePoolDetailView`, `PoolHeaderSection`, `PoolProgressBar`, `StateBadge`: Part B2 stepper, Unit advisory `PROPOSAL_DRAFTED` form w/o `joining_date`, HQ `GM_LRE` Appoint modal w/ `{post_title, unit_cd, joining_date}` prefilled w/o `'UNIT-01'`, `9-Gate`, `poss_status === 'TAKEN'`, `DEC-62` semantic tokens) & Trilingual `en`/`hi`/`bn` Translations
+- [ ] `16-08-PLAN.md` (Wave 4) — Reconciliation Job & Script (`employmentReconciliation`), Full Phase 16 Acceptance & Part-F Static Test Suite (`tests/unit/employment/`), `docs/employment.md`, `.agent-memory/business-rules.md` + `DEC-63`, & Schema Memory Regeneration (`schema-memory-fresh.test.ts` + `tsc --noEmit`)
+
+---
+
 ## Progress Summary
 
 | Phase | Status | Plans | Complete |
@@ -254,3 +271,4 @@ updated: 2026-12-03T21:50:00+05:30
 | 13 | ✅ | 4/4 | 100% |
 | 14 | 🚧 | 9/10 | 90% |
 | 15 | ✅ | 5/5 | 100% |
+| 16 | 🚧 | 2/8 | 25% |

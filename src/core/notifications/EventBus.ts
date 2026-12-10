@@ -45,6 +45,7 @@ export class EventBus {
     const mergedPayload = {
       ...(data || {}),
       ...rest,
+      event_name,  // Keep event_name in payload so processDomainEvent can read it from outbox_events.payload
       ...(entity_id !== undefined ? { entity_id } : {}),
       ...(user_id !== undefined ? { user_id } : {}),
     }

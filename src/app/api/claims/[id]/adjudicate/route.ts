@@ -36,6 +36,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       share_reg_id: parsed.data.share_reg_id,
       remarks: parsed.data.remarks,
       actor_user_id: String(auth.user.id || 'system'),
+      officer_override: parsed.data.officer_override,
+      override_authorized_by: String(auth.user.id || 'system'),
     })
 
     if (result.isFailure) return badRequest(String(result.error))

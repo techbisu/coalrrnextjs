@@ -76,6 +76,7 @@ export class GetNomineePoolDetailUseCase
         poss_status: cp.poss_status,
         xor_exhausted: Boolean(cp.xor_exhausted),
         status: cp.status,
+        signed_form_a_doc_id: cp.signed_form_a_doc_id ?? null,
       }))
 
       const nominatingPafs = (pool.nominating_pafs || []).map((np: any) => ({
@@ -86,6 +87,10 @@ export class GetNomineePoolDetailUseCase
         claimant_name: np.claimant_name,
         relationship: np.relationship,
       }))
+
+      const activeContribCount = await this.poolRepository.countActiveContributions(pool.pool_id)
+      const signedFormACount = await this.poolRepository.countSignedFormAContributions(pool.pool_id)
+      const allFormAUploaded = activeContribCount > 0 && signedFormACount === activeContribCount
 
       const dto: NomineePoolDetailDto = {
         pool_id: pool.pool_id,
@@ -104,6 +109,9 @@ export class GetNomineePoolDetailUseCase
         application: appDto,
         entry_ts: pool.entry_ts ? Number(pool.entry_ts) : 0,
         threshold_met_ts: pool.threshold_met_ts ? Number(pool.threshold_met_ts) : null,
+        signed_form_a_count: signedFormACount,
+        active_contribution_count: activeContribCount,
+        all_form_a_uploaded: allFormAUploaded,
       }
 
       return Result.ok(dto)

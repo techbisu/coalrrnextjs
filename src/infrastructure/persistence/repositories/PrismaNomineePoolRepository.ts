@@ -46,7 +46,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     }
 
     return db.employment_nominee_pool.findMany({
-      where: Object.keys(where).length > 0 ? where : undefined,
+      where: Object.keys(where).length > 0 ? where : {},
       include: {
         project: {
           select: { projCd: true, projNm: true }
@@ -134,7 +134,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         nominee_name: data.nominee_name,
         pooled_acreage: 0,
         apply_button_unlocked: false,
-        updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+        updt_ts: nowEpoch(),
         entry_by: data.entry_by ?? 'system',
         status: employmentConfig.poolStatuses.FORMING
       }
@@ -147,7 +147,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       data: {
         status,
         apply_button_unlocked: status === employmentConfig.poolStatuses.THRESHOLD_MET,
-        updt_ts: BigInt(Math.floor(Date.now() / 1000))
+        updt_ts: nowEpoch()
       }
     })
   }
@@ -177,7 +177,10 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
 
     let newStatus = pool.status
     const wasThresholdMet = pool.threshold_met === true
-    if (newTotal.lt(employmentConfig.minPoolAcreage)) {
+    // Never overwrite terminal/submitted states back to THRESHOLD_MET or FORMING
+    if ([employmentConfig.poolStatuses.APPLICATION_SUBMITTED, employmentConfig.poolStatuses.CONSUMED, employmentConfig.poolStatuses.CANCELLED].includes(pool.status)) {
+      newStatus = pool.status
+    } else if (newTotal.lt(employmentConfig.minPoolAcreage)) {
       newStatus = employmentConfig.poolStatuses.FORMING
     } else {
       newStatus = employmentConfig.poolStatuses.THRESHOLD_MET
@@ -189,7 +192,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         pooled_acreage: newTotal.toString(),
         threshold_met: newTotal.gte(employmentConfig.minPoolAcreage),
         apply_button_unlocked: newTotal.gte(employmentConfig.minPoolAcreage),
-        updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+        updt_ts: nowEpoch(),
         status: newStatus,
       },
     })
@@ -208,7 +211,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
           status: newStatus,
           crossed_at: new Date().toISOString(),
         },
-      })
+      }, txClient)
     }
   }
 
@@ -294,10 +297,10 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         where: { id: contributionId },
         data: {
           updt_by: actorId,
-          updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+          updt_ts: nowEpoch(),
           status: employmentConfig.contributionStatuses.REVOKED,
           revoked_reason: reason,
-          revoked_at: BigInt(Math.floor(Date.now() / 1000)),
+          revoked_at: nowEpoch(),
         },
       })
 
@@ -319,7 +322,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         return 0
       }
 
-      const now = BigInt(Math.floor(Date.now() / 1000))
+      const now = nowEpoch()
       await tx.employment_nominee_pool_contribution.updateMany({
         where: {
           share_reg_id: shareRegId,
@@ -571,7 +574,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
 
       await tx.form_i_claim.update({
         where: { id: claim.id },
-        data: { state: 'Nominated' },
+        data: { state: 'NOMINATED' },
       })
 
       return {
@@ -723,7 +726,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       where: { nominee_pan_hash: nomineeHash },
     })
 
-    const isThresholdMet = computedTotalShareAcres >= 2.0
+    const isThresholdMet = computedTotalShareAcres >= employmentConfig.minPoolAcreage
 
     if (!pool) {
       pool = await db.employment_nominee_pool.create({
@@ -865,7 +868,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
           file_id: signedFormADocId,
           entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
           entity_id: poolId,
-          module: 'EMPLOYMENT',
+          module: MODULE_CODES.EMPLOYMENT_APP,
           attached_by: actorId ?? 'system',
           updt_ts: new Date(),
         },
@@ -1624,7 +1627,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
 
   async findSharePlotDetails(query: { form_i_claim_id?: string; share_reg_id?: string }): Promise<{ own_share_acres: any; opted_monetary_in_lieu: boolean | null } | null> {
     const sharePlot = await db.form_i_claim_plot.findFirst({
-      where: query.form_i_claim_id ? { form_i_claim_id: query.form_i_claim_id } : { id: query.share_reg_id },
+      where: query.share_reg_id ? { share_reg_id: query.share_reg_id } : (query.form_i_claim_id ? { form_i_claim_id: query.form_i_claim_id } : {}),
       select: { own_share_acres: true, opted_monetary_in_lieu: true },
     })
     if (!sharePlot) return null
@@ -1632,5 +1635,41 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       own_share_acres: sharePlot.own_share_acres,
       opted_monetary_in_lieu: sharePlot.opted_monetary_in_lieu,
     }
+  }
+
+  async countSignedFormAContributions(poolId: string, tx?: any): Promise<number> {
+    const client = tx || db
+    const contribs = await client.employment_nominee_pool_contribution.findMany({
+      where: {
+        pool_id: poolId,
+        status: employmentConfig.contributionStatuses.ACTIVE,
+      },
+      select: { id: true },
+    })
+    if (contribs.length === 0) return 0
+    const contribIds = contribs.map((c) => c.id)
+    const attachments = await client.file_attachment.findMany({
+      where: {
+        entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION, 'nominee_pool_contribution', 'NOMINEE_POOL_CONTRIBUTION'] },
+        entity_id: { in: contribIds },
+        // Exclude GENERATED_FORM_A_DRAFT file records
+        NOT: {
+          file_id: { contains: 'DRAFT' },
+        },
+      },
+      select: { entity_id: true, file_id: true },
+    })
+    const signedContribIds = new Set(attachments.map((a) => a.entity_id))
+    return contribs.filter((c) => signedContribIds.has(c.id)).length
+  }
+
+  async countActiveContributions(poolId: string, tx?: any): Promise<number> {
+    const client = tx || db
+    return client.employment_nominee_pool_contribution.count({
+      where: {
+        pool_id: poolId,
+        status: employmentConfig.contributionStatuses.ACTIVE,
+      },
+    })
   }
 }

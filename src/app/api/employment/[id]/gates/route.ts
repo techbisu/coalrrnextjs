@@ -13,7 +13,7 @@ export async function GET(
 
   try {
     const { id } = await params
-    const gateResult = await checkApplicationGatesUseCase.execute(id)
+    const gateResult = await checkApplicationGatesUseCase.execute({ applicationId: id })
 
     if (gateResult.isFailure) {
       return notFound(String(gateResult.error))

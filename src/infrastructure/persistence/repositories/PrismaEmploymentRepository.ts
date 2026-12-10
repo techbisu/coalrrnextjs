@@ -177,16 +177,15 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
     })
   }
 
-  async getExistingJobConsumption(panHash: string, excludeApplicationId: string): Promise<any | null> {
-    return db.entitlement_ledger.findFirst({
-      where: {
-        payee_pan_hash: panHash,
-        delta_type: 'JOB_CONSUMED',
-        NOT: {
-          employment_app_id: excludeApplicationId,
-        },
-      },
-    })
+  async getExistingJobConsumption(panHash: string, excludeApplicationId?: string): Promise<any | null> {
+    const where: any = {
+      payee_pan_hash: panHash,
+      delta_type: 'JOB_CONSUMED',
+    }
+    if (excludeApplicationId) {
+      where.NOT = { employment_app_id: excludeApplicationId }
+    }
+    return db.entitlement_ledger.findFirst({ where })
   }
 
   async countConsumedJobsForProject(projCd: string): Promise<number> {
@@ -359,6 +358,115 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
     return db.application.findMany({
       where: { nominee_pan_hash: panHash },
     })
+  }
+
+  async createApplication(data: {
+    poolId: string
+    projCd: string
+    nomineePanHash: string
+    nomineeName: string
+    nomineeGender?: string
+    nomineeDob?: Date | null
+    nomineeCategory?: string
+    nomineeEducation?: string | null
+    nomineeAddress?: string | null
+    nomineePhone?: string | null
+    formVData?: Record<string, any> | null
+    formVIData?: Record<string, any> | null
+    state: string
+    actorId: string
+    nomineeOwnerId?: string | null
+  }, tx?: unknown): Promise<ApplicationDTO> {
+    const client = (tx as any) || db
+    const randomUUID = (await import('crypto')).randomUUID
+
+    let applicationCode: string
+    try {
+      const rows = await (client as any).$queryRawUnsafe(
+        `SELECT employment.allocate_application_code($1) AS code`,
+        data.projCd
+      )
+      if (!rows[0]?.code) {
+        throw new Error('Database allocator returned no code')
+      }
+      applicationCode = rows[0].code
+    } catch (e: any) {
+      throw new Error(`Failed to allocate application code: ${e?.message}`)
+    }
+
+    const created = await client.application.create({
+      data: {
+        application_id: randomUUID(),
+        application_code: applicationCode,
+        pool_id: data.poolId,
+        proj_cd: data.projCd,
+        nominee_pan_hash: data.nomineePanHash,
+        nominee_owner_id: data.nomineeOwnerId || null,
+        nominee_name: data.nomineeName,
+        nominee_gender: data.nomineeGender || 'M',
+        nominee_dob: data.nomineeDob || null,
+        nominee_category: data.nomineeCategory || 'General',
+        nominee_education: data.nomineeEducation || null,
+        nominee_address: data.nomineeAddress || null,
+        nominee_phone: data.nomineePhone || null,
+        state: data.state,
+        form_v_data: (data.formVData ?? null) as any,
+        form_vi_data: (data.formVIData ?? null) as any,
+        entry_by: data.actorId,
+        entry_ts: nowEpoch(),
+      },
+    })
+
+    return {
+      ...created,
+      pool_id: created.pool_id,
+      proj_cd: created.proj_cd,
+      nominee_pool_id: created.pool_id,
+      project_id: created.proj_cd,
+      entry_ts: created.entry_ts ? Number(created.entry_ts) : undefined,
+      updt_ts: created.updt_ts ? Number(created.updt_ts) : undefined,
+    }
+  }
+
+  async updateApplicationFields(id: string, data: Record<string, any>, tx?: unknown): Promise<ApplicationDTO | null> {
+    const client = (tx as any) || db
+    const updated = await client.application.update({
+      where: { application_id: id },
+      data: {
+        ...data,
+        updt_ts: nowEpoch(),
+      },
+    })
+    return {
+      ...updated,
+      pool_id: updated.pool_id,
+      proj_cd: updated.proj_cd,
+      nominee_pool_id: updated.pool_id,
+      project_id: updated.proj_cd,
+      entry_ts: updated.entry_ts ? Number(updated.entry_ts) : undefined,
+      updt_ts: updated.updt_ts ? Number(updated.updt_ts) : undefined,
+    }
+  }
+
+  async updateProposalDetails(id: string, details: Record<string, any>, actorId: string, tx?: unknown): Promise<void> {
+    const client = (tx as any) || db
+    await client.application.update({
+      where: { application_id: id },
+      data: {
+        proposal_details: details,
+        updt_by: actorId,
+        updt_ts: nowEpoch(),
+      },
+    })
+  }
+
+  async getPrimaryMineCodeForProject(projCd: string, tx?: unknown): Promise<string | null> {
+    const client = (tx as any) || db
+    const proposal = await client.acq_proposal.findFirst({
+      where: { proj_cd: projCd },
+      select: { mine_cd: true },
+    })
+    return proposal?.mine_cd || null
   }
 
   async upsertApplication(params: {

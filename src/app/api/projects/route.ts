@@ -15,6 +15,7 @@ import { CreateProjectSchema } from '@/shared/schemas/project.schema'
 import { createProjectUseCase, getProjectDashboardUseCase } from '@/infrastructure/di/Container'
 import { enterpriseRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 import { DomainException, ValidationException } from '@/core/errors'
+import { DuplicateProjectException } from '@/domain/entities/project'
 
 export async function GET(req: NextRequest) {
   try {
@@ -112,16 +113,33 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         )
       }
-      if ((result.error as any) instanceof DomainException) {
+      if (
+        result.error instanceof DuplicateProjectException ||
+        String((result.error as any)?.code || '').includes('DUPLICATE')
+      ) {
+        const dupErr = result.error as any
         return NextResponse.json(
-          { error: String(result.error), code: String(result.error) },
-          { status: 400 }
+          { error: dupErr?.message || String(result.error), code: dupErr?.code || 'DUPLICATE_PROJECT_CODE' },
+          { status: 409 }
+        )
+      }
+      if ((result.error as any) instanceof DomainException) {
+        const domainErr = result.error as DomainException
+        const isDuplicate =
+          domainErr.message.toLowerCase().includes('already exists') ||
+          domainErr.code.includes('DUPLICATE')
+        return NextResponse.json(
+          { error: domainErr.message, code: domainErr.code },
+          { status: isDuplicate ? 409 : 400 }
         )
       }
       if (typeof result.error === 'string') {
+        const isDuplicate =
+          result.error.toLowerCase().includes('already exists') ||
+          result.error.includes('DUPLICATE')
         return NextResponse.json(
-          { error: result.error, code: 'VALIDATION_FAILED' },
-          { status: 400 }
+          { error: result.error, code: isDuplicate ? 'DUPLICATE_PROJECT_CODE' : 'VALIDATION_FAILED' },
+          { status: isDuplicate ? 409 : 400 }
         )
       }
       throw (result as any).error
@@ -132,6 +150,15 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     )
   } catch (e: any) {
+    if (e?.code === 'P2002') {
+      return NextResponse.json(
+        {
+          error: 'A project with this Project Code or ECL Reference Code already exists.',
+          code: 'DUPLICATE_PROJECT_CODE',
+        },
+        { status: 409 }
+      )
+    }
     console.error('POST /api/projects error:', e)
     return serverError('Failed to create project', e.message)
   }

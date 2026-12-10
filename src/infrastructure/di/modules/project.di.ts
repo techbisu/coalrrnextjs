@@ -27,35 +27,85 @@ const globalForProjectDI = globalThis as unknown as {
   projectChecklistResolver: ProjectChecklistResolver | undefined
 }
 
-// Repositories (singletons)
+// Repositories (singletons — refresh automatically across Turbopack HMR if class definition changes)
+const cachedProjectRepo = globalForProjectDI.projectRepository
 export const projectRepository =
-  globalForProjectDI.projectRepository ?? new PrismaProjectRepository()
+  cachedProjectRepo &&
+  cachedProjectRepo instanceof PrismaProjectRepository &&
+  typeof cachedProjectRepo.previewProjectCodes === 'function'
+    ? cachedProjectRepo
+    : new PrismaProjectRepository()
+
+const cachedLocationRepo = globalForProjectDI.locationRepository
 export const locationRepository =
-  globalForProjectDI.locationRepository ?? new PrismaProjectApprovalLocationRepository()
+  cachedLocationRepo && cachedLocationRepo instanceof PrismaProjectApprovalLocationRepository
+    ? cachedLocationRepo
+    : new PrismaProjectApprovalLocationRepository()
 
 // Services
+const cachedComplianceService = globalForProjectDI.complianceService
 export const complianceService =
-  globalForProjectDI.complianceService ?? new ComplianceMonitorService(projectRepository, locationRepository)
+  cachedComplianceService &&
+  cachedComplianceService instanceof ComplianceMonitorService &&
+  cachedProjectRepo === projectRepository
+    ? cachedComplianceService
+    : new ComplianceMonitorService(projectRepository, locationRepository)
 
-// Use Cases (singletons sharing the same repository)
+// Use Cases (singletons sharing the same repository — refresh on HMR if repo or use case class changes)
 export const createProjectUseCase =
-  globalForProjectDI.createProjectUseCase ?? new CreateProjectUseCase(projectRepository)
+  globalForProjectDI.createProjectUseCase &&
+  globalForProjectDI.createProjectUseCase instanceof CreateProjectUseCase &&
+  cachedProjectRepo === projectRepository
+    ? globalForProjectDI.createProjectUseCase
+    : new CreateProjectUseCase(projectRepository)
 export const updateProjectUseCase =
-  globalForProjectDI.updateProjectUseCase ?? new UpdateProjectUseCase(projectRepository)
+  globalForProjectDI.updateProjectUseCase &&
+  globalForProjectDI.updateProjectUseCase instanceof UpdateProjectUseCase &&
+  cachedProjectRepo === projectRepository
+    ? globalForProjectDI.updateProjectUseCase
+    : new UpdateProjectUseCase(projectRepository)
 export const getProjectDashboardUseCase =
-  globalForProjectDI.getProjectDashboardUseCase ?? new GetProjectDashboardUseCase(projectRepository)
+  globalForProjectDI.getProjectDashboardUseCase &&
+  globalForProjectDI.getProjectDashboardUseCase instanceof GetProjectDashboardUseCase &&
+  cachedProjectRepo === projectRepository
+    ? globalForProjectDI.getProjectDashboardUseCase
+    : new GetProjectDashboardUseCase(projectRepository)
 export const getProjectDetailUseCase =
-  globalForProjectDI.getProjectDetailUseCase ?? new GetProjectDetailUseCase(projectRepository)
+  globalForProjectDI.getProjectDetailUseCase &&
+  globalForProjectDI.getProjectDetailUseCase instanceof GetProjectDetailUseCase &&
+  cachedProjectRepo === projectRepository
+    ? globalForProjectDI.getProjectDetailUseCase
+    : new GetProjectDetailUseCase(projectRepository)
 export const deleteProjectUseCase =
-  globalForProjectDI.deleteProjectUseCase ?? new DeleteProjectUseCase(projectRepository)
+  globalForProjectDI.deleteProjectUseCase &&
+  globalForProjectDI.deleteProjectUseCase instanceof DeleteProjectUseCase &&
+  cachedProjectRepo === projectRepository
+    ? globalForProjectDI.deleteProjectUseCase
+    : new DeleteProjectUseCase(projectRepository)
 export const baselineLockUseCase =
-  globalForProjectDI.baselineLockUseCase ?? new BaselineLockUseCase(projectRepository)
+  globalForProjectDI.baselineLockUseCase &&
+  globalForProjectDI.baselineLockUseCase instanceof BaselineLockUseCase &&
+  cachedProjectRepo === projectRepository
+    ? globalForProjectDI.baselineLockUseCase
+    : new BaselineLockUseCase(projectRepository)
 export const approveFormXXIIUseCase =
-  globalForProjectDI.approveFormXXIIUseCase ?? new ApproveFormXXIIUseCase(projectRepository)
+  globalForProjectDI.approveFormXXIIUseCase &&
+  globalForProjectDI.approveFormXXIIUseCase instanceof ApproveFormXXIIUseCase &&
+  cachedProjectRepo === projectRepository
+    ? globalForProjectDI.approveFormXXIIUseCase
+    : new ApproveFormXXIIUseCase(projectRepository)
 export const generateFormXXIIUseCase =
-  globalForProjectDI.generateFormXXIIUseCase ?? new GenerateFormXXIIUseCase(projectRepository, complianceService)
+  globalForProjectDI.generateFormXXIIUseCase &&
+  globalForProjectDI.generateFormXXIIUseCase instanceof GenerateFormXXIIUseCase &&
+  cachedProjectRepo === projectRepository
+    ? globalForProjectDI.generateFormXXIIUseCase
+    : new GenerateFormXXIIUseCase(projectRepository, complianceService)
 export const projectChecklistResolver =
-  globalForProjectDI.projectChecklistResolver ?? new ProjectChecklistResolver(projectRepository)
+  globalForProjectDI.projectChecklistResolver &&
+  globalForProjectDI.projectChecklistResolver instanceof ProjectChecklistResolver &&
+  cachedProjectRepo === projectRepository
+    ? globalForProjectDI.projectChecklistResolver
+    : new ProjectChecklistResolver(projectRepository)
 
 if (process.env.NODE_ENV !== 'production') {
   globalForProjectDI.projectRepository = projectRepository

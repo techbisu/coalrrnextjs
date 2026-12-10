@@ -3,13 +3,14 @@
  *
  * Single source of truth for all employment business constants,
  * thresholds, window periods, pool states, nomination sources,
- * application states, and serial code formatting.
+ * application states, offline milestones, events, and serial code formatting.
  *
  * Rules:
- *  - Never hardcode 2.00 acres or 21 days inline — always import from here.
- *  - All pool/application statuses and nomination sources are constants here.
- *  - Threshold and window values can be overridden per environment via env.ts.
+ *  - Never hardcode 2.00 acres, 21 days, 0 quota fallback, or 'General Mazdoor (Cat-I)' inline.
+ *  - All pool/application statuses, freeze types, events, and milestone codes are constants here.
  */
+
+import { WORKFLOW_CODES } from './module-codes.config'
 
 export const employmentConfig = {
   // ── Pool Threshold ──────────────────────────────────────────────────────
@@ -22,6 +23,36 @@ export const employmentConfig = {
   // Statutory 21-day public objection window after HQ screening.
   // Per CBA/RFCTLARR norms — do not change without legal review.
   publicationWindowDays: 21,
+  employmentNotificationDays: 21,
+
+  // ── Fail-Closed Quota & Posting Defaults (BR-60 / SOP Step 7.F) ─────────
+  defaultQuotaFallback: 0,
+  defaultPostTitle: 'General Mazdoor (Cat-I)',
+
+  // ── Statutory Freeze Types (BR-8) ───────────────────────────────────────
+  freezeType: 'EMPLOYMENT_FROZEN' as const,
+  legacyFreezeAliases: ['WEBSITE_PUBLICATION'] as const,
+
+  // ── Outbox Domain Events (DEC-22) ───────────────────────────────────────
+  eventTypes: {
+    SUBMITTED: 'EMPLOYMENT_APPLICATION_SUBMITTED',
+    PUBLISHED: 'EMPLOYMENT_NOTICE_PUBLISHED',
+    APPOINTED: 'EMPLOYMENT_APPOINTED',
+    POOL_UPDATED: 'NOMINEE_POOL_UPDATED',
+  } as const,
+
+  // ── Offline & Statutory Milestone Codes (BR-55) ─────────────────────────
+  milestoneCodes: {
+    SCREENING_COMMITTEE: 'SCREENING_COMMITTEE_CLEARANCE',
+    MEDICAL_FITNESS: 'MEDICAL_FITNESS_CERTIFICATE',
+    POLICE_VERIFICATION: 'POLICE_VERIFICATION_CLEARANCE',
+    GAZETTE_PUBLICATION: 'GAZETTE_PUBLICATION',
+    DIRECTOR_PERSONNEL: 'DIRECTOR_PERSONNEL_SANCTION',
+    CMD_SANCTION: 'CMD_SANCTION',
+    BOARD_RESOLUTION: 'BOARD_RESOLUTION',
+    APPOINTMENT_ISSUED: 'APPOINTMENT_ISSUED',
+    FORM_A_EXECUTED: 'FORM_A_EXECUTED',
+  } as const,
 
   // ── Pool Statuses ───────────────────────────────────────────────────────
   poolStatuses: {
@@ -29,6 +60,7 @@ export const employmentConfig = {
     THRESHOLD_MET: 'THRESHOLD_MET',
     APPLICATION_SUBMITTED: 'APPLICATION_SUBMITTED',
     CONSUMED: 'CONSUMED',
+    CANCELLED: 'CANCELLED',
   } as const,
 
   // ── Contribution Statuses ───────────────────────────────────────────────
@@ -48,17 +80,34 @@ export const employmentConfig = {
     INTERNAL: 'INTERNAL',
   } as const,
 
-  // ── Application States (9 states, linear + 2 terminal) ──────────────────
-  appStates: {
-    POOLING: 'POOLING',
-    THRESHOLD_MET: 'THRESHOLD_MET',
+  // ── Canonical Part B2 Application States (8 linear + REJECTED) ──────────
+  canonicalAppStates: {
     FORM_V_SUBMITTED: 'FORM_V_SUBMITTED',
+    ACCEPTED: 'ACCEPTED',
     UNIT_VERIFICATION: 'UNIT_VERIFICATION',
+    PROPOSAL_DRAFTED: 'PROPOSAL_DRAFTED',
     AREA_VERIFICATION: 'AREA_VERIFICATION',
     HQ_SCREENING: 'HQ_SCREENING',
     WEBSITE_PUBLICATION: 'WEBSITE_PUBLICATION',
     APPOINTED: 'APPOINTED',         // ★ Terminal — job consumed, serial set
     REJECTED: 'REJECTED',           // ★ Terminal — rejected at any gate
+  } as const,
+
+  // ── Application States (canonical Part B2 + Wave 1 deprecated bridge) ───
+  appStates: {
+    FORM_V_SUBMITTED: 'FORM_V_SUBMITTED',
+    ACCEPTED: 'ACCEPTED',
+    UNIT_VERIFICATION: 'UNIT_VERIFICATION',
+    PROPOSAL_DRAFTED: 'PROPOSAL_DRAFTED',
+    AREA_VERIFICATION: 'AREA_VERIFICATION',
+    HQ_SCREENING: 'HQ_SCREENING',
+    WEBSITE_PUBLICATION: 'WEBSITE_PUBLICATION',
+    APPOINTED: 'APPOINTED',         // ★ Terminal — job consumed, serial set
+    REJECTED: 'REJECTED',           // ★ Terminal — rejected at any gate
+    /** @deprecated Legacy pre-Part-B2 pool state — removed in Wave 3 (Plan 16.05) */
+    POOLING: 'POOLING',
+    /** @deprecated Legacy pre-Part-B2 pool state — removed in Wave 3 (Plan 16.05) */
+    THRESHOLD_MET: 'THRESHOLD_MET',
   } as const,
 
   // Terminal states — no further transitions permitted
@@ -97,9 +146,7 @@ export const employmentConfig = {
   maxPageSize: 100,
 
   // ── Workflow Code ───────────────────────────────────────────────────────
-  // Use WORKFLOW_CODES.EMPLOYMENT_APP from module-codes.config.ts —
-  // this is the key reference, not a standalone value.
-  workflowCode: 'EMPLOYMENT_APP',
+  workflowCode: WORKFLOW_CODES.EMPLOYMENT_APP,
 
   // ── Document Template Codes ─────────────────────────────────────────────
   templates: {
@@ -124,9 +171,15 @@ export type EmploymentContributionStatus =
   typeof employmentConfig.contributionStatuses[keyof typeof employmentConfig.contributionStatuses]
 export type NominationSource =
   typeof employmentConfig.nominationSources[keyof typeof employmentConfig.nominationSources]
+export type CanonicalEmploymentAppState =
+  typeof employmentConfig.canonicalAppStates[keyof typeof employmentConfig.canonicalAppStates]
 export type EmploymentAppState =
   typeof employmentConfig.appStates[keyof typeof employmentConfig.appStates]
 export type NomineeGender =
   typeof employmentConfig.genders[keyof typeof employmentConfig.genders]
 export type EmploymentTemplateCode =
   typeof employmentConfig.templates[keyof typeof employmentConfig.templates]
+export type EmploymentEventType =
+  typeof employmentConfig.eventTypes[keyof typeof employmentConfig.eventTypes]
+export type EmploymentMilestoneCode =
+  typeof employmentConfig.milestoneCodes[keyof typeof employmentConfig.milestoneCodes]

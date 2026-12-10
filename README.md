@@ -115,10 +115,10 @@ npm run test:ui
    - Layer rules, repository contracts, and DI Container wiring
    - Troubleshooting and operational workflows
 
-3. **[Podman Pod & Container Setup](./docs/podman-setup.md)**
-   - Native rootless Podman setup with Kubernetes Pod YAML (`coalrr-pod.yaml`)
-   - Next.js Standalone, PostgreSQL, Redis, and BullMQ worker container architecture
-   - Local production execution and operational commands
+3. **[Podman Setup & Runner Guide](./docs/podman-setup.md)**
+   - Quick rebuild & redeploy workflow using `Containerfile.standalone` (`npm run build` + `podman build`)
+   - Host-networked runner stack (`coalrr-app`, `coalrr-worker`, `coalrr-redis`, `coalrr-ngrok`) and Podman Pod option (`coalrr-pod.yaml`)
+   - Verification commands, ngrok tunnel inspection, and Windows/WSL2 troubleshooting
 
 4. **[Job Dispatcher & Background Jobs](./docs/job_dispatcher_docs.md)**
    - Asynchronous job execution architecture (in-process for dev, BullMQ for prod)

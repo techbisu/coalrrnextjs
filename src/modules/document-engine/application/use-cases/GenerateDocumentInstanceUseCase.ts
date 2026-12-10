@@ -68,6 +68,20 @@ export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumen
   ): Promise<Result<GenerateDocumentInstanceResult>> {
     const { instanceId } = request
     try {
+      // 0. Guard: do not re-dispatch generation for already-completed instances
+      const existing = await this.instanceRepository.findById(instanceId)
+      if (!existing) {
+        return Fail('Document instance not found')
+      }
+      if (existing.status === 'COMPLETED' || existing.status === 'FAILED') {
+        return Ok({
+          instanceId,
+          status: existing.status,
+          alreadyInProgress: true,
+          message: `Document generation already ${existing.status.toLowerCase()}`,
+        })
+      }
+
       // 1. Atomic claim & duplicate click protection
       const claimResult = await this.instanceRepository.claimForGeneration(instanceId)
 

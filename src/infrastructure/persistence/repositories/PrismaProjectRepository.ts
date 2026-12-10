@@ -1,7 +1,7 @@
 import { db } from '@/lib/db'
 import { Prisma } from '@/lib/generated/prisma/client'
 import { randomBytes, randomUUID } from 'crypto'
-import { Project, IProjectRepository, IProjectQueryOptions } from '@/domain'
+import { Project, IProjectRepository, IProjectQueryOptions, GeneratedProjectCodes } from '@/domain'
 import { IPaginatedResult, IQueryOptions } from '@/core/interfaces'
 import { proposalConfig } from '@/core/config/proposal.config'
 import Decimal from 'decimal.js'
@@ -11,6 +11,43 @@ import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
+
+/**
+ * Extracts the highest numeric trailing serial from existing project rows
+ * matching either the canonical `proj_cd` prefix or `ecl_proj_cd` prefix(es).
+ */
+export function extractMaxProjectSerial(
+  projects: Array<{ projCd?: string | null; eclProjCd?: string | null }>,
+  projCdPrefix: string,
+  eclPrefixes: string[]
+): number {
+  let maxSerial = 0
+  for (const row of projects) {
+    if (row.projCd && row.projCd.startsWith(projCdPrefix)) {
+      const suffix = row.projCd.slice(projCdPrefix.length)
+      if (/^\d+$/.test(suffix)) {
+        const parsed = Number.parseInt(suffix, 10)
+        if (Number.isFinite(parsed) && parsed > maxSerial) {
+          maxSerial = parsed
+        }
+      }
+    }
+    if (row.eclProjCd) {
+      for (const prefix of eclPrefixes) {
+        if (row.eclProjCd.startsWith(prefix)) {
+          const suffix = row.eclProjCd.slice(prefix.length)
+          if (/^\d+$/.test(suffix)) {
+            const parsed = Number.parseInt(suffix, 10)
+            if (Number.isFinite(parsed) && parsed > maxSerial) {
+              maxSerial = parsed
+            }
+          }
+        }
+      }
+    }
+  }
+  return maxSerial
+}
 
 export class PrismaProjectRepository implements IProjectRepository {
   private transactionManager: ITransactionManager
@@ -64,46 +101,188 @@ export class PrismaProjectRepository implements IProjectRepository {
     };
   }
   
-  async generateProjectCodes(areaCd: string, mineCd: string, stateLgd?: number | string): Promise<{ proj_cd: string; ecl_proj_cd: string; state_lgd: number }> {
-    const area = await db.area.findUnique({
-      where: { area_cd: areaCd }
-    });
+  private formatProjectCodes(
+    derivedStateLgd: number,
+    areaCd: string,
+    areaShortNm: string,
+    mineCd: string,
+    seqNumber: number
+  ): GeneratedProjectCodes {
+    const serial = seqNumber.toString().padStart(PROJECT_CONFIG.codeSerialDigits, '0')
+    const proj_cd = `${derivedStateLgd}${areaCd}${mineCd}${serial}`
+    const ecl_proj_cd = `${PROJECT_CONFIG.eclCodePrefix}/${areaShortNm}/${mineCd}/${serial}`
+    return { proj_cd, ecl_proj_cd, state_lgd: derivedStateLgd, serial }
+  }
 
-    const derivedStateLgd = stateLgd ? Number(stateLgd) : (area?.state_lgd ? Number(area.state_lgd) : 19);
-    const areaShortNm = (area?.short_nm && area.short_nm.trim() !== '') ? area.short_nm.trim() : areaCd;
+  private async resolveCodeContext(
+    client: any,
+    areaCd: string,
+    mineCd: string,
+    stateLgd?: number | string
+  ) {
+    const area = await client.area.findUnique({
+      where: { area_cd: areaCd },
+      select: { area_cd: true, short_nm: true, state_lgd: true },
+    })
 
-    const totalInArea = await db.project.count();
-    const seqNum = (totalInArea + 1).toString().padStart(4, '0');
+    const hasExplicitState =
+      stateLgd !== undefined && stateLgd !== null && String(stateLgd).trim() !== ''
+    const derivedStateLgd = hasExplicitState
+      ? Number(stateLgd)
+      : area?.state_lgd
+        ? Number(area.state_lgd)
+        : PROJECT_CONFIG.defaultStateLgd
 
-    // proj_cd format: <state_lgd><area_cd><mine_cd><0001>
-    const proj_cd = `${derivedStateLgd}${areaCd}${mineCd}${seqNum}`;
+    const areaShortNm =
+      area?.short_nm && area.short_nm.trim() !== '' ? area.short_nm.trim() : areaCd
 
-    // ecl_proj_cd format: ECL/<AREA_SHORT_CD>/<MINE_SHORT_CD>/<0001>
-    const ecl_proj_cd = `ECL/${areaShortNm}/${mineCd}/${seqNum}`;
+    const scopeId = `${areaCd}_${mineCd}`
+    const projCdPrefix = `${derivedStateLgd}${areaCd}${mineCd}`
+    const eclPrefixes = Array.from(
+      new Set([
+        `${PROJECT_CONFIG.eclCodePrefix}/${areaShortNm}/${mineCd}/`,
+        `${PROJECT_CONFIG.eclCodePrefix}/${areaCd}/${mineCd}/`,
+      ])
+    )
 
-    return { proj_cd, ecl_proj_cd, state_lgd: derivedStateLgd };
+    const existingProjects = await client.project.findMany({
+      where: {
+        OR: [
+          { projCd: { startsWith: projCdPrefix } },
+          ...eclPrefixes.map((prefix) => ({ eclProjCd: { startsWith: prefix } })),
+        ],
+      },
+      select: {
+        projCd: true,
+        eclProjCd: true,
+      },
+    })
+
+    const maxExistingSerial = extractMaxProjectSerial(
+      existingProjects,
+      projCdPrefix,
+      eclPrefixes
+    )
+
+    return {
+      derivedStateLgd,
+      areaShortNm,
+      scopeId,
+      maxExistingSerial,
+    }
+  }
+
+  async previewProjectCodes(
+    areaCd: string,
+    mineCd: string,
+    stateLgd?: number | string
+  ): Promise<GeneratedProjectCodes> {
+    const { derivedStateLgd, areaShortNm, scopeId, maxExistingSerial } =
+      await this.resolveCodeContext(db, areaCd, mineCd, stateLgd)
+
+    const seqRecord = await db.entity_sequence.findUnique({
+      where: {
+        entity_type_scope_id: {
+          entity_type: PROJECT_CONFIG.sequenceEntityType,
+          scope_id: scopeId,
+        },
+      },
+      select: { last_seq: true },
+    })
+
+    const lastSeq = seqRecord?.last_seq ? Number(seqRecord.last_seq) : 0
+    const nextSeq = Math.max(lastSeq, maxExistingSerial) + 1
+
+    return this.formatProjectCodes(derivedStateLgd, areaCd, areaShortNm, mineCd, nextSeq)
+  }
+
+  async generateProjectCodes(
+    areaCd: string,
+    mineCd: string,
+    stateLgd?: number | string,
+    tx?: unknown
+  ): Promise<GeneratedProjectCodes> {
+    const executeAllocation = async (client: any): Promise<GeneratedProjectCodes> => {
+      const scopeId = `${areaCd}_${mineCd}`
+      const lockKey = `${PROJECT_CONFIG.sequenceEntityType}:${scopeId}`
+
+      if (typeof client.$executeRaw === 'function') {
+        await client.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`
+      }
+
+      const { derivedStateLgd, areaShortNm, maxExistingSerial } =
+        await this.resolveCodeContext(client, areaCd, mineCd, stateLgd)
+
+      const epochSec = nowEpoch()
+      const maxExistingBig = BigInt(maxExistingSerial)
+      const initialNextBig = BigInt(maxExistingSerial + 1)
+
+      let nextSeqNum: number
+      if (typeof client.$queryRaw === 'function') {
+        const rows = await client.$queryRaw<Array<{ last_seq: bigint | number | string }>>`
+          INSERT INTO master.entity_sequence (entity_type, scope_id, last_seq, updt_ts)
+          VALUES (${PROJECT_CONFIG.sequenceEntityType}, ${scopeId}, ${initialNextBig}, ${epochSec})
+          ON CONFLICT (entity_type, scope_id)
+          DO UPDATE SET
+            last_seq = GREATEST(master.entity_sequence.last_seq, ${maxExistingBig}) + 1,
+            updt_ts = ${epochSec}
+          RETURNING last_seq;
+        `
+        if (!Array.isArray(rows) || rows.length === 0 || rows[0].last_seq === undefined) {
+          throw new Error(`Failed to allocate project sequence for ${scopeId}`)
+        }
+        nextSeqNum = Number(rows[0].last_seq)
+      } else {
+        const existingSeq = await client.entity_sequence.findUnique({
+          where: {
+            entity_type_scope_id: {
+              entity_type: PROJECT_CONFIG.sequenceEntityType,
+              scope_id: scopeId,
+            },
+          },
+          select: { last_seq: true },
+        })
+        const lastSeq = existingSeq?.last_seq ? Number(existingSeq.last_seq) : 0
+        nextSeqNum = Math.max(lastSeq, maxExistingSerial) + 1
+        await client.entity_sequence.upsert({
+          where: {
+            entity_type_scope_id: {
+              entity_type: PROJECT_CONFIG.sequenceEntityType,
+              scope_id: scopeId,
+            },
+          },
+          create: {
+            entity_type: PROJECT_CONFIG.sequenceEntityType,
+            scope_id: scopeId,
+            last_seq: BigInt(nextSeqNum),
+            updt_ts: epochSec,
+          },
+          update: {
+            last_seq: BigInt(nextSeqNum),
+            updt_ts: epochSec,
+          },
+        })
+      }
+
+      return this.formatProjectCodes(derivedStateLgd, areaCd, areaShortNm, mineCd, nextSeqNum)
+    }
+
+    if (tx) {
+      return executeAllocation(tx as TxClient)
+    }
+
+    return this.transactionManager.runInTransaction(async (txClient: TxClient) =>
+      executeAllocation(txClient)
+    )
   }
 
   async generateEclProjCd(areaCd?: string, mineCd?: string): Promise<string> {
-    const codes = await this.generateProjectCodes(areaCd || 'UNK', mineCd || 'UNK');
-    return codes.ecl_proj_cd;
+    const codes = await this.generateProjectCodes(areaCd || 'UNK', mineCd || 'UNK')
+    return codes.ecl_proj_cd
   }
-  async findById(id: string): Promise<Project | null> {
-    const data = await db.project.findUnique({
-      where: { projCd: id },
-      include: {
-        project_mines: true,
-        approvals: {
-          include: {
-            locations: true
-          }
-        }
-      }
-    })
 
-    if (!data) return null
-
-    const linkedMines = data.project_mines ? data.project_mines.map(pm => pm.mine_cd) : []
+  private mapRecordToProject(data: any): Project {
+    const linkedMines = data.project_mines ? data.project_mines.map((pm: any) => pm.mine_cd) : []
 
     return Project.reconstitute({
       projCd: data.projCd,
@@ -137,6 +316,40 @@ export class PrismaProjectRepository implements IProjectRepository {
       entryTs: data.entryTs ? new Date(Number(data.entryTs) * 1000) : new Date(),
       updtTs: data.updtTs ? new Date(Number(data.updtTs) * 1000) : new Date(),
     })
+  }
+
+  async findByEclProjCd(eclProjCd: string): Promise<Project | null> {
+    if (!eclProjCd || eclProjCd.trim() === '') return null
+    const data = await db.project.findFirst({
+      where: { eclProjCd: eclProjCd.trim() },
+      include: {
+        project_mines: true,
+        approvals: {
+          include: {
+            locations: true
+          }
+        }
+      }
+    })
+    if (!data) return null
+    return this.mapRecordToProject(data)
+  }
+
+  async findById(id: string): Promise<Project | null> {
+    const data = await db.project.findUnique({
+      where: { projCd: id },
+      include: {
+        project_mines: true,
+        approvals: {
+          include: {
+            locations: true
+          }
+        }
+      }
+    })
+
+    if (!data) return null
+    return this.mapRecordToProject(data)
   }
 
   async findAll(options?: IProjectQueryOptions): Promise<IPaginatedResult<Project>> {
@@ -256,10 +469,11 @@ export class PrismaProjectRepository implements IProjectRepository {
     })
   }
 
-  async create(project: Project): Promise<void> {
+  async create(project: Project, tx?: unknown): Promise<void> {
+    const client = (tx as any) ?? db
     const data = project.toPersistence()
     
-    await db.project.create({
+    await client.project.create({
       data: {
         projCd: data.projCd,
         projNm: data.projNm,

@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@/lib/generated/prisma/client'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { getSeedMilestoneDefinitions } from '@/core/config/milestone.config'
 
 /**
@@ -38,7 +38,7 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
 
   // 1. Upsert all definitions first (dependencies reference them by PK)
   for (const def of definitions) {
-    await (db as any).milestone_definition.upsert({
+    await db.milestone_definition.upsert({
       where: {
         module_code_milestone_code: {
           module_code: def.moduleCode,
@@ -65,12 +65,12 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
 
   // 2. Resolve PKs for dependency wiring
   const seededModuleCodes = Array.from(new Set(definitions.map((d) => d.moduleCode)))
-  const allDefs = await (db as any).milestone_definition.findMany({
+  const allDefs = await db.milestone_definition.findMany({
     where: { module_code: { in: seededModuleCodes }, is_active: true },
     select: { id: true, milestone_code: true, module_code: true },
   })
   const idByKey = new Map<string, string>(
-    allDefs.map((d: { id: string; milestone_code: string; module_code: string }) => [`${d.module_code}:${d.milestone_code}`, d.id])
+    allDefs.map((d) => [`${d.module_code}:${d.milestone_code}`, d.id])
   )
 
   // 3. Recreate dependency edges from `requires`
@@ -78,7 +78,7 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
     const milestoneId = idByKey.get(`${def.moduleCode}:${def.milestoneCode}`)
     if (!milestoneId) continue // defensive; cannot happen after step 1
 
-    await (db as any).milestone_dependency.deleteMany({
+    await db.milestone_dependency.deleteMany({
       where: { milestone_id: milestoneId },
     })
 
@@ -88,7 +88,7 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
         console.warn(`⚠️  milestone_dependency: required milestone '${reqCode}' (for '${def.milestoneCode}') not found — skipping edge`)
         continue
       }
-      await (db as any).milestone_dependency.create({
+      await db.milestone_dependency.create({
         data: {
           milestone_id: milestoneId,
           required_milestone_id: requiredId,

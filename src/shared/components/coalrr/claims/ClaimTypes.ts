@@ -16,6 +16,8 @@ export interface Claim {
   pan_number?: string;
   pan_number_masked?: string;
   citizen_id_hash?: string;
+  match_status?: string;
+  primary_mobile_no?: string;
   occupation?: string;
   gender?: string;
   date_of_birth?: string;

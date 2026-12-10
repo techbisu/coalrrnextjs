@@ -1,85 +1,168 @@
-import { z } from 'zod';
-import { Decimal } from 'decimal.js';
+import { z } from 'zod'
+import { Decimal } from 'decimal.js'
+import {
+  ActorIdSchema,
+  AppointNomineeSchema,
+  NomineeDateSchema,
+  NomineeNameSchema,
+  NomineePanHashSchema,
+  NomineePanSchema,
+  ProjectCodeSchema,
+  RelationshipWithLandloserSchema,
+  RequiredStringSchema,
+  ShareRegIdSchema,
+  UuidSchema,
+  type AppointNomineeInput,
+} from './employment-application.schema'
 
-export const AddContributionSchema = z.object({
-  nominee_pan_hash: z.string().min(1, 'validation.required'),
-  nominee_name: z.string().min(1, 'validation.required'),
-  share_reg_id: z.string().min(1, 'validation.required'),
-  form_i_claim_id: z.string().uuid('validation.invalid_uuid').optional(),
-  proj_cd: z.string().min(1, 'validation.required').optional(),
-  share_acres: z.string().min(1, 'validation.required').refine((val) => {
-    const num = parseFloat(val);
-    return !isNaN(num) && num > 0;
-  }, 'validation.positive_number'),
-  relationship: z.string().optional(),
-  pool_id: z.string().uuid('validation.invalid_uuid').optional(),
-});
+/**
+ * Nominee Pool Zod Schemas (shared client + server SSoT)
+ * Follows .agents/rules/validation.md:
+ *  - Reuses canonical bio/PAN/date/UUID primitives from employment-application.schema.ts
+ *  - Strict schemas (.strict()) across all payloads
+ *  - Translation keys (validation.*) for all error messages
+ */
 
-export const RevokeContributionSchema = z.object({
-  contribution_id: z.string().uuid('validation.invalid_uuid'),
-  reason: z.string().min(1, 'validation.required'),
-});
+const ShareAcresStringSchema = RequiredStringSchema.refine((val) => {
+  try {
+    const d = new Decimal(val)
+    return !d.isNaN() && d.gt(0)
+  } catch {
+    return false
+  }
+}, { message: 'validation.positive_number' })
 
-export const CheckEligibilitySchema = z.object({
-  pool_id: z.string().uuid('validation.invalid_uuid'),
-});
-
-export const InternalNominateSchema = z.object({
-  share_reg_id: z.string().min(1, 'validation.required'),
-  nominee_pan_hash: z.string().min(1, 'validation.required'),
-  nominee_name: z.string().min(1, 'validation.required'),
-  proj_cd: z.string().min(1, 'validation.required').optional(),
-  relationship: z.string().optional(),
-});
-
-export const ContributionPledgeItemSchema = z.object({
-  share_reg_id: z.string().min(1, 'validation.required'),
-  share_acres: z.union([z.string(), z.number(), z.instanceof(Decimal)]).refine((val) => {
+const ShareAcresUnionSchema = z
+  .union([z.string({ message: 'validation.required' }), z.number({ message: 'validation.required' }), z.instanceof(Decimal)], {
+    message: 'validation.required',
+  })
+  .refine((val) => {
     try {
-      const d = new Decimal(val.toString());
-      return !d.isNaN() && d.gt(0);
+      const d = new Decimal(val.toString())
+      return !d.isNaN() && d.gt(0)
     } catch {
-      return false;
+      return false
     }
-  }, 'validation.positive_number'),
-  owner_id: z.string().uuid('validation.invalid_uuid').optional(),
-  plot_id: z.string().optional(),
-  form_i_claim_id: z.string().uuid('validation.invalid_uuid').optional(),
-});
+  }, { message: 'validation.positive_number' })
 
-export type ContributionPledgeItem = z.infer<typeof ContributionPledgeItemSchema>;
+export const AddContributionSchema = z
+  .object({
+    nominee_pan_hash: NomineePanHashSchema,
+    nominee_name: NomineeNameSchema,
+    share_reg_id: ShareRegIdSchema,
+    form_i_claim_id: UuidSchema.optional(),
+    proj_cd: ProjectCodeSchema.optional(),
+    share_acres: ShareAcresStringSchema,
+    relationship: z.string({ message: 'validation.required' }).trim().optional(),
+    pool_id: UuidSchema.optional(),
+    actor_id: ActorIdSchema.optional(),
+  })
+  .strict()
 
-export const CreateNomineePoolSchema = z.object({
-  nominee_name: z.string().min(1, 'validation.required'),
-  nominee_pan: z.string().optional(),
-  nominee_pan_hash: z.string().optional(),
-  nominee_dob: z.string().optional(),
-  nominee_age: z.number().int().min(1, 'validation.positive_number').optional(),
-  relationship_with_landloser: z.string().min(1, 'validation.required'),
-  proj_cd: z.string().min(1, 'validation.required'),
-  owner_id: z.string().uuid('validation.invalid_uuid').optional(),
-  contributions: z.array(ContributionPledgeItemSchema).min(1, 'validation.required'),
-}).refine((data) => Boolean(data.nominee_pan || data.nominee_pan_hash), {
-  message: 'validation.required',
-  path: ['nominee_pan'],
-});
+export type AddContributionInput = z.infer<typeof AddContributionSchema>
 
-export type CreateNomineePoolInput = z.infer<typeof CreateNomineePoolSchema>;
+export const RevokeContributionSchema = z
+  .object({
+    contribution_id: UuidSchema,
+    reason: RequiredStringSchema,
+    actor_id: ActorIdSchema.optional(),
+    pool_id: UuidSchema.optional(),
+  })
+  .strict()
 
-export const VerifyNomineePoolSchema = z.object({
-  remarks: z.string().optional(),
-});
+export type RevokeContributionInput = z.infer<typeof RevokeContributionSchema>
 
-export type VerifyNomineePoolInput = z.infer<typeof VerifyNomineePoolSchema>;
+export const CheckEligibilitySchema = z
+  .object({
+    pool_id: UuidSchema,
+  })
+  .strict()
 
-export const NomineePoolQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(10),
-  status: z.string().optional(),
-  proj_cd: z.string().optional(),
-  search: z.string().optional(),
-});
+export type CheckEligibilityInput = z.infer<typeof CheckEligibilitySchema>
 
-export type NomineePoolQueryInput = z.infer<typeof NomineePoolQuerySchema>;
+export const InternalNominateSchema = z
+  .object({
+    share_reg_id: ShareRegIdSchema,
+    nominee_pan_hash: NomineePanHashSchema,
+    nominee_name: NomineeNameSchema,
+    proj_cd: ProjectCodeSchema.optional(),
+    relationship: z.string({ message: 'validation.required' }).trim().optional(),
+    actor_id: ActorIdSchema.optional(),
+  })
+  .strict()
 
-export { AppointNomineeSchema, type AppointNomineeInput } from './employment-application.schema';
+export type InternalNominateInput = z.infer<typeof InternalNominateSchema>
+
+export const ContributionPledgeItemSchema = z
+  .object({
+    share_reg_id: ShareRegIdSchema,
+    share_acres: ShareAcresUnionSchema,
+    owner_id: UuidSchema.optional(),
+    plot_id: z.string({ message: 'validation.required' }).trim().optional(),
+    form_i_claim_id: UuidSchema.optional(),
+  })
+  .strict()
+
+export type ContributionPledgeItem = z.infer<typeof ContributionPledgeItemSchema>
+
+export const CreateNomineePoolSchema = z
+  .object({
+    nominee_name: NomineeNameSchema,
+    nominee_pan: NomineePanSchema.optional(),
+    nominee_pan_hash: NomineePanHashSchema.optional(),
+    nominee_dob: NomineeDateSchema.optional(),
+    nominee_age: z
+      .number({ message: 'validation.positive_number' })
+      .int({ message: 'validation.positive_number' })
+      .min(1, { message: 'validation.positive_number' })
+      .optional(),
+    relationship_with_landloser: RelationshipWithLandloserSchema,
+    proj_cd: ProjectCodeSchema,
+    owner_id: UuidSchema.optional(),
+    contributions: z
+      .array(ContributionPledgeItemSchema, { message: 'validation.required' })
+      .min(1, { message: 'validation.required' }),
+    actor_id: ActorIdSchema.optional(),
+  })
+  .strict()
+  .refine((data) => Boolean(data.nominee_pan || data.nominee_pan_hash), {
+    message: 'validation.pan_or_hash_required',
+    path: ['nominee_pan'],
+  })
+
+export type CreateNomineePoolInput = z.infer<typeof CreateNomineePoolSchema>
+
+export const VerifyNomineePoolSchema = z
+  .object({
+    remarks: z
+      .string({ message: 'validation.required' })
+      .trim()
+      .max(1000, { message: 'validation.max_length' })
+      .optional(),
+  })
+  .strict()
+
+export type VerifyNomineePoolInput = z.infer<typeof VerifyNomineePoolSchema>
+
+export const NomineePoolQuerySchema = z
+  .object({
+    page: z.coerce
+      .number({ message: 'validation.positive_number' })
+      .int({ message: 'validation.positive_number' })
+      .min(1, { message: 'validation.positive_number' })
+      .default(1),
+    limit: z.coerce
+      .number({ message: 'validation.positive_number' })
+      .int({ message: 'validation.positive_number' })
+      .min(1, { message: 'validation.positive_number' })
+      .max(100, { message: 'validation.max_value' })
+      .default(10),
+    status: z.string({ message: 'validation.required' }).trim().optional(),
+    proj_cd: z.string({ message: 'validation.required' }).trim().optional(),
+    search: z.string({ message: 'validation.required' }).trim().optional(),
+  })
+  .strict()
+
+export type NomineePoolQueryInput = z.infer<typeof NomineePoolQuerySchema>
+
+export { AppointNomineeSchema, type AppointNomineeInput }

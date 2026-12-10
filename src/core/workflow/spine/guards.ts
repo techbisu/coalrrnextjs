@@ -788,6 +788,54 @@ export const GUARDS: Record<string, GuardFn> = {
     return employmentGuards.eightGatesPass(ctx)
   },
 
+  /** 26. br02XorCleared (Module 10 Employment Application - BR-02 XOR). */
+  br02XorCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.br02XorCleared(ctx)
+  },
+
+  /** 27. pattaPossession (Module 10 Employment Application - Patta Land Possession). */
+  pattaPossession: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.pattaPossession(ctx)
+  },
+
+  /** 28. noticeWindowCleared (Module 10 Employment Application - 21-Day Notice). */
+  noticeWindowCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.noticeWindowCleared(ctx)
+  },
+
+  /** 29. policeCleared (Module 10 Employment Application - Offline Milestone). */
+  policeCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.policeCleared(ctx)
+  },
+
+  /** 30. gazettePublished (Module 10 Employment Application - Offline Milestone). */
+  gazettePublished: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.gazettePublished(ctx)
+  },
+
+  /** 31. screeningCommitteeCleared (Module 10 Employment Application - Offline Milestone). */
+  screeningCommitteeCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.screeningCommitteeCleared(ctx)
+  },
+
+  /** 32. boardSanctionsCleared (Module 10 Employment Application - Offline Milestone). */
+  boardSanctionsCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.boardSanctionsCleared(ctx)
+  },
+
+  /** 33. proposalDraftValid (Module 10 Employment Application - SOP Step 7.F). */
+  proposalDraftValid: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
+    return employmentGuards.proposalDraftValid(ctx)
+  },
+
   /**
    * 26. jobSerialAllocated (Module 10 Employment Application - BR-07).
    * Verifies atomic job_serial_no / job_serial_code allocation via employment.appoint_nominee

@@ -2,11 +2,12 @@
  * Create Project Use Case - Application service for creating new projects.
  * Orchestrates validation, persistence, and event publishing.
  */
-import { IUseCase, Result, Fail } from '@/core'
-import { Project, IProjectRepository } from '@/domain/entities/project'
+import { IUseCase, Result, Fail, DomainException } from '@/core'
+import { Project, IProjectRepository, DuplicateProjectException } from '@/domain/entities/project'
 import { EventBus } from '@/core/notifications/EventBus'
 import { Audit } from '@/core/audit/services/AuditService'
 import { MAX_EMPLOYMENT_QUOTA } from '@/shared/schemas/project.schema'
+import { PROJECT_CONFIG } from '@/core/config/project.config'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 export interface CreateProjectRequest {
@@ -45,17 +46,18 @@ export interface CreateProjectRequest {
 
 export interface CreateProjectResponse {
   id: string
+  ecl_proj_cd?: string
   name: string
   mine_cds?: string[]
   message: string
 }
 
-export class CreateProjectUseCase implements IUseCase<CreateProjectRequest, CreateProjectResponse> {
+export class CreateProjectUseCase implements IUseCase<CreateProjectRequest, CreateProjectResponse, string | DomainException> {
   constructor(
     private readonly projectRepository: IProjectRepository
   ) {}
 
-  async execute(request: CreateProjectRequest): Promise<Result<CreateProjectResponse>> {
+  async execute(request: CreateProjectRequest): Promise<Result<CreateProjectResponse, string | DomainException>> {
     try {
       const areaCd = request.area_cd || 'DEFAULT'
       const projName = request.proj_nm || request.name || 'Unnamed Project'
@@ -77,19 +79,102 @@ export class CreateProjectUseCase implements IUseCase<CreateProjectRequest, Crea
         return Fail('Sanctioned employment quota exceeds maximum allowable integer limit (2,147,483,647 jobs). Please ensure you are entering employment headcount (number of jobs), not financial budget.')
       }
 
-      // Auto-generate project codes if missing
-      let generatedCodes = { proj_cd: request.proj_cd || '', ecl_proj_cd: request.ecl_proj_cd || '' }
-      if ((this.projectRepository as any).generateProjectCodes) {
-        generatedCodes = await (this.projectRepository as any).generateProjectCodes(
-          areaCd,
-          primaryMineCd,
-          request.state_lgd
-        )
+      // Pre-validate domain invariants before allocating sequence numbers so invalid inputs do not burn sequences
+      const preflightResult = Project.create({
+        projCd: request.proj_cd?.trim() || 'PREFLIGHT',
+        projNm: projName,
+        eclProjCd: request.ecl_proj_cd?.trim() || '',
+        mine_cds: mineCdsList,
+        area_cd: request.area_cd,
+        totalApprovedArea: computedTotalLand.toString(),
+        landBudget: request.land_budget?.toString() || '0',
+        rrBudget: request.rr_budget?.toString() || '0',
+        totalEmpSanctioned: empQuota,
+        total_land_limit_acres: computedTotalLand,
+        total_employment_quota: empQuota,
+      })
+
+      if (preflightResult.isFailure) {
+        return Fail(String(preflightResult.error!))
       }
 
-      const finalProjCd = request.proj_cd && request.proj_cd.trim() !== '' ? request.proj_cd : generatedCodes.proj_cd
-      const finalEclProjCd = request.ecl_proj_cd && request.ecl_proj_cd.trim() !== '' ? request.ecl_proj_cd : generatedCodes.ecl_proj_cd
-      const finalStateLgd = request.state_lgd ? BigInt(request.state_lgd.toString()) : ((generatedCodes as any)?.state_lgd ? BigInt((generatedCodes as any).state_lgd) : BigInt(19))
+      const rawProjCd = request.proj_cd?.trim() ?? ''
+      const rawEclProjCd = request.ecl_proj_cd?.trim() ?? ''
+      const hasExplicitProjCd = rawProjCd !== ''
+      const hasExplicitEclProjCd = rawEclProjCd !== ''
+
+      // Guard against duplicate explicit codes before creating (never silently overwrite)
+      if (hasExplicitProjCd) {
+        const existsByProjCd = await this.projectRepository.exists(rawProjCd)
+        if (existsByProjCd) {
+          return Fail(
+            new DuplicateProjectException(
+              `Project with code '${rawProjCd}' already exists`,
+              'DUPLICATE_PROJECT_CODE'
+            )
+          )
+        }
+      }
+
+      if (hasExplicitEclProjCd && typeof this.projectRepository.findByEclProjCd === 'function') {
+        const existingByEcl = await this.projectRepository.findByEclProjCd(rawEclProjCd)
+        if (existingByEcl) {
+          return Fail(
+            new DuplicateProjectException(
+              `Project with ECL reference code '${rawEclProjCd}' already exists`,
+              'DUPLICATE_ECL_PROJECT_CODE'
+            )
+          )
+        }
+      }
+
+      // Auto-generate project codes atomically if omitted/empty
+      let generatedCodes: { proj_cd: string; ecl_proj_cd: string; state_lgd?: number } = {
+        proj_cd: rawProjCd,
+        ecl_proj_cd: rawEclProjCd,
+      }
+      if (!hasExplicitProjCd || !hasExplicitEclProjCd) {
+        if (typeof (this.projectRepository as any).generateProjectCodes === 'function') {
+          generatedCodes = await (this.projectRepository as any).generateProjectCodes(
+            areaCd,
+            primaryMineCd,
+            request.state_lgd
+          )
+        } else if (typeof this.projectRepository.generateEclProjCd === 'function') {
+          const ecl = await this.projectRepository.generateEclProjCd(areaCd, primaryMineCd)
+          generatedCodes = { proj_cd: rawProjCd, ecl_proj_cd: ecl }
+        }
+      }
+
+      const finalProjCd = hasExplicitProjCd ? rawProjCd : generatedCodes.proj_cd
+      const finalEclProjCd = hasExplicitEclProjCd ? rawEclProjCd : generatedCodes.ecl_proj_cd
+      const finalStateLgd = request.state_lgd
+        ? BigInt(request.state_lgd.toString())
+        : (generatedCodes.state_lgd ? BigInt(generatedCodes.state_lgd) : BigInt(PROJECT_CONFIG.defaultStateLgd))
+
+      // Double-check uniqueness on generated codes to guarantee no silent overwrite
+      if (!hasExplicitProjCd && finalProjCd) {
+        const existsGeneratedProj = await this.projectRepository.exists(finalProjCd)
+        if (existsGeneratedProj) {
+          return Fail(
+            new DuplicateProjectException(
+              `Project with code '${finalProjCd}' already exists`,
+              'DUPLICATE_PROJECT_CODE'
+            )
+          )
+        }
+      }
+      if (!hasExplicitEclProjCd && finalEclProjCd && typeof this.projectRepository.findByEclProjCd === 'function') {
+        const existsGeneratedEcl = await this.projectRepository.findByEclProjCd(finalEclProjCd)
+        if (existsGeneratedEcl) {
+          return Fail(
+            new DuplicateProjectException(
+              `Project with ECL reference code '${finalEclProjCd}' already exists`,
+              'DUPLICATE_ECL_PROJECT_CODE'
+            )
+          )
+        }
+      }
 
       // Validate and create domain entity
       const projectResult = Project.create({
@@ -131,8 +216,12 @@ export class CreateProjectUseCase implements IUseCase<CreateProjectRequest, Crea
 
       const project = projectResult.value
 
-      // 2. Persist
-      await this.projectRepository.save(project)
+      // 2. Persist strictly via create (never silently overwrite via save/update)
+      if (typeof this.projectRepository.create === 'function') {
+        await this.projectRepository.create(project)
+      } else {
+        await this.projectRepository.save(project)
+      }
       // Always sync project locations (this also creates the baseline ProjAprv if missing)
       await this.projectRepository.updateProjectLocations(
         project.id.toString(), 
@@ -172,6 +261,7 @@ export class CreateProjectUseCase implements IUseCase<CreateProjectRequest, Crea
         isFailure: false,
         value: {
           id: project.id.toString(),
+          ecl_proj_cd: project.eclProjCd ?? undefined,
           name: project.projNm,
           mine_cds: project.mineCds,
           message: `Project "${project.projNm}" created successfully.`,
@@ -180,6 +270,14 @@ export class CreateProjectUseCase implements IUseCase<CreateProjectRequest, Crea
       }
     } catch (error: any) {
       console.error('[CreateProjectUseCase] Execution error:', error)
+      if (error?.code === 'P2002') {
+        return Fail(
+          new DuplicateProjectException(
+            'A project with this Project Code or ECL Reference Code already exists.',
+            'DUPLICATE_PROJECT_CODE'
+          )
+        )
+      }
       return Fail(error.message || 'Failed to create project')
     }
   }

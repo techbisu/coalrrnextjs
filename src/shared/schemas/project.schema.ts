@@ -61,6 +61,13 @@ export const ProjectSchema = z.object({
 
 export const CreateProjectSchema = ProjectSchema
 
+export const GenerateProjectRefSchema = z.object({
+  state_lgd: z.union([z.string(), z.number()]).optional(),
+  area_cd: z.string().min(1, 'validation.required'),
+  mine_cd: z.string().min(1, 'validation.required'),
+}).strict();
+export type GenerateProjectRefInput = z.infer<typeof GenerateProjectRefSchema>;
+
 export const ProjectBoundarySchema = z.object({
   boundary: z.string().min(1, 'Boundary cannot be empty'),
 });

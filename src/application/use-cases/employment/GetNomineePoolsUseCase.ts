@@ -22,7 +22,7 @@ export class GetNomineePoolsUseCase
     try {
       const pools = await this.poolRepository.findAllPools(params)
 
-      let result: NomineePoolListItem[] = pools.map((p) => {
+      const dtoPromises = pools.map(async (p) => {
         const pooledAcres = new Decimal(p.pooled_acreage?.toString() ?? '0')
         const isThresholdMet =
           Boolean(p.threshold_met) || pooledAcres.gte(employmentConfig.minPoolAcreage)
@@ -47,6 +47,10 @@ export class GetNomineePoolsUseCase
             }
           : null
 
+        const activeContribCount = await this.poolRepository.countActiveContributions(p.pool_id)
+        const signedFormACount = await this.poolRepository.countSignedFormAContributions(p.pool_id)
+        const allFormAUploaded = activeContribCount > 0 && signedFormACount === activeContribCount
+
         return {
           pool_id: p.pool_id,
           nominee_pan_hash: p.nominee_pan_hash,
@@ -58,10 +62,16 @@ export class GetNomineePoolsUseCase
           threshold_met: isThresholdMet,
           status,
           contribution_count: p._count?.nominee_pool_contribution ?? 0,
+          signed_form_a_count: signedFormACount,
+          active_contribution_count: activeContribCount,
+          all_form_a_uploaded: allFormAUploaded,
           application: appDto,
           entry_ts: typeof p.entry_ts === 'bigint' ? Number(p.entry_ts) : (p.entry_ts ? Number(p.entry_ts) : 0),
         }
       })
+
+      // Resolve async DTOs
+      let result = await Promise.all(dtoPromises)
 
       if (params?.status && params.status !== 'all') {
         const targetStatus = params.status.toUpperCase()

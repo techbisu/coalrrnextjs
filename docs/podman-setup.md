@@ -1,131 +1,267 @@
-# Coalrr Next.js — Podman Pod Setup Guide (Option B)
+# Coalrr Next.js — Podman Setup & Runner Guide
 
-This document provides a complete guide for running the **Coalrr Next.js** application using **Native Podman Pods** (Option B).
+This guide covers building, running, and rebuilding the **Coalrr Next.js** application stack using **Podman** (with **Redis**, **BullMQ Worker**, and **ngrok**).
+
+> **Quick Navigation**
+> - [1. Quick Rebuild & Redeploy (Day-to-Day)](#1-quick-rebuild--redeploy-day-to-day)
+> - [2. First-Time Runner Setup (`--network host` + Host PostgreSQL + ngrok)](#2-first-time-runner-setup---network-host--host-postgresql--ngrok)
+> - [3. Image Build Options (`Containerfile.standalone` vs `Containerfile`)](#3-image-build-options-containerfilestandalone-vs-containerfile)
+> - [4. Alternative: Self-Contained Podman Pod (`coalrr-pod` + Containerized PostgreSQL)](#4-alternative-self-contained-podman-pod-coalrr-pod--containerized-postgresql)
+> - [5. Runner Lifecycle & Verification Commands](#5-runner-lifecycle--verification-commands)
+> - [6. Document Engine (LibreOffice) & Antivirus (ClamAV)](#6-document-engine-libreoffice--antivirus-clamav)
+> - [7. Systemd Integration (Linux Auto-Start)](#7-systemd-integration-linux-auto-start)
+> - [8. Troubleshooting & FAQ](#8-troubleshooting--faq)
 
 ---
 
-## 1. Overview & Architecture
+## Architecture Overview
 
-### What is a Podman Pod?
-In Podman, a **Pod** is a group of one or more containers that share the same network namespace, IPC namespace, and port mappings—modeled directly after Kubernetes Pods.
+Choose the runner mode that matches your environment:
 
-### Why Option B (Podman Pods)?
-1. **Localhost Loopback**: All containers in the pod communicate securely via `localhost`.
-   - Next.js connects to PostgreSQL via `localhost:5432`
-   - Next.js/BullMQ connects to Redis via `localhost:6379`
-2. **Security**: PostgreSQL and Redis do not need their ports published to the host machine or public network; only the application port (`3000`) or reverse proxy (`80/443`) needs to be published on the host.
-3. **Daemonless & Rootless**: Runs entirely in user space without requiring root privileges or a Docker daemon.
-4. **Kubernetes Portability**: You can export the pod directly to Kubernetes YAML using `podman generate kube` and run it anywhere with `podman play kube`.
+| Mode | Best For | Database | Networking |
+| :--- | :--- | :--- | :--- |
+| **Host-Network Runner (Recommended on Windows/WSL2)** | Local production preview, ngrok sharing, fast rebuilds | Existing PostgreSQL on host (`127.0.0.1:5432` or `:5433`) | `--network host` across `coalrr-redis`, `coalrr-app`, `coalrr-worker`, `coalrr-ngrok` |
+| **Podman Pod (`coalrr-pod` / `podman play kube`)** | Linux servers, isolated staging, self-contained DB | Containerized `coalrr-postgres` inside pod | Shared pod network (`localhost` inside pod) |
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        POD: coalrr-pod                                  │
-│                                                                        │
-│   Host Port :3000 ─────────────┐                                       │
-│                                ▼                                       │
-│                    ┌──────────────────────┐                            │
-│                    │   coalrr-app         │                            │
-│                    │   (Next.js Standalone│                            │
-│                    │    Port 3000)        │                            │
-│                    └───────────┬──────────┘                            │
-│                                │ (enqueues jobs)                       │
-│             ┌──────────────────┴──────────────────┐                    │
-│             │ (communicates over localhost)       │                    │
-│             ▼                                     ▼                    │
-│   ┌───────────────────┐                 ┌───────────────────┐          │
-│   │  coalrr-postgres  │                 │   coalrr-redis    │          │
-│   │  (Port 5432)      │                 │   (Port 6379)     │          │
-│   └─────────┬─────────┘                 └─────────┬─────────┘          │
-│             │                                     ▲                    │
-│             │                                     │ (consumes jobs)    │
-│             │                           ┌─────────┴─────────┐          │
-│             │                           │   coalrr-worker   │          │
-│             │                           │   (BullMQ Worker) │          │
-│             │                           └─────────┬─────────┘          │
-│             │                                     │ (shared uploads)   │
-└─────────────┼─────────────────────────────────────┼────────────────────┘
-              ▼                                     ▼
-     Volume: coalrr_pgdata                 Volume: coalrr_uploads / redisdata
+```text
+Host Machine (Windows / Linux)
+├── PostgreSQL (Host port 5432 / 5433)
+└── Podman (--network host)
+    ├── coalrr-redis   (redis:7-alpine, port 6379, volume: coalrr_redisdata)
+    ├── coalrr-app     (localhost/coalrr-app:latest -> node server.js, port 3000, volume: coalrr_uploads)
+    ├── coalrr-worker  (localhost/coalrr-app:latest -> node worker.js, volume: coalrr_uploads)
+    └── coalrr-ngrok   (ngrok/ngrok:latest -> http 3000, inspector port 4040)
 ```
 
 ---
 
-## 2. Prerequisites
+## 1. Quick Rebuild & Redeploy (Day-to-Day)
+
+Use this workflow whenever application code, Prisma schema, or worker jobs change. `coalrr-redis` and `coalrr-ngrok` stay running—only `coalrr-app` and `coalrr-worker` need to be recreated.
+
+### Step 1: Build Standalone Bundle + Worker on Host
+
+`npm run build` in [package.json](file:///d:/coalrrnextjs/package.json) automatically runs:
+1. `prisma generate`
+2. `next build` (outputs `.next/standalone`)
+3. Copies `.next/static` and `public` into `.next/standalone`
+4. `npm run build:worker` (bundles `.next/standalone/worker.js` via `esbuild`)
+
+```powershell
+npm run build
+```
+
+*(If you only changed background job handlers in `src/core/jobs/` and not Next.js routes, you can run `npm run build:worker` instead of a full `npm run build`.)*
+
+### Step 2: Rebuild the Standalone Image (~15 seconds)
+
+```powershell
+podman build -t localhost/coalrr-app:latest -f Containerfile.standalone .
+```
+
+### Step 3: Recreate `coalrr-app` and `coalrr-worker`
+
+Make sure no Windows `next dev` process is occupying port `3000` (see [Port 3000 EADDRINUSE](#issue-coalrr-app-crash-loops-with-eaddrinuse-00003000-or-ngrok-shows-turbopack-next-dev-errors)), then replace the app and worker containers:
+
+#### Windows (PowerShell)
+```powershell
+podman rm -f coalrr-app coalrr-worker
+
+podman run -d --name coalrr-app --network host --restart unless-stopped `
+  --env-file .env.podman `
+  -v coalrr_uploads:/app/uploads `
+  localhost/coalrr-app:latest
+
+podman run -d --name coalrr-worker --network host --restart unless-stopped `
+  --env-file .env.podman `
+  -v coalrr_uploads:/app/uploads `
+  localhost/coalrr-app:latest node worker.js
+```
+
+#### Linux / macOS (Bash)
+```bash
+podman rm -f coalrr-app coalrr-worker
+
+podman run -d --name coalrr-app --network host --restart unless-stopped \
+  --env-file .env.podman \
+  -v coalrr_uploads:/app/uploads \
+  localhost/coalrr-app:latest
+
+podman run -d --name coalrr-worker --network host --restart unless-stopped \
+  --env-file .env.podman \
+  -v coalrr_uploads:/app/uploads \
+  localhost/coalrr-app:latest node worker.js
+```
+
+### Step 4: Verify Startup & Public URL
+
+```powershell
+podman ps --format "table {{.Names}}`t{{.Status}}`t{{.Ports}}"
+podman logs --tail 20 coalrr-app
+(Invoke-RestMethod -Uri "http://127.0.0.1:4040/api/tunnels").tunnels | Select-Object public_url, @{N='addr';E={$_.config.addr}}
+```
+
+---
+
+## 2. First-Time Runner Setup (`--network host` + Host PostgreSQL + ngrok)
+
+### 2.1 Prerequisites
 
 1. **Podman** installed:
+   - **Windows / macOS**: Podman Desktop or `podman machine init` followed by `podman machine start`
    - **Linux**: `sudo apt install podman` (Debian/Ubuntu) or `sudo dnf install podman` (RHEL/Fedora)
-   - **Windows / macOS**: Podman Desktop or `podman machine init && podman machine start`
-2. Rootless subuid/subgid configured (standard on Linux distributions with Podman).
+2. **PostgreSQL** running on the host (e.g., port `5432` or `5433`) and accessible via `127.0.0.1` from WSL2/host-networked containers.
+3. **ngrok** authenticated config file on host:
+   - **Windows**: `%LOCALAPPDATA%\ngrok\ngrok.yml` (created by `ngrok config add-authtoken <TOKEN>`)
+   - **Linux / macOS**: `~/.config/ngrok/ngrok.yml`
 
----
+Check Podman machine status on Windows/macOS:
+```powershell
+podman machine list
+# If stopped:
+podman machine start
+```
 
-## 3. Persistent Volumes Setup
+### 2.2 Persistent Volumes
 
-Create named volumes for data persistence:
-
-```bash
-# 1. PostgreSQL data
-podman volume create coalrr_pgdata
-
-# 2. Redis data (BullMQ job queues)
+```powershell
 podman volume create coalrr_redisdata
-
-# 3. Application uploaded documents / files
 podman volume create coalrr_uploads
 ```
 
-> **Note on SELinux**: On RHEL/CentOS/Fedora systems, mounting volumes requires the `:Z` flag to set the correct SELinux container labels.
+> **SELinux Note (RHEL/Fedora/CentOS)**: Add `:Z` to volume mounts (e.g., `-v coalrr_uploads:/app/uploads:Z`). On Windows WSL2, omit `:Z`.
 
----
+### 2.3 Environment File (`.env.podman`)
 
-## 4. Environment Configuration
-
-Create an environment file for the container (e.g., `.env.podman` or your production `.env`):
+Create `.env.podman` in the repo root (never commit real secrets). See [.env.example](file:///d:/coalrrnextjs/.env.example) for all supported variables:
 
 ```ini
 NODE_ENV=production
 PORT=3000
 HOSTNAME=0.0.0.0
 
-# Database connects through localhost inside the pod
-DATABASE_URL="postgresql://coalrr_admin:StrongPassword123@localhost:5432/coalrr_db?schema=public"
+# Connects to host PostgreSQL (use 5432 or 5433 matching your local PostgreSQL port)
+DATABASE_URL="postgresql://postgres:YOUR_LOCAL_DB_PASSWORD@127.0.0.1:5432/coalrr?schema=public"
 
-# Redis for BullMQ background jobs
-REDIS_URL="redis://localhost:6379"
+# Local Redis container
+REDIS_URL="redis://127.0.0.1:6379"
 
-# Storage
+# Storage & PDF Engine
 STORAGE_PROVIDER="LOCAL"
 UPLOAD_MAX_SIZE_MB=25
 UPLOAD_MAX_FILES=10
+LIBREOFFICE_PATH="/usr/bin/soffice"
 
-# Security / Hashing (ensure minimum 32 random characters for production)
+# Auth & Cryptography (minimum 32 random chars each in production)
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="replace-with-a-secure-32-char-random-secret"
+ENCRYPTION_SECRET="replace-with-a-secure-32-char-random-key"
+PAN_HASH_SECRET="replace-with-a-secure-32-char-random-hmac-secret"
 PAN_HASH_PEPPER="replace-with-a-secure-32-char-random-salt-1"
 AADHAAR_HASH_PEPPER="replace-with-a-secure-32-char-random-salt-2"
 
-# Public URL
+# Public URL (set to your ngrok URL or http://localhost:3000)
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```
 
----
+### 2.4 Build & Start All 4 Runner Containers
 
-## 5. Step-by-Step Pod Setup
+#### Windows (PowerShell)
+```powershell
+# 1. Build standalone output + container image
+npm run build
+podman build -t localhost/coalrr-app:latest -f Containerfile.standalone .
 
-### Step 5.1: Create the Pod
-Create the shared pod exposing only port `3000` (or `80` if binding directly to HTTP):
+# 2. Start Redis
+podman run -d --name coalrr-redis --network host --restart unless-stopped `
+  -v coalrr_redisdata:/data `
+  docker.io/library/redis:7-alpine redis-server --appendonly yes
 
-```bash
-podman pod create \
-  --name coalrr-pod \
-  -p 3000:3000
+# 3. Start Next.js App Server
+podman run -d --name coalrr-app --network host --restart unless-stopped `
+  --env-file .env.podman `
+  -v coalrr_uploads:/app/uploads `
+  localhost/coalrr-app:latest
+
+# 4. Start BullMQ Background Worker
+podman run -d --name coalrr-worker --network host --restart unless-stopped `
+  --env-file .env.podman `
+  -v coalrr_uploads:/app/uploads `
+  localhost/coalrr-app:latest node worker.js
+
+# 5. Start ngrok Tunnel (mounts Windows host ngrok.yml for auth)
+podman run -d --name coalrr-ngrok --network host --restart unless-stopped `
+  -v "$env:LOCALAPPDATA\ngrok\ngrok.yml:/etc/ngrok.yml:ro" `
+  docker.io/ngrok/ngrok:latest http 3000 --host-header=localhost:3000 --config=/etc/ngrok.yml
 ```
 
-*(Optional: If you need to access PostgreSQL or Redis directly from your host for debugging/GUI tools like DBeaver, add `-p 5432:5432 -p 6379:6379` to the pod creation command).*
+#### Linux / macOS (Bash)
+```bash
+# 1. Build standalone output + container image
+npm run build
+podman build -t localhost/coalrr-app:latest -f Containerfile.standalone .
+
+# 2. Start Redis
+podman run -d --name coalrr-redis --network host --restart unless-stopped \
+  -v coalrr_redisdata:/data \
+  docker.io/library/redis:7-alpine redis-server --appendonly yes
+
+# 3. Start Next.js App Server
+podman run -d --name coalrr-app --network host --restart unless-stopped \
+  --env-file .env.podman \
+  -v coalrr_uploads:/app/uploads \
+  localhost/coalrr-app:latest
+
+# 4. Start BullMQ Background Worker
+podman run -d --name coalrr-worker --network host --restart unless-stopped \
+  --env-file .env.podman \
+  -v coalrr_uploads:/app/uploads \
+  localhost/coalrr-app:latest node worker.js
+
+# 5. Start ngrok Tunnel (mounts host ngrok.yml for auth)
+podman run -d --name coalrr-ngrok --network host --restart unless-stopped \
+  -v "$HOME/.config/ngrok/ngrok.yml:/etc/ngrok.yml:ro" \
+  docker.io/ngrok/ngrok:latest http 3000 --host-header=localhost:3000 --config=/etc/ngrok.yml
+```
+
+> **Note on `ngrok` token vs config mount**: If you don't have a host `ngrok.yml`, pass `-e NGROK_AUTHTOKEN="<your-token>"` instead of `-v .../ngrok.yml:/etc/ngrok.yml:ro` and omit `--config=/etc/ngrok.yml`.
 
 ---
 
-### Step 5.2: Start PostgreSQL in the Pod
+## 3. Image Build Options (`Containerfile.standalone` vs `Containerfile`)
+
+| Feature | [Containerfile.standalone](file:///d:/coalrrnextjs/Containerfile.standalone) | [Containerfile](file:///d:/coalrrnextjs/Containerfile) |
+| :--- | :--- | :--- |
+| **Use case** | Fast local rebuilds (~15s) | Clean CI/CD or cross-OS builds |
+| **Prerequisite** | Run `npm run build` on host first | None (runs `npm ci` + `npm run build` inside container) |
+| **Build command** | `podman build -t localhost/coalrr-app:latest -f Containerfile.standalone .` | `podman build --network=host -t localhost/coalrr-app:latest -f Containerfile .` |
+| **Base & runtime** | `node:22-bookworm-slim` + OpenSSL + `libreoffice-nogui` + fonts | Same 3-stage output |
+| **Context filter** | Uses [.containerignore](file:///d:/coalrrnextjs/.containerignore) (keeps `.next/standalone` & `.next/static`, excludes `node_modules`) | Uses [.containerignore](file:///d:/coalrrnextjs/.containerignore) |
+
+### Important Build Notes
+1. **Default `NODE_ENV` in Containerfiles**: Both [Containerfile](file:///d:/coalrrnextjs/Containerfile) and [Containerfile.standalone](file:///d:/coalrrnextjs/Containerfile.standalone) set `ENV NODE_ENV=development` on the runner stage as a fallback. Always pass `--env-file .env.podman` (with `NODE_ENV=production`) or `-e NODE_ENV=production` when running production containers so Next.js and BullMQ (`JobDispatcherService`) run in production mode.
+2. **Turbopack Symlink Resolution**: [Containerfile.standalone](file:///d:/coalrrnextjs/Containerfile.standalone) automatically rewrites any host-path symlinks/junctions inside `.next/node_modules` to `/app/node_modules/...` so Windows-built standalone outputs run cleanly inside the Linux container.
+3. **Standalone Tracing Config**: [next.config.ts](file:///d:/coalrrnextjs/next.config.ts) sets `output: "standalone"`, `outputFileTracingRoot`, and `outputFileTracingExcludes` (`./uploads/**`, `./tests/**`, `./docs/**`, `./scripts/**`, `./.git/**`) to keep the image compact.
+4. **Build Networking (`--network=host`)**: On WSL2 or rootless Linux where `netavark` bridge networking blocks `apt-get` during image builds, add `--network=host` to `podman build`.
+
+---
+
+## 4. Alternative: Self-Contained Podman Pod (`coalrr-pod` + Containerized PostgreSQL)
+
+Use this option on Linux hosts or when you want PostgreSQL running inside Podman alongside Redis, the app, and the worker. In a Podman Pod, all containers share the same network namespace and communicate over `localhost`.
+
+### 4.1 Manual Pod Creation (`podman pod`)
 
 ```bash
+# 1. Create volumes
+podman volume create coalrr_pgdata
+podman volume create coalrr_redisdata
+podman volume create coalrr_uploads
+
+# 2. Create pod exposing port 3000 (add -p 4040:4040 if running ngrok inside pod)
+podman pod create --name coalrr-pod -p 3000:3000 -p 4040:4040
+
+# 3. Start PostgreSQL
 podman run -d \
   --pod coalrr-pod \
   --name coalrr-postgres \
@@ -135,446 +271,165 @@ podman run -d \
   -e POSTGRES_PASSWORD=StrongPassword123 \
   -v coalrr_pgdata:/var/lib/postgresql/data:Z \
   docker.io/library/postgres:16-alpine
-```
 
----
-
-### Step 5.3: Start Redis in the Pod (BullMQ)
-
-```bash
+# 4. Start Redis
 podman run -d \
   --pod coalrr-pod \
   --name coalrr-redis \
   --restart unless-stopped \
   -v coalrr_redisdata:/data:Z \
   docker.io/library/redis:7-alpine redis-server --appendonly yes
-```
 
----
-
-### Step 5.4: Build the Coalrr Next.js Image
-
-Build the container image using the project's [Containerfile](file:///d:/coalrrnextjs/Containerfile):
-
-```bash
-podman build --network=host -t localhost/coalrr-app:latest -f Containerfile .
-```
-
-> **Build Networking & Standalone Container Note**:
-> - On Windows/WSL2 or Linux systems running Podman without root iptables privileges, specify `--network=host` to avoid Netavark firewall backend errors during package installation (`apt-get`).
-> - The build process produces Next.js standalone output with headless LibreOffice (`libreoffice-nogui`) embedded for instant, server-side DOCX-to-PDF conversion. Ensure `next.config.ts` configures `outputFileTracingRoot` and `outputFileTracingExcludes` (e.g. excluding `./uploads/**`, `./tests/**`, `./docs/**`) to prevent whole-project tracing and image bloat.
-
----
-
-### Step 5.5: Run DB Migrations / Schema Sync (One-off)
-
-Before starting the main app server, verify or run migrations using a transient container inside the pod:
-
-```bash
-podman run --rm \
-  --pod coalrr-pod \
-  --env-file .env.podman \
-  coalrr-app:latest \
-  npx prisma migrate deploy
-```
-
----
-
-### Step 5.6: Start the Coalrr Next.js Application in the Pod
-
-```bash
+# 5. Start App & Worker (ensure .env.podman points DATABASE_URL to localhost:5432)
 podman run -d \
   --pod coalrr-pod \
   --name coalrr-app \
   --restart unless-stopped \
   --env-file .env.podman \
   -v coalrr_uploads:/app/uploads:Z \
-  coalrr-app:latest
-```
+  localhost/coalrr-app:latest
 
-The application is now running at `http://localhost:3000`!
-
----
-
-### Step 5.7: Start the BullMQ Worker in the Pod
-
-Start the background worker container to consume and process asynchronous jobs (PDF/DOCX generation, audit log archiving, outbox event sweeps):
-
-```bash
 podman run -d \
   --pod coalrr-pod \
   --name coalrr-worker \
   --restart unless-stopped \
   --env-file .env.podman \
   -v coalrr_uploads:/app/uploads:Z \
-  coalrr-app:latest \
-  node worker.js
+  localhost/coalrr-app:latest node worker.js
 ```
 
----
+### 4.2 Declarative YAML Manifests (`podman play kube` / `podman compose`)
 
-## 6. One-Command Deployment via Kubernetes YAML (`podman play kube`)
-
-Podman supports declarative pod deployment using standard Kubernetes YAML syntax.
-
-Save the following specification as `coalrr-pod.yaml`:
-
-```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: coalrr-pod
-spec:
-  containers:
-    # 1. PostgreSQL Database
-    - name: coalrr-postgres
-      image: docker.io/library/postgres:16-alpine
-      env:
-        - name: POSTGRES_DB
-          value: coalrr_db
-        - name: POSTGRES_USER
-          value: coalrr_admin
-        - name: POSTGRES_PASSWORD
-          value: StrongPassword123
-      volumeMounts:
-        - mountPath: /var/lib/postgresql/data
-          name: pgdata
-
-    # 2. Redis Cache & BullMQ Queue
-    - name: coalrr-redis
-      image: docker.io/library/redis:7-alpine
-      command: ["redis-server", "--appendonly", "yes"]
-      volumeMounts:
-        - mountPath: /data
-          name: redisdata
-
-    # 3. Next.js Standalone Application
-    - name: coalrr-app
-      image: localhost/coalrr-app:latest
-      env:
-        - name: NODE_ENV
-          value: production
-        - name: PORT
-          value: "3000"
-        - name: DATABASE_URL
-          value: postgresql://coalrr_admin:StrongPassword123@localhost:5432/coalrr_db?schema=public
-        - name: REDIS_URL
-          value: redis://localhost:6379
-        - name: STORAGE_PROVIDER
-          value: LOCAL
-        - name: LIBREOFFICE_PATH
-          value: /usr/bin/soffice
-        - name: PAN_HASH_PEPPER
-          value: replace-with-a-secure-32-char-random-salt-1
-        - name: AADHAAR_HASH_PEPPER
-          value: replace-with-a-secure-32-char-random-salt-2
-      ports:
-        - containerPort: 3000
-          hostPort: 3000
-      volumeMounts:
-        - mountPath: /app/uploads
-          name: uploads
-
-    # 4. BullMQ Background Worker Container
-    - name: coalrr-worker
-      image: localhost/coalrr-app:latest
-      command: ["node", "worker.js"]
-      env:
-        - name: NODE_ENV
-          value: production
-        - name: DATABASE_URL
-          value: postgresql://coalrr_admin:StrongPassword123@localhost:5432/coalrr_db?schema=public
-        - name: REDIS_URL
-          value: redis://localhost:6379
-        - name: STORAGE_PROVIDER
-          value: LOCAL
-        - name: LIBREOFFICE_PATH
-          value: /usr/bin/soffice
-        - name: PAN_HASH_PEPPER
-          value: replace-with-a-secure-32-char-random-salt-1
-        - name: AADHAAR_HASH_PEPPER
-          value: replace-with-a-secure-32-char-random-salt-2
-      volumeMounts:
-        - mountPath: /app/uploads
-          name: uploads
-
-    # 5. ngrok Secure Tunnel Container (Optional Public Access)
-    - name: coalrr-ngrok
-      image: docker.io/ngrok/ngrok:latest
-      command: ["http", "--host-header=localhost:3000", "3000"]
-      env:
-        - name: NGROK_AUTHTOKEN
-          value: replace-with-your-ngrok-authtoken
-      ports:
-        - containerPort: 4040
-          hostPort: 4040
-
-  volumes:
-    - name: pgdata
-      persistentVolumeClaim:
-        claimName: coalrr_pgdata
-    - name: redisdata
-      persistentVolumeClaim:
-        claimName: coalrr_redisdata
-    - name: uploads
-      persistentVolumeClaim:
-        claimName: coalrr_uploads
-```
-
-### Launch the Pod with One Command:
-```bash
-podman play kube coalrr-pod.yaml
-```
-
-### Stop and Teardown the Pod:
-```bash
-podman play kube --down coalrr-pod.yaml
-```
-
----
-
-## 7. Document Engine & Headless LibreOffice PDF Rendering
-
-The platform includes a statutory Document Engine that dynamically injects data and passport photographs into DOCX templates and compiles them into tamper-proof PDFs with statutory watermarks and verification QR codes (`LibreOfficeConversionAdapter`).
-
-### How Production Points to LibreOffice (`LIBREOFFICE_PATH`)
-
-In [`LibreOfficeConversionAdapter.ts`](file:///d:/coalrrnextjs/src/lib/engines/pdf/LibreOfficeConversionAdapter.ts), binary detection follows this exact sequence:
-1. **Explicit Environment Variable**: Reads `process.env.LIBREOFFICE_PATH`. If specified and executable exists, it takes precedence.
-2. **Auto-Discovery on Linux**: If not specified, checks `/usr/bin/soffice`, `/usr/local/bin/soffice`, `/usr/bin/libreoffice`, and `/usr/lib/libreoffice/program/soffice`.
-3. **Auto-Discovery on Windows / macOS**: Checks standard Program Files and Application paths during local development.
-
-### Package Installation by Distribution
-
-#### 1. Debian / Ubuntu Container Images (`node:22-bookworm-slim` — Used by Default)
-Installed in the `runner` stage of [Containerfile](file:///d:/coalrrnextjs/Containerfile) and [Containerfile.standalone](file:///d:/coalrrnextjs/Containerfile.standalone):
-```bash
-apt-get update && apt-get install -y --no-install-recommends \
-    libreoffice-nogui \
-    fonts-dejavu-core \
-    fonts-liberation \
-    && rm -rf /var/lib/apt/lists/*
-```
-Binary path: `/usr/bin/soffice`
-
-#### 2. RPM-based Systems (RHEL, Rocky Linux, AlmaLinux, CentOS, Fedora, Red Hat UBI)
-If running on Red Hat Enterprise Linux host or building an RPM-based container image:
-```bash
-sudo dnf install -y \
-    libreoffice-headless \
-    libreoffice-writer \
-    liberation-serif-fonts \
-    liberation-sans-fonts \
-    dejavu-sans-fonts
-```
-Binary path: `/usr/bin/soffice`
-
-If an enterprise RPM installs LibreOffice to a custom directory (e.g. `/opt/libreoffice24.8/program/soffice`), set:
-```ini
-LIBREOFFICE_PATH="/opt/libreoffice24.8/program/soffice"
-```
-
-> **Why Font Packages are Mandatory**:
-> DOCX templates (Form-I, Form-A, Form-VII, etc.) use fonts like *Times New Roman*, *Arial*, and *Calibri*. Installing `fonts-liberation` (or `liberation-serif-fonts`) provides metric-compatible equivalents, preventing visual overflow, truncated tables, or blank squares in generated PDFs.
-
----
-
-## 8. File Upload Antivirus Scanning (ClamAV) in Production
-
-File uploads (PDF documents, scanned sale deeds, photos) can be scanned for malware before persistence via [`ClamAVScanner.ts`](file:///d:/coalrrnextjs/src/modules/file-management/security/ClamAVScanner.ts) using the `clamd` streaming protocol.
-
-### How It Works
-- Controlled by `uploadConfig.enableVirusScan` (`ENABLE_VIRUS_SCAN=true` and `NODE_ENV=production`).
-- Streams uploaded file buffers to the `clamd` daemon over TCP on `CLAMAV_HOST:CLAMAV_PORT` (default `127.0.0.1:3310`).
-- If infected, the upload is rejected immediately. If `clamd` is unavailable, fail-secure behavior blocks infected files or bypasses in non-production.
-
-### RPM Packages for Enterprise Linux (RHEL, Rocky, AlmaLinux, CentOS)
-
-In Enterprise Linux, ClamAV is distributed via the **EPEL (Extra Packages for Enterprise Linux)** repository:
+The repository also includes reference manifests (review and populate secrets before running):
+- [coalrr-pod.local.yaml](file:///d:/coalrrnextjs/coalrr-pod.local.yaml) — Pod YAML parameterized with `${DATABASE_URL}`, `${PAN_HASH_PEPPER}`, `${AADHAAR_HASH_PEPPER}`, `${NGROK_AUTHTOKEN}` (connects to host PostgreSQL).
+- [coalrr-pod.yaml](file:///d:/coalrrnextjs/coalrr-pod.yaml) — Self-contained Pod YAML template.
+- [compose.yaml](file:///d:/coalrrnextjs/compose.yaml) — Docker/Podman Compose definition (`redis`, `app`, `worker`, `ngrok`).
 
 ```bash
-# 1. Enable EPEL repository (RHEL / Rocky / AlmaLinux)
-sudo dnf install -y epel-release
-
-# 2. Install ClamAV RPM packages
-sudo dnf install -y clamav clamd clamav-update
-
-# 3. Update virus definition signatures
-sudo freshclam
-
-# 4. Configure clamd TCP listener in /etc/clamd.d/scan.conf:
-# Ensure TCPSocket 3310 and TCPAddr 127.0.0.1 are uncommented
-sudo sed -i 's/^#TCPSocket 3310/TCPSocket 3310/' /etc/clamd.d/scan.conf
-sudo sed -i 's/^#TCPAddr 127.0.0.1/TCPAddr 127.0.0.1/' /etc/clamd.d/scan.conf
-
-# 5. Enable and start clamd service
-sudo systemctl enable --now clamd@scan
-```
-
-### Container Option (Podman Pod)
-
-Alternatively, you can run ClamAV directly inside the Podman Pod without installing host RPMs using the official ClamAV container image:
-
-```yaml
-    # Optional: ClamAV Antivirus Scanning Container
-    - name: coalrr-clamav
-      image: docker.io/clamav/clamav:latest
-      env:
-        - name: CLAMAV_NO_FRESHCLAMD
-          value: "false"
-      ports:
-        - containerPort: 3310
-```
-
-Inside the pod, `coalrr-app` communicates with ClamAV directly over `localhost:3310`:
-```ini
-ENABLE_VIRUS_SCAN="true"
-CLAMAV_HOST="127.0.0.1"
-CLAMAV_PORT="3310"
-```
-
----
-
-## 9. Complete Rebuild & Production Run Guide
-
-Depending on your deployment workflow, choose **Method A (Fast Standalone Rebuild)** or **Method B (Full In-Container Rebuild)**.
-
-### Method A: Fast Standalone Rebuild (Recommended for Local Dev & Rapid Deployment)
-
-This method compiles Next.js standalone output and bundles the BullMQ worker on the host machine, then packs the lightweight standalone bundle into a minimal container image in under 15 seconds.
-
-```bash
-# Step 1: Compile Next.js standalone production build
-npm run build
-
-# Step 2: Bundle BullMQ standalone worker with esbuild
-npm run build:worker
-
-# Step 3: Build the container image with pre-built artifacts
-podman build -t localhost/coalrr-app:latest -f Containerfile.standalone .
-```
-
-### Method B: Full In-Container Multi-Stage Build (Recommended for CI/CD Pipelines)
-
-This method runs dependency resolution, Prisma client generation, and Next.js build entirely within isolated container stages:
-
-```bash
-podman build -t localhost/coalrr-app:latest -f Containerfile .
-```
-
-### Running the Stack in Production
-
-#### Option 1: Declarative Pod Deployment (`podman play kube`)
-
-```bash
-# Apply persistent volumes if not already present
-podman volume create coalrr_redisdata
-podman volume create coalrr_uploads
-
-# Launch the entire pod (App + Redis + Worker + ngrok)
+# Launch from kube YAML
 podman play kube coalrr-pod.local.yaml
 
-# To stop:
+# Stop & remove pod from kube YAML
 podman play kube --down coalrr-pod.local.yaml
 ```
 
-#### Option 2: Running Containers Individually (Rootless / Host-Network Mode)
-
-When running on WSL2 or systems where `netavark` bridge networking is unavailable:
-
-```bash
-# 1. Start Redis
-podman run -d --name coalrr-redis --network host \
-  docker.io/library/redis:7-alpine redis-server --appendonly yes
-
-# 2. Start Application Server
-podman run -d --name coalrr-app --network host \
-  -e NODE_ENV=production \
-  -e PORT=3000 \
-  -e HOSTNAME="0.0.0.0" \
-  -e LIBREOFFICE_PATH="/usr/bin/soffice" \
-  -e REDIS_URL="redis://localhost:6379" \
-  localhost/coalrr-app:latest
-
-# 3. Start BullMQ Background Worker
-podman run -d --name coalrr-worker --network host \
-  -e NODE_ENV=production \
-  -e LIBREOFFICE_PATH="/usr/bin/soffice" \
-  -e REDIS_URL="redis://localhost:6379" \
-  localhost/coalrr-app:latest node worker.js
-
-# 4. Start ngrok Tunnel (optional public access)
-podman run -d --name coalrr-ngrok --network host \
-  docker.io/ngrok/ngrok:latest http 3000 --host-header="localhost:3000"
-```
-
 ---
 
-## 10. Pod Lifecycle & Operational Commands
+## 5. Runner Lifecycle & Verification Commands
 
 | Operation | Command |
 | :--- | :--- |
-| **Check Pod Status** | `podman pod ps` |
-| **List Containers in Pod** | `podman ps --pod` |
-| **View App Logs** | `podman logs -f coalrr-app` |
-| **View Worker Logs** | `podman logs -f coalrr-worker` |
-| **View Redis Logs** | `podman logs -f coalrr-redis` |
-| **View ngrok Logs** | `podman logs -f coalrr-ngrok` |
-| **Restart App Only** | `podman restart coalrr-app` |
-| **Restart Worker Only** | `podman restart coalrr-worker` |
-| **Restart Entire Pod** | `podman pod restart coalrr-pod` |
-| **Stop Entire Pod** | `podman pod stop coalrr-pod` |
-| **Remove Pod & Containers** | `podman pod rm -f coalrr-pod` |
+| **List all containers & status** | `podman ps -a` |
+| **List pods (if using Pod mode)** | `podman pod ps` and `podman ps --pod` |
+| **View app logs** | `podman logs -f --tail 50 coalrr-app` |
+| **View worker logs** | `podman logs -f --tail 50 coalrr-worker` |
+| **View Redis logs** | `podman logs -f --tail 50 coalrr-redis` |
+| **View ngrok logs** | `podman logs -f --tail 50 coalrr-ngrok` |
+| **Get active ngrok public URL (PowerShell)** | `(Invoke-RestMethod http://127.0.0.1:4040/api/tunnels).tunnels.public_url` |
+| **Get active ngrok public URL (Bash/curl)** | `curl -s http://127.0.0.1:4040/api/tunnels` |
+| **Probe local app** | `Invoke-WebRequest -Uri http://127.0.0.1:3000 -UseBasicParsing` |
+| **Restart app only** | `podman restart coalrr-app` |
+| **Restart worker only** | `podman restart coalrr-worker` |
+| **Restart all 4 runner containers** | `podman restart coalrr-redis coalrr-app coalrr-worker coalrr-ngrok` |
+| **Stop all 4 runner containers** | `podman stop coalrr-app coalrr-worker coalrr-ngrok coalrr-redis` |
+| **Remove all 4 runner containers (keeps volumes)** | `podman rm -f coalrr-app coalrr-worker coalrr-ngrok coalrr-redis` |
 
 ---
 
-## 11. Systemd Integration (Auto-start on Host Boot)
+## 6. Document Engine (LibreOffice) & Antivirus (ClamAV)
 
-In production Linux environments, rootless Podman integrates directly with `systemd`:
+### 6.1 Headless LibreOffice PDF Rendering
+
+The statutory Document Engine injects data and photographs into DOCX templates and converts them to tamper-proof PDFs via [`LibreOfficeConversionAdapter.ts`](file:///d:/coalrrnextjs/src/lib/engines/pdf/LibreOfficeConversionAdapter.ts):
+1. Reads `process.env.LIBREOFFICE_PATH` first if set.
+2. Auto-discovers `/usr/bin/soffice`, `/usr/local/bin/soffice`, `/usr/bin/libreoffice`, `/usr/lib/libreoffice/program/soffice` on Linux.
+3. Auto-discovers standard Windows/macOS install paths during local host dev.
+
+Both [Containerfile](file:///d:/coalrrnextjs/Containerfile) and [Containerfile.standalone](file:///d:/coalrrnextjs/Containerfile.standalone) install:
+```bash
+libreoffice-nogui fonts-dejavu-core fonts-liberation
+```
+at `/usr/bin/soffice`. On RPM-based hosts (RHEL/Rocky/Fedora), install `libreoffice-headless libreoffice-writer liberation-serif-fonts liberation-sans-fonts dejavu-sans-fonts`.
+
+> **Why Font Packages are Mandatory**: DOCX templates (Form-I, Form-A, Form-VII, etc.) reference *Times New Roman*, *Arial*, and *Calibri*. `fonts-liberation` provides metric-compatible equivalents so generated PDFs do not overflow tables or render missing glyphs.
+
+### 6.2 File Upload Antivirus Scanning (ClamAV)
+
+Uploads can be scanned via [`ClamAVScanner.ts`](file:///d:/coalrrnextjs/src/modules/file-management/security/ClamAVScanner.ts) when `ENABLE_VIRUS_SCAN=true` and `NODE_ENV=production` (`CLAMAV_HOST:CLAMAV_PORT`, default `127.0.0.1:3310`):
+
+- **Containerized ClamAV**:
+  ```powershell
+  podman run -d --name coalrr-clamav --network host --restart unless-stopped `
+    -e CLAMAV_NO_FRESHCLAMD=false `
+    docker.io/clamav/clamav:latest
+  ```
+- **RHEL / Rocky Linux Host Packages**:
+  ```bash
+  sudo dnf install -y epel-release
+  sudo dnf install -y clamav clamd clamav-update
+  sudo freshclam
+  sudo sed -i 's/^#TCPSocket 3310/TCPSocket 3310/' /etc/clamd.d/scan.conf
+  sudo sed -i 's/^#TCPAddr 127.0.0.1/TCPAddr 127.0.0.1/' /etc/clamd.d/scan.conf
+  sudo systemctl enable --now clamd@scan
+  ```
+
+---
+
+## 7. Systemd Integration (Linux Auto-Start)
+
+In production Linux environments running `coalrr-pod`:
 
 ```bash
-# Generate systemd service files for the pod
 mkdir -p ~/.config/systemd/user
 cd ~/.config/systemd/user
 podman generate systemd --name coalrr-pod --files
-
-# Enable and start the systemd service
 systemctl --user daemon-reload
 systemctl --user enable --now pod-coalrr-pod.service
-
-# Enable lingering so user services run without an active SSH session
 loginctl enable-linger $USER
 ```
 
 ---
 
-## 12. Troubleshooting & FAQ
+## 8. Troubleshooting & FAQ
 
-### Issue: Cannot connect to PostgreSQL from the Next.js container
-- **Cause**: Using `host.containers.internal` or Docker-style bridge aliases inside a pod.
-- **Fix**: Because all containers share the pod network in Option B, the address **must** be `localhost:5432`.
+### Issue: `coalrr-app` crash-loops with `EADDRINUSE: 0.0.0.0:3000` (or ngrok shows `next dev` / Turbopack errors)
+- **Cause**: On Windows with WSL2, a host `npm run dev` (`next dev`) process is already bound to port `3000`. Because `coalrr-app` uses `--network host`, WSL2 shares port `3000` with Windows, so `coalrr-app` fails with `EADDRINUSE` and `coalrr-ngrok` routes public traffic to the Windows `next dev` server instead of the container.
+- **Fix (PowerShell)**:
+  ```powershell
+  # 1. Find the process holding port 3000
+  netstat -ano | findstr :3000
 
-### Issue: LibreOffice executable not found (`[LibreOfficeConversionAdapter] LibreOffice executable not found`)
-- **Cause**: Container image missing LibreOffice headless binaries (`/usr/bin/soffice`), or container was started before rebuilding with LibreOffice.
-- **Immediate Fix (Inside Running Container)**:
-  ```bash
-  podman exec -it -u 0 <container_name> apt-get update
-  podman exec -it -u 0 <container_name> apt-get install -y --no-install-recommends libreoffice-nogui fonts-dejavu-core fonts-liberation
+  # 2. Stop the conflicting node.exe process tree (replace <PID>)
+  Stop-Process -Id <PID> -Force
+
+  # 3. Restart coalrr-app and verify it binds 0.0.0.0:3000 cleanly
+  podman restart coalrr-app
+  Start-Sleep -Seconds 3
+  podman ps
+  podman logs --tail 15 coalrr-app
   ```
-- **Permanent Fix**: Ensure `Containerfile` installs `libreoffice-nogui` and rebuild your image:
-  ```bash
-  podman build -t localhost/coalrr-app:latest -f Containerfile .
+
+### Issue: `podman` fails with `storage.conf: Access is denied` or cannot connect to machine
+- **Cause**: Restricted sandbox shell or `podman-machine-default` is stopped after a Windows reboot.
+- **Fix**: Run Podman commands in a normal Windows PowerShell terminal and ensure the WSL VM is started:
+  ```powershell
+  podman machine list
+  podman machine start
   ```
 
-### Issue: ngrok returns 403 or Invalid Host Header with Next.js Server Actions
-- **Cause**: Next.js App Router verifies the request `Host` header against the application origin to prevent CSRF.
-- **Fix**: Run ngrok with `--host-header="localhost:3000"` rather than `rewrite`.
+### Issue: Cannot connect to PostgreSQL from containers
+- **Cause (`--network host` mode)**: `.env.podman` points to the wrong port (e.g., `5432` when Windows PostgreSQL is on `5433`, or vice versa) or PostgreSQL isn't listening on `127.0.0.1`.
+- **Cause (Pod mode)**: Using `host.containers.internal` inside a Podman Pod when `coalrr-postgres` is a container in the same pod (must be `localhost:5432`).
+- **Fix**: Verify the PostgreSQL listening port on host and update `DATABASE_URL` in `.env.podman`, then recreate `coalrr-app` and `coalrr-worker`.
 
-### Issue: Permission denied when writing to `/app/uploads`
-- **Cause**: Rootless UID mapping or missing SELinux volume context.
-- **Fix**: Mount the volume with the `:Z` suffix (`-v coalrr_uploads:/app/uploads:Z`) and verify the container runner is `USER node` (UID 1000/1001).
+### Issue: ngrok returns `403` or `Invalid Host Header` on Next.js Server Actions
+- **Cause**: Next.js App Router validates `Host` / `Origin` headers on Server Actions.
+- **Fix**: Always run ngrok with `--host-header=localhost:3000` (not `rewrite`), as configured in the runner command above.
 
-### Issue: OpenSSL / Prisma engine error on startup
-- **Cause**: Minimal Linux base missing `libssl`.
-- **Fix**: The [Containerfile](file:///d:/coalrrnextjs/Containerfile) uses `node:22-bookworm-slim` with `apt-get install -y openssl`, ensuring complete ABI compatibility with Prisma 7.
+### Issue: LibreOffice executable not found (`LibreOfficeConversionAdapter`)
+- **Cause**: Container image built without `libreoffice-nogui`, or stale container image.
+- **Fix**: Rebuild using [Containerfile.standalone](file:///d:/coalrrnextjs/Containerfile.standalone) or [Containerfile](file:///d:/coalrrnextjs/Containerfile) (both include `libreoffice-nogui`, `fonts-dejavu-core`, and `fonts-liberation`).
 
+### Issue: Permission denied writing to `/app/uploads`
+- **Cause**: Rootless UID mismatch or missing SELinux label on Linux.
+- **Fix**: Mount `-v coalrr_uploads:/app/uploads:Z` on SELinux-enabled Linux systems and ensure the container runs as `USER node`.

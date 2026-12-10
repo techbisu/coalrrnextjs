@@ -530,7 +530,7 @@ export class WorkflowFallbackSnapshotService {
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.EMPLOYMENT_APP);
             isTerminal = ea.state === WORKFLOW_STAGE.APPOINTED || ea.state === WORKFLOW_STAGE.REJECTED;
           } else {
-            stateCode = EMPLOYMENT_STATES.POOLING;
+            stateCode = EMPLOYMENT_STATES.FORM_V_SUBMITTED;
             stateLabel = this.resolveStateLabel(stateCode, MODULE_CODES.EMPLOYMENT_APP);
           }
         }

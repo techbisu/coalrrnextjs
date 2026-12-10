@@ -7,6 +7,7 @@
  */
 
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { employmentConfig } from '@/core/config/employment.config'
 import type {
   WorkflowModulePlugin,
   WorkflowActionDTO,
@@ -60,7 +61,51 @@ export async function handleEmploymentTransition(
   const actor = String(actionDTO.actorId || 'system')
   const timestamp = nowEpoch()
 
-  // Propagate DB projection errors so WorkflowSpineEngine rolls back the transaction cleanly
+  // ── APPOINT: atomic stored procedure call inside ctx.tx ──
+  if (toState === EMPLOYMENT_STATES.APPOINTED) {
+    const postTitle = String(actionDTO.meta?.post_title || employmentConfig.defaultPostTitle)
+    const unitCd = String(actionDTO.meta?.unit_cd || '')
+    const joiningDate = String(actionDTO.meta?.joining_date || '')
+
+    if (!unitCd) {
+      throw new Error('unit_cd is required for appointment (no hardcoded UNIT-01 default)')
+    }
+
+    // Execute atomic appoint_nominee() inside ctx.tx — Spine owns application.state
+    const appointResult = await client.$queryRawUnsafe(`
+      SELECT * FROM employment.appoint_nominee(
+        $1::uuid, $2::varchar, $3::varchar, $4::varchar, $5::varchar
+      )
+    `, applicationId, actor, postTitle, unitCd, joiningDate)
+
+    const row = appointResult?.[0]
+    if (!row || !row.out_success || !row.out_serial_code) {
+      throw new Error(row?.out_message || 'Atomic appoint_nominee failed — transaction rolled back')
+    }
+
+    // Verify job serial was allocated (fail-closed)
+    if (!row.out_serial_code || String(row.out_serial_code).trim() === '') {
+      throw new Error('Job serial not allocated by appoint_nominee')
+    }
+
+    // Record canonical APPOINTMENT_ISSUED milestone (fixes invalid 'APPOINTED'/'ACHIEVED')
+    if (client.manual_milestone?.create) {
+      await client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+          entity_id: applicationId,
+          milestone_type: employmentConfig.milestoneCodes.APPOINTMENT_ISSUED,
+          outcome: 'COMPLETED',
+          reference_no: String(row.out_serial_code),
+          entry_by: actor,
+        },
+      })
+    }
+
+    return
+  }
+
+  // Non-APPOINT transitions: direct state update via Spine (single writer)
   if (client.application?.update) {
     await client.application.update({
       where: { application_id: applicationId },
@@ -73,19 +118,20 @@ export async function handleEmploymentTransition(
     })
   }
 
-  // Terminal state: APPOINTED - create milestone if manual_milestone is present
-  if (toState === EMPLOYMENT_STATES.APPOINTED) {
-    if (client.manual_milestone?.create) {
-      await client.manual_milestone.create({
+  // Terminal state: REJECTED — release share register slice back to UNCLAIMED
+  if (toState === EMPLOYMENT_STATES.REJECTED) {
+    if (client.share_register?.updateMany) {
+      await client.share_register.updateMany({
+        where: {
+          claim_id: applicationId,
+          claim_source: 'CITIZEN',
+        },
         data: {
-          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-          entity_id: applicationId,
-          milestone_type: 'APPOINTED',
-          outcome: 'ACHIEVED',
-          reference_no: actionDTO.meta?.job_serial_code
-            ? String(actionDTO.meta.job_serial_code)
-            : `APT-${applicationId}`,
-          entry_by: actor,
+          claim_id: null,
+          claim_source: null,
+          share_status: 'UNCLAIMED',
+          updt_by: actor,
+          updt_ts: timestamp,
         },
       })
     }
@@ -122,7 +168,7 @@ export async function handleEmploymentCustomTasks(
         const pool = app.nominee_pool
         const contribs = pool?.nominee_pool_contribution || []
         const totalPledged = contribs.reduce(
-          (acc: number, c: any) => acc + Number(c.contributed_area || 0),
+          (acc: number, c: any) => acc + Number(c.share_acres ?? 0),
           0
         )
         const contributorCount = new Set(
@@ -133,7 +179,7 @@ export async function handleEmploymentCustomTasks(
           id: `nominee_share_pledge_${app.application_id}`,
           taskType: 'CUSTOM',
           title: `Nominee Pool Share Aggregation: ${totalPledged.toFixed(4)} acres pledged across ${contributorCount} landowner contribution(s) (Nominee: ${app.nominee_name})`,
-          status: totalPledged >= 2.0 ? 'THRESHOLD_MET' : 'AGGREGATED',
+          status: totalPledged >= employmentConfig.minPoolAcreage ? 'THRESHOLD_MET' : 'AGGREGATED',
           metadata: {
             applicationCode: app.application_code,
             nomineeName: app.nominee_name,

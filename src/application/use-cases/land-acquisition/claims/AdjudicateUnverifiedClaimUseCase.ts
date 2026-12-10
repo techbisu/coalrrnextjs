@@ -15,6 +15,10 @@ export interface AdjudicateUnverifiedClaimRequest {
   share_reg_id?: string
   remarks?: string
   actor_user_id: string
+  /** Officer confirmation to override PAN/area mismatches (audit logged). */
+  officer_override?: boolean
+  /** Officer ID who authorized the override (for audit). */
+  override_authorized_by?: string
 }
 
 export interface AdjudicateUnverifiedClaimResponse {
@@ -99,9 +103,20 @@ export class AdjudicateUnverifiedClaimUseCase
       const slicePanHash = String(slice.pan_hash || '').toLowerCase().trim()
       const claimPanHash = String(claim.citizen_id_hash || '').toLowerCase().trim()
       if (slicePanHash && claimPanHash && slicePanHash !== claimPanHash) {
-        return Fail(
-          'claims.share_register_slice_owner_mismatch: The selected register slice is recorded against a different PAN than the claimant.'
-        )
+        if (!request.officer_override) {
+          return Fail(
+            'claims.share_register_slice_owner_mismatch: The selected register slice is recorded against a different PAN than the claimant. Use officer_override to proceed with adjudication.'
+          )
+        }
+        // Log the override for audit
+        console.warn('[AdjudicateUnverifiedClaimUseCase] Officer override on PAN mismatch', {
+          claim_id: request.claim_id,
+          share_reg_id: request.share_reg_id,
+          slice_pan_hash: slicePanHash,
+          claim_pan_hash: claimPanHash,
+          officer_user_id: request.actor_user_id,
+          override_authorized_by: request.override_authorized_by,
+        })
       }
 
       // Area: the declared share can never exceed the slice it is being linked to.
@@ -111,9 +126,21 @@ export class AdjudicateUnverifiedClaimUseCase
       )
       const sliceAcres = Number(slice.khatian_share?.share_acres ?? slice.share_acres ?? 0)
       if (sliceAcres > 0 && declaredAcres > sliceAcres + CLAIM_ADJUDICATION_AREA_TOLERANCE) {
-        return Fail(
-          `claims.adjudication_area_exceeds_slice: Declared share ${declaredAcres.toFixed(4)} ac exceeds the register slice ${sliceAcres.toFixed(4)} ac.`
-        )
+        if (!request.officer_override) {
+          return Fail(
+            `claims.adjudication_area_exceeds_slice: Declared share ${declaredAcres.toFixed(4)} ac exceeds the register slice ${sliceAcres.toFixed(4)} ac. Use officer_override to proceed with adjudication.`
+          )
+        }
+        // Log the override for audit
+        console.warn('[AdjudicateUnverifiedClaimUseCase] Officer override on area tolerance', {
+          claim_id: request.claim_id,
+          share_reg_id: request.share_reg_id,
+          declared_acres: declaredAcres,
+          slice_acres: sliceAcres,
+          tolerance: CLAIM_ADJUDICATION_AREA_TOLERANCE,
+          officer_user_id: request.actor_user_id,
+          override_authorized_by: request.override_authorized_by,
+        })
       }
 
       if (!this.approveClaimUseCase) {

@@ -3,7 +3,9 @@
 import * as React from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ProjectSchema, ProjectInput } from '@/shared/schemas/project.schema'
+import { PROJECT_CONFIG } from '@/core/config/project.config'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
@@ -33,6 +35,7 @@ export function ProjectWizardForm({
   onCancel?: () => void
 }) {
   const t = useAppTranslation('project')
+  const queryClient = useQueryClient()
   const [step, setStep] = React.useState<number>(1)
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false)
 
@@ -144,7 +147,7 @@ export function ProjectWizardForm({
     }
   }, [selectedArea, areaLookupData, setValue])
 
-  // Auto-generate code previews
+  // Resolve area short name for placeholder display prior to mine selection
   const areaShortNm = React.useMemo(() => {
     if (!selectedArea) return 'AREA'
     const found = areaLookupData?.options?.find((opt: any) => opt.value === selectedArea)
@@ -152,23 +155,60 @@ export function ProjectWizardForm({
     return (short && String(short).trim() !== '') ? String(short).trim() : selectedArea
   }, [selectedArea, areaLookupData])
 
-  const generatedProjCdPreview = React.useMemo(() => {
-    const st = selectedState || '19'
-    const ar = selectedArea || 'AREA'
-    const mn = selectedMine || 'MINE'
-    return `${st}${ar}${mn}0001`
-  }, [selectedState, selectedArea, selectedMine])
+  // Fetch non-mutating server preview of next sequential project reference code in create mode
+  const canPreviewRef = mode === 'create' && Boolean(selectedArea && selectedMine)
+  const {
+    data: previewCodes,
+    isFetching: isGeneratingPreview,
+  } = useQuery<{ proj_cd: string; ecl_proj_cd: string; state_lgd?: number }>({
+    queryKey: ['project-ref-preview', selectedArea, selectedMine, selectedState],
+    queryFn: async ({ signal }) => {
+      const res = await fetch('/api/projects/generate-ref', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          area_cd: selectedArea,
+          mine_cd: selectedMine,
+          ...(selectedState ? { state_lgd: String(selectedState) } : {}),
+        }),
+        signal,
+      })
+      if (!res.ok) {
+        throw new Error('Failed to preview project reference code')
+      }
+      return res.json()
+    },
+    enabled: canPreviewRef,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
 
-  const generatedEclProjCdPreview = React.useMemo(() => {
-    const mn = selectedMine || 'MINE'
-    return `ECL/${areaShortNm}/${mn}/0001`
-  }, [areaShortNm, selectedMine])
-
-  // Keep ecl_proj_cd updated in form value
-  React.useEffect(() => {
-    setValue('ecl_proj_cd', generatedEclProjCdPreview)
-    setValue('proj_cd', generatedProjCdPreview)
-  }, [generatedEclProjCdPreview, generatedProjCdPreview, setValue])
+  const existingEclProjCd = watch('ecl_proj_cd')
+  const displayedEclProjCd = React.useMemo(() => {
+    if (mode === 'edit') {
+      return initialValues?.ecl_proj_cd || existingEclProjCd || ''
+    }
+    if (!selectedArea || !selectedMine) {
+      return `${PROJECT_CONFIG.eclCodePrefix}/${areaShortNm}/${selectedMine || 'MINE'}/----`
+    }
+    if (previewCodes?.ecl_proj_cd) {
+      return previewCodes.ecl_proj_cd
+    }
+    if (isGeneratingPreview) {
+      return 'Generating preview...'
+    }
+    return `${PROJECT_CONFIG.eclCodePrefix}/${areaShortNm}/${selectedMine}/----`
+  }, [
+    mode,
+    initialValues?.ecl_proj_cd,
+    existingEclProjCd,
+    selectedArea,
+    selectedMine,
+    areaShortNm,
+    previewCodes?.ecl_proj_cd,
+    isGeneratingPreview,
+  ])
 
   // Handle Step Navigation with Validation
   const handleNextStep = async () => {
@@ -218,8 +258,13 @@ export function ProjectWizardForm({
         rr_budget: Number.isNaN(Number(data.rr_budget)) ? 0 : Number(data.rr_budget),
         sanctioned_employment_count: Number.isNaN(Number(data.sanctioned_employment_count)) ? 0 : Number(data.sanctioned_employment_count),
         total_land_limit_acres: totalTypeWiseArea,
-        proj_cd: data.proj_cd && data.proj_cd.trim() !== '' ? data.proj_cd : generatedProjCdPreview,
-        ecl_proj_cd: data.ecl_proj_cd && data.ecl_proj_cd.trim() !== '' ? data.ecl_proj_cd : generatedEclProjCdPreview,
+        // In create mode, omit proj_cd & ecl_proj_cd so server allocates the atomic sequence on submit
+        ...(mode === 'create'
+          ? { proj_cd: undefined, ecl_proj_cd: undefined }
+          : {
+              proj_cd: data.proj_cd,
+              ecl_proj_cd: data.ecl_proj_cd,
+            }),
       }
 
       const url = mode === 'edit' && projectId ? `/api/projects/${projectId}` : '/api/projects'
@@ -233,6 +278,7 @@ export function ProjectWizardForm({
       const result = await res.json()
       if (!res.ok) throw new Error(result.error ?? `Failed to ${mode} project baseline`)
 
+      queryClient.invalidateQueries({ queryKey: ['project-ref-preview'] })
       toast.success(`Project Baseline ${mode === 'edit' ? 'Updated' : 'Created'}`, {
         description: `Project PR Report baseline for "${data.proj_nm}" ${mode === 'edit' ? 'updated' : 'registered'} successfully.`,
       })
@@ -335,11 +381,20 @@ export function ProjectWizardForm({
 
           {/* ECL Project Code (Readonly Mode) */}
           <div className="sm:col-span-2 space-y-1">
-            <Label className="text-xs font-medium text-muted-foreground">ECL Project Reference Code (Readonly)</Label>
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-medium text-muted-foreground">ECL Project Reference Code (Readonly)</Label>
+              {mode === 'create' && isGeneratingPreview && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Generating preview...
+                </span>
+              )}
+            </div>
             <Input 
-              value={generatedEclProjCdPreview} 
+              value={displayedEclProjCd} 
               readOnly 
               disabled 
+              aria-label="ECL Project Reference Code (Readonly)"
               className="bg-muted font-mono font-bold text-xs text-foreground cursor-not-allowed" 
             />
           </div>

@@ -1,6 +1,10 @@
 export const PROJECT_CONFIG = {
   // Format variables: {AREA} (Short Name), {MINE} (Mine Code), {YEAR} (Current Year), {SEQ} (Auto-increment 4-digit sequence)
   eclProjCdFormat: 'ECL/{AREA}/{MINE}/{YEAR}/{SEQ}',
+  sequenceEntityType: 'MST_PROJECT',
+  codeSerialDigits: 4,
+  eclCodePrefix: 'ECL',
+  defaultStateLgd: 19,
 
   statutoryClearances: [
     {
