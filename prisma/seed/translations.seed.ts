@@ -7204,6 +7204,32 @@ export async function seedTranslations(db: PrismaClient) {
   "profile": {
     "metadata_title": { en: "My Profile | COALRR", hi: "मेरा प्रोफ़ाइल | COALRR" },
   },
+  "nominee": {
+    "select_form_a": { en: "Please select scanned signed Form-A document", hi: "कृपया स्कैन की गई हस्ताक्षरित फॉर्म-A दस्तावेज़ चुनें" },
+    "no_active_pool": { en: "No active nominee pool found", hi: "कोई सक्रिय नामिती पूल नहीं मिला" },
+    "upload_failed": { en: "Document upload failed", hi: "दस्तावेज़ अपलोड विफल रहा" },
+    "link_failed": { en: "Failed to link signed document", hi: "हस्ताक्षरित दस्तावेज़ लिंक करने में विफल" },
+    "form_a_attached": { en: "Signed Form-A attached successfully", hi: "हस्ताक्षरित फॉर्म-A सफलतापूर्वक संलग्न" },
+    "submission_failed": { en: "Submission failed", hi: "जमा करना विफल रहा" },
+    "back_to_dashboard": { en: "Back to Nominee Dashboard", hi: "नामिती डैशबोर्ड पर वापस जाएं" },
+    "employment_wizard": { en: "Form-V & Form-VI Employment Application Process", hi: "फॉर्म-V और फॉर्म-VI रोजगार आवेदन प्रक्रिया" },
+    "select_nomination": { en: "Select Nomination:", hi: "नामांकन चुनें:" },
+    "form_a_pending": { en: "Signed Form-A copy upload pending", hi: "हस्ताक्षरित फॉर्म-A प्रति अपलोड लंबित" },
+    "upload_now": { en: "Upload Now", hi: "अभी अपलोड करें" },
+    "form_a_required": { en: "Signed Form-A copy required for all nominee pools before employment application can proceed", hi: "रोजगार आवेदन आगे बढ़ने से पहले सभी नामिती पूलों के लिए हस्ताक्षरित फॉर्म-A प्रति आवश्यक" },
+    "employment_candidate": { en: "Employment Candidate", hi: "रोजगार उम्मीदवार" },
+    "appointment_cleared": { en: "Appointment Cleared", hi: "नियुक्ति मंजूर" },
+    "threshold_cleared": { en: "Minimum threshold met ({pooled} / {required} acres)", hi: "न्यूनतम सीमा पूरी हुई ({pooled} / {required} एकड़)" },
+    "pooling_in_progress": { en: "Land pooling in progress ({pooled} / {required} acres)", hi: "भूमि एकत्रीकरण चल रहा है ({pooled} / {required} एकड़)" },
+    "colliery_project": { en: "Colliery Project", hi: "कोलियरी परियोजना" },
+    "pooled_land": { en: "Pooled Land", hi: "एकत्रित भूमि" },
+    "application_code": { en: "Application Code", hi: "आवेदन कोड" },
+    "in_scrutiny": { en: "In Scrutiny", hi: "जांच में" },
+    "pooling_stage": { en: "Pooling Stage", hi: "एकत्रीकरण चरण" },
+    "ready_to_apply": { en: "Ready to Apply", hi: "आवेदन के लिए तैयार" },
+    "document_center.remove_failed": { en: "Failed to remove document", hi: "दस्तावेज़ हटाने में विफल" },
+    "document_center.upload_failed": { en: "Document upload failed", hi: "दस्तावेज़ अपलोड विफल रहा" },
+  }
 }
 
   const langs: Record<string, string> = { en: enLang.language_id, hi: hiLang.language_id, bn: bnLang.language_id }
