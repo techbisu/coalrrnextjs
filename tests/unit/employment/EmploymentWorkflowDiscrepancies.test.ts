@@ -126,8 +126,8 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
         processId: 'proc-1',
         entityId: 'app-uuid-123',
         action: 'FORWARD',
-        fromState: EMPLOYMENT_STATES.POOLING,
-        toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+        fromState: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+        toState: EMPLOYMENT_STATES.ACCEPTED,
         actorId: 42,
         justification: 'Threshold verified by surveyor',
         recommendation: null,
@@ -141,7 +141,7 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
       expect(mockClient.application.update).toHaveBeenCalledWith({
         where: { application_id: 'app-uuid-123' },
         data: expect.objectContaining({
-          state: EMPLOYMENT_STATES.THRESHOLD_MET,
+          state: EMPLOYMENT_STATES.ACCEPTED,
           updt_by: '42',
           updt_ts: expect.any(BigInt),
         }),
@@ -206,13 +206,13 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
             entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
             entity_id: 'app-target-777',
             flow_code: 'EMPLOYMENT_APP',
-            state: EMPLOYMENT_STATES.POOLING,
+            state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
             claimed_by: null,
             pending_review: null,
           }),
           update: vi.fn().mockResolvedValue({
             id: 'proc-emp-1',
-            state: EMPLOYMENT_STATES.THRESHOLD_MET,
+            state: EMPLOYMENT_STATES.ACCEPTED,
           }),
         },
         workflow_action: {
@@ -220,8 +220,8 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
             id: 'act-emp-1',
             process_id: 'proc-emp-1',
             action: 'FORWARD',
-            from_state: EMPLOYMENT_STATES.POOLING,
-            to_state: EMPLOYMENT_STATES.THRESHOLD_MET,
+            from_state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+            to_state: EMPLOYMENT_STATES.ACCEPTED,
             actor_id: 1,
             justification: 'Surveyor verified minimum 2.0000 acres threshold',
             created_at: new Date(),
@@ -247,7 +247,7 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
       const routeResult = await engine.route({
         processId: 'proc-emp-1',
         action: 'FORWARD',
-        toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+        toState: EMPLOYMENT_STATES.ACCEPTED,
         actorId: 1,
         actorRoles: ['Surveyor'],
         justification: 'Surveyor verified minimum 2.0000 acres threshold',
@@ -257,7 +257,7 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
       expect(mockAppUpdate).toHaveBeenCalledWith({
         where: { application_id: 'app-target-777' },
         data: expect.objectContaining({
-          state: EMPLOYMENT_STATES.THRESHOLD_MET,
+          state: EMPLOYMENT_STATES.ACCEPTED,
           updt_by: '1',
           updt_ts: expect.any(BigInt),
         }),
@@ -273,13 +273,13 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
             entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
             entity_id: 'app-fail-999',
             flow_code: 'EMPLOYMENT_APP',
-            state: EMPLOYMENT_STATES.POOLING,
+            state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
             claimed_by: null,
             pending_review: null,
           }),
           update: vi.fn().mockResolvedValue({
             id: 'proc-emp-fail',
-            state: EMPLOYMENT_STATES.THRESHOLD_MET,
+            state: EMPLOYMENT_STATES.ACCEPTED,
           }),
         },
         workflow_action: {
@@ -287,8 +287,8 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
             id: 'act-emp-fail',
             process_id: 'proc-emp-fail',
             action: 'FORWARD',
-            from_state: EMPLOYMENT_STATES.POOLING,
-            to_state: EMPLOYMENT_STATES.THRESHOLD_MET,
+            from_state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+            to_state: EMPLOYMENT_STATES.ACCEPTED,
             actor_id: 1,
             justification: 'Surveyor verified minimum 2.0000 acres threshold',
             created_at: new Date(),
@@ -318,8 +318,8 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
             processId: 'proc-emp-fail',
             entityId: 'app-fail-999',
             action: 'FORWARD',
-            fromState: EMPLOYMENT_STATES.POOLING,
-            toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+            fromState: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+            toState: EMPLOYMENT_STATES.ACCEPTED,
             actorId: 1,
             justification: 'Testing error propagation',
             recommendation: null,
@@ -334,7 +334,7 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
       const routeResult = await engine.route({
         processId: 'proc-emp-fail',
         action: 'FORWARD',
-        toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+        toState: EMPLOYMENT_STATES.ACCEPTED,
         actorId: 1,
         actorRoles: ['Surveyor'],
         justification: 'Surveyor verified minimum 2.0000 acres threshold',
@@ -421,7 +421,7 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
           proj_cd: 'PRJ001',
           nominee_pan_hash: nomineePanHash,
           nominee_name: 'Candidate A',
-          status: 'THRESHOLD_MET',
+          status: 'ACCEPTED',
           pooled_acreage: '2.5000',
           apply_button_unlocked: true,
           signed_form_a_doc_id: 'doc-form-a-999',
@@ -527,7 +527,7 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
 
       expect(result.isSuccess).toBe(true)
       expect(result.value!.state).toBe(EMPLOYMENT_STATES.HQ_SCREENING)
-      expect(result.value!.state).not.toBe(EMPLOYMENT_STATES.POOLING)
+      expect(result.value!.state).not.toBe(EMPLOYMENT_STATES.FORM_V_SUBMITTED)
       expect(mockPrismaClient.process.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,

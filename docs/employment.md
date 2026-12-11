@@ -26,20 +26,21 @@ M10 answers the statutory question:
 
 ---
 
-## 2. The 8 Fail-Closed Statutory Gates
+## 2. The 9 Fail-Closed Statutory Gates
 
-All 8 statutory gates are evaluated in real-time prior to and within the atomic appointment execution. The system operates on a **fail-closed** architecture: if any single condition is not met, the appointment is blocked, `employment.appoint_nominee` returns a typed error, and the database transaction aborts.
+All 9 statutory gates are evaluated in real-time prior to and within the atomic appointment execution. The system operates on a **fail-closed** architecture: if any single condition is not met, the appointment is blocked, `employment.appoint_nominee` returns a typed error, and the database transaction aborts.
 
-| Gate # | Statutory Gate Name | Invariant / Evaluation Rule | Data Source / Tables Checked |
-|---|---|---|---|
-| **①** | **Pool Threshold Met** | Nominee pool must have achieved threshold status (`status = 'THRESHOLD_MET'`) with accumulated acreage $\ge 2.0000$ acres. | `employment.nominee_pool` (`status`, `pooled_acreage`) |
-| **②** | **All Contributions Active** | Zero contributions in `REVOKED` or `CONSUMED` state. Every contributing plot share must remain valid and unencumbered. | `employment.nominee_pool_contribution` (`status = 'ACTIVE'`) |
-| **③** | **Canonical Application State** | Application must be at the final pre-appointment stage: `state = 'WEBSITE_PUBLICATION'`. Direct skips from earlier stages are rejected. | `employment.application` (`state`) |
-| **④** | **21-Day Notice Window Cleared** | The statutory 21-day public notice window must have expired without unresolved disputes. There must be no active `WEBSITE_PUBLICATION` or `EMPLOYMENT_FROZEN` freeze in `disbursement.workflow_freeze`. | `disbursement.workflow_freeze` (`status != 'ACTIVE'`), `application.publication_data` |
-| **⑤** | **Female Nominee Counselling** | If nominee is female (`nominee_gender = 'F'`), Form-XXIII pre-employment counselling must be executed and recorded (`female_counselling_data IS NOT NULL`). N/A for male/transgender. | `employment.application` (`nominee_gender`, `female_counselling_data`) |
-| **⑥** | **Cross-Project PAN Uniqueness** | The nominee's SHA-256 hashed PAN (`payee_pan_hash`) must have **0** prior `JOB_CONSUMED` records across all projects for all time. | `disbursement.entitlement_ledger` (`delta_type = 'JOB_CONSUMED'`) |
-| **⑦** | **Sanctioned Quota Available** | Project must have unconsumed employment quota: `total_emp_sanctioned - COUNT(JOB_CONSUMED) >= 1`. | `master.project` + `disbursement.entitlement_ledger` |
-| **⑧** | **Patta Land Possession** | For any contributing shares classified as patta land (`has_patta_land = true`), physical possession must be formally taken (`poss_status = 'TAKEN'`). | `acquisition.plot_schedule` (`poss_status`), `claims.share_register` |
+|| Gate # | Statutory Gate Name | Invariant / Evaluation Rule | Data Source / Tables Checked ||
+||---|---|---|---|---|
+|| **①** | **Pool Threshold Met** | Nominee pool must have achieved threshold status (`status = 'THRESHOLD_MET'`) with accumulated acreage ≥ 2.0000 acres. | `employment.nominee_pool` (`status`, `pooled_acreage`) ||
+|| **②** | **All Contributions Active** | Zero contributions in `REVOKED` or `CONSUMED` state. Every contributing plot share must remain valid and unencumbered. | `employment.nominee_pool_contribution` (`status = 'ACTIVE'`) ||
+|| **③** | **Canonical Application State** | Application must be at the final pre-appointment stage: `state = 'WEBSITE_PUBLICATION'`. Direct skips from earlier stages are rejected. | `employment.application` (`state`) ||
+|| **④** | **21-Day Notice Window Cleared** | The statutory 21-day public notice window must have expired without unresolved disputes. There must be no active `WEBSITE_PUBLICATION` or `EMPLOYMENT_FROZEN` freeze in `disbursement.workflow_freeze`. | `disbursement.workflow_freeze` (`status != 'ACTIVE'`), `application.publication_data` ||
+|| **⑤** | **Female Nominee Counselling** | If nominee is female (`nominee_gender = 'F'`), Form-XXIII pre-employment counselling must be executed and recorded (`female_counselling_data IS NOT NULL`). N/A for male/transgender. | `employment.application` (`nominee_gender`, `female_counselling_data`) ||
+|| **⑥** | **Cross-Project PAN Uniqueness** | The nominee's SHA-256 hashed PAN (`payee_pan_hash`) must have **0** prior `JOB_CONSUMED` records across all projects for all time. | `disbursement.entitlement_ledger` (`delta_type = 'JOB_CONSUMED'`) ||
+|| **⑦** | **Sanctioned Quota Available** | Project must have unconsumed employment quota: `total_emp_sanctioned - COUNT(JOB_CONSUMED) >= 1`. Fail-closed quota fallback is **0**, never 50. | `master.project` + `disbursement.entitlement_ledger` ||
+|| **⑧** | **Patta Land Possession** | For any contributing shares classified as patta land (`has_patta_land = true`), physical possession must be formally taken (`poss_status = 'TAKEN'`). | `acquisition.plot_schedule` (`poss_status`), `claims.share_register` ||
+|| **⑨** | **Offline Apex Sanctions (Milestone-Recorded)** | All offline corporate approvals must be recorded as evidentiary milestones (`manual_milestone`) before appointment: `MEDICAL_FITNESS_CERTIFICATE`, `POLICE_VERIFICATION_CLEARANCE`, `SCREENING_COMMITTEE_CLEARANCE`, `GAZETTE_PUBLICATION`, `DIRECTOR_PERSONNEL_SANCTION`, `CMD_SANCTION`, `BOARD_RESOLUTION`. These are recorded by HQ L&RE / GM L&RE — CMD, Board, and functional Directors are strictly OFFLINE and never workflow actors. | `master.manual_milestone`, `master.milestone_definition` ||
 
 ---
 
@@ -98,6 +99,34 @@ Operational user logins are strictly **`UNIT`**, **`AREA`**, and **`HQ (LRE)`**.
 
 ---
 
+## 2.4 M9 Multi-Landowner Signed Form-A Lifecycle & REVOKED Hardening (BR-56)
+
+Under statutory CIL R&R Policy 2012, when multiple land losers pool their land holdings to sponsor a single employment candidate, each contributing landowner must execute a separate, distinct statutory Form-A deed for their contributed land share.
+
+| Rule | Invariant |
+|------|-----------|
+| **BR-56.1 Separate Deeds** | Each contributing landowner executes a separate Form-A deed. Uploading one landowner's signed deed never overwrites another's. |
+| **BR-56.2 Contribution-Level Storage** | Signed Form-A deeds stored in `public.file_attachment` under `entity_type: 'nominee_pool_contribution'` linked by `entity_id = contribution_id`. |
+| **BR-56.3 Pool-Level Attachment** | Single-owner pools and primary creator submissions also maintain an attachment at `entity_type: 'nominee_pool'` linked by `entity_id = pool_id`. |
+| **BR-56.4 100% Active Completeness** | `formAUploaded(ctx)` and `ApplyEmploymentUseCase` reject if fewer than 100% of ACTIVE contributions have signed Form-A. `REVOKED` sibling contributions do not block. Zero active contributions or `< minPoolAcreage` fails closed. |
+| **BR-56.5 Draft Exclusion** | Generated blank Form-A PDF (`module: 'GENERATED_FORM_A_DRAFT'`) does NOT satisfy `formAUploaded(ctx)`. |
+| **BR-56.6 Attach/Revoke Invariants** | `AttachSignedFormAUseCase` rejects `REVOKED`/`CONSUMED` contributions and `CONSUMED`/`CANCELLED` pools. Refuses `NOMINEE_POOL` mirroring on partial multi-owner upload (mirrors only at 100% or `activeContribs.length <= 1`). Cleanly removes/unlinks attachments on `signed_form_a_doc_id: null` / `action: 'remove'` (never writes `file_id: null`). `RevokeContributionUseCase` blocks `CONSUMED` contribution/pool and `APPOINTED` / active `APPLICATION_SUBMITTED` applications. Unlinks revoked Form-A attachment, recalculates `pooled_acreage`, preserves `APPLICATION_SUBMITTED`, downgrades `THRESHOLD_MET -> FORMING` below `minPoolAcreage`. |
+
+---
+
+## 2.5 SOP Step 7.F: Advisory Unit Proposal vs HQ GM_LRE Appointment Data
+
+SOP Step 7.F splits the advisory posting recommendation from the final appointment recording:
+
+| Phase | Actor | Schema | Fields | Notes |
+|-------|-------|--------|--------|-------|
+| **Unit Advisory** | Unit / Area Officer | `ProposalDraftSchema` | `recommended_unit_cd`, `recommended_post_title`, `proposal_notes` | Auto-defaults unit from `project_mine.mine_cd` + `'General Mazdoor (Cat-I)'`. **NO `joining_date`** — advisory only. |
+| **HQ Appointment** | GM L&RE only | `AppointNomineeSchema` | `post_title`, `unit_cd`, `joining_date` | Final appointment data written to `employment.application.appointment_data` JSONB. `application.state` is NOT written here — Spine owns state as single writer. |
+
+The Unit advisory `PROPOSAL_DRAFTED` state captures the recommendation; the HQ `APPOINTED` state records the final appointment via atomic `M115 appoint_nominee()`.
+
+---
+
 ## 3. The Atomic Appointment Transaction
 
 ### 3.1 Single Stored Procedure Execution
@@ -151,6 +180,23 @@ Within the same transaction, two ledger entries are written to `disbursement.ent
 1. **`AREA_CONSUMED`:** Deducts the nominee pool acreage (e.g. 2.0000 acres) with reference to `employment_app_id` and `job_serial_code`.
 2. **`JOB_CONSUMED`:** Consumes 1 employment unit for the nominee's `payee_pan_hash` and stores `job_serial_no` and `job_serial_code`.
 
+### 3.6 M114 & M115 Database Invariants (Phase 16 Wave 2)
+
+**M114** (`db/migrations/M114_employment_production_readiness_ddl.sql`) — applied and verified:
+- `chk_pool_status` on `employment.nominee_pool` extended to 5 states: `FORMING`, `THRESHOLD_MET`, `APPLICATION_SUBMITTED`, `CONSUMED`, `CANCELLED`
+- `fn_update_pool_progress()` preserves `APPLICATION_SUBMITTED`/`CONSUMED`/`CANCELLED` — never reverts submitted pools back to `THRESHOLD_MET`
+- `chk_app_state` on `employment.application` includes Part B2 states + `proposal_details`/`appointment_data` JSONB + `DEFAULT 'FORM_V_SUBMITTED'`
+- Partial unique index `uq_emp_app_pool_active` on `employment.application(pool_id) WHERE state <> 'REJECTED'` — 1:N application history preserved
+- Partial unique index `uq_entitlement_ledger_job_consumed_pan` on `disbursement.entitlement_ledger(payee_pan_hash) WHERE delta_type = 'JOB_CONSUMED'` — cross-project PAN anti-duplication backstop
+
+**M115** (`db/migrations/M115_simplify_appoint_nominee_proc.sql`) — applied and verified:
+- `employment.appoint_nominee()` stripped of redundant inline 8-gate SQL checks (gates now executed fail-closed in `WorkflowSpineEngine.route()` + `CheckApplicationGatesUseCase`)
+- Validates `v_app.state = 'WEBSITE_PUBLICATION'` (Part B2 predecessor of `APPOINTED`, NOT `PROPOSAL_DRAFTED`)
+- Writes `appointment_data` JSONB (`post_title`, `unit_cd`, `joining_date`) — does NOT write `application.state` (Spine owns state as single writer)
+- Removed `EXCEPTION WHEN OTHERS` swallow — replaced with `RAISE EXCEPTION` so `WorkflowSpineEngine.route()` can roll back the transaction cleanly (fail-closed)
+- Return tuple: `(out_success BOOLEAN, out_serial_code VARCHAR, out_sequence INTEGER, out_ledger_id UUID, out_message TEXT)`
+- `DROP FUNCTION IF EXISTS` + `CREATE OR REPLACE` — return type change handled cleanly
+
 ---
 
 ## 4. The 6 Database Corrections (M40 Suite)
@@ -177,11 +223,11 @@ The M40 migration resolved six fundamental schema anomalies to ensure statutory 
    - `pool_id` $\rightarrow$ `employment.nominee_pool(pool_id)`
    - `share_reg_id` $\rightarrow$ `claims.share_register(share_reg_id)`
    - *(Note: In PostgreSQL database `employment.nominee_pool_contribution` only has physical foreign keys to `employment.nominee_pool` and `claims.share_register`. There is no direct physical foreign key constraint to `claims.form_i_claim`. Any claim linkage is via scalar `form_i_claim_id` or resolved via `claims.share_register`; Prisma cannot provide a relation `form_i_claim` on `employment_nominee_pool_contribution`. Canonical read (Option i, 2026-10-01): `include: { share_register: true }` + one batched `form_i_claim.findMany({ where: { id: { in: ids } } })` keyed by `form_i_claim_id ?? share_register.claim_id`; `npx tsc --noEmit` clean.)*
-5. **Canonical 9-State CHECK Constraint:** Standardized `employment.application.state` to:
-   - `POOLING`
-   - `THRESHOLD_MET`
+5. **Canonical 8-State CHECK Constraint:** Standardized `employment.application.state` to Part B2 states:
    - `FORM_V_SUBMITTED`
+   - `ACCEPTED`
    - `UNIT_VERIFICATION`
+   - `PROPOSAL_DRAFTED`
    - `AREA_VERIFICATION`
    - `HQ_SCREENING`
    - `WEBSITE_PUBLICATION`
@@ -302,13 +348,13 @@ The primary workspace interface is implemented in [`src/shared/components/coalrr
    - Real-time search across nominee names, PANs, and application codes.
    - Filter pills for canonical states with live count badges.
    - Threshold progress indicators showing pooled acreage vs. the 2.0000-acre requirement.
-2. **Center Panel (Cols 4-8) — Dossier & 8-Gate Verification:**
+2. **Center Panel (Cols 4-8) — Dossier & 9-Gate Verification:**
    - 9-stage visual pipeline stepper highlighting progress.
    - Dynamic Form-IX (land consumed) and Form-X (quota consumed) progress bars.
-   - **Live 8-Gate Checklist:** Dynamic inspection card showing real-time pass/fail/pending status of each statutory gate with human-readable error descriptions.
+   - **Live 9-Gate Checklist:** Dynamic inspection card showing real-time pass/fail/pending status of each statutory gate with human-readable error descriptions.
 3. **Right Panel (Cols 9-12) — Appointment Action & Document Center:**
    - **Permanent Job Serial Display:** Highlights `JOB/<projCd>/<NNNN>` with one-click copy-to-clipboard upon appointment.
-   - **Guarded Appointment Button:** Remains disabled until all 8 statutory gates pass.
+   - **Guarded Appointment Button:** Remains disabled until all 9 statutory gates pass.
    - **Confirmation Modal:** Displays confirmation dialog requiring explicit entry of designation, unit code, and joining date before invoking the atomic backend procedure.
    - **Document Generation:** One-click download of formal appointment letter (PDF) and statutory Form-IX / Form-X export registers.
 
@@ -316,11 +362,13 @@ The primary workspace interface is implemented in [`src/shared/components/coalrr
 
 ## 9. Verification & Integration Test Coverage
 
-Test suite file: [`tests/integration/employment/concurrent-appointment.test.ts`](../tests/integration/employment/concurrent-appointment.test.ts)
+Test suite files:
+- [`tests/integration/employment/concurrent-appointment.test.ts`](../tests/integration/employment/concurrent-appointment.test.ts) — 6/6 passing integration tests (concurrency, quota, fail-closed gates)
+- [`tests/unit/employment/employment-production-readiness.test.ts`](../tests/unit/employment/employment-production-readiness.test.ts) — Phase 16.08 acceptance suite: Part B2 8-state progression, SOP Step 7.F, fail-closed 9-Gate matrix, BR-56 multi-landowner Form-A, parity/concurrency/rollback, Part F static invariants
 
-### Test Results Summary (6/6 Passing)
+### Test Results Summary (6/6 Passing Integration)
 
-```
+```bash
 ✓ tests/integration/employment/concurrent-appointment.test.ts (6 tests) 28ms
   ✓ M10 Employment Appointment: Concurrency & Fail-Closed Gate Tests
     ✓ Race Condition: Concurrent Appointment Calls with Quota = 1

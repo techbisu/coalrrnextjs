@@ -1215,3 +1215,25 @@ CBA field dispatch requires all 8 active `POSSESSION_CBA_CHK_*` verification rul
 - A mode conflict is an expected outcome, not an exception: `PrismaRnrPayrollRepository.create()` returns a `Fail` result (`ACQ_MODE_CONFLICT`) and writes no row, and `CreateRnrPayrollUseCase` propagates that `Fail` unchanged. No caller reads a payroll out of a rejected `create()`.
 - Existing rows are auditable without mutating them: `db/queries/rnr_payroll_proposal_mode_divergence.sql` (read-only, manual execution) lists payrolls whose `acq_mode_id` or `is_rfctlarr_mode` flag disagrees with their proposal's mode.
 - Supersession (DEC style): the conflict rule now lives in exactly one predicate, `assertPayrollAcqModeConsistent()` (`src/lib/utils/acq-mode.ts`), replacing the duplicated guards in `PrismaRnrPayrollRepository.create()` and `PopulateRnrPayrollLinesUseCase`. `RnrPayrollData.proposal_acq_mode_id` is a read-only join on the payroll's own `proposal_id` (not a caller-supplied id, and not `findProposalAcqModeId`, which is removed); `PopulateRnrPayrollLinesSchema` no longer takes `proposal_id`.
+
+---
+
+### BR-66: Employment Pool Lifecycle Separation & Single-Writer State Authority
+
+- **Category**: Statutory Employment / Pool Lifecycle / Single-Writer Architecture
+- **Rule Statement**:
+  1. **Pool Lifecycle States**: `employment.nominee_pool.status` transitions strictly: `FORMING -> THRESHOLD_MET -> APPLICATION_SUBMITTED -> CONSUMED | CANCELLED`. `APPLICATION_SUBMITTED` is preserved across `M49` trigger (`fn_update_pool_progress()`), `poolThresholdCheck.job.ts`, and `PrismaNomineePoolRepository` — never reverted to `THRESHOLD_MET` or `FORMING` once set.
+  2. **APPLICATION_SUBMITTED Preservation**: Once a pool transitions to `APPLICATION_SUBMITTED` (linked to a non-`REJECTED`, non-`APPOINTED` `employment.application`), the pool status is immutable except via the Spine-driven appointment flow (`CONSUMED`) or explicit cancellation (`CANCELLED`).
+  3. **Single-Writer State Authority**: `employment.application.state` is written exclusively by `WorkflowSpineEngine.route()`. No use case, API route, or stored procedure may directly write `application.state`. `M115 appoint_nominee()` writes `appointment_data` JSONB only — state transition is driven by Spine after verifying `out_success = true`.
+  4. **Fail-Closed Quota Fallback**: `employmentConfig.defaultQuotaFallback` is `0`, never `50`. When `master.project.total_emp_sanctioned` is unset, the system defaults to zero quota — fail-closed, never fail-open.
+  5. **BR-56 Multi-Landowner 100% Active Signed Form-A**: `formAUploaded(ctx)` and `ApplyEmploymentUseCase` require 100% of ACTIVE contributions to have signed Form-A. `REVOKED` sibling contributions do not block. `GENERATED_FORM_A_DRAFT` (unsigned blank PDF) does not satisfy `formAUploaded`.
+- **Verification Status**: **HOLDS** (Verified 2026-12-10)
+- **Code & Catalog Evidence**:
+  - Config: `src/core/config/employment.config.ts` (`poolStatuses`, `defaultQuotaFallback: 0`, `contributionStatuses`)
+  - Migration: `db/migrations/M114_employment_production_readiness_ddl.sql` (`chk_pool_status` 5 states), `M115_simplify_appoint_nominee_proc.sql` (single-writer, `appointment_data` JSONB, `RAISE EXCEPTION` fail-closed)
+  - Repository: `src/infrastructure/persistence/repositories/PrismaNomineePoolRepository.ts` (preserves `APPLICATION_SUBMITTED`/`CONSUMED`/`CANCELLED`)
+  - Job: `src/core/jobs/handlers/poolThresholdCheck.job.ts` (excludes `CONSUMED`, `APPLICATION_SUBMITTED`, `CANCELLED` from correction)
+  - Engine: `src/core/workflow/spine/engine.ts` (`WorkflowSpineEngine.route()` — single writer of `process.state`)
+  - Use Case: `src/application/use-cases/employment/AppointNomineeUseCase.ts` (verifies `out_success` before state transition)
+- **Last Verified**: 2026-12-10
+

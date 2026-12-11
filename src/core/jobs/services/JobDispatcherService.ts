@@ -24,6 +24,7 @@ import { form3WindowExpirySweepJob } from '../handlers/form3WindowExpirySweep.jo
 import { rfctlarrLapsingSweepJob } from '../handlers/rfctlarrLapsingSweep.job'
 import { grievanceEscalationSweepJob } from '../handlers/grievanceEscalationSweep.job'
 import { unclaimedShareSweepJob } from '../handlers/unclaimedShareSweep.job'
+import { employmentReconciliationJob } from '../handlers/employmentReconciliation.job'
 
 // Job Registry — add new handlers here, never use magic strings at call sites
 export const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
@@ -47,6 +48,7 @@ export const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
   rfctlarrLapsingSweep:    rfctlarrLapsingSweepJob,
   grievanceEscalationSweep: grievanceEscalationSweepJob,
   unclaimedShareSweep:     unclaimedShareSweepJob,
+  employmentReconciliation: employmentReconciliationJob,
 }
 
 import type { Queue } from 'bullmq'
@@ -72,6 +74,7 @@ export const SYSTEM_SCOPED_JOBS = new Set([
   'rfctlarrLapsingSweep',
   'grievanceEscalationSweep',
   'unclaimedShareSweep',
+  'employmentReconciliation',
 ])
 
 export class JobDispatcherService {

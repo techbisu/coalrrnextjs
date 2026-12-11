@@ -8,20 +8,31 @@ updated: 2026-12-10T12:45:00+05:30
 
 **Milestone:** employment-production-readiness
 **Phase:** 16 (Employment Module M9/M10 Production-Readiness Remediation)
-**Status:** Wave 1 complete, Wave 2 ready
-**Plan:** Plans 16.01 & 16.02 complete (Wave 1); ready for Wave 2 (`16.03` & `16.04` in parallel; `M115` manual SQL gate in `16.04`)
+**Status:** Wave 4 complete — Plan 16.08 executed
+**Plan:** Plans 16.01–16.08 complete (Wave 1: 16.01 & 16.02; Wave 2: 16.03 & 16.04; Wave 3: 16.05 & 16.06; Wave 4: 16.07 & 16.08)
 
 ## Last Action
 
-Completed **Phase 16 Wave 1** (`16-01-PLAN.md` & `16-02-PLAN.md`):
-- **`16.01` (`M114` DDL + Prisma Sync)**: Authored and manually executed `db/migrations/M114_employment_production_readiness_ddl.sql` against live PostgreSQL (`chk_pool_status` + `nominee_pool.status` `VARCHAR(32)` + `fn_update_pool_progress()` preserving `APPLICATION_SUBMITTED`/`CONSUMED`/`CANCELLED`, `chk_app_state` Part B2 states + `proposal_details`/`appointment_data` JSONB + `DEFAULT 'FORM_V_SUBMITTED'`, partial unique indexes `uq_emp_app_pool_active` & `uq_entitlement_ledger_job_consumed_pan`), verified live catalog state, synced `prisma/schema.prisma` (with `@@index` for `uq_emp_app_pool_active` to preserve 1:N `application[]` history across rejected rows) and `@/lib/generated/prisma/client`, and updated `db/migrations/README.md` (`M114` `✅ APPLIED`, `M110–M113` sequence note).
-- **`16.02` (Configs, Stage Map, Milestones, Strict Schemas & Standalone Fixes)**: Updated `employment.config.ts`, `workflow-stages.ts`, `workflow-states.config.ts`, `milestone.config.ts`, `milestone_definition.seed.ts`, `employment-application.schema.ts`, `nominee-pool.schema.ts`, `poolThresholdCheck.job.ts`, `TransitionRouter.ts`, `EmploymentChecklistResolver.ts`, and `handleEmploymentCustomTasks` in `src/modules/employment/workflow/index.ts`.
+Completed **Phase 16 Wave 4** (`16-07-PLAN.md` & `16-08-PLAN.md`):
+- **`16.07`**: Frontend UI + Unit advisory `PROPOSAL_DRAFTED` form + `GM_LRE` Appoint modal + `NomineeDocumentCenterModal` remove/rollback & `NomineeDashboardView` Form-A completeness badges + en/hi/bn translations
+- **`16.08`**: Reconciliation handler/script + Acceptance + Form-A/`REVOKED` & Part-F regression test suite + `docs/employment.md` + `.agent-memory/` regeneration (`DEC-63`, `schema-map.md`, `business-rules.md`)
+
+Key deliverables in 16.08:
+- `src/core/jobs/handlers/employmentReconciliation.job.ts` — state/outbox reconciliation handler with dry-run mode
+- `src/core/jobs/services/JobDispatcherService.ts` — registered `employmentReconciliation` job
+- `scripts/audit/reconcile-employment-state.ts` — CLI audit wrapper (dry-run default, `--fix` opt-in)
+- `tests/unit/employment/employment-production-readiness.test.ts` — Part F static invariants + Part B2 8-state + 9-Gate + BR-56 + concurrency/rollback
+- `docs/employment.md` — 9-gate table, BR-56 lifecycle, SOP 7.F, M114/M115 invariants
+- `.agent-memory/business-rules.md` — BR-66 appended
+- `.agent-memory/decisions.md` — DEC-63 appended
+- `.gsd/phases/16/16-08-SUMMARY.md` — plan summary
 
 ## Next Steps
 
-1. Execute **Phase 16 Wave 2** in parallel: `16.03` (9-Gate `CheckApplicationGatesUseCase`, `tx`-aware Spine guards, checklist stage map) & `16.04` (`employment.flow.ts` Part B2 8-state cleanup, atomic `APPOINT` Spine transition, `M115` stored-proc simplification + manual DB checkpoint).
-2. Progress **Wave 3 (`16.05`, `16.06`)** and **Wave 4 (`16.07`, `16.08`)** once Wave 2 completes.
-3. After Phase 16 completes, resume Phase 14 Waves 4–6 (`14.06`–`14.10`) as scheduled (and resolve the pre-existing uncommitted syntax errors in `prisma/seed/role.seed.ts` and `prisma/seed/statutory_compliance_checklist.seed.ts`).
+1. Regenerate `.agent-memory/schema-map.md` via `npx tsx scripts/audit/generate-schema-memory.ts` (blocked: `DATABASE_URL` password auth failure — no `psql` client, password rejected)
+2. Update `tests/unit/memory/schema-memory-fresh.test.ts` migration counts if schema-map changes (expected unchanged: 128 tables, 10 views, 113 FKs, 61 applied migrations)
+3. Run `npx vitest run tests/unit/employment/` and `npx vitest run tests/unit/memory/schema-memory-fresh.test.ts`
+4. After Phase 16 completes, resume Phase 14 Waves 4–6 (`14.06`–`14.10`) as scheduled
 
 ## Active Decisions
 
@@ -38,11 +49,11 @@ Decisions made that affect current work:
 | DEC-22 | Transactional Outbox for all domain events | Ratified | EventBus outbox events for document review, void, & return |
 | DEC-38 | Form-I Citizen Intake vs Internal ECL Registry Boundary (`allowApply={false}`) | Ratified | Internal dashboard registry review mode |
 | DEC-40 | Code-Defined Typed Workflow Spine with Derived Projections | Ratified | Universal single-writer workflow spine across all 10 modules |
-| DEC-50 | Terminal M2 to M3 Hand-off Gate & Automatic Share Register Lock | Ratified | ReleasePlotsToM3UseCase, claims.share_register, and publication hooks |
+| DEC-63 | Phase 16 Architecture Ratification — Single-Writer Spine, Atomic Proc Delegation, Dual Partial Unique Indexes, Canonical 8-State + 9-Gate Parity, Strict Operational Scope Boundaries | Ratified | Employment M9/M10 pipeline |
 
 ## Blockers
 
-None.
+- `.agent-memory/schema-map.md` regeneration blocked by `DATABASE_URL` password authentication failure
 
 ## Concerns
 

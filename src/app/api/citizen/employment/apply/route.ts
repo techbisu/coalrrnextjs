@@ -44,10 +44,7 @@ export async function GET(request: NextRequest) {
             share_register: true,
           },
         },
-        application: {
-          orderBy: { entry_ts: 'desc' },
-          take: 1,
-        },
+        application: true,
         land_owner: true,
         project: true,
       },
@@ -258,7 +255,7 @@ export async function GET(request: NextRequest) {
       }
 
       const khatianNo = contrib.share_register?.khatian_no || matchedPlot?.khatian_no || 'NA'
-      const mouza = mouzaInfo?.mouza_en || contrib.share_register?.mouza || contrib.share_register?.village_name || 'KOTALSHOLE'
+      const mouza = mouzaInfo?.mouza_en || contrib.share_register?.mouza || contrib.share_register?.village_name || null
       const jlNo = (sched?.jl_no ? String(sched.jl_no) : '') || (mouzaInfo?.jl_no ? String(mouzaInfo.jl_no) : '') || (contrib.share_register?.jl_no ? String(contrib.share_register.jl_no) : '')
       const landownerName = contrib.share_register?.landowner_name || claim?.claimant_name || pool.land_owner?.full_name || 'Landowner'
 
@@ -275,7 +272,7 @@ export async function GET(request: NextRequest) {
     })
 
     // Check existing application data if any
-    const existingApp = pool.application?.[0]
+    const existingApp = pool.application
     const existingFormV = (existingApp?.form_v_data as Record<string, any>) || {}
     const existingFormVI = (existingApp?.form_vi_data as Record<string, any>) || {}
 

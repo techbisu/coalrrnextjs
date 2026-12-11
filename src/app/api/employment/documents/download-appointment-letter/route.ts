@@ -59,16 +59,13 @@ export async function GET(req: NextRequest) {
             include: { share_register: true },
           },
           land_owner: true,
-          application: {
-            take: 1,
-            orderBy: { entry_ts: 'desc' },
-          },
+          application: true,
           project: true,
         },
       });
 
-      if (pool?.application?.[0]) {
-        app = pool.application[0];
+      if (pool?.application) {
+        app = pool.application;
       }
     }
 

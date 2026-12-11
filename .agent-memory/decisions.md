@@ -1383,3 +1383,24 @@ possession milestones present) — `db/migrations/README.md` was stale, not the 
   3. `text-white` is confined to `bg-brand` (`text-brand-foreground`), `bg-destructive`, and pairs that own a `-foreground` token.
   4. Verification for status-colour changes must compile the real theme and assert each utility emits CSS (a class that is silently dropped is indistinguishable from a correct one at review time).
 - **Consequences**: The workflow routing surface (14 components) is token-correct in light and dark. ~3,300 numbered-status occurrences remain outside the workflow module (citizen, admin, claims, payroll, registration, checklist) and still render unstyled; that sweep must apply the same mapping before an ESLint guard for numbered status classes can be enabled.
+
+---
+
+### DEC-63: Phase 16 Architecture Ratification — Employment Single-Writer Spine, Atomic Proc Delegation, Dual Partial Unique Indexes, Canonical 8-State + 9-Gate Parity, Strict Operational Scope Boundaries
+
+- **Date**: 2026-12-10
+- **Status**: **RATIFIED & BINDING** (Implemented across Plans 16.01–16.08; verified via `npx tsc --noEmit` zero source errors)
+- **Context**: Phase 16 remediated Employment M9/M10 production-readiness gaps across the workflow engine, SQL procedures, database constraints, use cases, API routes, background jobs, repositories, and frontend components. Critical single-writer violations, fail-open error swallows, schema/constraint gaps, role-fallback bypasses, and workflow-to-UI drift were identified and closed.
+- **Decision**:
+  1. **Employment Single-Writer Spine**: `WorkflowSpineEngine.route()` is the sole authorized writer of `employment.application.state` and `public.process.state`. `M115 appoint_nominee()` writes `appointment_data` JSONB only — state transition driven by Spine after verifying `out_success = true`. No competing writers (`ApplyEmploymentUseCase`, `PATCH /api/employment/[id]`, `handleEmploymentTransition`, or direct SQL) may write `application.state`.
+  2. **Atomic Proc Delegation (M115)**: `employment.appoint_nominee()` simplified — redundant inline 8-gate SQL checks stripped, `application.state` write removed, `EXCEPTION WHEN OTHERS` swallow replaced with `RAISE EXCEPTION` (fail-closed). Validates `v_app.state = 'WEBSITE_PUBLICATION'`. Returns `(out_success, out_serial_code, out_sequence, out_ledger_id, out_message)`.
+  3. **Dual Partial Unique Indexes (M114)**: `uq_emp_app_pool_active` on `employment.application(pool_id) WHERE state <> 'REJECTED'` preserves 1:N application history. `uq_entitlement_ledger_job_consumed_pan` on `disbursement.entitlement_ledger(payee_pan_hash) WHERE delta_type = 'JOB_CONSUMED'` enforces cross-project PAN anti-duplication.
+  4. **Canonical 8-State + 9-Gate Parity**: Part B2 8-state machine (`FORM_V_SUBMITTED -> ACCEPTED -> UNIT_VERIFICATION -> PROPOSAL_DRAFTED -> AREA_VERIFICATION -> HQ_SCREENING -> WEBSITE_PUBLICATION -> APPOINTED` + `REJECTED`) with 9 fail-closed statutory gates (including Gate 9: Offline Apex Sanctions recorded as `manual_milestone`). `eightGatesPass` vs `CheckApplicationGatesUseCase` parity enforced inside `ctx.tx`.
+  5. **Strict Operational Scope Boundaries**: Operational logins strictly `UNIT`/`AREA`/`HQ (L&RE)`. CMD, Board, functional Directors, Ministry are strictly OFFLINE — never workflow actors or login blockers. Their sanctions recorded via `manual_milestone` only. Tier permission checks via `RoleHierarchyResolver.matches()` or tier permission holding — never role aliases.
+- **Consequences**:
+  - Zero competing writers on `employment.application.state` — single-writer Spine architecture enforced
+  - Fail-closed quota fallback of 0 (never 50) — no silent over-allocation
+  - Offline apex governance modeled as evidentiary milestones, not interactive workflow steps
+  - Complete acceptance + static regression test suite (`tests/unit/employment/employment-production-readiness.test.ts`) proving end-to-end readiness
+  - `docs/employment.md` updated with 9-gate table, BR-56 lifecycle, SOP 7.F boundary, M114/M115 invariants
+

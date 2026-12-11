@@ -250,6 +250,12 @@ describe('Wave 3: Nominee Pool Aggregation & Employment Eligibility (BR-10, BR-1
         if (!p) return null
         return { own_share_acres: p.own_share_acres, opted_monetary_in_lieu: p.opted_monetary_in_lieu }
       }),
+      countSignedFormAContributions: vi.fn(async (poolId) => {
+        return contributions.filter((c) => c.pool_id === poolId && c.status === 'ACTIVE' && Boolean(c.signed_form_a_doc_id)).length
+      }),
+      countActiveContributions: vi.fn(async (poolId) => {
+        return contributions.filter((c) => c.pool_id === poolId && c.status === 'ACTIVE').length
+      }),
     }
 
     createUseCase = new CreateNomineePoolUseCase(mockRepo)

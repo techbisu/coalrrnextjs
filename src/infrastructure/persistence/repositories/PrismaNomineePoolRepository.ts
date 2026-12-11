@@ -59,8 +59,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
             job_serial_code: true,
             job_serial_no: true,
           },
-          orderBy: { entry_ts: 'desc' },
-        },
+          },
         _count: {
           select: { nominee_pool_contribution: true }
         },
@@ -1215,9 +1214,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       include: {
         project: true,
         land_owner: true,
-        application: {
-          orderBy: { entry_ts: 'desc' },
-        },
+        application: true,
         nominee_pool_contribution: {
           include: {
             share_register: {

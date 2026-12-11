@@ -2148,6 +2148,46 @@ BEGIN
     );
   END IF;
 
+  -- Gate 9: Statutory Offline Milestones (COMPLETED) for APPOINTED Application
+  INSERT INTO public.manual_milestone (
+    id, entity_type, entity_id, milestone_type,
+    authority_name, reference_no, sent_at, received_at,
+    outcome, remarks, entry_by, entry_ts, updt_ts, updt_by
+  )
+  SELECT
+    gen_random_uuid(),
+    'employment_application',
+    v_application_id::text,
+    v.milestone_type,
+    v.authority_name,
+    v.reference_no,
+    v.sent_at,
+    v.received_at,
+    'COMPLETED',
+    v.remarks,
+    'system',
+    clock_timestamp(),
+    clock_timestamp(),
+    'system'
+  FROM (
+    VALUES
+      ('SCREENING_COMMITTEE_CLEARANCE', 'HQ 3-Member Screening Committee (L&RE)', 'ECL/HQ/LRE/SC/2026/0104', '2026-10-08T10:00:00Z'::timestamptz, '2026-10-10T16:30:00Z'::timestamptz, 'Recommended 2.2500 ac pool for Rajesh Sahoo (Cat-I General Mazdoor)'),
+      ('GAZETTE_PUBLICATION', 'ECL HQ Public Notice Portal & Gazette Cell', 'ECL/NOTICE/EMP/2026/4101-01', '2026-10-12T00:00:00Z'::timestamptz, '2026-11-02T23:59:59Z'::timestamptz, '21-day statutory public objection window completed with 0 objections'),
+      ('MEDICAL_FITNESS_CERTIFICATE', 'Colliery Medical Board (IME), Bankola Area', 'ECL/MED/IME/2026/4101-088', '2026-10-18T09:00:00Z'::timestamptz, '2026-10-20T14:00:00Z'::timestamptz, 'Form-XXII Initial Medical Examination (IME) declared FIT (Category A-1)'),
+      ('POLICE_VERIFICATION_CLEARANCE', 'Office of Superintendent of Police, Paschim Bardhaman', 'WB/PB/VR/2026/1941-77', '2026-10-15T11:00:00Z'::timestamptz, '2026-10-28T15:45:00Z'::timestamptz, 'Character & antecedents verification cleared with zero adverse remarks'),
+      ('DIRECTOR_PERSONNEL_SANCTION', 'Director (Personnel), Eastern Coalfields Limited', 'ECL/HQ/DP/EMP/2026/0412', '2026-11-03T10:30:00Z'::timestamptz, '2026-11-05T17:00:00Z'::timestamptz, 'Offline administrative consent recorded for land-loser employment'),
+      ('CMD_SANCTION', 'Chairman-cum-Managing Director, ECL', 'ECL/HQ/CMD/SANCTION/2026/0198', '2026-11-06T10:00:00Z'::timestamptz, '2026-11-08T16:15:00Z'::timestamptz, 'Offline CMD executive sanction order for appointment & serial allocation'),
+      ('BOARD_RESOLUTION', 'Corporate Board of Directors, ECL', 'ECL/BOARD/RES/2026/11-04', '2026-11-09T11:00:00Z'::timestamptz, '2026-11-10T18:00:00Z'::timestamptz, 'Corporate Board resolution ratifying land-loser employment appointment')
+  ) AS v(milestone_type, authority_name, reference_no, sent_at, received_at, remarks)
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM public.manual_milestone m
+    WHERE m.entity_type = 'employment_application'
+      AND m.entity_id = v_application_id::text
+      AND m.milestone_type = v.milestone_type
+      AND m.outcome = 'COMPLETED'
+  );
+
   RAISE NOTICE 'Enterprise demo pipeline and stage fixtures successfully reconciled across M2, M3, M4, M5, M6, M7, M8, M9, M10, and Citizen Portal!';
 END $$;
 

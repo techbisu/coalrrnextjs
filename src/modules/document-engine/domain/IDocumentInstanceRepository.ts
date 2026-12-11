@@ -63,6 +63,7 @@ export interface IDocumentInstanceRepository {
   create(data: Partial<document_instance> & { template_code: string; application_id: string }): Promise<document_instance>
   update(id: string, data: Partial<document_instance>, generationLeaseToken?: string): Promise<document_instance>
   assertGenerationLease?(instanceId: string, token: string): Promise<void>
+  renewGenerationLease?(instanceId: string, token: string): Promise<boolean>
   addAuditLog(log: any): Promise<any>
   claimForGeneration(instanceId: string): Promise<{ claimed: boolean; currentStatus?: string; notFound?: boolean }>
   rollbackGenerationClaim(instanceId: string): Promise<void>

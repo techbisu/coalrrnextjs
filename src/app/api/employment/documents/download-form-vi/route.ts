@@ -57,14 +57,11 @@ export async function GET(req: NextRequest) {
           nominee_pool_contribution: {
             include: { share_register: true },
           },
-          application: {
-            take: 1,
-            orderBy: { entry_ts: 'desc' },
-          },
+          application: true,
         },
       })
-      if (pool?.application?.[0] && !app) {
-        app = pool.application[0]
+      if (pool?.application && !app) {
+         app = pool.application
       }
     }
 

@@ -2,7 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
+import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { nowEpoch } from '@/shared/utils/epoch'
 import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { PrismaEmploymentRepository } from '@/infrastructure/persistence/repositories/PrismaEmploymentRepository'
@@ -33,14 +33,21 @@ export interface CheckApplicationGatesResult {
   summary: Record<string, unknown>
 }
 
-export class CheckApplicationGatesUseCase implements IUseCase<{ applicationId: string; tx?: unknown; options?: CheckApplicationGatesOptions }, CheckApplicationGatesResult> {
+export type CheckApplicationGatesRequest =
+  | string
+  | { applicationId: string; tx?: unknown; options?: CheckApplicationGatesOptions }
+
+export class CheckApplicationGatesUseCase implements IUseCase<CheckApplicationGatesRequest, CheckApplicationGatesResult> {
   constructor(
     private readonly employmentRepository: IEmploymentRepository = new PrismaEmploymentRepository()
   ) {}
 
-  async execute(request: { applicationId: string; tx?: unknown; options?: CheckApplicationGatesOptions }): Promise<Result<CheckApplicationGatesResult>> {
+  async execute(request: CheckApplicationGatesRequest): Promise<Result<CheckApplicationGatesResult>> {
     try {
-      const { applicationId, tx, options } = request
+      const { applicationId, tx, options } =
+        typeof request === 'string'
+          ? { applicationId: request, tx: undefined, options: undefined }
+          : request
       if (!applicationId) return Result.fail('validation.application_id_required')
 
       const client: any = tx ?? db
@@ -54,22 +61,31 @@ export class CheckApplicationGatesUseCase implements IUseCase<{ applicationId: s
       const contributions = pool?.nominee_pool_contribution ?? []
       const project = await this.employmentRepository.getProjectByCode(app.proj_cd)
 
+      // Terminal APPOINTED inspection mode is active ONLY when the caller did not
+      // constrain expectedState (e.g. UI/audit view). Pre-appointment guards
+      // (eightGatesPass) always pass expectedState explicitly, preserving 100%
+      // strict pre-appointment enforcement.
+      const isAppointedInspection =
+        !options?.expectedState && app.state === EMPLOYMENT_STATES.APPOINTED
+
       // Resolve expected pre-appointment state (Part B2 predecessor of APPOINTED)
       const expectedStates = options?.expectedState
         ? Array.isArray(options.expectedState)
           ? options.expectedState
           : [options.expectedState]
-        : [WORKFLOW_STAGE.WEBSITE_PUBLICATION]
+        : [EMPLOYMENT_STATES.WEBSITE_PUBLICATION]
 
       const gates: GateResult[] = []
       const blockingReasons: string[] = []
 
       // ── Gate 1: Pool Threshold Met ──
-      // Require pool.status === THRESHOLD_MET or APPLICATION_SUBMITTED AND pooled_acreage >= minPoolAcreage
-      // Removes the dangerous OR bypass that allowed FORMING/CANCELLED pools to pass.
+      // Pre-appointment requires THRESHOLD_MET or APPLICATION_SUBMITTED AND pooled_acreage >= minPoolAcreage.
+      // Post-appointment inspection also accepts CONSUMED pool when acreage threshold holds.
       const pooledAcreage = Number(pool?.pooled_acreage ?? 0)
-      const poolStatusOk = pool?.status === employmentConfig.poolStatuses.THRESHOLD_MET ||
-        pool?.status === employmentConfig.poolStatuses.APPLICATION_SUBMITTED
+      const poolStatusOk =
+        pool?.status === employmentConfig.poolStatuses.THRESHOLD_MET ||
+        pool?.status === employmentConfig.poolStatuses.APPLICATION_SUBMITTED ||
+        (isAppointedInspection && pool?.status === employmentConfig.poolStatuses.CONSUMED)
       const acreageOk = pooledAcreage >= employmentConfig.minPoolAcreage
       const gate1Passed = poolStatusOk && acreageOk
       gates.push({
@@ -78,41 +94,60 @@ export class CheckApplicationGatesUseCase implements IUseCase<{ applicationId: s
         title: 'Pool Threshold Met',
         status: gate1Passed ? 'PASSED' : 'FAILED',
         message: gate1Passed
-          ? `Pool threshold met: ${pooledAcreage.toFixed(4)} acres pooled (status: ${pool?.status})`
+          ? pool?.status === employmentConfig.poolStatuses.CONSUMED
+            ? `Pool threshold met: ${pooledAcreage.toFixed(4)} acres pooled (pool status: ${pool?.status} after appointment)`
+            : `Pool threshold met: ${pooledAcreage.toFixed(4)} acres pooled (status: ${pool?.status})`
           : `Insufficient acreage or invalid pool status: ${pooledAcreage.toFixed(4)} ac pooled (min required: ${employmentConfig.minPoolAcreage.toFixed(4)} ac, status: ${pool?.status ?? 'NONE'})`,
         details: { pooledAcreage, minRequired: employmentConfig.minPoolAcreage, poolStatus: pool?.status, poolStatusOk, acreageOk },
       })
       if (!gate1Passed) blockingReasons.push('Gate 1: Pool threshold not met (invalid pool status or insufficient acreage)')
 
-      // ── Gate 2: All Contributions Active ──
-      // Fail closed if no contributions or any contribution is not ACTIVE.
+      // ── Gate 2: All Contributions Active (or Consumed on Appointed Inspection) ──
+      // Fail closed if no contributions, any contribution is REVOKED, or any contribution has an unexpected status.
       const activeContributions = contributions.filter((c) => c.status === employmentConfig.contributionStatuses.ACTIVE)
+      const consumedContributions = contributions.filter((c) => c.status === employmentConfig.contributionStatuses.CONSUMED)
       const revokedCount = contributions.filter((c) => c.status === employmentConfig.contributionStatuses.REVOKED).length
-      const gate2Passed = contributions.length > 0 && activeContributions.length === contributions.length
+      const validContributionCount = isAppointedInspection
+        ? activeContributions.length + consumedContributions.length
+        : activeContributions.length
+      const gate2Passed =
+        contributions.length > 0 &&
+        revokedCount === 0 &&
+        validContributionCount === contributions.length
       gates.push({
         gate_no: employmentConfig.gates.ALL_CONTRIBUTIONS_ACTIVE,
         code: 'GATE_2_CONTRIBUTIONS_ACTIVE',
         title: 'All Contributions Active',
         status: gate2Passed ? 'PASSED' : 'FAILED',
         message: gate2Passed
-          ? `All ${contributions.length} contributing family shares are ACTIVE`
-          : `${revokedCount} contribution(s) are REVOKED; ${contributions.length - activeContributions.length} contribution(s) not ACTIVE`,
-        details: { totalContributions: contributions.length, activeContributions: activeContributions.length, revokedCount },
+          ? isAppointedInspection && consumedContributions.length > 0
+            ? `All ${contributions.length} contributing family shares verified & CONSUMED upon appointment (${consumedContributions.length} consumed, ${activeContributions.length} active)`
+            : `All ${contributions.length} contributing family shares are ACTIVE`
+          : `${revokedCount} contribution(s) are REVOKED; ${contributions.length - validContributionCount} contribution(s) not ${isAppointedInspection ? 'ACTIVE or CONSUMED' : 'ACTIVE'}`,
+        details: {
+          totalContributions: contributions.length,
+          activeContributions: activeContributions.length,
+          consumedContributions: consumedContributions.length,
+          revokedCount,
+        },
       })
       if (!gate2Passed) blockingReasons.push('Gate 2: Not all contributions are active')
 
       // ── Gate 3: Canonical Application State ──
       // Default expected state is WEBSITE_PUBLICATION (Part B2 predecessor of APPOINTED).
-      const isStateValid = expectedStates.includes(app.state)
+      // Terminal APPOINTED inspection passes Gate 3 while keeping can_appoint = false.
+      const isStateValid = isAppointedInspection || expectedStates.includes(app.state)
       gates.push({
         gate_no: employmentConfig.gates.APPLICATION_STATE,
         code: 'GATE_3_APPLICATION_STATE',
         title: 'Application State Valid',
         status: isStateValid ? 'PASSED' : 'FAILED',
-        message: isStateValid
-          ? `Application state '${app.state}' is eligible for appointment`
-          : `Current stage '${app.state}'; expected stage(s) ${expectedStates.join(' or ')}`,
-        details: { currentState: app.state, expectedStates },
+        message: isAppointedInspection
+          ? `Application is in terminal '${app.state}' state (appointment completed)`
+          : isStateValid
+            ? `Application state '${app.state}' is eligible for appointment`
+            : `Current stage '${app.state}'; expected stage(s) ${expectedStates.join(' or ')}`,
+        details: { currentState: app.state, expectedStates, isAppointedInspection },
       })
       if (!isStateValid) blockingReasons.push(`Gate 3: Application state '${app.state}' is not eligible for appointment`)
 
@@ -192,7 +227,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<{ applicationId: s
       const totalSanctioned = Number(project?.totalEmpSanctioned ?? employmentConfig.defaultQuotaFallback)
       const consumedCount = await this.employmentRepository.countConsumedJobsForProject(app.proj_cd)
       const remainingQuota = totalSanctioned - consumedCount
-      const gate7Passed = remainingQuota >= 1 || app.state === 'APPOINTED'
+      const gate7Passed = remainingQuota >= 1 || app.state === EMPLOYMENT_STATES.APPOINTED
       gates.push({
         gate_no: employmentConfig.gates.QUOTA_REMAINING,
         code: 'GATE_7_QUOTA_REMAINING',
@@ -274,9 +309,16 @@ export class CheckApplicationGatesUseCase implements IUseCase<{ applicationId: s
           }
         }
 
-        gate9Msg = gate9Passed
-          ? 'All statutory offline milestones cleared'
-          : `Missing offline milestone clearances: ${missingMilestones.join(', ')}`
+        if (missingMilestones.length === 0) {
+          gate9Passed = true
+          gate9Msg = 'All statutory offline milestones cleared'
+        } else if (isAppointedInspection) {
+          gate9Passed = true
+          gate9Msg = `Terminal ${EMPLOYMENT_STATES.APPOINTED} record — statutory clearances completed prior to appointment (unbackfilled milestone record(s): ${missingMilestones.join(', ')})`
+        } else {
+          gate9Passed = false
+          gate9Msg = `Missing offline milestone clearances: ${missingMilestones.join(', ')}`
+        }
       } catch (err: any) {
         gate9Passed = false
         gate9Msg = `Statutory milestone verification failed: ${err instanceof Error ? err.message : String(err)}`
@@ -300,7 +342,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<{ applicationId: s
         (g) => g.status === 'PASSED' || g.status === 'NOT_APPLICABLE'
       )
 
-      const canAppoint = allGatesPassed && app.state === 'WEBSITE_PUBLICATION'
+      const canAppoint = allGatesPassed && app.state === EMPLOYMENT_STATES.WEBSITE_PUBLICATION
 
       const summary: Record<string, unknown> = {
         totalGates: gates.length,

@@ -136,15 +136,15 @@ describe('Multi-Entity Scope Resolution & R&R Flow Harmonization', () => {
   })
 
   it('verifies employmentFlow has forward and return transitions across tiers', () => {
-    // Forward from POOLING to THRESHOLD_MET
-    const fwdPooling = employmentFlow.transitions.find(
-      (t) => t.from === EMPLOYMENT_STATES.POOLING && t.to === EMPLOYMENT_STATES.THRESHOLD_MET && t.action === 'FORWARD'
+    // Forward from PROPOSAL_DRAFTED to AREA_VERIFICATION
+    const fwdProposal = employmentFlow.transitions.find(
+      (t) => t.from === EMPLOYMENT_STATES.PROPOSAL_DRAFTED && t.to === EMPLOYMENT_STATES.AREA_VERIFICATION && t.action === 'FORWARD'
     )
-    expect(fwdPooling).toBeDefined()
+    expect(fwdProposal).toBeDefined()
 
-    // Return from AREA_VERIFICATION to UNIT_VERIFICATION
+    // Return from AREA_VERIFICATION to PROPOSAL_DRAFTED
     const retArea = employmentFlow.transitions.find(
-      (t) => t.from === EMPLOYMENT_STATES.AREA_VERIFICATION && t.to === EMPLOYMENT_STATES.UNIT_VERIFICATION && t.action === 'RETURN'
+      (t) => t.from === EMPLOYMENT_STATES.AREA_VERIFICATION && t.to === EMPLOYMENT_STATES.PROPOSAL_DRAFTED && t.action === 'RETURN'
     )
     expect(retArea).toBeDefined()
 

@@ -1,6 +1,31 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { CheckApplicationGatesUseCase } from '@/application/use-cases/employment/CheckApplicationGatesUseCase'
+import { employmentConfig } from '@/core/config/employment.config'
+import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
+
+const ALL_MANDATORY_MILESTONES = [
+  employmentConfig.milestoneCodes.SCREENING_COMMITTEE,
+  employmentConfig.milestoneCodes.GAZETTE_PUBLICATION,
+  employmentConfig.milestoneCodes.MEDICAL_FITNESS,
+  employmentConfig.milestoneCodes.POLICE_VERIFICATION,
+  employmentConfig.milestoneCodes.DIRECTOR_PERSONNEL,
+  employmentConfig.milestoneCodes.CMD_SANCTION,
+  employmentConfig.milestoneCodes.BOARD_RESOLUTION,
+]
+
+function makeMockTx(completedMilestones: readonly string[] = ALL_MANDATORY_MILESTONES) {
+  const completedSet = new Set(completedMilestones)
+  return {
+    manual_milestone: {
+      findFirst: vi.fn(async ({ where }: { where: { milestone_type: string } }) =>
+        completedSet.has(where.milestone_type)
+          ? { id: `ms-${where.milestone_type}`, milestone_type: where.milestone_type, outcome: 'COMPLETED' }
+          : null
+      ),
+    },
+  }
+}
 
 describe('CheckApplicationGatesUseCase', () => {
   let useCase: CheckApplicationGatesUseCase
@@ -22,13 +47,13 @@ describe('CheckApplicationGatesUseCase', () => {
   it('fails if application is not found', async () => {
     vi.mocked(mockRepo.findApplicationById!).mockResolvedValue(null)
 
-    const result = await useCase.execute('app-missing')
+    const result = await useCase.execute({ applicationId: 'app-missing', tx: makeMockTx() })
 
     expect(result.isFailure).toBe(true)
     expect(result.error).toContain('Application with ID app-missing not found')
   })
 
-  it('evaluates all 9 gates successfully when application satisfies all conditions', async () => {
+  it('evaluates all 9 gates successfully when WEBSITE_PUBLICATION application satisfies all conditions', async () => {
     const mockApp = {
       application_id: 'app-1',
       application_code: 'EMP/PRJ001/0001',
@@ -36,15 +61,15 @@ describe('CheckApplicationGatesUseCase', () => {
       proj_cd: 'PRJ001',
       nominee_pan_hash: 'pan-hash-1',
       nominee_name: 'Jane Doe',
-      nominee_gender: 'M',
-      state: 'WEBSITE_PUBLICATION',
-      publication_expires_ts: BigInt(1000000000), // expired in past
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
+      publication_expires_ts: BigInt(1000000000),
       nominee_pool: {
-        status: 'THRESHOLD_MET',
+        status: employmentConfig.poolStatuses.THRESHOLD_MET,
         pooled_acreage: 2.5,
         nominee_pool_contribution: [
-          { status: 'ACTIVE', share_reg_id: 'srg-1' },
-          { status: 'ACTIVE', share_reg_id: 'srg-2' },
+          { status: employmentConfig.contributionStatuses.ACTIVE, share_reg_id: 'srg-1' },
+          { status: employmentConfig.contributionStatuses.ACTIVE, share_reg_id: 'srg-2' },
         ],
       },
     }
@@ -58,9 +83,8 @@ describe('CheckApplicationGatesUseCase', () => {
     vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
     vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(10)
     vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
-    vi.mocked(mockRepo.getMonetaryExhaustedSharesForPool!).mockResolvedValue([])
 
-    const result = await useCase.execute('app-1')
+    const result = await useCase.execute({ applicationId: 'app-1', tx: makeMockTx() })
 
     expect(result.isSuccess).toBe(true)
     const val = result.value!
@@ -69,11 +93,11 @@ describe('CheckApplicationGatesUseCase', () => {
     expect(val.can_appoint).toBe(true)
     expect(val.gates).toHaveLength(9)
     expect(val.gates.every((g) => g.status === 'PASSED' || g.status === 'NOT_APPLICABLE')).toBe(true)
-    const gate9 = val.gates.find((g) => g.code === 'GATE_9_MONETARY_NOT_EXHAUSTED')
+    const gate9 = val.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')
     expect(gate9?.status).toBe('PASSED')
   })
 
-  it('flags Gate 1 as FAILED if pooled acreage is below threshold', async () => {
+  it('flags Gate 1 as FAILED if pooled acreage is below threshold or pool status is invalid', async () => {
     const mockApp = {
       application_id: 'app-2',
       application_code: 'EMP/PRJ001/0002',
@@ -81,14 +105,14 @@ describe('CheckApplicationGatesUseCase', () => {
       proj_cd: 'PRJ001',
       nominee_pan_hash: 'pan-hash-2',
       nominee_name: 'John Doe',
-      nominee_gender: 'M',
-      state: 'WEBSITE_PUBLICATION',
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       publication_expires_ts: BigInt(1000000000),
       nominee_pool: {
-        status: 'INCOMPLETE',
+        status: employmentConfig.poolStatuses.FORMING,
         pooled_acreage: 1.25,
         nominee_pool_contribution: [
-          { status: 'ACTIVE', share_reg_id: 'srg-1' },
+          { status: employmentConfig.contributionStatuses.ACTIVE, share_reg_id: 'srg-1' },
         ],
       },
     }
@@ -103,7 +127,7 @@ describe('CheckApplicationGatesUseCase', () => {
     vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(10)
     vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
 
-    const result = await useCase.execute('app-2')
+    const result = await useCase.execute({ applicationId: 'app-2', tx: makeMockTx() })
 
     expect(result.isSuccess).toBe(true)
     expect(result.value!.all_gates_passed).toBe(false)
@@ -120,14 +144,14 @@ describe('CheckApplicationGatesUseCase', () => {
       proj_cd: 'PRJ001',
       nominee_pan_hash: 'pan-hash-3',
       nominee_name: 'Alice Doe',
-      nominee_gender: 'M',
-      state: 'WEBSITE_PUBLICATION',
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       publication_expires_ts: BigInt(1000000000),
       nominee_pool: {
-        status: 'THRESHOLD_MET',
+        status: employmentConfig.poolStatuses.THRESHOLD_MET,
         pooled_acreage: 3.0,
         nominee_pool_contribution: [
-          { status: 'ACTIVE', share_reg_id: 'srg-1' },
+          { status: employmentConfig.contributionStatuses.ACTIVE, share_reg_id: 'srg-1' },
         ],
       },
     }
@@ -142,7 +166,7 @@ describe('CheckApplicationGatesUseCase', () => {
     vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(5)
     vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([{ unpossessed: 1 }])
 
-    const result = await useCase.execute('app-3')
+    const result = await useCase.execute({ applicationId: 'app-3', tx: makeMockTx() })
 
     expect(result.isSuccess).toBe(true)
     expect(result.value!.all_gates_passed).toBe(false)
@@ -151,22 +175,22 @@ describe('CheckApplicationGatesUseCase', () => {
     expect(gate8?.message).toContain('Patta plot contribution has not completed physical possession')
   })
 
-  it('flags Gate 9 as FAILED when a pledged share in the pool is monetarily exhausted (BR-02 XOR)', async () => {
+  it('flags Gate 9 as FAILED when mandatory statutory milestones are missing in WEBSITE_PUBLICATION', async () => {
     const mockApp = {
-      application_id: 'app-xor-1',
+      application_id: 'app-ms-missing',
       application_code: 'EMP/PRJ001/0004',
-      pool_id: 'pool-xor-1',
+      pool_id: 'pool-ms-1',
       proj_cd: 'PRJ001',
       nominee_pan_hash: 'pan-hash-4',
       nominee_name: 'Ramesh Mondal',
-      nominee_gender: 'M',
-      state: 'WEBSITE_PUBLICATION',
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       publication_expires_ts: BigInt(1000000000),
       nominee_pool: {
-        status: 'THRESHOLD_MET',
+        status: employmentConfig.poolStatuses.THRESHOLD_MET,
         pooled_acreage: 2.5,
         nominee_pool_contribution: [
-          { status: 'ACTIVE', share_reg_id: 'SR-EXHAUSTED-1' },
+          { status: employmentConfig.contributionStatuses.ACTIVE, share_reg_id: 'SR-1' },
         ],
       },
     }
@@ -180,81 +204,38 @@ describe('CheckApplicationGatesUseCase', () => {
     vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
     vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(5)
     vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
-    vi.mocked(mockRepo.getMonetaryExhaustedSharesForPool!).mockResolvedValue([
-      {
-        share_reg_id: 'SR-EXHAUSTED-1',
-        plot_no: '212',
-        owner_name: 'Kamal Das',
-        reason: 'LEDGER_AREA_EXHAUSTED_MONETARY',
-      },
+
+    const partialTx = makeMockTx([
+      employmentConfig.milestoneCodes.SCREENING_COMMITTEE,
+      employmentConfig.milestoneCodes.GAZETTE_PUBLICATION,
     ])
 
-    const result = await useCase.execute('app-xor-1')
+    const result = await useCase.execute({ applicationId: 'app-ms-missing', tx: partialTx })
 
     expect(result.isSuccess).toBe(true)
     expect(result.value!.all_gates_passed).toBe(false)
     expect(result.value!.can_appoint).toBe(false)
-    const gate9 = result.value!.gates.find((g) => g.code === 'GATE_9_MONETARY_NOT_EXHAUSTED')
+    const gate9 = result.value!.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')
     expect(gate9?.status).toBe('FAILED')
-    expect(gate9?.message).toContain('BR-02 XOR')
-    expect(gate9?.message).toContain('SR-EXHAUSTED-1')
+    expect(gate9?.message).toContain(employmentConfig.milestoneCodes.CMD_SANCTION)
+    expect(gate9?.message).toContain(employmentConfig.milestoneCodes.BOARD_RESOLUTION)
   })
 
-  it('passes Gate 9 when co-owner on same plot exhausted their share but this nominee share is not exhausted', async () => {
+  it('fails Gate 9 closed when milestone lookup throws an error', async () => {
     const mockApp = {
-      application_id: 'app-coowner-ok',
-      application_code: 'EMP/PRJ001/0005',
-      pool_id: 'pool-coowner-ok',
-      proj_cd: 'PRJ001',
-      nominee_pan_hash: 'pan-hash-5',
-      nominee_name: 'Sita Devi',
-      nominee_gender: 'M',
-      state: 'WEBSITE_PUBLICATION',
-      publication_expires_ts: BigInt(1000000000),
-      nominee_pool: {
-        status: 'THRESHOLD_MET',
-        pooled_acreage: 2.2,
-        nominee_pool_contribution: [
-          { status: 'ACTIVE', share_reg_id: 'SR-COOWNER-ELIGIBLE-2' },
-        ],
-      },
-    }
-
-    vi.mocked(mockRepo.findApplicationById!).mockResolvedValue(mockApp)
-    vi.mocked(mockRepo.getProjectByCode!).mockResolvedValue({
-      projCd: 'PRJ001',
-      totalEmpSanctioned: 50,
-    })
-    vi.mocked(mockRepo.getActiveFreezesForEntity!).mockResolvedValue([])
-    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
-    vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(5)
-    vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
-    vi.mocked(mockRepo.getMonetaryExhaustedSharesForPool!).mockResolvedValue([])
-
-    const result = await useCase.execute('app-coowner-ok')
-
-    expect(result.isSuccess).toBe(true)
-    expect(result.value!.all_gates_passed).toBe(true)
-    expect(result.value!.can_appoint).toBe(true)
-    const gate9 = result.value!.gates.find((g) => g.code === 'GATE_9_MONETARY_NOT_EXHAUSTED')
-    expect(gate9?.status).toBe('PASSED')
-  })
-
-  it('fails Gate 9 closed when pool_id is missing or repository throws', async () => {
-    const mockApp = {
-      application_id: 'app-xor-err',
+      application_id: 'app-ms-err',
       application_code: 'EMP/PRJ001/0006',
-      pool_id: 'pool-xor-err',
+      pool_id: 'pool-ms-err',
       proj_cd: 'PRJ001',
       nominee_pan_hash: 'pan-hash-6',
       nominee_name: 'Err Nominee',
-      nominee_gender: 'M',
-      state: 'WEBSITE_PUBLICATION',
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       publication_expires_ts: BigInt(1000000000),
       nominee_pool: {
-        status: 'THRESHOLD_MET',
+        status: employmentConfig.poolStatuses.THRESHOLD_MET,
         pooled_acreage: 2.2,
-        nominee_pool_contribution: [{ status: 'ACTIVE', share_reg_id: 'SR-1' }],
+        nominee_pool_contribution: [{ status: employmentConfig.contributionStatuses.ACTIVE, share_reg_id: 'SR-1' }],
       },
     }
 
@@ -267,17 +248,196 @@ describe('CheckApplicationGatesUseCase', () => {
     vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
     vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(5)
     vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
-    vi.mocked(mockRepo.getMonetaryExhaustedSharesForPool!).mockRejectedValue(
-      new Error('DB connection lost')
-    )
 
-    const result = await useCase.execute('app-xor-err')
+    const throwingTx = {
+      manual_milestone: {
+        findFirst: vi.fn().mockRejectedValue(new Error('DB connection lost')),
+      },
+    }
+
+    const result = await useCase.execute({ applicationId: 'app-ms-err', tx: throwingTx })
 
     expect(result.isSuccess).toBe(true)
     expect(result.value!.all_gates_passed).toBe(false)
     expect(result.value!.can_appoint).toBe(false)
-    const gate9 = result.value!.gates.find((g) => g.code === 'GATE_9_MONETARY_NOT_EXHAUSTED')
+    const gate9 = result.value!.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')
     expect(gate9?.status).toBe('FAILED')
-    expect(gate9?.message).toContain('BR-02 XOR verification failed: DB connection lost')
+    expect(gate9?.message).toContain('Statutory milestone verification failed: DB connection lost')
+  })
+
+  it('passes Gates 1, 2, 3, and 9 for an already-APPOINTED application inspection while keeping can_appoint === false', async () => {
+    const appointedApp = {
+      application_id: 'e1010003-0000-4000-8000-000000000001',
+      application_code: 'EMP/19410141030001/0001',
+      pool_id: 'e1010001-0000-4000-8000-000000000001',
+      proj_cd: '19410141030001',
+      nominee_pan_hash: 'c2b3d4e5f60718293a4b5c6d7e8f901a2b3c4d5e6f708192a3b4c5d6e7f11122',
+      nominee_name: 'Rajesh Sahoo',
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.APPOINTED,
+      publication_expires_ts: BigInt(1000000000),
+      nominee_pool: {
+        status: employmentConfig.poolStatuses.CONSUMED,
+        pooled_acreage: 2.25,
+        nominee_pool_contribution: [
+          { status: employmentConfig.contributionStatuses.CONSUMED, share_reg_id: 'SR-235D-4101-101' },
+          { status: employmentConfig.contributionStatuses.CONSUMED, share_reg_id: 'SR-235D-4101-102' },
+        ],
+      },
+    }
+
+    vi.mocked(mockRepo.findApplicationById!).mockResolvedValue(appointedApp)
+    vi.mocked(mockRepo.getProjectByCode!).mockResolvedValue({
+      projCd: '19410141030001',
+      totalEmpSanctioned: 50,
+    })
+    vi.mocked(mockRepo.getActiveFreezesForEntity!).mockResolvedValue([])
+    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
+    vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(1)
+    vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
+
+    const result = await useCase.execute({
+      applicationId: 'e1010003-0000-4000-8000-000000000001',
+      tx: makeMockTx(),
+    })
+
+    expect(result.isSuccess).toBe(true)
+    const val = result.value!
+    expect(val.all_gates_passed).toBe(true)
+    expect(val.can_appoint).toBe(false)
+    expect(val.gates.find((g) => g.code === 'GATE_1_POOL_THRESHOLD')?.status).toBe('PASSED')
+    expect(val.gates.find((g) => g.code === 'GATE_2_CONTRIBUTIONS_ACTIVE')?.status).toBe('PASSED')
+    expect(val.gates.find((g) => g.code === 'GATE_3_APPLICATION_STATE')?.status).toBe('PASSED')
+    expect(val.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')?.status).toBe('PASSED')
+    expect(val.blocking_reasons).toEqual([])
+  })
+
+  it('passes Gate 9 on terminal APPOINTED inspection even for legacy rows without backfilled milestones while keeping can_appoint === false', async () => {
+    const appointedApp = {
+      application_id: 'e1010003-0000-4000-8000-000000000001',
+      application_code: 'EMP/19410141030001/0001',
+      pool_id: 'e1010001-0000-4000-8000-000000000001',
+      proj_cd: '19410141030001',
+      nominee_pan_hash: 'pan-appointed-legacy',
+      nominee_name: 'Rajesh Sahoo',
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.APPOINTED,
+      publication_expires_ts: BigInt(1000000000),
+      nominee_pool: {
+        status: employmentConfig.poolStatuses.CONSUMED,
+        pooled_acreage: 2.25,
+        nominee_pool_contribution: [
+          { status: employmentConfig.contributionStatuses.CONSUMED, share_reg_id: 'SR-1' },
+        ],
+      },
+    }
+
+    vi.mocked(mockRepo.findApplicationById!).mockResolvedValue(appointedApp)
+    vi.mocked(mockRepo.getProjectByCode!).mockResolvedValue({
+      projCd: '19410141030001',
+      totalEmpSanctioned: 50,
+    })
+    vi.mocked(mockRepo.getActiveFreezesForEntity!).mockResolvedValue([])
+    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
+    vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(1)
+    vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
+
+    const result = await useCase.execute({
+      applicationId: 'e1010003-0000-4000-8000-000000000001',
+      tx: makeMockTx([]),
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.all_gates_passed).toBe(true)
+    expect(result.value!.can_appoint).toBe(false)
+    expect(result.value!.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')?.status).toBe('PASSED')
+  })
+
+  it('still fails Gate 2 on APPOINTED inspection if any contribution is REVOKED', async () => {
+    const appointedRevokedApp = {
+      application_id: 'app-appointed-revoked',
+      application_code: 'EMP/19410141030001/0002',
+      pool_id: 'pool-rev',
+      proj_cd: '19410141030001',
+      nominee_pan_hash: 'pan-rev',
+      nominee_name: 'Rajesh Sahoo',
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.APPOINTED,
+      publication_expires_ts: BigInt(1000000000),
+      nominee_pool: {
+        status: employmentConfig.poolStatuses.CONSUMED,
+        pooled_acreage: 2.25,
+        nominee_pool_contribution: [
+          { status: employmentConfig.contributionStatuses.CONSUMED, share_reg_id: 'SR-1' },
+          { status: employmentConfig.contributionStatuses.REVOKED, share_reg_id: 'SR-2' },
+        ],
+      },
+    }
+
+    vi.mocked(mockRepo.findApplicationById!).mockResolvedValue(appointedRevokedApp)
+    vi.mocked(mockRepo.getProjectByCode!).mockResolvedValue({
+      projCd: '19410141030001',
+      totalEmpSanctioned: 50,
+    })
+    vi.mocked(mockRepo.getActiveFreezesForEntity!).mockResolvedValue([])
+    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
+    vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(1)
+    vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
+
+    const result = await useCase.execute({
+      applicationId: 'app-appointed-revoked',
+      tx: makeMockTx(),
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.all_gates_passed).toBe(false)
+    expect(result.value!.can_appoint).toBe(false)
+    expect(result.value!.gates.find((g) => g.code === 'GATE_2_CONTRIBUTIONS_ACTIVE')?.status).toBe('FAILED')
+  })
+
+  it('enforces strict pre-appointment guard (FAILS Gates 1, 2, 3, and 9) when expectedState is explicitly provided', async () => {
+    const appointedApp = {
+      application_id: 'e1010003-0000-4000-8000-000000000001',
+      application_code: 'EMP/19410141030001/0001',
+      pool_id: 'e1010001-0000-4000-8000-000000000001',
+      proj_cd: '19410141030001',
+      nominee_pan_hash: 'pan-strict',
+      nominee_name: 'Rajesh Sahoo',
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.APPOINTED,
+      publication_expires_ts: BigInt(1000000000),
+      nominee_pool: {
+        status: employmentConfig.poolStatuses.CONSUMED,
+        pooled_acreage: 2.25,
+        nominee_pool_contribution: [
+          { status: employmentConfig.contributionStatuses.CONSUMED, share_reg_id: 'SR-1' },
+        ],
+      },
+    }
+
+    vi.mocked(mockRepo.findApplicationById!).mockResolvedValue(appointedApp)
+    vi.mocked(mockRepo.getProjectByCode!).mockResolvedValue({
+      projCd: '19410141030001',
+      totalEmpSanctioned: 50,
+    })
+    vi.mocked(mockRepo.getActiveFreezesForEntity!).mockResolvedValue([])
+    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
+    vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(1)
+    vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
+
+    const result = await useCase.execute({
+      applicationId: 'e1010003-0000-4000-8000-000000000001',
+      tx: makeMockTx([]),
+      options: { expectedState: [EMPLOYMENT_STATES.WEBSITE_PUBLICATION] },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    const val = result.value!
+    expect(val.all_gates_passed).toBe(false)
+    expect(val.can_appoint).toBe(false)
+    expect(val.gates.find((g) => g.code === 'GATE_1_POOL_THRESHOLD')?.status).toBe('FAILED')
+    expect(val.gates.find((g) => g.code === 'GATE_2_CONTRIBUTIONS_ACTIVE')?.status).toBe('FAILED')
+    expect(val.gates.find((g) => g.code === 'GATE_3_APPLICATION_STATE')?.status).toBe('FAILED')
+    expect(val.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')?.status).toBe('FAILED')
   })
 })

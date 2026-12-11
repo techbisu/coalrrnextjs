@@ -80,7 +80,7 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         response: new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 }),
       } as any)
 
-      const req = createPatchRequest('app-1', { state: 'THRESHOLD_MET' })
+      const req = createPatchRequest('app-1', { state: 'FORM_V_SUBMITTED' })
       const res = await PATCH(req, { params: Promise.resolve({ id: 'app-1' }) })
       expect(res.status).toBe(401)
     })
@@ -88,7 +88,7 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
     it('returns 404 when application is not found', async () => {
       vi.mocked(db.application.findUnique).mockResolvedValue(null)
 
-      const req = createPatchRequest('nonexistent-app', { state: 'THRESHOLD_MET' })
+      const req = createPatchRequest('nonexistent-app', { state: 'FORM_V_SUBMITTED' })
       const res = await PATCH(req, { params: Promise.resolve({ id: 'nonexistent-app' }) })
       expect(res.status).toBe(404)
       const data = await res.json()
@@ -120,18 +120,18 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         proj_cd: 'PRJ01',
       } as any)
 
-      const req = createPatchRequest('app-terminal-2', { state: 'POOLING' })
+      const req = createPatchRequest('app-terminal-2', { state: 'FORM_V_SUBMITTED' })
       const res = await PATCH(req, { params: Promise.resolve({ id: 'app-terminal-2' }) })
       expect(res.status).toBe(400)
       const data = await res.json()
       expect(data.error).toContain("Cannot transition application from terminal state 'REJECTED'")
     })
 
-    it('rejects out-of-order state transitions (e.g. POOLING -> WEBSITE_PUBLICATION)', async () => {
+    it('rejects out-of-order state transitions (e.g. FORM_V_SUBMITTED -> WEBSITE_PUBLICATION)', async () => {
       vi.mocked(db.application.findUnique).mockResolvedValue({
         application_id: 'app-jump-1',
         application_code: 'EMP/PRJ/0003',
-        state: EMPLOYMENT_STATES.POOLING,
+        state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
         proj_cd: 'PRJ01',
       } as any)
 
@@ -139,8 +139,8 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
       const res = await PATCH(req, { params: Promise.resolve({ id: 'app-jump-1' }) })
       expect(res.status).toBe(400)
       const data = await res.json()
-      expect(data.error).toContain("Invalid state transition from 'POOLING' to 'WEBSITE_PUBLICATION'")
-      expect(data.error).toContain('Allowed transitions: THRESHOLD_MET, REJECTED')
+      expect(data.error).toContain("Invalid state transition from 'FORM_V_SUBMITTED' to 'WEBSITE_PUBLICATION'")
+      expect(data.error).toContain('Allowed transitions: ACCEPTED, REJECTED')
     })
 
     it('rejects direct transition to APPOINTED with instructive 400', async () => {
@@ -158,23 +158,23 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
       expect(data.error).toContain('Direct transition to APPOINTED is forbidden. Use the POST /api/employment/[id]/appoint endpoint.')
     })
 
-    it('allows valid forward transition (POOLING -> THRESHOLD_MET)', async () => {
+    it('allows valid forward transition (FORM_V_SUBMITTED -> ACCEPTED)', async () => {
       vi.mocked(db.application.findUnique).mockResolvedValue({
         application_id: 'app-valid-1',
         application_code: 'EMP/PRJ/0005',
-        state: EMPLOYMENT_STATES.POOLING,
+        state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
         proj_cd: 'PRJ01',
       } as any)
       vi.mocked(db.application.update).mockResolvedValue({
         application_id: 'app-valid-1',
-        state: EMPLOYMENT_STATES.THRESHOLD_MET,
+        state: EMPLOYMENT_STATES.ACCEPTED,
       } as any)
 
-      const req = createPatchRequest('app-valid-1', { state: 'THRESHOLD_MET' })
+      const req = createPatchRequest('app-valid-1', { state: 'ACCEPTED' })
       const res = await PATCH(req, { params: Promise.resolve({ id: 'app-valid-1' }) })
       expect(res.status).toBe(200)
       const data = await res.json()
-      expect(data.state).toBe(EMPLOYMENT_STATES.THRESHOLD_MET)
+      expect(data.state).toBe(EMPLOYMENT_STATES.ACCEPTED)
     })
 
     it('allows valid return transition (AREA_VERIFICATION -> UNIT_VERIFICATION)', async () => {
@@ -218,10 +218,10 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
 
   describe('Statutory Form Payload State-Gating', () => {
     describe('female_counselling_data', () => {
-      it('rejects female_counselling_data when application is in POOLING', async () => {
+      it('rejects female_counselling_data when application is in FORM_V_SUBMITTED', async () => {
         vi.mocked(db.application.findUnique).mockResolvedValue({
           application_id: 'app-gate-1',
-          state: EMPLOYMENT_STATES.POOLING,
+          state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
           proj_cd: 'PRJ01',
         } as any)
 
@@ -231,7 +231,7 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         const res = await PATCH(req, { params: Promise.resolve({ id: 'app-gate-1' }) })
         expect(res.status).toBe(400)
         const data = await res.json()
-        expect(data.error).toContain("female_counselling_data update forbidden: application is in state 'POOLING'")
+        expect(data.error).toContain("female_counselling_data update forbidden: application is in state 'FORM_V_SUBMITTED'")
         expect(data.error).toContain('Permitted states: HQ_SCREENING, WEBSITE_PUBLICATION')
       })
 
@@ -347,11 +347,11 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
     })
 
     describe('form_v_data', () => {
-      it('permits form_v_data in POOLING, THRESHOLD_MET, and FORM_V_SUBMITTED', async () => {
+      it('permits form_v_data in FORM_V_SUBMITTED, ACCEPTED, and UNIT_VERIFICATION', async () => {
         for (const state of [
-          EMPLOYMENT_STATES.POOLING,
-          EMPLOYMENT_STATES.THRESHOLD_MET,
           EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+          EMPLOYMENT_STATES.ACCEPTED,
+          EMPLOYMENT_STATES.UNIT_VERIFICATION,
         ]) {
           vi.mocked(db.application.findUnique).mockResolvedValue({
             application_id: `app-fv-${state}`,
@@ -385,7 +385,7 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         expect(res.status).toBe(400)
         const data = await res.json()
         expect(data.error).toContain("form_v_data update forbidden: application is in state 'UNIT_VERIFICATION'")
-        expect(data.error).toContain('Permitted states: POOLING, THRESHOLD_MET, FORM_V_SUBMITTED')
+        expect(data.error).toContain('Permitted states: FORM_V_SUBMITTED, ACCEPTED, UNIT_VERIFICATION')
       })
     })
 
@@ -413,10 +413,10 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         }
       })
 
-      it('rejects form_vi_data in POOLING or HQ_SCREENING', async () => {
+      it('rejects form_vi_data in FORM_V_SUBMITTED or HQ_SCREENING', async () => {
         vi.mocked(db.application.findUnique).mockResolvedValue({
           application_id: 'app-fvi-fail',
-          state: EMPLOYMENT_STATES.POOLING,
+          state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
           proj_cd: 'PRJ01',
         } as any)
 
@@ -426,7 +426,7 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         const res = await PATCH(req, { params: Promise.resolve({ id: 'app-fvi-fail' }) })
         expect(res.status).toBe(400)
         const data = await res.json()
-        expect(data.error).toContain("form_vi_data update forbidden: application is in state 'POOLING'")
+        expect(data.error).toContain("form_vi_data update forbidden: application is in state 'FORM_V_SUBMITTED'")
         expect(data.error).toContain('Permitted states: FORM_V_SUBMITTED, UNIT_VERIFICATION')
       })
     })
@@ -462,7 +462,7 @@ describe('CheckApplicationGatesUseCase Fail-Closed Verification (Gate 8)', () =>
       state: 'WEBSITE_PUBLICATION',
       publication_expires_ts: BigInt(1000000000),
       nominee_pool: {
-        status: 'THRESHOLD_MET',
+        status: 'ACCEPTED',
         pooled_acreage: 2.5,
         nominee_pool_contribution: [{ status: 'ACTIVE', share_reg_id: 'srg-1' }],
       },

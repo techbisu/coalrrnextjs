@@ -15,6 +15,7 @@ import {
 import { employmentConfig } from '@/core/config/employment.config'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
+import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow/GenericWorkflowActionCenter'
 import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/workflow/UnifiedWorkflowTimeline'
@@ -395,7 +396,7 @@ export function EmploymentView() {
   const remainingJobs = formX?.remaining_jobs ?? (selected?.form_x_balance_jobs ?? 0)
   const formXPct = totalSanctionedJobs > 0 ? Math.min(100, (consumedJobs / totalSanctionedJobs) * 100) : 0
 
-  const isAppointed = selected?.state === 'APPOINTED' || !!selected?.job_serial_code
+  const isAppointed = selected?.state === EMPLOYMENT_STATES.APPOINTED || !!selected?.job_serial_code
   const permanentSerial =
     selected?.job_serial_code ||
     (isAppointed ? `JOB/${selected?.project_id}/${String(selected?.job_serial_no || 1).padStart(4, '0')}` : null)
@@ -899,7 +900,15 @@ export function EmploymentView() {
                           Live 8-Gate Statutory Verification (`check_application_gates`)
                         </h4>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Every gate must PASS before the atomic appointment procedure unlocks.
+                          {selected.state === EMPLOYMENT_STATES.APPOINTED
+                            ? t(
+                                'gates_post_appointment_desc',
+                                'Historical statutory verification record — nominee has already been appointed and permanent job serial allocated.'
+                              )
+                            : t(
+                                'gates_pre_appointment_desc',
+                                'Every gate must PASS before the atomic appointment procedure unlocks.'
+                              )}
                         </p>
                       </div>
                       <Button
@@ -911,6 +920,20 @@ export function EmploymentView() {
                         <Clock className="h-3 w-3" /> Re-evaluate
                       </Button>
                     </div>
+
+                    {selected.state === EMPLOYMENT_STATES.APPOINTED && (
+                      <Alert className="border-success-300 bg-success-50/70 dark:border-success-800 dark:bg-success-950/30">
+                        <CheckCircle2 className="h-4 w-4 text-success-600" />
+                        <AlertDescription className="text-xs text-success-800 dark:text-success-300">
+                          <strong>{t('gates_appointment_completed_title', 'Appointment Completed — Terminal Record.')}</strong>{' '}
+                          {t(
+                            'gates_appointment_completed_desc',
+                            'All statutory gates were cleared prior to appointment. Pool acreage and job quota are permanently consumed.'
+                          )}
+                          {permanentSerial ? ` (${permanentSerial})` : ''}
+                        </AlertDescription>
+                      </Alert>
+                    )}
 
                     {gatesLoading ? (
                       <div className="py-8 flex flex-col items-center justify-center gap-2">

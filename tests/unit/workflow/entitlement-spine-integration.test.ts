@@ -871,14 +871,14 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
         entity_type: 'EMPLOYMENT_APP',
         entity_id: 'EMP-APP-ACTOR-01',
         flow_code: 'EMPLOYMENT_APP',
-        state: EMPLOYMENT_STATES.POOLING,
+        state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
       },
     })
 
     const resMissing = await useCase.execute({
       applicationId: 'EMP-APP-ACTOR-01',
-      action: 'FORWARD',
-      toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+      action: 'ACCEPT',
+      toState: EMPLOYMENT_STATES.ACCEPTED,
       user: { id: undefined as any, roles: [ROLE_NAMES.UNIT_SURVEYOR] },
       justification: 'Attempting employment workflow advance without a valid numeric actor ID',
     })
@@ -887,8 +887,8 @@ describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
 
     const resNonNumeric = await useCase.execute({
       applicationId: 'EMP-APP-ACTOR-01',
-      action: 'FORWARD',
-      toState: EMPLOYMENT_STATES.THRESHOLD_MET,
+      action: 'ACCEPT',
+      toState: EMPLOYMENT_STATES.ACCEPTED,
       user: { id: 'officer-abc' as any, roles: [ROLE_NAMES.UNIT_SURVEYOR] },
       justification: 'Attempting employment workflow advance with a non-numeric actor ID',
     })

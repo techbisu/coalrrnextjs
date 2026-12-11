@@ -334,32 +334,24 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       vi.spyOn(db.workflow_freeze, 'findMany').mockResolvedValue([] as any)
       vi.spyOn(db.entitlement_ledger, 'findFirst').mockResolvedValue(null)
       vi.spyOn(db.entitlement_ledger, 'count').mockResolvedValue(0)
-      vi.spyOn(db, '$queryRawUnsafe')
-        .mockResolvedValueOnce([] as any) // Gate 8 unpossessed plots = 0
-        .mockResolvedValueOnce([
-          { share_reg_id: 'SR-EXH', plot_no: '212', owner_name: 'Owner', reason: 'OPTED_MONETARY_IN_LIEU' },
-        ] as any) // Gate 9 exhausted shares = 1
+      vi.spyOn(db, '$queryRawUnsafe').mockResolvedValue([] as any) // Gate 8 unpossessed plots = 0
+      vi.spyOn(db.manual_milestone, 'findFirst').mockResolvedValue(null) // Gate 9 missing statutory milestones
 
       const res1 = await employmentGuards.eightGatesPass({
         ...baseCtx,
         meta: { skipGatesCheck: true, eightGatesPass: true },
       })
       expect(res1.passed).toBe(false)
-      expect(res1.reason).toContain('BR-02 XOR')
-
-      // Reset mocks for GUARDS.eightGatesPass verification
-      vi.spyOn(db, '$queryRawUnsafe')
-        .mockResolvedValueOnce([] as any)
-        .mockResolvedValueOnce([
-          { share_reg_id: 'SR-EXH', plot_no: '212', owner_name: 'Owner', reason: 'OPTED_MONETARY_IN_LIEU' },
-        ] as any)
+      expect(res1.reason).toContain('Statutory Offline Milestones Cleared')
+      expect(res1.reason).toContain('Missing offline milestone clearances')
 
       const res2 = await GUARDS.eightGatesPass({
         ...baseCtx,
         meta: { skipGatesCheck: true, eightGatesPass: true },
       })
       expect(res2.passed).toBe(false)
-      expect(res2.reason).toContain('BR-02 XOR')
+      expect(res2.reason).toContain('Statutory Offline Milestones Cleared')
+      expect(res2.reason).toContain('Missing offline milestone clearances')
     })
 
     it('passes when all 9 gates pass in DB', async () => {
@@ -385,6 +377,11 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       vi.spyOn(db.entitlement_ledger, 'findFirst').mockResolvedValue(null)
       vi.spyOn(db.entitlement_ledger, 'count').mockResolvedValue(0)
       vi.spyOn(db, '$queryRawUnsafe').mockResolvedValue([] as any)
+      vi.spyOn(db.manual_milestone, 'findFirst').mockResolvedValue({
+        id: 'ms-1',
+        milestone_type: 'CMD_SANCTION',
+        outcome: 'COMPLETED',
+      } as any)
 
       const res = await GUARDS.eightGatesPass(baseCtx)
       expect(res.passed).toBe(true)

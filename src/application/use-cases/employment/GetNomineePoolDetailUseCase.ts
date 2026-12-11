@@ -42,7 +42,7 @@ export class GetNomineePoolDetailUseCase
       }
 
       const firstApp =
-        pool.application && pool.application.length > 0 ? pool.application[0] : null
+        pool.application ?? null
       const appDto = firstApp
         ? {
             application_id: firstApp.application_id,

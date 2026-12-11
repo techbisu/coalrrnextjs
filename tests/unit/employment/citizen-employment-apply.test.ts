@@ -3,6 +3,8 @@ import { ApplyEmploymentUseCase } from '@/application/use-cases/employment/Apply
 import { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { CitizenEmploymentApplySchema } from '@/shared/schemas/employment-application.schema'
+import { ITransactionManager } from '@/core/database/ITransactionManager'
+import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 
 vi.mock('@/core/audit/services/AuditService', () => ({
   Audit: {
@@ -19,7 +21,9 @@ vi.mock('@/core/notifications/EventBus', () => ({
 describe('Citizen Employment Application Intake & Statutory Gating', () => {
   let useCase: ApplyEmploymentUseCase
   let mockRepo: Partial<IEmploymentRepository>
-  let mockPrisma: any
+  let mockTx: any
+  let mockTxManager: ITransactionManager
+  let mockSpine: WorkflowSpineEngine
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -27,18 +31,35 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
       findPoolById: vi.fn(),
       getExistingJobConsumption: vi.fn(),
       findApplicationsByPanHash: vi.fn(),
-      upsertApplication: vi.fn(),
+      createApplication: vi.fn(),
       updatePoolStatus: vi.fn().mockResolvedValue({}),
       createApplicationForPool: vi.fn(),
     }
-    mockPrisma = {
+    mockTx = {
+      form_i_claim: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+      file_attachment: {
+        findMany: vi.fn().mockResolvedValue([
+          { entity_id: '11111111-1111-1111-1111-111111111111', file_id: 'doc-form-a-123' },
+        ]),
+      },
+      employment_nominee_pool_contribution: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
       process: {
         findFirst: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockResolvedValue({ id: 'proc-123' }),
         update: vi.fn().mockResolvedValue({ id: 'proc-123' }),
       },
     }
-    useCase = new ApplyEmploymentUseCase(mockRepo as IEmploymentRepository, mockPrisma)
+    mockTxManager = {
+      runInTransaction: vi.fn(async (fn) => fn(mockTx)),
+    }
+    mockSpine = {
+      createProcess: vi.fn().mockResolvedValue({ isFailure: false, value: { id: 'proc-123' } }),
+    } as unknown as WorkflowSpineEngine
+    useCase = new ApplyEmploymentUseCase(mockRepo as IEmploymentRepository, mockTxManager, mockSpine)
   })
 
   // Test Case 1: Threshold Gate
@@ -67,6 +88,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
   it('rejects submission if pool.signed_form_a_doc_id is missing', async () => {
     const nomineePan = 'ABCDE1234F'
     const nomineePanHash = IdentityCryptoService.hashPAN(nomineePan)!
+    mockTx.file_attachment.findMany.mockResolvedValueOnce([])
 
     vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
       pool_id: '11111111-1111-1111-1111-111111111111',
@@ -86,7 +108,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
     })
 
     expect(result.isFailure).toBe(true)
-    expect(result.error).toBe('Form-A signed copy must be uploaded before submitting employment application')
+    expect(result.error).toBe('Form-A signed copy must be uploaded before submitting employment application (BR-56)')
   })
 
   // Test Case 2: Candidate Identity Gate
@@ -178,7 +200,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
       nominee_name: 'Subhas Bose',
       entry_by: 'citizen-001',
     }
-    vi.mocked(mockRepo.upsertApplication!).mockResolvedValue(createdApp as any)
+    vi.mocked(mockRepo.createApplication!).mockResolvedValue(createdApp as any)
 
     const result = await useCase.execute({
       pool_id: '11111111-1111-1111-1111-111111111111',

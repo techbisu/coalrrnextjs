@@ -3,6 +3,9 @@ import { ApplyEmploymentUseCase } from '@/application/use-cases/employment/Apply
 import { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
+import { ITransactionManager } from '@/core/database/ITransactionManager'
+import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
+
 vi.mock('@/core/notifications/EventBus', () => ({
   EventBus: {
     publish: vi.fn().mockResolvedValue(undefined),
@@ -18,6 +21,9 @@ vi.mock('@/core/audit/services/AuditService', () => ({
 describe('ApplyEmploymentUseCase', () => {
   let useCase: ApplyEmploymentUseCase
   let mockRepo: Partial<IEmploymentRepository>
+  let mockTx: any
+  let mockTxManager: ITransactionManager
+  let mockSpine: WorkflowSpineEngine
 
   beforeEach(() => {
     mockRepo = {
@@ -25,17 +31,32 @@ describe('ApplyEmploymentUseCase', () => {
       findPoolById: vi.fn(),
       getExistingJobConsumption: vi.fn(),
       findApplicationsByPanHash: vi.fn(),
-      upsertApplication: vi.fn(),
+      createApplication: vi.fn(),
       updatePoolStatus: vi.fn(),
     }
-    const mockPrisma = {
+    mockTx = {
+      form_i_claim: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+      file_attachment: {
+        findMany: vi.fn().mockResolvedValue([{ entity_id: 'pool-1', file_id: 'doc-form-a-1' }]),
+      },
+      employment_nominee_pool_contribution: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
       process: {
         findFirst: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockResolvedValue({ id: 'proc-1' }),
         update: vi.fn().mockResolvedValue({ id: 'proc-1' }),
       },
     }
-    useCase = new ApplyEmploymentUseCase(mockRepo as IEmploymentRepository, mockPrisma)
+    mockTxManager = {
+      runInTransaction: vi.fn(async (fn) => fn(mockTx)),
+    }
+    mockSpine = {
+      createProcess: vi.fn().mockResolvedValue({ isFailure: false, value: { id: 'proc-1' } }),
+    } as unknown as WorkflowSpineEngine
+    useCase = new ApplyEmploymentUseCase(mockRepo as IEmploymentRepository, mockTxManager, mockSpine)
   })
 
   it('fails if pool_id is missing', async () => {
@@ -44,11 +65,18 @@ describe('ApplyEmploymentUseCase', () => {
     expect(result.error).toBe('pool_id is required')
   })
 
-  it('creates employment application successfully with fallback createApplicationForPool', async () => {
-    const fallbackRepo = {
-      createApplicationForPool: vi.fn(),
-    }
-    const fallbackUseCase = new ApplyEmploymentUseCase(fallbackRepo as any)
+  it('creates employment application successfully via createApplication and spine', async () => {
+    vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: 'pan-hash-1',
+      nominee_name: 'John Doe',
+      status: 'THRESHOLD_MET',
+      pooled_acreage: '2.0000',
+      apply_button_unlocked: true,
+    })
+    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
+    vi.mocked(mockRepo.findApplicationsByPanHash!).mockResolvedValue([])
 
     const mockApp = {
       application_id: 'app-1',
@@ -59,15 +87,15 @@ describe('ApplyEmploymentUseCase', () => {
       project_id: 'PRJ001',
       nominee_pan_hash: 'pan-hash-1',
       nominee_name: 'John Doe',
-      state: 'SUBMITTED',
+      state: 'FORM_V_SUBMITTED',
       entry_by: 'user-1',
     }
-    vi.mocked(fallbackRepo.createApplicationForPool).mockResolvedValue(mockApp)
+    vi.mocked(mockRepo.createApplication!).mockResolvedValue(mockApp)
 
-    const result = await fallbackUseCase.execute({ pool_id: 'pool-1', actor_id: 'user-1' })
+    const result = await useCase.execute({ pool_id: 'pool-1', actor_id: 'user-1' })
     expect(result.isSuccess).toBe(true)
     expect(result.value).toEqual(mockApp)
-    expect(fallbackRepo.createApplicationForPool).toHaveBeenCalledWith('pool-1', 'user-1')
+    expect(mockRepo.createApplication).toHaveBeenCalled()
   })
 
   it('fails with POOL_NOT_FOUND if pool does not exist', async () => {
@@ -111,6 +139,7 @@ describe('ApplyEmploymentUseCase', () => {
   })
 
   it('fails if Form-A signed copy is not uploaded to the pool', async () => {
+    mockTx.file_attachment.findMany.mockResolvedValueOnce([])
     vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
       pool_id: 'pool-1',
       proj_cd: 'PRJ001',
@@ -214,7 +243,7 @@ describe('ApplyEmploymentUseCase', () => {
       state: 'SUBMITTED',
       entry_by: 'citizen-id',
     }
-    vi.mocked(mockRepo.upsertApplication!).mockResolvedValue(mockCreatedApp)
+    vi.mocked(mockRepo.createApplication!).mockResolvedValue(mockCreatedApp)
     vi.mocked(mockRepo.updatePoolStatus!).mockResolvedValue()
 
     const result = await useCase.execute({
@@ -245,7 +274,7 @@ describe('ApplyEmploymentUseCase', () => {
 
     expect(result.isSuccess).toBe(true)
     expect(result.value).toEqual(mockCreatedApp)
-    expect(mockRepo.upsertApplication).toHaveBeenCalled()
+    expect(mockRepo.createApplication).toHaveBeenCalled()
     expect(mockRepo.updatePoolStatus).toHaveBeenCalledWith('pool-1', 'APPLICATION_SUBMITTED', 'citizen-id')
   })
 
@@ -302,7 +331,7 @@ describe('ApplyEmploymentUseCase', () => {
 
     vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
     vi.mocked(mockRepo.findApplicationsByPanHash!).mockResolvedValue([])
-    vi.mocked(mockRepo.upsertApplication!).mockResolvedValue({
+    vi.mocked(mockRepo.createApplication!).mockResolvedValue({
       application_id: 'app-uuid',
       application_code: 'EMP/PRJ001/0002',
       pool_id: 'pool-1',

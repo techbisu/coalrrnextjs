@@ -103,14 +103,12 @@ export class FormVIIIResolver implements IDocumentResolver {
               land_owner: true,
               project: true,
               application: {
-                take: 1,
-                orderBy: { entry_ts: 'desc' },
                 include: { project: true },
               },
             },
           })
-          if (pool?.application?.[0]) {
-            app = pool.application[0]
+          if (pool?.application) {
+            app = pool.application
           }
         } catch {}
       }
