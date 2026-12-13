@@ -3,6 +3,7 @@ import { Decimal } from 'decimal.js'
 import { randomUUID, createHash } from 'crypto'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { normalizePoolApplications } from '@/shared/utils/employment.utils'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { EventBus } from '@/core/notifications/EventBus'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
@@ -1053,7 +1054,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         plot_numbers: plotNumbers,
         entry_ts: pool.entry_ts,
         updt_ts: pool.updt_ts,
-        has_application: Array.isArray(pool.application) && pool.application.length > 0,
+        has_application: normalizePoolApplications(pool.application).length > 0,
         plots_count: allPlots.length,
       }
     })

@@ -11,6 +11,7 @@ import { FLOWS } from '@/core/workflow/spine/registry'
 import { EventBus } from '@/core/notifications/EventBus'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { hasFormAAttachmentForPool } from '@/modules/employment/workflow/employment.guards'
+import { normalizePoolApplications } from '@/shared/utils/employment.utils'
 
 export interface ApplyEmploymentDTO {
   pool_id: string
@@ -105,8 +106,9 @@ export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, Appl
             const pid = p.pool_id || p.id
             if (!pid || pid === pool_id) return false
             if (p.status === 'REVOKED' || p.status === 'APPLICATION_SUBMITTED') return false
+            const poolApps = normalizePoolApplications(p.application)
             const hasSubmitted =
-              Array.isArray(p.application) && p.application.length > 0 && p.application[0]?.state !== 'POOLING'
+              poolApps.length > 0 && poolApps[0]?.state !== 'POOLING'
             if (hasSubmitted) return false
             return !p.signed_form_a_doc_id
           })

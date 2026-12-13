@@ -6,6 +6,7 @@ import {
 } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { employmentConfig } from '@/core/config/employment.config'
 import { Decimal } from 'decimal.js'
+import { normalizePoolApplications } from '@/shared/utils/employment.utils'
 
 export interface GetNomineePoolsQuery {
   proj_cd?: string
@@ -27,17 +28,17 @@ export class GetNomineePoolsUseCase
         const isThresholdMet =
           Boolean(p.threshold_met) || pooledAcres.gte(employmentConfig.minPoolAcreage)
 
+        const poolApps = normalizePoolApplications(p.application)
         let status: string = employmentConfig.poolStatuses.FORMING
         if (p.status === employmentConfig.poolStatuses.CONSUMED) {
           status = employmentConfig.poolStatuses.CONSUMED
-        } else if (p.application && p.application.length > 0) {
+        } else if (poolApps.length > 0) {
           status = employmentConfig.poolStatuses.APPLICATION_SUBMITTED
         } else if (isThresholdMet) {
           status = employmentConfig.poolStatuses.THRESHOLD_MET
         }
 
-        const firstApp =
-          p.application && p.application.length > 0 ? p.application[0] : null
+        const firstApp = poolApps[0] ?? null
         const appDto = firstApp
           ? {
               application_id: firstApp.application_id,

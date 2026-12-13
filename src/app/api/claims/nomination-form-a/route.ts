@@ -16,6 +16,7 @@ import { employmentConfig } from '@/core/config/employment.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { getCurrentCitizen, type CitizenAuthUser } from '@/lib/citizen-auth'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { normalizePoolApplications } from '@/shared/utils/employment.utils'
 
 export async function GET() {
   try {
@@ -494,7 +495,7 @@ export async function GET() {
           plot_numbers: finalPlotNumbers,
           entry_ts: pool.entry_ts,
           updt_ts: pool.updt_ts,
-          has_application: Array.isArray(pool.application) && pool.application.length > 0,
+          has_application: normalizePoolApplications(pool.application).length > 0,
           plots_count: finalPlotsCount,
           role_in_pool: isCitizenScoped ? (isCandidate ? 'NOMINEE' : 'LANDOWNER') : 'STAFF',
         }

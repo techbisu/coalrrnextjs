@@ -1,6 +1,7 @@
 import type { CitizenAuthUser } from '@/lib/citizen-auth'
 import type { ICitizenRepository } from '@/domain/repositories/ICitizenRepository'
 import { isClaimPublicNoticePublished } from '@/shared/utils/claim.utils'
+import { normalizePoolApplications } from '@/shared/utils/employment.utils'
 
 export type CitizenPersona = 'DUAL' | 'PURE_NOMINEE' | 'PURE_LANDOWNER' | 'PAF_MEMBER' | 'UNLINKED'
 
@@ -157,6 +158,7 @@ export class CitizenCapabilitiesService {
     const nominee_pools = rawNomineePools.map((p) => {
       const isCandidate = p.nominee_pan_hash.toLowerCase().trim() === pan_hash.toLowerCase().trim()
       const isGrantor = citizen.owner_id ? p.owner_id === citizen.owner_id : false
+      const apps = normalizePoolApplications(p.application)
 
       return {
         id: p.pool_id,
@@ -175,7 +177,7 @@ export class CitizenCapabilitiesService {
         landowner_name: p.land_owner?.full_name || 'Landowner / PAF Head',
         signed_form_a_doc_id: signedAttachmentMap.get(p.pool_id) || null,
         role_in_pool: isCandidate ? 'NOMINEE' : isGrantor ? 'LANDOWNER' : 'CONTRIBUTOR',
-        has_application: (p.application || []).length > 0,
+        has_application: apps.length > 0,
         contributions: (p.nominee_pool_contribution || []).map((c: any) => ({
           id: c.id,
           share_acres: Number(c.share_acres ?? 0),
@@ -184,7 +186,7 @@ export class CitizenCapabilitiesService {
           owner_id: c.owner_id,
           form_i_claim_id: c.form_i_claim_id,
         })),
-        applications: (p.application || []).map((a: any) => ({
+        applications: apps.map((a: any) => ({
           application_id: a.application_id,
           application_code: a.application_code,
           state: a.state,
