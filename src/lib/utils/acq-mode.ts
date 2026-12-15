@@ -45,6 +45,46 @@ function toModeId(value?: string | number | bigint | null): number | null {
   return Number.isFinite(id) ? id : null
 }
 
+export interface ResolvedRnrModeSummary {
+  acq_mode_id: number | null
+  alias: AcqModeAlias | null
+  is_rfctlarr_mode: boolean
+  error?: string
+}
+
+/**
+ * Non-throwing variant of `resolveAcqModeAlias` for UI display and form
+ * derivation. Derives the R&R framework alias and `is_rfctlarr_mode` flag
+ * directly from the proposal's `acq_mode_id` without ever guessing a default.
+ */
+export function resolveRnrModeSummary(
+  acqModeIdOrCode?: string | number | bigint | null
+): ResolvedRnrModeSummary {
+  const acqModeId = toModeId(acqModeIdOrCode)
+  if (acqModeId === null) {
+    return {
+      acq_mode_id: null,
+      alias: null,
+      is_rfctlarr_mode: false,
+    }
+  }
+  try {
+    const alias = resolveAcqModeAlias(acqModeId)
+    return {
+      acq_mode_id: acqModeId,
+      alias,
+      is_rfctlarr_mode: acqModeId === ACQ_MODE_ID.RFCTLARR,
+    }
+  } catch (err: unknown) {
+    return {
+      acq_mode_id: acqModeId,
+      alias: null,
+      is_rfctlarr_mode: false,
+      error: err instanceof Error ? err.message : String(err),
+    }
+  }
+}
+
 /**
  * The ONE rule keeping a payroll's own mode evidence in step with its proposal:
  * the proposal's mode wins, and a payroll carrying a different `acq_mode_id`, or

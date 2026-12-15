@@ -41,7 +41,7 @@ export type RnrVulnerabilityFlag = z.infer<typeof RnrVulnerabilityFlagEnum>;
 export const CreateRnrPayrollSchema = z.object({
   proposal_id: z.string().uuid('validation.invalid_uuid'),
   payroll_code: z.string().optional(),
-  is_rfctlarr_mode: z.boolean().default(false),
+  is_rfctlarr_mode: z.boolean().optional().nullable(),
   acq_mode_id: z.number().int().positive('validation.required').optional().nullable(),
   meta: z.string().optional().nullable(),
 });

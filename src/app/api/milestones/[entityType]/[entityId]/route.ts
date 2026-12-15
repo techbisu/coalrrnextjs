@@ -2,6 +2,7 @@ import { ok, badRequest, serverError, unauthorized, readJson } from '@/app/api/_
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { db } from '@/lib/db'
+import { nowEpoch } from '@/shared/utils/epoch'
 import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -145,6 +146,36 @@ export async function POST(
         table_name: canonicalEntityType,
       },
     })
+
+    // Auto-sync police_clearance_verified on completed police verification milestone
+    if (
+      canonicalEntityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION &&
+      milestone.milestone_type === 'POLICE_VERIFICATION_CLEARANCE' &&
+      milestone.outcome === 'COMPLETED'
+    ) {
+      try {
+        const app = await db.application.findUnique({
+          where: { application_id: entityId },
+          select: { screening_data: true },
+        })
+        if (app) {
+          const existingScreening = (app.screening_data as Record<string, any>) || {}
+          await db.application.update({
+            where: { application_id: entityId },
+            data: {
+              screening_data: {
+                ...existingScreening,
+                police_clearance_verified: true,
+              },
+              updt_ts: nowEpoch(),
+              updt_by: auth.user.id.toString(),
+            },
+          })
+        }
+      } catch (e) {
+        console.warn('Failed to sync police_clearance_verified:', e)
+      }
+    }
 
     return ok({
       success: true,

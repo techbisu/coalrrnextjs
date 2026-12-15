@@ -9,6 +9,7 @@ import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS, getAllowedTransitions } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import { normalizeModuleCode } from '@/core/config/module-codes.config'
+import { isForwardTransition } from '@/shared/utils/workflow-action.utils'
 import type { ProcessDTO, GuardContext } from '@/core/workflow/spine/types'
 
 export interface CheckReadinessRequest {
@@ -152,9 +153,9 @@ export class CheckReadinessUseCase
         return Fail(`FLOW_NOT_FOUND: Flow "${proc.flowCode}" not registered`)
       }
 
-      // 3. Find candidate forward transitions
-      const forwardEdges = getAllowedTransitions(flow, proc.state).filter(
-        (t) => t.action.toUpperCase() !== 'RETURN' && t.action.toUpperCase() !== 'REJECT'
+      // 3. Find candidate forward transitions (exclude returns, rejections, escalations, and advisory edges)
+      const forwardEdges = getAllowedTransitions(flow, proc.state).filter((t) =>
+        isForwardTransition(t)
       )
 
       const targetState = forwardEdges[0]?.to

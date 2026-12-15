@@ -7,6 +7,7 @@ import { UpdateRnrPayrollStateUseCase } from '@/application/use-cases/rnr-payrol
 import { RnrPayrollQueryService } from '@/application/services/RnrPayrollQueryService';
 import { IRnrPayrollRepository, RnrPayrollData, RnrPayrollLineData } from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { rnrConfig } from '@/core/config/rnr.config';
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
 import { Ok, Fail } from '@/core/result/Result';
 
 // Mock Audit service
@@ -173,6 +174,19 @@ describe('R&R Payroll Use Cases', () => {
       expect(res.value!.proposal_id).toBe('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
       expect(res.value!.is_rfctlarr_mode).toBe(true);
       expect(res.value!.state).toBe('DRAFTING');
+    });
+
+    it('creates payroll with validated Direct Purchase acq_mode_id', async () => {
+      const useCase = new CreateRnrPayrollUseCase(repo);
+      const res = await useCase.execute({
+        proposal_id: 'd2202845-e43e-4df5-a874-76a03b61138f',
+        acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        is_rfctlarr_mode: false,
+      });
+      expect(res.isSuccess).toBe(true);
+      expect(res.value!.proposal_id).toBe('d2202845-e43e-4df5-a874-76a03b61138f');
+      expect(res.value!.acq_mode_id).toBe(ACQ_MODE_ID.DIRECT_PURCHASE);
+      expect(res.value!.is_rfctlarr_mode).toBe(false);
     });
 
     it('rejects if proposal_id is missing', async () => {

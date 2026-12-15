@@ -30,7 +30,11 @@ export async function GET(req: NextRequest) {
       return badRequest('Query parameters entityType and entityId are required.')
     }
 
-    const summary = await workflowHeaderService.getHeaderSummary(entityType, entityId)
+    const summary = await workflowHeaderService.getHeaderSummary(entityType, entityId, {
+      roles: auth.user.roles,
+      permissions: auth.user.permissions,
+      scope: auth.user.scope ?? null,
+    })
 
     return ok({ data: summary })
   } catch (e: any) {

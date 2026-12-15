@@ -70,7 +70,7 @@ export interface IRnrPayrollRepository {
   create(data: {
     proposal_id: string;
     payroll_code?: string;
-    is_rfctlarr_mode?: boolean;
+    is_rfctlarr_mode?: boolean | null;
     acq_mode_id?: number | null;
     meta?: string | null;
   }): Promise<Result<RnrPayrollData>>;

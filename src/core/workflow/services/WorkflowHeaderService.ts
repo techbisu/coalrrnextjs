@@ -1,6 +1,13 @@
 import 'server-only'
 import { db } from '@/lib/db'
 import { resolveCurrentState } from './resolveCurrentState'
+import type { EffectiveScope } from '@/core/authorization/services/UserScopeService'
+
+export interface HeaderActorContext {
+  roles?: string[]
+  permissions?: string[]
+  scope?: EffectiveScope | null
+}
 
 export interface WorkflowHeaderSummary {
   processId?: string
@@ -38,6 +45,7 @@ export interface WorkflowHeaderSummary {
     isClaimed: boolean
     claimedBy: number | null
     claimantName?: string
+    canClaim?: boolean
   }
   previousAction?: {
     id: string
@@ -54,7 +62,11 @@ export interface WorkflowHeaderSummary {
 }
 
 export class WorkflowHeaderService {
-  async getHeaderSummary(entityType: string, entityId: string): Promise<WorkflowHeaderSummary> {
+  async getHeaderSummary(
+    entityType: string,
+    entityId: string,
+    actor?: HeaderActorContext
+  ): Promise<WorkflowHeaderSummary> {
     const { CHECKABLE_ENTITY_TYPES, MODULE_CODES, WORKFLOW_STATES, normalizeCheckableEntityType, normalizeModuleCode } = await import(
       '@/core/config/module-codes.config'
     )
@@ -68,6 +80,7 @@ export class WorkflowHeaderService {
       },
       select: {
         id: true,
+        entity_id: true,
         flow_code: true,
         state: true,
         state_entered_at: true,
@@ -160,6 +173,26 @@ export class WorkflowHeaderService {
     const stateDef = flow?.states[stateCode]
     const stateLabel = stateDef?.label || stateCode
 
+    let canClaim: boolean | undefined = undefined
+    if (actor) {
+      const [{ canActorClaimProcess }, { MODULE_PLUGINS }] = await Promise.all([
+        import('@/core/workflow/spine/claim-eligibility'),
+        import('@/core/workflow/spine/registry'),
+      ])
+      const plugin = MODULE_PLUGINS.find((p) => p.flowCode === (flow?.flowCode || flowCode))
+      const eligibility = await canActorClaimProcess({
+        flow,
+        state: stateCode,
+        entityId: proc?.entity_id || entityId,
+        actorRoles: actor.roles ?? [],
+        actorPermissions: actor.permissions ?? [],
+        actorScope: actor.scope,
+        plugin,
+        tx: db,
+      })
+      canClaim = eligibility.allowed
+    }
+
     // Determine canonical phase category
     let phaseCategory = ((stateDef as any)?.phase_category || '').toLowerCase()
     if (!phaseCategory) {
@@ -204,7 +237,11 @@ export class WorkflowHeaderService {
           since: new Date().toISOString(),
           sinceTs: Date.now(),
         },
-        claim: { isClaimed: false, claimedBy: null },
+        claim: {
+          isClaimed: false,
+          claimedBy: null,
+          ...(canClaim !== undefined ? { canClaim } : {}),
+        },
         previousAction: null,
         reviewOut: null,
         sla: { isOverdue: false },
@@ -231,6 +268,7 @@ export class WorkflowHeaderService {
       isClaimed: Boolean(proc.claimed_by),
       claimedBy: proc.claimed_by ? Number(proc.claimed_by) : null,
       claimantName,
+      ...(canClaim !== undefined ? { canClaim } : {}),
     }
 
     const sinceTs = new Date(proc.state_entered_at).getTime()

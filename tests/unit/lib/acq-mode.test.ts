@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { assertPayrollAcqModeConsistent, resolveAcqModeAlias } from '@/lib/utils/acq-mode'
+import {
+  assertPayrollAcqModeConsistent,
+  resolveAcqModeAlias,
+  resolveRnrModeSummary,
+} from '@/lib/utils/acq-mode'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
 describe('acq-mode — entitlement framework resolution', () => {
@@ -59,6 +63,33 @@ describe('acq-mode — payroll/proposal mode consistency', () => {
         subject: "payroll 'RNR-3'",
       })
     ).toThrow('ACQ_MODE_CONFLICT')
+
+    expect(() =>
+      assertPayrollAcqModeConsistent({
+        proposal_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        payroll_mode_id: ACQ_MODE_ID.GOVT_TRANSFER,
+        subject: "payroll 'RNR-3b'",
+      })
+    ).toThrow('ACQ_MODE_CONFLICT')
+  })
+
+  it('accepts a Direct Purchase proposal with matching or omitted payroll mode', () => {
+    expect(
+      assertPayrollAcqModeConsistent({
+        proposal_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        payroll_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        is_rfctlarr_mode: false,
+        subject: "payroll 'RNR-DP-1'",
+      })
+    ).toBe(ACQ_MODE_ID.DIRECT_PURCHASE)
+
+    expect(
+      assertPayrollAcqModeConsistent({
+        proposal_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        payroll_mode_id: null,
+        subject: "payroll 'RNR-DP-2'",
+      })
+    ).toBe(ACQ_MODE_ID.DIRECT_PURCHASE)
   })
 
   it('rejects an is_rfctlarr_mode flag its proposal does not support', () => {
@@ -79,5 +110,52 @@ describe('acq-mode — payroll/proposal mode consistency', () => {
         subject: "payroll 'RNR-5'",
       })
     ).toThrow('ACQ_MODE_UNRESOLVED')
+  })
+})
+
+describe('acq-mode — resolveRnrModeSummary (UI derivation)', () => {
+  it('derives DP summary and false RFCTLARR flag for Direct Purchase', () => {
+    expect(resolveRnrModeSummary(ACQ_MODE_ID.DIRECT_PURCHASE)).toEqual({
+      acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+      alias: 'DP',
+      is_rfctlarr_mode: false,
+    })
+  })
+
+  it('derives RFCTLARR summary and true RFCTLARR flag for RFCTLARR', () => {
+    expect(resolveRnrModeSummary(ACQ_MODE_ID.RFCTLARR)).toEqual({
+      acq_mode_id: ACQ_MODE_ID.RFCTLARR,
+      alias: 'RFCTLARR',
+      is_rfctlarr_mode: true,
+    })
+  })
+
+  it('derives CBA summary and false RFCTLARR flag for CBA', () => {
+    expect(resolveRnrModeSummary(ACQ_MODE_ID.CBA)).toEqual({
+      acq_mode_id: ACQ_MODE_ID.CBA,
+      alias: 'CBA',
+      is_rfctlarr_mode: false,
+    })
+  })
+
+  it('returns empty summary without error when mode is omitted', () => {
+    expect(resolveRnrModeSummary(null)).toEqual({
+      acq_mode_id: null,
+      alias: null,
+      is_rfctlarr_mode: false,
+    })
+    expect(resolveRnrModeSummary(undefined)).toEqual({
+      acq_mode_id: null,
+      alias: null,
+      is_rfctlarr_mode: false,
+    })
+  })
+
+  it('returns error for unsupported acquisition modes without throwing', () => {
+    const summary = resolveRnrModeSummary(ACQ_MODE_ID.LEASE_TENANCY)
+    expect(summary.acq_mode_id).toBe(ACQ_MODE_ID.LEASE_TENANCY)
+    expect(summary.alias).toBeNull()
+    expect(summary.is_rfctlarr_mode).toBe(false)
+    expect(summary.error).toContain('WORKFLOW_CODE_UNRESOLVED')
   })
 })

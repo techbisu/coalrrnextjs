@@ -7,6 +7,7 @@ import {
 import Decimal from 'decimal.js';
 import { randomUUID } from 'crypto';
 import { assertPayrollAcqModeConsistent } from '@/lib/utils/acq-mode';
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
 import { RnrEntitlementCalculationService } from '@/domain/services/rnr/RnrEntitlementCalculationService';
 import { Result, Ok, Fail } from '@/core/result/Result';
 
@@ -375,7 +376,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
   async create(data: {
     proposal_id: string;
     payroll_code?: string;
-    is_rfctlarr_mode?: boolean;
+    is_rfctlarr_mode?: boolean | null;
     acq_mode_id?: number | null;
     meta?: string | null;
   }): Promise<Result<RnrPayrollData>> {
@@ -385,9 +386,9 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
 
     let projCd: string | undefined;
     let projNm: string | undefined;
-    let acqModeId = data.acq_mode_id ?? null;
-
+    let acqModeId: number | null = data.acq_mode_id ?? null;
     let proposalModeId: number | null = null;
+    let proposalFound = false;
 
     if (data.proposal_id) {
       try {
@@ -396,13 +397,11 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
           include: { project: true },
         });
         if (proposal) {
+          proposalFound = true;
           projCd = projCd || proposal.proj_cd;
           projNm = proposal.project?.projNm;
           proposalModeId =
             proposal.acq_mode_id != null ? Number(proposal.acq_mode_id) : null;
-          if (acqModeId == null) {
-            acqModeId = proposalModeId;
-          }
         }
       } catch {
         // Proposal lookup is best-effort (mock/offline); the conflict guard below
@@ -411,15 +410,15 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     }
 
     // BR-65: a payroll may never be created under a framework that contradicts
-    // its proposal — the proposal is the statutory source of truth for M7. The same
-    // rule `PopulateRnrPayrollLinesUseCase` applies before materializing lines.
+    // its proposal — the proposal is the statutory source of truth for M7.
+    // Reuse the single canonical predicate `assertPayrollAcqModeConsistent`.
     // A contradiction is an expected outcome, not an exception: callers get a Fail
     // result and no payroll row is written.
-    if (proposalModeId != null) {
+    if (proposalFound) {
       try {
-        assertPayrollAcqModeConsistent({
+        acqModeId = assertPayrollAcqModeConsistent({
           proposal_mode_id: proposalModeId,
-          payroll_mode_id: acqModeId,
+          payroll_mode_id: data.acq_mode_id,
           is_rfctlarr_mode: data.is_rfctlarr_mode,
           subject: `R&R payroll for proposal '${data.proposal_id}'`,
         });
@@ -427,6 +426,11 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         return Fail(conflict instanceof Error ? conflict.message : String(conflict));
       }
     }
+
+    const isRfctlarrMode =
+      data.is_rfctlarr_mode !== undefined && data.is_rfctlarr_mode !== null
+        ? Boolean(data.is_rfctlarr_mode)
+        : acqModeId === ACQ_MODE_ID.RFCTLARR;
 
     try {
       await db.$executeRaw`
@@ -437,11 +441,11 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
           ${id},
           ${payrollCode},
           ${data.proposal_id}::uuid,
-          ${acqModeId ? BigInt(acqModeId) : null},
+          ${acqModeId != null ? BigInt(acqModeId) : null},
           'DRAFTING',
           0,
           0.00,
-          ${Boolean(data.is_rfctlarr_mode)},
+          ${isRfctlarrMode},
           ${data.meta ?? null},
           ${now},
           ${now}
@@ -460,7 +464,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         family_count: 0,
         total_award: '0.00',
         total_value: '0.00',
-        is_rfctlarr_mode: Boolean(data.is_rfctlarr_mode),
+        is_rfctlarr_mode: isRfctlarrMode,
         meta: data.meta ?? null,
         lineCount: 0,
         entry_ts: now.toISOString(),
@@ -476,7 +480,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         id,
         proposal_id: data.proposal_id,
         payroll_code: payrollCode,
-        acq_mode_id: acqModeId ? BigInt(acqModeId) : null,
+        acq_mode_id: acqModeId != null ? BigInt(acqModeId) : null,
+        is_rfctlarr_mode: isRfctlarrMode,
         state: 'DRAFTING',
         total_award: new Decimal('0.00'),
         updt_ts: now,
@@ -490,11 +495,12 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       payroll_code: payroll.payroll_code,
       proposal_id: data.proposal_id,
       acq_mode_id: acqModeId,
+      proposal_acq_mode_id: proposalModeId,
       state: payroll.state,
       total_award: payroll.total_award.toString(),
       total_value: payroll.total_award.toString(),
       family_count: 0,
-      is_rfctlarr_mode: Boolean(data.is_rfctlarr_mode),
+      is_rfctlarr_mode: isRfctlarrMode,
       meta: data.meta ?? null,
       lineCount: 0,
       entry_ts: payroll.entry_ts?.toISOString() ?? now.toISOString(),

@@ -342,3 +342,29 @@ export const AppointNomineeSchema = AppointNomineeBodySchema.extend({
 }).strict()
 
 export type AppointNomineeInput = z.infer<typeof AppointNomineeSchema>
+
+// ── PATCH /api/employment/[id]/medical-board Schema ─────────────────────────
+
+export const MedicalBoardPatchSchema = z
+  .object({
+    hospital_name: z.string({ message: 'validation.required' }).trim().optional(),
+    hospital_address: z.string({ message: 'validation.required' }).trim().optional(),
+    exam_date: z.string({ message: 'validation.invalid_date' }).trim().optional(),
+    reporting_time: z.string({ message: 'validation.required' }).trim().optional(),
+    fitness_standard: z
+      .enum(['A-1', 'B-1', 'A-2', 'B-2'], { message: 'validation.invalid_option' })
+      .optional(),
+    board_schedule_note: z.string({ message: 'validation.required' }).trim().optional(),
+    slip_ref_no: z.string({ message: 'validation.required' }).trim().optional(),
+    medical_status: z
+      .enum(['SCHEDULED', 'FIT', 'UNFIT', 'DEFERRED', 'PENDING'], {
+        message: 'validation.invalid_option',
+      })
+      .optional(),
+    form_o_doc_id: z.string({ message: 'validation.required' }).trim().optional().nullable(),
+    board_members: z.array(z.string().trim()).optional(),
+    restrictions: z.string({ message: 'validation.required' }).trim().optional(),
+  })
+  .strict()
+
+export type MedicalBoardPatchInput = z.infer<typeof MedicalBoardPatchSchema>

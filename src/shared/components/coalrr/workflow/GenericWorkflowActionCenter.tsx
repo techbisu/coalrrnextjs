@@ -273,26 +273,38 @@ export function GenericWorkflowActionCenter({
                     {t('unassigned', 'Unassigned')}
                   </Badge>
                 </div>
-                <p className="text-muted-foreground">
-                  {t(
-                    'claim_desk_prompt',
-                    'Claim this proposal to your working desk to unlock forward, return, and review options.'
-                  )}
-                </p>
-                <Button
-                  size="sm"
-                  variant="brand"
-                  onClick={() => claimMutation.mutate({ action: 'CLAIM' })}
-                  disabled={claimMutation.isPending || !summary?.processId}
-                  className="w-full gap-1.5 text-xs font-semibold h-8.5 shadow-xs"
-                >
-                  {claimMutation.isPending ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <UserCheck className="h-3.5 w-3.5" />
-                  )}
-                  <span>{t('claim_desk_action', 'Claim Desk to Take Action')}</span>
-                </Button>
+                {summary?.claim?.canClaim === false ? (
+                  <p className="text-muted-foreground">
+                    {t(
+                      'claim_desk_restricted',
+                      { desk: desks.join(', ') },
+                      `Claiming is restricted to the assigned desk (${desks.join(', ')}) within its organizational scope.`
+                    )}
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-muted-foreground">
+                      {t(
+                        'claim_desk_prompt',
+                        'Claim this proposal to your working desk to unlock forward, return, and review options.'
+                      )}
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="brand"
+                      onClick={() => claimMutation.mutate({ action: 'CLAIM' })}
+                      disabled={claimMutation.isPending || !summary?.processId}
+                      className="w-full gap-1.5 text-xs font-semibold h-8.5 shadow-xs"
+                    >
+                      {claimMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <UserCheck className="h-3.5 w-3.5" />
+                      )}
+                      <span>{t('claim_desk_action', 'Claim Desk to Take Action')}</span>
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           )}

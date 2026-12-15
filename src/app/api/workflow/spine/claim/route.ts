@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { ok, badRequest, notFound, serverError, readJson } from '@/app/api/_lib'
+import { ok, badRequest, forbidden, notFound, serverError, readJson } from '@/app/api/_lib'
 import { ClaimProcessSchema } from '@/shared/schemas/workflow-spine.schema'
 import { claimProcessUseCase } from '@/infrastructure/di/modules/workflow.di'
 
@@ -43,11 +43,17 @@ export async function POST(req: NextRequest) {
       processId: parsed.data.processId,
       userId,
       action: parsed.data.action,
+      actorRoles: auth.user.roles,
+      actorPermissions: auth.user.permissions,
+      actorScope: auth.user.scope ?? null,
     })
 
     if (result.isFailure) {
       if (result.error?.includes('NOT_FOUND')) {
         return notFound(result.error)
+      }
+      if (result.error?.includes('UNAUTHORIZED_')) {
+        return forbidden(result.error)
       }
       return badRequest(result.error ?? 'Claim operation failed')
     }

@@ -4683,6 +4683,7 @@ export async function seedTranslations(db: PrismaClient) {
     "claim_desk": { en: "Claim Desk", hi: "कार्यभार ग्रहण करें" },
     "claim_desk_action": { en: "Claim Desk to Take Action", hi: "कार्रवाई के लिए कार्यभार ग्रहण करें" },
     "claim_desk_prompt": { en: "Claim this proposal to your working desk to unlock forward, return, and review options.", hi: "अग्रेषित करने, वापस भेजने और समीक्षा विकल्पों को सक्रिय करने के लिए इस प्रस्ताव का कार्यभार अपने डेस्क पर ग्रहण करें।" },
+    "claim_desk_restricted": { en: "Claiming is restricted to the assigned desk ({desk}) within its organizational scope.", hi: "कार्यभार ग्रहण करना केवल इसके संगठनात्मक क्षेत्राधिकार के अंतर्गत निर्धारित डेस्क ({desk}) तक सीमित है।" },
     "claim_success": { en: "Proposal pinned to your desk", hi: "प्रस्ताव आपके कार्यपट्ट (डेस्क) पर ग्रहण किया गया" },
     "claimant": { en: "Claimed by", hi: "कार्यभार ग्रहणकर्ता" },
     "claimed_by": { en: "Claimed by", hi: "कार्यभार ग्रहणकर्ता" },

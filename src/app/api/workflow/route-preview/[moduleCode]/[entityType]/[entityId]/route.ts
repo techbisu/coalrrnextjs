@@ -8,6 +8,10 @@ import { acqProposalRepository, userOrgScopeRepositoryExport } from '@/infrastru
 import { UserScopeService } from '@/core/authorization/services/UserScopeService'
 import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
 import { PAF_FAMILY_FLOW_CODE } from '@/core/workflow/flows/paf.flow'
+import {
+  isForwardTransition,
+  isReturnActionName,
+} from '@/shared/utils/workflow-action.utils'
 
 /**
  * GET /api/workflow/route-preview/[moduleCode]/[entityType]/[entityId]
@@ -317,10 +321,7 @@ export async function GET(
           (FLOWS as any)[moduleCode] ||
           (FLOWS as any)[PAF_FAMILY_FLOW_CODE]
         const returnTrans = flow?.transitions.find(
-          (t: any) =>
-            t.from === procState.currentState &&
-            (t.action?.toUpperCase() === 'RETURN' ||
-              t.action?.toLowerCase().startsWith('return'))
+          (t: any) => t.from === procState.currentState && isReturnActionName(t.action)
         )
         target =
           returnTrans?.to ||
@@ -360,13 +361,8 @@ export async function GET(
         (t: any) =>
           t.from === procState.currentState &&
           t.to !== procState.currentState &&
-          t.action?.toUpperCase() !== 'RETURN' &&
-          t.action?.toUpperCase() !== 'REJECT' &&
-          t.action?.toUpperCase() !== 'ESCALATE' &&
-          t.action?.toUpperCase() !== 'PEER_FORWARD' &&
-          t.action?.toUpperCase() !== 'REQUEST_REVIEW' &&
-          !t.action?.toLowerCase().includes('reject') &&
-          !t.action?.toLowerCase().startsWith('return')
+          isForwardTransition(t) &&
+          t.action?.toUpperCase() !== 'PEER_FORWARD'
       )
       const forwardTrans =
         forwardCandidates.find(

@@ -6,6 +6,8 @@
  * and data transfer objects for the single-writer workflow spine.
  */
 
+import type { EffectiveScope } from '@/core/authorization/services/UserScopeService'
+
 export interface ActionMetadata {
   label?: string
   variant?: 'primary' | 'secondary' | 'danger' | 'warning'
@@ -63,6 +65,12 @@ export interface FlowDefinition {
 
 export type WorkflowStateMachine = FlowDefinition
 
+export interface EntityScopeResolution {
+  area_cd?: string | null
+  mine_cd?: string | null
+  cross_colliery_cds?: string[] | null
+}
+
 export interface WorkflowModulePlugin {
   moduleCode: string
   flowCode: string
@@ -71,6 +79,10 @@ export interface WorkflowModulePlugin {
   getCustomTasks?(context: GuardContext): Promise<WorkflowTaskCompleted[]> | WorkflowTaskCompleted[]
   onTransition?(action: WorkflowActionDTO, tx: unknown): Promise<void>
   onReturn?(action: WorkflowActionDTO, tx: unknown): Promise<void>
+  resolveEntityScope?(
+    entityId: string,
+    tx?: any
+  ): Promise<EntityScopeResolution | null>
 }
 
 export interface GuardBlocker {
@@ -139,6 +151,12 @@ export interface RouteParams {
   attachmentFileIds?: string[]
   attachments?: any[]
   tasksCompleted?: WorkflowTaskCompleted[]
+}
+
+export interface ClaimActorContext {
+  actorRoles?: string[]
+  actorPermissions?: string[]
+  actorScope?: EffectiveScope | null
 }
 
 export interface CreateProcessParams {

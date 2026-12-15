@@ -19,7 +19,9 @@ import type {
   WorkflowActionDTO,
   WorkflowModulePlugin,
   WorkflowTaskCompleted,
+  ClaimActorContext,
 } from './types'
+import { canActorClaimProcess } from './claim-eligibility'
 import {
   GUARDS,
   validateGuardsRegistered,
@@ -33,6 +35,10 @@ import { isPrivileged } from '@/core/authorization/privilege'
 import { db } from '@/lib/db'
 import { getRequestContext } from '@/core/context/RequestContext'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
+import {
+  isForwardTransition,
+  isReturnActionName,
+} from '@/shared/utils/workflow-action.utils'
 
 export interface WorkflowSpineEngineOptions {
   prisma?: any
@@ -364,19 +370,7 @@ export class WorkflowSpineEngine {
       )
     }
 
-    // 4. Validate Transition Edge (supporting FORWARD <-> PEER_FORWARD / SANCTION and specialized forward edges)
-    const NON_FORWARD_EDGE_ACTIONS = new Set([
-      'RETURN',
-      'REJECT',
-      'REQUEST_REVIEW',
-      'ESCALATE',
-      'DISPUTE',
-      'REVERSE',
-      'FAIL_EXECUTION',
-      'FLAG_INCOMPLETE',
-      'REJECT_GEOTAG',
-    ])
-
+    // 4. Validate Transition Edge (supporting FORWARD <-> PEER_FORWARD / SANCTION and specialized forward/return edges)
     let edge = flow.transitions.find(
       (t) =>
         t.from === proc.state &&
@@ -386,23 +380,25 @@ export class WorkflowSpineEngine {
           (reqAction === 'PEER_FORWARD' && t.action.toUpperCase() === 'FORWARD') ||
           (reqAction === 'FORWARD' && t.action.toUpperCase() === 'SANCTION') ||
           (reqAction === 'SANCTION' && t.action.toUpperCase() === 'FORWARD') ||
-          (isRecallToPreviousState && t.action.toUpperCase() === 'RETURN'))
+          (isRecallToPreviousState && isReturnActionName(t.action)))
     )
 
     if (!edge && reqAction === 'FORWARD' && params.toState !== proc.state && params.toState !== 'REJECTED') {
-      const forwardMatches = flow.transitions.filter((t) => {
-        const actionUpper = t.action.toUpperCase()
-        return (
-          t.from === proc.state &&
-          t.to === params.toState &&
-          !NON_FORWARD_EDGE_ACTIONS.has(actionUpper) &&
-          !actionUpper.startsWith('RETURN') &&
-          !actionUpper.includes('REJECT')
-        )
-      })
+      const forwardMatches = flow.transitions.filter(
+        (t) => t.from === proc.state && t.to === params.toState && isForwardTransition(t)
+      )
       edge =
         forwardMatches.find((t) => t.metadata?.variant === 'primary') ??
         forwardMatches[0]
+    }
+
+    if (!edge && reqAction === 'RETURN') {
+      const returnMatches = flow.transitions.filter(
+        (t) => t.from === proc.state && t.to === params.toState && isReturnActionName(t.action)
+      )
+      edge =
+        returnMatches.find((t) => t.action.toUpperCase() === 'RETURN') ??
+        returnMatches[0]
     }
 
     if (!edge) {
@@ -903,10 +899,60 @@ export class WorkflowSpineEngine {
    */
   public async claim(
     processId: string,
-    userId: number
+    userId: number,
+    actorContext?: ClaimActorContext
   ): Promise<Result<ProcessDTO>> {
     try {
       const client = await this.getSharedClient()
+
+      const enforceActorGuards =
+        actorContext !== undefined &&
+        (actorContext.actorRoles !== undefined ||
+          actorContext.actorPermissions !== undefined ||
+          actorContext.actorScope !== undefined)
+
+      if (enforceActorGuards) {
+        const proc = await client.process.findUnique({
+          where: { id: processId },
+        })
+        if (!proc) {
+          return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
+        }
+
+        const flow = this.flows[proc.flow_code]
+        const stateDef = flow?.states?.[proc.state]
+        const plugin =
+          this.plugins.get(proc.flow_code) ??
+          (flow ? this.plugins.get(flow.flowCode) : undefined)
+
+        const eligibility = await canActorClaimProcess({
+          flow,
+          state: proc.state,
+          entityId: proc.entity_id,
+          actorRoles: actorContext.actorRoles ?? [],
+          actorPermissions: actorContext.actorPermissions ?? [],
+          actorScope: actorContext.actorScope,
+          plugin,
+          tx: client,
+        })
+
+        if (!eligibility.allowed) {
+          if (eligibility.reason === 'TERMINAL_STATE') {
+            return Fail(
+              `CANNOT_CLAIM_TERMINAL: Process "${processId}" is in terminal state "${proc.state}" and cannot be claimed.`
+            )
+          }
+          if (eligibility.reason === 'UNAUTHORIZED_SCOPE') {
+            return Fail(
+              'UNAUTHORIZED_SCOPE: You are outside the Area/Mine organizational scope for this record.'
+            )
+          }
+          return Fail(
+            `UNAUTHORIZED_ROLE: Process is at desk "${stateDef?.assignedRole ?? proc.state}" (${proc.state}); your role cannot claim this stage.`
+          )
+        }
+      }
+
       // FIX (F-12): Use atomic conditional updateMany when available to prevent TOCTOU races;
       // fall back to findUnique + conflict check + update for minimal test mocks.
       if (typeof client.process.updateMany === 'function') {
@@ -966,7 +1012,8 @@ export class WorkflowSpineEngine {
    */
   public async releaseClaim(
     processId: string,
-    userId: number
+    userId: number,
+    actorContext?: ClaimActorContext
   ): Promise<Result<ProcessDTO>> {
     try {
       const client = await this.getSharedClient()
@@ -982,7 +1029,12 @@ export class WorkflowSpineEngine {
         return Ok(mapProcessToDTO(proc))
       }
 
-      if (Number(proc.claimed_by) !== userId) {
+      const privileged = isPrivileged({
+        roles: actorContext?.actorRoles,
+        permissions: actorContext?.actorPermissions,
+      })
+
+      if (Number(proc.claimed_by) !== userId && !privileged) {
         return Fail(
           `NOT_CLAIMED_BY_USER: Process is claimed by user ${proc.claimed_by}, cannot be released by ${userId}`
         )

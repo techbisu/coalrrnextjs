@@ -214,6 +214,9 @@ export function MedicalBoardPanel({ applicationId, currentState, screeningData, 
                 onValueChange={(v) => updateMutation.mutate({ hospital_name: v })}
                 disabled={!canEdit}
               >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Hospital" />
+                </SelectTrigger>
                 <SelectContent>
                   {DEFAULT_HOSPITALS.map((h) => (
                     <SelectItem key={h.name} value={h.name}>{h.name}</SelectItem>
@@ -258,6 +261,9 @@ export function MedicalBoardPanel({ applicationId, currentState, screeningData, 
                 onValueChange={(v) => updateMutation.mutate({ fitness_standard: v })}
                 disabled={!canEdit}
               >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Standard" />
+                </SelectTrigger>
                 <SelectContent>
                   {MEDICAL_STANDARDS.map((s) => (
                     <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
@@ -363,7 +369,7 @@ export function MedicalBoardPanel({ applicationId, currentState, screeningData, 
           </h4>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {(['FIT', 'UNFIT', 'DEFERRED'] as const).map((status) => {
+            {(['SCHEDULED', 'FIT', 'UNFIT', 'DEFERRED'] as const).map((status) => {
               const config = STATUS_CONFIG[status]
               const isActive = currentStatus === status
               return (

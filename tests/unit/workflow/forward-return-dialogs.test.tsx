@@ -620,5 +620,193 @@ describe('Wave 3 Workflow Dialogs (ForwardDialog, ReturnDialog, UnifiedRoutingAc
 
       unmount()
     })
+
+    it('for PAF_FAMILY_CENSUS in PAF_FIELDSURVEY, excludes PAF_RETURN_TO_INTAKE from Forward targets and routes FORWARD to PAF_VERIFICATION', async () => {
+      let submittedBody: any = null
+      const mockFetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        if (url.includes('/api/workflow/spine/route') && init?.method === 'POST') {
+          submittedBody = JSON.parse(String(init.body))
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              ok: true,
+              data: {
+                process: {
+                  id: '22222222-2222-4222-8222-222222222222',
+                  state: submittedBody.toState,
+                },
+              },
+            }),
+          })
+        }
+        if (url.includes('/api/workflow/spine/route')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              ok: true,
+              data: {
+                process: {
+                  id: '22222222-2222-4222-8222-222222222222',
+                  entityType: CHECKABLE_ENTITY_TYPES.PAF_FAMILY,
+                  entityId: 'paf-1',
+                  flowCode: 'PAF_FAMILY_CENSUS',
+                  state: 'PAF_FIELDSURVEY',
+                  claimedBy: null,
+                },
+                currentState: { code: 'PAF_FIELDSURVEY', label: 'Field Survey Submitted' },
+                routes: [
+                  {
+                    action: 'PAF_RETURN_TO_INTAKE',
+                    from: 'PAF_FIELDSURVEY',
+                    to: 'PAF_INTAKE',
+                    targetStateLabel: 'PAF Intake',
+                    allowed: true,
+                    metadata: { label: 'Return Survey for Correction', variant: 'warning' },
+                  },
+                  {
+                    action: 'RETURN',
+                    from: 'PAF_FIELDSURVEY',
+                    to: 'PAF_INTAKE',
+                    targetStateLabel: 'PAF Intake',
+                    allowed: true,
+                    metadata: { label: 'Return Survey for Correction', variant: 'warning' },
+                  },
+                  {
+                    action: 'PAF_FORWARD_VERIFICATION',
+                    from: 'PAF_FIELDSURVEY',
+                    to: 'PAF_VERIFICATION',
+                    targetStateLabel: 'Area Officer Verification',
+                    allowed: true,
+                    metadata: {
+                      label: 'Forward for Area Officer Statutory Verification',
+                      variant: 'primary',
+                    },
+                  },
+                  {
+                    action: 'FORWARD',
+                    from: 'PAF_FIELDSURVEY',
+                    to: 'PAF_VERIFICATION',
+                    targetStateLabel: 'Area Officer Verification',
+                    allowed: true,
+                    metadata: {
+                      label: 'Forward for Area Officer Statutory Verification',
+                      variant: 'primary',
+                    },
+                  },
+                ],
+              },
+            }),
+          })
+        }
+        if (url.includes('/api/workflow/spine/readiness')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              ok: true,
+              data: { isReady: true, forwardTargetState: 'PAF_VERIFICATION', gates: [] },
+            }),
+          })
+        }
+        if (url.includes('/api/workflow/route-preview/')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              route: {
+                desks: [
+                  {
+                    role: 'Area Land Officer',
+                    scope: { level: 'AREA', areaCd: '4101', mineCd: null },
+                    assignees: [
+                      {
+                        userId: 301,
+                        name: 'Area Officer One',
+                        email: 'alo@coalrr.gov.in',
+                        role: 'Area Land Officer',
+                      },
+                    ],
+                    vacant: false,
+                  },
+                ],
+                assignees: [
+                  {
+                    userId: 301,
+                    name: 'Area Officer One',
+                    email: 'alo@coalrr.gov.in',
+                    role: 'Area Land Officer',
+                  },
+                ],
+                suggestions: [{ userId: 301, name: 'Area Officer One', role: 'Area Land Officer' }],
+              },
+            }),
+          })
+        }
+        return Promise.resolve({ ok: false, json: async () => ({}) })
+      })
+      global.fetch = mockFetch
+
+      const Wrapper = createWrapper()
+      const { unmount } = render(
+        <UnifiedRoutingActionDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          entityType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
+          entityId="paf-1"
+          defaultAction="FORWARD"
+        />,
+        { wrapper: Wrapper }
+      )
+
+      // Should auto-select PAF_VERIFICATION and NOT show PAF_INTAKE as a Forward target
+      await waitFor(() => {
+        expect(screen.getByText('Area Officer Verification')).toBeDefined()
+        expect(screen.getByText('PAF_VERIFICATION')).toBeDefined()
+      })
+      expect(screen.queryByText('PAF_INTAKE')).toBeNull()
+
+      await waitFor(() => {
+        const previewCalls = mockFetch.mock.calls
+          .map((c) => String(c[0]))
+          .filter((u) => u.includes('/api/workflow/route-preview/'))
+        expect(
+          previewCalls.some(
+            (u) =>
+              u ===
+              `/api/workflow/route-preview/${MODULE_CODES.PAF_CENSUS}/paf_family/paf-1?transition=PAF_VERIFICATION`
+          )
+        ).toBe(true)
+      })
+
+      const textarea = screen.getByLabelText(/Statutory Action Comments/i)
+      fireEvent.change(textarea, {
+        target: { value: 'Biometric & asset field survey verified and forwarded to Area Officer.' },
+      })
+
+      const submitBtn = screen.getByRole('button', { name: /Confirm & Route/i })
+      await waitFor(() => {
+        expect((submitBtn as HTMLButtonElement).disabled).toBe(false)
+      })
+      fireEvent.click(submitBtn)
+
+      await waitFor(() => {
+        expect(submittedBody).not.toBeNull()
+        expect(submittedBody.action).toBe('FORWARD')
+        expect(submittedBody.toState).toBe('PAF_VERIFICATION')
+      })
+
+      // Switching to Return should deduplicate PAF_INTAKE and allow Return submission
+      fireEvent.click(screen.getByRole('button', { name: /^Return$/i }))
+      await waitFor(() => {
+        expect(screen.getAllByText('PAF_INTAKE')).toHaveLength(1)
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Return/i }))
+      await waitFor(() => {
+        expect(submittedBody.action).toBe('RETURN')
+        expect(submittedBody.toState).toBe('PAF_INTAKE')
+      })
+
+      unmount()
+    })
   })
 })

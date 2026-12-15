@@ -33,7 +33,7 @@ export interface RoutingScopeRule {
   /** Target tiers to display in dropdown */
   targetTiers: TargetTier[]
   /** How to scope each target tier, keyed by tier */
-  scopeBy: Record<TargetTier, ScopeBy>
+  scopeBy: Partial<Record<TargetTier, ScopeBy>>
   /** Cross-colliery: include purchasing (own) side desks */
   includePurchasingSide?: boolean
   /** Cross-colliery: include adjacent side desks */
@@ -46,7 +46,7 @@ export interface RoutingScopeRule {
  * Per-module routing configs.
  * Keys: `MODULE_CODE:ACTION:ACTOR_TIER` (all UPPERCASE).
  */
-export const MODULE_ROUTING_SCOPE: Record<string, RoutingScopeRule[]> = {
+export const MODULE_ROUTING_SCOPE: Record<string, RoutingScopeRule> = {
   // ═════════════════════════════════════════════════════════════════════
   // M2 — LAND ACQUISITION (CBA / RFCTLARR / DP)
   // ═════════════════════════════════════════════════════════════════════

@@ -934,9 +934,15 @@ export class TransitionRouter {
     for (const rule of rules) {
       // RETURN: previous user only
       if (rule.previousUserOnly) {
+        const returnScope: RouteDesk['scope'] =
+          targetStateTier === 'HQ'
+            ? { level: 'HQ', areaCd: null, mineCd: null }
+            : targetStateTier === 'AREA'
+              ? { level: 'AREA', areaCd: entityScope.areaCd, mineCd: null }
+              : { level: 'UNIT', areaCd: entityScope.areaCd, mineCd: entityScope.mineCd }
         const lastActor = await loadLastForwardIntoActor(entityId, targetState, entityType)
         if (!lastActor) {
-          desks.push({ role: assignedRole, scope: { level: targetStateTier ?? 'UNIT', areaCd: entityScope.areaCd, mineCd: entityScope.mineCd }, scopeMode: 'RETURN', assignees: [], vacant: true })
+          desks.push({ role: assignedRole, scope: returnScope, scopeMode: 'RETURN', assignees: [], vacant: true })
           continue
         }
         const previousDesk = desks.find((d) => d.assignees.some((a) => a.userId === lastActor.userId))
@@ -957,7 +963,7 @@ export class TransitionRouter {
         }
         desks.push({
           role: singleUser.role || assignedRole,
-          scope: previousDesk?.scope || { level: targetStateTier ?? 'UNIT', areaCd: entityScope.areaCd, mineCd: entityScope.mineCd },
+          scope: previousDesk?.scope || returnScope,
           scopeMode: 'RETURN',
           assignees: [singleUser],
           vacant: false,

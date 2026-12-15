@@ -9,6 +9,11 @@ import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 import { FLOWS } from '@/core/workflow/spine/registry'
 import { transitionRouter } from '@/core/workflow/services/TransitionRouter'
 import { isMultiTargetState } from '@/core/config/workflow-mapping.config'
+import {
+  isForwardTransition,
+  isRejectActionName,
+  isReturnActionName,
+} from '@/shared/utils/workflow-action.utils'
 import type { FlowDefinition } from '@/core/workflow/spine/types'
 
 const WorkflowTransitionSchema = z.object({
@@ -143,10 +148,7 @@ export async function POST(req: NextRequest) {
 
     if (isSymbolicReturn) {
       const returnEdge = flow?.transitions.find(
-        (t) =>
-          t.from === proc.state &&
-          (t.action.toUpperCase() === 'RETURN' ||
-            t.action.toLowerCase().startsWith('return'))
+        (t) => t.from === proc.state && isReturnActionName(t.action)
       );
       if (!returnEdge) {
         return badRequest(`Current phase "${proc.state}" has no return target`);
@@ -168,13 +170,8 @@ export async function POST(req: NextRequest) {
           (t) =>
             t.from === proc.state &&
             t.to !== proc.state &&
-            t.action.toUpperCase() !== 'RETURN' &&
-            t.action.toUpperCase() !== 'REJECT' &&
-            t.action.toUpperCase() !== 'ESCALATE' &&
-            t.action.toUpperCase() !== 'PEER_FORWARD' &&
-            t.action.toUpperCase() !== 'REQUEST_REVIEW' &&
-            !t.action.toLowerCase().includes('reject') &&
-            !t.action.toLowerCase().startsWith('return')
+            isForwardTransition(t) &&
+            t.action.toUpperCase() !== 'PEER_FORWARD'
         );
         const forwardEdge =
           forwardCandidates.find(
@@ -200,18 +197,12 @@ export async function POST(req: NextRequest) {
             t.action.toUpperCase() === 'FORWARD' ||
             t.action.toUpperCase() === 'PEER_FORWARD'
         );
-        const hasOnlyReturn = matchingEdges.every(
-          (t) =>
-            t.action.toUpperCase() === 'RETURN' ||
-            t.action.toLowerCase().startsWith('return')
-        );
+        const hasOnlyReturn = matchingEdges.every((t) => isReturnActionName(t.action));
         if (hasOnlyReturn) {
           resolvedAction = 'RETURN';
         } else if (!hasForwardOrPeer) {
           const specializedForward = matchingEdges.find(
-            (t) =>
-              t.action.toUpperCase() !== 'REJECT' &&
-              !t.action.toLowerCase().includes('reject')
+            (t) => !isRejectActionName(t.action) && isForwardTransition(t)
           );
           if (specializedForward) {
             resolvedAction = specializedForward.action;

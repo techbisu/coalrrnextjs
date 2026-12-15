@@ -3781,6 +3781,7 @@ export const bengaliTranslations: Record<string, Record<string, string>> = {
     claim_desk: "দায়িত্ব গ্রহণ করুন",
     claim_desk_action: "পদক্ষেপ নিতে দায়িত্ব গ্রহণ করুন",
     claim_desk_prompt: "অগ্রসর, ফেরত পাঠানো এবং পর্যালোচনার বিকল্পগুলি সচল করতে এই প্রস্তাবটির দায়িত্ব আপনার ডেস্কে গ্রহণ করুন।",
+    claim_desk_restricted: "দায়িত্ব গ্রহণ কেবলমাত্র এর সাংগঠনিক সীমার মধ্যে নির্ধারিত ডেস্ক ({desk})-এর জন্য সংরক্ষিত।",
     claim_success: "প্রস্তাবটি আপনার ডেস্কে গ্রহণ করা হয়েছে",
     claimant: "দায়িত্বপ্রাপ্ত",
     claimed_by: "দায়িত্বপ্রাপ্ত",

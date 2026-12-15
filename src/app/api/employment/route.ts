@@ -23,7 +23,17 @@ export async function GET(_req: NextRequest) {
         nominee_pool: {
           include: {
             nominee_pool_contribution: {
-              include: { share_register: true },
+              include: {
+                share_register: {
+                  include: {
+                    khatian_share: {
+                      include: {
+                        khatian: { select: { khatian_no: true } },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -39,13 +49,13 @@ export async function GET(_req: NextRequest) {
       : []
     const claimMap = new Map(claimRows.map((c) => [c.id, c]))
 
-    // Fetch plot schedules for mouza info (optimized: single query for all schedules)
+    // Fetch plot schedules for mouza + poss_status info (optimized: single query for all schedules)
     const plotScheduleIds = [...new Set(allContribs.map((c) => c.share_register?.schedule_id).filter(Boolean))]
     const plotSchedules = plotScheduleIds.length
       ? await db.plot_schedule.findMany({
           where: { schedule_id: { in: plotScheduleIds } },
-          include: { 
-            mouza: { select: { mouza_en: true, jl_no: true } } 
+          include: {
+            mouza: { select: { mouza_en: true, jl_no: true } },
           }
         })
       : []
@@ -124,14 +134,18 @@ export async function GET(_req: NextRequest) {
             mouzaDisplay = `LGD: ${plotSchedule.mouza_lgd}`
           }
           
+          const khatianNo = (c.share_register as any)?.khatian_share?.khatian?.khatian_no || null
+          
           return {
             contribution_id: c.id,
             share_acres: dec(c.share_acres),
             claimant_name: claim?.claimant_name || 'Family Member',
-            plot_number: claim?.plot_id || (c.share_register?.plot_id ? String(c.share_register.plot_id) : 'Plot'),
-            khatian_no: c.share_register?.khatian_id || '—',
+            plot_number: plotSchedule?.plot_no || plotSchedule?.plot_number || '—',
+            khatian_no: khatianNo || '—',
             mouza: mouzaDisplay,
             status: c.status || 'ACTIVE',
+            poss_status: plotSchedule?.poss_status || 'NOT_INITIATED',
+            poss_gate_passed: (plotSchedule?.poss_status || 'NOT_INITIATED') === 'TAKEN',
           }
         }),
         entry_ts: String(a.entry_ts),

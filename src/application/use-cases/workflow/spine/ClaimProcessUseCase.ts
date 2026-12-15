@@ -8,12 +8,16 @@ import { IUseCase, Result, Fail } from '@/core'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
-import type { ProcessDTO } from '@/core/workflow/spine/types'
+import type { ClaimActorContext, ProcessDTO } from '@/core/workflow/spine/types'
+import type { EffectiveScope } from '@/core/authorization/services/UserScopeService'
 
 export interface ClaimProcessRequest {
   processId: string
   userId: number
   action: 'CLAIM' | 'RELEASE'
+  actorRoles?: string[]
+  actorPermissions?: string[]
+  actorScope?: EffectiveScope | null
 }
 
 export class ClaimProcessUseCase
@@ -38,13 +42,26 @@ export class ClaimProcessUseCase
       return Fail('INVALID_REQUEST: userId is required')
     }
 
+    const hasActorContext =
+      request.actorRoles !== undefined ||
+      request.actorPermissions !== undefined ||
+      request.actorScope !== undefined
+
+    const actorContext: ClaimActorContext | undefined = hasActorContext
+      ? {
+          actorRoles: request.actorRoles,
+          actorPermissions: request.actorPermissions,
+          actorScope: request.actorScope,
+        }
+      : undefined
+
     const action = request.action?.toUpperCase()
     if (action === 'CLAIM') {
-      return await this.engine.claim(request.processId, request.userId)
+      return await this.engine.claim(request.processId, request.userId, actorContext)
     }
 
     if (action === 'RELEASE') {
-      return await this.engine.releaseClaim(request.processId, request.userId)
+      return await this.engine.releaseClaim(request.processId, request.userId, actorContext)
     }
 
     return Fail(`INVALID_ACTION: Action must be "CLAIM" or "RELEASE" (received "${request.action}")`)

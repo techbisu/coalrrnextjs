@@ -18,6 +18,13 @@ import {
   registerGuard,
   GUARDS,
 } from '@/core/workflow/spine/guards'
+import { pafFamilyFlow, PAF_FAMILY_FLOW_CODE, PAF_FAMILY_STATES } from '@/core/workflow/flows/paf.flow'
+import { CheckReadinessUseCase } from '@/application/use-cases/workflow/spine/CheckReadinessUseCase'
+import {
+  isForwardTransition,
+  isRejectActionName,
+  isReturnActionName,
+} from '@/shared/utils/workflow-action.utils'
 import type { FlowDefinition, GuardFn } from '@/core/workflow/spine/types'
 
 function createMockPrisma() {
@@ -694,5 +701,147 @@ describe('WorkflowSpineEngine (Wave 1 Core Engine)', () => {
       'LOCK_UNAVAILABLE: Failed to acquire pessimistic lock on process record'
     )
     expect(mockPrisma.client.process.findUnique).not.toHaveBeenCalled()
+  })
+
+  it('PAF_FAMILY_CENSUS rejects FORWARD from PAF_FIELDSURVEY to PAF_INTAKE, routes FORWARD to PAF_VERIFICATION, and allows RETURN to PAF_INTAKE', async () => {
+    const pafEngine = new WorkflowSpineEngine({
+      prisma: mockPrisma.client,
+      flows: { [PAF_FAMILY_FLOW_CODE]: pafFamilyFlow },
+      guards: {
+        ...GUARDS,
+        pafAssetsRecorded: vi.fn().mockResolvedValue({ passed: true }),
+        pafNoUnresolvedFlaggedAssets: vi.fn().mockResolvedValue({ passed: true }),
+        checklistComplete: vi.fn().mockResolvedValue({ passed: true }),
+      },
+      eventBus: mockEventBus,
+    })
+
+    const procRes = await pafEngine.createProcess({
+      entityType: 'paf_family',
+      entityId: 'PAF-REG-001',
+      flowCode: PAF_FAMILY_FLOW_CODE,
+      initialState: PAF_FAMILY_STATES.FIELDSURVEY,
+    })
+    expect(procRes.isSuccess).toBe(true)
+    if (!procRes.isSuccess) return
+
+    // 1. FORWARD to PAF_INTAKE must be rejected (must NOT match PAF_RETURN_TO_INTAKE)
+    const invalidForward = await pafEngine.route({
+      processId: procRes.value.id,
+      action: 'FORWARD',
+      toState: PAF_FAMILY_STATES.INTAKE,
+      actorId: 11,
+      actorRoles: ['Surveyor'],
+      justification: 'Attempted invalid forward back to intake instead of verification.',
+    })
+    expect(invalidForward.isFailure).toBe(true)
+    expect(invalidForward.error).toContain('NO_EDGE')
+
+    // 2. FORWARD to PAF_VERIFICATION succeeds
+    const validForward = await pafEngine.route({
+      processId: procRes.value.id,
+      action: 'FORWARD',
+      toState: PAF_FAMILY_STATES.VERIFICATION,
+      actorId: 11,
+      actorRoles: ['Surveyor'],
+      justification: 'Field survey complete with reconciled assets; forwarding for verification.',
+    })
+    expect(validForward.isSuccess).toBe(true)
+    expect(validForward.value?.toState).toBe(PAF_FAMILY_STATES.VERIFICATION)
+
+    // 3. Reset to FIELDSURVEY and verify RETURN -> PAF_INTAKE succeeds
+    await mockPrisma.client.process.update({
+      where: { id: procRes.value.id },
+      data: { state: PAF_FAMILY_STATES.FIELDSURVEY },
+    })
+
+    const validReturn = await pafEngine.route({
+      processId: procRes.value.id,
+      action: 'RETURN',
+      toState: PAF_FAMILY_STATES.INTAKE,
+      actorId: 12,
+      actorRoles: ['Surveyor'],
+      justification: 'Returning field survey to intake for family roster correction.',
+    })
+    expect(validReturn.isSuccess).toBe(true)
+    expect(validReturn.value?.toState).toBe(PAF_FAMILY_STATES.INTAKE)
+  })
+
+  it('CheckReadinessUseCase resolves forwardTargetState as PAF_VERIFICATION (not PAF_INTAKE) when in PAF_FIELDSURVEY', async () => {
+    const pafAssetsSpy = vi
+      .spyOn(GUARDS, 'pafAssetsRecorded')
+      .mockResolvedValue({ passed: true })
+    const pafFlaggedSpy = vi
+      .spyOn(GUARDS, 'pafNoUnresolvedFlaggedAssets')
+      .mockResolvedValue({ passed: true })
+    const checklistSpy = vi
+      .spyOn(GUARDS, 'checklistComplete')
+      .mockResolvedValue({ passed: true })
+
+    try {
+      const pafEngine = new WorkflowSpineEngine({
+        prisma: mockPrisma.client,
+        flows: { [PAF_FAMILY_FLOW_CODE]: pafFamilyFlow },
+        guards: GUARDS,
+        eventBus: mockEventBus,
+      })
+
+      const procRes = await pafEngine.createProcess({
+        entityType: 'paf_family',
+        entityId: 'PAF-READY-001',
+        flowCode: PAF_FAMILY_FLOW_CODE,
+        initialState: PAF_FAMILY_STATES.FIELDSURVEY,
+      })
+      expect(procRes.isSuccess).toBe(true)
+      if (!procRes.isSuccess) return
+
+      const readinessUseCase = new CheckReadinessUseCase(pafEngine)
+      const readinessRes = await readinessUseCase.execute({
+        processId: procRes.value.id,
+        actorId: 11,
+        actorRoles: ['Surveyor'],
+      })
+
+      expect(readinessRes.isSuccess).toBe(true)
+      expect(readinessRes.value?.forwardTargetState).toBe(PAF_FAMILY_STATES.VERIFICATION)
+    } finally {
+      pafAssetsSpy.mockRestore()
+      pafFlaggedSpy.mockRestore()
+      checklistSpy.mockRestore()
+    }
+  })
+
+  it('workflow-action.utils classifies return, reject, recovery, and forward transitions accurately', () => {
+    expect(isReturnActionName('RETURN')).toBe(true)
+    expect(isReturnActionName('PAF_RETURN_TO_INTAKE')).toBe(true)
+    expect(isReturnActionName('PAF_RETURN_TO_SURVEY')).toBe(true)
+    expect(isReturnActionName('return_draft')).toBe(true)
+    expect(isReturnActionName('FORWARD')).toBe(false)
+
+    expect(isRejectActionName('REJECT')).toBe(true)
+    expect(isRejectActionName('REJECT_GEOTAG')).toBe(true)
+    expect(isRejectActionName('RE_CAPTURE_FROM_REJECTED')).toBe(false)
+
+    expect(
+      isForwardTransition({
+        action: 'PAF_RETURN_TO_INTAKE',
+        to: PAF_FAMILY_STATES.INTAKE,
+        metadata: { variant: 'warning' },
+      })
+    ).toBe(false)
+    expect(
+      isForwardTransition({
+        action: 'PAF_FORWARD_VERIFICATION',
+        to: PAF_FAMILY_STATES.VERIFICATION,
+        metadata: { variant: 'primary' },
+      })
+    ).toBe(true)
+    expect(
+      isForwardTransition({
+        action: 'RE_CAPTURE_FROM_REJECTED',
+        to: 'CAPTURED',
+        metadata: { variant: 'primary' },
+      })
+    ).toBe(true)
   })
 })

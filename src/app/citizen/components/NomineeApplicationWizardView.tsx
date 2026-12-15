@@ -791,9 +791,20 @@ export function NomineeApplicationWizardView({
                         render={({ field }) => (
                           <FormItem className="space-y-1">
                             <FormLabel className="text-xs font-semibold">Educational Qualifications *</FormLabel>
-                            <FormControl>
-                              <Input {...field} placeholder="e.g. Matriculation (10th) / Higher Secondary" className="h-8 text-xs" />
-                            </FormControl>
+                            <Select value={field.value || ''} onValueChange={field.onChange}>
+                              <FormControl>
+                                <SelectTrigger className="h-8 text-xs w-full">
+                                  <SelectValue placeholder="Select qualification" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="none">None</SelectItem>
+                                <SelectItem value="matric">Matric (10th)</SelectItem>
+                                <SelectItem value="intermediate">Intermediate (12th)</SelectItem>
+                                <SelectItem value="graduate">Graduate</SelectItem>
+                                <SelectItem value="post_graduate">Post-Graduate</SelectItem>
+                              </SelectContent>
+                            </Select>
                             <FormMessage className="text-xs min-h-[1.25rem]" />
                           </FormItem>
                         )}

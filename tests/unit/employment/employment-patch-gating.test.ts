@@ -366,10 +366,10 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
     })
 
     describe('screening_data', () => {
-      it('rejects screening_data when state is not HQ_SCREENING', async () => {
+      it('rejects screening_data when state is not in permitted list', async () => {
         vi.mocked(db.application.findUnique).mockResolvedValue({
           application_id: 'app-gate-4',
-          state: EMPLOYMENT_STATES.AREA_VERIFICATION,
+          state: EMPLOYMENT_STATES.REJECTED,
           proj_cd: 'PRJ01',
         } as any)
 
@@ -379,8 +379,8 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         const res = await PATCH(req, { params: Promise.resolve({ id: 'app-gate-4' }) })
         expect(res.status).toBe(400)
         const data = await res.json()
-        expect(data.error).toContain("screening_data update forbidden: application is in state 'AREA_VERIFICATION'")
-        expect(data.error).toContain('Permitted state: HQ_SCREENING')
+        expect(data.error).toContain("screening_data update forbidden: application is in state 'REJECTED'")
+        expect(data.error).toContain('Permitted states:')
       })
 
       it('permits screening_data in HQ_SCREENING', async () => {

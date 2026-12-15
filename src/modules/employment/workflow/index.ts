@@ -17,6 +17,7 @@ import type {
 import { employmentFlow, EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { employmentGuards } from './employment.guards'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { parseCrossCollieryCodes } from '@/shared/utils/proposal.utils'
 import { db } from '@/lib/db'
 
 export * from './employment.guards'
@@ -197,6 +198,250 @@ export async function handleEmploymentCustomTasks(
   return tasks
 }
 
+/**
+ * Resolves organizational scope (area_cd, mine_cd, cross_colliery_cds) for an employment application.
+ * Queries application -> nominee_pool -> nominee_pool_contribution(ACTIVE) -> share_register -> proposal/plot_schedule,
+ * falling back to appointment_data.unit_cd, master.project_mine, and master.project.
+ */
+export async function resolveEmploymentEntityScope(
+  entityId: string,
+  tx?: any
+): Promise<{
+  area_cd?: string | null
+  mine_cd?: string | null
+  cross_colliery_cds?: string[] | null
+} | null> {
+  const client = tx || db
+  let app: any = null
+
+  const appSelect = {
+    application_id: true,
+    proj_cd: true,
+    pool_id: true,
+    appointment_data: true,
+    nominee_pool: {
+      select: {
+        proj_cd: true,
+        nominee_pool_contribution: {
+          where: { status: { in: ['ACTIVE', 'CONSUMED', 'APPROVED'] } },
+          orderBy: { entry_ts: 'asc' },
+          select: {
+            share_register: {
+              select: {
+                proposal_id: true,
+                schedule_id: true,
+              },
+            },
+          },
+        },
+      },
+    },
+  }
+
+  if (typeof client.application?.findFirst === 'function') {
+    app = await client.application.findFirst({
+      where: {
+        OR: [
+          { application_id: entityId },
+          { application_code: entityId },
+        ],
+      },
+      select: appSelect,
+    })
+  } else if (typeof client.application?.findUnique === 'function') {
+    app = await client.application.findUnique({
+      where: { application_id: entityId },
+      select: appSelect,
+    })
+  }
+
+  if (!app) {
+    return null
+  }
+
+  let areaCd: string | null = null
+  let mineCd: string | null = null
+  const crossCollierySet = new Set<string>()
+
+  const collectProposalScope = (prop: any) => {
+    if (!prop) return
+    if (!areaCd && prop.area_cd) areaCd = String(prop.area_cd)
+    if (!mineCd && prop.mine_cd) mineCd = String(prop.mine_cd)
+    if (prop.mine_cd && mineCd && String(prop.mine_cd) !== mineCd) {
+      crossCollierySet.add(String(prop.mine_cd))
+    }
+    for (const code of parseCrossCollieryCodes(prop.cross_colliery_cds)) {
+      crossCollierySet.add(code)
+    }
+  }
+
+  // 1. Resolve from pool -> nominee_pool_contribution -> share_register -> proposal / plot_schedule
+  let contribs: any[] = Array.isArray(app.nominee_pool?.nominee_pool_contribution)
+    ? app.nominee_pool.nominee_pool_contribution
+    : []
+
+  if (
+    contribs.length === 0 &&
+    app.pool_id &&
+    typeof client.employment_nominee_pool_contribution?.findMany === 'function'
+  ) {
+    contribs = await client.employment_nominee_pool_contribution.findMany({
+      where: {
+        pool_id: app.pool_id,
+        status: { in: ['ACTIVE', 'CONSUMED', 'APPROVED'] },
+      },
+      orderBy: { entry_ts: 'asc' },
+      select: {
+        share_register: {
+          select: {
+            proposal_id: true,
+            schedule_id: true,
+          },
+        },
+      },
+    })
+  }
+
+  const proposalIds = Array.from(
+    new Set(
+      contribs
+        .map((c: any) => c?.share_register?.proposal_id)
+        .filter((id: unknown): id is string => typeof id === 'string' && id.trim().length > 0)
+    )
+  )
+  const scheduleIds = contribs
+    .map((c: any) => c?.share_register?.schedule_id)
+    .filter((id: unknown) => id !== null && id !== undefined)
+
+  if (proposalIds.length > 0) {
+    if (typeof client.acq_proposal?.findMany === 'function') {
+      const proposals = await client.acq_proposal.findMany({
+        where: { proposal_id: { in: proposalIds } },
+        select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+      })
+      for (const prop of proposals || []) {
+        collectProposalScope(prop)
+      }
+    } else if (typeof client.acq_proposal?.findUnique === 'function') {
+      for (const proposalId of proposalIds) {
+        const prop = await client.acq_proposal.findUnique({
+          where: { proposal_id: proposalId },
+          select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+        })
+        collectProposalScope(prop)
+      }
+    }
+  }
+
+  if ((!areaCd || !mineCd) && scheduleIds.length > 0 && typeof client.plot_schedule?.findMany === 'function') {
+    const schedules = await client.plot_schedule.findMany({
+      where: { schedule_id: { in: scheduleIds } },
+      select: {
+        acq_proposal: { select: { area_cd: true, mine_cd: true, cross_colliery_cds: true } },
+      },
+    })
+    for (const sched of schedules || []) {
+      collectProposalScope(sched?.acq_proposal)
+    }
+  }
+
+  // 2. Check explicit appointment unit_cd if present
+  const apptUnitCd =
+    app.appointment_data && typeof app.appointment_data === 'object'
+      ? (app.appointment_data as Record<string, unknown>).unit_cd
+      : undefined
+  if (typeof apptUnitCd === 'string' && apptUnitCd.trim()) {
+    const trimmedUnit = apptUnitCd.trim()
+    if (!mineCd) mineCd = trimmedUnit
+    if (!areaCd && typeof client.mine?.findUnique === 'function') {
+      const explicitMine = await client.mine.findUnique({
+        where: { mine_cd: trimmedUnit },
+        select: { area_cd: true, mine_cd: true },
+      })
+      if (explicitMine?.area_cd) areaCd = String(explicitMine.area_cd)
+      if (!mineCd && explicitMine?.mine_cd) mineCd = String(explicitMine.mine_cd)
+    }
+  }
+
+  // 3. Fallback to master.project / master.project_mine
+  const projCd = app.proj_cd || app.nominee_pool?.proj_cd
+  if ((!areaCd || !mineCd) && projCd) {
+    if (typeof client.project_mine?.findMany === 'function') {
+      const pms = await client.project_mine.findMany({
+        where: { proj_cd: projCd, mine: { is_active: true, del_ts: null } },
+        orderBy: [{ is_primary: 'desc' }, { updt_ts: 'desc' }, { mine_cd: 'asc' }],
+        include: { mine: { select: { area_cd: true, mine_cd: true } } },
+      })
+      for (const pm of pms || []) {
+        if (pm?.mine) {
+          if (!areaCd && pm.mine.area_cd) areaCd = String(pm.mine.area_cd)
+          if (!mineCd && pm.mine.mine_cd) mineCd = String(pm.mine.mine_cd)
+          if (pm.mine.mine_cd && mineCd && String(pm.mine.mine_cd) !== mineCd) {
+            crossCollierySet.add(String(pm.mine.mine_cd))
+          }
+        }
+      }
+    }
+
+    if ((!areaCd || !mineCd) && typeof client.project_mine?.findFirst === 'function') {
+      const pm = await client.project_mine.findFirst({
+        where: { proj_cd: projCd },
+        orderBy: [{ is_primary: 'desc' }, { updt_ts: 'desc' }, { mine_cd: 'asc' }],
+        include: { mine: { select: { area_cd: true, mine_cd: true } } },
+      })
+      if (pm?.mine) {
+        if (!areaCd && pm.mine.area_cd) areaCd = String(pm.mine.area_cd)
+        if (!mineCd && pm.mine.mine_cd) mineCd = String(pm.mine.mine_cd)
+      }
+    }
+
+    if ((!areaCd || !mineCd) && typeof client.project?.findUnique === 'function') {
+      const proj = await client.project.findUnique({
+        where: { projCd },
+        select: {
+          project_mines: {
+            orderBy: [{ is_primary: 'desc' }, { updt_ts: 'desc' }, { mine_cd: 'asc' }],
+            select: { mine: { select: { area_cd: true, mine_cd: true } } },
+          },
+          acq_proposal: {
+            select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+            take: 5,
+          },
+        },
+      })
+      for (const pm of proj?.project_mines || []) {
+        if (pm?.mine) {
+          if (!areaCd && pm.mine.area_cd) areaCd = String(pm.mine.area_cd)
+          if (!mineCd && pm.mine.mine_cd) mineCd = String(pm.mine.mine_cd)
+          if (pm.mine.mine_cd && mineCd && String(pm.mine.mine_cd) !== mineCd) {
+            crossCollierySet.add(String(pm.mine.mine_cd))
+          }
+        }
+      }
+      for (const prop of proj?.acq_proposal || []) {
+        collectProposalScope(prop)
+      }
+    }
+
+    if ((!areaCd || !mineCd) && typeof client.acq_proposal?.findMany === 'function') {
+      const projProposals = await client.acq_proposal.findMany({
+        where: { proj_cd: projCd, del_ts: null },
+        select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+        take: 5,
+      })
+      for (const prop of projProposals || []) {
+        collectProposalScope(prop)
+      }
+    }
+  }
+
+  return {
+    area_cd: areaCd,
+    mine_cd: mineCd,
+    cross_colliery_cds: Array.from(crossCollierySet),
+  }
+}
+
 export const employmentPlugin: WorkflowModulePlugin = {
   moduleCode: MODULE_CODES.EMPLOYMENT_APP,
   flowCode: 'EMPLOYMENT_APP',
@@ -204,4 +449,5 @@ export const employmentPlugin: WorkflowModulePlugin = {
   guards: employmentGuards,
   getCustomTasks: handleEmploymentCustomTasks,
   onTransition: handleEmploymentTransition,
+  resolveEntityScope: resolveEmploymentEntityScope,
 }

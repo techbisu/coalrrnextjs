@@ -47,6 +47,10 @@ import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { toast } from 'sonner'
 import { CHECKABLE_ENTITY_TYPES, resolveModuleCodeForEntityType } from '@/core/config/module-codes.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
+import {
+  isForwardTransition,
+  isReturnTransition,
+} from '@/shared/utils/workflow-action.utils'
 import { DocumentUploader, type UploadedDoc } from '@/shared/components/coalrr/DocumentUploader'
 import {
   WorkflowActionSchema,
@@ -94,6 +98,11 @@ interface SpineRouteResponse {
       allowed: boolean
       blockedReason?: string
       guardsStatus?: Record<string, { passed: boolean; reason?: string }>
+      metadata?: {
+        label?: string
+        variant?: string
+        [key: string]: unknown
+      }
     }>
   }
 }
@@ -305,10 +314,7 @@ export function UnifiedRoutingActionDialog({
   // Available routes and process metadata from Spine
   const spineRoutes = useMemo(() => spineData?.data?.routes || [], [spineData?.data?.routes])
   const forwardRoutes = useMemo(
-    () =>
-      spineRoutes.filter(
-        (r) => r.action !== 'RETURN' && r.action !== 'REJECT' && r.to !== 'REJECTED'
-      ),
+    () => spineRoutes.filter((r) => isForwardTransition(r)),
     [spineRoutes]
   )
   const currentProcessState = spineData?.data?.process?.state || 'DRAFTING'
@@ -329,14 +335,26 @@ export function UnifiedRoutingActionDialog({
 
   // Dynamic Return Destinations derived from Spine RETURN transitions (zero hardcoding)
   const dynamicReturnTargets = useMemo(() => {
-    const returnRoutes = spineRoutes.filter((r) => r.action === 'RETURN')
+    const returnRoutes = spineRoutes.filter((r) => isReturnTransition(r))
     if (returnRoutes.length > 0) {
-      return returnRoutes.map((r) => ({
-        code: r.to,
-        label: r.targetStateLabel || r.to,
-        allowed: r.allowed,
-        blockedReason: r.blockedReason,
-      }))
+      const seen = new Set<string>()
+      const targets: Array<{
+        code: string
+        label: string
+        allowed: boolean
+        blockedReason?: string
+      }> = []
+      for (const r of returnRoutes) {
+        if (seen.has(r.to)) continue
+        seen.add(r.to)
+        targets.push({
+          code: r.to,
+          label: r.targetStateLabel || r.to,
+          allowed: r.allowed,
+          blockedReason: r.blockedReason,
+        })
+      }
+      return targets
     }
     // Fallback if at later stages
     if (currentProcessState !== WORKFLOW_STAGE.DRAFTING) {
@@ -380,8 +398,10 @@ export function UnifiedRoutingActionDialog({
       if (!currentToState) {
         if (targetPhase) {
           setValue('toState', targetPhase, { shouldValidate: false })
-        } else if (defaultAction === 'RETURN') {
+        } else if (resolvedDefaultAction === 'RETURN') {
           setValue('toState', dynamicReturnTargets[0]?.code || 'DRAFTING', { shouldValidate: false })
+        } else if (resolvedDefaultAction === 'REQUEST_REVIEW') {
+          setValue('toState', currentProcessState, { shouldValidate: false })
         } else {
           // Prefer forward to next stage (advance state) over staying in the same state (internal handoff)
           const nextStageRoute = forwardRoutes.find(
@@ -561,13 +581,21 @@ export function UnifiedRoutingActionDialog({
 
       const selectedForwardRoute =
         values.action === 'FORWARD'
-          ? forwardRoutes.find((r) => r.to === values.toState) ||
-            spineRoutes.find((r) => r.to === values.toState && r.action !== 'RETURN' && r.action !== 'REJECT')
+          ? forwardRoutes.find((r) => r.to === values.toState && r.action.toUpperCase() === 'FORWARD') ||
+            forwardRoutes.find((r) => r.to === values.toState) ||
+            spineRoutes.find((r) => r.to === values.toState && isForwardTransition(r))
+          : undefined
+      const selectedReturnRoute =
+        values.action === 'RETURN'
+          ? spineRoutes.find((r) => r.to === values.toState && r.action.toUpperCase() === 'RETURN') ||
+            spineRoutes.find((r) => r.to === values.toState && isReturnTransition(r))
           : undefined
       const resolvedSpineAction =
         values.action === 'FORWARD' && selectedForwardRoute?.action
           ? selectedForwardRoute.action
-          : values.action
+          : values.action === 'RETURN' && selectedReturnRoute?.action
+            ? selectedReturnRoute.action
+            : values.action
 
       const payload: Record<string, any> = {
         processId: values.processId,

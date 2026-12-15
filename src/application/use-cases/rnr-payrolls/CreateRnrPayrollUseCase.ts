@@ -41,8 +41,8 @@ export class CreateRnrPayrollUseCase implements IUseCase<CreateRnrPayrollDto, Rn
     const created = await this.rnrPayrollRepo.create({
       proposal_id: input.proposal_id,
       payroll_code,
-      is_rfctlarr_mode: input.is_rfctlarr_mode ?? false,
-      acq_mode_id: input.acq_mode_id ?? null,
+      is_rfctlarr_mode: input.is_rfctlarr_mode ?? undefined,
+      acq_mode_id: input.acq_mode_id ?? undefined,
       meta: input.meta ?? null,
     });
     // BR-65: a mode mismatch is reported as a Fail result, never an exception.

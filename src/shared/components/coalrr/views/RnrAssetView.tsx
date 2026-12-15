@@ -15,6 +15,7 @@ import type { Milestone, Column } from '@/shared/components/coalrr'
 import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { formatINR, formatNumber, maskPan } from '@/lib/utils/formatters'
+import { resolveRnrModeSummary } from '@/lib/utils/acq-mode'
 import { routes } from '@/lib/url/UrlService'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config'
 import { rnrConfig } from '@/core/config/rnr.config'
@@ -122,6 +123,7 @@ interface ProposalOption {
   proposal_code?: string
   proj_cd?: string
   project_name?: string
+  acq_mode_id?: number | null
 }
 
 
@@ -164,8 +166,12 @@ async function fetchProposals(): Promise<ProposalOption[]> {
       id: p.id || p.proposal_id,
       proposal_no: formattedCode,
       proposal_code: formattedCode,
-      proj_cd: p.proj_cd || '',
-      project_name: p.project_name || p.projectName || p.proj_cd || '',
+      proj_cd: p.proj_cd || p.project_id || '',
+      project_name: p.project_name || p.projectName || p.proj_cd || p.project_id || '',
+      acq_mode_id:
+        p.acq_mode_id != null && Number.isFinite(Number(p.acq_mode_id))
+          ? Number(p.acq_mode_id)
+          : null,
     }
   })
 }
@@ -193,7 +199,6 @@ export function RnrAssetView() {
   const [activeTab, setActiveTab] = React.useState<string>('payee-schedule')
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false)
   const [selectedProposalId, setSelectedProposalId] = React.useState('')
-  const [selectedAcqMode, setSelectedAcqMode] = React.useState<string>('CBA')
 
   // Modals state
   const [selectedSnapshot, setSelectedSnapshot] = React.useState<any | null>(null)
@@ -246,15 +251,21 @@ export function RnrAssetView() {
   // ── Mutations ──
   const createMutation = useMutation({
     mutationFn: async (proposal_id: string) => {
-      const isRfctlarr = selectedAcqMode === 'RFCTLARR'
+      const targetProposal = proposals?.find((prop) => prop.id === proposal_id)
+      const derivedMode = resolveRnrModeSummary(targetProposal?.acq_mode_id)
+      const payload: {
+        proposal_id: string
+        acq_mode_id?: number
+        is_rfctlarr_mode?: boolean
+      } = { proposal_id }
+      if (derivedMode.acq_mode_id !== null) {
+        payload.acq_mode_id = derivedMode.acq_mode_id
+        payload.is_rfctlarr_mode = derivedMode.is_rfctlarr_mode
+      }
       const r = await fetch('/api/rnr-payrolls', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          proposal_id,
-          is_rfctlarr_mode: isRfctlarr,
-          acq_mode_id: selectedAcqMode === 'DP' ? 3 : selectedAcqMode === 'RFCTLARR' ? 2 : 1,
-        }),
+        body: JSON.stringify(payload),
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
@@ -725,16 +736,46 @@ export function RnrAssetView() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">Governing Acquisition Policy</Label>
-              <Select value={selectedAcqMode} onValueChange={setSelectedAcqMode}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select policy…" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="CBA">CBA — CIL R&R Policy 2012</SelectItem>
-                  <SelectItem value="RFCTLARR">RFCTLARR — Schedule II (2013)</SelectItem>
-                  <SelectItem value="DP">DP — Direct Purchase (Consolidated)</SelectItem>
-                </SelectContent>
-              </Select>
+              {(() => {
+                const selectedProposal = proposals?.find((p) => p.id === selectedProposalId)
+                const derivedPolicy = resolveRnrModeSummary(selectedProposal?.acq_mode_id)
+                if (!selectedProposalId) {
+                  return (
+                    <div className="rounded-md border border-dashed border-border/80 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                      Select an acquisition proposal to resolve its governing policy automatically.
+                    </div>
+                  )
+                }
+                if (derivedPolicy.error) {
+                  return (
+                    <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                      {derivedPolicy.error}
+                    </div>
+                  )
+                }
+                if (derivedPolicy.alias) {
+                  return (
+                    <div className="flex items-center justify-between gap-2 rounded-md border border-border/80 bg-muted/30 px-3 py-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Badge variant="outline" className="shrink-0 font-mono">
+                          {derivedPolicy.alias}
+                        </Badge>
+                        <span className="truncate font-medium text-foreground">
+                          {rnrConfig.modes[derivedPolicy.alias].label}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                        Mode #{derivedPolicy.acq_mode_id} · Locked
+                      </span>
+                    </div>
+                  )
+                }
+                return (
+                  <div className="rounded-md border border-border/80 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                    Derived automatically on server from the selected proposal.
+                  </div>
+                )
+              })()}
             </div>
           </div>
           <DialogFooter>
@@ -743,7 +784,15 @@ export function RnrAssetView() {
             </Button>
             <Button
               className="bg-brand hover:bg-brand/90 text-white"
-              disabled={!selectedProposalId || createMutation.isPending}
+              disabled={
+                !selectedProposalId ||
+                createMutation.isPending ||
+                Boolean(
+                  resolveRnrModeSummary(
+                    proposals?.find((p) => p.id === selectedProposalId)?.acq_mode_id
+                  ).error
+                )
+              }
               onClick={() => createMutation.mutate(selectedProposalId)}
             >
               {createMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}

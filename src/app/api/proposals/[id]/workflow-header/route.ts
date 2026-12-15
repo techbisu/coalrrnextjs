@@ -17,7 +17,12 @@ export async function GET(
     const { id } = await params
     const summary = await workflowHeaderService.getHeaderSummary(
       CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-      id
+      id,
+      {
+        roles: auth.user.roles,
+        permissions: auth.user.permissions,
+        scope: auth.user.scope ?? null,
+      }
     )
 
     return ok({ data: summary })
