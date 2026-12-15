@@ -26,6 +26,15 @@ describe('Plot-Usability Gate Matrix Verification Suite', () => {
         findFirst: vi.fn().mockResolvedValue(null),
         count: vi.fn().mockResolvedValue(0),
       };
+      (db as any).manual_milestone = {
+        findFirst: vi.fn().mockResolvedValue({ outcome: 'COMPLETED' }),
+      };
+      (db as any).employment_nominee_pool_contribution = {
+        findMany: vi.fn().mockResolvedValue([{ id: 'contrib-gate8', status: 'ACTIVE' }]),
+      };
+      (db as any).file_attachment = {
+        findMany: vi.fn().mockResolvedValue([{ entity_id: 'contrib-gate8', file_id: 'signed-form-a-gate8' }]),
+      };
     });
 
     it('executes join on ps.schedule_id = sr.schedule_id and fails Gate 8 when plot possession is NOT TAKEN', async () => {

@@ -2,9 +2,9 @@
 // POST /api/claims/nomination-form-a — Submit / save Nomination Form-A nomination
 // PATCH /api/claims/nomination-form-a — Attach physically signed Form-A document instance
 import { NextRequest } from 'next/server'
-import { ok, badRequest, serverError, readJson } from '../../_lib'
+import { ok, badRequest, forbidden, serverError, readJson } from '../../_lib'
 import { db } from '@/lib/db'
-import { getClaimsUseCase } from '@/infrastructure/di/Container'
+import { getClaimsUseCase, attachSignedFormAUseCase } from '@/infrastructure/di/Container'
 import { nomineeClaimSchema } from '@/shared/schemas/nominee-claim.schema'
 import { randomUUID } from 'crypto'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
@@ -226,6 +226,112 @@ export async function GET() {
         }
       })
 
+    // Batch-resolve plot_schedule -> master.mouza (plus khatian fallback) before building eligiblePlots
+    const scheduleIds = new Set<bigint>()
+    const plotIdKeys = new Set<bigint>()
+    const plotNoKeys = new Set<string>()
+    const khatianIds = new Set<string>()
+    const mouzaLgds = new Set<bigint>()
+
+    for (const c of eligibleClaims) {
+      const rawPlots = Array.isArray(c.plots) && c.plots.length > 0
+        ? c.plots
+        : (Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : [])
+      const unoptedPlots = rawPlots.filter(
+        (p: any) =>
+          (p.opted_monetary_in_lieu ?? p.opted_monetary_in_lieu_of_employment) !== true &&
+          String(p.opted_monetary_in_lieu ?? p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true'
+      )
+
+      for (const p of unoptedPlots) {
+        if (p.plot_schedule_id != null && p.plot_schedule_id !== '') {
+          try { scheduleIds.add(BigInt(p.plot_schedule_id)) } catch {}
+        }
+        if (p.plot_id != null && p.plot_id !== '') {
+          try {
+            const bigPlotId = BigInt(p.plot_id)
+            scheduleIds.add(bigPlotId)
+            plotIdKeys.add(bigPlotId)
+          } catch {}
+        }
+        if (p.plot_no) plotNoKeys.add(String(p.plot_no).trim())
+        if (p.plot_number) plotNoKeys.add(String(p.plot_number).trim())
+        if (p.khatian_id && typeof p.khatian_id === 'string') {
+          khatianIds.add(p.khatian_id)
+          const match = p.khatian_id.match(/^(\d{8})/)
+          if (match) {
+            try { mouzaLgds.add(BigInt(match[1])) } catch {}
+          }
+        }
+        if (p.mouza_lgd != null && p.mouza_lgd !== '') {
+          try { mouzaLgds.add(BigInt(p.mouza_lgd)) } catch {}
+        }
+      }
+    }
+
+    const plotSchedules = (typeof db.plot_schedule?.findMany === 'function' && (scheduleIds.size > 0 || plotIdKeys.size > 0 || plotNoKeys.size > 0))
+      ? await db.plot_schedule.findMany({
+          where: {
+            OR: [
+              ...(scheduleIds.size > 0 ? [{ schedule_id: { in: Array.from(scheduleIds) } }] : []),
+              ...(plotIdKeys.size > 0 ? [{ plot_id: { in: Array.from(plotIdKeys) } }] : []),
+              ...(plotNoKeys.size > 0 ? [{ plot_no: { in: Array.from(plotNoKeys) } }] : []),
+              ...(plotNoKeys.size > 0 ? [{ plot_number: { in: Array.from(plotNoKeys) } }] : []),
+            ],
+          },
+          select: {
+            schedule_id: true,
+            plot_id: true,
+            plot_no: true,
+            plot_number: true,
+            mouza_lgd: true,
+            jl_no: true,
+          },
+        })
+      : []
+
+    const schedByScheduleId = new Map<string, any>()
+    const schedByPlotId = new Map<string, any>()
+    const schedByPlotNo = new Map<string, any>()
+    const schedByPlotNumber = new Map<string, any>()
+
+    for (const s of plotSchedules) {
+      if (s.schedule_id != null) schedByScheduleId.set(String(s.schedule_id), s)
+      if (s.plot_id != null) schedByPlotId.set(String(s.plot_id), s)
+      if (s.plot_no) schedByPlotNo.set(String(s.plot_no).trim(), s)
+      if (s.plot_number) schedByPlotNumber.set(String(s.plot_number).trim(), s)
+      if (s.mouza_lgd != null) {
+        try { mouzaLgds.add(BigInt(s.mouza_lgd)) } catch {}
+      }
+    }
+
+    const khatians = (typeof db.khatian?.findMany === 'function' && khatianIds.size > 0)
+      ? await db.khatian.findMany({
+          where: { khatian_id: { in: Array.from(khatianIds) } },
+          select: { khatian_id: true, khatian_no: true, mouza_lgd: true },
+        })
+      : []
+    const khatianMap = new Map<string, any>(khatians.map((k: any) => [String(k.khatian_id), k]))
+    for (const k of khatians) {
+      if (k.mouza_lgd != null) {
+        try { mouzaLgds.add(BigInt(k.mouza_lgd)) } catch {}
+      }
+    }
+
+    const mouzas = (typeof db.mouza?.findMany === 'function' && mouzaLgds.size > 0)
+      ? await db.mouza.findMany({
+          where: { mouza_lgd: { in: Array.from(mouzaLgds) } },
+          select: { mouza_lgd: true, mouza_en: true, mouza_loc_vern: true },
+        })
+      : []
+    const mouzaMap = new Map<string, any>(mouzas.map((m: any) => [String(m.mouza_lgd), m]))
+
+    const cleanMouza = (val: unknown): string => {
+      const s = typeof val === 'string' ? val.trim() : ''
+      if (!s || s === '-' || s.toUpperCase() === 'N/A') return ''
+      return s
+    }
+
     // Flatten to individual plots
     const eligiblePlots: any[] = []
     for (const c of eligibleClaims) {
@@ -233,6 +339,34 @@ export async function GET() {
       const unoptedPlots = rawPlots.filter((p: any) => (p.opted_monetary_in_lieu ?? p.opted_monetary_in_lieu_of_employment) !== true && String(p.opted_monetary_in_lieu ?? p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true')
 
       for (const p of unoptedPlots) {
+        const sched =
+          (p.plot_schedule_id != null && schedByScheduleId.get(String(p.plot_schedule_id))) ||
+          (p.plot_id != null && (schedByPlotId.get(String(p.plot_id)) || schedByScheduleId.get(String(p.plot_id)))) ||
+          (p.plot_no && (schedByPlotNo.get(String(p.plot_no).trim()) || schedByPlotNumber.get(String(p.plot_no).trim()))) ||
+          (p.plot_number && (schedByPlotNo.get(String(p.plot_number).trim()) || schedByPlotNumber.get(String(p.plot_number).trim())))
+
+        const khatianInfo = p.khatian_id ? khatianMap.get(String(p.khatian_id)) : null
+        let mouzaInfo = sched?.mouza_lgd != null ? mouzaMap.get(String(sched.mouza_lgd)) : null
+        if (!mouzaInfo && khatianInfo?.mouza_lgd != null) {
+          mouzaInfo = mouzaMap.get(String(khatianInfo.mouza_lgd))
+        }
+        if (!mouzaInfo && p.mouza_lgd != null) {
+          mouzaInfo = mouzaMap.get(String(p.mouza_lgd))
+        }
+        if (!mouzaInfo && p.khatian_id) {
+          const match = String(p.khatian_id).match(/^(\d{8})/)
+          if (match) mouzaInfo = mouzaMap.get(match[1])
+        }
+
+        const resolvedMouza =
+          cleanMouza(mouzaInfo?.mouza_en) ||
+          cleanMouza(mouzaInfo?.mouza_loc_vern) ||
+          cleanMouza(p.mouza) ||
+          cleanMouza(c.mouza) ||
+          'Unspecified'
+
+        const rawKhatianNo = typeof p.khatian_no === 'string' && p.khatian_no.trim() && p.khatian_no.trim() !== '-' ? p.khatian_no.trim() : ''
+
         eligiblePlots.push({
           plot_id: p.id,
           claim_id: c.id,
@@ -240,8 +374,8 @@ export async function GET() {
           claimant_name: c.claimant_name,
           father_husband_name: c.father_husband_name,
           plot_number: p.display_plot_no || p.plot_no || p.plot_number || c.plot_number,
-          mouza: p.mouza || c.mouza || 'MADHAIPUR',
-          khatian_no: p.khatian_no || c.khatian_no || 'N/A',
+          mouza: resolvedMouza,
+          khatian_no: rawKhatianNo || khatianInfo?.khatian_no || c.khatian_no || 'N/A',
           own_share_acres: Number(p.own_share_acres || p.share_acres || 0) || Number(c.own_share_acres || 0),
           can_handover_possession: c.can_handover_possession !== false,
           opted_monetary_in_lieu_of_employment: false,
@@ -988,8 +1122,14 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    const body = await readJson<{ pool_id: string; contribution_id?: string; signed_form_a_doc_id: string }>(req)
-    if (!body || !body.pool_id || !body.signed_form_a_doc_id) {
+    const body = await readJson<{
+      pool_id: string
+      contribution_id?: string
+      signed_form_a_doc_id?: string | null
+      action?: 'attach' | 'remove'
+    }>(req)
+    const isRemove = body?.action === 'remove' || body?.signed_form_a_doc_id === null
+    if (!body || !body.pool_id || (!isRemove && !body.signed_form_a_doc_id)) {
       return badRequest('pool_id and signed_form_a_doc_id are required')
     }
 
@@ -1147,79 +1287,22 @@ export async function PATCH(req: NextRequest) {
 
     const actorId = (staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'system')).slice(0, 64)
 
-    // 1. If contribution_id is determined, attach at contribution level
-    if (targetContributionId) {
-      const existingContrib = await db.file_attachment.findFirst({
-        where: {
-          entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION, 'nominee_pool_contribution', 'NOMINEE_POOL_CONTRIBUTION'] },
-          entity_id: targetContributionId,
-        },
-      })
-      if (existingContrib) {
-        await db.file_attachment.update({
-          where: { file_attachment_id: existingContrib.file_attachment_id },
-          data: {
-            file_id: body.signed_form_a_doc_id,
-            updt_ts: new Date(),
-            updt_by: actorId,
-          },
-        })
-      } else {
-        await db.file_attachment.create({
-          data: {
-            file_attachment_id: randomUUID(),
-            entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION,
-            entity_id: targetContributionId,
-            file_id: body.signed_form_a_doc_id,
-            entry_ts: new Date(),
-            updt_ts: new Date(),
-            entry_by: actorId,
-          },
-        })
-      }
-    }
-
-    // 2. Attach at pool level for backward compatibility
-    const existingPoolAtt = await db.file_attachment.findFirst({
-      where: {
-        entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL', 'nominee_pool'] },
-        entity_id: body.pool_id,
-      },
-    })
-
-    const isPrimaryOrOnly = !existingPoolAtt || !targetContributionId || (poolContributions.length <= 1) || (poolContributions[0]?.id === targetContributionId)
-
-    if (existingPoolAtt) {
-      if (isPrimaryOrOnly) {
-        await db.file_attachment.update({
-          where: { file_attachment_id: existingPoolAtt.file_attachment_id },
-          data: {
-            file_id: body.signed_form_a_doc_id,
-            updt_ts: new Date(),
-            updt_by: actorId,
-          },
-        })
-      }
-    } else {
-      await db.file_attachment.create({
-        data: {
-          file_attachment_id: randomUUID(),
-          entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
-          entity_id: body.pool_id,
-          file_id: body.signed_form_a_doc_id,
-          entry_ts: new Date(),
-          updt_ts: new Date(),
-          entry_by: actorId,
-        },
-      })
-    }
-
-    return ok({
-      success: true,
+    const result = await attachSignedFormAUseCase.execute({
       pool_id: body.pool_id,
-      contribution_id: targetContributionId || null,
-      signed_form_a_doc_id: body.signed_form_a_doc_id,
+      contribution_id: targetContributionId || undefined,
+      signed_form_a_doc_id: isRemove ? null : (body.signed_form_a_doc_id ?? null),
+      actor_id: actorId,
+      action: isRemove ? 'remove' : 'attach',
     })
+
+    if (result.isFailure) {
+      if (result.error.startsWith('FORM_A_LOCKED')) {
+        return forbidden(result.error)
+      }
+      return badRequest(result.error)
+    }
+
+    return ok(result.value)
   } catch (e: any) {
     return serverError('Failed to update signed Form-A document', e.message || String(e))
   }

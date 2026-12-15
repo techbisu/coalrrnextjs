@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { isPrivileged } from '@/core/authorization/utils/auth-user-guards'
+import { WILDCARD_PERMISSION } from '@/core/config/rbac.config'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { acqProposalRepository, userOrgScopeRepositoryExport } from '@/infrastructure/di/Container'
 import { UserScopeService } from '@/core/authorization/services/UserScopeService'
@@ -28,7 +30,15 @@ export async function GET(
     const transitionParam = req.nextUrl.searchParams.get('transition')
     const intentParam = req.nextUrl.searchParams.get('intent')?.trim().toLowerCase() ?? null
     const transition = transitionParam ?? 'forward'
-    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'rnr.view', 'paf.view', 'employment.view'])
+    const auth = await authorizeApi([
+      'proposal.view',
+      'payroll.view',
+      'rnr.view',
+      'paf.view',
+      'employment.view',
+      'workflow.view',
+      WILDCARD_PERMISSION,
+    ])
     if (!auth.success) return auth.response
 
     const canonicalEntity = normalizeCheckableEntityType(entityType)
@@ -189,19 +199,70 @@ export async function GET(
     } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
       const app = await db.application?.findUnique({
         where: { application_id: entityId },
-        select: { proj_cd: true },
+        select: { proj_cd: true, pool_id: true, appointment_data: true },
       })
       if (!app) {
         return NextResponse.json({ error: `Employment application ${entityId} not found` }, { status: 404 })
       }
-      if (app.proj_cd) {
-        const pm = await db.project_mine?.findFirst({
-          where: { proj_cd: app.proj_cd },
-          include: { mine: { select: { area_cd: true, mine_cd: true } } },
+      const apptUnitCd =
+        app.appointment_data && typeof app.appointment_data === 'object'
+          ? (app.appointment_data as Record<string, unknown>).unit_cd
+          : undefined
+      if (typeof apptUnitCd === 'string' && apptUnitCd.trim() && db.mine?.findUnique) {
+        const explicitMine = await db.mine.findUnique({
+          where: { mine_cd: apptUnitCd.trim() },
+          select: { area_cd: true, mine_cd: true },
         })
-        if (pm?.mine) {
-          areaCd = pm.mine.area_cd
-          mineCd = pm.mine.mine_cd
+        if (explicitMine) {
+          areaCd = explicitMine.area_cd
+          mineCd = explicitMine.mine_cd
+        }
+      }
+      if (
+        (!areaCd || !mineCd) &&
+        app.pool_id &&
+        typeof db.employment_nominee_pool_contribution?.findFirst === 'function' &&
+        typeof db.acq_proposal?.findUnique === 'function'
+      ) {
+        const contrib = await db.employment_nominee_pool_contribution.findFirst({
+          where: { pool_id: app.pool_id, status: { not: 'REVOKED' } },
+          select: { share_register: { select: { proposal_id: true } } },
+          orderBy: { entry_ts: 'asc' },
+        })
+        if (contrib?.share_register?.proposal_id) {
+          const prop = await db.acq_proposal.findUnique({
+            where: { proposal_id: contrib.share_register.proposal_id },
+            select: { area_cd: true, mine_cd: true },
+          })
+          if (prop?.area_cd && prop?.mine_cd) {
+            areaCd = prop.area_cd
+            mineCd = prop.mine_cd
+          }
+        }
+      }
+      if ((!areaCd || !mineCd) && app.proj_cd) {
+        if (typeof db.project_mine?.findMany === 'function') {
+          const pms = await db.project_mine.findMany({
+            where: { proj_cd: app.proj_cd, mine: { is_active: true, del_ts: null } },
+            orderBy: [{ is_primary: 'desc' }, { updt_ts: 'desc' }, { mine_cd: 'asc' }],
+            include: { mine: { select: { area_cd: true, mine_cd: true } } },
+            take: 1,
+          })
+          if (pms[0]?.mine) {
+            areaCd = pms[0].mine.area_cd
+            mineCd = pms[0].mine.mine_cd
+          }
+        }
+        if (!areaCd || !mineCd) {
+          const pm = await db.project_mine?.findFirst({
+            where: { proj_cd: app.proj_cd },
+            orderBy: [{ is_primary: 'desc' }, { updt_ts: 'desc' }, { mine_cd: 'asc' }],
+            include: { mine: { select: { area_cd: true, mine_cd: true } } },
+          })
+          if (pm?.mine) {
+            areaCd = pm.mine.area_cd
+            mineCd = pm.mine.mine_cd
+          }
         }
       }
     } else {
@@ -217,6 +278,7 @@ export async function GET(
     const userScopes = await userOrgScopeRepositoryExport.getScopeHistory(auth.user.id)
     const scope = UserScopeService.buildEffectiveScope(userScopes)
     const inScope =
+      isPrivileged(auth.user) ||
       scope.level === 'HQ' ||
       !areaCd ||
       (scope.level === 'AREA' && scope.areaIds.includes(areaCd)) ||
@@ -432,6 +494,18 @@ async function resolveCurrentProcessState(
           ? paf.census_state
           : `PAF_${paf.census_state}`,
         flowCode: PAF_FAMILY_FLOW_CODE,
+      }
+    }
+  }
+  if (canonicalEntity === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
+    const app = await db.application?.findUnique({
+      where: { application_id: entityId },
+      select: { state: true },
+    })
+    if (app?.state) {
+      return {
+        currentState: app.state.toUpperCase(),
+        flowCode: MODULE_CODES.EMPLOYMENT_APP,
       }
     }
   }

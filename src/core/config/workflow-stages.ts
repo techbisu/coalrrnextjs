@@ -61,6 +61,7 @@ export type WorkflowStage =
   | 'PAF_VERIFICATION'
   | 'PAF_LOCKED'
   | 'PAF_REGISTRATION'
+  | 'SIGNED_COPY_PENDING'
   | 'FORM_V_SUBMITTED'
   | 'ACCEPTED'
   | 'UNIT_VERIFICATION'
@@ -240,6 +241,7 @@ export const WORKFLOW_STAGE: Readonly<Record<WorkflowStage, WorkflowStage>> = {
   INCOMPLETE: 'INCOMPLETE',
 
   // Employment (Part B2 canonical sequence + Wave 1 deprecated pool aliases for Plan 16.04 transition)
+  SIGNED_COPY_PENDING: 'SIGNED_COPY_PENDING',
   FORM_V_SUBMITTED: 'FORM_V_SUBMITTED',
   ACCEPTED: 'ACCEPTED',
   UNIT_VERIFICATION: 'UNIT_VERIFICATION',
@@ -396,6 +398,7 @@ export interface EmploymentWorkflowStageMeta {
 }
 
 export const EMPLOYMENT_WORKFLOW_STAGES = [
+  WORKFLOW_STAGE.SIGNED_COPY_PENDING,
   WORKFLOW_STAGE.FORM_V_SUBMITTED,
   WORKFLOW_STAGE.ACCEPTED,
   WORKFLOW_STAGE.UNIT_VERIFICATION,
@@ -408,9 +411,17 @@ export const EMPLOYMENT_WORKFLOW_STAGES = [
 ] as const;
 
 export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentWorkflowStageMeta>> = {
+  [WORKFLOW_STAGE.SIGNED_COPY_PENDING]: {
+    code: WORKFLOW_STAGE.SIGNED_COPY_PENDING,
+    order: 1,
+    labelKey: 'employment.stage.signed_copy_pending',
+    stepGroup: 'UNIT_VERIFICATION',
+    terminal: false,
+    colorToken: 'bg-warning-soft text-warning-soft-foreground border-warning/30',
+  },
   [WORKFLOW_STAGE.FORM_V_SUBMITTED]: {
     code: WORKFLOW_STAGE.FORM_V_SUBMITTED,
-    order: 1,
+    order: 2,
     labelKey: 'employment.stage.form_v_submitted',
     stepGroup: 'UNIT_VERIFICATION',
     terminal: false,
@@ -418,7 +429,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
   },
   [WORKFLOW_STAGE.ACCEPTED]: {
     code: WORKFLOW_STAGE.ACCEPTED,
-    order: 2,
+    order: 3,
     labelKey: 'employment.stage.accepted',
     stepGroup: 'UNIT_VERIFICATION',
     terminal: false,
@@ -426,7 +437,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
   },
   [WORKFLOW_STAGE.UNIT_VERIFICATION]: {
     code: WORKFLOW_STAGE.UNIT_VERIFICATION,
-    order: 3,
+    order: 4,
     labelKey: 'employment.stage.unit_verification',
     stepGroup: 'UNIT_VERIFICATION',
     terminal: false,
@@ -434,7 +445,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
   },
   [WORKFLOW_STAGE.PROPOSAL_DRAFTED]: {
     code: WORKFLOW_STAGE.PROPOSAL_DRAFTED,
-    order: 4,
+    order: 5,
     labelKey: 'employment.stage.proposal_drafted',
     stepGroup: 'UNIT_VERIFICATION',
     terminal: false,
@@ -442,7 +453,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
   },
   [WORKFLOW_STAGE.AREA_VERIFICATION]: {
     code: WORKFLOW_STAGE.AREA_VERIFICATION,
-    order: 5,
+    order: 6,
     labelKey: 'employment.stage.area_verification',
     stepGroup: 'AREA_SCRUTINY',
     terminal: false,
@@ -450,7 +461,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
   },
   [WORKFLOW_STAGE.HQ_SCREENING]: {
     code: WORKFLOW_STAGE.HQ_SCREENING,
-    order: 6,
+    order: 7,
     labelKey: 'employment.stage.hq_screening',
     stepGroup: 'HQ_SANCTION',
     terminal: false,
@@ -458,7 +469,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
   },
   [WORKFLOW_STAGE.WEBSITE_PUBLICATION]: {
     code: WORKFLOW_STAGE.WEBSITE_PUBLICATION,
-    order: 7,
+    order: 8,
     labelKey: 'employment.stage.website_publication',
     stepGroup: 'HQ_SANCTION',
     terminal: false,
@@ -466,7 +477,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
   },
   [WORKFLOW_STAGE.APPOINTED]: {
     code: WORKFLOW_STAGE.APPOINTED,
-    order: 8,
+    order: 9,
     labelKey: 'employment.stage.appointed',
     stepGroup: 'HQ_SANCTION',
     terminal: true,
@@ -474,7 +485,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
   },
   [WORKFLOW_STAGE.REJECTED]: {
     code: WORKFLOW_STAGE.REJECTED,
-    order: 9,
+    order: 10,
     labelKey: 'employment.stage.rejected',
     stepGroup: 'HQ_SANCTION',
     terminal: true,

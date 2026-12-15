@@ -5,6 +5,7 @@ import { applyEmploymentUseCase } from '@/infrastructure/di/Container'
 
 import { db } from '@/lib/db'
 import { employmentConfig } from '@/core/config/employment.config'
+import { hasFormAAttachmentForPool } from '@/modules/employment/workflow/employment.guards'
 
 export async function POST(req: NextRequest) {
   const auth = await authorizeApi('employment.apply')
@@ -53,7 +54,15 @@ export async function POST(req: NextRequest) {
       return badRequest(`PROJECT_RESOLUTION_FAILED: Project '${projCd}' does not exist in master.project`)
     }
 
-    // 4. Delegate to Clean Architecture Use Case
+    // 4. Form-A signed copy must be uploaded before submitting Form-V (BR-FormA / BR-56)
+    const hasFormA = await hasFormAAttachmentForPool(db, pool.pool_id)
+    if (!hasFormA) {
+      return badRequest(
+        'Form-A signed copy must be uploaded to the nominee pool before submitting Form-V (BR-FormA)'
+      )
+    }
+
+    // 5. Delegate to Clean Architecture Use Case
     const result = await applyEmploymentUseCase.execute({
       pool_id: body.pool_id,
       actor_id: auth.user.id.toString(),

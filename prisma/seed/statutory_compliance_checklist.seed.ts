@@ -124,56 +124,43 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       inherit_from: null,
     },
 
-    // ── Module 10: Statutory Generated Documents ────────────────────────────
+    // ── Module 10: Statutory Documents (Manual Upload) ──────────────────────
+    // Form-V and Form-VI are manually signed by nominee → scanned PDF upload
     {
       chk_code: 'FORM_V',
       module_code: MODULE_CODES.EMPLOYMENT_APP,
-      requirement_type: 'generated_document',
+      requirement_type: 'DOCUMENT_UPLOAD',
       title: 'Form-V: Statutory Nominee Employment Application',
-      description: 'Statutory Nominee Employment Application for Land Losers (bio-data, land loss acreage, and family declarations).',
+      description: 'Statutory Nominee Employment Application for Land Losers (bio-data, land loss acreage, and family declarations). Manually signed by nominee, scanned PDF uploaded.',
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 11,
       show_if: null,
       input_schema: {
-        type: 'generated_document',
-        template_code: 'FORM_V',
-        document_code: 'FORM_V',
-        stage_code: 'UNIT_VERIFICATION',
-        completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
-        review_required: false,
-        signature_required: true,
-        generation_required: true,
-        completion_steps: [
-          { type: 'GENERATE', permission: 'form_v.generate' },
-          { type: 'SIGN' },
-        ],
+        control_type: 'DOCUMENT_UPLOAD',
+        requires_page_no: true,
+        allowed_file_types: ['pdf'],
+        max_size_mb: 25,
+        upload_instructions: 'Print Form-V, have nominee sign physically, scan as PDF, and upload here.',
       },
       inherit_from: null,
     },
     {
       chk_code: 'FORM_VI',
       module_code: MODULE_CODES.EMPLOYMENT_APP,
-      requirement_type: 'generated_document',
+      requirement_type: 'DOCUMENT_UPLOAD',
       title: 'Form-VI: Relationship Declaration & Witnesses',
-      description: 'Statutory Relationship Declaration and Co-sharer Witness Undertaking for nominee appointment.',
+      description: 'Statutory Relationship Declaration and Co-sharer Witness Undertaking for nominee appointment. Manually signed by nominee and witnesses, scanned PDF uploaded.',
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 12,
       show_if: null,
       input_schema: {
-        type: 'generated_document',
-        template_code: 'FORM_VI',
-        document_code: 'FORM_VI',
-        stage_code: 'UNIT_VERIFICATION',
-        completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
-        review_required: false,
-        signature_required: true,
-        generation_required: true,
-        completion_steps: [
-          { type: 'GENERATE', permission: 'form_vi.generate' },
-          { type: 'SIGN' },
-        ],
+        control_type: 'DOCUMENT_UPLOAD',
+        requires_page_no: true,
+        allowed_file_types: ['pdf'],
+        max_size_mb: 25,
+        upload_instructions: 'Print Form-VI, have nominee and witnesses sign physically, scan as PDF, and upload here.',
       },
       inherit_from: null,
     },
@@ -749,27 +736,26 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
       module_code: MODULE_CODES.EMPLOYMENT_APP,
       requirement_type: 'generated_document',
       title: 'Form-XXIII: Report of Counseling for Female Nominee',
-      description: 'Declaration and counseling report before Area General Manager regarding nomination of a female candidate.',
-      is_mandatory: false,
+      description: 'Mandatory counselling report for female nominees per CIL R&R policy (BR-11). Generated and digitally signed in HQ_SANCTION stage.',
+      is_mandatory: true,
       min_responses_required: 1,
       display_order: 57,
       show_if: {
-        or: [
-          { op: 'eq', field: 'is_female_nominee', value: true },
-          { op: 'eq', field: 'has_female_nominee', value: true },
-        ],
+        op: 'eq',
+        field: 'nominee_gender',
+        value: 'F'
       },
       input_schema: {
         type: 'generated_document',
         template_code: 'FORM_XXIII',
         document_code: 'FORM_XXIII',
-        stage_code: 'AREA_SCRUTINY',
+        stage_code: 'HQ_SANCTION',
         completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
         review_required: false,
         signature_required: true,
         generation_required: true,
         completion_steps: [
-          { type: 'GENERATE', permission: 'employment.edit' },
+          { type: 'GENERATE', permission: 'form_xxiii.generate' },
           { type: 'SIGN' },
         ],
       },
@@ -1218,6 +1204,104 @@ export async function seedStatutoryComplianceChecklist(db: PrismaClient) {
           { name: 'forest_dept_demand_ref', type: 'text', required: true },
           { name: 'ca_npv_amount', type: 'number', required: true }
         ]
+      },
+      inherit_from: null,
+    },
+
+    // FORM_XXII — Area Land Cell Clearance & Baseline Deviation Report (Land Acquisition, Area Level)
+    {
+      chk_code: 'FORM_XXII_CBA',
+      module_code: MODULE_CODES.LAND_SCHEDULE,
+      requirement_type: 'generated_document',
+      title: 'Form-XXII: Area Land Cell Clearance & Baseline Deviation Report (CBA)',
+      description: 'Area land clearance and statutory vetting certificate required before submission to HQ (Project Master baseline deviation check) — CBA mode.',
+      local_vernacular: 'क्षेत्र भूमि सेल मंजूरी एवं बेसलाइन विचलन रिपोर्ट',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 141,
+      show_if: {
+        and: [
+          { op: 'eq', field: 'acq_mode_id', value: 1 },
+          { op: 'in', field: 'current_state', value: ['AREA_VERIFICATION', 'AREA_VETTING', 'CBA_AREA_VERIFICATION'] }
+        ]
+      },
+      input_schema: {
+        type: 'generated_document',
+        template_code: 'FORM_XXII',
+        document_code: 'FORM_XXII',
+        stage_code: 'AREA_VETTING',
+        completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
+        review_required: false,
+        signature_required: true,
+        generation_required: true,
+        completion_steps: [
+          { type: 'GENERATE', permission: 'proposal.edit' },
+          { type: 'SIGN' },
+        ],
+      },
+      inherit_from: null,
+    },
+    {
+      chk_code: 'FORM_XXII_DP',
+      module_code: MODULE_CODES.LAND_SCHEDULE,
+      requirement_type: 'generated_document',
+      title: 'Form-XXII: Area Land Cell Clearance & Baseline Deviation Report (DP)',
+      description: 'Area land clearance and statutory vetting certificate required before submission to HQ — Direct Purchase mode.',
+      local_vernacular: 'क्षेत्र भूमि सेल मंजूरी एवं बेसलाइन विचलन रिपोर्ट (सीधा क्रय)',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 142,
+      show_if: {
+        and: [
+          { op: 'eq', field: 'acq_mode_id', value: 3 },
+          { op: 'in', field: 'current_state', value: ['AREA_VERIFICATION', 'AREA_VETTING', 'DP_AREA_VERIFICATION'] }
+        ]
+      },
+      input_schema: {
+        type: 'generated_document',
+        template_code: 'FORM_XXII',
+        document_code: 'FORM_XXII',
+        stage_code: 'AREA_VETTING',
+        completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
+        review_required: false,
+        signature_required: true,
+        generation_required: true,
+        completion_steps: [
+          { type: 'GENERATE', permission: 'proposal.edit' },
+          { type: 'SIGN' },
+        ],
+      },
+      inherit_from: null,
+    },
+    {
+      chk_code: 'FORM_XXII_RFCTLARR',
+      module_code: MODULE_CODES.LAND_SCHEDULE,
+      requirement_type: 'generated_document',
+      title: 'Form-XXII: Area Land Cell Clearance & Baseline Deviation Report (RFCTLARR)',
+      description: 'Area land clearance and statutory vetting certificate required before submission to HQ — RFCTLARR mode.',
+      local_vernacular: 'क्षेत्र भूमि सेल मंजूरी एवं बेसलाइन विचलन रिपोर्ट (आरएफसीटीएलएआरआर)',
+      is_mandatory: true,
+      min_responses_required: 1,
+      display_order: 143,
+      show_if: {
+        and: [
+          { op: 'eq', field: 'acq_mode_id', value: 2 },
+          { op: 'in', field: 'current_state', value: ['AREA_VERIFICATION', 'AREA_VETTING', 'RFCTLARR_AREA_VERIFICATION'] }
+        ]
+      },
+      input_schema: {
+        type: 'generated_document',
+        template_code: 'FORM_XXII',
+        document_code: 'FORM_XXII',
+        stage_code: 'AREA_VETTING',
+        completion_rule: 'DOCUMENT_GENERATED_AND_SIGNED',
+        review_required: false,
+        signature_required: true,
+        generation_required: true,
+        completion_steps: [
+          { type: 'GENERATE', permission: 'proposal.edit' },
+          { type: 'SIGN' },
+        ],
       },
       inherit_from: null,
     },

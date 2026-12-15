@@ -18,6 +18,7 @@ import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
+import { nowEpoch } from '@/shared/utils/epoch'
 import { AdvanceEmploymentWorkflowUseCase } from './AdvanceEmploymentWorkflowUseCase'
 
 export interface PublishEmploymentApplicationRequest {
@@ -89,7 +90,7 @@ export class PublishEmploymentApplicationUseCase
 
       // 3. Calculate 21-day statutory window
       const windowDays = requestedDays ?? employmentConfig.publicationWindowDays ?? 21
-      const startTs = Math.floor(Date.now() / 1000)
+      const startTs = Number(nowEpoch())
       const endTs = startTs + windowDays * 86400
 
       // 4. Insert active freeze into disbursement.workflow_freeze

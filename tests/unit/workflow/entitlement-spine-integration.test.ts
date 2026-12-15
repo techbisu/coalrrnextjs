@@ -112,6 +112,12 @@ vi.mock('@/lib/db', () => ({
       findFirst: vi.fn().mockResolvedValue(null),
       count: vi.fn().mockResolvedValue(0),
     },
+    employment_nominee_pool_contribution: {
+      findMany: vi.fn().mockResolvedValue([{ id: 'CONTRIB-EMP-002', status: 'ACTIVE' }]),
+    },
+    file_attachment: {
+      findMany: vi.fn().mockResolvedValue([{ entity_id: 'CONTRIB-EMP-002', file_id: 'signed-form-a-emp-002' }]),
+    },
     $queryRawUnsafe: vi.fn().mockResolvedValue([]),
     $queryRaw: vi.fn().mockResolvedValue([]),
   },
@@ -242,6 +248,23 @@ function createMockPrisma() {
     checklist_submission: {
       findMany: vi.fn(async () => []),
       findFirst: vi.fn(async () => null),
+    },
+    employment_nominee_pool_contribution: {
+      findMany: vi.fn(async ({ where }: any) => {
+        if (where?.pool_id === 'POOL-EMP-002') {
+          return [{ id: 'CONTRIB-EMP-002', status: 'ACTIVE' }]
+        }
+        return []
+      }),
+    },
+    file_attachment: {
+      findMany: vi.fn(async ({ where }: any) => {
+        const ids: string[] = where?.entity_id?.in ?? []
+        if (ids.includes('CONTRIB-EMP-002')) {
+          return [{ entity_id: 'CONTRIB-EMP-002', file_id: 'signed-form-a-emp-002' }]
+        }
+        return []
+      }),
     },
     document_template_signature: {
       findMany: vi.fn(async ({ where }: any) => {

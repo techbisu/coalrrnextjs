@@ -95,6 +95,7 @@ export const employmentConfig = {
 
   // ── Application States (canonical Part B2 + Wave 1 deprecated bridge) ───
   appStates: {
+    SIGNED_COPY_PENDING: 'SIGNED_COPY_PENDING',
     FORM_V_SUBMITTED: 'FORM_V_SUBMITTED',
     ACCEPTED: 'ACCEPTED',
     UNIT_VERIFICATION: 'UNIT_VERIFICATION',
@@ -128,7 +129,7 @@ export const employmentConfig = {
   applicationCodePrefix: 'EMP',
 
   // ── Gates ───────────────────────────────────────────────────────────────
-  // Reference numbers for the 9 appointment gates (for error messages/audit).
+  // Reference numbers for the 10 appointment gates (for error messages/audit).
   gates: {
     POOL_THRESHOLD: 1,
     ALL_CONTRIBUTIONS_ACTIVE: 2,
@@ -139,6 +140,7 @@ export const employmentConfig = {
     QUOTA_REMAINING: 7,
     PATTA_POSSESSION: 8,
     MONETARY_NOT_EXHAUSTED: 9,
+    FORM_A_UPLOADED: 10,
   } as const,
 
   // ── Pagination ──────────────────────────────────────────────────────────

@@ -19,6 +19,7 @@ import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import type { FlowDefinition } from '../spine/types'
 
 export const EMPLOYMENT_STATES = {
+  SIGNED_COPY_PENDING: WORKFLOW_STAGE.SIGNED_COPY_PENDING,
   FORM_V_SUBMITTED: WORKFLOW_STAGE.FORM_V_SUBMITTED,
   ACCEPTED: WORKFLOW_STAGE.ACCEPTED,
   UNIT_VERIFICATION: WORKFLOW_STAGE.UNIT_VERIFICATION,
@@ -33,6 +34,7 @@ export const EMPLOYMENT_STATES = {
 export type EmploymentState = (typeof EMPLOYMENT_STATES)[keyof typeof EMPLOYMENT_STATES]
 
 export const EMPLOYMENT_ALLOWED_TRANSITIONS: Record<EmploymentState, readonly EmploymentState[]> = {
+  [EMPLOYMENT_STATES.SIGNED_COPY_PENDING]: [EMPLOYMENT_STATES.FORM_V_SUBMITTED, EMPLOYMENT_STATES.REJECTED],
   [EMPLOYMENT_STATES.FORM_V_SUBMITTED]: [EMPLOYMENT_STATES.ACCEPTED, EMPLOYMENT_STATES.REJECTED],
   [EMPLOYMENT_STATES.ACCEPTED]: [EMPLOYMENT_STATES.UNIT_VERIFICATION, EMPLOYMENT_STATES.REJECTED],
   [EMPLOYMENT_STATES.UNIT_VERIFICATION]: [EMPLOYMENT_STATES.PROPOSAL_DRAFTED, EMPLOYMENT_STATES.FORM_V_SUBMITTED, EMPLOYMENT_STATES.REJECTED],
@@ -47,13 +49,18 @@ export const EMPLOYMENT_ALLOWED_TRANSITIONS: Record<EmploymentState, readonly Em
 export const employmentFlow: FlowDefinition = {
   flowCode: 'EMPLOYMENT_APP',
   moduleCode: MODULE_CODES.EMPLOYMENT_APP,
-  initialState: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+  initialState: EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
   states: {
+    [EMPLOYMENT_STATES.SIGNED_COPY_PENDING]: {
+      code: EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
+      label: 'Signed Form-V & Form-VI Copies Pending',
+      assignedRole: ROLE_NAMES.CITIZEN,
+      isInitial: true,
+    },
     [EMPLOYMENT_STATES.FORM_V_SUBMITTED]: {
       code: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
       label: 'Form-V Nomination Applied',
       assignedRole: ROLE_NAMES.COLLIERY_MANAGER,
-      isInitial: true,
     },
     [EMPLOYMENT_STATES.ACCEPTED]: {
       code: EMPLOYMENT_STATES.ACCEPTED,
@@ -100,6 +107,20 @@ export const employmentFlow: FlowDefinition = {
   },
   transitions: [
     // ── Forward Transitions ──
+    {
+      action: 'SUBMIT_SIGNED_COPIES',
+      from: EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
+      to: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+      requiredRoles: [
+        ROLE_NAMES.CITIZEN,
+        TIER_PERMISSION_CODES.UNIT_OFFICE,
+        ROLE_NAMES.COLLIERY_MANAGER,
+        ROLE_NAMES.AREA_LAND_OFFICER,
+        ROLE_NAMES.SUPER_ADMINISTRATOR,
+      ],
+      guards: ['formAUploaded'],
+      metadata: { label: 'Submit Signed Form-V & Form-VI Copies', variant: 'primary' },
+    },
     {
       action: 'ACCEPT',
       from: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
@@ -204,6 +225,13 @@ export const employmentFlow: FlowDefinition = {
     },
 
     // ── Rejection Transitions (no guards on REJECT, BR-29 justification >= 20 chars) ──
+    {
+      action: 'REJECT',
+      from: EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
+      to: EMPLOYMENT_STATES.REJECTED,
+      requiredRoles: [TIER_PERMISSION_CODES.UNIT_OFFICE, ROLE_NAMES.COLLIERY_MANAGER, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      metadata: { label: 'Reject Application', variant: 'danger' },
+    },
     {
       action: 'REJECT',
       from: EMPLOYMENT_STATES.FORM_V_SUBMITTED,

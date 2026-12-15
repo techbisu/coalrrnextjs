@@ -182,6 +182,7 @@ export class CheckReadinessUseCase
         toState: targetState ?? proc.state,
         actorId: request.actorId ?? 0,
         actorRoles: request.actorRoles ?? [],
+        edge: forwardEdges[0],
       }
 
       const gates: GateEvaluationResult[] = []

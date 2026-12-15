@@ -1976,6 +1976,7 @@ export async function seedTranslations(db: PrismaClient) {
     "nav.possession.label": { en: "Physical Possession", hi: "भौतिक कब्ज़ा" },
     "not_specified": { en: "Not Specified", hi: "निर्दिष्ट नहीं" },
     "recent": { en: "Recent", hi: "हाल ही में" },
+    "rejected": { en: "Rejected", hi: "अस्वीकृत" },
     "save_changes": { en: "Save Changes", hi: "परिवर्तन सहेजें" },
     "submitted": { en: "Submitted", hi: "प्रस्तुत" },
     "upload_failed": { en: "Failed to upload file", hi: "फ़ाइल अपलोड करने में विफल" },
@@ -2319,6 +2320,19 @@ export async function seedTranslations(db: PrismaClient) {
     "nominee.upload_now": { en: "Upload Now", hi: "अभी अपलोड करें" },
     "nominee.upload_signed_form_a": { en: "Upload Signed Form-A", hi: "हस्ताक्षरित प्रपत्र-A अपलोड करें" },
     "nominee.verification_underway": { en: "Your application is currently under official verification.", hi: "आपका आवेदन वर्तमान में आधिकारिक सत्यापन के अधीन है।" },
+    "nominee.signed_copies_pending": { en: "Signed Copies Pending", hi: "हस्ताक्षरित प्रतियां लंबित" },
+    "nominee.form_a_locked_after_acceptance": { en: "Signed Form-A Locked (Application Accepted)", hi: "हस्ताक्षरित प्रपत्र-A लॉक (आवेदन स्वीकृत)" },
+    "nominee.replace_signed_copy": { en: "Replace Signed Copy", hi: "हस्ताक्षरित प्रति बदलें" },
+    "nominee.upload_signed_copy": { en: "Upload Signed Copy", hi: "हस्ताक्षरित प्रति अपलोड करें" },
+    "nominee.per_contribution_form_a": { en: "Per-Contribution Signed Form-A Status", hi: "प्रति-योगदान हस्ताक्षरित प्रपत्र-A स्थिति" },
+    "nominee.contribution_pending": { en: "Form-A Pending", hi: "प्रपत्र-A लंबित" },
+    "nominee.upload_for_contribution": { en: "Upload Form-A", hi: "प्रपत्र-A अपलोड करें" },
+    "nominee.contribution_attached": { en: "Form-A Attached", hi: "प्रपत्र-A संलग्न" },
+    "nominee.all_contributions_signed": { en: "All Landowner Contributions Signed", hi: "सभी भूमिस्वामी योगदान हस्ताक्षरित" },
+    // Already employed banner keys
+    "nominee.already_appointed_title": { en: "Already Appointed", hi: "पहले से नियुक्त" },
+    "nominee.already_employed": { en: "Already Employed", hi: "पहले से नियोजित" },
+    "nominee.already_appointed_desc": { en: "You have already been appointed through another nomination pool. You cannot submit another employment application.", hi: "आप पहले से ही किसी अन्य नामांकन पूल के माध्यम से नियुक्त हो चुके हैं। आप दूसरा रोज़गार आवेदन जमा नहीं कर सकते।" },
     // Citizen portal keys — added to resolve missing translation values
     "actions.complete_kyc_to_apply": { en: "Complete KYC to Apply", hi: "अवेदन हेतु केवाईसी पूर्ण करें" },
     "dual_entitlement": { en: "Dual Entitlement", hi: "द्वैत पात्रता" },
@@ -2382,6 +2396,16 @@ export async function seedTranslations(db: PrismaClient) {
     "document_center.upload_success": { en: "Document uploaded successfully", hi: "दस्तावेज़ सफलतापूर्वक अपलोड हो गया" },
     "document_center.uploaded": { en: "Uploaded", hi: "अपलोड किया गया" },
     "document_center.uploaded_count": { en: "{count} / {total} documents uploaded", hi: "{count} / {total} दस्तावेज़ अपलोड किए गए" },
+    "document_center.locked": { en: "Locked", hi: "लॉक" },
+    "document_center.form_v_submitted_locked_title": { en: "Signed Form-V & Form-VI Submitted & Locked", hi: "हस्ताक्षरित प्रपत्र-V और प्रपत्र-VI जमा एवं लॉक" },
+    "document_center.form_v_submitted_locked_desc": { en: "Your signed Form-V and Form-VI copies are verified and locked. Supporting documents (Age Proof and Affidavit) lock once uploaded or upon application acceptance.", hi: "आपकी हस्ताक्षरित प्रपत्र-V और प्रपत्र-VI प्रतियां सत्यापित एवं लॉक हो चुकी हैं। सहायक दस्तावेज़ (आयु प्रमाण और शपथपत्र) अपलोड होने या आवेदन स्वीकृति के बाद लॉक हो जाएंगे।" },
+    "document_center.all_slots_locked_desc": { en: "Your application has entered official verification and all statutory document slots are locked in read-only mode.", hi: "आपका आवेदन आधिकारिक सत्यापन में प्रवेश कर चुका है और सभी वैधानिक दस्तावेज़ स्लॉट केवल-पठन मोड में लॉक हैं।" },
+    "document_center.signed_copies_submitted_locked": { en: "Signed copies verified & application submitted (locked)", hi: "हस्ताक्षरित प्रतियां सत्यापित और आवेदन जमा (लॉक)" },
+    "document_center.slot_locked_error": { en: "This document slot is locked and cannot be modified.", hi: "यह दस्तावेज़ स्लॉट लॉक है और इसे बदला नहीं जा सकता।" },
+    "document_center.slot_locked_no_file": { en: "Submission locked — no document uploaded", hi: "जमा लॉक — कोई दस्तावेज़ अपलोड नहीं किया गया" },
+    "document_center.loading_docs": { en: "Loading uploaded documents...", hi: "अपलोड किए गए दस्तावेज़ लोड हो रहे हैं..." },
+    "document_center.upload_error": { en: "Failed to sync signed document", hi: "हस्ताक्षरित दस्तावेज़ सिंक करने में विफल" },
+    "document_center.remove_error": { en: "Failed to remove signed document", hi: "हस्ताक्षरित दस्तावेज़ हटाने में विफल" },
     // PAF card keys
     "paf_card.id": { en: "PAF ID", hi: "पीएएफ आईडी" },
     // PAF family keys
@@ -6315,75 +6339,6 @@ export async function seedTranslations(db: PrismaClient) {
     },
     "colony.page_subtitle": {
       "en": "Statutory residential township planning, approval workflow, civic amenities certification, and displaced PAF allotment dockets",
-      "hi": "वैधानिक आवासीय टाउनशिप योजना, अनुमोदन कार्यप्रवाह, नागरिक सुविधा प्रमाणन और विस्थापित पीएएफ आवंटन डॉकेट"
-    },
-    "colony.new_colony_btn": {
-      "en": "New Resettlement Colony",
-      "hi": "नई पुनर्वास कॉलोनी"
-    },
-    "colony.no_mapped_mouza": {
-      "en": "This project has no mouzas mapped or baseline-approved. Map mouzas in Project Master before registering a colony.",
-      "hi": "इस परियोजना में कोई मौज़ा मैप या बेसलाइन-अनुमोदित नहीं है। कॉलोनी पंजीकृत करने से पहले प्रोजेक्ट मास्टर में मौज़ा मैप करें।"
-    },
-    "colony.metric_total_colonies": {
-      "en": "Total Colonies",
-      "hi": "कुल कॉलोनियाँ"
-    },
-    "colony.metric_total_colonies_sub": {
-      "en": "Master township sites",
-      "hi": "मास्टर टाउनशिप स्थल"
-    },
-    "colony.metric_demarcated_plots": {
-      "en": "Demarcated Plots",
-      "hi": "सीमांकित भूखंड"
-    },
-    "colony.metric_demarcated_plots_sub": {
-      "en": "Total planned parcels",
-      "hi": "कुल नियोजित भूखंड"
-    },
-    "colony.metric_allotted": {
-      "en": "Allotted / Handed Over",
-      "hi": "आवंटित / सौंपे गए"
-    },
-    "colony.metric_vacant": {
-      "en": "Available Vacant",
-      "hi": "उपलब्ध रिक्त"
-    },
-    "colony.metric_vacant_sub": { en: "Ready for allotment (One Colony Plot per Displaced Family Rule)", hi: "आवंटन हेतु तैयार (प्रति विस्थापित परिवार एक कॉलोनी भूखंड नियम)" },
-    "colony.select_colony_label": {
-      "en": "Select Colony:",
-      "hi": "कॉलोनी चुनें:"
-    },
-    "colony.no_colonies_yet": {
-      "en": "No colonies registered yet. Create one above.",
-      "hi": "अभी तक कोई कॉलोनी पंजीकृत नहीं है। ऊपर से एक बनाएँ।"
-    },
-    "colony.standard_plot_size": {
-      "en": "Standard Plot Size:",
-      "hi": "मानक भूखंड आकार:"
-    },
-    "colony.layout_capacity": {
-      "en": "Layout Capacity:",
-      "hi": "लेआउट क्षमता:"
-    },
-    "colony.statutory_invariant": {
-      "en": "Statutory Invariant:",
-      "hi": "वैधानिक नियम:"
-    },
-    "colony.approval_status_label": {
-      "en": "Colony Approval Status:",
-      "hi": "कॉलोनी अनुमोदन स्थिति:"
-    },
-    "colony.amenities_certified_badge": {
-      "en": "Civic Amenities Certified",
-      "hi": "नागरिक सुविधाएँ प्रमाणित"
-    },
-    "colony.amenities_pending_badge": {
-      "en": "Civic Amenities Certification Pending",
-      "hi": "नागरिक सुविधा प्रमाणन लंबित"
-    },
-    "colony.certify_amenities_btn": {
-      "en": "Certify Civic Amenities",
       "hi": "नागरिक सुविधाएँ प्रमाणित करें"
     },
     "colony.checklist_desc": {
@@ -6773,13 +6728,13 @@ export async function seedTranslations(db: PrismaClient) {
     "document_center.section1_title": { "en": "Statutory Document Generation & Download", "hi": "वैधानिक दस्तावेज़ निर्माण और डाउनलोड" },
     "document_center.section1_desc": { "en": "Generate fresh pre-filled statutory forms via DocxEngine. Download PDF/DOCX, execute physically, then return here to upload.", "hi": "DocxEngine के माध्यम से नए पूर्व-भरे वैधानिक फॉर्म उत्पन्न करें। PDF/DOCX डाउनलोड करें, भौतिक रूप से निष्पादित करें, फिर यहां लौटकर अपलोड करें।" },
     "document_center.section2_title": { "en": "Upload Signed Statutory Documents", "hi": "हस्ताक्षरित वैधानिक दस्तावेज़ अपलोड करें" },
-    "document_center.section2_desc": { "en": "Attach physically executed & scanned copies. All 5 slots must be complete for scrutiny readiness.", "hi": "भौतिक रूप से निष्पादित और स्कैन की गई प्रतियां संलग्न करें। जांच की तैयारी के लिए सभी 5 स्लॉट पूरे होने चाहिए।" },
+    "document_center.section2_desc": { "en": "Attach physically executed & scanned copies. All 4 slots must be complete for scrutiny readiness.", "hi": "भौतिक रूप से निष्पादित और स्कैन की गई प्रतियां संलग्न करें। जांच की तैयारी के लिए सभी 4 स्लॉट पूरे होने चाहिए।" },
     "document_center.badge_docxengine": { "en": "DocxEngine Generated", "hi": "DocxEngine निर्मित" },
     "document_center.sop_instructions": { "en": "Standard Operating Procedure for Document Completion", "hi": "दस्तावेज़ पूर्णता के लिए मानक संचालन प्रक्रिया" },
     "document_center.sop_1": { "en": "Click 'Download' on each form card to generate a fresh pre-filled PDF/DOCX via DocxEngine", "hi": "प्रत्येक फॉर्म कार्ड पर 'डाउनलोड' पर क्लिक करके DocxEngine के माध्यम से एक नया पूर्व-भरा PDF/DOCX उत्पन्न करें" },
     "document_center.sop_2": { "en": "Print the form and execute it physically with all required signatures (Candidate, Landowner, Witnesses)", "hi": "फॉर्म प्रिंट करें और सभी आवश्यक हस्ताक्षरों (उम्मीदवार, भूमिस्वामी, गवाह) के साथ भौतिक रूप से निष्पादित करें" },
     "document_center.sop_3": { "en": "Scan the executed document clearly (PDF/PNG/JPG, max 10 MB) and upload using the uploader in each slot", "hi": "निष्पादित दस्तावेज़ को स्पष्ट रूप से स्कैन करें (PDF/PNG/JPG, अधिकतम 10 एमबी) और प्रत्येक स्लॉट में अपलोडर का उपयोग करके अपलोड करें" },
-    "document_center.sop_4": { "en": "When all 5 slots show green checkmarks, the dossier is Scrutiny-Ready — Area Office can proceed with physical verification", "hi": "जब सभी 5 स्लॉट हरे चेकमार्क दिखाते हैं, तो डोजियर जांच-तैयार होता है — क्षेत्र कार्यालय भौतिक सत्यापन के साथ आगे बढ़ सकता है" },
+    "document_center.sop_4": { "en": "When all 4 slots show green checkmarks, the dossier is Scrutiny-Ready — Area Office can proceed with physical verification", "hi": "जब सभी 4 स्लॉट हरे चेकमार्क दिखाते हैं, तो डोजियर जांच-तैयार होता है — क्षेत्र कार्यालय भौतिक सत्यापन के साथ आगे बढ़ सकता है" },
     "document_center.form_a_card_title": { "en": "Form-A (Nomination Deed)", "hi": "फॉर्म-A (नामांकन विलेख)" },
     "document_center.form_a_card_desc": { "en": "Statutory nomination instrument generated from Form-A-Template.docx", "hi": "फॉर्म-ए-टेम्पलेट.docx से उत्पन्न वैधानिक नामांकन उपकरण" },
     "document_center.form_v_card_title": { "en": "Form-V (Candidate Bio-Data)", "hi": "फॉर्म-V (उम्मीदवार बायो-डेटा)" },
@@ -6792,7 +6747,7 @@ export async function seedTranslations(db: PrismaClient) {
     "document_center.download_form_vi_pdf": { "en": "Download Form-VI (PDF)", "hi": "फॉर्म-VI डाउनलोड करें (पीडीएफ)" },
     "document_center.uploaded_count": { "en": "{count} of {total} uploaded", "hi": "{total} में से {count} अपलोड हो चुके" },
     "document_center.complete_title": { "en": "Dossier Complete — Scrutiny Ready", "hi": "डोजियर पूर्ण — जांच के लिए तैयार" },
-    "document_center.complete_desc": { "en": "All 5 statutory document slots are filled. Area Office can now proceed with physical scrutiny.", "hi": "सभी 5 वैधानिक दस्तावेज़ स्लॉट भरे गए हैं। क्षेत्र कार्यालय अब भौतिक जांच के साथ आगे बढ़ सकता है।" },
+    "document_center.complete_desc": { "en": "All 4 statutory document slots are filled. Area Office can now proceed with physical scrutiny.", "hi": "सभी 4 वैधानिक दस्तावेज़ स्लॉट भरे गए हैं। क्षेत्र कार्यालय अब भौतिक जांच के साथ आगे बढ़ सकता है।" },
     "document_center.signed_copy_attached": { "en": "Signed Copy Attached", "hi": "हस्ताक्षरित प्रति संलग्न" },
     "document_center.uploaded": { "en": "Uploaded", "hi": "अपलोड हो चुका" },
     "document_center.pending": { "en": "Pending", "hi": "लंबित" },
@@ -6831,6 +6786,22 @@ export async function seedTranslations(db: PrismaClient) {
     "ready_to_apply": { en: "Ready to Apply", hi: "आवेदन के लिए तैयार" },
     "document_center.remove_failed": { en: "Failed to remove document", hi: "दस्तावेज़ हटाने में विफल" },
     "document_center.upload_failed": { en: "Document upload failed", hi: "दस्तावेज़ अपलोड विफल रहा" },
+    "document_center.form_a_locked": { en: "Signed Form-A is locked after application intake.", hi: "आवेदन स्वीकृति के बाद हस्ताक्षरित प्रपत्र-A लॉक हो गया है।" },
+    "document_center.upload_error": { en: "Failed to sync signed document", hi: "हस्ताक्षरित दस्तावेज़ सिंक करने में विफल" },
+    "document_center.remove_error": { en: "Failed to remove signed Form-A", hi: "हस्ताक्षरित प्रपत्र-A हटाने में विफल" },
+    "document_center.locked": { en: "Locked", hi: "लॉक" },
+    "document_center.form_v_submitted_locked_title": { en: "Signed Form-V & Form-VI Submitted & Locked", hi: "हस्ताक्षरित प्रपत्र-V और प्रपत्र-VI जमा एवं लॉक" },
+    "document_center.form_v_submitted_locked_desc": { en: "Your signed Form-V and Form-VI copies are verified and locked. Supporting documents (Age Proof and Affidavit) lock once uploaded or upon application acceptance.", hi: "आपकी हस्ताक्षरित प्रपत्र-V और प्रपत्र-VI प्रतियां सत्यापित एवं लॉक हो चुकी हैं। सहायक दस्तावेज़ (आयु प्रमाण और शपथपत्र) अपलोड होने या आवेदन स्वीकृति के बाद लॉक हो जाएंगे।" },
+    "document_center.all_slots_locked_desc": { en: "Your application has entered official verification and all statutory document slots are locked in read-only mode.", hi: "आपका आवेदन आधिकारिक सत्यापन में प्रवेश कर चुका है और सभी वैधानिक दस्तावेज़ स्लॉट केवल-पठन मोड में लॉक हैं।" },
+    "document_center.signed_copies_submitted_locked": { en: "Signed copies verified & application submitted (locked)", hi: "हस्ताक्षरित प्रतियां सत्यापित और आवेदन जमा (लॉक)" },
+    "document_center.slot_locked_error": { en: "This document slot is locked and cannot be modified.", hi: "यह दस्तावेज़ स्लॉट लॉक है और इसे बदला नहीं जा सकता।" },
+    "document_center.slot_locked_no_file": { en: "Submission locked — no document uploaded", hi: "जमा लॉक — कोई दस्तावेज़ अपलोड नहीं किया गया" },
+    "document_center.loading_docs": { en: "Loading uploaded documents...", hi: "अपलोड किए गए दस्तावेज़ लोड हो रहे हैं..." },
+    "per_contribution_form_a": { en: "Per-Contribution Signed Form-A Status", hi: "प्रति-योगदान हस्ताक्षरित प्रपत्र-A स्थिति" },
+    "contribution_pending": { en: "Form-A Pending", hi: "प्रपत्र-A लंबित" },
+    "upload_for_contribution": { en: "Upload Form-A", hi: "प्रपत्र-A अपलोड करें" },
+    "contribution_attached": { en: "Form-A Attached", hi: "प्रपत्र-A संलग्न" },
+    "all_contributions_signed": { en: "All Landowner Contributions Signed", hi: "सभी भूमिस्वामी योगदान हस्ताक्षरित" },
   },
 
   "admin": {

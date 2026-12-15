@@ -27,6 +27,13 @@ vi.mock('@/lib/db', () => ({
       findUnique: vi.fn(),
       findFirst: vi.fn(),
     },
+    employment_nominee_pool_contribution: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    file_attachment: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
     project: {
       findUnique: vi.fn(),
     },
@@ -248,7 +255,37 @@ describe('Statutory Nomination & Employment Application Remediation', () => {
       expect(applyEmploymentUseCase.execute).not.toHaveBeenCalled()
     })
 
-    it('delegates to applyEmploymentUseCase when threshold and project resolution pass', async () => {
+    it('rejects if signed Form-A attachment is missing on nominee pool (BR-FormA)', async () => {
+      vi.mocked(db.employment_nominee_pool.findUnique).mockResolvedValue({
+        pool_id: 'pool-no-forma',
+        proj_cd: 'PROJ_001',
+        pooled_acreage: '2.5000',
+        status: employmentConfig.poolStatuses.THRESHOLD_MET,
+        apply_button_unlocked: true,
+      } as any)
+      vi.mocked(db.project.findUnique).mockResolvedValue({
+        projCd: 'PROJ_001',
+        projNm: 'Test Project',
+      } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([
+        { id: 'contrib-1', status: 'ACTIVE' },
+      ] as any)
+      vi.mocked(db.file_attachment.findMany).mockResolvedValue([] as any)
+
+      const req = new NextRequest('http://localhost:3000/api/employment/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pool_id: 'pool-no-forma' }),
+      })
+
+      const res = await applyPOST(req)
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data.error).toContain('Form-A signed copy must be uploaded')
+      expect(applyEmploymentUseCase.execute).not.toHaveBeenCalled()
+    })
+
+    it('delegates to applyEmploymentUseCase when threshold, project resolution, and Form-A pass', async () => {
       vi.mocked(db.employment_nominee_pool.findUnique).mockResolvedValue({
         pool_id: 'pool-valid',
         proj_cd: 'PROJ_001',
@@ -260,6 +297,12 @@ describe('Statutory Nomination & Employment Application Remediation', () => {
         projCd: 'PROJ_001',
         projNm: 'Test Project',
       } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([
+        { id: 'contrib-1', status: 'ACTIVE' },
+      ] as any)
+      vi.mocked(db.file_attachment.findMany).mockResolvedValue([
+        { entity_id: 'contrib-1', file_id: 'signed-form-a-file' },
+      ] as any)
 
       const mockApp = {
         application_id: 'app-1',

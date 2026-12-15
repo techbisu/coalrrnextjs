@@ -15,6 +15,7 @@ import { nowEpoch } from '@/shared/utils/epoch'
 import { CLAIM_INACTIVE_STATES } from '@/core/config/claims.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
+import { formatPlotHumanReadable, getDisplayPlotNo } from '@/shared/utils/plot.utils'
 
 export class PrismaCitizenRepository implements ICitizenRepository {
   async findSessionByToken(token: string): Promise<CitizenSessionRecord | null> {
@@ -345,20 +346,210 @@ export class PrismaCitizenRepository implements ICitizenRepository {
       orPoolConditions.push({ nominee_pool_contribution: { some: { owner_id: params.ownerId } } })
     }
 
-    return db.employment_nominee_pool.findMany({
+    const pools = await db.employment_nominee_pool.findMany({
       where: { OR: orPoolConditions },
       include: {
         project: { select: { projCd: true, projNm: true } },
         land_owner: { select: { full_name: true, pan_last4: true } },
         nominee_pool_contribution: {
           include: {
-            share_register: true,
+            share_register: {
+              include: {
+                khatian_share: {
+                  include: {
+                    land_owner: { select: { full_name: true, pan_last4: true } },
+                    khatian: { select: { khatian_id: true, khatian_no: true, mouza_lgd: true } },
+                    khatian_plot: {
+                      include: {
+                        land_plot: {
+                          select: { plot_id: true, plot_ty: true, plot_number: true, bata_no: true, mouza_lgd: true },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
         application: true,
       },
       orderBy: { entry_ts: 'desc' },
     })
+
+    const allContribs = pools.flatMap((p: any) =>
+      Array.isArray(p.nominee_pool_contribution) ? p.nominee_pool_contribution : []
+    )
+    if (allContribs.length === 0) return pools
+
+    const ownerIds = new Set<string>()
+    const claimIds = new Set<string>()
+    const scheduleIds = new Set<bigint>()
+    const khatianIds = new Set<string>()
+    const mouzaLgds = new Set<bigint>()
+
+    for (const c of allContribs) {
+      const sr = c.share_register
+      const ks = sr?.khatian_share
+      if (c.owner_id) ownerIds.add(String(c.owner_id))
+      if (sr?.owner_id) ownerIds.add(String(sr.owner_id))
+      if (c.form_i_claim_id) claimIds.add(String(c.form_i_claim_id))
+      if (sr?.claim_id) claimIds.add(String(sr.claim_id))
+      if (sr?.schedule_id != null) {
+        try {
+          scheduleIds.add(BigInt(sr.schedule_id))
+        } catch {}
+      }
+      if (sr?.khatian_id) khatianIds.add(String(sr.khatian_id))
+      if (ks?.khatian?.mouza_lgd != null) {
+        try {
+          mouzaLgds.add(BigInt(ks.khatian.mouza_lgd))
+        } catch {}
+      }
+      if (ks?.khatian_plot?.land_plot?.mouza_lgd != null) {
+        try {
+          mouzaLgds.add(BigInt(ks.khatian_plot.land_plot.mouza_lgd))
+        } catch {}
+      }
+    }
+
+    const [owners, claims, schedules, khatians] = await Promise.all([
+      ownerIds.size > 0 && typeof db.land_owner?.findMany === 'function'
+        ? db.land_owner.findMany({
+            where: { owner_id: { in: Array.from(ownerIds) } },
+            select: { owner_id: true, full_name: true, pan_last4: true },
+          })
+        : Promise.resolve([]),
+      claimIds.size > 0 && typeof db.form_i_claim?.findMany === 'function'
+        ? db.form_i_claim.findMany({
+            where: { id: { in: Array.from(claimIds) } },
+            select: {
+              id: true,
+              claim_code: true,
+              claimant_name: true,
+              form_i_claim_plot: {
+                select: { id: true, plot_no: true, khatian_no: true, khatian_type: true, share_reg_id: true },
+              },
+            },
+          })
+        : Promise.resolve([]),
+      scheduleIds.size > 0 && typeof db.plot_schedule?.findMany === 'function'
+        ? db.plot_schedule.findMany({
+            where: { schedule_id: { in: Array.from(scheduleIds) } },
+            select: {
+              schedule_id: true,
+              plot_no: true,
+              plot_ty: true,
+              plot_number: true,
+              bata_no: true,
+              state_lgd: true,
+              mouza_lgd: true,
+              jl_no: true,
+              mouza: { select: { mouza_lgd: true, mouza_en: true, mouza_loc_vern: true, jl_no: true } },
+            },
+          })
+        : Promise.resolve([]),
+      khatianIds.size > 0 && typeof db.khatian?.findMany === 'function'
+        ? db.khatian.findMany({
+            where: { khatian_id: { in: Array.from(khatianIds) } },
+            select: { khatian_id: true, khatian_no: true, mouza_lgd: true },
+          })
+        : Promise.resolve([]),
+    ])
+
+    for (const k of khatians as any[]) {
+      if (k?.mouza_lgd != null) {
+        try {
+          mouzaLgds.add(BigInt(k.mouza_lgd))
+        } catch {}
+      }
+    }
+
+    const mouzas =
+      mouzaLgds.size > 0 && typeof db.mouza?.findMany === 'function'
+        ? await db.mouza.findMany({
+            where: { mouza_lgd: { in: Array.from(mouzaLgds) } },
+            select: { mouza_lgd: true, mouza_en: true, mouza_loc_vern: true, jl_no: true },
+          })
+        : []
+
+    const ownerMap = new Map((owners as any[]).map((o) => [String(o.owner_id), o]))
+    const claimMap = new Map((claims as any[]).map((cl) => [String(cl.id), cl]))
+    const scheduleMap = new Map((schedules as any[]).map((s) => [String(s.schedule_id), s]))
+    const khatianMap = new Map((khatians as any[]).map((k) => [String(k.khatian_id), k]))
+    const mouzaMap = new Map((mouzas as any[]).map((m) => [String(m.mouza_lgd), m]))
+
+    return pools.map((pool: any) => ({
+      ...pool,
+      nominee_pool_contribution: (pool.nominee_pool_contribution || []).map((c: any) => {
+        const sr = c.share_register
+        const ks = sr?.khatian_share
+        const lp = ks?.khatian_plot?.land_plot
+        const ownerRecord =
+          ks?.land_owner ||
+          (c.owner_id ? ownerMap.get(String(c.owner_id)) : null) ||
+          (sr?.owner_id ? ownerMap.get(String(sr.owner_id)) : null) ||
+          null
+        const claim =
+          (c.form_i_claim_id ? claimMap.get(String(c.form_i_claim_id)) : null) ||
+          (sr?.claim_id ? claimMap.get(String(sr.claim_id)) : null) ||
+          null
+        const claimPlots = Array.isArray(claim?.form_i_claim_plot) ? claim.form_i_claim_plot : []
+        const matchedClaimPlot =
+          (c.form_i_claim_plot_id && claimPlots.find((p: any) => p.id === c.form_i_claim_plot_id)) ||
+          (c.share_reg_id && claimPlots.find((p: any) => p.share_reg_id === c.share_reg_id)) ||
+          claimPlots[0] ||
+          null
+        const sched = sr?.schedule_id != null ? scheduleMap.get(String(sr.schedule_id)) : null
+        const khatianRecord = ks?.khatian || (sr?.khatian_id ? khatianMap.get(String(sr.khatian_id)) : null) || null
+        const mouzaRecord =
+          sched?.mouza ||
+          (khatianRecord?.mouza_lgd != null ? mouzaMap.get(String(khatianRecord.mouza_lgd)) : null) ||
+          (lp?.mouza_lgd != null ? mouzaMap.get(String(lp.mouza_lgd)) : null) ||
+          null
+
+        const plotNo =
+          (matchedClaimPlot?.plot_no
+            ? getDisplayPlotNo(
+                matchedClaimPlot.plot_no,
+                sched?.state_lgd ?? null,
+                sched?.mouza_lgd ?? khatianRecord?.mouza_lgd ?? null,
+                sched?.plot_ty ?? null
+              )
+            : null) ||
+          (sched
+            ? formatPlotHumanReadable({
+                plotTy: sched.plot_ty,
+                plotNumber: sched.plot_number,
+                bataNo: sched.bata_no,
+                fallbackPlotNo: sched.plot_no,
+                stateLgd: sched.state_lgd,
+                mouzaLgd: sched.mouza_lgd,
+              })
+            : null) ||
+          (lp
+            ? formatPlotHumanReadable({
+                plotTy: lp.plot_ty,
+                plotNumber: lp.plot_number,
+                bataNo: lp.bata_no,
+                mouzaLgd: lp.mouza_lgd,
+              })
+            : null) ||
+          null
+
+        const khatianNo = matchedClaimPlot?.khatian_no || khatianRecord?.khatian_no || null
+        const mouzaName = mouzaRecord?.mouza_en || null
+
+        return {
+          ...c,
+          land_owner: ownerRecord,
+          landowner_name: ownerRecord?.full_name || claim?.claimant_name || null,
+          plot_no: plotNo,
+          khatian_no: khatianNo,
+          mouza: mouzaName,
+        }
+      }),
+    }))
   }
 
   async findEmploymentApplicationsByPanHash(panHash: string): Promise<any[]> {
@@ -385,8 +576,37 @@ export class PrismaCitizenRepository implements ICitizenRepository {
       where: {
         entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
         entity_id: { in: poolIds },
+        NOT: [
+          { file_id: { contains: 'GENERATED_FORM_A_DRAFT', mode: 'insensitive' } },
+          { file_record: { tags: { contains: 'GENERATED_FORM_A_DRAFT', mode: 'insensitive' } } },
+        ],
       },
       select: { entity_id: true, file_id: true },
+      orderBy: { updt_ts: 'asc' },
+    })
+  }
+
+  async findSignedFormAAttachmentsByContributionIds(
+    contributionIds: string[]
+  ): Promise<Array<{ entity_id: string; file_id: string }>> {
+    if (contributionIds.length === 0 || typeof db.file_attachment?.findMany !== 'function') return []
+    return db.file_attachment.findMany({
+      where: {
+        entity_type: {
+          in: [
+            CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION,
+            'nominee_pool_contribution',
+            'NOMINEE_POOL_CONTRIBUTION',
+          ],
+        },
+        entity_id: { in: contributionIds },
+        NOT: [
+          { file_id: { contains: 'GENERATED_FORM_A_DRAFT', mode: 'insensitive' } },
+          { file_record: { tags: { contains: 'GENERATED_FORM_A_DRAFT', mode: 'insensitive' } } },
+        ],
+      },
+      select: { entity_id: true, file_id: true },
+      orderBy: { updt_ts: 'asc' },
     })
   }
 }

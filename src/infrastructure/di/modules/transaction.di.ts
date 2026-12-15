@@ -1,11 +1,5 @@
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
-const globalForTxDI = globalThis as unknown as {
-  transactionManager: PrismaTransactionManager | undefined
-}
-
-export const transactionManager = globalForTxDI.transactionManager ?? new PrismaTransactionManager()
-
-if (process.env.NODE_ENV !== 'production') {
-  globalForTxDI.transactionManager = transactionManager
-}
+// Note: PrismaTransactionManager wraps the global `db` singleton (src/lib/db.ts);
+// avoid pinning its instance in globalThis so Next.js dev HMR always picks up class updates.
+export const transactionManager = new PrismaTransactionManager()

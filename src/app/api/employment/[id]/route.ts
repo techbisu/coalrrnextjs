@@ -5,6 +5,8 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { employmentLedgerTemporalService } from '@/modules/employment/services/EmploymentLedgerTemporalService'
 import { AdvanceEmploymentWorkflowUseCase } from '@/application/use-cases/employment/AdvanceEmploymentWorkflowUseCase'
 import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
+import { nowEpoch } from '@/shared/utils/epoch'
+import { employmentConfig } from '@/core/config/employment.config'
 import {
   EMPLOYMENT_STATES,
   EMPLOYMENT_ALLOWED_TRANSITIONS,
@@ -53,27 +55,85 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     if (body.form_v_data !== undefined) {
-      if (!['POOLING', 'THRESHOLD_MET', 'FORM_V_SUBMITTED'].includes(app.state)) {
+      if (
+        ![
+          EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
+          EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+          EMPLOYMENT_STATES.ACCEPTED,
+          EMPLOYMENT_STATES.UNIT_VERIFICATION,
+        ].includes(app.state as EmploymentState)
+      ) {
         return badRequest(
-          `form_v_data update forbidden: application is in state '${app.state}'. Permitted states: POOLING, THRESHOLD_MET, FORM_V_SUBMITTED`
+          `form_v_data update forbidden: application is in state '${app.state}'. Permitted states: SIGNED_COPY_PENDING, FORM_V_SUBMITTED, ACCEPTED, UNIT_VERIFICATION`
         )
       }
     }
 
     if (body.form_vi_data !== undefined) {
-      if (!['FORM_V_SUBMITTED', 'UNIT_VERIFICATION'].includes(app.state)) {
+      if (
+        ![
+          EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
+          EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+          EMPLOYMENT_STATES.UNIT_VERIFICATION,
+        ].includes(app.state as EmploymentState)
+      ) {
         return badRequest(
-          `form_vi_data update forbidden: application is in state '${app.state}'. Permitted states: FORM_V_SUBMITTED, UNIT_VERIFICATION`
+          `form_vi_data update forbidden: application is in state '${app.state}'. Permitted states: SIGNED_COPY_PENDING, FORM_V_SUBMITTED, UNIT_VERIFICATION`
         )
       }
     }
 
     const data: Record<string, unknown> = {
-      updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+      updt_ts: nowEpoch(),
       updt_by: String(auth.user?.id || 'system'),
     }
 
-    // ── Gated State Transition Validation ──
+    const resolveEmploymentAction = (fromState: string, targetState: EmploymentState): string => {
+      if (targetState === EMPLOYMENT_STATES.REJECTED) return 'REJECT'
+      if (
+        fromState === EMPLOYMENT_STATES.SIGNED_COPY_PENDING &&
+        targetState === EMPLOYMENT_STATES.FORM_V_SUBMITTED
+      ) {
+        return 'SUBMIT_SIGNED_COPIES'
+      }
+      if (
+        fromState === EMPLOYMENT_STATES.FORM_V_SUBMITTED &&
+        targetState === EMPLOYMENT_STATES.ACCEPTED
+      ) {
+        return 'ACCEPT'
+      }
+      if (
+        fromState === EMPLOYMENT_STATES.ACCEPTED &&
+        targetState === EMPLOYMENT_STATES.UNIT_VERIFICATION
+      ) {
+        return 'START_UNIT_VERIFICATION'
+      }
+      if (
+        fromState === EMPLOYMENT_STATES.UNIT_VERIFICATION &&
+        targetState === EMPLOYMENT_STATES.PROPOSAL_DRAFTED
+      ) {
+        return 'DRAFT_PROPOSAL'
+      }
+      if (
+        fromState === EMPLOYMENT_STATES.HQ_SCREENING &&
+        targetState === EMPLOYMENT_STATES.WEBSITE_PUBLICATION
+      ) {
+        return 'PUBLISH_NOTICE'
+      }
+      if (
+        (fromState === EMPLOYMENT_STATES.ACCEPTED && targetState === EMPLOYMENT_STATES.FORM_V_SUBMITTED) ||
+        (fromState === EMPLOYMENT_STATES.UNIT_VERIFICATION && targetState === EMPLOYMENT_STATES.ACCEPTED) ||
+        (fromState === EMPLOYMENT_STATES.PROPOSAL_DRAFTED && targetState === EMPLOYMENT_STATES.UNIT_VERIFICATION) ||
+        (fromState === EMPLOYMENT_STATES.AREA_VERIFICATION && targetState === EMPLOYMENT_STATES.PROPOSAL_DRAFTED) ||
+        (fromState === EMPLOYMENT_STATES.HQ_SCREENING && targetState === EMPLOYMENT_STATES.AREA_VERIFICATION) ||
+        (fromState === EMPLOYMENT_STATES.WEBSITE_PUBLICATION && targetState === EMPLOYMENT_STATES.HQ_SCREENING)
+      ) {
+        return 'RETURN'
+      }
+      return 'FORWARD'
+    }
+
+    // ── Gated State Transition Validation (routed strictly via WorkflowSpineEngine) ──
     if (body.state !== undefined) {
       if (typeof body.state !== 'string') {
         return badRequest('Invalid state format: state must be a string')
@@ -100,24 +160,23 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         )
       }
 
-      const targetState = body.state as EmploymentState
-      let action = (body.action as string) || undefined
-      if (!action) {
-        if (targetState === EMPLOYMENT_STATES.REJECTED) {
-          action = 'REJECT'
-        } else if (
-          (app.state === EMPLOYMENT_STATES.ACCEPTED && targetState === EMPLOYMENT_STATES.FORM_V_SUBMITTED) ||
-          (app.state === EMPLOYMENT_STATES.UNIT_VERIFICATION && targetState === EMPLOYMENT_STATES.ACCEPTED) ||
-          (app.state === EMPLOYMENT_STATES.PROPOSAL_DRAFTED && targetState === EMPLOYMENT_STATES.UNIT_VERIFICATION) ||
-          (app.state === EMPLOYMENT_STATES.AREA_VERIFICATION && targetState === EMPLOYMENT_STATES.PROPOSAL_DRAFTED) ||
-          (app.state === EMPLOYMENT_STATES.HQ_SCREENING && targetState === EMPLOYMENT_STATES.AREA_VERIFICATION) ||
-          (app.state === EMPLOYMENT_STATES.WEBSITE_PUBLICATION && targetState === EMPLOYMENT_STATES.HQ_SCREENING)
-        ) {
-          action = 'RETURN'
-        } else {
-          action = 'FORWARD'
+      // ── Form-V Document Upload Gate ──
+      if (
+        body.state === EMPLOYMENT_STATES.FORM_V_SUBMITTED &&
+        app.state === employmentConfig.appStates.SIGNED_COPY_PENDING
+      ) {
+        const formVData = body.form_v_data as Record<string, unknown> | undefined
+        const formVIData = body.form_vi_data as Record<string, unknown> | undefined
+
+        if (!formVData || !formVIData) {
+          return badRequest(
+            'FORM_V_SUBMITTED transition requires both form_v_data and form_vi_data to be present (signed copies of Form-V and Form-VI must be uploaded).'
+          )
         }
       }
+
+      const targetState = body.state as EmploymentState
+      const action = (body.action as string) || resolveEmploymentAction(app.state, targetState)
 
       const justification =
         (body.justification as string) ||
@@ -143,8 +202,36 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       if (spineRes.isFailure) {
         return badRequest(spineRes.error)
       }
+    } else if (
+      app.state === employmentConfig.appStates.SIGNED_COPY_PENDING &&
+      body.form_v_data !== undefined &&
+      body.form_vi_data !== undefined
+    ) {
+      // Auto-transition SIGNED_COPY_PENDING -> FORM_V_SUBMITTED via WorkflowSpineEngine when both signed copies are provided
+      const justification =
+        (body.justification as string) ||
+        (body.reason as string) ||
+        `Signed Form-V and Form-VI copies uploaded for application ${app.application_id} by ${auth.user.name || auth.user.email || 'user'}`
 
-      data.state = body.state
+      const advanceUseCase = new AdvanceEmploymentWorkflowUseCase({ engine: workflowSpineEngine })
+      const spineRes = await advanceUseCase.execute({
+        applicationId: app.application_id,
+        action: 'SUBMIT_SIGNED_COPIES',
+        toState: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+        user: auth.user,
+        justification:
+          justification.trim().length >= 20
+            ? justification.trim()
+            : `${justification.trim()} - verified for statutory employment compliance`,
+        meta: {
+          projCd: app.proj_cd,
+          ...body,
+        },
+      })
+
+      if (spineRes.isFailure) {
+        return badRequest(spineRes.error)
+      }
     }
 
     if (body.nominee_name && typeof body.nominee_name === 'string') data.nominee_name = body.nominee_name

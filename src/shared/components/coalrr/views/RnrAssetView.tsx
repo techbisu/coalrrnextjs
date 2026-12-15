@@ -38,20 +38,11 @@ import {
 import dynamic from 'next/dynamic';
 import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton';
 
-const PayeeScheduleTab = dynamic(
-  () => import('./rnr/PayeeScheduleTab').then((m) => ({ default: m.PayeeScheduleTab })),
-  { loading: () => <SectionSkeleton /> }
-);
+// Static imports to avoid Turbopack dynamic import chunk loading issues
+import { PayeeScheduleTab } from './rnr/PayeeScheduleTab';
+import { AssetValuationTab } from './rnr/AssetValuationTab';
 
-const AssetValuationTab = dynamic(
-  () => import('./rnr/AssetValuationTab').then((m) => ({ default: m.AssetValuationTab })),
-  { loading: () => <SectionSkeleton /> }
-);
-
-const VulnerabilityBenefitsTab = dynamic(
-  () => import('./rnr/VulnerabilityBenefitsTab').then((m) => ({ default: m.VulnerabilityBenefitsTab })),
-  { loading: () => <SectionSkeleton /> }
-);
+import { VulnerabilityBenefitsTab } from './rnr/VulnerabilityBenefitsTab';
 
 const PublicationConvergenceTab = dynamic(
   () => import('./rnr/PublicationConvergenceTab').then((m) => ({ default: m.PublicationConvergenceTab })),
@@ -370,7 +361,8 @@ export function RnrAssetView() {
     queryFn: async () => {
       const res = await fetch(`/api/milestones/${CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}/${selectedId}`)
       if (!res.ok) return []
-      return res.json()
+      const data = await res.json()
+      return data.milestones || []
     },
     enabled: Boolean(selectedId),
   })

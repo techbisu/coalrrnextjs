@@ -2,7 +2,8 @@ import { ok, badRequest, serverError, readJson } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { withRequestContext } from '@/app/api/_server'
-import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
+import { hasAnyRole, hasPermission, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
+import { ROLE_NAMES, TIER_PERMISSION_CODES } from '@/core/config/rbac.config'
 import { PublishEmploymentApplicationUseCase } from '@/application/use-cases/employment/PublishEmploymentApplicationUseCase'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -24,11 +25,12 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       const user = await getCurrentUser().catch(() => null)
       if (
         user &&
-        (hasRole(user, 'GM_LRE') ||
-          hasRole(user, 'Admin') ||
-          hasRole(user, 'Super Administrator') ||
-          hasRole(user, 'HQPersonnelOfficer') ||
-          hasRole(user, 'HQLandOfficer') ||
+        (hasAnyRole(user, [
+          ROLE_NAMES.GM_LRE,
+          ROLE_NAMES.LAND_OFFICER_LRE,
+          ROLE_NAMES.SUPER_ADMINISTRATOR,
+        ]) ||
+          hasPermission(user, TIER_PERMISSION_CODES.HQ_OFFICE) ||
           isPrivileged(user))
       ) {
         auth = { success: true, user: user as any }

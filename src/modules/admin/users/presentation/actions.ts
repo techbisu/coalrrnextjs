@@ -208,6 +208,7 @@ export async function approveUserRegistrationAction(
     })
 
     await PermissionCache.invalidate(String(numericId))
+    await PermissionCache.invalidate(String(currentUser?.id))
 
     await Audit.logCustomAction({
       activity: 'Approve ECL Employee Registration',
@@ -253,6 +254,8 @@ export async function rejectUserRegistrationAction(
         updt_ts: now,
       }
     })
+
+    await PermissionCache.invalidate(String(currentUser?.id))
 
     await Audit.logCustomAction({
       activity: 'Reject ECL Employee Registration',

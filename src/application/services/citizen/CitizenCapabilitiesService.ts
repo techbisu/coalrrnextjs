@@ -2,6 +2,8 @@ import type { CitizenAuthUser } from '@/lib/citizen-auth'
 import type { ICitizenRepository } from '@/domain/repositories/ICitizenRepository'
 import { isClaimPublicNoticePublished } from '@/shared/utils/claim.utils'
 import { normalizePoolApplications } from '@/shared/utils/employment.utils'
+import { employmentConfig } from '@/core/config/employment.config'
+import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
 
 export type CitizenPersona = 'DUAL' | 'PURE_NOMINEE' | 'PURE_LANDOWNER' | 'PAF_MEMBER' | 'UNLINKED'
 
@@ -149,16 +151,94 @@ export class CitizenCapabilitiesService {
     const rawApplications = toData(settled[4], [])
 
     const poolIds = rawNomineePools.map((p) => p.pool_id).filter(Boolean)
-    const signedAttachments =
+    const contribIds = rawNomineePools
+      .flatMap((p) => (Array.isArray(p.nominee_pool_contribution) ? p.nominee_pool_contribution : []))
+      .map((c: any) => c.id)
+      .filter(Boolean)
+
+    const [signedAttachments, signedContribAttachments] = await Promise.all([
       poolIds.length > 0 && this.citizenRepository.findSignedFormAAttachmentsByPoolIds
-        ? await this.citizenRepository.findSignedFormAAttachmentsByPoolIds(poolIds)
-        : []
-    const signedAttachmentMap = new Map(signedAttachments.map((a) => [a.entity_id, a.file_id]))
+        ? this.citizenRepository.findSignedFormAAttachmentsByPoolIds(poolIds)
+        : Promise.resolve([]),
+      contribIds.length > 0 && this.citizenRepository.findSignedFormAAttachmentsByContributionIds
+        ? this.citizenRepository.findSignedFormAAttachmentsByContributionIds(contribIds)
+        : Promise.resolve([]),
+    ])
+
+    const isNonDraftFile = (fileId?: string | null) =>
+      Boolean(fileId) && !String(fileId).toUpperCase().includes('GENERATED_FORM_A_DRAFT')
+
+    const signedAttachmentMap = new Map(
+      signedAttachments.filter((a) => isNonDraftFile(a.file_id)).map((a) => [a.entity_id, a.file_id])
+    )
+    const signedContribAttachmentMap = new Map(
+      signedContribAttachments.filter((a) => isNonDraftFile(a.file_id)).map((a) => [a.entity_id, a.file_id])
+    )
 
     const nominee_pools = rawNomineePools.map((p) => {
       const isCandidate = p.nominee_pan_hash.toLowerCase().trim() === pan_hash.toLowerCase().trim()
       const isGrantor = citizen.owner_id ? p.owner_id === citizen.owner_id : false
       const apps = normalizePoolApplications(p.application)
+      const rawContributions = Array.isArray(p.nominee_pool_contribution) ? p.nominee_pool_contribution : []
+      const activeRawContributions = rawContributions.filter(
+        (c: any) => !c.status || c.status === employmentConfig.contributionStatuses.ACTIVE
+      )
+      const activeContribCount = activeRawContributions.length
+      const poolSignedDocId = signedAttachmentMap.get(p.pool_id) || null
+
+      const contributions = rawContributions.map((c: any) => {
+        const isActiveContrib = !c.status || c.status === employmentConfig.contributionStatuses.ACTIVE
+        const ks = c.share_register?.khatian_share
+        const lp = ks?.khatian_plot?.land_plot
+        const contribSignedDocId =
+          signedContribAttachmentMap.get(c.id) ||
+          (isActiveContrib && activeContribCount <= 1 ? poolSignedDocId : null)
+
+        const landownerName =
+          c.landowner_name ||
+          c.land_owner?.full_name ||
+          ks?.land_owner?.full_name ||
+          (activeContribCount <= 1 ? p.land_owner?.full_name : null) ||
+          null
+
+        const plotNo =
+          c.plot_no ||
+          c.share_register?.plot_no ||
+          (lp
+            ? formatPlotHumanReadable({
+                plotTy: lp.plot_ty,
+                plotNumber: lp.plot_number,
+                bataNo: lp.bata_no,
+                mouzaLgd: lp.mouza_lgd,
+              })
+            : null) ||
+          null
+
+        const khatianNo = c.khatian_no || c.share_register?.khatian_no || ks?.khatian?.khatian_no || null
+        const mouza = c.mouza || c.share_register?.mouza || null
+
+        return {
+          id: c.id,
+          share_acres: Number(c.share_acres ?? 0),
+          status: c.status,
+          share_reg_id: c.share_reg_id,
+          owner_id: c.owner_id,
+          form_i_claim_id: c.form_i_claim_id,
+          signed_form_a_doc_id: contribSignedDocId,
+          landowner_name: landownerName,
+          plot_no: plotNo,
+          khatian_no: khatianNo,
+          mouza,
+        }
+      })
+
+      const activeMappedContribs = contributions.filter(
+        (c: any) => !c.status || c.status === employmentConfig.contributionStatuses.ACTIVE
+      )
+      const active_contribution_count = activeMappedContribs.length
+      const signed_form_a_count = activeMappedContribs.filter((c: any) => Boolean(c.signed_form_a_doc_id)).length
+      const all_form_a_uploaded =
+        active_contribution_count > 0 && signed_form_a_count === active_contribution_count
 
       return {
         id: p.pool_id,
@@ -175,17 +255,14 @@ export class CitizenCapabilitiesService {
         relationship_with_landloser: p.relationship_with_landloser || 'Nominee',
         owner_id: p.owner_id,
         landowner_name: p.land_owner?.full_name || 'Landowner / PAF Head',
-        signed_form_a_doc_id: signedAttachmentMap.get(p.pool_id) || null,
+        signed_form_a_doc_id:
+          poolSignedDocId || (all_form_a_uploaded ? activeMappedContribs[0]?.signed_form_a_doc_id || null : null),
+        all_form_a_uploaded,
+        signed_form_a_count,
+        active_contribution_count,
         role_in_pool: isCandidate ? 'NOMINEE' : isGrantor ? 'LANDOWNER' : 'CONTRIBUTOR',
         has_application: apps.length > 0,
-        contributions: (p.nominee_pool_contribution || []).map((c: any) => ({
-          id: c.id,
-          share_acres: Number(c.share_acres ?? 0),
-          status: c.status,
-          share_reg_id: c.share_reg_id,
-          owner_id: c.owner_id,
-          form_i_claim_id: c.form_i_claim_id,
-        })),
+        contributions,
         applications: apps.map((a: any) => ({
           application_id: a.application_id,
           application_code: a.application_code,

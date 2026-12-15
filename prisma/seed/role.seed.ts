@@ -276,9 +276,9 @@ export const CANONICAL_PERMS = [
   'disbursement.decrypt_bank', 'ledger.view', 'ledger.export',
 
   // ── Admin module ────────────────────────────────────────────────────────
-  'admin.users.view', 'admin.users.manage',
-  'admin.roles.view', 'admin.roles.manage',
-  'admin.permissions.view', 'admin.permissions.manage',
+  'admin.users.view', 'admin.users.update', 'admin.users.delete', 'admin.users.manage',
+  'admin.roles.view', 'admin.roles.update', 'admin.roles.delete', 'admin.roles.manage',
+  'admin.permissions.view', 'admin.permissions.update', 'admin.permissions.delete', 'admin.permissions.manage',
 ] as const
 
 export const HOTFIX_PERMS = [
@@ -509,6 +509,11 @@ export const adminPerms = [
         'form_xvii.sign.land_clerk',
         'form_xviii.sign.land_clerk',
         'form_a.sign.land_clerk',
+        // Employment forms (Unit Verification stage)
+        'form_v.generate', 'form_vi.generate', 'form_b.generate', 'form_c.generate',
+        'form_xvi.generate', 'form_vii.generate', 'nominated_indemnity_bond.generate',
+        'form_v.sign', 'form_vi.sign', 'form_b.sign', 'form_c.sign',
+        'form_xvi.sign', 'form_vii.sign', 'nominated_indemnity_bond.sign',
       ],
     },
     [ROLE_NAMES.UNIT_SURVEYOR]: {
@@ -533,6 +538,11 @@ export const adminPerms = [
         'form_b.sign.surveyor',
         'form_c.sign.unit_officer',
         'form_d.sign.surveyor',
+        // Employment forms (Unit Verification stage)
+        'form_v.generate', 'form_vi.generate', 'form_b.generate', 'form_c.generate',
+        'form_xvi.generate', 'form_vii.generate', 'nominated_indemnity_bond.generate',
+        'form_v.sign', 'form_vi.sign', 'form_b.sign', 'form_c.sign',
+        'form_xvi.sign', 'form_vii.sign', 'nominated_indemnity_bond.sign',
       ],
     },
     [ROLE_NAMES.COLLIERY_MANAGER]: {
@@ -564,6 +574,11 @@ export const adminPerms = [
         'form_a.sign.colliery_manager',
         'form_b.sign.colliery_manager',
         'form_d.sign.colliery_manager',
+        // Employment forms (Unit Verification stage)
+        'form_v.generate', 'form_vi.generate', 'form_b.generate', 'form_c.generate',
+        'form_xvi.generate', 'form_vii.generate', 'nominated_indemnity_bond.generate',
+        'form_v.sign', 'form_vi.sign', 'form_b.sign', 'form_c.sign',
+        'form_xvi.sign', 'form_vii.sign', 'nominated_indemnity_bond.sign',
       ],
     },
     [ROLE_NAMES.PROJECT_AGENT]: {
@@ -587,6 +602,11 @@ export const adminPerms = [
         'form_xviii.sign.project_agent',
         'form_b.sign.project_agent',
         'form_d.sign.project_agent',
+        // Employment forms (Unit Verification stage)
+        'form_v.generate', 'form_vi.generate', 'form_b.generate', 'form_c.generate',
+        'form_xvi.generate', 'form_vii.generate', 'nominated_indemnity_bond.generate',
+        'form_v.sign', 'form_vi.sign', 'form_b.sign', 'form_c.sign',
+        'form_xvi.sign', 'form_vii.sign', 'nominated_indemnity_bond.sign',
       ],
     },
     [ROLE_NAMES.UNIT_DEO]: {
@@ -628,6 +648,11 @@ export const adminPerms = [
         'form_c.sign.area_personnel_manager',
         'form_d.sign.area_land_officer',
         'attestation_form.sign.area_land_officer',
+        // Employment forms (Area Scrutiny stage)
+        'form_viii.generate', 'form_ix.generate', 'form_x.generate', 'form_xi.generate',
+        'form_c.generate', 'form_b.generate',
+        'form_viii.sign', 'form_ix.sign', 'form_x.sign', 'form_xi.sign',
+        'form_c.sign', 'form_b.sign',
       ],
     },
     [ROLE_NAMES.AREA_LAND_CELL_MEMBER]: {
@@ -655,10 +680,11 @@ export const adminPerms = [
         'form_viii.sign.area_gm',
         'form_ix.sign.area_gm',
         'form_xiii.sign.area_gm',
-        'form_xxi.sign.area_gm',
-        'form_xxiii.sign.area_gm',
-        'form_xxiv.sign.area_gm',
-        'attestation_form.sign.area_gm',
+        // Employment forms (Area Scrutiny stage)
+        'form_viii.generate', 'form_ix.generate', 'form_x.generate', 'form_xi.generate',
+        'form_c.generate', 'form_b.generate',
+        'form_viii.sign', 'form_ix.sign', 'form_x.sign', 'form_xi.sign',
+        'form_c.sign', 'form_b.sign',
       ],
     },
     [ROLE_NAMES.AREA_FINANCE_MANAGER]: {
@@ -682,6 +708,9 @@ export const adminPerms = [
       permissions: [
         ...hqApproverPerms,
         'form_xiv.sign.land_officer_hq',
+        // Employment forms (HQ Sanction stage)
+        'attestation_form.generate', 'nominated_indemnity_bond.generate', 'form_xxiii.generate',
+        'attestation_form.sign', 'nominated_indemnity_bond.sign', 'form_xxiii.sign',
       ],
     },
     [ROLE_NAMES.GM_LRE]: {
@@ -690,6 +719,9 @@ export const adminPerms = [
       permissions: [
         ...hqApproverPerms,
         'form_xiv.sign.gm_lre_hq',
+        // Employment forms (HQ Sanction stage)
+        'attestation_form.generate', 'nominated_indemnity_bond.generate', 'form_xxiii.generate',
+        'attestation_form.sign', 'nominated_indemnity_bond.sign', 'form_xxiii.sign',
       ],
     },
 

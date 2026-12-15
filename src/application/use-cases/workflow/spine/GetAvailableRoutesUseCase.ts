@@ -167,6 +167,7 @@ export class GetAvailableRoutesUseCase
             actorId: request.actorId ?? 0,
             actorRoles,
             actorPermissions: actorPerms,
+            edge,
           }
 
           for (const guardName of edge.guards) {

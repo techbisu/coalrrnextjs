@@ -22,6 +22,7 @@ import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmp
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { ITransactionManager } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 import { EventBus } from '@/core/notifications/EventBus'
 import { ProposalDraftSchema } from '@/shared/schemas/employment-application.schema'
 import { AppointNomineeSchema } from '@/shared/schemas/nominee-pool.schema'
@@ -70,10 +71,11 @@ export class AdvanceEmploymentWorkflowUseCase
         plugins: [...MODULE_PLUGINS],
       })
     this.employmentRepository = options?.employmentRepository
-    this.txManager = options?.txManager ?? (async () => {
-      const { PrismaTransactionManager } = await import('@/infrastructure/persistence/PrismaTransactionManager')
-      return new PrismaTransactionManager()
-    })() as unknown as ITransactionManager
+    this.txManager =
+      options?.txManager ??
+      (options?.prisma
+        ? new PrismaTransactionManager(options.prisma)
+        : (options?.engine as any)?.transactionManager ?? new PrismaTransactionManager())
   }
 
   async execute(
@@ -191,7 +193,26 @@ export class AdvanceEmploymentWorkflowUseCase
           // and atomic handleEmploymentTransition (appoint_nominee inside ctx.tx)
         }
 
-        // 6. Locate or create Process in WorkflowSpineEngine
+        // 6. Enforce application-level signed copy gate before advancing beyond FORM_V_SUBMITTED
+        let currentAppState: string | null = null
+        if (typeof client?.application?.findUnique === 'function') {
+          const currentApp = await client.application.findUnique({
+            where: { application_id: applicationId },
+            select: { state: true },
+          })
+          currentAppState = currentApp?.state ?? null
+          if (
+            currentAppState === employmentConfig.appStates.SIGNED_COPY_PENDING &&
+            toState !== EMPLOYMENT_STATES.FORM_V_SUBMITTED &&
+            toState !== EMPLOYMENT_STATES.REJECTED
+          ) {
+            return Fail(
+              'SIGNED_COPY_UPLOAD_PENDING: Nominee must upload signed Form-V and Form-VI copies before the application can enter the workflow.'
+            )
+          }
+        }
+
+        // 7. Locate or create Process in WorkflowSpineEngine
         let processId = request.processId
         if (!processId) {
           const procResult = await this.engine.getProcessByEntity(
@@ -207,7 +228,10 @@ export class AdvanceEmploymentWorkflowUseCase
               entityType: MODULE_CODES.EMPLOYMENT_APP,
               entityId: applicationId,
               flowCode: 'EMPLOYMENT_APP',
-              initialState: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+              initialState:
+                currentAppState === EMPLOYMENT_STATES.SIGNED_COPY_PENDING
+                  ? EMPLOYMENT_STATES.SIGNED_COPY_PENDING
+                  : (currentAppState || EMPLOYMENT_STATES.FORM_V_SUBMITTED),
             }, tx)
             if (createResult.isFailure) {
               return Fail(createResult.error)

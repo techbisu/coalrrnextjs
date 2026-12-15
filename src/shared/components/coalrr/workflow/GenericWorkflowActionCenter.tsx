@@ -149,7 +149,7 @@ export function GenericWorkflowActionCenter({
   })
 
   // Gate evaluation
-  const isReady = readiness?.isReady ?? true
+  const isReady = readiness?.isReady ?? false
   const gates = readiness?.gates || []
   const failingGates = gates.filter((g: any) => !g.passed)
 

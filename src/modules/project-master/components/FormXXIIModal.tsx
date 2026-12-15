@@ -69,6 +69,9 @@ export function FormXXIIModal({
       setDgmsStatus('')
       setEnvStatus('')
       setForestStatus('')
+      setIsWorkspaceOpen(false)
+    } else {
+      setIsWorkspaceOpen(false)
     }
   }, [open])
 
@@ -129,8 +132,15 @@ export function FormXXIIModal({
   })
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+    <>
+      <Dialog
+        open={open && !isWorkspaceOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && isWorkspaceOpen) return
+          onOpenChange(nextOpen)
+        }}
+      >
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         <DialogHeader>
           <DialogTitle>Form-XXII Deviation Request</DialogTitle>
           <DialogDescription>
@@ -202,8 +212,9 @@ export function FormXXIIModal({
                   <div className="flex items-center justify-between">
                     <Label>Form-XXII Draft Generation</Label>
                   </div>
-                  <Button 
-                    variant="outline" 
+                  <Button
+                    type="button"
+                    variant="outline"
                     className="w-full bg-warning-soft text-warning-soft-foreground border-warning hover:bg-brand-soft"
                     onClick={() => setIsWorkspaceOpen(true)}
                   >
@@ -307,14 +318,15 @@ export function FormXXIIModal({
           </div>
         )}
       </DialogContent>
-      {draftData?.isBaselineBreached && (
-        <DocumentWorkspaceModal 
-          isOpen={isWorkspaceOpen} 
-          onOpenChange={setIsWorkspaceOpen} 
-          templateCode="FORM_XXII" 
-          businessId={project.id} 
-        />
-      )}
     </Dialog>
+    {draftData?.isBaselineBreached && (
+      <DocumentWorkspaceModal
+        isOpen={open && isWorkspaceOpen}
+        onOpenChange={setIsWorkspaceOpen}
+        templateCode="FORM_XXII"
+        businessId={project.id}
+      />
+    )}
+    </>
   )
 }

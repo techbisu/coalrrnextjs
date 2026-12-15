@@ -39,6 +39,18 @@ export async function GET(_req: NextRequest) {
       : []
     const claimMap = new Map(claimRows.map((c) => [c.id, c]))
 
+    // Fetch plot schedules for mouza info (optimized: single query for all schedules)
+    const plotScheduleIds = [...new Set(allContribs.map((c) => c.share_register?.schedule_id).filter(Boolean))]
+    const plotSchedules = plotScheduleIds.length
+      ? await db.plot_schedule.findMany({
+          where: { schedule_id: { in: plotScheduleIds } },
+          include: { 
+            mouza: { select: { mouza_en: true, jl_no: true } } 
+          }
+        })
+      : []
+    const plotScheduleMap = new Map(plotSchedules.map((ps) => [ps.schedule_id.toString(), ps]))
+
     const projectIds = [...new Set(apps.map((a) => a.proj_cd))]
     const projectClient = db.project
     const projects = await projectClient.findMany({ where: { projCd: { in: projectIds } } })
@@ -99,13 +111,26 @@ export async function GET(_req: NextRequest) {
         contributionCount: contributions.length,
         contributions: contributions.map((c) => {
           const claim = claimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') as any
+          const scheduleId = c.share_register?.schedule_id ? String(c.share_register.schedule_id) : null
+          const plotSchedule = scheduleId ? plotScheduleMap.get(scheduleId) : null
+          
+          // Build mouza display: "Mouza Name (J.L. No. 108)"
+          let mouzaDisplay = '—'
+          if (plotSchedule?.mouza?.mouza_en) {
+            const mouzaName = plotSchedule.mouza.mouza_en
+            const jlNo = plotSchedule.mouza?.jl_no
+            mouzaDisplay = jlNo ? `${mouzaName} (J.L. No. ${jlNo})` : mouzaName
+          } else if (plotSchedule?.mouza_lgd) {
+            mouzaDisplay = `LGD: ${plotSchedule.mouza_lgd}`
+          }
+          
           return {
             contribution_id: c.id,
             share_acres: dec(c.share_acres),
             claimant_name: claim?.claimant_name || 'Family Member',
             plot_number: claim?.plot_id || (c.share_register?.plot_id ? String(c.share_register.plot_id) : 'Plot'),
             khatian_no: c.share_register?.khatian_id || '—',
-            mouza: '—',
+            mouza: mouzaDisplay,
             status: c.status || 'ACTIVE',
           }
         }),

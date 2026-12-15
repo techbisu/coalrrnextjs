@@ -200,26 +200,24 @@ export function UserFormDialog({ mode, initialData, onSuccess, trigger }: { mode
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Role</FormLabel>
-                  <FormControl>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={field.value || 'VIEWER'}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="VIEWER">Viewer</SelectItem>
-                          <SelectItem value="EDITOR">Editor</SelectItem>
-                          <SelectItem value="ADMIN">Admin</SelectItem>
-                          <SelectItem value="AREA_LAND_OFFICER">Area Land Officer</SelectItem>
-                          <SelectItem value="HQ_OFFICE">HQ Office</SelectItem>
-                        </SelectContent>
-                      </FormControl>
-                    </Select>
-                    <FormMessage />
-                  </FormControl>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={field.value || 'VIEWER'}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select role" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="VIEWER">Viewer</SelectItem>
+                      <SelectItem value="EDITOR">Editor</SelectItem>
+                      <SelectItem value="ADMIN">Admin</SelectItem>
+                      <SelectItem value="AREA_LAND_OFFICER">Area Land Officer</SelectItem>
+                      <SelectItem value="HQ_OFFICE">HQ Office</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
                 </FormItem>
               )}
             />

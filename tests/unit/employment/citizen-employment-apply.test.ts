@@ -6,6 +6,23 @@ import { CitizenEmploymentApplySchema } from '@/shared/schemas/employment-applic
 import { ITransactionManager } from '@/core/database/ITransactionManager'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 
+const { mockGenerateAckPdf, mockUploadAckFile } = vi.hoisted(() => ({
+  mockGenerateAckPdf: vi.fn(),
+  mockUploadAckFile: vi.fn(),
+}))
+
+vi.mock('@/modules/employment/application/services/NomineeAcknowledgmentPdfService', () => ({
+  NomineeAcknowledgmentPdfService: {
+    generate: mockGenerateAckPdf,
+  },
+}))
+
+vi.mock('@/infrastructure/di/modules/file.di', () => ({
+  uploadFileUseCase: {
+    execute: mockUploadAckFile,
+  },
+}))
+
 vi.mock('@/core/audit/services/AuditService', () => ({
   Audit: {
     logCustomAction: vi.fn().mockResolvedValue({}),
@@ -27,6 +44,12 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mockGenerateAckPdf.mockResolvedValue(Buffer.from('%PDF-1.4-mock'))
+    mockUploadAckFile.mockResolvedValue({
+      isSuccess: true,
+      isFailure: false,
+      value: { id: 'ack-file-citizen-1' },
+    })
     mockRepo = {
       findPoolById: vi.fn(),
       getExistingJobConsumption: vi.fn(),
@@ -45,7 +68,9 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
         ]),
       },
       employment_nominee_pool_contribution: {
-        findMany: vi.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([
+          { id: 'contrib-1111', status: 'ACTIVE' },
+        ]),
       },
       process: {
         findFirst: vi.fn().mockResolvedValue(null),
@@ -88,7 +113,7 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
   it('rejects submission if pool.signed_form_a_doc_id is missing', async () => {
     const nomineePan = 'ABCDE1234F'
     const nomineePanHash = IdentityCryptoService.hashPAN(nomineePan)!
-    mockTx.file_attachment.findMany.mockResolvedValueOnce([])
+    mockTx.file_attachment.findMany.mockResolvedValue([])
 
     vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
       pool_id: '11111111-1111-1111-1111-111111111111',
@@ -231,11 +256,22 @@ describe('Citizen Employment Application Intake & Statutory Gating', () => {
     expect(result.isSuccess).toBe(true)
     expect(result.value!.application_code).toBe('EMP/KOC/0001')
     expect(result.value!.state).toBe('FORM_V_SUBMITTED')
+    expect(result.value!.acknowledgment_file_id).toBe('ack-file-citizen-1')
+    expect(mockGenerateAckPdf).toHaveBeenCalledTimes(1)
+    expect(mockUploadAckFile).toHaveBeenCalledTimes(1)
     expect(mockRepo.updatePoolStatus).toHaveBeenCalledWith(
       '11111111-1111-1111-1111-111111111111',
       'APPLICATION_SUBMITTED',
-      'citizen-001'
+      'citizen-001',
+      mockTx
     )
+  })
+
+  it('synchronously initializes a working txManager with runInTransaction when txManager arg is omitted', async () => {
+    const defaultWiredUseCase = new ApplyEmploymentUseCase(mockRepo as IEmploymentRepository)
+    const txManager = (defaultWiredUseCase as any).txManager
+    expect(txManager).toBeDefined()
+    expect(typeof txManager.runInTransaction).toBe('function')
   })
 
   // Test Case 5: Schema Validation

@@ -1,18 +1,21 @@
 import 'server-only'
 import { db } from '@/lib/db'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
-import { ROLE_NAMES, TIER_PERMISSION_CODES } from '@/core/config/rbac.config'
+import { ROLE_NAMES, TIER_PERMISSION_CODES, WILDCARD_PERMISSION } from '@/core/config/rbac.config'
 import { PAF_FAMILY_FLOW_CODE } from '@/core/workflow/flows/paf.flow'
 import {
   ROUTING_TIERS,
   CANONICAL_OPERATIONAL_ROLES,
+  TIER_PERM_TO_LEVEL,
   resolveTierForRole,
+  resolveTierLevelForRole,
   resolveCanonicalRoleTitle,
   normalizeRoleKey,
   isPeerTransition,
   isLevelUpTransition,
   isMultiTargetState,
   ROUTING_PATTERNS,
+  type RoutingTier,
 } from '@/core/config/workflow-mapping.config'
 import { getRoutingScopeRules } from '@/core/workflow/config/routing-scope.config'
 import { getCurrentUser } from '@/lib/auth'
@@ -211,7 +214,10 @@ export async function loadEntityScope(entityId: string, entityType?: string): Pr
         appointment_data: true,
       },
     })
-    if (app?.proj_cd) {
+    if (!app) {
+      throw new Error(`TransitionRouter: Employment application ${entityId} not found (entity_id)`)
+    }
+    if (app.proj_cd) {
       const apptUnitCd =
         app.appointment_data && typeof app.appointment_data === 'object'
           ? (app.appointment_data as Record<string, unknown>).unit_cd
@@ -294,7 +300,7 @@ export async function loadEntityScope(entityId: string, entityType?: string): Pr
         }
       }
     }
-    throw new Error(`TransitionRouter: Employment application ${entityId} not found (entity_id)`)
+    return { areaCd: null, mineCd: null, crossCollieryCds: [] }
   }
 
   if (
@@ -440,16 +446,28 @@ export function normalizeRoleName(str: string): string {
  */
 async function fetchUsersForScope(
   scope: RouteDesk['scope'],
-  roleNames: string[]
+  roleNames: string[],
+  preferredRole?: string
 ): Promise<RouteDesk['assignees']> {
   if (roleNames.length === 0) return []
+  if (!db.model_has_role?.findMany || !db.user?.findMany) return []
+
+  const expandedNames = Array.from(
+    new Set(
+      [
+        ...(preferredRole ? [preferredRole, resolveCanonicalRoleTitle(preferredRole)] : []),
+        ...roleNames,
+        ...roleNames.map(resolveCanonicalRoleTitle),
+      ].filter(Boolean)
+    )
+  )
 
   // Find all role holders
   const holders = await db.model_has_role.findMany({
     where: {
       model_type: 'user',
       role: {
-        name: { in: roleNames, mode: 'insensitive' },
+        name: { in: expandedNames, mode: 'insensitive' },
       },
     },
     select: { model_id: true, role: { select: { name: true } } },
@@ -457,14 +475,28 @@ async function fetchUsersForScope(
 
   if (holders.length === 0) return []
 
-  const userIds = holders.map(h => Number(h.model_id)).filter(Number.isFinite)
+  const userIds = Array.from(new Set(holders.map(h => Number(h.model_id)).filter(Number.isFinite)))
   if (userIds.length === 0) return []
 
+  // Map userId -> role (prefer target state's assignedRole when user holds multiple roles)
+  const preferredKey = preferredRole ? normalizeRoleKey(preferredRole) : null
+  const userRoleMap = new Map<number, string>()
+  for (const h of holders) {
+    const uId = Number(h.model_id)
+    const rName = (h as any).role?.name
+    if (!Number.isFinite(uId) || !rName) continue
+    const existing = userRoleMap.get(uId)
+    if (!existing || (preferredKey && normalizeRoleKey(rName) === preferredKey)) {
+      userRoleMap.set(uId, rName)
+    }
+  }
+
   // Build scope filter
-  const where: Record<string, unknown> = {
+  const baseWhere: Record<string, unknown> = {
     is_active: true,
     user_id: { in: userIds },
   }
+  const where: Record<string, unknown> = { ...baseWhere }
 
   if (scope.level === 'UNIT') {
     if (scope.mineCd) {
@@ -479,62 +511,96 @@ async function fetchUsersForScope(
   } // HQ: no scope filter
 
   // Fetch users
-  const users = await db.user.findMany({
+  let users = await db.user.findMany({
     where,
     select: { user_id: true, name: true, email: true },
     orderBy: { user_id: 'asc' },
   })
 
-  // Fallback: if org-scoped lookup returned nothing, show all active users with matching roles
-  if (users.length === 0 && scope.level !== 'HQ') {
-    const fallbackUsers = await db.user.findMany({
-      where: { user_id: { in: userIds }, is_active: true },
+  // Step 1 fallback for UNIT: if mine-scoped lookup returned nothing, try area-scoped UNIT users
+  if (users.length === 0 && scope.level === 'UNIT' && scope.mineCd && scope.areaCd) {
+    users = await db.user.findMany({
+      where: {
+        ...baseWhere,
+        user_org_scopes: { some: { area_cd: scope.areaCd } },
+      },
       select: { user_id: true, name: true, email: true },
       orderBy: { user_id: 'asc' },
     })
-    return fallbackUsers.map(u => ({
-      userId: u.user_id,
-      name: u.name,
-      email: u.email,
-      role: '',
-    }))
   }
 
-  // Map userId -> role (first match)
-  const userRoleMap = new Map<number, string>()
-  for (const h of holders) {
-    const uId = Number(h.model_id)
-    if (Number.isFinite(uId) && (h as any).role?.name && !userRoleMap.has(uId)) {
-      userRoleMap.set(uId, (h as any).role.name)
-    }
+  // Step 2 fallback: if org-scoped lookup still returned nothing, show active users with matching roles
+  if (users.length === 0 && scope.level !== 'HQ') {
+    users = await db.user.findMany({
+      where: baseWhere,
+      select: { user_id: true, name: true, email: true },
+      orderBy: { user_id: 'asc' },
+    })
   }
 
-  return users.map(u => ({
+  const mapped = users.map(u => ({
     userId: u.user_id,
     name: u.name,
     email: u.email,
-    role: userRoleMap.get(u.user_id) || '',
+    role: userRoleMap.get(u.user_id) || preferredRole || '',
   }))
+
+  if (preferredKey) {
+    mapped.sort((a, b) => {
+      const aMatch = normalizeRoleKey(a.role) === preferredKey ? 0 : 1
+      const bMatch = normalizeRoleKey(b.role) === preferredKey ? 0 : 1
+      return aMatch - bMatch
+    })
+  }
+
+  return mapped
 }
 
 /**
- * Get all canonical role names for a tier from the auth session permissions.
- * Uses in-memory cache after first lookup.
+ * Get all canonical role names belonging strictly to a given operational tier.
+ * Excludes strictly higher tiers that inherit `tier.unit_office` / `tier.area_office`
+ * via TIER_CLOSURE, and falls back to CANONICAL_OPERATIONAL_ROLES if DB roles are absent.
  */
 async function getRolesForTier(tierPerm: string): Promise<string[]> {
   const cached = TIER_ROLE_CACHE.get(tierPerm)
   if (cached) return cached
 
-  const roles = await db.role.findMany({
-    where: {
-      role_has_permission: {
-        some: { permission: { name: tierPerm } },
+  const expectedLevel = TIER_PERM_TO_LEVEL[tierPerm as RoutingTier]
+
+  let names: string[] = []
+  let hasRoleDelegate = false
+  if (typeof db.role?.findMany === 'function') {
+    hasRoleDelegate = true
+    const roles = await db.role.findMany({
+      where: {
+        role_has_permission: {
+          some: { permission: { name: tierPerm } },
+        },
       },
-    },
-    select: { name: true },
-  })
-  const names = roles.map(r => r.name)
-  TIER_ROLE_CACHE.set(tierPerm, names)
+      select: { name: true },
+    })
+    names = roles
+      .map(r => r.name)
+      .filter(name => {
+        if (!expectedLevel) return true
+        const roleLevel = resolveTierLevelForRole(name)
+        return roleLevel === expectedLevel || roleLevel === null
+      })
+  }
+
+  if (names.length === 0 && expectedLevel) {
+    names = CANONICAL_OPERATIONAL_ROLES
+      .filter(
+        def =>
+          def.level === expectedLevel &&
+          def.canonicalRole !== ROLE_NAMES.SUPER_ADMINISTRATOR
+      )
+      .map(def => def.canonicalRole)
+  }
+
+  if (names.length > 0 && hasRoleDelegate) {
+    TIER_ROLE_CACHE.set(tierPerm, names)
+  }
   return names
 }
 
@@ -556,11 +622,18 @@ async function getActorScopeFromSession(
     const userId = String(actorUserId)
     if (sessionUser.id !== userId) return null
 
-    // Determine tier from permissions (highest wins)
+    // Determine tier from permissions (wildcard / HQ wins)
     let tier: 'UNIT' | 'AREA' | 'HQ' = 'UNIT'
-    if (sessionUser.permissions.includes(TIER_PERMISSION_CODES.HQ_OFFICE)) tier = 'HQ'
-    else if (sessionUser.permissions.includes(TIER_PERMISSION_CODES.AREA_OFFICE)) tier = 'AREA'
-    else tier = 'UNIT'
+    if (
+      sessionUser.permissions.includes(WILDCARD_PERMISSION) ||
+      sessionUser.permissions.includes(TIER_PERMISSION_CODES.HQ_OFFICE)
+    ) {
+      tier = 'HQ'
+    } else if (sessionUser.permissions.includes(TIER_PERMISSION_CODES.AREA_OFFICE)) {
+      tier = 'AREA'
+    } else {
+      tier = 'UNIT'
+    }
 
     // Extract org scope
     let areaCd: string | null = null
@@ -819,8 +892,8 @@ export class TransitionRouter {
         `TransitionRouter: target '${targetStateOrPhase}' resolves to no workflow state on ${machineCode} (BR-21)`
       )
     }
-    const assignedRole = stateDef.assignedRole || 'Surveyor'
-    const roles = [assignedRole]
+    const assignedRole = stateDef.assignedRole || ROLE_NAMES.UNIT_SURVEYOR
+    const targetStateTier = await roleTier(assignedRole)
 
     const [entityScope, actorT] = await Promise.all([
       loadEntityScope(entityId, entityType),
@@ -832,16 +905,17 @@ export class TransitionRouter {
 
     // Actor's own org scope — used as fallback for cross-colliery scoping
     const actorNumId = Number(actorUserId)
-    const actorScope = Number.isFinite(actorNumId)
-      ? await db.user_org_scope.findFirst({
-          where: {
-            user_id: actorNumId,
-            effective_to: null,
-          },
-          select: { area_cd: true, mine_cd: true },
-          orderBy: { effective_from: 'desc' },
-        })
-      : null
+    const actorScope =
+      Number.isFinite(actorNumId) && db.user_org_scope?.findFirst
+        ? await db.user_org_scope.findFirst({
+            where: {
+              user_id: actorNumId,
+              effective_to: null,
+            },
+            select: { area_cd: true, mine_cd: true },
+            orderBy: { effective_from: 'desc' },
+          })
+        : null
 
     const isMultiTarget =
       isMultiTargetState(targetState) ||
@@ -860,16 +934,34 @@ export class TransitionRouter {
     for (const rule of rules) {
       // RETURN: previous user only
       if (rule.previousUserOnly) {
-        const lastActor = await loadLastForwardIntoActor(entityId, route?.targetState ?? targetState, entityType)
+        const lastActor = await loadLastForwardIntoActor(entityId, targetState, entityType)
         if (!lastActor) {
-          desks.push({ role: '', scope: { level: 'UNIT', areaCd: null, mineCd: null }, scopeMode: 'RETURN', assignees: [], vacant: true })
+          desks.push({ role: assignedRole, scope: { level: targetStateTier ?? 'UNIT', areaCd: entityScope.areaCd, mineCd: entityScope.mineCd }, scopeMode: 'RETURN', assignees: [], vacant: true })
           continue
         }
         const previousDesk = desks.find((d) => d.assignees.some((a) => a.userId === lastActor.userId))
-        const singleUser = previousDesk
-          ? previousDesk.assignees.find((a) => a.userId === lastActor.userId)!
-          : { userId: lastActor.userId, name: lastActor.name, email: null, role: '' }
-        desks.push({ role: singleUser.role, scope: previousDesk?.scope || { level: 'UNIT', areaCd: null, mineCd: null }, scopeMode: 'RETURN', assignees: [singleUser], vacant: false })
+        let singleUser = previousDesk?.assignees.find((a) => a.userId === lastActor.userId)
+        if (!singleUser) {
+          const lastUser = db.user?.findUnique
+            ? await db.user.findUnique({
+                where: { user_id: lastActor.userId },
+                select: { user_id: true, name: true, email: true },
+              })
+            : null
+          singleUser = {
+            userId: lastActor.userId,
+            name: lastUser?.name || `User #${lastActor.userId}`,
+            email: lastUser?.email ?? null,
+            role: lastActor.role || assignedRole,
+          }
+        }
+        desks.push({
+          role: singleUser.role || assignedRole,
+          scope: previousDesk?.scope || { level: targetStateTier ?? 'UNIT', areaCd: entityScope.areaCd, mineCd: entityScope.mineCd },
+          scopeMode: 'RETURN',
+          assignees: [singleUser],
+          vacant: false,
+        })
         continue
       }
 
@@ -877,7 +969,7 @@ export class TransitionRouter {
       if (configAction === 'MULTI_TARGET') {
         if (rule.includePurchasingSide && entityScope.areaCd) {
           for (const targetTier of rule.targetTiers) {
-            const scope = {
+            const scope: RouteDesk['scope'] = {
               level: targetTier === 'UNIT' ? 'UNIT' : 'AREA',
               areaCd: entityScope.areaCd,
               mineCd: targetTier === 'UNIT' ? entityScope.mineCd : null,
@@ -893,7 +985,7 @@ export class TransitionRouter {
             const mine = await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
             if (!mine) continue
             for (const targetTier of rule.targetTiers) {
-              const scope = { level: targetTier === 'UNIT' ? 'UNIT' : 'AREA', areaCd: mine.area_cd, mineCd: targetTier === 'UNIT' ? adjMineCd : null }
+              const scope: RouteDesk['scope'] = { level: targetTier === 'UNIT' ? 'UNIT' : 'AREA', areaCd: mine.area_cd, mineCd: targetTier === 'UNIT' ? adjMineCd : null }
               const tierPerm = targetTier === 'UNIT' ? ROUTING_TIERS.UNIT : ROUTING_TIERS.AREA
               const tierRoles = await getRolesForTier(tierPerm)
               const assignees = await fetchUsersForScope(scope, tierRoles)
@@ -904,9 +996,15 @@ export class TransitionRouter {
         continue
       }
 
-      // FORWARD / REVIEW: tier-by-tier scoping from config
-      for (const targetTier of rule.targetTiers) {
-        const scopeBy = rule.scopeBy[targetTier] || 'NONE'
+      // FORWARD / REVIEW: always ensure the target state's canonical desk tier is prioritized
+      const effectiveTargetTiers: Array<'UNIT' | 'AREA' | 'HQ'> =
+        configAction === 'FORWARD' && targetStateTier
+          ? [targetStateTier, ...rule.targetTiers.filter((t) => t !== targetStateTier)]
+          : [...rule.targetTiers]
+
+      for (const targetTier of effectiveTargetTiers) {
+        const defaultScopeBy = targetTier === 'UNIT' ? 'MINE' : targetTier === 'AREA' ? 'AREA' : 'NONE'
+        const scopeBy = rule.scopeBy[targetTier] || defaultScopeBy
         let scope: { level: 'UNIT' | 'AREA' | 'HQ'; areaCd: string | null; mineCd: string | null }
 
         if (targetTier === 'UNIT') {
@@ -919,9 +1017,14 @@ export class TransitionRouter {
 
         const tierPerm = targetTier === 'UNIT' ? ROUTING_TIERS.UNIT : targetTier === 'AREA' ? ROUTING_TIERS.AREA : ROUTING_TIERS.HQ
         const tierRoles = await getRolesForTier(tierPerm)
-        const assignees = await fetchUsersForScope(scope, tierRoles)
+        const isPrimaryTargetTier = targetStateTier === targetTier
+        const lookupRoles = isPrimaryTargetTier
+          ? Array.from(new Set([assignedRole, ...tierRoles]))
+          : tierRoles
+        const preferredRole = isPrimaryTargetTier ? assignedRole : undefined
+        const assignees = await fetchUsersForScope(scope, lookupRoles, preferredRole)
         desks.push({
-          role: tierRoles[0] || '',
+          role: preferredRole || tierRoles[0] || '',
           scope,
           scopeMode: configAction === 'REVIEW' ? 'REVIEW' : (targetTier === 'HQ' ? 'LEVEL_UP' : 'SAME_TIER'),
           assignees,
@@ -930,10 +1033,21 @@ export class TransitionRouter {
       }
     }
 
+    const fallbackScopeMode: RouteScopeMode =
+      configAction === 'RETURN'
+        ? 'RETURN'
+        : configAction === 'REVIEW'
+          ? 'REVIEW'
+          : configAction === 'MULTI_TARGET'
+            ? 'MULTI_TARGET'
+            : 'SAME_TIER'
+
     // Fallback: if no rules matched, push empty desk
     if (desks.length === 0) {
-      desks.push({ role: '', scope: { level: 'UNIT', areaCd: null, mineCd: null }, scopeMode: configAction, assignees: [], vacant: true })
+      desks.push({ role: '', scope: { level: 'UNIT', areaCd: null, mineCd: null }, scopeMode: fallbackScopeMode, assignees: [], vacant: true })
     }
+
+    const resolvedScopeMode: RouteScopeMode = desks[0]?.scopeMode ?? fallbackScopeMode
 
     const assignees = desks.flatMap(d =>
       d.assignees.map(a => ({ userId: a.userId, name: a.name, email: a.email, role: a.role || d.role }))
@@ -950,13 +1064,15 @@ export class TransitionRouter {
       targetGroups,
       desks,
       assignees,
-      scopeMode: configAction,
+      scopeMode: resolvedScopeMode,
       suggestions,
       warnings,
       isAuto: true,
     }
 
-    setCachedRoute(cacheKey, route)
+    if (desks.some(d => !d.vacant)) {
+      setCachedRoute(cacheKey, route)
+    }
     return route
   }
 

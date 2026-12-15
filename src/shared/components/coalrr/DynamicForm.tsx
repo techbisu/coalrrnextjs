@@ -1,23 +1,34 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useState, useEffect, useId } from 'react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createDynamicZodSchema, evaluateConditions } from '@/modules/document-engine/application/utils/validation'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
+import { Textarea } from '@/shared/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select'
 import { z } from 'zod'
+
+interface DynamicFormField {
+  field_key: string;
+  label: string;
+  field_type: string;
+  is_required: boolean;
+  show_if?: Record<string, any> | null;
+  options?: Array<string | { value?: string; label?: string }> | null;
+}
 
 interface DynamicFormProps {
   instanceId: string;
-  fields: Array<{
-    field_key: string;
-    label: string;
-    field_type: string;
-    is_required: boolean;
-    show_if?: Record<string, any> | null;
-  }>;
+  fields: DynamicFormField[];
   onSuccess?: () => void;
   defaultValues?: Record<string, any>;
   isLocked?: boolean;
@@ -34,6 +45,7 @@ export function DynamicForm({
   submittedAt = null,
   lockReason,
 }: DynamicFormProps) {
+  const formId = useId()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -93,7 +105,7 @@ export function DynamicForm({
       )}
       {error && <div className="text-destructive text-xs font-semibold bg-destructive-soft p-2.5 rounded border border-destructive">{error}</div>}
       
-      {fields.map((field: any) => {
+      {fields.map((field) => {
         // Evaluate conditional rendering logic
         const shouldShow = evaluateConditions(watchedValues, field.show_if || null);
         
@@ -101,50 +113,107 @@ export function DynamicForm({
 
         const isSelect = field.field_type === 'select';
         const isTextarea = field.field_type === 'textarea';
+        const fieldId = `${formId}-${field.field_key}`;
+        const errorId = `${fieldId}-error`;
+        const fieldError = form.formState.errors[field.field_key];
+
+        const normalizedOptions = isSelect && Array.isArray(field.options)
+          ? field.options
+              .map((opt, idx) => {
+                const val =
+                  typeof opt === 'object' && opt !== null
+                    ? (opt.value ?? opt.label ?? String(idx))
+                    : String(opt);
+                const lbl =
+                  typeof opt === 'object' && opt !== null
+                    ? (opt.label ?? opt.value ?? String(opt))
+                    : String(opt);
+                return {
+                  key: `${String(val)}-${idx}`,
+                  value: String(val),
+                  label: String(lbl),
+                };
+              })
+              .filter((opt) => opt.value !== '')
+          : [];
 
         return (
           <div key={field.field_key} className="flex flex-col space-y-1">
-            <Label className="text-xs font-semibold text-foreground">
+            <Label htmlFor={fieldId} className="text-xs font-semibold text-foreground">
               {field.label} {field.is_required && <span className="text-destructive">*</span>}
             </Label>
             {isSelect ? (
-              <select
-                {...form.register(field.field_key)}
-                disabled={isLocked || isSubmitting}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                <option value="">Select option...</option>
-                {Array.isArray(field.options) && field.options.map((opt: any, idx: number) => {
-                  const val = typeof opt === 'object' && opt !== null ? (opt.value ?? opt.label ?? String(idx)) : String(opt);
-                  const lbl = typeof opt === 'object' && opt !== null ? (opt.label ?? opt.value ?? String(opt)) : String(opt);
+              <Controller
+                control={form.control}
+                name={field.field_key}
+                render={({ field: controllerField }) => {
+                  const currentValue =
+                    controllerField.value === undefined || controllerField.value === null
+                      ? ''
+                      : String(controllerField.value);
+
                   return (
-                    <option key={`${val}-${idx}`} value={val}>
-                      {lbl}
-                    </option>
+                    <Select
+                      value={currentValue}
+                      onValueChange={(val) => {
+                        controllerField.onChange(val);
+                        controllerField.onBlur();
+                      }}
+                      disabled={isLocked || isSubmitting}
+                    >
+                      <SelectTrigger
+                        id={fieldId}
+                        aria-invalid={Boolean(fieldError)}
+                        aria-describedby={fieldError ? errorId : undefined}
+                        onBlur={controllerField.onBlur}
+                        className="h-9 w-full bg-background text-foreground text-xs"
+                      >
+                        <SelectValue placeholder="Select option..." />
+                      </SelectTrigger>
+                      <SelectContent className="bg-popover text-popover-foreground">
+                        {normalizedOptions.map((opt) => (
+                          <SelectItem key={opt.key} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   );
-                })}
-              </select>
+                }}
+              />
             ) : isTextarea ? (
-              <textarea
+              <Textarea
+                id={fieldId}
                 {...form.register(field.field_key)}
                 disabled={isLocked || isSubmitting}
                 rows={3}
-                className="w-full rounded-md border border-input bg-background p-2.5 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
+                aria-invalid={Boolean(fieldError)}
+                aria-describedby={fieldError ? errorId : undefined}
+                className="w-full bg-background text-foreground p-2.5 text-xs"
                 placeholder="Enter details..."
               />
             ) : (
               <Input
+                id={fieldId}
                 type={field.field_type === 'date' ? 'date' : 'text'}
                 disabled={isLocked || isSubmitting}
+                aria-invalid={Boolean(fieldError)}
+                aria-describedby={fieldError ? errorId : undefined}
                 {...form.register(field.field_key)}
-                className="text-xs h-9"
+                className="text-xs h-9 bg-background text-foreground"
               />
             )}
-            {form.formState.errors[field.field_key] && (
-              <span className="text-destructive text-xs font-medium" role="alert">
-                {form.formState.errors[field.field_key]?.message as string}
-              </span>
-            )}
+            <div className="min-h-[1.25rem]">
+              {fieldError && (
+                <span
+                  id={errorId}
+                  className="text-destructive text-xs font-medium block"
+                  role="alert"
+                >
+                  {String(fieldError.message ?? '')}
+                </span>
+              )}
+            </div>
           </div>
         );
       })}

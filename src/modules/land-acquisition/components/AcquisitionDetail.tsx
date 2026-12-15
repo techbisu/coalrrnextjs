@@ -92,15 +92,6 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
 
   const currentState = snapshot?.currentState?.stateCode || schedule.overall_status || schedule.state || WORKFLOW_STAGE.DRAFTING
 
-  useEffect(() => {
-    if (currentState !== WORKFLOW_STAGE.DRAFTING) {
-      fetch(`/api/proposals/${schedule.id}/form-xxii`)
-        .then((res) => res.json())
-        .then((data) => setFormXXIIStatus(data))
-        .catch(console.error)
-    }
-  }, [schedule.id, currentState, isWorkspaceOpen])
-
   const handleOpenWorkspace = (template: string = 'FORM_XXII') => {
     setWorkspaceTemplateCode(template)
     setIsWorkspaceOpen(true)

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -150,6 +150,7 @@ export function NomineeApplicationWizardView({
   const [showSuccessDialog, setShowSuccessDialog] = useState(false)
   const [showSignedDocUpload, setShowSignedDocUpload] = useState(false)
   const [isUploadingSignedDoc, setIsUploadingSignedDoc] = useState(false)
+  const signedDocInputRef = useRef<HTMLInputElement>(null)
 
   const form = useForm<CitizenEmploymentApplyInput>({
     resolver: zodResolver(CitizenEmploymentApplySchema),
@@ -442,7 +443,7 @@ export function NomineeApplicationWizardView({
         nominee_name: resData.application?.nominee_name || values.form_v.nominee_name,
         pooled_acreage: resData.application?.pooled_acreage ?? prefillMeta?.pooled_acreage,
         project_name: resData.application?.project_name ?? prefillMeta?.project_name,
-        state: resData.application?.state || 'SUBMITTED',
+        state: resData.application?.state || employmentConfig.appStates.SIGNED_COPY_PENDING,
         pool_id: resData.application?.pool_id || effectivePoolId,
       }
 
@@ -462,8 +463,12 @@ export function NomineeApplicationWizardView({
     try {
       const formData = new FormData()
       formData.append('file', file)
-      formData.append('application_id', submittedApp?.application_id || '')
-      formData.append('pool_id', effectivePoolId)
+      if (submittedApp?.application_id) {
+        formData.append('application_id', submittedApp.application_id)
+      }
+      if (effectivePoolId) {
+        formData.append('pool_id', effectivePoolId)
+      }
       formData.append('document_type', 'signed_form_vi')
 
       const res = await fetch('/api/citizen/documents/upload-signed', {
@@ -477,9 +482,18 @@ export function NomineeApplicationWizardView({
         throw new Error(resData?.error || 'Failed to upload signed document')
       }
 
-      toast.success('Signed Form-VI uploaded successfully.')
+      const updatedApp = submittedApp
+        ? { ...submittedApp, state: resData.state || submittedApp.state }
+        : submittedApp
+      setSubmittedApp(updatedApp)
+
+      toast.success(
+        resData.transitioned
+          ? 'Signed Form-VI uploaded and application submitted for Unit verification.'
+          : 'Signed Form-VI uploaded successfully. Upload signed Form-V in the Document Center to complete submission.'
+      )
       setShowSignedDocUpload(false)
-      onSuccess?.(submittedApp)
+      onSuccess?.(updatedApp)
     } catch (err: any) {
       toast.error(err.message || 'Upload failed. Please try again.')
     } finally {
@@ -2002,11 +2016,13 @@ export function NomineeApplicationWizardView({
                   Click to upload signed Form-VI scan (PDF/JPG, max 10 MB)
                 </p>
                 <input
+                  ref={signedDocInputRef}
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png"
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0]
+                    e.target.value = ''
                     if (file) {
                       handleSignedDocUpload(file)
                     }
@@ -2017,9 +2033,7 @@ export function NomineeApplicationWizardView({
                   size="sm"
                   variant="outline"
                   disabled={isUploadingSignedDoc}
-                  onClick={() =>
-                    (document.querySelector('input[type=file]') as HTMLInputElement | null)?.click()
-                  }
+                  onClick={() => signedDocInputRef.current?.click()}
                   className="w-full text-xs"
                 >
                   {isUploadingSignedDoc ? (
@@ -2047,7 +2061,7 @@ export function NomineeApplicationWizardView({
               </Button>
               <Button
                 type="button"
-                variant="destructive"
+                variant="default"
                 size="sm"
                 disabled={isUploadingSignedDoc}
                 onClick={() => {

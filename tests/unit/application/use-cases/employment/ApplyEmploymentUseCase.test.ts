@@ -2,9 +2,27 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ApplyEmploymentUseCase } from '@/application/use-cases/employment/ApplyEmploymentUseCase'
 import { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 
 import { ITransactionManager } from '@/core/database/ITransactionManager'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
+
+const { mockGeneratePdf, mockUploadExecute } = vi.hoisted(() => ({
+  mockGeneratePdf: vi.fn(),
+  mockUploadExecute: vi.fn(),
+}))
+
+vi.mock('@/modules/employment/application/services/NomineeAcknowledgmentPdfService', () => ({
+  NomineeAcknowledgmentPdfService: {
+    generate: mockGeneratePdf,
+  },
+}))
+
+vi.mock('@/infrastructure/di/modules/file.di', () => ({
+  uploadFileUseCase: {
+    execute: mockUploadExecute,
+  },
+}))
 
 vi.mock('@/core/notifications/EventBus', () => ({
   EventBus: {
@@ -26,6 +44,13 @@ describe('ApplyEmploymentUseCase', () => {
   let mockSpine: WorkflowSpineEngine
 
   beforeEach(() => {
+    vi.clearAllMocks()
+    mockGeneratePdf.mockResolvedValue(Buffer.from('%PDF-1.4-mock'))
+    mockUploadExecute.mockResolvedValue({
+      isSuccess: true,
+      isFailure: false,
+      value: { id: 'ack-file-1' },
+    })
     mockRepo = {
       createApplicationForPool: vi.fn(),
       findPoolById: vi.fn(),
@@ -42,7 +67,10 @@ describe('ApplyEmploymentUseCase', () => {
         findMany: vi.fn().mockResolvedValue([{ entity_id: 'pool-1', file_id: 'doc-form-a-1' }]),
       },
       employment_nominee_pool_contribution: {
-        findMany: vi.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockImplementation(async ({ where }: any) => {
+          const pid = where?.pool_id || 'pool-1'
+          return [{ id: `contrib-${pid}`, status: 'ACTIVE' }]
+        }),
       },
       process: {
         findFirst: vi.fn().mockResolvedValue(null),
@@ -94,7 +122,7 @@ describe('ApplyEmploymentUseCase', () => {
 
     const result = await useCase.execute({ pool_id: 'pool-1', actor_id: 'user-1' })
     expect(result.isSuccess).toBe(true)
-    expect(result.value).toEqual(mockApp)
+    expect(result.value).toEqual({ ...mockApp, acknowledgment_file_id: 'ack-file-1' })
     expect(mockRepo.createApplication).toHaveBeenCalled()
   })
 
@@ -139,7 +167,7 @@ describe('ApplyEmploymentUseCase', () => {
   })
 
   it('fails if Form-A signed copy is not uploaded to the pool', async () => {
-    mockTx.file_attachment.findMany.mockResolvedValueOnce([])
+    mockTx.file_attachment.findMany.mockResolvedValue([])
     vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
       pool_id: 'pool-1',
       proj_cd: 'PRJ001',
@@ -273,9 +301,9 @@ describe('ApplyEmploymentUseCase', () => {
     })
 
     expect(result.isSuccess).toBe(true)
-    expect(result.value).toEqual(mockCreatedApp)
+    expect(result.value).toEqual({ ...mockCreatedApp, acknowledgment_file_id: 'ack-file-1' })
     expect(mockRepo.createApplication).toHaveBeenCalled()
-    expect(mockRepo.updatePoolStatus).toHaveBeenCalledWith('pool-1', 'APPLICATION_SUBMITTED', 'citizen-id')
+    expect(mockRepo.updatePoolStatus).toHaveBeenCalledWith('pool-1', 'APPLICATION_SUBMITTED', 'citizen-id', mockTx)
   })
 
   it('fails if another active pool for the same nominee PAN is missing signed Form-A', async () => {
@@ -297,6 +325,58 @@ describe('ApplyEmploymentUseCase', () => {
       { pool_id: 'pool-1', status: 'THRESHOLD_MET', signed_form_a_doc_id: 'doc-form-a-1' },
       { pool_id: 'pool-2', status: 'THRESHOLD_MET', signed_form_a_doc_id: null },
     ])
+    mockTx.file_attachment.findMany.mockImplementation(async ({ where }: any) => {
+      const ids: string[] = where?.entity_id?.in ?? []
+      return ids.includes('pool-1') ? [{ entity_id: 'pool-1', file_id: 'doc-form-a-1' }] : []
+    })
+
+    const result = await useCase.execute({
+      pool_id: 'pool-1',
+      actor_id: 'citizen-id',
+      citizen_pan: nomineePan,
+      is_citizen_submission: true,
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('All nomination pools for this nominee must have signed Form-A uploaded')
+  })
+
+  it('fails if another multi-owner pool for the same nominee PAN has partial Form-A attachments even when signed_form_a_doc_id is set', async () => {
+    const nomineePan = 'ABCDE1234F'
+    const nomineePanHash = IdentityCryptoService.hashPAN(nomineePan)!
+
+    vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: nomineePanHash,
+      nominee_name: 'John Doe',
+      status: 'THRESHOLD_MET',
+      pooled_acreage: '2.5000',
+      apply_button_unlocked: true,
+      signed_form_a_doc_id: 'doc-form-a-1',
+    })
+
+    mockRepo.findPoolsByPanHash = vi.fn().mockResolvedValue([
+      { pool_id: 'pool-1', status: 'THRESHOLD_MET', signed_form_a_doc_id: 'doc-form-a-1' },
+      { pool_id: 'pool-2', status: 'THRESHOLD_MET', signed_form_a_doc_id: 'doc-form-a-partial' },
+    ])
+
+    mockTx.employment_nominee_pool_contribution.findMany.mockImplementation(async ({ where }: any) => {
+      if (where?.pool_id === 'pool-2') {
+        return [
+          { id: 'contrib-2a', status: 'ACTIVE' },
+          { id: 'contrib-2b', status: 'ACTIVE' },
+        ]
+      }
+      return [{ id: 'contrib-pool-1', status: 'ACTIVE' }]
+    })
+    mockTx.file_attachment.findMany.mockImplementation(async ({ where }: any) => {
+      const ids: string[] = where?.entity_id?.in ?? []
+      const rows: Array<{ entity_id: string; file_id: string }> = []
+      if (ids.includes('pool-1')) rows.push({ entity_id: 'pool-1', file_id: 'doc-form-a-1' })
+      if (ids.includes('contrib-2a')) rows.push({ entity_id: 'contrib-2a', file_id: 'doc-form-a-2a' })
+      return rows
+    })
 
     const result = await useCase.execute({
       pool_id: 'pool-1',
@@ -328,6 +408,13 @@ describe('ApplyEmploymentUseCase', () => {
       { pool_id: 'pool-1', status: 'THRESHOLD_MET', signed_form_a_doc_id: 'doc-form-a-1' },
       { pool_id: 'pool-2', status: 'THRESHOLD_MET', signed_form_a_doc_id: 'doc-form-a-2' },
     ])
+    mockTx.file_attachment.findMany.mockImplementation(async ({ where }: any) => {
+      const ids: string[] = where?.entity_id?.in ?? []
+      const rows: Array<{ entity_id: string; file_id: string }> = []
+      if (ids.includes('pool-1')) rows.push({ entity_id: 'pool-1', file_id: 'doc-form-a-1' })
+      if (ids.includes('pool-2')) rows.push({ entity_id: 'pool-2', file_id: 'doc-form-a-2' })
+      return rows
+    })
 
     vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
     vi.mocked(mockRepo.findApplicationsByPanHash!).mockResolvedValue([])
@@ -351,5 +438,147 @@ describe('ApplyEmploymentUseCase', () => {
     })
 
     expect(result.isSuccess).toBe(true)
+  })
+
+  it('archives Nominee Acknowledgment PDF via NomineeAcknowledgmentPdfService and uploadFileUseCase after tx and returns acknowledgment_file_id', async () => {
+    const nomineePan = 'ABCDE1234F'
+    const nomineePanHash = IdentityCryptoService.hashPAN(nomineePan)!
+    const pdfBuf = Buffer.from('%PDF-1.4-acknowledgment')
+    mockGeneratePdf.mockResolvedValueOnce(pdfBuf)
+    mockUploadExecute.mockResolvedValueOnce({
+      isSuccess: true,
+      isFailure: false,
+      value: { id: 'ack-archive-999' },
+    })
+
+    vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      project: { projNm: 'Kottadih OCP' },
+      nominee_pan_hash: nomineePanHash,
+      nominee_name: 'John Doe',
+      owner_id: 'owner-1',
+      land_owner: { full_name: 'Richard Doe' },
+      relationship_with_landloser: 'Son',
+      status: 'THRESHOLD_MET',
+      pooled_acreage: '2.5000',
+      threshold_met: true,
+      apply_button_unlocked: true,
+      signed_form_a_doc_id: 'doc-form-a-1',
+      nominee_pool_contribution: [
+        {
+          id: 'c-1',
+          share_acres: '2.5000',
+          share_reg_id: 'sr-1',
+          share_register: { mouza: 'Pandaveswar', plot_id: '501' },
+        },
+      ],
+    })
+    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
+    vi.mocked(mockRepo.findApplicationsByPanHash!).mockResolvedValue([])
+    vi.mocked(mockRepo.createApplication!).mockResolvedValue({
+      application_id: 'app-ack-1',
+      application_code: 'EMP/PRJ001/0099',
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: nomineePanHash,
+      nominee_owner_id: 'owner-1',
+      nominee_name: 'John Doe',
+      state: 'SIGNED_COPY_PENDING',
+      entry_by: 'citizen-id',
+      entry_ts: 1763636400,
+    })
+    vi.mocked(mockRepo.updatePoolStatus!).mockResolvedValue()
+
+    const result = await useCase.execute({
+      pool_id: 'pool-1',
+      actor_id: 'citizen-id',
+      citizen_pan: nomineePan,
+      is_citizen_submission: true,
+      form_v_data: {
+        nominee_name: 'John Doe',
+        nominee_father_name: 'Richard Doe',
+        nominee_gender: 'M',
+        nominee_dob: '1995-05-15',
+        nominee_category: 'General',
+        nominee_education: 'Graduate',
+        nominee_pan: nomineePan,
+        nominee_address: 'Village A',
+        nominee_phone: '9876543210',
+        identification_mark_1: 'Mole on right arm',
+        marital_status: 'Single',
+        medical_fitness: true,
+      },
+      form_vi_data: {
+        relationship_with_landloser: 'Son',
+        never_employed_declaration: true,
+        xor_acknowledgment: true,
+      },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value?.acknowledgment_file_id).toBe('ack-archive-999')
+    expect(mockGeneratePdf).toHaveBeenCalledTimes(1)
+    expect(mockGeneratePdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        applicationId: 'app-ack-1',
+        applicationCode: 'EMP/PRJ001/0099',
+        poolId: 'pool-1',
+        acknowledgmentNumber: 'ACK-EMP_PRJ001_0099',
+        candidate: expect.objectContaining({
+          name: 'John Doe',
+          fatherGuardianName: 'Richard Doe',
+        }),
+        pooling: expect.objectContaining({
+          projectName: 'Kottadih OCP',
+          projCd: 'PRJ001',
+          totalPooledAcreage: 2.5,
+          quotaThresholdMet: true,
+        }),
+      })
+    )
+    expect(mockUploadExecute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        buffer: pdfBuf,
+        mimeType: 'application/pdf',
+        sizeBytes: pdfBuf.length,
+        ownerId: 'owner-1',
+        entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        entityId: 'app-ack-1',
+        module: MODULE_CODES.EMPLOYMENT_APP,
+      })
+    )
+  })
+
+  it('remains non-blocking if acknowledgment PDF generation throws after transaction succeeds', async () => {
+    mockGeneratePdf.mockRejectedValueOnce(new Error('Chromium unavailable'))
+    vi.mocked(mockRepo.findPoolById!).mockResolvedValue({
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: 'pan-hash-1',
+      nominee_name: 'John Doe',
+      status: 'THRESHOLD_MET',
+      pooled_acreage: '2.0000',
+      apply_button_unlocked: true,
+    })
+    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
+    vi.mocked(mockRepo.findApplicationsByPanHash!).mockResolvedValue([])
+    const mockApp = {
+      application_id: 'app-1',
+      application_code: 'APP-101',
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: 'pan-hash-1',
+      nominee_name: 'John Doe',
+      state: 'SIGNED_COPY_PENDING',
+      entry_by: 'user-1',
+    }
+    vi.mocked(mockRepo.createApplication!).mockResolvedValue(mockApp)
+
+    const result = await useCase.execute({ pool_id: 'pool-1', actor_id: 'user-1' })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value).toEqual(mockApp)
+    expect(mockUploadExecute).not.toHaveBeenCalled()
   })
 })

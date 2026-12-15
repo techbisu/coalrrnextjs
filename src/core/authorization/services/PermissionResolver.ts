@@ -82,6 +82,25 @@ export class PermissionResolver {
       case MODULE_CODES.EMPLOYMENT_APP:
         if (act === 'edit' || act === 'create') return ['employment.edit', 'claim.edit'];
         if (act === 'review' || act === 'approve') return ['employment.approve', 'claim.approve'];
+        if (act === 'generate') {
+          return [
+            'form_v.generate', 'form_vi.generate', 'form_vii.generate',
+            'form_viii.generate', 'form_ix.generate', 'form_x.generate',
+            'form_xi.generate', 'form_b.generate', 'form_c.generate',
+            'form_xvi.generate', 'attestation_form.generate',
+            'nominated_indemnity_bond.generate', 'form_xxiii.generate'
+          ];
+        }
+        if (act === 'sign') {
+          return [
+            'form_v.sign', 'form_vi.sign', 'form_vii.sign', 'form_viii.sign',
+            'form_ix.sign', 'form_x.sign', 'form_xi.sign', 'form_b.sign',
+            'form_c.sign', 'form_xvi.sign', 'attestation_form.sign',
+            'nominated_indemnity_bond.sign', 'form_xxiii.sign',
+            'document.sign', 'employment.sign'
+          ];
+        }
+        if (act === 'upload') return ['document.upload', 'employment.edit'];
         return [`employment.${act}`];
 
       case MODULE_CODES.RNR_PAYROLL:

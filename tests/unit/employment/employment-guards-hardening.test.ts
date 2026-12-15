@@ -255,21 +255,110 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
           findMany: vi.fn().mockResolvedValue([{ pool_id: 'pool-forma-1', status: 'THRESHOLD_MET' }]),
         },
         employment_nominee_pool_contribution: {
-          findMany: vi.fn().mockResolvedValue([{ id: 'contrib-1' }, { id: 'contrib-2' }]),
+          findMany: vi.fn().mockResolvedValue([
+            { id: 'contrib-1', status: 'ACTIVE' },
+            { id: 'contrib-2', status: 'ACTIVE' },
+          ]),
         },
         file_attachment: {
-          findMany: vi
-            .fn()
-            .mockResolvedValueOnce([]) // pool-level missing
-            .mockResolvedValueOnce([
-              { entity_id: 'contrib-1', file_id: 'f1' },
-              { entity_id: 'contrib-2', file_id: 'f2' },
-            ]),
+          findMany: vi.fn().mockResolvedValue([
+            { entity_id: 'contrib-1', file_id: 'f1' },
+            { entity_id: 'contrib-2', file_id: 'f2' },
+          ]),
         },
       }
 
       const res = await employmentGuards.formAUploaded({ ...baseCtx, tx: mockTx })
       expect(res.passed).toBe(true)
+    })
+
+    it('fails when multi-owner pool (2+ ACTIVE contributions) has only 1 of 2 contribution Form-As even if legacy NOMINEE_POOL attachment exists', async () => {
+      const mockTx = {
+        application: {
+          findUnique: vi.fn().mockResolvedValue({
+            application_id: 'app-forma-1',
+            pool_id: 'pool-forma-1',
+            nominee_pan_hash: 'pan-forma-1',
+          }),
+        },
+        employment_nominee_pool: {
+          findMany: vi.fn().mockResolvedValue([{ pool_id: 'pool-forma-1', status: 'THRESHOLD_MET' }]),
+        },
+        employment_nominee_pool_contribution: {
+          findMany: vi.fn().mockResolvedValue([
+            { id: 'contrib-1', status: 'ACTIVE' },
+            { id: 'contrib-2', status: 'ACTIVE' },
+          ]),
+        },
+        file_attachment: {
+          findMany: vi.fn().mockImplementation(async ({ where }: any) => {
+            if (where?.entity_type?.in?.includes('nominee_pool_contribution')) {
+              return [{ entity_id: 'contrib-1', file_id: 'f1' }]
+            }
+            return [{ entity_id: 'pool-forma-1', file_id: 'legacy-pool-mirror' }]
+          }),
+        },
+      }
+
+      const res = await employmentGuards.formAUploaded({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('Form-A signed copy must be uploaded')
+    })
+
+    it('rejects GENERATED_FORM_A_DRAFT files and passes when REVOKED sibling lacks Form-A while ACTIVE contribution is signed', async () => {
+      const draftTx = {
+        application: {
+          findUnique: vi.fn().mockResolvedValue({
+            application_id: 'app-forma-1',
+            pool_id: 'pool-forma-1',
+            nominee_pan_hash: 'pan-forma-1',
+          }),
+        },
+        employment_nominee_pool_contribution: {
+          findMany: vi.fn().mockResolvedValue([{ id: 'contrib-1', status: 'ACTIVE' }]),
+        },
+        file_attachment: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              entity_id: 'contrib-1',
+              file_id: 'file-1',
+              file_record: { tags: 'GENERATED_FORM_A_DRAFT' },
+            },
+          ]),
+        },
+      }
+
+      const draftRes = await employmentGuards.formAUploaded({ ...baseCtx, tx: draftTx })
+      expect(draftRes.passed).toBe(false)
+
+      const revokedSiblingTx = {
+        application: {
+          findUnique: vi.fn().mockResolvedValue({
+            application_id: 'app-forma-1',
+            pool_id: 'pool-forma-1',
+            nominee_pan_hash: 'pan-forma-1',
+          }),
+        },
+        employment_nominee_pool: {
+          findMany: vi.fn().mockResolvedValue([
+            { pool_id: 'pool-forma-1', status: 'THRESHOLD_MET' },
+            { pool_id: 'pool-consumed-old', status: 'CONSUMED' },
+            { pool_id: 'pool-cancelled-old', status: 'CANCELLED' },
+          ]),
+        },
+        employment_nominee_pool_contribution: {
+          findMany: vi.fn().mockResolvedValue([
+            { id: 'contrib-1', status: 'ACTIVE' },
+            { id: 'contrib-revoked', status: 'REVOKED' },
+          ]),
+        },
+        file_attachment: {
+          findMany: vi.fn().mockResolvedValue([{ entity_id: 'contrib-1', file_id: 'signed-f1' }]),
+        },
+      }
+
+      const okRes = await employmentGuards.formAUploaded({ ...baseCtx, tx: revokedSiblingTx })
+      expect(okRes.passed).toBe(true)
     })
 
     it('fails when another active pool for the same nominee PAN lacks a signed Form-A attachment', async () => {
@@ -336,6 +425,12 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       vi.spyOn(db.entitlement_ledger, 'count').mockResolvedValue(0)
       vi.spyOn(db, '$queryRawUnsafe').mockResolvedValue([] as any) // Gate 8 unpossessed plots = 0
       vi.spyOn(db.manual_milestone, 'findFirst').mockResolvedValue(null) // Gate 9 missing statutory milestones
+      vi.spyOn(db.employment_nominee_pool_contribution, 'findMany').mockResolvedValue([
+        { id: 'contrib-8g-fail', status: 'ACTIVE' },
+      ] as any)
+      vi.spyOn(db.file_attachment, 'findMany').mockResolvedValue([
+        { entity_id: 'contrib-8g-fail', file_id: 'signed-form-a-8g-fail' },
+      ] as any)
 
       const res1 = await employmentGuards.eightGatesPass({
         ...baseCtx,
@@ -354,7 +449,7 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       expect(res2.reason).toContain('Missing offline milestone clearances')
     })
 
-    it('passes when all 9 gates pass in DB', async () => {
+    it('passes when all 10 gates pass in DB', async () => {
       vi.spyOn(db.application, 'findUnique').mockResolvedValue({
         application_id: 'app-8g-ok',
         application_code: 'EMP/PRJ/0002',
@@ -382,6 +477,12 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
         milestone_type: 'CMD_SANCTION',
         outcome: 'COMPLETED',
       } as any)
+      vi.spyOn(db.employment_nominee_pool_contribution, 'findMany').mockResolvedValue([
+        { id: 'contrib-8g-ok', status: 'ACTIVE' },
+      ] as any)
+      vi.spyOn(db.file_attachment, 'findMany').mockResolvedValue([
+        { entity_id: 'contrib-8g-ok', file_id: 'signed-form-a-8g-ok' },
+      ] as any)
 
       const res = await GUARDS.eightGatesPass(baseCtx)
       expect(res.passed).toBe(true)
@@ -532,6 +633,219 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
 
       const res = await employmentGuards.medicalPassed({ ...baseCtx, tx: mockTx })
       expect(res.passed).toBe(true)
+    })
+  })
+
+  describe('br02XorCleared (BR-02 XOR Real Schema Checks, Fail-Closed)', () => {
+    const baseCtx: GuardContext = {
+      flowCode: 'EMPLOYMENT_APP',
+      entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+      entityId: 'app-xor-1',
+      fromState: 'FORM_V_SUBMITTED',
+      toState: 'ACCEPTED',
+      actorId: 10,
+      actorRoles: ['CollieryManager'],
+    }
+
+    function createCleanXorTx() {
+      return {
+        application: {
+          findUnique: vi.fn().mockResolvedValue({
+            application_id: 'app-xor-1',
+            pool_id: 'pool-xor-1',
+            nominee_pan_hash: 'pan-xor-1',
+          }),
+        },
+        employment_nominee_pool_contribution: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: 'contrib-xor-1',
+              status: 'ACTIVE',
+              share_acres: '2.0000',
+              share_reg_id: 'sr-xor-1',
+              form_i_claim_id: 'claim-xor-1',
+              form_i_claim_plot_id: 'claim-plot-xor-1',
+            },
+          ]),
+        },
+        share_register: {
+          findMany: vi.fn().mockResolvedValue([
+            { share_reg_id: 'sr-xor-1', share_status: 'CLAIMED', claim_id: 'claim-xor-1' },
+          ]),
+        },
+        entitlement_ledger: {
+          findMany: vi.fn().mockResolvedValue([]),
+          findFirst: vi.fn().mockResolvedValue(null),
+        },
+        form_i_claim_plot: {
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+        form_i_claim: {
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+      }
+    }
+
+    it('passes when active contributions, share_register, entitlement_ledger, form_i_claim_plot, and form_i_claim have zero monetary burn', async () => {
+      const mockTx = createCleanXorTx()
+      const res = await employmentGuards.br02XorCleared({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(true)
+    })
+
+    it('fails closed when zero ACTIVE contributions exist in the pool', async () => {
+      const mockTx = createCleanXorTx()
+      mockTx.employment_nominee_pool_contribution.findMany.mockResolvedValue([])
+      const res = await employmentGuards.br02XorCleared({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('zero ACTIVE contributions')
+    })
+
+    it('fails when claims.share_register has EXHAUSTED_MONETARY or CANCELLED status', async () => {
+      const mockTx = createCleanXorTx()
+      mockTx.share_register.findMany.mockResolvedValue([
+        { share_reg_id: 'sr-xor-1', share_status: 'EXHAUSTED_MONETARY', claim_id: 'claim-xor-1' },
+      ])
+      const res = await employmentGuards.br02XorCleared({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('EXHAUSTED_MONETARY')
+    })
+
+    it('fails when disbursement.entitlement_ledger records AREA_EXHAUSTED_MONETARY for the share', async () => {
+      const mockTx = createCleanXorTx()
+      mockTx.entitlement_ledger.findMany.mockResolvedValue([
+        { entry_id: 'el-1', share_reg_id: 'sr-xor-1', delta_type: 'AREA_EXHAUSTED_MONETARY' },
+      ])
+      const res = await employmentGuards.br02XorCleared({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('AREA_EXHAUSTED_MONETARY')
+    })
+
+    it('fails when claims.form_i_claim_plot has opted_monetary_in_lieu === true', async () => {
+      const mockTx = createCleanXorTx()
+      mockTx.form_i_claim_plot.findMany.mockResolvedValue([
+        { id: 'claim-plot-xor-1', share_reg_id: 'sr-xor-1', opted_monetary_in_lieu: true },
+      ])
+      const res = await employmentGuards.br02XorCleared({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('claim plot(s) opted for monetary compensation')
+    })
+
+    it('fails when claims.form_i_claim has opted_monetary_in_lieu_of_employment === true', async () => {
+      const mockTx = createCleanXorTx()
+      mockTx.form_i_claim.findMany.mockResolvedValue([
+        { id: 'claim-xor-1', opted_monetary_in_lieu_of_employment: true },
+      ])
+      const res = await employmentGuards.br02XorCleared({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('Form-I claim(s) opted monetary compensation')
+    })
+  })
+
+  describe('pattaPossession (BR-8 Patta Possession via share_register -> plot_schedule)', () => {
+    const baseCtx: GuardContext = {
+      flowCode: 'EMPLOYMENT_APP',
+      entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+      entityId: 'app-patta-1',
+      fromState: 'UNIT_VERIFICATION',
+      toState: 'PROPOSAL_DRAFTED',
+      actorId: 10,
+      actorRoles: ['CollieryManager'],
+    }
+
+    function createCleanPattaTx() {
+      return {
+        application: {
+          findUnique: vi.fn().mockResolvedValue({
+            application_id: 'app-patta-1',
+            pool_id: 'pool-patta-1',
+            nominee_pan_hash: 'pan-patta-1',
+          }),
+        },
+        employment_nominee_pool_contribution: {
+          findMany: vi.fn().mockResolvedValue([
+            { id: 'contrib-p1', status: 'ACTIVE', share_reg_id: 'sr-p1' },
+          ]),
+        },
+        share_register: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              share_reg_id: 'sr-p1',
+              schedule_id: BigInt(101),
+              share_status: 'CLAIMED',
+              khatian_share: { share_id: 'ks-1', status: 'ACTIVE' },
+            },
+          ]),
+        },
+        plot_schedule: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              schedule_id: BigInt(101),
+              plot_no: '212',
+              poss_status: 'TAKEN',
+              acq_status: 'ACQUIRED',
+            },
+          ]),
+        },
+      }
+    }
+
+    it('passes when all linked patta plot schedules have poss_status === TAKEN, acq_status !== DROPPED, and active khatian_share', async () => {
+      const mockTx = createCleanPattaTx()
+      const res = await employmentGuards.pattaPossession({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(true)
+    })
+
+    it('fails when linked plot_schedule has poss_status !== TAKEN', async () => {
+      const mockTx = createCleanPattaTx()
+      mockTx.plot_schedule.findMany.mockResolvedValue([
+        {
+          schedule_id: BigInt(101),
+          plot_no: '212',
+          poss_status: 'PENDING',
+          acq_status: 'ACQUIRED',
+        },
+      ])
+      const res = await employmentGuards.pattaPossession({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('poss_status != TAKEN')
+    })
+
+    it('fails when linked plot_schedule has acq_status === DROPPED', async () => {
+      const mockTx = createCleanPattaTx()
+      mockTx.plot_schedule.findMany.mockResolvedValue([
+        {
+          schedule_id: BigInt(101),
+          plot_no: '212',
+          poss_status: 'TAKEN',
+          acq_status: 'DROPPED',
+        },
+      ])
+      const res = await employmentGuards.pattaPossession({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('DROPPED')
+    })
+
+    it('fails when linked khatian_share (to-one) is not ACTIVE', async () => {
+      const mockTx = createCleanPattaTx()
+      mockTx.share_register.findMany.mockResolvedValue([
+        {
+          share_reg_id: 'sr-p1',
+          schedule_id: BigInt(101),
+          share_status: 'CLAIMED',
+          khatian_share: { share_id: 'ks-1', status: 'SUPERSEDED' },
+        },
+      ])
+      const res = await employmentGuards.pattaPossession({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('khatian_share(s) not ACTIVE')
+    })
+
+    it('fails closed when plot_schedule or contribution records are missing', async () => {
+      const mockTx = createCleanPattaTx()
+      mockTx.plot_schedule.findMany.mockResolvedValue([])
+      const res = await employmentGuards.pattaPossession({ ...baseCtx, tx: mockTx })
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('linked plot schedule(s) not found')
     })
   })
 })

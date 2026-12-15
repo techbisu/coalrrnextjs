@@ -25,6 +25,11 @@ If a new service is created, it MUST be registered in Container.ts — not left 
 - ALL workflow audit records MUST be written via `WorkflowActionHistoryService` (`workflowActionHistoryService.recordAction()`).
 - NEVER create custom module-wrapper services for state machine logic (`ProposalWorkflowService` is deprecated and banned).
 
+## Zero Module-Specific Hardcoding in Core Service Layer — Plugin/Adapter SPI Only (binding)
+1. **Protected Core & Workflow Paths:** `src/core/workflow/**`, `src/core/checklist/**`, `src/application/use-cases/workflow/spine/**`, `src/app/api/workflow/**`, and `src/shared/components/coalrr/workflow/**` MUST NEVER be modified to add module-specific business logic, hardcoded `moduleCode` / `entityType` `if`/`switch` branches, direct `db.<moduleEntity>` Prisma queries, or module permission/entity allowlists.
+2. **Module Isolation & SPI Wiring:** All module-specific logic (guards, scope resolution, uninitialized state lookup, header/section summaries, checklist stage maps, and milestone/transition side effects) MUST live inside `src/modules/<module>/`, connected via repository-backed `WorkflowModulePlugin` / adapter interfaces in `src/core/workflow/spine/types.ts` and registered in `WorkflowSpineEngine` / `MODULE_PLUGINS`.
+3. **Generic Orchestrator Contract (OCP):** Core services act strictly as generic plugin/adapter orchestrators driven by `FlowDefinition` metadata and `WorkflowModulePlugin` hooks (Open/Closed Principle).
+
 ## Before creating a new service
 1. search_graph the feature/domain name — a service may already exist in core/ or modules/
 2. Decide placement: system-wide → core/, feature-specific → modules/<name>/services/,

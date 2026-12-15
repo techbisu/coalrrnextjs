@@ -64,5 +64,5 @@ export interface IEmploymentRepository {
   updateApplicationFields(id: string, data: Record<string, any>, tx?: unknown): Promise<ApplicationDTO | null>
   updateProposalDetails(id: string, details: Record<string, any>, actorId: string, tx?: unknown): Promise<void>
   getPrimaryMineCodeForProject(projCd: string, tx?: unknown): Promise<string | null>
-  updatePoolStatus(poolId: string, status: string, actorId?: string): Promise<void>
+  updatePoolStatus(poolId: string, status: string, actorId?: string, tx?: unknown): Promise<void>
 }

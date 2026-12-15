@@ -487,5 +487,138 @@ describe('Wave 3 Workflow Dialogs (ForwardDialog, ReturnDialog, UnifiedRoutingAc
 
       unmount()
     })
+
+    it('renders candidates for EMPLOYMENT_APP FORM_V_SUBMITTED -> ACCEPTED, hides REJECTED, and submits ACCEPT action', async () => {
+      let submittedBody: any = null
+      const mockFetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        if (url.includes('/api/workflow/spine/route') && init?.method === 'POST') {
+          submittedBody = JSON.parse(String(init.body))
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ ok: true, data: { process: { id: '11111111-1111-4111-8111-111111111111', state: 'ACCEPTED' } } }),
+          })
+        }
+        if (url.includes('/api/workflow/spine/route')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              ok: true,
+              data: {
+                process: {
+                  id: '11111111-1111-4111-8111-111111111111',
+                  entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+                  entityId: 'emp-1',
+                  flowCode: MODULE_CODES.EMPLOYMENT_APP,
+                  state: 'FORM_V_SUBMITTED',
+                  claimedBy: null,
+                },
+                currentState: { code: 'FORM_V_SUBMITTED', label: 'Form-V Submitted' },
+                routes: [
+                  {
+                    action: 'ACCEPT',
+                    from: 'FORM_V_SUBMITTED',
+                    to: 'ACCEPTED',
+                    targetStateLabel: 'Accepted',
+                    allowed: true,
+                  },
+                  {
+                    action: 'REJECT',
+                    from: 'FORM_V_SUBMITTED',
+                    to: 'REJECTED',
+                    targetStateLabel: 'Rejected',
+                    allowed: true,
+                  },
+                ],
+              },
+            }),
+          })
+        }
+        if (url.includes('/api/workflow/spine/readiness')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ ok: true, data: { isReady: true, gates: [] } }),
+          })
+        }
+        if (url.includes('/api/workflow/route-preview/')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              route: {
+                desks: [
+                  {
+                    role: 'COLLIERY_MANAGER',
+                    scope: { level: 'UNIT', areaCd: '4101', mineCd: '4103' },
+                    scopeMode: 'SAME_TIER',
+                    assignees: [
+                      {
+                        userId: 502,
+                        name: 'Colliery Manager Emp',
+                        email: 'cm@coalrr.gov.in',
+                        role: 'COLLIERY_MANAGER',
+                      },
+                    ],
+                    vacant: false,
+                  },
+                ],
+                assignees: [
+                  {
+                    userId: 502,
+                    name: 'Colliery Manager Emp',
+                    email: 'cm@coalrr.gov.in',
+                    role: 'COLLIERY_MANAGER',
+                  },
+                ],
+                suggestions: [{ userId: 502, name: 'Colliery Manager Emp', role: 'COLLIERY_MANAGER' }],
+              },
+            }),
+          })
+        }
+        return Promise.resolve({ ok: false, json: async () => ({}) })
+      })
+      global.fetch = mockFetch
+
+      const Wrapper = createWrapper()
+      const { unmount } = render(
+        <UnifiedRoutingActionDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
+          entityId="emp-1"
+          defaultAction="FORWARD"
+        />,
+        { wrapper: Wrapper }
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText(/Colliery Manager Emp \(COLLIERY_MANAGER\)/)).toBeDefined()
+        expect(screen.getByText('Accepted')).toBeDefined()
+      })
+
+      expect(screen.queryByText('REJECTED')).toBeNull()
+
+      const select = screen.getByLabelText(/Designated Desk Recipient/i) as HTMLSelectElement
+      fireEvent.change(select, { target: { value: '502' } })
+
+      const textarea = screen.getByLabelText(/Statutory Action Comments/i)
+      fireEvent.change(textarea, {
+        target: { value: 'Form-V scrutiny verified and accepted for Colliery Manager verification.' },
+      })
+
+      const submitBtn = screen.getByRole('button', { name: /Confirm & Route/i })
+      await waitFor(() => {
+        expect((submitBtn as HTMLButtonElement).disabled).toBe(false)
+      })
+      fireEvent.click(submitBtn)
+
+      await waitFor(() => {
+        expect(submittedBody).not.toBeNull()
+        expect(submittedBody.action).toBe('ACCEPT')
+        expect(submittedBody.toState).toBe('ACCEPTED')
+        expect(submittedBody.meta?.targetUserId).toBe(502)
+      })
+
+      unmount()
+    })
   })
 })

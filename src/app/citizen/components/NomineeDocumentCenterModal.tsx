@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -16,15 +16,29 @@ import {
   Download,
   UploadCloud,
   CheckCircle2,
-  AlertCircle,
   FileCheck2,
   Sparkles,
+  Lock,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { DocumentUploader, type UploadedDoc } from '@/shared/components/coalrr'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
+
+const LOCKED_ALL_STATES: ReadonlySet<string> = new Set([
+  EMPLOYMENT_STATES.ACCEPTED,
+  EMPLOYMENT_STATES.UNIT_VERIFICATION,
+  EMPLOYMENT_STATES.PROPOSAL_DRAFTED,
+  EMPLOYMENT_STATES.AREA_VERIFICATION,
+  EMPLOYMENT_STATES.HQ_SCREENING,
+  EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
+  EMPLOYMENT_STATES.APPOINTED,
+  EMPLOYMENT_STATES.REJECTED,
+])
 
 export interface NomineeDocumentCenterModalProps {
   open: boolean
@@ -32,88 +46,81 @@ export interface NomineeDocumentCenterModalProps {
   poolId?: string | null
   applicationId?: string | null
   applicationCode?: string | null
+  applicationState?: string | null
+  /** @deprecated Form-A is uploaded during nomination prior to employment application. */
   signedFormADocId?: string | null
+  /** @deprecated Form-A is uploaded during nomination prior to employment application. */
   onOpenFormAUpload?: () => void
   onUploadSuccess?: () => void
 }
 
 interface DocSlot {
-  category: 'FORM_A' | 'FORM_V' | 'FORM_VI' | 'AGE_PROOF' | 'AFFIDAVIT'
+  category: 'FORM_V' | 'FORM_VI' | 'AGE_PROOF' | 'AFFIDAVIT'
   title: string
   subtitle: string
   sopRequirement: string
   uploadedFileId?: string | null
   uploadedFileName?: string | null
+  fileSizeKb?: number
+  mimeType?: string
 }
 
 function getSlotConfig(
   category: DocSlot['category'],
-  poolId?: string | null,
   applicationId?: string | null,
   effectiveEntityId?: string
 ) {
+  const entityId = applicationId || effectiveEntityId || ''
   switch (category) {
-    case 'FORM_A':
-      return {
-        tag: 'SIGNED_FORM_A',
-        entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
-        entity_id: poolId || effectiveEntityId || '',
-      }
     case 'FORM_V':
       return {
         tag: 'SIGNED_FORM_V',
         entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-        entity_id: applicationId || effectiveEntityId || '',
+        entity_id: entityId,
       }
     case 'FORM_VI':
       return {
         tag: 'SIGNED_FORM_VI',
         entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-        entity_id: applicationId || effectiveEntityId || '',
+        entity_id: entityId,
       }
     case 'AGE_PROOF':
       return {
         tag: 'AGE_PROOF_MATRIC',
         entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-        entity_id: applicationId || effectiveEntityId || '',
+        entity_id: entityId,
       }
     case 'AFFIDAVIT':
       return {
         tag: 'LAND_LOSER_AFFIDAVIT',
         entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-        entity_id: applicationId || effectiveEntityId || '',
+        entity_id: entityId,
       }
   }
 }
 
-function getInitialDocSlots(t: ReturnType<typeof useAppTranslation>) {
+function getInitialDocSlots(t: ReturnType<typeof useAppTranslation>): DocSlot[] {
   return [
     {
-      category: 'FORM_A' as const,
-      title: t('document_center.form_a_title'),
-      subtitle: t('document_center.form_a_subtitle'),
-      sopRequirement: t('document_center.form_a_sop'),
-    },
-    {
-      category: 'FORM_V' as const,
+      category: 'FORM_V',
       title: t('document_center.form_v_title'),
       subtitle: t('document_center.form_v_subtitle'),
       sopRequirement: t('document_center.form_v_sop'),
     },
     {
-      category: 'FORM_VI' as const,
+      category: 'FORM_VI',
       title: t('document_center.form_vi_title'),
       subtitle: t('document_center.form_vi_subtitle'),
       sopRequirement: t('document_center.form_vi_sop'),
     },
     {
-      category: 'AGE_PROOF' as const,
+      category: 'AGE_PROOF',
       title: t('document_center.age_proof_title'),
       subtitle: t('document_center.age_proof_subtitle'),
       sopRequirement: t('document_center.age_proof_sop'),
     },
     {
-      category: 'AFFIDAVIT' as const,
+      category: 'AFFIDAVIT',
       title: t('document_center.affidavit_title'),
       subtitle: t('document_center.affidavit_subtitle'),
       sopRequirement: t('document_center.affidavit_sop'),
@@ -127,76 +134,180 @@ export function NomineeDocumentCenterModal({
   poolId,
   applicationId,
   applicationCode,
-  signedFormADocId,
-  onOpenFormAUpload,
+  applicationState,
   onUploadSuccess,
 }: NomineeDocumentCenterModalProps) {
   const t = useAppTranslation('nominee')
-  const INITIAL_DOC_SLOTS = getInitialDocSlots(t)
 
-  const [docSlots, setDocSlots] = useState<DocSlot[]>(() =>
-    INITIAL_DOC_SLOTS.map((slot) => {
-      if (slot.category === 'FORM_A' && signedFormADocId) {
-        return {
-          ...slot,
-          uploadedFileId: signedFormADocId,
-          uploadedFileName: 'Signed_Form-A_Execution.pdf',
-        }
+  const [liveAppState, setLiveAppState] = useState<string | null>(applicationState ?? null)
+  const [docSlots, setDocSlots] = useState<DocSlot[]>(() => getInitialDocSlots(t))
+  const [isLoadingDocs, setIsLoadingDocs] = useState(false)
+
+  useEffect(() => {
+    setLiveAppState(applicationState ?? null)
+  }, [applicationState])
+
+  const effectiveEntityId = applicationId || poolId || ''
+  const downloadQuery = applicationId
+    ? `application_id=${encodeURIComponent(applicationId)}`
+    : `pool_id=${encodeURIComponent(effectiveEntityId)}`
+
+  const isLockedAll = Boolean(liveAppState && LOCKED_ALL_STATES.has(liveAppState))
+  const isFormVSubmitted = isLockedAll || liveAppState === EMPLOYMENT_STATES.FORM_V_SUBMITTED
+
+  const isSlotLocked = useCallback(
+    (slot: DocSlot) => {
+      if (isLockedAll) return true
+      if (liveAppState === EMPLOYMENT_STATES.FORM_V_SUBMITTED) {
+        if (slot.category === 'FORM_V' || slot.category === 'FORM_VI') return true
+        return Boolean(slot.uploadedFileId)
       }
-      return slot
-    })
+      return false
+    },
+    [isLockedAll, liveAppState]
   )
 
   useEffect(() => {
-    if (signedFormADocId) {
-      setDocSlots((prev) =>
-        prev.map((slot) =>
-          slot.category === 'FORM_A'
-            ? {
+    if (!open || (!applicationId && !poolId)) return
+
+    let cancelled = false
+    const hydrateSignedDocuments = async () => {
+      setIsLoadingDocs(true)
+      try {
+        const params = new URLSearchParams()
+        if (applicationId) params.set('application_id', applicationId)
+        if (poolId) params.set('pool_id', poolId)
+
+        const res = await fetch(`/api/citizen/documents/upload-signed?${params.toString()}`)
+        if (!res.ok) return
+        const data = await res.json().catch(() => null)
+        if (cancelled || !data?.success) return
+
+        if (data.state) {
+          setLiveAppState(data.state)
+        }
+
+        const hydratedSlots = data.slots ?? {}
+        setDocSlots((prev) =>
+          prev.map((slot) => {
+            const matched = hydratedSlots[slot.category]
+            if (matched?.file_id) {
+              return {
                 ...slot,
-                uploadedFileId: signedFormADocId,
-                uploadedFileName: slot.uploadedFileName || 'Signed_Form-A_Execution.pdf',
+                uploadedFileId: matched.file_id,
+                uploadedFileName: matched.file_name || `${slot.title}.pdf`,
+                fileSizeKb: typeof matched.file_size_kb === 'number' ? matched.file_size_kb : 0,
+                mimeType: matched.mime_type || 'application/pdf',
               }
-            : slot
+            }
+            return {
+              ...slot,
+              uploadedFileId: null,
+              uploadedFileName: null,
+              fileSizeKb: undefined,
+              mimeType: undefined,
+            }
+          })
         )
-      )
+      } catch (err) {
+        console.warn('[NomineeDocumentCenterModal] Failed to hydrate signed documents:', err)
+      } finally {
+        if (!cancelled) {
+          setIsLoadingDocs(false)
+        }
+      }
     }
-  }, [signedFormADocId])
 
-  const effectiveEntityId = applicationId || poolId || ''
+    hydrateSignedDocuments()
+    return () => {
+      cancelled = true
+    }
+  }, [open, applicationId, poolId])
 
-  const handleSlotUploadComplete = async (category: DocSlot['category'], fileId: string, fileName?: string) => {
+  const handleSlotUploadComplete = async (category: DocSlot['category'], doc: UploadedDoc) => {
+    const fileId = doc.id
+    if (!fileId) return
+
+    const currentSlot = docSlots.find((s) => s.category === category)
+    if (currentSlot && isSlotLocked(currentSlot)) {
+      toast.error(t('document_center.slot_locked_error', 'This document slot is locked and cannot be modified.'))
+      return
+    }
+
+    let syncedFileId = fileId
+    let syncedFileName = doc.file_name
+    let syncedFileSizeKb = doc.file_size_kb ?? 0
+    let syncedMimeType = doc.mime_type || 'application/pdf'
+    let transitionedToSubmitted = false
+
+    if (applicationId || poolId) {
+      try {
+        const res = await fetch('/api/citizen/documents/upload-signed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...(applicationId ? { application_id: applicationId } : {}),
+            ...(poolId ? { pool_id: poolId } : {}),
+            document_type: category,
+            file_id: fileId,
+          }),
+        })
+        const resData = await res.json().catch(() => null)
+        if (!res.ok || !resData?.success) {
+          toast.error(resData?.error || t('document_center.upload_error', 'Failed to sync signed document'))
+          return
+        }
+        if (resData.state) {
+          setLiveAppState(resData.state)
+        }
+        syncedFileId = resData.file_id || fileId
+        syncedFileName = resData.file_name || doc.file_name
+        syncedFileSizeKb = typeof resData.file_size_kb === 'number' ? resData.file_size_kb : syncedFileSizeKb
+        syncedMimeType = resData.mime_type || syncedMimeType
+        transitionedToSubmitted = Boolean(
+          resData.transitioned && resData.state === EMPLOYMENT_STATES.FORM_V_SUBMITTED
+        )
+      } catch (err) {
+        console.warn('[NomineeDocumentCenterModal] Signed document sync error:', err)
+        toast.error(t('document_center.upload_error', 'Failed to sync signed document'))
+        return
+      }
+    }
+
     setDocSlots((prev) =>
       prev.map((slot) =>
         slot.category === category
           ? {
               ...slot,
-              uploadedFileId: fileId,
-              uploadedFileName: fileName || `${slot.title}.pdf`,
+              uploadedFileId: syncedFileId,
+              uploadedFileName: syncedFileName || `${slot.title}.pdf`,
+              fileSizeKb: syncedFileSizeKb,
+              mimeType: syncedMimeType,
             }
           : slot
       )
     )
 
-    if (category === 'FORM_A') {
-      const poolTargetId = poolId || effectiveEntityId
-      if (poolTargetId) {
-        await fetch('/api/claims/nomination-form-a', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            pool_id: poolTargetId,
-            signed_form_a_doc_id: fileId,
-          }),
-        }).catch((err) => console.warn('[NomineeDocumentCenterModal] Form-A sync error:', err))
-      }
+    if (transitionedToSubmitted) {
+      toast.success(
+        t(
+          'document_center.signed_copies_submitted_locked',
+          'Signed copies verified & application submitted (locked)'
+        )
+      )
+    } else {
+      toast.success(t('document_center.upload_success'))
     }
-
-    toast.success(t('document_center.upload_success'))
     onUploadSuccess?.()
   }
 
   const handleSlotFileRemove = async (category: DocSlot['category']) => {
+    const currentSlot = docSlots.find((s) => s.category === category)
+    if (currentSlot && isSlotLocked(currentSlot)) {
+      toast.error(t('document_center.slot_locked_error', 'This document slot is locked and cannot be modified.'))
+      return
+    }
+
     setDocSlots((prev) =>
       prev.map((slot) =>
         slot.category === category
@@ -204,24 +315,12 @@ export function NomineeDocumentCenterModal({
               ...slot,
               uploadedFileId: null,
               uploadedFileName: null,
+              fileSizeKb: undefined,
+              mimeType: undefined,
             }
           : slot
       )
     )
-
-    if (category === 'FORM_A') {
-      const poolTargetId = poolId || effectiveEntityId
-      if (poolTargetId) {
-        await fetch('/api/claims/nomination-form-a', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            pool_id: poolTargetId,
-            signed_form_a_doc_id: null,
-          }),
-        }).catch((err) => console.warn('[NomineeDocumentCenterModal] Form-A remove sync error:', err))
-      }
-    }
 
     toast.info(t('document_center.upload_removed'))
     onUploadSuccess?.()
@@ -229,7 +328,7 @@ export function NomineeDocumentCenterModal({
 
   const uploadedCount = docSlots.filter((s) => Boolean(s.uploadedFileId)).length
   const completionPercentage = Math.round((uploadedCount / docSlots.length) * 100)
-  const isDossierComplete = docSlots.every((s) => Boolean(s.uploadedFileId))
+  const isDossierComplete = docSlots.every((slot) => Boolean(slot.uploadedFileId))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -246,7 +345,10 @@ export function NomineeDocumentCenterModal({
               </DialogDescription>
             </div>
             {applicationCode && (
-              <Badge variant="outline" className="text-xs border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft self-start sm:self-auto font-mono">
+              <Badge
+                variant="outline"
+                className="text-xs border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft self-start sm:self-auto font-mono"
+              >
                 {applicationCode}
               </Badge>
             )}
@@ -266,7 +368,10 @@ export function NomineeDocumentCenterModal({
                   {t('document_center.section1_desc')}
                 </p>
               </div>
-              <Badge variant="outline" className="border-success-300 text-success-700 bg-success-50 dark:bg-success-950/40 text-xs self-start sm:self-auto font-semibold">
+              <Badge
+                variant="outline"
+                className="border-success-300 text-success-700 bg-success-50 dark:bg-success-950/40 text-xs self-start sm:self-auto font-semibold"
+              >
                 {t('document_center.badge_docxengine')}
               </Badge>
             </div>
@@ -286,51 +391,17 @@ export function NomineeDocumentCenterModal({
               </div>
             </div>
 
-            {/* 3 Statutory Forms Generated by DocxEngine */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-              {/* Form-A Card */}
-              <div className="rounded-xl border border-brand-soft bg-background/90 p-3.5 space-y-2 dark:border-brand-foreground-strong/60 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground">{t('document_center.form_a_card_title')}</span>
-                    <Badge variant="outline" className="border-brand-soft-ring text-brand-soft-foreground bg-brand-soft dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft text-xs flex items-center gap-1 font-mono font-semibold">
-                      <Sparkles className="h-2.5 w-2.5 text-brand" />
-                      DocxEngine
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {t('document_center.form_a_card_desc')}
-                  </p>
-                </div>
-                <div className="space-y-1.5 mt-2">
-                  <Button asChild size="sm" className="bg-brand hover:bg-brand-foreground-strong text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
-                    <a
-                      href={`/api/claims/nomination-form-a/download?pool_id=${encodeURIComponent(poolId || effectiveEntityId)}&format=pdf`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      {t('document_center.download_form_a_pdf')}
-                    </a>
-                  </Button>
-                  <Button asChild size="sm" variant="ghost" className="text-xs font-medium text-brand-soft-foreground dark:text-brand text-xs h-6 w-full cursor-pointer">
-                    <a
-                      href={`/api/claims/nomination-form-a/download?pool_id=${encodeURIComponent(poolId || effectiveEntityId)}&format=docx`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {t('document_center.download_form_a_docx')}
-                    </a>
-                  </Button>
-                </div>
-              </div>
-
+            {/* 2 Statutory Forms Generated by DocxEngine (Form-V & Form-VI) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               {/* Form-V Card */}
               <div className="rounded-xl border border-brand-soft bg-background/90 p-3.5 space-y-2 dark:border-brand-foreground-strong/60 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground">{t('document_center.form_v_card_title')}</span>
-                    <Badge variant="outline" className="border-brand-soft-ring text-brand-soft-foreground bg-brand-soft dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft text-xs flex items-center gap-1 font-mono font-semibold">
+                    <Badge
+                      variant="outline"
+                      className="border-brand-soft-ring text-brand-soft-foreground bg-brand-soft dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft text-xs flex items-center gap-1 font-mono font-semibold"
+                    >
                       <Sparkles className="h-2.5 w-2.5 text-brand" />
                       DocxEngine
                     </Badge>
@@ -340,9 +411,13 @@ export function NomineeDocumentCenterModal({
                   </p>
                 </div>
                 <div className="mt-2">
-                  <Button asChild size="sm" className="bg-brand hover:bg-brand-foreground-strong text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
+                  <Button
+                    asChild
+                    size="sm"
+                    className="bg-brand hover:bg-brand-foreground-strong text-white text-xs h-8 gap-1.5 w-full cursor-pointer"
+                  >
                     <a
-                      href={`/api/employment/documents/download-form-v?pool_id=${encodeURIComponent(effectiveEntityId)}`}
+                      href={`/api/employment/documents/download-form-v?${downloadQuery}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -358,7 +433,10 @@ export function NomineeDocumentCenterModal({
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground">{t('document_center.form_vi_card_title')}</span>
-                    <Badge variant="outline" className="border-brand-soft-ring text-brand-soft-foreground bg-brand-soft dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft text-xs flex items-center gap-1 font-mono font-semibold">
+                    <Badge
+                      variant="outline"
+                      className="border-brand-soft-ring text-brand-soft-foreground bg-brand-soft dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/40 dark:text-brand-soft text-xs flex items-center gap-1 font-mono font-semibold"
+                    >
                       <Sparkles className="h-2.5 w-2.5 text-brand" />
                       DocxEngine
                     </Badge>
@@ -368,9 +446,13 @@ export function NomineeDocumentCenterModal({
                   </p>
                 </div>
                 <div className="mt-2">
-                  <Button asChild size="sm" className="bg-brand hover:bg-brand-foreground-strong text-white text-xs h-8 gap-1.5 w-full cursor-pointer">
+                  <Button
+                    asChild
+                    size="sm"
+                    className="bg-brand hover:bg-brand-foreground-strong text-white text-xs h-8 gap-1.5 w-full cursor-pointer"
+                  >
                     <a
-                      href={`/api/employment/documents/download-form-vi?pool_id=${encodeURIComponent(effectiveEntityId)}`}
+                      href={`/api/employment/documents/download-form-vi?${downloadQuery}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -383,7 +465,7 @@ export function NomineeDocumentCenterModal({
             </div>
           </div>
 
-          {/* ─── SECTION 2: UPLOAD SIGNED STATUTORY DOCUMENTS (5 Slots Grid) ─── */}
+          {/* ─── SECTION 2: UPLOAD SIGNED STATUTORY DOCUMENTS (4 Slots Grid) ─── */}
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-2">
               <div>
@@ -395,10 +477,44 @@ export function NomineeDocumentCenterModal({
                   {t('document_center.section2_desc')}
                 </p>
               </div>
-              <Badge variant="outline" className="text-xs font-semibold border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft self-start sm:self-auto">
-                {t('document_center.uploaded_count', { count: uploadedCount, total: docSlots.length })}
-              </Badge>
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                {isLoadingDocs && (
+                  <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {t('document_center.loading_docs', 'Loading uploaded documents...')}
+                  </span>
+                )}
+                <Badge
+                  variant="outline"
+                  className="text-xs font-semibold border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft"
+                >
+                  {t('document_center.uploaded_count', { count: uploadedCount, total: docSlots.length })}
+                </Badge>
+              </div>
             </div>
+
+            {/* Locked Status Banner when FORM_V_SUBMITTED or beyond */}
+            {isFormVSubmitted && (
+              <div className="rounded-xl border border-brand-soft-ring bg-brand-soft/60 p-3.5 dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/20 flex items-start gap-3">
+                <Lock className="h-5 w-5 text-brand shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-xs font-bold text-foreground">
+                    {t('document_center.form_v_submitted_locked_title', 'Signed Form-V & Form-VI Submitted & Locked')}
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {isLockedAll
+                      ? t(
+                          'document_center.all_slots_locked_desc',
+                          'Your application has entered official verification and all statutory document slots are locked in read-only mode.'
+                        )
+                      : t(
+                          'document_center.form_v_submitted_locked_desc',
+                          'Your signed Form-V and Form-VI copies are verified and locked. Supporting documents (Age Proof and Affidavit) lock once uploaded or upon application acceptance.'
+                        )}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Dossier Completion & Scrutiny Readiness Banner */}
             {isDossierComplete && (
@@ -418,7 +534,8 @@ export function NomineeDocumentCenterModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {docSlots.map((slot, index) => {
                 const hasUploaded = Boolean(slot.uploadedFileId)
-                const slotConfig = getSlotConfig(slot.category, poolId, applicationId, effectiveEntityId)
+                const slotLocked = isSlotLocked(slot)
+                const slotConfig = getSlotConfig(slot.category, applicationId, effectiveEntityId)
 
                 return (
                   <div
@@ -450,21 +567,30 @@ export function NomineeDocumentCenterModal({
                             </p>
                           </div>
                         </div>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'text-xs shrink-0 font-semibold',
-                            hasUploaded
-                              ? 'border-success-300 text-success-700 bg-success-50 dark:bg-success-950/40'
-                              : 'border-warning-300 text-warning-700 bg-warning-50 dark:bg-warning-950/40'
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {slotLocked && (
+                            <Badge
+                              variant="outline"
+                              className="text-xs shrink-0 font-semibold border-muted-foreground/40 text-muted-foreground bg-muted/40 flex items-center gap-1"
+                            >
+                              <Lock className="h-3 w-3" />
+                              {t('document_center.locked', 'Locked')}
+                            </Badge>
                           )}
-                        >
-                          {hasUploaded
-                            ? slot.category === 'FORM_A'
-                              ? t('document_center.signed_copy_attached')
-                              : t('document_center.uploaded')
-                            : t('document_center.pending')}
-                        </Badge>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-xs shrink-0 font-semibold',
+                              hasUploaded
+                                ? 'border-success-300 text-success-700 bg-success-50 dark:bg-success-950/40'
+                                : 'border-warning-300 text-warning-700 bg-warning-50 dark:bg-warning-950/40'
+                            )}
+                          >
+                            {hasUploaded
+                              ? t('document_center.uploaded')
+                              : t('document_center.pending')}
+                          </Badge>
+                        </div>
                       </div>
 
                       <p className="text-xs text-muted-foreground leading-relaxed">
@@ -474,49 +600,52 @@ export function NomineeDocumentCenterModal({
 
                     {/* Enterprise Global DocumentUploader with View / Replace / Remove */}
                     <div className="pt-2 border-t border-border/40 space-y-1.5">
-                      <DocumentUploader
-                        checklist_item_key={slot.category}
-                        label={slot.title}
-                        mode="single"
-                        entity_type={slotConfig.entity_type}
-                        entity_id={slotConfig.entity_id}
-                        module={MODULE_CODES.EMPLOYMENT_APP}
-                        tag={slotConfig.tag}
-                        hideExisting={true} // Strict user directive: disable existing file select tab for citizen portal
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        maxSizeMb={10}
-                        className="[&>div:first-child]:hidden"
-                        documents={
-                          slot.uploadedFileId
-                            ? [
-                                {
-                                  id: slot.uploadedFileId,
-                                  file_name: slot.uploadedFileName || `${slot.title}.pdf`,
-                                  file_size_kb: 0,
-                                  mime_type: 'application/pdf',
-                                  virus_scan_status: 'clean' as const,
-                                },
-                              ]
-                            : []
-                        }
-                        onChange={(docs: any) => {
-                          const singleDoc = Array.isArray(docs) ? docs[0] : docs
-                          if (singleDoc?.id) {
-                            handleSlotUploadComplete(slot.category, singleDoc.id, singleDoc.file_name)
-                          }
-                        }}
-                        onRemove={() => handleSlotFileRemove(slot.category)}
-                      />
-                      {slot.category === 'FORM_A' && onOpenFormAUpload && !hasUploaded && (
-                        <div className="text-right">
-                          <button
-                            type="button"
-                            onClick={onOpenFormAUpload}
-                            className="text-xs text-brand hover:text-brand-foreground-strong hover:underline dark:text-brand font-medium cursor-pointer"
-                          >
-                            {t('document_center.or_upload_witness')}
-                          </button>
+                      {slotLocked && !hasUploaded ? (
+                        <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground flex items-center gap-2">
+                          <Lock className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {t('document_center.slot_locked_no_file', 'Submission locked — no document uploaded')}
+                          </span>
                         </div>
+                      ) : (
+                        <DocumentUploader
+                          checklist_item_key={slot.category}
+                          label={slot.title}
+                          mode="single"
+                          disabled={slotLocked}
+                          entity_type={slotConfig.entity_type}
+                          entity_id={slotConfig.entity_id}
+                          module={MODULE_CODES.EMPLOYMENT_APP}
+                          tag={slotConfig.tag}
+                          hideExisting={true} // Strict user directive: disable existing file select tab for citizen portal
+                          accept=".pdf,.jpg,.jpeg,.png"
+                          maxSizeMb={10}
+                          className="[&>div:first-child]:hidden"
+                          documents={
+                            slot.uploadedFileId
+                              ? [
+                                  {
+                                    id: slot.uploadedFileId,
+                                    file_name: slot.uploadedFileName || `${slot.title}.pdf`,
+                                    file_size_kb: slot.fileSizeKb ?? 0,
+                                    mime_type: slot.mimeType || 'application/pdf',
+                                    virus_scan_status: 'clean' as const,
+                                  },
+                                ]
+                              : []
+                          }
+                          onChange={(docs: UploadedDoc | UploadedDoc[]) => {
+                            const singleDoc = Array.isArray(docs) ? docs[0] : docs
+                            if (singleDoc?.id) {
+                              handleSlotUploadComplete(slot.category, singleDoc)
+                            }
+                          }}
+                          onRemove={
+                            slotLocked
+                              ? undefined
+                              : () => handleSlotFileRemove(slot.category)
+                          }
+                        />
                       )}
                     </div>
                   </div>

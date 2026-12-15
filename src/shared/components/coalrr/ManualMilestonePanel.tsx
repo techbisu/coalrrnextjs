@@ -78,6 +78,7 @@ export interface Milestone {
   id: string
   milestone_type: string
   authority: string | null
+  authority_name: string | null
   reference_no: string | null
   milestone_date: string
   outcome: string
@@ -215,6 +216,7 @@ export function ManualMilestonePanel({
     milestone_type: effectiveConfig[0]?.id || 'OTHER_MILESTONE',
     custom_title: '',
     authority: '',
+    authority_name: '',
     reference_no: '',
     outcome: 'COMPLETED',
     remarks: '',
@@ -244,7 +246,7 @@ export function ManualMilestonePanel({
       setSubmitting(true)
 
       const isOther = selectedType === 'OTHER_MILESTONE'
-      const customTitle = formData.custom_title.trim()
+      const customTitle = (formData.custom_title ?? '').trim()
       const typeToSubmit = isOther && customTitle !== '' ? 'OTHER_MILESTONE' : selectedType
 
       const remarksToSubmit =
@@ -323,7 +325,7 @@ export function ManualMilestonePanel({
     setFormData({
       milestone_type: isStandardType ? m.milestone_type : 'OTHER_MILESTONE',
       custom_title: isStandardType ? '' : m.milestone_type,
-      authority: m.authority || '',
+      authority: m.authority_name || m.authority || '',
       reference_no: m.reference_no || '',
       outcome: !m.outcome || m.outcome === 'APPROVED' ? 'COMPLETED' : m.outcome,
       remarks: m.remarks || '',
@@ -331,10 +333,11 @@ export function ManualMilestonePanel({
       dispatch_memo_ref: m.dispatch_memo_ref || (m.outcome === 'IN_PROGRESS' ? m.reference_no || '' : ''),
       dispatch_date: m.sent_at
         ? new Date(m.sent_at).toISOString().split('T')[0]
-        : new Date(m.milestone_date).toISOString().split('T')[0],
+        : m.milestone_date ? new Date(m.milestone_date).toISOString().split('T')[0] : '',
       received_date: m.received_at
         ? new Date(m.received_at).toISOString().split('T')[0]
-        : new Date(m.milestone_date).toISOString().split('T')[0],
+        : m.milestone_date ? new Date(m.milestone_date).toISOString().split('T')[0] : '',
+      authority_name: m.authority_name || '',
     })
     setOpen(true)
   }
@@ -350,13 +353,18 @@ export function ManualMilestonePanel({
     return opt.requires.every((req) => approvedTypes.has(req))
   })
 
-  // Ensure dropdown is never empty
+  // Ensure dropdown is never empty; deduplicate by id to prevent React key collisions
   const displayOptions = React.useMemo(() => {
-    if (availableOptions.length > 0) return availableOptions
-    if (effectiveConfig.length > 0) {
-      const unblocked = effectiveConfig.filter((c) => !c.requires || c.requires.length === 0)
-      if (unblocked.length > 0) return unblocked
-    }
+    const seen = new Set<string>()
+    const deduped = (availableOptions.length > 0 ? availableOptions : effectiveConfig.length > 0
+      ? effectiveConfig.filter((c) => !c.requires || c.requires.length === 0)
+      : []
+    ).filter((opt) => {
+      if (seen.has(opt.id)) return false
+      seen.add(opt.id)
+      return true
+    })
+    if (deduped.length > 0) return deduped
     return [
       {
         id: 'OTHER_MILESTONE',
@@ -460,11 +468,16 @@ export function ManualMilestonePanel({
                   <div className="flex flex-wrap justify-between items-start mb-1.5 gap-2">
                     <div>
                       <h4 className="font-semibold text-sm capitalize">
-                        {m.milestone_type.replace(/_/g, ' ').toLowerCase()}
+                        {(m.milestone_type ?? '').replace(/_/g, ' ').toLowerCase()}
                       </h4>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(m.milestone_date).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
+                        {m.milestone_date ? new Date(m.milestone_date).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : ''}
                       </p>
+                      {m.authority_name && (
+                        <p className="text-xs text-muted-foreground">
+                          {t('milestones_ui.authority', { defaultValue: 'Authority' })}: {m.authority_name}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -506,19 +519,7 @@ export function ManualMilestonePanel({
                         </Badge>
                       )}
 
-                      {/* 1-Click Dossier Download for this Milestone */}
-                      {entityId && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDownloadDossier(m.milestone_type || m.id)}
-                          className="h-7 text-xs gap-1 border-primary/30 text-primary hover:bg-primary/10"
-                          title="Download Sealed Dossier Docket for this milestone"
-                        >
-                          <Download className="h-3 w-3" />
-                          <span className="hidden sm:inline">{t('milestones_ui.dossier_btn', { defaultValue: 'Dossier Docket' })}</span>
-                        </Button>
-                      )}
+                      {/* Dossier Docket removed per user request */}
 
                       {!effectiveReadOnly && onEditSubmit && (
                         <Button

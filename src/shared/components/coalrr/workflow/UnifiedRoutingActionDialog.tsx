@@ -259,8 +259,14 @@ export function UnifiedRoutingActionDialog({
           entityId
         )}?transition=${encodeURIComponent(transitionParam)}${intentParam}`
       )
-      if (!res.ok) return null
-      return res.json()
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        return {
+          route: null,
+          previewError: (data as { error?: string } | null)?.error || `Unable to load routing candidates (${res.status})`,
+        }
+      }
+      return data
     },
     enabled: open && isRoutingPreviewSupported,
     placeholderData: keepPreviousData,
@@ -298,6 +304,13 @@ export function UnifiedRoutingActionDialog({
 
   // Available routes and process metadata from Spine
   const spineRoutes = useMemo(() => spineData?.data?.routes || [], [spineData?.data?.routes])
+  const forwardRoutes = useMemo(
+    () =>
+      spineRoutes.filter(
+        (r) => r.action !== 'RETURN' && r.action !== 'REJECT' && r.to !== 'REJECTED'
+      ),
+    [spineRoutes]
+  )
   const currentProcessState = spineData?.data?.process?.state || 'DRAFTING'
   const spineProcessId = spineData?.data?.process?.id
   const claimedBy = spineData?.data?.process?.claimedBy
@@ -371,14 +384,13 @@ export function UnifiedRoutingActionDialog({
           setValue('toState', dynamicReturnTargets[0]?.code || 'DRAFTING', { shouldValidate: false })
         } else {
           // Prefer forward to next stage (advance state) over staying in the same state (internal handoff)
-          const nextStageRoute = spineRoutes.find(
-            (r) => r.action !== 'RETURN' && r.to !== currentProcessState
+          const nextStageRoute = forwardRoutes.find(
+            (r) => r.to !== currentProcessState
           )
           const matchingRoute =
             nextStageRoute ||
-            spineRoutes.find(
-              (r) => r.action === defaultAction || (defaultAction === 'FORWARD' && r.action !== 'RETURN')
-            )
+            forwardRoutes.find((r) => r.action === defaultAction) ||
+            forwardRoutes[0]
 
           if (matchingRoute) {
             setValue('toState', matchingRoute.to, { shouldValidate: false })
@@ -386,7 +398,7 @@ export function UnifiedRoutingActionDialog({
         }
       }
     }
-  }, [open, spineProcessId, spineRoutes, defaultAction, targetPhase, dynamicReturnTargets, setValue, getValues])
+  }, [open, spineProcessId, forwardRoutes, currentProcessState, defaultAction, targetPhase, dynamicReturnTargets, setValue, getValues])
 
   // Group candidate users by operational role and filter out current acting user
   const groupedCandidates = useMemo<DeskGroup[]>(() => {
@@ -410,12 +422,17 @@ export function UnifiedRoutingActionDialog({
 
       for (const a of d.assignees || []) {
         if (currentUserId !== null && a.userId === currentUserId) continue
+        const assigneeRole = a.role || roleName
+        if (!roleMap.has(assigneeRole)) {
+          roleMap.set(assigneeRole, [])
+        }
+        const targetList = roleMap.get(assigneeRole)!
         if (!targetList.some((existing) => existing.userId === a.userId)) {
           targetList.push({
             userId: a.userId,
             name: a.name,
             email: a.email,
-            role: roleName,
+            role: assigneeRole,
             scopeLabel,
           })
         }
@@ -542,9 +559,19 @@ export function UnifiedRoutingActionDialog({
           : []),
       ]
 
+      const selectedForwardRoute =
+        values.action === 'FORWARD'
+          ? forwardRoutes.find((r) => r.to === values.toState) ||
+            spineRoutes.find((r) => r.to === values.toState && r.action !== 'RETURN' && r.action !== 'REJECT')
+          : undefined
+      const resolvedSpineAction =
+        values.action === 'FORWARD' && selectedForwardRoute?.action
+          ? selectedForwardRoute.action
+          : values.action
+
       const payload: Record<string, any> = {
         processId: values.processId,
-        action: values.action,
+        action: resolvedSpineAction,
         toState: values.toState,
         justification: values.comments.trim(),
         meta: {
@@ -582,6 +609,8 @@ export function UnifiedRoutingActionDialog({
       queryClient.invalidateQueries({ queryKey: ['workflow-spine-readiness'] })
       queryClient.invalidateQueries({ queryKey: ['proposal-workflow-header'] })
       queryClient.invalidateQueries({ queryKey: ['proposal-section-status'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
+      queryClient.invalidateQueries({ queryKey: ['employment'] })
       onOpenChange(false)
       onSuccess?.()
     },
@@ -601,7 +630,7 @@ export function UnifiedRoutingActionDialog({
     } else if (newAction === 'REQUEST_REVIEW') {
       setValue('toState', currentProcessState, { shouldValidate: true })
     } else {
-      const forwardRoute = spineRoutes.find((r) => r.action !== 'RETURN')
+      const forwardRoute = forwardRoutes.find((r) => r.to !== currentProcessState) || forwardRoutes[0]
       setValue('toState', forwardRoute?.to || targetPhase || '', { shouldValidate: true })
     }
   }
@@ -861,10 +890,10 @@ export function UnifiedRoutingActionDialog({
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     <span>{t('resolving_routes', 'Resolving available transitions from spine engine...')}</span>
                   </div>
-                ) : spineRoutes.length > 0 ? (
+                ) : forwardRoutes.length > 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {spineRoutes
-                      .filter((r) => r.action !== 'RETURN' && r.to !== currentProcessState)
+                    {forwardRoutes
+                      .filter((r) => r.to !== currentProcessState)
                       // Deduplicate by target state: if both FORWARD and REQUEST_REVIEW
                       // go to the same state (e.g. AREA_VETTING from CROSS_COLLIERY_VERIFICATION),
                       // show only one button per target state
@@ -964,6 +993,17 @@ export function UnifiedRoutingActionDialog({
                   </optgroup>
                 ))}
               </select>
+
+              {/* Non-blocking empty-candidate / preview error helper notice */}
+              {!isDesksLoading && isRoutingPreviewSupported && allCandidateUsers.length === 0 && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {routePreviewData?.previewError ||
+                    t(
+                      'no_desk_candidates_notice',
+                      'No specific desk officers found for the selected stage. Automatic desk routing will be used on submit.'
+                    )}
+                </p>
+              )}
 
               {/* Selected Candidate Scope Pill */}
               {selectedCandidate && (

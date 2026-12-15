@@ -364,16 +364,46 @@ export class WorkflowSpineEngine {
       )
     }
 
-    // 4. Validate Transition Edge (supporting FORWARD <-> PEER_FORWARD aliasing)
-    const edge = flow.transitions.find(
+    // 4. Validate Transition Edge (supporting FORWARD <-> PEER_FORWARD / SANCTION and specialized forward edges)
+    const NON_FORWARD_EDGE_ACTIONS = new Set([
+      'RETURN',
+      'REJECT',
+      'REQUEST_REVIEW',
+      'ESCALATE',
+      'DISPUTE',
+      'REVERSE',
+      'FAIL_EXECUTION',
+      'FLAG_INCOMPLETE',
+      'REJECT_GEOTAG',
+    ])
+
+    let edge = flow.transitions.find(
       (t) =>
         t.from === proc.state &&
         t.to === params.toState &&
         (t.action.toUpperCase() === reqAction ||
           (reqAction === 'FORWARD' && t.action.toUpperCase() === 'PEER_FORWARD') ||
           (reqAction === 'PEER_FORWARD' && t.action.toUpperCase() === 'FORWARD') ||
+          (reqAction === 'FORWARD' && t.action.toUpperCase() === 'SANCTION') ||
+          (reqAction === 'SANCTION' && t.action.toUpperCase() === 'FORWARD') ||
           (isRecallToPreviousState && t.action.toUpperCase() === 'RETURN'))
     )
+
+    if (!edge && reqAction === 'FORWARD' && params.toState !== proc.state && params.toState !== 'REJECTED') {
+      const forwardMatches = flow.transitions.filter((t) => {
+        const actionUpper = t.action.toUpperCase()
+        return (
+          t.from === proc.state &&
+          t.to === params.toState &&
+          !NON_FORWARD_EDGE_ACTIONS.has(actionUpper) &&
+          !actionUpper.startsWith('RETURN') &&
+          !actionUpper.includes('REJECT')
+        )
+      })
+      edge =
+        forwardMatches.find((t) => t.metadata?.variant === 'primary') ??
+        forwardMatches[0]
+    }
 
     if (!edge) {
       return Fail(

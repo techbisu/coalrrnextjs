@@ -1,19 +1,26 @@
 ---
-updated: 2026-12-10T12:45:00+05:30
+updated: 2026-12-15T12:15:00+05:30
 ---
 
 # Project State
 
 ## Current Position
 
-**Milestone:** employment-production-readiness
-**Phase:** 16 (Employment Module M9/M10 Production-Readiness Remediation)
-**Status:** Wave 4 complete — Plan 16.08 executed
-**Plan:** Plans 16.01–16.08 complete (Wave 1: 16.01 & 16.02; Wave 2: 16.03 & 16.04; Wave 3: 16.05 & 16.06; Wave 4: 16.07 & 16.08)
+**Milestone:** m2-dp-mode6-hardening
+**Phase:** 17 & 18 Planned (`17-01`–`17-04` and `18-01`–`18-09` ready for execution)
+**Status:** Phase 17 Planned (`17-01`–`17-04`; Wave 4 `17-04` scope-gated) + Phase 18 Planned (`18-01`–`18-09` Waves 1–8)
+**Plan:** Phase 16 Wave 4 executed (`16.01`–`16.08` complete on disk; awaiting DB auth fix for `schema-map.md` refresh); Phase 17 (`17-01`–`17-04`) and Phase 18 (`18-01`–`18-09`) authored and plan-checked.
 
 ## Last Action
 
-Completed **Phase 16 Wave 4** (`16-07-PLAN.md` & `16-08-PLAN.md`):
+Planned **Phase 18 (`Generic Core Workflow Spine & Plugin SPI Refactoring`)** (`18-01-PLAN.md`–`18-09-PLAN.md` across Waves 1–8) and registered it in `.gsd/ROADMAP.md`, incorporating explicit shared-file coordination cross-notes with Phase 17 (`17-01`, `17-02`, `17-04`). Earlier planned Phase 17 (`M2 Direct Purchase Mode 6 Hardening & Modes 3/4/5 Separation`):
+- Authored `.gsd/phases/17/17-01-PLAN.md` (Wave 1 — D6, D7, D9 & flow hygiene + `M116` SQL plan)
+- Authored `.gsd/phases/17/17-02-PLAN.md` (Wave 2 — D2, D3, D4, D5 guards, anti-spoof `autoProgressable`, payment & mutation gates, `PAYMENT_READY` convergence + `M117` SQL plan)
+- Authored `.gsd/phases/17/17-03-PLAN.md` (Wave 3 — D8 canonical claims-eligible states SSoT, D2–D9 regression suite, docs & `.agent-memory/` sync)
+- Authored `.gsd/phases/17/17-04-PLAN.md` (Wave 4 Scope-Gated — D10 Modes 3/4/5 separation from `LAND_SCHEDULE_DP` + `M118` SQL plan)
+- Registered Phase 17 in `.gsd/ROADMAP.md`.
+
+Prior action completed **Phase 16 Wave 4** (`16-07-PLAN.md` & `16-08-PLAN.md`):
 - **`16.07`**: Frontend UI + Unit advisory `PROPOSAL_DRAFTED` form + `GM_LRE` Appoint modal + `NomineeDocumentCenterModal` remove/rollback & `NomineeDashboardView` Form-A completeness badges + en/hi/bn translations
 - **`16.08`**: Reconciliation handler/script + Acceptance + Form-A/`REVOKED` & Part-F regression test suite + `docs/employment.md` + `.agent-memory/` regeneration (`DEC-63`, `schema-map.md`, `business-rules.md`)
 
@@ -29,10 +36,11 @@ Key deliverables in 16.08:
 
 ## Next Steps
 
-1. Regenerate `.agent-memory/schema-map.md` via `npx tsx scripts/audit/generate-schema-memory.ts` (blocked: `DATABASE_URL` password auth failure — no `psql` client, password rejected)
-2. Update `tests/unit/memory/schema-memory-fresh.test.ts` migration counts if schema-map changes (expected unchanged: 128 tables, 10 views, 113 FKs, 61 applied migrations)
-3. Run `npx vitest run tests/unit/employment/` and `npx vitest run tests/unit/memory/schema-memory-fresh.test.ts`
-4. After Phase 16 completes, resume Phase 14 Waves 4–6 (`14.06`–`14.10`) as scheduled
+1. Execute Phase 17 Wave 1 (`17-01-PLAN.md`), Wave 2 (`17-02-PLAN.md`), and Wave 3 (`17-03-PLAN.md`), reviewing & executing manual SQL migrations `M116` and `M117` before `npx prisma db pull && npx prisma generate`.
+2. Confirm with user before executing Phase 17 Wave 4 (`17-04-PLAN.md` — Modes 3/4/5 separation + `M118` SQL).
+3. Execute Phase 18 Waves 1–8 (`18-01-PLAN.md`–`18-09-PLAN.md`) in dependency order (`18-01` -> `18-02` -> `18-03` -> `18-04` -> `18-05` -> `[18-06 || 18-07]` -> `18-08` -> `18-09`), preserving Phase 17 cross-note invariants on shared files.
+4. Regenerate `.agent-memory/schema-map.md` via `npx tsx scripts/audit/generate-schema-memory.ts` once `DATABASE_URL` password authentication is restored, and run `npx vitest run tests/unit/memory/schema-memory-fresh.test.ts` + `npx tsc --noEmit`.
+5. Resume remaining Phase 14 Wave 6 (`14.10`) and Phase 16 roadmap reconciliation (`ROADMAP.md` Phase 16 checkboxes).
 
 ## Active Decisions
 

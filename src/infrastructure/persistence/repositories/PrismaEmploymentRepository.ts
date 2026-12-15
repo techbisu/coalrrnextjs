@@ -569,8 +569,9 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
     }
   }
 
-  async updatePoolStatus(poolId: string, status: string, actorId?: string): Promise<void> {
-    await db.employment_nominee_pool.update({
+  async updatePoolStatus(poolId: string, status: string, actorId?: string, tx?: unknown): Promise<void> {
+    const client = (tx as any) || db
+    await client.employment_nominee_pool.update({
       where: { pool_id: poolId },
       data: {
         status,

@@ -27,6 +27,9 @@ vi.mock('@/infrastructure/di/Container', async (importOriginal) => {
     getClaimsUseCase: {
       execute: vi.fn(),
     },
+    jobDispatcher: {
+      dispatch: vi.fn().mockResolvedValue(undefined),
+    },
     Container: {
       ...(actual?.Container || {}),
       jobDispatcher: {
@@ -91,11 +94,28 @@ vi.mock('@/lib/db', () => ({
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      deleteMany: vi.fn(),
+    },
+    application: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findUnique: vi.fn(),
     },
     file_record: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
       create: vi.fn(),
+    },
+    plot_schedule: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    khatian: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    mouza: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    outbox_events: {
+      create: vi.fn().mockResolvedValue({ id: 'outbox-1' }),
     },
     $transaction: vi.fn(async (cb: any) => (typeof cb === 'function' ? cb(db) : cb)),
     $queryRawUnsafe: vi.fn(),
@@ -282,10 +302,69 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
       expect(pool.contributions[1].id).toBe('contrib-b')
       expect(pool.contributions[1].signed_form_a_doc_id).toBeNull()
     })
+
+    it('resolves mouza dynamically from plot_schedule and master.mouza without MADHAIPUR hardcoding', async () => {
+      vi.mocked(authorizeApi).mockResolvedValue({
+        success: true,
+        user: { id: 'staff-1', tenant_id: 'internal', roles: ['admin'] },
+      } as any)
+
+      vi.mocked(getClaimsUseCase.execute).mockResolvedValue({
+        isSuccess: true,
+        value: [
+          {
+            id: 'clm-mouza-1',
+            claim_code: 'CLM-MOUZA-1',
+            claimant_name: 'Sita Mondal',
+            state: 'APPROVED',
+            plots: [
+              {
+                id: 'plot-row-1',
+                plot_schedule_id: '1001',
+                plot_no: '501',
+                display_plot_no: '501',
+                mouza: 'N/A',
+                khatian_no: '-',
+                own_share_acres: 1.5,
+                opted_monetary_in_lieu: false,
+              },
+              {
+                id: 'plot-row-2',
+                plot_no: '999',
+                mouza: '-',
+                own_share_acres: 0.5,
+                opted_monetary_in_lieu: false,
+              },
+            ],
+          },
+        ],
+      } as any)
+
+      vi.mocked(db.document_instance.findMany).mockResolvedValue([{ application_id: 'clm-mouza-1' }] as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([])
+      vi.mocked(db.employment_nominee_pool.findMany).mockResolvedValue([])
+      vi.mocked(db.file_attachment.findMany).mockResolvedValue([])
+      vi.mocked(db.land_owner.findMany).mockResolvedValue([])
+      vi.mocked((db as any).plot_schedule.findMany).mockResolvedValue([
+        { schedule_id: BigInt(1001), plot_no: '501', mouza_lgd: BigInt(19410101), jl_no: '12' },
+      ])
+      vi.mocked((db as any).mouza.findMany).mockResolvedValue([
+        { mouza_lgd: BigInt(19410101), mouza_en: 'Kajora', mouza_loc_vern: 'কাজোড়া' },
+      ])
+
+      const res = await GET()
+      expect(res.status).toBe(200)
+      const json = await res.json()
+
+      expect(json.plots).toHaveLength(2)
+      expect(json.plots[0].mouza).toBe('Kajora')
+      expect(json.plots[1].mouza).toBe('Unspecified')
+      expect(JSON.stringify(json.plots)).not.toContain('MADHAIPUR')
+    })
   })
 
   describe('PATCH /api/claims/nomination-form-a — Contribution Level Separate Upload', () => {
-    it('attaches signed Form-A specifically to nominee_pool_contribution and pool', async () => {
+    it('attaches signed Form-A specifically to nominee_pool_contribution via AttachSignedFormAUseCase and syncs form_a_uploaded', async () => {
       vi.mocked(authorizeApi).mockResolvedValue({
         success: true,
         user: { id: 'staff-user-1' },
@@ -293,16 +372,39 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
 
       const mockPool = {
         pool_id: 'pool-300',
+        status: 'THRESHOLD_MET',
         nominee_name: 'Kavita Das',
         nominee_pool_contribution: [
-          { id: 'contrib-x', pool_id: 'pool-300', share_acres: 1.0000 },
-          { id: 'contrib-y', pool_id: 'pool-300', share_acres: 1.2000 },
+          { id: 'contrib-x', pool_id: 'pool-300', status: 'ACTIVE', share_acres: 1.0000 },
+          { id: 'contrib-y', pool_id: 'pool-300', status: 'ACTIVE', share_acres: 1.2000 },
         ],
       }
 
       vi.mocked(db.employment_nominee_pool.findUnique).mockResolvedValue(mockPool as any)
+      vi.mocked((db as any).application.findFirst).mockResolvedValue(null)
+      vi.mocked(db.file_record.findUnique).mockResolvedValue({
+        file_id: 'file-signed-y-uuid',
+        tags: null,
+        is_active: true,
+      } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findFirst).mockResolvedValue({
+        id: 'contrib-y',
+        pool_id: 'pool-300',
+        status: 'ACTIVE',
+      } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([
+        { id: 'contrib-x', status: 'ACTIVE' },
+        { id: 'contrib-y', status: 'ACTIVE' },
+      ] as any)
       vi.mocked(db.file_attachment.findFirst).mockResolvedValue(null)
       vi.mocked(db.file_attachment.create).mockResolvedValue({ file_attachment_id: 'new-att-1' } as any)
+      vi.mocked(db.file_attachment.findMany).mockResolvedValue([
+        { entity_id: 'contrib-y', file_id: 'file-signed-y-uuid' },
+      ] as any)
+      vi.mocked(db.file_attachment.deleteMany).mockResolvedValue({ count: 0 } as any)
+      vi.mocked(db.employment_nominee_pool.update).mockResolvedValue({
+        pool_id: 'pool-300',
+      } as any)
 
       const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a', {
         method: 'PATCH',
@@ -319,8 +421,11 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
       const data = await res.json()
 
       expect(data.success).toBe(true)
+      expect(data.pool_id).toBe('pool-300')
       expect(data.contribution_id).toBe('contrib-y')
       expect(data.signed_form_a_doc_id).toBe('file-signed-y-uuid')
+      expect(data.form_a_uploaded).toBe(false)
+      expect(data.all_form_a_uploaded).toBe(false)
 
       // Verifies attachment creation for contribution
       expect(db.file_attachment.create).toHaveBeenCalledWith(
@@ -332,6 +437,141 @@ describe('Multi-Landowner Separate Form-A Execution & Upload', () => {
           }),
         })
       )
+      // Partial multi-owner upload clears stale NOMINEE_POOL mirror and sets form_a_uploaded: false
+      expect(db.file_attachment.deleteMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            entity_id: 'pool-300',
+          }),
+        })
+      )
+      expect(db.employment_nominee_pool.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { pool_id: 'pool-300' },
+          data: expect.objectContaining({
+            updt_by: 'staff-user-1',
+          }),
+        })
+      )
+      const poolUpdateArg300 = vi.mocked(db.employment_nominee_pool.update).mock.calls[0]?.[0] as any
+      expect(poolUpdateArg300?.data).not.toHaveProperty('form_a_uploaded')
+    })
+
+    it('removes signed Form-A on single-owner pool, deletes NOMINEE_POOL mirror, and sets form_a_uploaded: false', async () => {
+      vi.mocked(authorizeApi).mockResolvedValue({
+        success: true,
+        user: { id: 'staff-user-1' },
+      } as any)
+
+      vi.mocked(db.employment_nominee_pool.findUnique).mockResolvedValue({
+        pool_id: 'pool-301',
+        status: 'THRESHOLD_MET',
+        nominee_pool_contribution: [{ id: 'contrib-only', pool_id: 'pool-301', status: 'ACTIVE' }],
+      } as any)
+      vi.mocked((db as any).application.findFirst).mockResolvedValue(null)
+      vi.mocked(db.employment_nominee_pool_contribution.findFirst).mockResolvedValue({
+        id: 'contrib-only',
+        pool_id: 'pool-301',
+        status: 'ACTIVE',
+      } as any)
+      vi.mocked(db.employment_nominee_pool_contribution.findMany).mockResolvedValue([
+        { id: 'contrib-only', status: 'ACTIVE' },
+      ] as any)
+      vi.mocked(db.file_attachment.findMany).mockResolvedValue([])
+      vi.mocked(db.file_attachment.deleteMany).mockResolvedValue({ count: 1 } as any)
+      vi.mocked(db.employment_nominee_pool.update).mockResolvedValue({
+        pool_id: 'pool-301',
+      } as any)
+
+      const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pool_id: 'pool-301',
+          contribution_id: 'contrib-only',
+          signed_form_a_doc_id: null,
+        }),
+      })
+
+      const res = await PATCH(req)
+      expect(res.status).toBe(200)
+      const data = await res.json()
+
+      expect(data).toEqual({
+        success: true,
+        pool_id: 'pool-301',
+        contribution_id: 'contrib-only',
+        signed_form_a_doc_id: null,
+        form_a_uploaded: false,
+        all_form_a_uploaded: false,
+      })
+      // Must delete both contribution attachment and NOMINEE_POOL mirror attachment
+      expect(db.file_attachment.deleteMany).toHaveBeenCalledTimes(2)
+      expect(db.employment_nominee_pool.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { pool_id: 'pool-301' },
+          data: expect.objectContaining({ updt_by: 'staff-user-1' }),
+        })
+      )
+      const poolUpdateArg301 = vi.mocked(db.employment_nominee_pool.update).mock.calls[0]?.[0] as any
+      expect(poolUpdateArg301?.data).not.toHaveProperty('form_a_uploaded')
+    })
+
+    it('rejects GENERATED_FORM_A_DRAFT files and rejects with 403 once application is submitted (SIGNED_COPY_PENDING, FORM_V_SUBMITTED, ACCEPTED)', async () => {
+      vi.mocked(authorizeApi).mockResolvedValue({
+        success: true,
+        user: { id: 'staff-user-1' },
+      } as any)
+
+      vi.mocked(db.employment_nominee_pool.findUnique).mockResolvedValue({
+        pool_id: 'pool-302',
+        status: 'THRESHOLD_MET',
+        nominee_pool_contribution: [{ id: 'contrib-302', pool_id: 'pool-302', status: 'ACTIVE' }],
+      } as any)
+      vi.mocked((db as any).application.findFirst).mockResolvedValue(null)
+      vi.mocked(db.file_record.findUnique).mockResolvedValue({
+        file_id: 'file-draft-302',
+        tags: 'GENERATED_FORM_A_DRAFT',
+        is_active: true,
+      } as any)
+
+      const draftReq = new NextRequest('http://localhost:3000/api/claims/nomination-form-a', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pool_id: 'pool-302',
+          contribution_id: 'contrib-302',
+          signed_form_a_doc_id: 'file-draft-302',
+        }),
+      })
+
+      const draftRes = await PATCH(draftReq)
+      expect(draftRes.status).toBe(400)
+      const draftData = await draftRes.json()
+      expect(draftData.error).toContain('GENERATED_FORM_A_DRAFT')
+
+      // Any submitted application state (SIGNED_COPY_PENDING, FORM_V_SUBMITTED, ACCEPTED) -> 403 FORM_A_LOCKED
+      for (const lockedState of ['SIGNED_COPY_PENDING', 'FORM_V_SUBMITTED', 'ACCEPTED']) {
+        vi.mocked((db as any).application.findFirst).mockResolvedValue({
+          application_id: `app-locked-${lockedState}`,
+          state: lockedState,
+        })
+
+        const lockedReq = new NextRequest('http://localhost:3000/api/claims/nomination-form-a', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pool_id: 'pool-302',
+            contribution_id: 'contrib-302',
+            signed_form_a_doc_id: 'file-valid-302',
+          }),
+        })
+
+        const lockedRes = await PATCH(lockedReq)
+        expect(lockedRes.status).toBe(403)
+        const lockedData = await lockedRes.json()
+        expect(lockedData.error).toContain('FORM_A_LOCKED')
+      }
     })
   })
 

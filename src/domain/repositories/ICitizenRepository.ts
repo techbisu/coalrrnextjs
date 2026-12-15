@@ -118,4 +118,5 @@ export interface ICitizenRepository {
   findNomineePoolsForCitizen?(params: { panHash: string; ownerId?: string | null }): Promise<any[]>
   findEmploymentApplicationsByPanHash?(panHash: string): Promise<any[]>
   findSignedFormAAttachmentsByPoolIds?(poolIds: string[]): Promise<Array<{ entity_id: string; file_id: string }>>
+  findSignedFormAAttachmentsByContributionIds?(contributionIds: string[]): Promise<Array<{ entity_id: string; file_id: string }>>
 }

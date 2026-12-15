@@ -11,7 +11,7 @@ Entity (domain) → Repository interface (domain) → PrismaRepository (infrastr
 
 ## SOLID enforcement
 - Single Responsibility: one class/function does one thing — split if a file does 2+ jobs
-- Open/Closed: extend via new UseCase/Repository implementations, don't modify shared core logic
+- Open/Closed: extend via new UseCase/Repository implementations or `WorkflowModulePlugin` adapters — NEVER modify shared core/workflow logic for module-specific rules (see Plugin/Adapter SPI rule below)
 - Liskov: repository implementations must fully satisfy their interface contract
 - Interface Segregation: small, focused repository interfaces — no god-interfaces
 - Dependency Inversion: UseCases depend on repository INTERFACES (domain), never on
@@ -33,3 +33,8 @@ Match whichever pattern the module already uses — check with search_graph firs
 - Use **Module-Level Containers** (e.g. `src/infrastructure/di/modules/<module>.di.ts`) for wiring dependencies.
 - NEVER add new use cases directly to `src/infrastructure/di/Container.ts`. Instead, add them to their respective module container, and ensure that module container is exported in `Container.ts`.
 - Inside your module `.di.ts` file, handle Fast Refresh cache using the `globalThis` pattern (e.g. `globalFor<Module>DI = globalThis as unknown as ...`).
+
+## Zero Module-Specific Hardcoding in Core Service Layer — Plugin/Adapter SPI Only (binding)
+1. **Core & Workflow Infrastructure Boundary:** `src/core/workflow/**`, `src/core/checklist/**`, `src/application/use-cases/workflow/spine/**`, `src/app/api/workflow/**`, and `src/shared/components/coalrr/workflow/**` MUST NEVER be modified to add module-specific business logic, hardcoded `moduleCode` / `entityType` `if`/`switch` branches, direct `db.<moduleEntity>` Prisma queries, or module permission/entity allowlists.
+2. **Module Ownership via SPI:** All module-specific logic (guards, scope resolution, uninitialized state lookup, header/section summaries, checklist stage maps, and milestone/transition side effects) MUST live inside `src/modules/<module>/` (connected via repository-backed `WorkflowModulePlugin` / adapter interfaces in `src/core/workflow/spine/types.ts` and registered in `WorkflowSpineEngine` / `MODULE_PLUGINS`).
+3. **Generic Orchestration (Open/Closed Principle):** Core services act strictly as generic plugin/adapter orchestrators driven by `FlowDefinition` metadata and `WorkflowModulePlugin` hooks.

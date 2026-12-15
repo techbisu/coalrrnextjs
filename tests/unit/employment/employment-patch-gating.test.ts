@@ -13,8 +13,13 @@ import { PATCH } from '@/app/api/employment/[id]/route'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { db } from '@/lib/db'
 import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
+import { AdvanceEmploymentWorkflowUseCase } from '@/application/use-cases/employment/AdvanceEmploymentWorkflowUseCase'
 import { CheckApplicationGatesUseCase } from '@/application/use-cases/employment/CheckApplicationGatesUseCase'
 import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
+
+const { mockAdvanceExecute } = vi.hoisted(() => ({
+  mockAdvanceExecute: vi.fn(),
+}))
 
 vi.mock('@/core/authorization/middleware/authorize', () => ({
   authorizeApi: vi.fn(),
@@ -40,11 +45,7 @@ vi.mock('@/lib/db', () => ({
 
 vi.mock('@/application/use-cases/employment/AdvanceEmploymentWorkflowUseCase', () => ({
   AdvanceEmploymentWorkflowUseCase: vi.fn().mockImplementation(() => ({
-    execute: vi.fn().mockResolvedValue({
-      isSuccess: true,
-      isFailure: false,
-      value: { id: 'act-1' },
-    }),
+    execute: mockAdvanceExecute,
   })),
 }))
 
@@ -59,6 +60,11 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mockAdvanceExecute.mockResolvedValue({
+      isSuccess: true,
+      isFailure: false,
+      value: { id: 'act-1' },
+    })
     vi.mocked(authorizeApi).mockResolvedValue({
       success: true,
       user: sampleUser as any,
@@ -177,7 +183,7 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
       expect(data.state).toBe(EMPLOYMENT_STATES.ACCEPTED)
     })
 
-    it('allows valid return transition (AREA_VERIFICATION -> UNIT_VERIFICATION)', async () => {
+    it('allows valid return transition (AREA_VERIFICATION -> PROPOSAL_DRAFTED)', async () => {
       vi.mocked(db.application.findUnique).mockResolvedValue({
         application_id: 'app-valid-2',
         application_code: 'EMP/PRJ/0006',
@@ -186,14 +192,101 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
       } as any)
       vi.mocked(db.application.update).mockResolvedValue({
         application_id: 'app-valid-2',
-        state: EMPLOYMENT_STATES.UNIT_VERIFICATION,
+        state: EMPLOYMENT_STATES.PROPOSAL_DRAFTED,
       } as any)
 
-      const req = createPatchRequest('app-valid-2', { state: 'UNIT_VERIFICATION' })
+      const req = createPatchRequest('app-valid-2', { state: 'PROPOSAL_DRAFTED' })
       const res = await PATCH(req, { params: Promise.resolve({ id: 'app-valid-2' }) })
       expect(res.status).toBe(200)
       const data = await res.json()
-      expect(data.state).toBe(EMPLOYMENT_STATES.UNIT_VERIFICATION)
+      expect(data.state).toBe(EMPLOYMENT_STATES.PROPOSAL_DRAFTED)
+      expect(mockAdvanceExecute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          applicationId: 'app-valid-2',
+          action: 'RETURN',
+          toState: EMPLOYMENT_STATES.PROPOSAL_DRAFTED,
+        })
+      )
+      const updateCall = vi.mocked(db.application.update).mock.calls[0]?.[0] as any
+      expect(updateCall.data.state).toBeUndefined()
+    })
+
+    it('routes SIGNED_COPY_PENDING -> FORM_V_SUBMITTED via AdvanceEmploymentWorkflowUseCase when explicitly requested with form_v_data & form_vi_data', async () => {
+      vi.mocked(db.application.findUnique).mockResolvedValue({
+        application_id: 'app-signed-1',
+        application_code: 'EMP/PRJ/0010',
+        state: EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
+        proj_cd: 'PRJ01',
+      } as any)
+      vi.mocked(db.application.update).mockResolvedValue({
+        application_id: 'app-signed-1',
+        state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+      } as any)
+
+      const req = createPatchRequest('app-signed-1', {
+        state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+        form_v_data: { signed_file_id: 'file-v-1' },
+        form_vi_data: { signed_file_id: 'file-vi-1' },
+      })
+      const res = await PATCH(req, { params: Promise.resolve({ id: 'app-signed-1' }) })
+      expect(res.status).toBe(200)
+      expect(mockAdvanceExecute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          applicationId: 'app-signed-1',
+          action: 'SUBMIT_SIGNED_COPIES',
+          toState: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+        })
+      )
+      const updateCall = vi.mocked(db.application.update).mock.calls[0]?.[0] as any
+      expect(updateCall.data.state).toBeUndefined()
+    })
+
+    it('rejects SIGNED_COPY_PENDING -> FORM_V_SUBMITTED when form_v_data or form_vi_data is missing', async () => {
+      vi.mocked(db.application.findUnique).mockResolvedValue({
+        application_id: 'app-signed-missing',
+        application_code: 'EMP/PRJ/0011',
+        state: EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
+        proj_cd: 'PRJ01',
+      } as any)
+
+      const req = createPatchRequest('app-signed-missing', {
+        state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+        form_v_data: { signed_file_id: 'file-v-1' },
+      })
+      const res = await PATCH(req, { params: Promise.resolve({ id: 'app-signed-missing' }) })
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data.error).toContain('FORM_V_SUBMITTED transition requires both form_v_data and form_vi_data')
+      expect(mockAdvanceExecute).not.toHaveBeenCalled()
+    })
+
+    it('auto-routes SIGNED_COPY_PENDING -> FORM_V_SUBMITTED via AdvanceEmploymentWorkflowUseCase when both form_v_data and form_vi_data are provided without state', async () => {
+      vi.mocked(db.application.findUnique).mockResolvedValue({
+        application_id: 'app-signed-auto',
+        application_code: 'EMP/PRJ/0012',
+        state: EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
+        proj_cd: 'PRJ01',
+      } as any)
+      vi.mocked(db.application.update).mockResolvedValue({
+        application_id: 'app-signed-auto',
+        state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+      } as any)
+
+      const req = createPatchRequest('app-signed-auto', {
+        form_v_data: { signed_file_id: 'file-v-1' },
+        form_vi_data: { signed_file_id: 'file-vi-1' },
+      })
+      const res = await PATCH(req, { params: Promise.resolve({ id: 'app-signed-auto' }) })
+      expect(res.status).toBe(200)
+      expect(mockAdvanceExecute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          applicationId: 'app-signed-auto',
+          action: 'SUBMIT_SIGNED_COPIES',
+          toState: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+        })
+      )
+      const updateCall = vi.mocked(db.application.update).mock.calls[0]?.[0] as any
+      expect(updateCall.data.state).toBeUndefined()
     })
 
     it('allows valid reject transition (UNIT_VERIFICATION -> REJECTED)', async () => {
@@ -347,8 +440,9 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
     })
 
     describe('form_v_data', () => {
-      it('permits form_v_data in FORM_V_SUBMITTED, ACCEPTED, and UNIT_VERIFICATION', async () => {
+      it('permits form_v_data in SIGNED_COPY_PENDING, FORM_V_SUBMITTED, ACCEPTED, and UNIT_VERIFICATION', async () => {
         for (const state of [
+          EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
           EMPLOYMENT_STATES.FORM_V_SUBMITTED,
           EMPLOYMENT_STATES.ACCEPTED,
           EMPLOYMENT_STATES.UNIT_VERIFICATION,
@@ -371,10 +465,10 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         }
       })
 
-      it('rejects form_v_data in UNIT_VERIFICATION or AREA_VERIFICATION', async () => {
+      it('rejects form_v_data in AREA_VERIFICATION', async () => {
         vi.mocked(db.application.findUnique).mockResolvedValue({
           application_id: 'app-fv-fail',
-          state: EMPLOYMENT_STATES.UNIT_VERIFICATION,
+          state: EMPLOYMENT_STATES.AREA_VERIFICATION,
           proj_cd: 'PRJ01',
         } as any)
 
@@ -384,14 +478,15 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         const res = await PATCH(req, { params: Promise.resolve({ id: 'app-fv-fail' }) })
         expect(res.status).toBe(400)
         const data = await res.json()
-        expect(data.error).toContain("form_v_data update forbidden: application is in state 'UNIT_VERIFICATION'")
-        expect(data.error).toContain('Permitted states: FORM_V_SUBMITTED, ACCEPTED, UNIT_VERIFICATION')
+        expect(data.error).toContain("form_v_data update forbidden: application is in state 'AREA_VERIFICATION'")
+        expect(data.error).toContain('Permitted states: SIGNED_COPY_PENDING, FORM_V_SUBMITTED, ACCEPTED, UNIT_VERIFICATION')
       })
     })
 
     describe('form_vi_data', () => {
-      it('permits form_vi_data in FORM_V_SUBMITTED and UNIT_VERIFICATION', async () => {
+      it('permits form_vi_data in SIGNED_COPY_PENDING, FORM_V_SUBMITTED, and UNIT_VERIFICATION', async () => {
         for (const state of [
+          EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
           EMPLOYMENT_STATES.FORM_V_SUBMITTED,
           EMPLOYMENT_STATES.UNIT_VERIFICATION,
         ]) {
@@ -413,10 +508,10 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         }
       })
 
-      it('rejects form_vi_data in FORM_V_SUBMITTED or HQ_SCREENING', async () => {
+      it('rejects form_vi_data in HQ_SCREENING', async () => {
         vi.mocked(db.application.findUnique).mockResolvedValue({
           application_id: 'app-fvi-fail',
-          state: EMPLOYMENT_STATES.FORM_V_SUBMITTED,
+          state: EMPLOYMENT_STATES.HQ_SCREENING,
           proj_cd: 'PRJ01',
         } as any)
 
@@ -426,8 +521,8 @@ describe('PATCH /api/employment/[id] Gating & Transition Validation', () => {
         const res = await PATCH(req, { params: Promise.resolve({ id: 'app-fvi-fail' }) })
         expect(res.status).toBe(400)
         const data = await res.json()
-        expect(data.error).toContain("form_vi_data update forbidden: application is in state 'FORM_V_SUBMITTED'")
-        expect(data.error).toContain('Permitted states: FORM_V_SUBMITTED, UNIT_VERIFICATION')
+        expect(data.error).toContain("form_vi_data update forbidden: application is in state 'HQ_SCREENING'")
+        expect(data.error).toContain('Permitted states: SIGNED_COPY_PENDING, FORM_V_SUBMITTED, UNIT_VERIFICATION')
       })
     })
   })

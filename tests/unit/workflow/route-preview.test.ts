@@ -161,4 +161,54 @@ describe('GET /api/workflow/route-preview — return intent & explicit target su
       intent: 'forward',
     })
   })
+
+  it('resolves EMPLOYMENT_APPLICATION transition=forward from application workflow_state fallback and allows privileged wildcard scope', async () => {
+    const { authorizeApi } = await import('@/core/authorization/middleware/authorize')
+    const { UserScopeService } = await import('@/core/authorization/services/UserScopeService')
+    vi.mocked(authorizeApi).mockResolvedValueOnce({
+      success: true,
+      user: { id: '1', name: 'Super Admin', roles: ['SUPER_ADMINISTRATOR'], permissions: ['*'] },
+    } as any)
+    vi.mocked(UserScopeService.buildEffectiveScope).mockReturnValueOnce({
+      level: 'UNIT',
+      areaIds: [],
+      unitsByArea: {},
+    } as any)
+    vi.mocked(db.process.findFirst).mockResolvedValueOnce(null)
+    ;(db as any).application = {
+      findUnique: vi.fn(async () => ({
+        proj_cd: 'PROJ-1',
+        pool_id: null,
+        appointment_data: { unit_cd: '4999-M1' },
+        state: 'FORM_V_SUBMITTED',
+      })),
+    }
+    ;(db as any).mine = {
+      findUnique: vi.fn(async () => ({ area_cd: '4999', mine_cd: '4999-M1' })),
+    }
+
+    const res = await GET(
+      {
+        nextUrl: new URL(
+          'http://localhost/api/workflow/route-preview/EMPLOYMENT_APP/employment_application/app-1?transition=forward'
+        ),
+      } as unknown as NextRequest,
+      {
+        params: Promise.resolve({
+          moduleCode: 'EMPLOYMENT_APP',
+          entityType: 'employment_application',
+          entityId: 'app-1',
+        }),
+      }
+    )
+
+    expect(res.status).toBe(200)
+    expect(mockResolveRoute).toHaveBeenCalledWith({
+      entityType: 'employment_application',
+      entityId: 'app-1',
+      targetStateOrPhase: 'ACCEPTED',
+      actorUserId: 1,
+      intent: 'forward',
+    })
+  })
 })

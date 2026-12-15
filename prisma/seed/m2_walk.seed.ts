@@ -2,6 +2,7 @@ import { createRawPrismaClient } from '@/lib/prisma-client'
 import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { nowEpoch } from '@/shared/utils/epoch'
 import bcrypt from 'bcrypt'
+import { ROLE_NAMES } from '@/core/config/rbac.config'
 
 /**
  * M2 Readiness Mission — T1 Walk World Seed
@@ -53,17 +54,17 @@ interface DeskUser {
 
 const NEW_USERS: DeskUser[] = [
   // Adjacent-mine desks (E2E TEST COLLIERY M999) — one per adjacent signatory role
-  { email: 'adj.landclerk@coalrr.gov.in', name: 'Adjacent Land Clerk', designation: 'Land Clerk (Adjacent Mine)', role: 'Land Clerk', scope: { level: 'UNIT', areaCd: ADJACENT_AREA_CD, mineCd: ADJACENT_MINE_CD } },
-  { email: 'adj.surveyor@coalrr.gov.in', name: 'Adjacent Surveyor', designation: 'Unit Surveyor (Adjacent Mine)', role: 'Unit Surveyor', scope: { level: 'UNIT', areaCd: ADJACENT_AREA_CD, mineCd: ADJACENT_MINE_CD } },
-  { email: 'adj.manager@coalrr.gov.in', name: 'Adjacent Colliery Manager', designation: 'Colliery Manager (Adjacent Mine)', role: 'Colliery Manager', scope: { level: 'UNIT', areaCd: ADJACENT_AREA_CD, mineCd: ADJACENT_MINE_CD } },
-  { email: 'adj.agent@coalrr.gov.in', name: 'Adjacent Project Agent', designation: 'Project Agent (Adjacent Mine)', role: 'Project Agent', scope: { level: 'UNIT', areaCd: ADJACENT_AREA_CD, mineCd: ADJACENT_MINE_CD } },
-  { email: 'adj.arealo@coalrr.gov.in', name: 'Adjacent Area Land Officer', designation: 'Area Land Officer (Adjacent Area)', role: 'Area Land Officer', scope: { level: 'AREA', areaCd: ADJACENT_AREA_CD, mineCd: null } },
-  { email: 'adj.areagm@coalrr.gov.in', name: 'Adjacent Area GM', designation: 'Area General Manager (Adjacent Area)', role: 'Area General Manager', scope: { level: 'AREA', areaCd: ADJACENT_AREA_CD, mineCd: null } },
+  { email: 'adj.landclerk@coalrr.gov.in', name: 'Adjacent Land Clerk', designation: 'Land Clerk (Adjacent Mine)', role: ROLE_NAMES.LAND_CLERK, scope: { level: 'UNIT', areaCd: ADJACENT_AREA_CD, mineCd: ADJACENT_MINE_CD } },
+  { email: 'adj.surveyor@coalrr.gov.in', name: 'Adjacent Surveyor', designation: 'Unit Surveyor (Adjacent Mine)', role: ROLE_NAMES.UNIT_SURVEYOR, scope: { level: 'UNIT', areaCd: ADJACENT_AREA_CD, mineCd: ADJACENT_MINE_CD } },
+  { email: 'adj.manager@coalrr.gov.in', name: 'Adjacent Colliery Manager', designation: 'Colliery Manager (Adjacent Mine)', role: ROLE_NAMES.COLLIERY_MANAGER, scope: { level: 'UNIT', areaCd: ADJACENT_AREA_CD, mineCd: ADJACENT_MINE_CD } },
+  { email: 'adj.agent@coalrr.gov.in', name: 'Adjacent Project Agent', designation: 'Project Agent (Adjacent Mine)', role: ROLE_NAMES.PROJECT_AGENT, scope: { level: 'UNIT', areaCd: ADJACENT_AREA_CD, mineCd: ADJACENT_MINE_CD } },
+  { email: 'adj.arealo@coalrr.gov.in', name: 'Adjacent Area Land Officer', designation: 'Area Land Officer (Adjacent Area)', role: ROLE_NAMES.AREA_LAND_OFFICER, scope: { level: 'AREA', areaCd: ADJACENT_AREA_CD, mineCd: null } },
+  { email: 'adj.areagm@coalrr.gov.in', name: 'Adjacent Area GM', designation: 'Area General Manager (Adjacent Area)', role: ROLE_NAMES.AREA_GENERAL_MANAGER, scope: { level: 'AREA', areaCd: ADJACENT_AREA_CD, mineCd: null } },
 
   // Wrong-area negatives (JHANJRA 4151) — one per area-tier role for T3 scope tests
-  { email: 'wa.landcell@coalrr.gov.in', name: 'Wrong-Area Land Cell Member', designation: 'Area Land Cell Member (Wrong Area)', role: 'Area Land Cell Member', scope: { level: 'AREA', areaCd: WRONG_AREA_CD, mineCd: null } },
-  { email: 'wa.arealo@coalrr.gov.in', name: 'Wrong-Area Land Officer', designation: 'Area Land Officer (Wrong Area)', role: 'Area Land Officer', scope: { level: 'AREA', areaCd: WRONG_AREA_CD, mineCd: null } },
-  { email: 'wa.areagm@coalrr.gov.in', name: 'Wrong-Area Area GM', designation: 'Area General Manager (Wrong Area)', role: 'Area General Manager', scope: { level: 'AREA', areaCd: WRONG_AREA_CD, mineCd: null } },
+  { email: 'wa.landcell@coalrr.gov.in', name: 'Wrong-Area Land Cell Member', designation: 'Area Land Cell Member (Wrong Area)', role: ROLE_NAMES.AREA_LAND_CELL_MEMBER, scope: { level: 'AREA', areaCd: WRONG_AREA_CD, mineCd: null } },
+  { email: 'wa.arealo@coalrr.gov.in', name: 'Wrong-Area Land Officer', designation: 'Area Land Officer (Wrong Area)', role: ROLE_NAMES.AREA_LAND_OFFICER, scope: { level: 'AREA', areaCd: WRONG_AREA_CD, mineCd: null } },
+  { email: 'wa.areagm@coalrr.gov.in', name: 'Wrong-Area Area GM', designation: 'Area General Manager (Wrong Area)', role: ROLE_NAMES.AREA_GENERAL_MANAGER, scope: { level: 'AREA', areaCd: WRONG_AREA_CD, mineCd: null } },
 ]
 
 /**
@@ -71,19 +72,16 @@ const NEW_USERS: DeskUser[] = [
  * role.seed.ts's wipe + Super-Administrator-default destroys.
  */
 const ROSTER_ROLE_REANCHOR: Array<{ email: string; role: string }> = [
-  { email: 'landclerk@coalrr.gov.in', role: 'Land Clerk' },
-  { email: 'unit@coalrr.gov.in', role: 'Unit Surveyor' },
-  { email: 'manager@coalrr.gov.in', role: 'Colliery Manager' },
-  { email: 'agent@coalrr.gov.in', role: 'Project Agent' },
-  { email: 'area@coalrr.gov.in', role: 'Area Land Officer' },
-  { email: 'landcell@coalrr.gov.in', role: 'Area Land Cell Member' },
-  { email: 'areagm@coalrr.gov.in', role: 'Area General Manager' },
-  { email: 'landofficer.lre@coalrr.gov.in', role: 'Land Officer LRE' },
-  { email: 'gm.lre@coalrr.gov.in', role: 'GM LRE' },
-  { email: 'gm.planning@coalrr.gov.in', role: 'GM Planning' },
-  { email: 'gm.finance@coalrr.gov.in', role: 'GM Finance' },
-  { email: 'gm.safety@coalrr.gov.in', role: 'GM Safety' },
-  { email: 'superadmin@coalrr.in', role: 'Super Administrator' },
+  { email: 'landclerk@coalrr.gov.in', role: ROLE_NAMES.LAND_CLERK },
+  { email: 'unit@coalrr.gov.in', role: ROLE_NAMES.UNIT_SURVEYOR },
+  { email: 'manager@coalrr.gov.in', role: ROLE_NAMES.COLLIERY_MANAGER },
+  { email: 'agent@coalrr.gov.in', role: ROLE_NAMES.PROJECT_AGENT },
+  { email: 'area@coalrr.gov.in', role: ROLE_NAMES.AREA_LAND_OFFICER },
+  { email: 'landcell@coalrr.gov.in', role: ROLE_NAMES.AREA_LAND_CELL_MEMBER },
+  { email: 'areagm@coalrr.gov.in', role: ROLE_NAMES.AREA_GENERAL_MANAGER },
+  { email: 'landofficer.lre@coalrr.gov.in', role: ROLE_NAMES.LAND_OFFICER_LRE },
+  { email: 'gm.lre@coalrr.gov.in', role: ROLE_NAMES.GM_LRE },
+  { email: 'superadmin@coalrr.in', role: ROLE_NAMES.SUPER_ADMINISTRATOR },
 ]
 
 async function ensureRoleMap(db: PrismaClient): Promise<Map<string, string>> {

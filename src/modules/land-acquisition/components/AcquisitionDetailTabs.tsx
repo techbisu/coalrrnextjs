@@ -192,7 +192,8 @@ export function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
     queryFn: async () => {
       const r = await fetch(`/api/milestones/proposal/${schedule.id}`)
       if (!r.ok) throw new Error('Failed to load milestones')
-      return r.json()
+      const json = await r.json()
+      return json.milestones || []
     },
   })
 
@@ -319,8 +320,8 @@ export function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
             milestones={milestones || []}
             readOnly={false}
             config={modeMilestoneDefinitions}
-            onAddSubmit={async (m) => {
-              await addMilestone.mutateAsync(m)
+            onAddSubmit={(m) => {
+              addMilestone.mutate(m)
             }}
             onEditSubmit={async (id, m) => {
               await editMilestone.mutateAsync({ id, data: m })

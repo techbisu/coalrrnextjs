@@ -366,12 +366,21 @@ export function resolveCanonicalRoleTitle(role: string): string {
 }
 
 /**
- * Returns all canonical roles belonging to a tier.
+ * Returns all canonical roles AND their aliases belonging to a tier.
+ * Used for batched user fetching in TransitionRouter.
  */
 export function getRolesForTier(tier: RoutingTier | RoutingLevel | string): string[] {
   const norm = tier.toLowerCase().replace('tier.', '').replace('_office', '')
   const level = norm.toUpperCase() as RoutingLevel
-  return CANONICAL_OPERATIONAL_ROLES.filter(r => r.level === level).map(r => r.canonicalRole)
+  const roles = CANONICAL_OPERATIONAL_ROLES.filter(r => r.level === level)
+  const allNames: string[] = []
+  for (const r of roles) {
+    allNames.push(r.canonicalRole)
+    if (r.aliases) {
+      allNames.push(...r.aliases)
+    }
+  }
+  return Array.from(new Set(allNames))
 }
 
 /**

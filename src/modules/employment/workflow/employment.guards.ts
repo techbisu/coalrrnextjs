@@ -8,9 +8,15 @@
  */
 
 import type { GuardFn, GuardContext, GuardResult } from '@/core/workflow/spine/types'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
+import type { TxClient } from '@/core/database/ITransactionManager'
+import type { db as dbSingleton } from '@/lib/db'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { employmentConfig } from '@/core/config/employment.config'
 import { nowEpoch } from '@/shared/utils/epoch'
+
+export type GuardDbClient = PrismaClient | TxClient
+export type FormAAttachmentClient = GuardDbClient | typeof dbSingleton
 
 const NOMINEE_POOL_ENTITY_TYPES = [
   CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
@@ -58,6 +64,73 @@ async function resolveGuardClient(ctx: GuardContext): Promise<any> {
   return db as any
 }
 
+async function resolveTypedGuardClient(ctx: GuardContext): Promise<GuardDbClient> {
+  if (ctx.tx) return ctx.tx as GuardDbClient
+  const { db } = await import('@/lib/db')
+  return db as unknown as GuardDbClient
+}
+
+function getPoolDelegate(
+  client: GuardDbClient
+): GuardDbClient['employment_nominee_pool'] | undefined {
+  if (
+    typeof client.employment_nominee_pool?.findUnique === 'function' ||
+    typeof client.employment_nominee_pool?.findMany === 'function'
+  ) {
+    return client.employment_nominee_pool
+  }
+  const legacy = (client as unknown as { nominee_pool?: GuardDbClient['employment_nominee_pool'] })
+    .nominee_pool
+  return legacy
+}
+
+async function resolvePoolContext(
+  client: GuardDbClient,
+  ctx: GuardContext
+): Promise<{ poolId: string | null; nomineePanHash: string | null }> {
+  const poolRepo = getPoolDelegate(client)
+  const isPoolEntity =
+    ctx.entityType === CHECKABLE_ENTITY_TYPES.NOMINEE_POOL ||
+    ctx.entityType === 'NOMINEE_POOL'
+
+  let poolId: string | null = null
+  let nomineePanHash: string | null = null
+
+  if (!isPoolEntity && typeof client.application?.findUnique === 'function') {
+    const app = await client.application.findUnique({
+      where: { application_id: ctx.entityId },
+      select: {
+        application_id: true,
+        pool_id: true,
+        nominee_pan_hash: true,
+      },
+    })
+    if (app?.pool_id) {
+      poolId = app.pool_id
+      nomineePanHash = app.nominee_pan_hash || null
+    }
+  }
+
+  if (!poolId && typeof poolRepo?.findUnique === 'function') {
+    const pool = await poolRepo.findUnique({
+      where: { pool_id: ctx.entityId },
+      select: { pool_id: true, nominee_pan_hash: true },
+    })
+    if (pool?.pool_id) {
+      poolId = pool.pool_id
+      nomineePanHash = pool.nominee_pan_hash || null
+    }
+  } else if (poolId && !nomineePanHash && typeof poolRepo?.findUnique === 'function') {
+    const pool = await poolRepo.findUnique({
+      where: { pool_id: poolId },
+      select: { pool_id: true, nominee_pan_hash: true },
+    })
+    nomineePanHash = pool?.nominee_pan_hash || null
+  }
+
+  return { poolId, nomineePanHash }
+}
+
 function parseJsonRecord(raw: unknown): Record<string, any> | null {
   if (!raw) return null
   if (typeof raw === 'string') {
@@ -71,58 +144,121 @@ function parseJsonRecord(raw: unknown): Record<string, any> | null {
   return typeof raw === 'object' ? (raw as Record<string, any>) : null
 }
 
+interface AttachmentLookupRow {
+  entity_id: string
+  file_id?: string
+  file_record?: { tags?: string | null } | null
+}
+
+function isDraftFormAAttachment(row: AttachmentLookupRow): boolean {
+  const fileId = String(row.file_id ?? '').toUpperCase()
+  const tags = String(row.file_record?.tags ?? '').toUpperCase()
+  if (!fileId) return true
+  return fileId.includes('GENERATED_FORM_A_DRAFT') || tags.includes('GENERATED_FORM_A_DRAFT')
+}
+
 async function findAttachments(
-  client: any,
+  client: GuardDbClient,
   entityTypes: string[],
   entityIds: string[]
-): Promise<Array<{ entity_id: string; file_id?: string }>> {
+): Promise<AttachmentLookupRow[]> {
   if (entityIds.length === 0) return []
-  if (typeof client?.file_attachment?.findMany === 'function') {
+  if (typeof client.file_attachment?.findMany === 'function') {
     const rows = await client.file_attachment.findMany({
       where: {
         entity_type: { in: entityTypes },
         entity_id: { in: entityIds },
+        NOT: [
+          { file_id: { contains: 'GENERATED_FORM_A_DRAFT', mode: 'insensitive' } },
+          {
+            file_record: {
+              tags: { contains: 'GENERATED_FORM_A_DRAFT', mode: 'insensitive' },
+            },
+          },
+        ],
       },
-      select: { entity_id: true, file_id: true },
+      select: {
+        entity_id: true,
+        file_id: true,
+        file_record: { select: { tags: true } },
+      },
     })
-    return Array.isArray(rows) ? rows : []
+    return (Array.isArray(rows) ? rows : []).filter((r) => !isDraftFormAAttachment(r))
   }
-  if (typeof client?.file_attachment?.findFirst === 'function' && entityIds.length === 1) {
+  if (typeof client.file_attachment?.findFirst === 'function' && entityIds.length === 1) {
     const row = await client.file_attachment.findFirst({
       where: {
         entity_type: { in: entityTypes },
         entity_id: entityIds[0],
+        NOT: [
+          { file_id: { contains: 'GENERATED_FORM_A_DRAFT', mode: 'insensitive' } },
+          {
+            file_record: {
+              tags: { contains: 'GENERATED_FORM_A_DRAFT', mode: 'insensitive' },
+            },
+          },
+        ],
       },
-      select: { entity_id: true, file_id: true },
+      select: {
+        entity_id: true,
+        file_id: true,
+        file_record: { select: { tags: true } },
+      },
     })
-    return row ? [row] : []
+    return row && !isDraftFormAAttachment(row) ? [row] : []
   }
   return []
 }
 
-export async function hasFormAAttachmentForPool(client: any, poolId: string): Promise<boolean> {
-  const poolAtts = await findAttachments(client, NOMINEE_POOL_ENTITY_TYPES, [poolId])
-  if (poolAtts.length > 0) {
-    return true
-  }
+export async function hasFormAAttachmentForPool(
+  client: FormAAttachmentClient,
+  poolId: string
+): Promise<boolean> {
+  const typedClient = client as GuardDbClient
+  let activeContribIds: string[] = []
 
-  if (typeof client?.employment_nominee_pool_contribution?.findMany === 'function') {
-    const activeContribs = await client.employment_nominee_pool_contribution.findMany({
+  if (typeof typedClient.employment_nominee_pool_contribution?.findMany === 'function') {
+    const rawContribs = await typedClient.employment_nominee_pool_contribution.findMany({
       where: {
         pool_id: poolId,
-        status: { not: employmentConfig.contributionStatuses.REVOKED },
+        status: employmentConfig.contributionStatuses.ACTIVE,
       },
-      select: { id: true },
+      select: { id: true, status: true },
     })
-    if (Array.isArray(activeContribs) && activeContribs.length > 0) {
-      const contribIds = activeContribs.map((c: any) => c.id).filter(Boolean)
-      const contribAtts = await findAttachments(client, NOMINEE_CONTRIB_ENTITY_TYPES, contribIds)
-      const attachedContribIds = new Set(contribAtts.map((a) => a.entity_id))
-      return contribIds.every((id: string) => attachedContribIds.has(id))
+    const activeContribs = (Array.isArray(rawContribs) ? rawContribs : []).filter(
+      (c) => !c.status || c.status === employmentConfig.contributionStatuses.ACTIVE
+    )
+    activeContribIds = activeContribs.map((c) => c.id).filter(Boolean)
+
+    // Close the 0-active-contribution loophole: when contribution delegate is present
+    // and the pool has zero ACTIVE contributions, never allow legacy NOMINEE_POOL fallback.
+    if (activeContribIds.length === 0) {
+      return false
     }
+
+    const contribAtts = await findAttachments(
+      typedClient,
+      NOMINEE_CONTRIB_ENTITY_TYPES,
+      activeContribIds
+    )
+    const attachedContribIds = new Set(contribAtts.map((a) => a.entity_id))
+    if (activeContribIds.every((id) => attachedContribIds.has(id))) {
+      return true
+    }
+
+    // Multi-owner pools (> 1 ACTIVE contribution) strictly require 100% contribution-level Form-A
+    if (activeContribIds.length > 1) {
+      return false
+    }
+
+    // Legacy NOMINEE_POOL fallback is allowed only when activeContribIds.length === 1
+    const poolAtts = await findAttachments(typedClient, NOMINEE_POOL_ENTITY_TYPES, [poolId])
+    return poolAtts.length > 0
   }
 
-  return false
+  // Legacy pool-only DB mocks (where contribution delegate is absent) fall back to NOMINEE_POOL
+  const poolAtts = await findAttachments(typedClient, NOMINEE_POOL_ENTITY_TYPES, [poolId])
+  return poolAtts.length > 0
 }
 
 export const employmentGuards: Record<string, GuardFn> = {
@@ -230,65 +366,28 @@ export const employmentGuards: Record<string, GuardFn> = {
   },
 
   /**
-   * formAUploaded (BR-FormA).
-   * Verifies signed physical Form-A document is attached in public.file_attachment
-   * for the application's nominee pool (and any other active pools for the same nominee PAN).
+   * formAUploaded (BR-FormA / BR-56).
+   * Verifies signed physical Form-A document is uploaded in public.file_attachment
+   * for the nominee pool (100% of ACTIVE contributions, or legacy NOMINEE_POOL fallback
+   * when activeContribs.length <= 1, excluding GENERATED_FORM_A_DRAFT & REVOKED)
+   * and all other active non-consumed/non-cancelled/non-revoked pools for the same nominee PAN.
    */
   formAUploaded: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      const client = await resolveGuardClient(ctx)
-      const poolRepo = client?.employment_nominee_pool ?? client?.nominee_pool
-
-      const isPoolEntity =
-        ctx.entityType === CHECKABLE_ENTITY_TYPES.NOMINEE_POOL ||
-        ctx.entityType === 'NOMINEE_POOL'
-
-      let targetPoolId: string | null = null
-      let nomineePanHash: string | null = null
-
-      if (!isPoolEntity && typeof client?.application?.findUnique === 'function') {
-        const app = await client.application.findUnique({
-          where: { application_id: ctx.entityId },
-          select: {
-            application_id: true,
-            pool_id: true,
-            nominee_pan_hash: true,
-          },
-        })
-        if (app?.pool_id) {
-          targetPoolId = app.pool_id
-          nomineePanHash = app.nominee_pan_hash || null
-        }
-      }
-
-      if (!targetPoolId && typeof poolRepo?.findUnique === 'function') {
-        const pool = await poolRepo.findUnique({
-          where: { pool_id: ctx.entityId },
-          select: { pool_id: true, nominee_pan_hash: true },
-        })
-        if (pool?.pool_id) {
-          targetPoolId = pool.pool_id
-          nomineePanHash = pool.nominee_pan_hash || null
-        }
-      } else if (targetPoolId && !nomineePanHash && typeof poolRepo?.findUnique === 'function') {
-        const pool = await poolRepo.findUnique({
-          where: { pool_id: targetPoolId },
-          select: { pool_id: true, nominee_pan_hash: true },
-        })
-        nomineePanHash = pool?.nominee_pan_hash || null
-      }
+      const client = await resolveTypedGuardClient(ctx)
+      const poolRepo = getPoolDelegate(client)
+      const { poolId: targetPoolId, nomineePanHash } = await resolvePoolContext(client, ctx)
 
       if (!targetPoolId) {
         return {
           passed: false,
-          reason:
-            'Form-A upload verification failed: nominee pool not found for entity (BR-FormA)',
+          reason: 'Form-A upload verification failed: nominee pool not found for entity (BR-FormA)',
         }
       }
 
       if (
-        typeof client?.file_attachment?.findMany !== 'function' &&
-        typeof client?.file_attachment?.findFirst !== 'function'
+        typeof client.file_attachment?.findMany !== 'function' &&
+        typeof client.file_attachment?.findFirst !== 'function'
       ) {
         return {
           passed: false,
@@ -301,39 +400,34 @@ export const employmentGuards: Record<string, GuardFn> = {
       if (!hasPrimaryFormA) {
         return {
           passed: false,
-          reason:
-            'Form-A signed copy must be uploaded before employment application (BR-FormA)',
+          reason: 'Form-A signed copy must be uploaded to nominee pool before proceeding (BR-FormA)',
         }
       }
 
+      // Check other active non-consumed / non-cancelled / non-revoked pools for same nominee PAN
       if (nomineePanHash && typeof poolRepo?.findMany === 'function') {
+        const excludedStatuses = new Set<string>([
+          employmentConfig.contributionStatuses.REVOKED,
+          employmentConfig.poolStatuses.CONSUMED,
+          employmentConfig.poolStatuses.CANCELLED,
+          employmentConfig.poolStatuses.APPLICATION_SUBMITTED,
+        ])
         const allPools = await poolRepo.findMany({
           where: {
             nominee_pan_hash: nomineePanHash,
-            status: { not: employmentConfig.contributionStatuses.REVOKED },
+            status: { notIn: Array.from(excludedStatuses) },
           },
           select: { pool_id: true, status: true },
         })
 
-        const otherPoolIds = (allPools || [])
-          .filter(
-            (p: any) =>
-              p.pool_id !== targetPoolId &&
-              p.status !== employmentConfig.poolStatuses.APPLICATION_SUBMITTED &&
-              p.status !== employmentConfig.poolStatuses.CONSUMED
-          )
-          .map((p: any) => p.pool_id)
+        const otherPoolIds = (Array.isArray(allPools) ? allPools : [])
+          .filter((p) => p.pool_id !== targetPoolId && !excludedStatuses.has(p.status))
+          .map((p) => p.pool_id)
           .filter(Boolean)
 
-        if (otherPoolIds.length > 0) {
-          const otherPoolAtts = await findAttachments(
-            client,
-            NOMINEE_POOL_ENTITY_TYPES,
-            otherPoolIds
-          )
-          const attachedSet = new Set(otherPoolAtts.map((a) => a.entity_id))
-          const stillMissing = otherPoolIds.filter((id: string) => !attachedSet.has(id))
-          if (stillMissing.length > 0) {
+        for (const otherPoolId of otherPoolIds) {
+          const otherHasFormA = await hasFormAAttachmentForPool(client, otherPoolId)
+          if (!otherHasFormA) {
             return {
               passed: false,
               reason:
@@ -344,7 +438,7 @@ export const employmentGuards: Record<string, GuardFn> = {
       }
 
       return { passed: true }
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         passed: false,
         reason: `Form-A upload guard evaluation error: ${err instanceof Error ? err.message : String(err)}`,
@@ -645,39 +739,15 @@ export const employmentGuards: Record<string, GuardFn> = {
   /**
    * br02XorCleared (BR-02).
    * Enforces Landowner Compensation vs Employment XOR burn invariant:
-   * a land share that has been monetized (compensation taken) cannot also
-   * be used for employment entitlement. Queries pool contributions, land shares,
-   * and disbursement.entitlement_ledger inside ctx.tx. Fail-closed: never catch-and-proceed.
+   * a land share that has been monetized (compensation taken / AREA_EXHAUSTED_MONETARY /
+   * opted_monetary_in_lieu) cannot also be used for employment entitlement.
+   * Queries pool contributions, claims.share_register, disbursement.entitlement_ledger,
+   * claims.form_i_claim_plot, and claims.form_i_claim inside ctx.tx. Fail-closed.
    */
   br02XorCleared: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
-      const poolRepo = client?.employment_nominee_pool ?? client?.nominee_pool
-
-      let poolId: string | null = null
-      let nomineePanHash: string | null = null
-
-      if (typeof client?.application?.findUnique === 'function') {
-        const app = await client.application.findUnique({
-          where: { application_id: ctx.entityId },
-          select: { application_id: true, pool_id: true, nominee_pan_hash: true },
-        })
-        if (app?.pool_id) {
-          poolId = app.pool_id
-          nomineePanHash = app.nominee_pan_hash || null
-        }
-      }
-
-      if (!poolId && typeof poolRepo?.findUnique === 'function') {
-        const pool = await poolRepo.findUnique({
-          where: { pool_id: ctx.entityId },
-          select: { pool_id: true, nominee_pan_hash: true },
-        })
-        if (pool?.pool_id) {
-          poolId = pool.pool_id
-          nomineePanHash = pool.nominee_pan_hash || null
-        }
-      }
+      const client = await resolveTypedGuardClient(ctx)
+      const { poolId, nomineePanHash } = await resolvePoolContext(client, ctx)
 
       if (!poolId) {
         return {
@@ -686,30 +756,140 @@ export const employmentGuards: Record<string, GuardFn> = {
         }
       }
 
-      // Check contributions: any ACTIVE contribution with monetary compensation already taken
-      if (typeof client?.employment_nominee_pool_contribution?.findMany === 'function') {
-        const contribs = await client.employment_nominee_pool_contribution.findMany({
-          where: { pool_id: poolId },
-          select: { id: true, status: true, share_acres: true, monetary_compensation_taken: true },
+      if (typeof client.employment_nominee_pool_contribution?.findMany !== 'function') {
+        return {
+          passed: false,
+          reason: 'BR-02: XOR verification failed — contribution repository unavailable (fail-closed)',
+        }
+      }
+
+      const rawContribs = await client.employment_nominee_pool_contribution.findMany({
+        where: {
+          pool_id: poolId,
+          status: employmentConfig.contributionStatuses.ACTIVE,
+        },
+        select: {
+          id: true,
+          status: true,
+          share_acres: true,
+          share_reg_id: true,
+          form_i_claim_id: true,
+          form_i_claim_plot_id: true,
+        },
+      })
+
+      const activeContribs = (Array.isArray(rawContribs) ? rawContribs : []).filter(
+        (c) => !c.status || c.status === employmentConfig.contributionStatuses.ACTIVE
+      )
+
+      if (activeContribs.length === 0) {
+        return {
+          passed: false,
+          reason: 'BR-02: XOR verification failed — zero ACTIVE contributions found for nominee pool (fail-closed)',
+        }
+      }
+
+      const shareRegIds = Array.from(
+        new Set(activeContribs.map((c) => c.share_reg_id).filter(Boolean))
+      )
+      if (shareRegIds.length === 0) {
+        return {
+          passed: false,
+          reason: 'BR-02: XOR verification failed — active contribution(s) missing share_reg_id (fail-closed)',
+        }
+      }
+
+      const claimPlotIds = Array.from(
+        new Set(
+          activeContribs
+            .map((c) => c.form_i_claim_plot_id)
+            .filter((id): id is string => typeof id === 'string' && id.length > 0)
+        )
+      )
+      const claimIdsSet = new Set(
+        activeContribs
+          .map((c) => c.form_i_claim_id)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      )
+
+      // 1. Check claims.share_register for EXHAUSTED_MONETARY / CANCELLED
+      if (typeof client.share_register?.findMany !== 'function') {
+        return {
+          passed: false,
+          reason: 'BR-02: XOR verification failed — share_register repository unavailable (fail-closed)',
+        }
+      }
+      const shareRows = await client.share_register.findMany({
+        where: { share_reg_id: { in: shareRegIds } },
+        select: { share_reg_id: true, share_status: true, claim_id: true },
+      })
+      const exhaustedShareRows = (Array.isArray(shareRows) ? shareRows : []).filter(
+        (s) => s.share_status === 'EXHAUSTED_MONETARY' || s.share_status === 'CANCELLED'
+      )
+      if (exhaustedShareRows.length > 0) {
+        return {
+          passed: false,
+          reason: `BR-02: XOR violation — ${exhaustedShareRows.length} share(s) in share_register have status ${exhaustedShareRows.map((s) => s.share_status).join(', ')}`,
+        }
+      }
+      for (const sr of Array.isArray(shareRows) ? shareRows : []) {
+        if (sr.claim_id) claimIdsSet.add(sr.claim_id)
+      }
+
+      // 2. Check disbursement.entitlement_ledger for AREA_EXHAUSTED_MONETARY & JOB_CONSUMED
+      const hasLedgerMany = typeof client.entitlement_ledger?.findMany === 'function'
+      const hasLedgerFirst = typeof client.entitlement_ledger?.findFirst === 'function'
+      if (!hasLedgerMany && !hasLedgerFirst) {
+        return {
+          passed: false,
+          reason: 'BR-02: XOR verification failed — entitlement_ledger repository unavailable (fail-closed)',
+        }
+      }
+
+      if (hasLedgerMany) {
+        const ledgerMonetary = await client.entitlement_ledger.findMany({
+          where: {
+            share_reg_id: { in: shareRegIds },
+            delta_type: 'AREA_EXHAUSTED_MONETARY',
+          },
+          select: { entry_id: true, share_reg_id: true, delta_type: true },
         })
-        const monetaryContribs = contribs.filter((c: any) => c.monetary_compensation_taken === true)
-        if (monetaryContribs.length > 0) {
+        const burnedEntries = (Array.isArray(ledgerMonetary) ? ledgerMonetary : []).filter(
+          (entry) =>
+            (!entry.delta_type || entry.delta_type === 'AREA_EXHAUSTED_MONETARY') &&
+            (!entry.share_reg_id || shareRegIds.includes(entry.share_reg_id))
+        )
+        if (burnedEntries.length > 0) {
           return {
             passed: false,
-            reason: `BR-02: XOR violation — ${monetaryContribs.length} contribution(s) already received monetary compensation in lieu of employment`,
+            reason: `BR-02: XOR violation — ${burnedEntries.length} share(s) already burned for monetary compensation (AREA_EXHAUSTED_MONETARY)`,
+          }
+        }
+      } else if (hasLedgerFirst) {
+        const burnedEntry = await client.entitlement_ledger.findFirst({
+          where: {
+            share_reg_id: { in: shareRegIds },
+            delta_type: 'AREA_EXHAUSTED_MONETARY',
+          },
+          select: { entry_id: true, delta_type: true },
+        })
+        if (burnedEntry && (!burnedEntry.delta_type || burnedEntry.delta_type === 'AREA_EXHAUSTED_MONETARY')) {
+          return {
+            passed: false,
+            reason: 'BR-02: XOR violation — share already burned for monetary compensation (AREA_EXHAUSTED_MONETARY)',
           }
         }
       }
 
-      // Check entitlement_ledger for JOB_CONSUMED on this PAN (already consumed elsewhere)
-      if (nomineePanHash && typeof client?.entitlement_ledger?.findFirst === 'function') {
+      if (nomineePanHash && hasLedgerFirst) {
         const existingJob = await client.entitlement_ledger.findFirst({
           where: {
             payee_pan_hash: nomineePanHash,
             delta_type: 'JOB_CONSUMED',
           },
+          select: { entry_id: true, delta_type: true },
         })
-        if (existingJob) {
+        if (existingJob && (!existingJob.delta_type || existingJob.delta_type === 'JOB_CONSUMED')) {
           return {
             passed: false,
             reason: 'BR-02: XOR violation — lifetime employment already consumed for this nominee PAN',
@@ -717,8 +897,65 @@ export const employmentGuards: Record<string, GuardFn> = {
         }
       }
 
+      // 3. Check claims.form_i_claim_plot for opted_monetary_in_lieu === true
+      if (typeof client.form_i_claim_plot?.findMany !== 'function') {
+        return {
+          passed: false,
+          reason: 'BR-02: XOR verification failed — form_i_claim_plot repository unavailable (fail-closed)',
+        }
+      }
+      const plotFilters: Array<{ id?: { in: string[] }; share_reg_id?: { in: string[] } }> = [
+        { share_reg_id: { in: shareRegIds } },
+      ]
+      if (claimPlotIds.length > 0) {
+        plotFilters.push({ id: { in: claimPlotIds } })
+      }
+      const claimPlots = await client.form_i_claim_plot.findMany({
+        where: {
+          OR: plotFilters,
+          opted_monetary_in_lieu: true,
+        },
+        select: { id: true, share_reg_id: true, opted_monetary_in_lieu: true },
+      })
+      const optedPlots = (Array.isArray(claimPlots) ? claimPlots : []).filter(
+        (p) => p.opted_monetary_in_lieu === true
+      )
+      if (optedPlots.length > 0) {
+        return {
+          passed: false,
+          reason: `BR-02: XOR violation — ${optedPlots.length} claim plot(s) opted for monetary compensation in lieu of employment`,
+        }
+      }
+
+      // 4. Check claims.form_i_claim for opted_monetary_in_lieu_of_employment === true
+      const allClaimIds = Array.from(claimIdsSet)
+      if (allClaimIds.length > 0) {
+        if (typeof client.form_i_claim?.findMany !== 'function') {
+          return {
+            passed: false,
+            reason: 'BR-02: XOR verification failed — form_i_claim repository unavailable (fail-closed)',
+          }
+        }
+        const claims = await client.form_i_claim.findMany({
+          where: {
+            id: { in: allClaimIds },
+            opted_monetary_in_lieu_of_employment: true,
+          },
+          select: { id: true, opted_monetary_in_lieu_of_employment: true },
+        })
+        const optedClaims = (Array.isArray(claims) ? claims : []).filter(
+          (c) => c.opted_monetary_in_lieu_of_employment === true
+        )
+        if (optedClaims.length > 0) {
+          return {
+            passed: false,
+            reason: `BR-02: XOR violation — ${optedClaims.length} Form-I claim(s) opted monetary compensation in lieu of employment`,
+          }
+        }
+      }
+
       return { passed: true }
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         passed: false,
         reason: `BR-02: XOR verification failed (fail-closed): ${err instanceof Error ? err.message : String(err)}`,
@@ -727,31 +964,16 @@ export const employmentGuards: Record<string, GuardFn> = {
   },
 
   /**
-   * pattaPossession (BR-8 Patta Land).
-   * Verifies that every contributing patta parcel has poss_status === 'TAKEN'.
-   * Queries pool contributions -> share register -> plot schedules inside ctx.tx.
-   * Fail-closed on missing plot linkage when has_patta_land is active.
+   * pattaPossession (BR-8 Patta Land / Gate 8).
+   * Verifies that every contributing patta parcel linked via
+   * employment_nominee_pool_contribution (ACTIVE/CONSUMED) -> share_register -> plot_schedule
+   * has poss_status === 'TAKEN' and acq_status !== 'DROPPED', and active khatian_share if linked.
+   * Fail-closed on missing linkage or repository error.
    */
   pattaPossession: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
-      const poolRepo = client?.employment_nominee_pool ?? client?.nominee_pool
-
-      let poolId: string | null = null
-      if (typeof client?.application?.findUnique === 'function') {
-        const app = await client.application.findUnique({
-          where: { application_id: ctx.entityId },
-          select: { pool_id: true },
-        })
-        if (app?.pool_id) poolId = app.pool_id
-      }
-      if (!poolId && typeof poolRepo?.findUnique === 'function') {
-        const pool = await poolRepo.findUnique({
-          where: { pool_id: ctx.entityId },
-          select: { pool_id: true },
-        })
-        if (pool?.pool_id) poolId = pool.pool_id
-      }
+      const client = await resolveTypedGuardClient(ctx)
+      const { poolId } = await resolvePoolContext(client, ctx)
 
       if (!poolId) {
         return {
@@ -760,41 +982,149 @@ export const employmentGuards: Record<string, GuardFn> = {
         }
       }
 
-      if (typeof client?.share_register?.findMany !== 'function' && typeof client?.khatian_share?.findMany !== 'function') {
+      if (
+        typeof client.employment_nominee_pool_contribution?.findMany !== 'function' ||
+        typeof client.share_register?.findMany !== 'function' ||
+        typeof client.plot_schedule?.findMany !== 'function'
+      ) {
         return {
           passed: false,
-          reason: 'Patta possession verification failed — share register repository unavailable',
+          reason: 'Patta possession verification failed — required repositories unavailable (fail-closed)',
+        }
+      }
+
+      const rawContribs = await client.employment_nominee_pool_contribution.findMany({
+        where: {
+          pool_id: poolId,
+          status: {
+            in: [
+              employmentConfig.contributionStatuses.ACTIVE,
+              employmentConfig.contributionStatuses.CONSUMED,
+            ],
+          },
+        },
+        select: {
+          id: true,
+          status: true,
+          share_reg_id: true,
+        },
+      })
+
+      const allowedStatuses = new Set<string>([
+        employmentConfig.contributionStatuses.ACTIVE,
+        employmentConfig.contributionStatuses.CONSUMED,
+      ])
+      const contribs = (Array.isArray(rawContribs) ? rawContribs : []).filter(
+        (c) => !c.status || allowedStatuses.has(c.status)
+      )
+
+      if (contribs.length === 0) {
+        return {
+          passed: false,
+          reason: 'Patta possession verification failed — nominee pool has zero ACTIVE/CONSUMED contributions',
+        }
+      }
+
+      const shareRegIds = Array.from(
+        new Set(contribs.map((c) => c.share_reg_id).filter(Boolean))
+      )
+      if (shareRegIds.length === 0) {
+        return {
+          passed: false,
+          reason: 'Patta possession verification failed — contributions missing share_reg_id',
         }
       }
 
       const shares = await client.share_register.findMany({
         where: {
-          pool_id: poolId,
+          share_reg_id: { in: shareRegIds },
           share_status: { not: 'CANCELLED' },
         },
-        include: {
+        select: {
+          share_reg_id: true,
+          schedule_id: true,
+          share_status: true,
           khatian_share: {
-            include: {
-              khatian: { select: { khatian_no: true } },
-              land_owner: { select: { full_name: true } },
+            select: {
+              share_id: true,
+              status: true,
             },
           },
         },
       })
 
-      const unpossessed = shares.filter(
-        (s: any) => s.share_status !== 'UNCLAIMED' || s.khatian_share?.some((ks: any) => ks.status !== 'ACTIVE')
+      const activeShares = (Array.isArray(shares) ? shares : []).filter(
+        (s) => s.share_status !== 'CANCELLED'
       )
+      if (activeShares.length < shareRegIds.length) {
+        return {
+          passed: false,
+          reason: `Patta possession verification failed — ${shareRegIds.length - activeShares.length} contributing share(s) missing or CANCELLED`,
+        }
+      }
 
+      const inactiveKhatianShares = activeShares.filter(
+        (s) => s.khatian_share && s.khatian_share.status !== 'ACTIVE'
+      )
+      if (inactiveKhatianShares.length > 0) {
+        return {
+          passed: false,
+          reason: `Patta possession verification failed — ${inactiveKhatianShares.length} linked khatian_share(s) not ACTIVE`,
+        }
+      }
+
+      const scheduleIds = Array.from(
+        new Set(
+          activeShares
+            .map((s) => s.schedule_id)
+            .filter((id): id is bigint => id !== null && id !== undefined)
+        )
+      )
+      if (scheduleIds.length === 0) {
+        return {
+          passed: false,
+          reason: 'Patta possession verification failed — contributing shares have no linked plot_schedule',
+        }
+      }
+
+      const schedules = await client.plot_schedule.findMany({
+        where: {
+          schedule_id: { in: scheduleIds },
+        },
+        select: {
+          schedule_id: true,
+          plot_no: true,
+          poss_status: true,
+          acq_status: true,
+        },
+      })
+
+      const scheduleRows = Array.isArray(schedules) ? schedules : []
+      if (scheduleRows.length < scheduleIds.length) {
+        return {
+          passed: false,
+          reason: `Patta possession verification failed — ${scheduleIds.length - scheduleRows.length} linked plot schedule(s) not found`,
+        }
+      }
+
+      const dropped = scheduleRows.filter((ps) => ps.acq_status === 'DROPPED')
+      if (dropped.length > 0) {
+        return {
+          passed: false,
+          reason: `Patta possession verification failed — ${dropped.length} plot schedule(s) have acq_status DROPPED`,
+        }
+      }
+
+      const unpossessed = scheduleRows.filter((ps) => ps.poss_status !== 'TAKEN')
       if (unpossessed.length > 0) {
         return {
           passed: false,
-          reason: `Patta possession not taken — ${unpossessed.length} share(s) not in UNCLAIMED/ACTIVE status`,
+          reason: `Patta possession not taken — ${unpossessed.length} plot schedule(s) have poss_status != TAKEN`,
         }
       }
 
       return { passed: true }
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         passed: false,
         reason: `Patta possession verification failed (fail-closed): ${err instanceof Error ? err.message : String(err)}`,

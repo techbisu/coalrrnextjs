@@ -14,8 +14,22 @@ const ALL_MANDATORY_MILESTONES = [
   employmentConfig.milestoneCodes.BOARD_RESOLUTION,
 ]
 
-function makeMockTx(completedMilestones: readonly string[] = ALL_MANDATORY_MILESTONES) {
+function makeMockTx(
+  completedMilestones: readonly string[] = ALL_MANDATORY_MILESTONES,
+  opts?: {
+    activeContributions?: Array<{ id: string; status: string }>
+    attachments?: Array<{ entity_id: string; file_id: string; file_record?: { tags?: string | null } | null }>
+  }
+) {
   const completedSet = new Set(completedMilestones)
+  const activeContributions = opts?.activeContributions ?? [
+    { id: 'contrib-1', status: employmentConfig.contributionStatuses.ACTIVE },
+    { id: 'contrib-2', status: employmentConfig.contributionStatuses.ACTIVE },
+  ]
+  const attachments = opts?.attachments ?? [
+    { entity_id: 'contrib-1', file_id: 'signed-form-a-1' },
+    { entity_id: 'contrib-2', file_id: 'signed-form-a-2' },
+  ]
   return {
     manual_milestone: {
       findFirst: vi.fn(async ({ where }: { where: { milestone_type: string } }) =>
@@ -23,6 +37,15 @@ function makeMockTx(completedMilestones: readonly string[] = ALL_MANDATORY_MILES
           ? { id: `ms-${where.milestone_type}`, milestone_type: where.milestone_type, outcome: 'COMPLETED' }
           : null
       ),
+    },
+    employment_nominee_pool_contribution: {
+      findMany: vi.fn(async () => activeContributions),
+    },
+    file_attachment: {
+      findMany: vi.fn(async ({ where }: any) => {
+        const entityIds: string[] = where?.entity_id?.in ?? []
+        return attachments.filter((a) => entityIds.includes(a.entity_id))
+      }),
     },
   }
 }
@@ -53,7 +76,7 @@ describe('CheckApplicationGatesUseCase', () => {
     expect(result.error).toContain('Application with ID app-missing not found')
   })
 
-  it('evaluates all 9 gates successfully when WEBSITE_PUBLICATION application satisfies all conditions', async () => {
+  it('evaluates all 10 gates successfully when WEBSITE_PUBLICATION application satisfies all conditions', async () => {
     const mockApp = {
       application_id: 'app-1',
       application_code: 'EMP/PRJ001/0001',
@@ -91,10 +114,12 @@ describe('CheckApplicationGatesUseCase', () => {
     expect(val.application_id).toBe('app-1')
     expect(val.all_gates_passed).toBe(true)
     expect(val.can_appoint).toBe(true)
-    expect(val.gates).toHaveLength(9)
+    expect(val.gates).toHaveLength(10)
     expect(val.gates.every((g) => g.status === 'PASSED' || g.status === 'NOT_APPLICABLE')).toBe(true)
     const gate9 = val.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')
     expect(gate9?.status).toBe('PASSED')
+    const gate10 = val.gates.find((g) => g.code === 'GATE_10_FORM_A_UPLOADED')
+    expect(gate10?.status).toBe('PASSED')
   })
 
   it('flags Gate 1 as FAILED if pooled acreage is below threshold or pool status is invalid', async () => {
@@ -298,7 +323,7 @@ describe('CheckApplicationGatesUseCase', () => {
 
     const result = await useCase.execute({
       applicationId: 'e1010003-0000-4000-8000-000000000001',
-      tx: makeMockTx(),
+      tx: makeMockTx(ALL_MANDATORY_MILESTONES, { activeContributions: [], attachments: [] }),
     })
 
     expect(result.isSuccess).toBe(true)
@@ -309,10 +334,11 @@ describe('CheckApplicationGatesUseCase', () => {
     expect(val.gates.find((g) => g.code === 'GATE_2_CONTRIBUTIONS_ACTIVE')?.status).toBe('PASSED')
     expect(val.gates.find((g) => g.code === 'GATE_3_APPLICATION_STATE')?.status).toBe('PASSED')
     expect(val.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')?.status).toBe('PASSED')
+    expect(val.gates.find((g) => g.code === 'GATE_10_FORM_A_UPLOADED')?.status).toBe('PASSED')
     expect(val.blocking_reasons).toEqual([])
   })
 
-  it('passes Gate 9 on terminal APPOINTED inspection even for legacy rows without backfilled milestones while keeping can_appoint === false', async () => {
+  it('passes Gate 9 and Gate 10 on terminal APPOINTED inspection even for legacy rows without backfilled milestones while keeping can_appoint === false', async () => {
     const appointedApp = {
       application_id: 'e1010003-0000-4000-8000-000000000001',
       application_code: 'EMP/19410141030001/0001',
@@ -344,13 +370,14 @@ describe('CheckApplicationGatesUseCase', () => {
 
     const result = await useCase.execute({
       applicationId: 'e1010003-0000-4000-8000-000000000001',
-      tx: makeMockTx([]),
+      tx: makeMockTx([], { activeContributions: [], attachments: [] }),
     })
 
     expect(result.isSuccess).toBe(true)
     expect(result.value!.all_gates_passed).toBe(true)
     expect(result.value!.can_appoint).toBe(false)
     expect(result.value!.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')?.status).toBe('PASSED')
+    expect(result.value!.gates.find((g) => g.code === 'GATE_10_FORM_A_UPLOADED')?.status).toBe('PASSED')
   })
 
   it('still fails Gate 2 on APPOINTED inspection if any contribution is REVOKED', async () => {
@@ -427,7 +454,7 @@ describe('CheckApplicationGatesUseCase', () => {
 
     const result = await useCase.execute({
       applicationId: 'e1010003-0000-4000-8000-000000000001',
-      tx: makeMockTx([]),
+      tx: makeMockTx([], { activeContributions: [], attachments: [] }),
       options: { expectedState: [EMPLOYMENT_STATES.WEBSITE_PUBLICATION] },
     })
 
@@ -439,5 +466,57 @@ describe('CheckApplicationGatesUseCase', () => {
     expect(val.gates.find((g) => g.code === 'GATE_2_CONTRIBUTIONS_ACTIVE')?.status).toBe('FAILED')
     expect(val.gates.find((g) => g.code === 'GATE_3_APPLICATION_STATE')?.status).toBe('FAILED')
     expect(val.gates.find((g) => g.code === 'GATE_9_STATUTORY_MILESTONES')?.status).toBe('FAILED')
+    expect(val.gates.find((g) => g.code === 'GATE_10_FORM_A_UPLOADED')?.status).toBe('FAILED')
+  })
+
+  it('flags Gate 10 as FAILED when one of two active contributions is missing signed Form-A', async () => {
+    const mockApp = {
+      application_id: 'app-forma-partial',
+      application_code: 'EMP/PRJ001/0010',
+      pool_id: 'pool-forma-partial',
+      proj_cd: 'PRJ001',
+      nominee_pan_hash: 'pan-hash-10',
+      nominee_name: 'Partial FormA',
+      nominee_gender: employmentConfig.genders.MALE,
+      state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
+      publication_expires_ts: BigInt(1000000000),
+      nominee_pool: {
+        status: employmentConfig.poolStatuses.THRESHOLD_MET,
+        pooled_acreage: 2.5,
+        nominee_pool_contribution: [
+          { status: employmentConfig.contributionStatuses.ACTIVE, share_reg_id: 'srg-1' },
+          { status: employmentConfig.contributionStatuses.ACTIVE, share_reg_id: 'srg-2' },
+        ],
+      },
+    }
+
+    vi.mocked(mockRepo.findApplicationById!).mockResolvedValue(mockApp)
+    vi.mocked(mockRepo.getProjectByCode!).mockResolvedValue({
+      projCd: 'PRJ001',
+      totalEmpSanctioned: 50,
+    })
+    vi.mocked(mockRepo.getActiveFreezesForEntity!).mockResolvedValue([])
+    vi.mocked(mockRepo.getExistingJobConsumption!).mockResolvedValue(null)
+    vi.mocked(mockRepo.countConsumedJobsForProject!).mockResolvedValue(1)
+    vi.mocked(mockRepo.getUnpossessedPlots!).mockResolvedValue([])
+
+    const partialFormATx = makeMockTx(ALL_MANDATORY_MILESTONES, {
+      activeContributions: [
+        { id: 'contrib-1', status: employmentConfig.contributionStatuses.ACTIVE },
+        { id: 'contrib-2', status: employmentConfig.contributionStatuses.ACTIVE },
+      ],
+      attachments: [
+        { entity_id: 'contrib-1', file_id: 'signed-form-a-1' },
+      ],
+    })
+
+    const result = await useCase.execute({ applicationId: 'app-forma-partial', tx: partialFormATx })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.all_gates_passed).toBe(false)
+    expect(result.value!.can_appoint).toBe(false)
+    const gate10 = result.value!.gates.find((g) => g.code === 'GATE_10_FORM_A_UPLOADED')
+    expect(gate10?.status).toBe('FAILED')
+    expect(result.value!.blocking_reasons).toContain('Gate 10: Signed Form-A missing for one or more active contributions')
   })
 })
