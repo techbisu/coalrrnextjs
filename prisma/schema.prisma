@@ -508,7 +508,7 @@ model compensation_payroll_line {
   updt_ts                  DateTime
   entry_by                 String?
   updt_by                  String?
-  share_reg_id             String?              @unique(map: "uq_compensation_payroll_line_share", where: raw("((share_reg_id IS NOT NULL) AND ((payment_status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'REVERSED'::character varying, 'VOIDED'::character varying])::text[])))"))
+  share_reg_id             String?              @unique(map: "uq_compensation_payroll_line_share", where: raw("((share_reg_id IS NOT NULL) AND ((payment_status)::text <> ALL (ARRAY[('CANCELLED'::character varying)::text, ('REVERSED'::character varying)::text, ('VOIDED'::character varying)::text])))"))
   claim_id                 String?
   form_i_claim_plot_id     String?              @db.VarChar(36)
   owner_id                 String?              @db.VarChar(64)
@@ -732,7 +732,7 @@ model form_i_claim {
   id                                   String                      @id(map: "pk_claims_form_i_claim")
   claim_code                           String
   proposal_id                          String?                     @db.Uuid
-  share_reg_id                         String?                     @unique(map: "uq_form_i_claim_active_share_reg", where: raw("((share_reg_id IS NOT NULL) AND ((state)::text <> ALL ((ARRAY['REJECTED'::character varying, 'WITHDRAWN'::character varying, 'CANCELLED'::character varying])::text[])))"))
+  share_reg_id                         String?                     @unique(map: "uq_form_i_claim_active_share_reg", where: raw("((share_reg_id IS NOT NULL) AND ((state)::text <> ALL (ARRAY[('REJECTED'::character varying)::text, ('WITHDRAWN'::character varying)::text, ('CANCELLED'::character varying)::text])))"))
   owner_id                             String?                     @db.Uuid
   citizen_id                           String?                     @db.Uuid
   acq_mode_id                          BigInt?
@@ -1365,7 +1365,7 @@ model plot_schedule {
   plot_schedule_land_type   plot_schedule_land_type[]
 
   @@unique([proposal_id, plot_no], map: "plot_schedule_uq")
-  @@unique([proposal_id, plot_id], map: "uq_plot_schedule_proposal_plot_id", where: raw("((plot_id IS NOT NULL) AND (del_ts IS NULL) AND ((acq_status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'WITHDRAWN'::character varying, 'CLOSED'::character varying, 'DROPPED'::character varying])::text[])))"))
+  @@unique([proposal_id, plot_id], map: "uq_plot_schedule_proposal_plot_id", where: raw("((plot_id IS NOT NULL) AND (del_ts IS NULL) AND ((acq_status)::text <> ALL (ARRAY[('CANCELLED'::character varying)::text, ('WITHDRAWN'::character varying)::text, ('CLOSED'::character varying)::text, ('DROPPED'::character varying)::text])))"))
   @@index([district_lgd], map: "idx_plot_schedule_district", where: raw("(del_ts IS NULL)"))
   @@index([mouza_lgd], map: "idx_plot_schedule_mouza", where: raw("(del_ts IS NULL)"))
   @@index([poss_status], map: "idx_plot_schedule_poss_status", where: raw("(del_ts IS NULL)"))
@@ -2086,7 +2086,7 @@ model colony_plot {
   plot_no           String      @db.VarChar(30)
   area_sqm          Decimal     @default(100.00) @db.Decimal(10, 2)
   status            String      @default("VACANT") @db.VarChar(20)
-  allotted_paf_id   String?     @unique(map: "uq_colony_plot_allotment", where: raw("((allotted_paf_id IS NOT NULL) AND ((status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'Cancelled'::character varying, 'VACANT'::character varying])::text[])))")) @db.VarChar(64)
+  allotted_paf_id   String?     @unique(map: "uq_colony_plot_allotment", where: raw("((allotted_paf_id IS NOT NULL) AND ((status)::text <> ALL (ARRAY[('CANCELLED'::character varying)::text, ('Cancelled'::character varying)::text, ('VACANT'::character varying)::text])))")) @db.VarChar(64)
   allotment_ref     String?     @db.VarChar(100)
   allotted_at       DateTime?   @db.Timestamp(6)
   allotted_by       String?     @db.VarChar(64)
@@ -2104,7 +2104,7 @@ model colony_plot {
 model plot_allotment {
   allotment_id      String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   allotment_ref     String     @unique @db.VarChar(100)
-  paf_id            String     @unique(map: "uq_rnr_plot_allotment_paf", where: raw("((paf_id IS NOT NULL) AND ((status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'Cancelled'::character varying])::text[])))")) @db.VarChar(64)
+  paf_id            String     @unique(map: "uq_rnr_plot_allotment_paf", where: raw("((paf_id IS NOT NULL) AND ((status)::text <> ALL (ARRAY[('CANCELLED'::character varying)::text, ('Cancelled'::character varying)::text])))")) @db.VarChar(64)
   colony_code       String     @db.VarChar(50)
   plot_no           String     @db.VarChar(30)
   plot_area_sqm     Decimal    @default(100.00) @db.Decimal(10, 2)
@@ -2279,7 +2279,7 @@ model entitlement_ledger {
   job_serial_no        Int?
   job_serial_code      String?  @unique(map: "uq_entitlement_ledger_job_serial_code") @db.VarChar(40)
 
-  @@unique([share_reg_id, delta_type], map: "uq_entitlement_ledger_share_burn", where: raw("((share_reg_id IS NOT NULL) AND ((delta_type)::text = ANY ((ARRAY['AREA_EXHAUSTED_MONETARY'::character varying, 'JOB_CONSUMED'::character varying])::text[])))"))
+  @@unique([share_reg_id, delta_type], map: "uq_entitlement_ledger_share_burn", where: raw("((share_reg_id IS NOT NULL) AND ((delta_type)::text = ANY (ARRAY[('AREA_EXHAUSTED_MONETARY'::character varying)::text, ('JOB_CONSUMED'::character varying)::text])))"))
   @@index([proj_cd, delta_type], map: "idx_el_proj")
   @@index([form_i_claim_plot_id], map: "idx_el_claim_plot", where: raw("(form_i_claim_plot_id IS NOT NULL)"))
   @@index([proj_cd, job_serial_no], map: "idx_el_job_serial", where: raw("(job_serial_no IS NOT NULL)"))
@@ -2372,7 +2372,7 @@ model order_line {
   order_id         String          @db.Uuid
   source_module    String          @db.VarChar(30)
   payroll_id       String
-  payroll_line_id  String          @unique(map: "uq_dol_once", where: raw("((status IS NOT NULL) AND ((status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'REVERSED'::character varying, 'VOIDED'::character varying])::text[])))"))
+  payroll_line_id  String          @unique(map: "uq_dol_once", where: raw("((status IS NOT NULL) AND ((status)::text <> ALL (ARRAY[('CANCELLED'::character varying)::text, ('REVERSED'::character varying)::text, ('VOIDED'::character varying)::text])))"))
   share_reg_id     String?
   claim_id         String?
   paf_id           String?
@@ -2707,8 +2707,8 @@ model share_register {
 
   @@unique([proposal_id, share_id], map: "uq_share_register_proposal_slice")
   @@unique([proposal_id, plot_id, share_id], map: "uq_share_register_active_slice", where: raw("((share_id IS NOT NULL) AND ((share_status)::text <> 'CANCELLED'::text))"))
-  @@unique([proposal_id, schedule_id, dept_code], map: "uq_share_register_dept_slice", where: raw("(((owner_type)::text = ANY ((ARRAY['GOVT_DEPARTMENT'::character varying, 'FOREST_DEPARTMENT'::character varying])::text[])) AND (dept_code IS NOT NULL) AND ((share_status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'SUPERSEDED'::character varying])::text[])))"))
-  @@unique([proposal_id, schedule_id, owner_id], map: "uq_share_register_unlinked_owner", where: raw("((share_id IS NULL) AND (owner_id IS NOT NULL) AND ((share_status)::text <> ALL ((ARRAY['CANCELLED'::character varying, 'SUPERSEDED'::character varying])::text[])))"))
+  @@unique([proposal_id, schedule_id, dept_code], map: "uq_share_register_dept_slice", where: raw("(((owner_type)::text = ANY (ARRAY[('GOVT_DEPARTMENT'::character varying)::text, ('FOREST_DEPARTMENT'::character varying)::text])) AND (dept_code IS NOT NULL) AND ((share_status)::text <> ALL (ARRAY[('CANCELLED'::character varying)::text, ('SUPERSEDED'::character varying)::text])))"))
+  @@unique([proposal_id, schedule_id, owner_id], map: "uq_share_register_unlinked_owner", where: raw("((share_id IS NULL) AND (owner_id IS NOT NULL) AND ((share_status)::text <> ALL (ARRAY[('CANCELLED'::character varying)::text, ('SUPERSEDED'::character varying)::text])))"))
   @@index([share_id], map: "idx_share_register_khatian_share_id")
   @@index([pan_hash], map: "idx_share_register_pan_hash")
   @@index([claim_id], map: "idx_share_register_claim_id", where: raw("(claim_id IS NOT NULL)"))
@@ -3033,7 +3033,7 @@ model encroachment {
   updt_ts               BigInt?
   acq_proposal          acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction)
 
-  @@index([proposal_id, eviction_status], map: "idx_encroachment_active", where: raw("((eviction_status)::text <> ALL ((ARRAY['DEMOLISHED_VACATED'::character varying, 'CLOSED'::character varying])::text[]))"))
+  @@index([proposal_id, eviction_status], map: "idx_encroachment_active", where: raw("((eviction_status)::text <> ALL (ARRAY[('DEMOLISHED_VACATED'::character varying)::text, ('CLOSED'::character varying)::text]))"))
   @@index([plot_id], map: "idx_encroachment_plot")
   @@index([proposal_id], map: "idx_encroachment_proposal")
   @@schema("possession")

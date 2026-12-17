@@ -296,6 +296,16 @@ updated: 2026-12-03T21:50:00+05:30
 
 ---
 
+### Phase 20: `FORM_A` Resolver, Batched Query, Template, Signature & Additional Info Config Rectification
+**Status:** ✅ Complete
+**Goal:** Rectify `FORM_A` end-to-end across `FormAResolver`, `PrismaDocumentQueryService` batched queries, `Form-A-Template.docx` XML tags, `public.document_template` / `public.document_template_signature` metadata, and `public.document_template_field` user-supplied additional info fields (`FatherName`, `NomineeFatherName`, `NominationReason`, `NomineePanNo`), while wiring DI and PII audit logging in `/api/claims/nomination-form-a/download`.
+**Depends on:** Phase 19 (Citizen Employment Application & Dynamic Signed Document Checklist Workflow)
+**Plans:**
+- [x] `20-01-PLAN.md` (Wave 1) — Repository & Optimized Batch Query + `FormAResolver` Rectification (`IDocumentQueryService.getFormAContext`, zero N+1 `$queryRawUnsafe`, zero `public.nominee_pool WHERE id = $1`, zero phantom column reads, config-driven ownership/acquisition labels in `document-engine.config.ts`, `LandLoserName` casing fix, DI wiring in `ResolverRegistry.ts` & `download/route.ts`, `Container.auditService` PII logging, unit tests)
+- [x] `20-02-PLAN.md` (Wave 2, manual SQL `M120`) — `FORM_A` Template (`Form-A-Template.docx`), Signature Config & Additional Info (`document_template_field`) Config (close `{#Plots}...{/Plots}` & fix `/{OwnershipReference}`, align `{LandClerkSignature}`/`{SurveyorSignature}`/`{ManagerSignature}`, rectify `FORM_A` `module_code` -> `MODULE_CODES.EMPLOYMENT_APP`, add `FatherName`/`NomineeFatherName`/`NominationReason`/`NomineePanNo` `document_template_field` seeds + `M120_rectify_form_a_template_and_fields.sql` + `en`/`hi`/`bn` i18n keys, `dynamic-form.schema.ts` & `FormATemplateAndFields.test.ts`)
+
+---
+
 ## Progress Summary
 
 | Phase | Status | Plans | Complete |
@@ -319,3 +329,4 @@ updated: 2026-12-03T21:50:00+05:30
 | 17 | 🚧 | 1/6 | 17% |
 | 18 | 📋 | 0/9 | 0% |
 | 19 | 📋 | 0/5 | 0% |
+| 20 | ✅ | 2/2 | 100% |
