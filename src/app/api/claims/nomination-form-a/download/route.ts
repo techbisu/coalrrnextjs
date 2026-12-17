@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { FormAResolver } from '@/modules/document-engine/application/resolvers/FormAResolver'
 import { DocxGeneratorEngine, PdfService } from '@/lib/engines'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { db } from '@/lib/db'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { uploadFileUseCase, prepareFileDownloadUseCase } from '@/infrastructure/di/modules/file.di'
+import { resolverRegistry } from '@/infrastructure/di/modules/document-engine.di'
+import { Container } from '@/infrastructure/di/Container'
+import { DOCUMENT_TEMPLATES, FORM_A_CONFIG } from '@/core/config/document-engine.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export async function GET(req: NextRequest) {
   try {
@@ -171,10 +174,10 @@ export async function GET(req: NextRequest) {
       return new NextResponse('Unauthorized to download Form-A document', { status: 401 })
     }
 
-    const resolver = new FormAResolver()
+    const resolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_A)
     const resolved = await resolver.resolve(poolId, { contribution_id: contributionId || undefined })
 
-    if (!resolved.fields || resolved.fields.Status === 'NOT_FOUND') {
+    if (!resolved.fields || resolved.fields.Status === FORM_A_CONFIG.notFoundStatus) {
       return new NextResponse('Nomination pool record not found for Form-A generation', { status: 404 })
     }
 
@@ -202,8 +205,45 @@ export async function GET(req: NextRequest) {
         mimeType = 'application/pdf'
         fileName = `Form-A_${nomineeName}_${safeCode}${contribSuffix}.pdf`
       } catch (pdfErr) {
-        console.warn('[Form-A Download] PDF conversion failed, falling back to DOCX download:', pdfErr)
+        console.warn(
+          '[Form-A Download] PDF conversion failed, falling back to DOCX download:',
+          pdfErr instanceof Error ? pdfErr.message : String(pdfErr)
+        )
       }
+    }
+
+    // PII Read / Download Audit Logging (security.md)
+    const roleScope = citizen
+      ? 'CITIZEN'
+      : actorUser?.roles?.length
+        ? actorUser.roles.join(',')
+        : 'STAFF'
+    try {
+      await Container.auditService.logCustomAction({
+        activity: 'FORM_A_DOWNLOAD',
+        action: 'FORM_A_DOWNLOAD',
+        entityType: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
+        entityId: poolId,
+        userId: actorUser?.id || 'system',
+        ipAddress:
+          req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+          req.headers.get('x-real-ip') ||
+          undefined,
+        userAgent: req.headers.get('user-agent') || undefined,
+        metadata: {
+          action: 'FORM_A_DOWNLOAD',
+          entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
+          entity_id: poolId,
+          contribution_id: contributionId || null,
+          format,
+          role_scope: roleScope,
+        },
+      })
+    } catch (auditErr) {
+      console.warn(
+        '[Form-A Download] Non-fatal audit logging failure:',
+        auditErr instanceof Error ? auditErr.message : String(auditErr)
+      )
     }
 
     // Process through the Global File Service (Upload + Prepare for Watermarking & Auditing)
@@ -250,7 +290,10 @@ export async function GET(req: NextRequest) {
         }
       }
     } catch (fileServiceErr) {
-      console.warn('[Form-A Download] Global file service handling fallback to direct stream:', fileServiceErr)
+      console.warn(
+        '[Form-A Download] Global file service handling fallback to direct stream:',
+        fileServiceErr instanceof Error ? fileServiceErr.message : String(fileServiceErr)
+      )
     }
 
     // Direct stream fallback
@@ -262,7 +305,7 @@ export async function GET(req: NextRequest) {
       },
     })
   } catch (error: any) {
-    console.error('[Download Form-A] Error:', error)
+    console.error('[Download Form-A] Error:', error instanceof Error ? error.message : String(error))
     return new NextResponse(error.message || 'Server Error generating Form-A', { status: 500 })
   }
 }
