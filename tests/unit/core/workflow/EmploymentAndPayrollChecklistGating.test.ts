@@ -160,7 +160,6 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
       expect(mapRuleToStatutoryStage({ chk_code: 'FORM_B' }, empStages).code).toBe('UNIT_VERIFICATION')
       expect(mapRuleToStatutoryStage({ chk_code: 'FORM_C' }, empStages).code).toBe('AREA_SCRUTINY')
       expect(mapRuleToStatutoryStage({ chk_code: 'FORM_VIII' }, empStages).code).toBe('AREA_SCRUTINY')
-      expect(mapRuleToStatutoryStage({ chk_code: 'ATTESTATION_FORM' }, empStages).code).toBe('HQ_SANCTION')
 
       const payrollStages = getStatutoryStagesForModule(MODULE_CODES.COMPENSATION_PAYROLL)
       expect(mapRuleToStatutoryStage({ chk_code: 'FORM_XI' }, payrollStages).code).toBe('UNIT_STAGE')

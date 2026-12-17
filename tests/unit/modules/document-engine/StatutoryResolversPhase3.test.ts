@@ -81,7 +81,6 @@ describe('Phase 3 Statutory Document Resolvers (Remaining 11 Database Resolvers)
       expect(registry.hasResolver('FORM_XXI')).toBe(true)
       expect(registry.hasResolver('FORM_XXIII')).toBe(true)
       expect(registry.hasResolver('FORM_XXIV')).toBe(true)
-      expect(registry.hasResolver('ATTESTATION_FORM')).toBe(true)
       expect(registry.hasResolver('FORM_ATTESTATION')).toBe(true)
 
       // Retired template

@@ -12,17 +12,17 @@ This user manual is divided into 10 operational modules matching the daily respo
 
 ```mermaid
 flowchart TD
-    M1["<b>M01: Project Master & Baselines</b><br>Mine Area, Mouza Mapping, Budget & Acreage Ceilings"] --> M2["<b>M02: Land Acquisition Proposals</b><br>CBA, RFCTLARR, Direct Purchase & Plot Schedules"]
-    M2 --> M3["<b>M03: Citizen Claims & Verification</b><br>Form-I Submission, RoR Match, 21-Day Notice"]
-    M3 --> M4["<b>M04: Compensation Payroll</b><br>Land & Asset Valuations, Solatium, Award Letter"]
-    M2 --> M5["<b>M05: Physical Possession</b><br>Demarcation, GPS Pillars, Satellite Check, Form-IV"]
-    M3 --> M6["<b>M06: PAF Census</b><br>Displaced vs Affected Census, Dwelling RoR, PAN Lock"]
-    M6 --> M7["<b>M07: R&R Asset Payroll</b><br>Statutory Grants, Shifting/House Package, Vulnerability"]
-    M4 --> M8["<b>M08: Disbursement Ledger</b><br>4-Way Gate, Bank DBT Orders, Form-D Ledger, BR-2 XOR Burn"]
+    M1["M01: Project Master & Baselines\nMine Area, Mouza Mapping, Budget & Acreage Ceilings"] --> M2["M02: Land Acquisition Proposals\nCBA, RFCTLARR, Direct Purchase & Plot Schedules"]
+    M2 --> M3["M03: Citizen Claims & Verification\nForm-I Submission, RoR Match, 21-Day Notice"]
+    M3 --> M4["M04: Compensation Payroll\nLand & Asset Valuations, Solatium, Award Letter"]
+    M2 --> M5["M05: Physical Possession\nDemarcation, GPS Pillars, Satellite Check, Form-IV"]
+    M3 --> M6["M06: PAF Census\nDisplaced vs Affected Census, Dwelling RoR, PAN Lock"]
+    M6 --> M7["M07: R&R Asset Payroll\nStatutory Grants, Shifting/House Package, Vulnerability"]
+    M4 --> M8["M08: Disbursement Ledger\n4-Way Gate, Bank DBT Orders, Form-D Ledger, BR-2 XOR Burn"]
     M7 --> M8
     M5 --> M8
-    M3 --> M9["<b>M09: Employment Management</b><br>1-Job-per-PAN Check, Land Pooling, Female Counselling"]
-    M6 --> M10["<b>M10: Resettlement Colony</b><br>Colony Master, Plot Demarcation, PAF Allotment & Handover"]
+    M3 --> M9["M09: Employment Management\nForm-A Pooling, 10-Stage Workflow, Milestones, GM (L&RE) Appointment"]
+    M6 --> M10["M10: Resettlement Colony\nColony Master, Plot Demarcation, PAF Allotment & Handover"]
 ```
 
 ### Table of Contents
@@ -30,14 +30,14 @@ flowchart TD
 | Module Document | Scope & Statutory Purpose | Primary Operating Roles |
 |:---|:---|:---|
 | [**M01: Project Management**](./M01_Project_Management.md) | Project Master Setup, Area/Unit Mapping, Mouza Tagging, Baseline Ceilings, Project Baseline Lock | Area General Manager, Planning GM, System Admin |
-| [**M02: Land Acquisition**](./M02_Land_Acquisition.md) | Proposals (CBA Mode 1, RFCTLARR Mode 2, Direct Purchase Mode 6), Plot Schedules, Golden Invariant ($B + C \equiv T$), Form-XVI, Form-VII, Multi-tier Forward/Return, ZIP Docket | Colliery Surveyor, Area Revenue Officer, GM LRE, Director |
+| [**M02: Land Acquisition**](./M02_Land_Acquisition.md) | Proposals (CBA Mode 1, RFCTLARR Mode 2, Direct Purchase Mode 6), Plot Schedules, Golden Invariant ($B + C \equiv T$), Form-XVI, Form-VII, Multi-tier Forward/Return, ZIP Docket | Colliery Surveyor, Area Revenue Officer, HQ L&RE, GM L&RE |
 | [**M03: Citizen Claims**](./M03_Citizen_Claims.md) | Citizen Portal Onboarding, Form-I Land Claim Submission, Identity & Bank Account Verification, Share Register Reconciliation, Form-III Public Notice | Land Loser Citizen, Unit Land Clerk, Revenue Officer |
 | [**M04: Compensation Payroll**](./M04_Compensation_Payroll.md) | Compensation Batch Creation, Land Base Rate, Asset Valuations (Structures/Trees), 100%/30% Solatium, 12% p.a. Escalation, 4-Eye Anti-Duplication Certificate | Revenue Officer, Area Finance Manager, GM Finance |
 | [**M05: Physical Possession**](./M05_Physical_Possession.md) | 5-Year Mining Schedule Chunking, Boundary Demarcation Pillars ($P_1 \dots P_n$), GPS Accuracy & Closure Check, Satellite Freeze Ray-Cast, Form-IV ₹10 Stamp Paper, Collector Sign-off | Surveyor, Colliery Manager, District Collector |
 | [**M06: PAF Census**](./M06_PAF_Census.md) | Household Survey, Family Head & Member Rosters, Dwelling & Asset Enumeration, Displaced vs Affected Classification (BR-46), PAN Validation, Census Baseline Lock | Welfare Officer, Revenue Inspector, Project Officer |
-| [**M07: R&R Asset Payroll**](./M07_RnR_Asset_Payroll.md) | R&R Package Batch Creation, Materializing Locked PAFs, Statutory Cash Grants (Subsistence, Shifting, Cattle Shed), Vulnerability Assistance, R&R Award Sanction | Area R&R Officer, Area Finance Manager, Director (Personnel) |
+| [**M07: R&R Asset Payroll**](./M07_RnR_Asset_Payroll.md) | R&R Package Batch Creation, Materializing Locked PAFs, Statutory Cash Grants (Subsistence, Shifting, Cattle Shed), Vulnerability Assistance, R&R Award Sanction | Area R&R Officer, Area Finance Manager, HQ L&RE / GM L&RE |
 | [**M08: Disbursement Ledger**](./M08_Disbursement_Ledger.md) | 4-Way Convergence Gate, Payment Order Generation, Batch CSV Export to SBI/PFMS, Return File UTR Settlement, BR-2 XOR Entitlement Burn, Cryptographic Form-D Ledger | Area Finance Officer, Cashier, General Manager Finance |
-| [**M09: Employment Management**](./M09_Employment_Management.md) | Lifetime 1-Job-per-PAN Gate (BR-1), 28-Form SOP Matrix, Nominee Land Pooling ($\ge 2.0000$ Ac BR-10), Patta Land Verification (Forms XVIII–XX), Form-XXIII Female Counselling (BR-11), 21-Day Notice Freeze, Screening Committee, Atomic Appointment | Area Personnel Manager, ALDO, GM L&RE, Screening Committee |
+| [**M09: Employment Management**](./M09_Employment_Management.md) | End-to-End Nomination to Appointment (10 Workflow Stages): Land Pooling (≥ 2.00 ac), Form-A/V/VI & Document Center, Unit Proposal, Area Scrutiny, HQ (L&RE) Screening & Offline Milestones, 21-Day Notice, Medical Board, 10 Readiness Checks & GM (L&RE) Appointment | Citizen/Nominee, Colliery Manager, Area Land Officer, Area GM, Land Officer (L&RE), GM (L&RE) |
 | [**M10: Resettlement Colony**](./M10_Resettlement_Colony.md) | Colony Master Demarcation, Residential Plot Earmarking, Displaced PAF Pairing, Allotment Certificate Generation, Ground Possession Handover | Town Planner, Area Civil Engineer, Project Officer |
 
 ---
@@ -48,17 +48,17 @@ The COALRR platform natively branches its workflow state machines, calculation e
 
 ```mermaid
 flowchart TD
-    REGIME{"<b>Select Statutory Regime</b>"}
+    REGIME{"Select Statutory Regime"}
     
-    REGIME -->|Mode 1| CBA["<b>CBA Act 1957 (Mode 1)</b><br>Coal Bearing Areas Act"]
-    REGIME -->|Mode 2| RFCTLARR["<b>RFCTLARR Act 2013 (Mode 2)</b><br>Fair Compensation & Transparency"]
-    REGIME -->|Mode 6| DP["<b>Direct Purchase (Mode 6)</b><br>Bilateral Negotiated Deed"]
+    REGIME -->|Mode 1| CBA["CBA Act 1957 (Mode 1)\nCoal Bearing Areas Act"]
+    REGIME -->|Mode 2| RFCTLARR["RFCTLARR Act 2013 (Mode 2)\nFair Compensation & Transparency"]
+    REGIME -->|Mode 6| DP["Direct Purchase (Mode 6)\nBilateral Negotiated Deed"]
     
-    CBA --> CBA_FLOW["• Gazette: Sec 4, 7, 9<br>• Solatium: <b>30%</b><br>• Escalation: <b>12% p.a.</b> from Sec 9<br>• Vesting: Automatic Central Govt<br>• Possession Gate: Mandatory Form-IV"]
+    CBA --> CBA_FLOW["• Gazette: Sec 4, 7, 9\n• Solatium: 30%\n• Escalation: 12% p.a. from Sec 9\n• Vesting: Automatic Central Govt\n• Possession Gate: Mandatory Form-IV"]
     
-    RFCTLARR --> RFCTLARR_FLOW["• Gazette: Sec 11, 15, 19, 21<br>• Solatium: <b>100%</b><br>• Escalation: <b>12% p.a.</b> from Sec 11<br>• Multiplier: 1.0x (Urban) to 2.0x (Rural)<br>• Possession Gate: Mandatory Form-IV"]
+    RFCTLARR --> RFCTLARR_FLOW["• Gazette: Sec 11, 15, 19, 21\n• Solatium: 100%\n• Escalation: 12% p.a. from Sec 11\n• Multiplier: 1.0x (Urban) to 2.0x (Rural)\n• Possession Gate: Mandatory Form-IV"]
     
-    DP --> DP_FLOW["• No Gazette Notification<br>• Solatium: <b>0%</b> (Commercial Price)<br>• Escalation: <b>0%</b><br>• Sale Deed: Sub-Registrar Office<br>• Possession Gate: Bypassed by Deed Reg"]
+    DP --> DP_FLOW["• No Gazette Notification\n• Solatium: 0% (Commercial Price)\n• Escalation: 0%\n• Sale Deed: Sub-Registrar Office\n• Possession Gate: Bypassed by Deed Reg"]
 ```
 
 ### Detailed Statutory Comparison Matrix
@@ -103,29 +103,39 @@ Field land acquisition across coal mining belts encounters frequent administrati
 
 ---
 
-## 4. User Roles, Tiers & Permissions
+## 4. User Roles, Organizational Levels & Offline Authorities
 
-Access control in COALRR is governed by a strict 4-Tier Organizational Scope Hierarchy:
-$$\text{UNIT} \subset \text{AREA} \subset \text{HQ} \subset \text{BOARD}$$
+Access control in COALRR is strictly organized into **three operational software login levels** (`UNIT`, `AREA`, and `HQ (L&RE)`), plus the separate **Citizen Portal** for landowners and nominees:
 
-### 4.1 Role Directory
+```
+UNIT (Colliery / Mine Office)  →  AREA (Area GM Office)  →  HQ (L&RE Department Only)
+```
 
-1. **Unit Level (Colliery / Mine Office)**
-   - `Land Clerk`: Assists citizens with claim intake, uploads scanned physical deeds, and updates draft land records.
-   - `Surveyor`: Conducts cadastral polygon mapping, boundary pillar demarcation ($P_1 \dots P_n$), and GPS closure error calculations.
-   - `Colliery Manager / Mine Agent`: Endorses operational necessity, reviews field inspection reports, and signs Form-IV possession hand-over.
-2. **Area Level (Area General Manager's Office)**
-   - `Revenue Officer / Area Land Officer`: Reviews cadastral schedules, verifies Khatian ownership records, scrutinizes Form-I claims, and signs Form-XVI certificates.
-   - `Area Finance Manager (AFM)`: Vets compensation payroll batches, verifies bank mandates, endorses 4-eye anti-duplication certificates, and sanctions disbursement payment orders.
-   - `Area General Manager (AGM)`: Exercises administrative sanction over proposal forwardings, employment screening nominations, and colony plot earmarking.
-3. **Headquarters Level (HQ ECL / CIL)**
-   - `GM (Land, Revenue & Estate - LRE)`: Conducts apex technical scrutiny of land proposals, validates gazette notifications, and cross-checks mine boundary overlaps.
-   - `GM (Planning)`: Verifies mining feasibility, 5-year coal extraction schedule chunking, and baseline project budget alignment.
-   - `GM (Finance)`: Vets statutory compensation rate revisions and apex financial releases.
-4. **Apex / Board Level**
-   - `Director (Technical / Personnel / Finance)`: Grants formal statutory consent for acquisitions, R&R schemes, and employment rolls.
-   - `Chairman & Managing Director (CMD)`: Issues administrative sanction for apex land proposals and gazette submissions to the Ministry of Coal.
-   - `Super Administrator`: Manages system parameters, RBAC assignments, audit logs, and master cadastral dictionaries.
+> [!IMPORTANT]
+> **HQ Login Boundary & Offline Corporate Approvals**:
+> At Corporate Headquarters (`HQ`), **only officers of the Land & Revenue / Estate (L&RE) Department and the General Manager (GM L&RE)** operate inside the software. All apex corporate authorities and external statutory bodies — including **Director (Personnel)**, **Director (Technical)**, **Director (Finance)**, **Chairman-cum-Managing Director (CMD)**, **Corporate Board of Directors**, **Ministry of Coal**, **HQ 3-Member Screening Committee**, **Colliery/Apex Medical Board**, and **District Police** — operate **offline** with no interactive software login accounts. Their signed approvals, committee minutes, sanctions, and clearances are recorded into the system by HQ (L&RE) or Area officers on the **Milestones** tab (with letter reference numbers, dates, and scanned PDF copies).
+
+### 4.1 Software Login Levels & Roles
+
+1. **Unit Level (`UNIT` — Colliery / Mine Office)**
+   - **Unit Land Clerk / Dealing Clerk**: Assists citizens, verifies revenue records, uploads supporting land documents, and downloads/uploads signed Form-XVI and Form-VII copies from Module 2 when processing employment files.
+   - **Unit Surveyor**: Conducts cadastral polygon mapping, boundary pillar demarcation ($P_1 \dots P_n$), GPS survey checks, and Mine Working Plan overlays.
+   - **Colliery Manager / Mine Agent**: Endorses operational necessity, accepts and verifies employment intake files, drafts Unit Advisory Proposals, signs Form-B and Form-IV possession hand-over, and forwards files to the Area Office.
+2. **Area Level (`AREA` — Area General Manager's Office)**
+   - **Area Land Officer (ALDO / Revenue Officer)**: Scrutinizes land titles, Khatian ownership records, Form-I claims, exhaustion/quota sheets, original certificates, and Patta land records; signs Area-stage certificates (including Form-XVI in M02 and Area employment forms in M09).
+   - **Area Finance Manager (AFM)**: Vets compensation payroll batches, verifies bank mandates, endorses 4-eye anti-duplication certificates, and sanctions disbursement payment orders.
+   - **Area General Manager (Area GM)**: Exercises administrative review over Area proposal forwardings, Area Land Cell recommendations (Form-XIII), conditional female nominee counselling (Form-XXIII) and Patta agreements (Form-XX), and colony plot earmarking.
+3. **Corporate Headquarters Level (`HQ` — L&RE Department Only)**
+   - **Land Officer (L&RE)**: Conducts HQ-level scrutiny of land proposals and employment dossiers, prepares HQ legal agreements and attestation forms, records offline corporate/committee/police/medical clearances on the **Milestones** tab, and schedules Medical Board examinations.
+   - **General Manager (GM L&RE)**: Oversees HQ L&RE operations, approves the **21-Day Public Website Notice**, verifies all statutory readiness checks, and serves as the **sole final authority** who executes the **Appointment Order** and allocates the permanent Job Serial Code.
+   - **System / Super Administrator**: Manages system configuration, user role/scope assignments, and audit settings.
+
+### 4.2 Offline Authorities (No Software Login — Recorded via Milestones)
+
+- **Corporate Board of Directors**: Board resolutions sanctioning land acquisition or employment cases.
+- **Chairman-cum-Managing Director (CMD)**: Executive sanction orders (recorded after Corporate Board sanction where required).
+- **Functional Directors (Director Personnel / Technical / Finance)**: Administrative consents and sanctions recorded via scanned signed orders.
+- **HQ 3-Member Screening Committee, Medical Board & District Police**: Committee minutes, Form-O medical fitness certificates, and police character verification reports recorded under the **Milestones** and **Medical Board** tabs.
 
 ---
 

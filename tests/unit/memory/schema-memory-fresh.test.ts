@@ -67,9 +67,9 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
     const headerFks = parseInt(fksMatch![1], 10)
 
 
-    expect(headerTables).toBe(129)
+    expect(headerTables).toBe(132)
     expect(headerViews).toBe(10)
-    expect(headerFks).toBe(120)
+    expect(headerFks).toBe(123)
     expect(headerApplied).toBe(61)
     expect(headerUnexec).toBe(0)
 
@@ -115,7 +115,7 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
       sumViews += vws
     }
 
-    expect(sumTables).toBe(129)
+    expect(sumTables).toBe(132)
     expect(sumViews).toBe(10)
   })
 
@@ -127,7 +127,7 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
     // Table rows: | `source.table.col` | `target.table.col` | `conname` | STATUS |
     const fkRowRegex = /\|\s*`([a-z_]+\.[a-z0-9_]+\.[a-z0-9_]+)`\s*\|\s*`([a-z_]+\.[a-z0-9_]+\.[a-z0-9_]+)`\s*\|\s*`([^`]+)`\s*\|\s*([^|]+)\s*\|/g
     const fkRows = [...fkSection![0].matchAll(fkRowRegex)]
-    expect(fkRows.length).toBe(120)
+    expect(fkRows.length).toBe(123)
 
     for (const row of fkRows) {
       const [, src, tgt, , status] = row

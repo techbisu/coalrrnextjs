@@ -19,9 +19,12 @@ import { ITransactionManager, TxClient } from '@/core/database/ITransactionManag
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 import { EventBus } from '@/core/notifications/EventBus'
 import { MODULE_CODES, ACQ_MODE_ID, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { ReleasePlotsToM3UseCase } from '@/application/use-cases/land-acquisition/ReleasePlotsToM3UseCase'
+import { db } from '@/lib/db'
 import { nowEpoch } from '@/shared/utils/epoch'
-import crypto from 'crypto'
+import {
+  getVestingWindowStatesForMode,
+} from '@/core/config/claims.config'
 
 export interface OpenClaimsWindowDTO {
   proposalId: string
@@ -32,6 +35,7 @@ export interface OpenClaimsWindowDTO {
   notificationDocumentId?: string | null
   notificationAuthority?: string | null
   force?: boolean
+  tx?: TxClient
   skipTransaction?: boolean
 }
 
@@ -48,40 +52,11 @@ export interface OpenClaimsWindowResult {
 }
 
 /**
- * Maps acquisition mode to its vesting (claims-open) milestone trigger event.
- */
-function vestingTriggerEventForMode(modeId: number): string {
-  if (modeId === ACQ_MODE_ID.CBA) return 'SECTION_11_NOTIFIED'
-  if (modeId === ACQ_MODE_ID.RFCTLARR) return 'SEC_19_NOTIFIED'
-  return 'DEED_EXECUTED'
-}
-
-/**
  * Valid states per mode for opening the claims window (vesting milestone or later).
  * Pre-vesting states are excluded.
  */
 function validStatesForMode(modeId: number): string[] {
-  if (modeId === ACQ_MODE_ID.CBA) {
-    return [
-      WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S11_PUBLISHED,
-      WORKFLOW_STATES.LAND_SCHEDULE_CBA.MUTATION_PENDING,
-      WORKFLOW_STATES.LAND_SCHEDULE_CBA.PUBLISHED,
-    ]
-  }
-  if (modeId === ACQ_MODE_ID.RFCTLARR) {
-    return [
-      WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.SEC19_PUBLISHED,
-      WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.MUTATION_PENDING,
-      WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.PUBLISHED,
-    ]
-  }
-  // Direct Purchase (Mode 6) and other consensual / deed-based modes
-  return [
-    WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED,
-    WORKFLOW_STATES.LAND_SCHEDULE_DP.COMPENSATION_PENDING,
-    WORKFLOW_STATES.LAND_SCHEDULE_DP.MUTATION_PENDING,
-    WORKFLOW_STATES.LAND_SCHEDULE_DP.PUBLISHED,
-  ]
+  return [...getVestingWindowStatesForMode(modeId)]
 }
 
 export class OpenClaimsWindowUseCase
@@ -95,7 +70,7 @@ export class OpenClaimsWindowUseCase
     prisma?: any
   }) {
     this.transactionManager = options?.transactionManager ?? new PrismaTransactionManager()
-    this.prisma = options?.prisma ?? (globalThis as any).db
+    this.prisma = options?.prisma ?? db
   }
 
   async execute(dto: OpenClaimsWindowDTO): Promise<Result<OpenClaimsWindowResult>> {
@@ -104,7 +79,7 @@ export class OpenClaimsWindowUseCase
         return Fail('PROPOSAL_ID_REQUIRED: proposalId must be specified')
       }
 
-      const result = await this.transactionManager.runInTransaction(async (tx: any) => {
+      const runWindowWork = async (tx: any): Promise<OpenClaimsWindowResult> => {
         const proposal = await tx.acq_proposal.findUnique({
           where: { proposal_id: dto.proposalId },
         })
@@ -121,34 +96,6 @@ export class OpenClaimsWindowUseCase
             `PROPOSAL_NOT_STATUTORILY_VESTED: Proposal is at status "${currentStatus}". ` +
             `Claims window opens at vesting milestone.`
           )
-        }
-
-        // GAP-6: Idempotency guard — if m3_triggered_at is set and window still open, short-circuit
-        if (!dto.force && proposal.m3_triggered_at) {
-          try {
-            const existingPub = await tx.$queryRaw`
-              SELECT window_expires_ts FROM claims.notification_publication
-              WHERE proposal_id = ${dto.proposalId}::uuid
-                AND publication_type = 'CLAIM_INTAKE'
-                AND window_expires_ts > ${nowEpoch()}
-              LIMIT 1;
-            `
-            if (existingPub && existingPub.length > 0) {
-              return {
-                proposalId: dto.proposalId,
-                totalPlots: 0,
-                eligiblePlotsCount: 0,
-                droppedPlotsCount: 0,
-                annexureBPlotsCount: 0,
-                windowDays: 21,
-                windowExpiresTs: 0,
-                m3TriggeredAt: Number(proposal.m3_triggered_at),
-                status: 'CLAIMS_OPEN'
-              } as any
-            }
-          } catch {
-            // publication table may not exist; proceed anyway
-          }
         }
 
         // Query all active plot schedules
@@ -198,71 +145,89 @@ export class OpenClaimsWindowUseCase
         }
 
         const nowEpochTs = nowEpoch()
+        const windowDays = 21
+        const isDirectPurchase = modeId === ACQ_MODE_ID.DIRECT_PURCHASE
         const eligibleScheduleIds = eligiblePlots.map((p: any) => p.schedule_id)
 
-        // Mark eligible plots PUBLISHED-for-claims
-        await tx.plot_schedule.updateMany({
-          where: { schedule_id: { in: eligibleScheduleIds } },
-          data: {
-            acq_status: 'PUBLISHED',
-            updt_ts: nowEpochTs,
-            updt_by: String(dto.actorUserId || 'system').slice(0, 10),
-          } as any,
-        })
+        // GAP-6 Idempotency guard: use persisted claims.notification_publication / plot + share_register state
+        if (!dto.force) {
+          let activePublicationExpiresTs = 0
+          let hasActivePublication = false
+          if (typeof tx.$queryRaw === 'function') {
+            try {
+              const existingPub = await tx.$queryRaw`
+                SELECT window_expires_ts FROM claims.notification_publication
+                WHERE proposal_id = ${dto.proposalId}::uuid
+                  AND publication_type = 'CLAIM_INTAKE'
+                  AND window_expires_ts > ${nowEpochTs}
+                LIMIT 1;
+              `
+              if (existingPub && existingPub.length > 0) {
+                hasActivePublication = true
+                activePublicationExpiresTs = Number(existingPub[0].window_expires_ts ?? 0)
+              }
+            } catch {
+              // notification_publication table may be absent in unit mocks
+            }
+          }
 
-        // Resolve pool_id from proposal's project (employment_nominee_pool links via proj_cd)
-        let poolId = ''
-        try {
-          const pool = await tx.employment_nominee_pool.findFirst({
-            where: { proj_cd: proposal.proj_cd },
-            select: { pool_id: true },
-          })
-          poolId = pool?.pool_id || ''
-        } catch {
-          // pool may not exist yet; share register entries will use empty pool_id
-        }
-
-        // POPULATE SHARE REGISTER at vesting milestone (CBA/RFCTLARR/DP)
-        // Creates UNCLAIMED slices so citizens can submit Form-I claims against them
-        const existingShares = await tx.employment_nominee_pool_contribution.findMany({
-          where: {
-            proposal_id: dto.proposalId,
-          },
-        })
-
-        if (existingShares.length === 0 && poolId) {
-          const shareRegisterEntries = eligiblePlots.map((p: any) => ({
-            id: crypto.randomUUID(),
-            pool_id: poolId,
-            share_reg_id: `SRG-${dto.proposalId}-${p.schedule_id}`,
-            proposal_id: dto.proposalId,
-            schedule_id: p.schedule_id,
-            form_i_claim_id: null,
-            share_acres: p.available_area != null ? Number(p.available_area) : Number(p.total_ror_area || 0) - Number(p.previously_purchased_area || 0),
-            status: 'UNCLAIMED',
-            owner_type: 'CITIZEN',
-            nomination_source: 'PORTAL',
-            entry_by: String(dto.actorUserId || 'system'),
-          } as any))
-
-          if (shareRegisterEntries.length > 0) {
-            await tx.employment_nominee_pool_contribution.createMany({
-              data: shareRegisterEntries,
+          const allPlotsPublished = eligiblePlots.every((p: any) => p.acq_status === 'PUBLISHED')
+          let shareRegisterReady = isDirectPurchase
+          if (!isDirectPurchase && allPlotsPublished && typeof tx.share_register?.findMany === 'function') {
+            const existingShares = await tx.share_register.findMany({
+              where: {
+                proposal_id: dto.proposalId,
+                schedule_id: { in: eligibleScheduleIds },
+              },
             })
+            const lockedBySchedule = new Set(
+              (existingShares || [])
+                .filter((sr: any) => sr.register_locked_ts !== null && sr.register_locked_ts !== undefined)
+                .map((sr: any) => String(sr.schedule_id))
+            )
+            shareRegisterReady = eligibleScheduleIds.every((id: any) => lockedBySchedule.has(String(id)))
+          }
+
+          if ((hasActivePublication || allPlotsPublished) && shareRegisterReady) {
+            return {
+              proposalId: dto.proposalId,
+              totalPlots: allPlots.length,
+              eligiblePlotsCount: eligiblePlots.length,
+              droppedPlotsCount: droppedCount,
+              annexureBPlotsCount: annexureBCount,
+              windowDays,
+              windowExpiresTs: activePublicationExpiresTs,
+              m3TriggeredAt: Number(nowEpochTs),
+              status: 'CLAIMS_OPEN',
+            }
           }
         }
 
-        // Lock share register (stamp register_locked_ts) so Gate 3 in SubmitClaimUseCase passes
-        await tx.employment_nominee_pool.updateMany({
-          where: { proposal_id: dto.proposalId },
-          data: {
-            register_locked_ts: nowEpochTs,
-            register_locked_by: String(dto.actorUserId || 'system'),
-          } as any,
-        })
+        if (!isDirectPurchase) {
+          // CBA / RFCTLARR: Delegate claims.share_register seeding, locking & plot_schedule release to ReleasePlotsToM3UseCase
+          const releaseUseCase = new ReleasePlotsToM3UseCase({ prisma: tx })
+          const releaseRes = await releaseUseCase.execute({
+            proposalId: dto.proposalId,
+            actorUserId: dto.actorUserId,
+            skipTransaction: true,
+            preserveProposalStatus: true,
+          })
+          if (releaseRes.isFailure) {
+            throw new Error(releaseRes.error || 'Failed to release plots to Module 3')
+          }
+        } else if (typeof tx.plot_schedule?.updateMany === 'function') {
+          // Direct Purchase (Claim-First): mark plots PUBLISHED while leaving claims.share_register unseeded
+          await tx.plot_schedule.updateMany({
+            where: { schedule_id: { in: eligibleScheduleIds } },
+            data: {
+              acq_status: 'PUBLISHED',
+              updt_ts: nowEpochTs,
+              updt_by: String(dto.actorUserId || 'system').slice(0, 10),
+            } as any,
+          })
+        }
 
         // Create/update notification_publication with 21-day window
-        const windowDays = 21
         const expiresTs = nowEpochTs + BigInt(windowDays * 24 * 60 * 60)
 
         const gazetteRef =
@@ -272,53 +237,68 @@ export class OpenClaimsWindowUseCase
           proposal.deed_reg_no ||
           null
 
-        try {
-          const existingPub = await tx.$queryRaw`
-            SELECT publication_id FROM claims.notification_publication
-            WHERE proposal_id = ${dto.proposalId}::uuid
-              AND publication_type = 'CLAIM_INTAKE'
-            LIMIT 1;
-          `
+        if (typeof tx.$queryRaw === 'function' && typeof tx.$executeRaw === 'function') {
+          try {
+            const existingPub = await tx.$queryRaw`
+              SELECT publication_id FROM claims.notification_publication
+              WHERE proposal_id = ${dto.proposalId}::uuid
+                AND publication_type = 'CLAIM_INTAKE'
+              LIMIT 1;
+            `
 
-          if (!existingPub || existingPub.length === 0) {
-            await tx.$executeRaw`
-              INSERT INTO claims.notification_publication (
-                publication_type, entity_type, entity_id, proposal_id,
-                window_days, published_ts, window_expires_ts, is_window_clear, gazette_ref
-              ) VALUES (
-                'CLAIM_INTAKE', ${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE},
-                ${dto.proposalId}::uuid, ${dto.proposalId}::uuid,
-                ${windowDays}, ${nowEpochTs}, ${expiresTs}, false, ${gazetteRef}
-              );
-            `
-          } else {
-            await tx.$executeRaw`
-              UPDATE claims.notification_publication
-              SET published_ts = ${nowEpochTs},
-                  window_expires_ts = ${expiresTs},
-                  is_window_clear = false,
-                  gazette_ref = COALESCE(${gazetteRef}, gazette_ref)
-              WHERE proposal_id = ${dto.proposalId}::uuid AND publication_type = 'CLAIM_INTAKE';
-            `
+            if (!existingPub || existingPub.length === 0) {
+              await tx.$executeRaw`
+                INSERT INTO claims.notification_publication (
+                  publication_type, entity_type, entity_id, proposal_id,
+                  window_days, published_ts, window_expires_ts, is_window_clear, gazette_ref
+                ) VALUES (
+                  'CLAIM_INTAKE', ${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE},
+                  ${dto.proposalId}::uuid, ${dto.proposalId}::uuid,
+                  ${windowDays}, ${nowEpochTs}, ${expiresTs}, false, ${gazetteRef}
+                );
+              `
+            } else {
+              await tx.$executeRaw`
+                UPDATE claims.notification_publication
+                SET published_ts = ${nowEpochTs},
+                    window_expires_ts = ${expiresTs},
+                    is_window_clear = false,
+                    gazette_ref = COALESCE(${gazetteRef}, gazette_ref)
+                WHERE proposal_id = ${dto.proposalId}::uuid AND publication_type = 'CLAIM_INTAKE';
+              `
+            }
+          } catch (pubErr: any) {
+            console.warn('[OpenClaimsWindowUseCase] notification_publication warning:', pubErr?.message)
           }
-        } catch (pubErr: any) {
-          console.warn('[OpenClaimsWindowUseCase] notification_publication warning:', pubErr?.message)
         }
 
-        // Update proposal with m3 trigger info
-        await tx.acq_proposal.update({
-          where: { proposal_id: proposal.proposal_id },
-          data: {
-            m3_triggered_at: new Date(),
-            m3_triggered_by: String(dto.actorUserId || 'system'),
-            updt_ts: nowEpochTs,
-            updt_by: String(dto.actorUserId || 'system').slice(0, 20),
-            ...(dto.notificationRefNo ? { m3_notification_ref_no: dto.notificationRefNo } : {}),
-            ...(dto.notificationDate ? { m3_notification_date: new Date(dto.notificationDate) } : {}),
-            ...(dto.notificationDocumentId ? { m3_notification_doc_id: dto.notificationDocumentId } : {}),
-            ...(dto.notificationAuthority ? { m3_notification_authority: dto.notificationAuthority } : {}),
-          } as any,
-        })
+        // Touch schema-valid audit columns on acq_proposal
+        if (typeof tx.acq_proposal?.update === 'function') {
+          await tx.acq_proposal.update({
+            where: { proposal_id: proposal.proposal_id },
+            data: {
+              updt_ts: nowEpochTs,
+              updt_by: String(dto.actorUserId || 'system').slice(0, 20),
+            },
+          })
+        }
+
+        // Publish PLOTS_RELEASED_TO_M3 inside the transaction via transactional outbox
+        await EventBus.publish(
+          {
+            event_name: 'PLOTS_RELEASED_TO_M3',
+            module: MODULE_CODES.FORM_I_CLAIM,
+            entity_id: dto.proposalId,
+            user_id: String(dto.actorUserId || 'system'),
+            data: {
+              proposal_id: dto.proposalId,
+              released_plots_count: eligiblePlots.length,
+              total_plots: allPlots.length,
+              actor: dto.actorUserId || 'system',
+            },
+          },
+          tx
+        )
 
         return {
           proposalId: proposal.proposal_id,
@@ -328,24 +308,16 @@ export class OpenClaimsWindowUseCase
           annexureBPlotsCount: annexureBCount,
           windowDays,
           windowExpiresTs: Number(expiresTs),
-          m3TriggeredAt: nowEpochTs,
-          status: 'CLAIMS_OPEN'
-        } as any
-      })
+          m3TriggeredAt: Number(nowEpochTs),
+          status: 'CLAIMS_OPEN',
+        }
+      }
 
-      // Emit domain events outside transaction (after commit)
-      await EventBus.publish({
-        event_name: 'PLOTS_RELEASED_TO_M3',
-        module: MODULE_CODES.FORM_I_CLAIM,
-        entity_id: dto.proposalId,
-        user_id: String(dto.actorUserId || 'system'),
-        data: {
-          proposal_id: dto.proposalId,
-          released_plots_count: result.eligiblePlotsCount,
-          total_plots: result.totalPlots,
-          actor: dto.actorUserId || 'system',
-        },
-      })
+      const result = dto.tx
+        ? await runWindowWork(dto.tx)
+        : dto.skipTransaction
+          ? await runWindowWork(this.prisma)
+          : await this.transactionManager.runInTransaction(runWindowWork)
 
       return Ok(result)
     } catch (err: any) {

@@ -84,7 +84,7 @@ export class TriggerM3ClaimsUseCase
           WORKFLOW_STATES.LAND_SCHEDULE_CBA.PUBLISHED,
         ],
         notificationType: 'SECTION_11',
-        freezeTriggerEvent: 'S11_NOTIFIED',
+        freezeTriggerEvent: 'S9_NOTIFIED',
       }
     }
 
@@ -379,7 +379,6 @@ export class TriggerM3ClaimsUseCase
             m3_notification_doc_id: dto.notificationDocumentId || null,
             m3_notification_authority: dto.notificationAuthority || null,
             m3_triggered_at: new Date(),
-            m3_triggered_by: String(actor),
           },
         })
 

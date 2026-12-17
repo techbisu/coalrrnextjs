@@ -47,12 +47,6 @@ vi.mock('@/core/workflow/services/ProposalMilestoneProgressionService', () => ({
   },
 }))
 
-vi.mock('@/core/workflow/services/WorkflowReactionService', () => ({
-  workflowReactionService: {
-    handleEvent: vi.fn().mockResolvedValue(undefined),
-  },
-}))
-
 describe('Milestone Workflow Claim Validation (BR-30 Desk Exclusivity)', () => {
   const entityType = CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
   const entityId = 'prop-claim-test-123'
@@ -351,7 +345,7 @@ describe('Milestone Workflow Claim Validation (BR-30 Desk Exclusivity)', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             milestone_code: 'SEC_4_NOTIFIED',
-            module_code: MODULE_CODES.LAND_SCHEDULE,
+            module_code: MODULE_CODES.LAND_SCHEDULE_CBA,
             is_active: true,
           }),
         })

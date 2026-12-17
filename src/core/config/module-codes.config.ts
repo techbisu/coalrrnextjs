@@ -131,7 +131,7 @@ export function normalizeCheckableEntityType(rawType?: string | null): Checkable
   ) {
     return CHECKABLE_ENTITY_TYPES.PROJECT
   }
-  if (upper === 'PAF_FAMILY' || upper === 'PAF' || lower === 'paf_family') {
+  if (upper === 'PAF_FAMILY' || upper === 'PAF' || upper === 'PAF_CENSUS' || lower === 'paf_family' || lower === 'paf_census') {
     return CHECKABLE_ENTITY_TYPES.PAF_FAMILY
   }
   if (upper === 'PAF_ASSET' || lower === 'paf_asset') {

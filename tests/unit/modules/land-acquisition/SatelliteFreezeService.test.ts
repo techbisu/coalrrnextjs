@@ -70,12 +70,12 @@ describe('SatelliteFreezeService', () => {
         where: {
           proposal_id_trigger_event: {
             proposal_id: 'prop-123',
-            trigger_event: 'CBA_SEC_9',
+            trigger_event: 'S9_NOTIFIED',
           },
         },
         create: expect.objectContaining({
           proposal_id: 'prop-123',
-          trigger_event: 'CBA_SEC_9',
+          trigger_event: 'S9_NOTIFIED',
           imagery_hash: expectedHash,
           created_by: 'user-42',
         }),
@@ -124,7 +124,7 @@ describe('SatelliteFreezeService', () => {
         where: {
           proposal_id_trigger_event: {
             proposal_id: 'prop-1',
-            trigger_event: 'CBA_SEC_9',
+            trigger_event: 'S9_NOTIFIED',
           },
         },
       })

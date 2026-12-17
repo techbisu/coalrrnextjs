@@ -8,6 +8,7 @@ import { GeneratedFormsSection } from './sections/GeneratedFormsSection'
 import { OperationalChecklistSection } from './sections/OperationalChecklistSection'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import type { ChecklistStageDTO } from '../usecases/GetChecklistStatusUseCase'
+import { isGeneratedDocumentChecklistItem } from '../utils/checklist-item-type'
 
 interface StageSectionCardProps {
   stage: ChecklistStageDTO;
@@ -43,16 +44,8 @@ export function StageSectionCard({
   const isCurrent = stage.status === 'CURRENT';
   const isReadOnly = readonly || stage.isReadOnly;
 
-  const isGeneratedDoc = (item: any) =>
-    item.type === 'generated_document' ||
-    item.type === 'GENERATED_DOCUMENT' ||
-    item.inputSchema?.type === 'generated_document' ||
-    Boolean(item.templateCode && item.templateCode !== 'UNKNOWN') ||
-    Boolean(item.inputSchema?.template_code) ||
-    Boolean(item.chkCode?.toUpperCase().includes('FORM_VII'));
-
-  const generatedForms = items.filter(isGeneratedDoc);
-  const operationalItems = items.filter((item: any) => !isGeneratedDoc(item));
+  const generatedForms = items.filter(isGeneratedDocumentChecklistItem);
+  const operationalItems = items.filter((item: any) => !isGeneratedDocumentChecklistItem(item));
 
   return (
     <div

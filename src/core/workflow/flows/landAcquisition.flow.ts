@@ -6,9 +6,9 @@
  * WORKFLOW_STATES SSoT, and docs/usermanual/M2_land_acquisition_proposal_workflow.md.
  *
  * Regimes:
- * 1. LAND_SCHEDULE_CBA: Coal Bearing Areas (A&D) Act 1957 (23 states)
- * 2. LAND_SCHEDULE_DP: Direct Purchase / Negotiated Private Treaty (19 states)
- * 3. LAND_SCHEDULE_RFCTLARR: RFCTLARR Act 2013 Gazette Route (17 states)
+ * 1. LAND_SCHEDULE_CBA: Coal Bearing Areas (A&D) Act 1957 (22 states)
+ * 2. LAND_SCHEDULE_DP: Direct Purchase / Negotiated Private Treaty (18 states)
+ * 3. LAND_SCHEDULE_RFCTLARR: RFCTLARR Act 2013 Gazette Route (16 states)
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
@@ -26,8 +26,13 @@ export type LaCbaState = (typeof LA_CBA_STATES)[keyof typeof LA_CBA_STATES]
 export type LaDpState = (typeof LA_DP_STATES)[keyof typeof LA_DP_STATES]
 export type LaRfctlarrState = (typeof LA_RFCTLARR_STATES)[keyof typeof LA_RFCTLARR_STATES]
 
+export const BOARD_ESCALATION_THRESHOLDS = {
+  MIN_AREA_HA: 100,
+  MIN_BUDGET_INR: 500_000_000,
+} as const
+
 // ============================================================================
-// 1. CBA Act 1957 Machine (23 states)
+// 1. CBA Act 1957 Machine (22 states)
 // ============================================================================
 
 export const landAcquisitionCbaFlow: FlowDefinition = {
@@ -485,6 +490,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       to: LA_CBA_STATES.PUBLISHED,
       requiredRoles: [TIER_PERMISSION_CODES.AREA_OFFICE, ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['milestoneRecorded'],
+      requiredMilestone: 'MUTATION_COMPLETED',
       metadata: { label: 'Complete Mutation & Finalize Vesting', variant: 'secondary' },
     },
 
@@ -502,7 +508,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
 }
 
 // ============================================================================
-// 2. Direct Purchase (DP) Machine (19 states)
+// 2. Direct Purchase (DP) Machine (18 states)
 // ============================================================================
 
 export const landAcquisitionDPFlow: FlowDefinition = {
@@ -564,12 +570,12 @@ export const landAcquisitionDPFlow: FlowDefinition = {
     [LA_DP_STATES.DOCKET_ISSUED]: {
       code: LA_DP_STATES.DOCKET_ISSUED,
       label: 'Docket Issued',
-      assignedRole: ROLE_NAMES.GM_LRE,
+      assignedRole: ROLE_NAMES.AREA_LAND_OFFICER,
     },
     [LA_DP_STATES.NEGOTIATION_IN_PROGRESS]: {
       code: LA_DP_STATES.NEGOTIATION_IN_PROGRESS,
       label: 'Negotiation In Progress',
-      assignedRole: ROLE_NAMES.PROJECT_AGENT,
+      assignedRole: ROLE_NAMES.AREA_LAND_OFFICER,
     },
     [LA_DP_STATES.RATE_FINALIZED]: {
       code: LA_DP_STATES.RATE_FINALIZED,
@@ -590,7 +596,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
     [LA_DP_STATES.COMPENSATION_PENDING]: {
       code: LA_DP_STATES.COMPENSATION_PENDING,
       label: 'Compensation Pending',
-      assignedRole: ROLE_NAMES.AREA_FINANCE_MANAGER,
+      assignedRole: ROLE_NAMES.AREA_LAND_OFFICER,
     },
     [LA_DP_STATES.MUTATION_PENDING]: {
       code: LA_DP_STATES.MUTATION_PENDING,
@@ -646,7 +652,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       action: 'RETURN',
       from: LA_DP_STATES.UNIT_SUBMITTED,
       to: LA_DP_STATES.DRAFTING,
-      requiredRoles: [TIER_PERMISSION_CODES.UNIT_OFFICE, ROLE_NAMES.UNIT_SURVEYOR, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      requiredRoles: [TIER_PERMISSION_CODES.UNIT_OFFICE, ROLE_NAMES.UNIT_SURVEYOR, ROLE_NAMES.COLLIERY_MANAGER, ROLE_NAMES.PROJECT_AGENT, ROLE_NAMES.SUPER_ADMINISTRATOR],
       metadata: { label: 'Return to Drafting', variant: 'warning' },
     },
 
@@ -655,7 +661,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       action: 'PEER_FORWARD',
       from: LA_DP_STATES.AREA_VETTING,
       to: LA_DP_STATES.AREA_VETTING,
-      requiredRoles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.AREA_FINANCE_MANAGER, TIER_PERMISSION_CODES.AREA_OFFICE, ROLE_NAMES.SUPER_ADMINISTRATOR, 'Area Land Cell Member'],
+      requiredRoles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.AREA_FINANCE_MANAGER, TIER_PERMISSION_CODES.AREA_OFFICE, ROLE_NAMES.SUPER_ADMINISTRATOR, ROLE_NAMES.AREA_LAND_CELL_MEMBER],
       metadata: { label: 'Peer Review (Area Office)', variant: 'secondary' },
     },
     {
@@ -722,7 +728,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       action: 'RESOLVE',
       from: LA_DP_STATES.BOARD_ESCALATION,
       to: LA_DP_STATES.AREA_VETTING,
-      requiredRoles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.GM_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      requiredRoles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['milestoneRecorded'],
       requiredMilestone: 'BOARD_SANCTION',
       autoProgressable: true,
@@ -805,7 +811,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       action: 'RETURN',
       from: LA_DP_STATES.DOCKET_ISSUED,
       to: LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
-      requiredRoles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      requiredRoles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.SUPER_ADMINISTRATOR],
       metadata: { label: 'Recall Negotiation Docket', variant: 'warning' },
     },
     {
@@ -862,9 +868,8 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.DEED_EXECUTION_PENDING,
       to: LA_DP_STATES.DEED_EXECUTED,
       requiredRoles: [ROLE_NAMES.AREA_LAND_OFFICER, TIER_PERMISSION_CODES.AREA_OFFICE, ROLE_NAMES.SUPER_ADMINISTRATOR],
-      guards: ['deedVerified'],
-      requiredMilestone: 'DEED_EXECUTED',
-      autoProgressable: true,
+      guards: ['deedVerified', 'milestoneRecorded'],
+      requiredMilestone: 'DP_DEED_EXECUTED',
       metadata: { label: 'Execute & Register Sale Deed at Sub-Registrar', variant: 'primary' },
     },
     {
@@ -879,6 +884,8 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.DEED_EXECUTED,
       to: LA_DP_STATES.COMPENSATION_PENDING,
       requiredRoles: [ROLE_NAMES.AREA_LAND_OFFICER, TIER_PERMISSION_CODES.AREA_OFFICE, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      guards: ['deedVerified', 'milestoneRecorded'],
+      requiredMilestone: 'DP_DEED_EXECUTED',
       metadata: { label: 'Forward Registered Deed for Consideration Payment', variant: 'primary' },
     },
     {
@@ -893,6 +900,8 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.COMPENSATION_PENDING,
       to: LA_DP_STATES.MUTATION_PENDING,
       requiredRoles: [ROLE_NAMES.AREA_LAND_OFFICER, TIER_PERMISSION_CODES.AREA_OFFICE, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      guards: ['milestoneRecorded'],
+      requiredMilestone: 'DP_COMPENSATION_PAID',
       metadata: { label: 'Apply for Revenue Mutation', variant: 'primary' },
     },
     {
@@ -908,22 +917,23 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       to: LA_DP_STATES.PUBLISHED,
       requiredRoles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['milestoneRecorded'],
+      requiredMilestone: 'DP_MUTATION_COMPLETE',
       metadata: { label: 'Mutation Completed — Title Vested in ECL', variant: 'secondary' },
       },
-      ...Object.values(LA_DP_STATES)
-        .filter((st) => st !== LA_DP_STATES.PUBLISHED && st !== LA_DP_STATES.REJECTED)
-        .map((st) => ({
-          action: 'REQUEST_REVIEW',
-          from: st,
-          to: st,
-          metadata: { label: 'Request Review / Delegate Desk', variant: 'secondary' as const },
-        })),
-      ],
+    // 5. Self-loop Review & Delegation Transitions (scoped strictly to the 16 non-terminal DP states)
+    ...['DRAFTING', 'UNIT_SUBMITTED', 'CROSS_COLLIERY_VERIFICATION', 'AREA_VETTING', 'HQ_VETTING', 'DIRECTOR_CONSENT_PENDING', 'CMD_SANCTION_PENDING', 'ADMINISTRATIVE_APPROVAL', 'BOARD_ESCALATION', 'DOCKET_ISSUED', 'NEGOTIATION_IN_PROGRESS', 'RATE_FINALIZED', 'DEED_EXECUTION_PENDING', 'DEED_EXECUTED', 'COMPENSATION_PENDING', 'MUTATION_PENDING']
+      .map((st) => ({
+        action: 'REQUEST_REVIEW',
+        from: LA_DP_STATES[st as keyof typeof LA_DP_STATES],
+        to: LA_DP_STATES[st as keyof typeof LA_DP_STATES],
+        metadata: { label: 'Request Review / Delegate Desk', variant: 'secondary' as const },
+      })),
+  ],
 
 }
 
 // ============================================================================
-// 3. RFCTLARR 2013 Machine (17 states)
+// 3. RFCTLARR 2013 Machine (16 states)
 // ============================================================================
 
 export const landAcquisitionRfctlarrFlow: FlowDefinition = {
@@ -1133,7 +1143,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       action: 'RESOLVE',
       from: LA_RFCTLARR_STATES.BOARD_ESCALATION,
       to: LA_RFCTLARR_STATES.AREA_VETTING,
-      requiredRoles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.GM_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
+      requiredRoles: [ROLE_NAMES.GM_LRE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['milestoneRecorded'],
       requiredMilestone: 'BOARD_SANCTION',
       autoProgressable: true,
@@ -1255,7 +1265,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       to: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
       requiredRoles: [TIER_PERMISSION_CODES.AREA_OFFICE, ROLE_NAMES.GM_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['milestoneRecorded', 'edxOutcome'],
-      requiredMilestone: 'SEC_19_NOTIFIED',
+      requiredMilestone: 'RFT_S19_NOTIFIED',
       autoProgressable: true,
       metadata: { label: 'Record Section 19 Gazette Publication', variant: 'primary' },
     },
@@ -1279,14 +1289,15 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       to: LA_RFCTLARR_STATES.PUBLISHED,
       requiredRoles: [ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['milestoneRecorded'],
+      requiredMilestone: 'RFT_MUTATION_COMPLETE',
       metadata: { label: 'Mutation Completed — Title Vested in ECL', variant: 'secondary' },
     },
-    ...Object.values(LA_RFCTLARR_STATES)
-      .filter((st) => st !== LA_RFCTLARR_STATES.PUBLISHED && st !== LA_RFCTLARR_STATES.REJECTED)
+    // 5. Self-loop Review & Delegation Transitions (scoped strictly to the 14 non-terminal RFCTLARR states)
+    ...['DRAFTING', 'UNIT_SUBMITTED', 'CROSS_COLLIERY_VERIFICATION', 'AREA_VETTING', 'HQ_VETTING', 'DIRECTOR_CONSENT_PENDING', 'CMD_SANCTION_PENDING', 'ADMINISTRATIVE_APPROVAL', 'BOARD_ESCALATION', 'STATE_LA_APPLICATION_PENDING', 'COST_DEPOSIT_PENDING', 'SEC19_PENDING', 'SEC19_PUBLISHED', 'MUTATION_PENDING']
       .map((st) => ({
         action: 'REQUEST_REVIEW',
-        from: st,
-        to: st,
+        from: LA_RFCTLARR_STATES[st as keyof typeof LA_RFCTLARR_STATES],
+        to: LA_RFCTLARR_STATES[st as keyof typeof LA_RFCTLARR_STATES],
         metadata: { label: 'Request Review / Delegate Desk', variant: 'secondary' as const },
       })),
   ],

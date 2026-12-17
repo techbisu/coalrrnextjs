@@ -2,8 +2,8 @@
  * src/modules/land-acquisition/application/use-cases/FreezeAcquisitionBaselineUseCase.ts
  *
  * Captures the satellite baseline freeze at the declaration milestone:
- *   - CBA: SECTION_9_NOTIFICATION (→ GAZETTE_S9_PUBLISHED)
- *   - RFCTLARR: SEC_19_NOTIFIED (→ SEC_19_PUBLISHED)
+ *   - CBA: S9_NOTIFIED (→ GAZETTE_S9_PUBLISHED)
+ *   - RFCTLARR: S19_NOTIFIED (→ SEC19_PUBLISHED)
  *   - DP: DEED_EXECUTED (→ DEED_EXECUTED)
  *
  * Idempotent: short-circuits if satellite_freeze row already exists for the
@@ -14,15 +14,20 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
-import { MODULE_CODES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
-import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { db } from '@/lib/db'
+import {
+  FreezeTriggerEvent,
+  freezeTriggerEventForMode,
+  normalizeFreezeTriggerEvent,
+} from '@/lib/utils/acq-mode'
 import { nowEpoch } from '@/shared/utils/epoch'
 import crypto from 'crypto'
 
 export interface FreezeAcquisitionBaselineDTO {
   proposalId: string
   actorUserId?: number | string
-  triggerEvent: 'SECTION_9_NOTIFIED' | 'SEC_19_NOTIFIED' | 'DEED_EXECUTED'
+  triggerEvent?: FreezeTriggerEvent | string
+  tx?: TxClient
   skipTransaction?: boolean
 }
 
@@ -32,15 +37,6 @@ export interface FreezeAcquisitionBaselineResult {
   freezeCaptured: boolean
   imageryHash: string
   imageryPath: string
-}
-
-/**
- * Maps acquisition mode to its declaration (freeze) milestone trigger event.
- */
-function freezeTriggerEventForMode(modeId: number): string {
-  if (modeId === ACQ_MODE_ID.CBA) return 'SECTION_9_NOTIFIED'
-  if (modeId === ACQ_MODE_ID.RFCTLARR) return 'SEC_19_NOTIFIED'
-  return 'DEED_EXECUTED'
 }
 
 export class FreezeAcquisitionBaselineUseCase
@@ -54,7 +50,7 @@ export class FreezeAcquisitionBaselineUseCase
     prisma?: any
   }) {
     this.transactionManager = options?.transactionManager ?? new PrismaTransactionManager()
-    this.prisma = options?.prisma ?? (globalThis as any).db
+    this.prisma = options?.prisma ?? db
   }
 
   async execute(
@@ -65,7 +61,7 @@ export class FreezeAcquisitionBaselineUseCase
         return Fail('PROPOSAL_ID_REQUIRED: proposalId must be specified')
       }
 
-      const result = await this.transactionManager.runInTransaction(async (tx: any) => {
+      const runFreezeWork = async (tx: any): Promise<FreezeAcquisitionBaselineResult> => {
         const proposal = await tx.acq_proposal.findUnique({
           where: { proposal_id: dto.proposalId },
         })
@@ -74,8 +70,9 @@ export class FreezeAcquisitionBaselineUseCase
         }
 
         const modeId = Number(proposal.acq_mode_id)
-        const triggerEvent =
-          dto.triggerEvent || freezeTriggerEventForMode(modeId)
+        const triggerEvent = dto.triggerEvent
+          ? normalizeFreezeTriggerEvent(dto.triggerEvent, modeId)
+          : freezeTriggerEventForMode(modeId)
 
         // Idempotency: skip if freeze already captured
         const existing = await tx.satellite_freeze.findFirst({
@@ -141,8 +138,14 @@ export class FreezeAcquisitionBaselineUseCase
           freezeCaptured: true,
           imageryHash,
           imageryPath,
-        } as any
-      })
+        }
+      }
+
+      const result = dto.tx
+        ? await runFreezeWork(dto.tx)
+        : dto.skipTransaction
+          ? await runFreezeWork(this.prisma)
+          : await this.transactionManager.runInTransaction(runFreezeWork)
 
       return Ok(result)
     } catch (err: any) {

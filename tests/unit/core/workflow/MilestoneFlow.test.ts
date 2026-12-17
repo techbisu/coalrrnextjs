@@ -46,13 +46,6 @@ vi.mock('@/infrastructure/di/modules/core.di', () => ({
   Container: {}
 }))
 
-vi.mock('@/core/workflow/services/WorkflowReactionService', () => ({
-  workflowReactionService: {
-    handleEvent: vi.fn().mockResolvedValue([]),
-    findReactions: vi.fn().mockResolvedValue([])
-  }
-}))
-
 describe('ManualMilestoneService Flow Unit Tests', () => {
   let milestoneService: ManualMilestoneService
 
@@ -123,6 +116,7 @@ describe('ManualMilestoneService Flow Unit Tests', () => {
         milestone_date: new Date(),
         outcome: 'PUBLISHED_GAZETTE',
         user_id: 'user_admin',
+        proof_document_id: 'doc-proof-01',
       })
 
       expect(result.isSuccess).toBe(true)
@@ -142,6 +136,7 @@ describe('ManualMilestoneService Flow Unit Tests', () => {
         milestone_date: new Date(),
         outcome: 'GAZETTE_NOTIFIED',
         user_id: 'user_admin',
+        proof_document_id: 'doc-proof-01',
       })
 
       expect(result.isFailure).toBe(true)
@@ -180,6 +175,7 @@ describe('ManualMilestoneService Flow Unit Tests', () => {
         milestone_date: new Date(),
         outcome: 'GAZETTE_NOTIFIED',
         user_id: 'user_admin',
+        proof_document_id: 'doc-proof-01',
       })
 
       expect(result.isSuccess).toBe(true)
@@ -218,10 +214,12 @@ describe('ManualMilestoneService Flow Unit Tests', () => {
         milestone_date: new Date(),
         outcome: 'CLEARED',
         user_id: 'user_legal',
+        proof_document_id: 'doc-proof-01',
+        reference_no: 'DEED-REG-2026-01',
       })
 
       expect(result.isFailure).toBe(true)
-      expect(String(result.error)).toContain('Sale Deed Registration')
+      expect(String(result.error)).toContain('Stamp Duty Clearance')
     })
   })
 

@@ -570,12 +570,15 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       expect(res.reason).toContain('UNFIT/REJECTED')
     })
 
-    it('passes when screening_data records medical_fitness_verified === true and no UNFIT milestone/checklist exists', async () => {
+    it('fails when screening_data is fit but MEDICAL_FITNESS_CERTIFICATE milestone is missing (milestone is the single check)', async () => {
       const mockTx = {
         application: {
           findUnique: vi.fn().mockResolvedValue({
             application_id: 'app-med-1',
-            screening_data: { medical_fitness_verified: true, medical_status: 'FIT_CATEGORY_A' },
+            screening_data: {
+              medical_fitness_verified: true,
+              medical_board: { medical_status: 'FIT' },
+            },
           }),
         },
         manual_milestone: {
@@ -587,7 +590,33 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       }
 
       const res = await employmentGuards.medicalPassed({ ...baseCtx, tx: mockTx })
-      expect(res.passed).toBe(true)
+      expect(res.passed).toBe(false)
+      expect(res.reason).toContain('MEDICAL_FITNESS_CERTIFICATE milestone required')
+    })
+
+    it('fails when nested medical_board.medical_status is UNFIT or DEFERRED even with a COMPLETED milestone', async () => {
+      for (const status of ['UNFIT', 'DEFERRED']) {
+        const mockTx = {
+          application: {
+            findUnique: vi.fn().mockResolvedValue({
+              application_id: 'app-med-1',
+              screening_data: { medical_board: { medical_status: status } },
+            }),
+          },
+          manual_milestone: {
+            findFirst: vi.fn().mockResolvedValue({
+              milestone_type: 'MEDICAL_FITNESS_CERTIFICATE',
+              outcome: 'COMPLETED',
+            }),
+          },
+          checklist_submission: {
+            findFirst: vi.fn().mockResolvedValue(null),
+          },
+        }
+
+        const res = await employmentGuards.medicalPassed({ ...baseCtx, tx: mockTx })
+        expect(res.passed).toBe(false)
+      }
     })
 
     it('passes when MEDICAL_FITNESS_CERTIFICATE milestone outcome is COMPLETED', async () => {
@@ -613,7 +642,7 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       expect(res.passed).toBe(true)
     })
 
-    it('passes when EMP_CL_005 checklist submission is APPROVED', async () => {
+    it('fails when only EMP_CL_005 checklist submission is APPROVED without the milestone (checklist does not block or pass)', async () => {
       const mockTx = {
         application: {
           findUnique: vi.fn().mockResolvedValue({
@@ -632,7 +661,7 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       }
 
       const res = await employmentGuards.medicalPassed({ ...baseCtx, tx: mockTx })
-      expect(res.passed).toBe(true)
+      expect(res.passed).toBe(false)
     })
   })
 

@@ -41,15 +41,6 @@ vi.mock('@/core/notifications/EventBus', () => ({
   }
 }))
 
-vi.mock('@/core/workflow/services/WorkflowReactionService', () => ({
-  workflowReactionService: {
-    handleEvent: vi.fn(async () => {}),
-  },
-  WorkflowReactionService: vi.fn().mockImplementation(() => ({
-    handleEvent: vi.fn(async () => {}),
-  })),
-}))
-
 vi.mock('@/infrastructure/di/modules/core.di', () => ({
   auditQueue: {
     push: vi.fn(),
@@ -79,7 +70,7 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
 
       expect(proposal.acq_mode_id).toBe(1)
       expect(proposal.checklist.checklistCode).toBe('CL-1.1')
-      expect(proposal.state.value).toBe('Drafting')
+      expect(proposal.state.value).toBe('DRAFTING')
     })
 
     it('1.3 Should enforce statutory milestone sequence (Sec 4 -> Sec 7 -> Sec 9 -> Sec 11)', async () => {
@@ -112,6 +103,8 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
         milestone_date: new Date(),
         outcome: 'GAZETTE_NOTIFIED',
         user_id: 'user_cba',
+        proof_document_id: 'doc-proof-01',
+        reference_no: 'GAZ-2026-007',
       })
       expect(sec7Fail.isFailure).toBe(true)
       expect(String(sec7Fail.error)).toContain('Section 4 Gazette Notification')
@@ -133,6 +126,8 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
         milestone_date: new Date(),
         outcome: 'GAZETTE_NOTIFIED',
         user_id: 'user_cba',
+        proof_document_id: 'doc-proof-01',
+        reference_no: 'GAZ-2026-001',
       })
       expect(sec4Success.isSuccess).toBe(true)
     })
@@ -158,7 +153,7 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
 
       expect(proposal.acq_mode_id).toBe(2)
       expect(proposal.checklist.checklistCode).toBe('CL-1.3')
-      expect(proposal.state.value).toBe('Drafting')
+      expect(proposal.state.value).toBe('DRAFTING')
     })
 
     it('2.3 Should route to LimitBreached state when project limits are exceeded', async () => {
@@ -206,7 +201,7 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
       })
 
       expect(result.isSuccess).toBe(true)
-      expect(proposal.state.value).toBe('LimitBreached')
+      expect(proposal.state.value).toBe('LIMIT_BREACHED')
       expect(mockProposalRepo.save).toHaveBeenCalledWith(proposal)
     })
   })
@@ -231,20 +226,20 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
 
       expect(proposal.acq_mode_id).toBe(6)
       expect(proposal.checklist.checklistCode).toBe('CL-1.2')
-      expect(proposal.state.value).toBe('Drafting')
+      expect(proposal.state.value).toBe('DRAFTING')
     })
 
     it('3.3 Should enforce Direct Purchase registration milestone sequence (Sale Deed -> Stamp Duty -> Possession -> Mutation)', async () => {
       clearMilestoneHooks()
       const milestoneService = new ManualMilestoneService()
 
-      // DB-driven definitions: STAMP_DUTY_CLEARANCE requires SALE_DEED_REGISTRATION
-      const stampDutyDef = getSeedMilestoneDefinitions().find(d => d.milestoneCode === 'STAMP_DUTY_CLEARANCE')!
+      // DB-driven definitions: DP_DEED_EXECUTED requires SALE_DEED_REGISTRATION
+      const dpDeedExecDef = getSeedMilestoneDefinitions().find(d => d.milestoneCode === 'DP_DEED_EXECUTED')!
       vi.mocked((db as any).milestone_definition.findFirst).mockImplementation(async ({ where }: any) => {
-        if (where?.milestone_code === 'STAMP_DUTY_CLEARANCE') {
+        if (where?.milestone_code === 'DP_DEED_EXECUTED') {
           return {
-            milestone_code: 'STAMP_DUTY_CLEARANCE',
-            name: stampDutyDef.name,
+            milestone_code: 'DP_DEED_EXECUTED',
+            name: dpDeedExecDef.name,
             is_active: true,
             milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [
               {
@@ -266,16 +261,18 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
         }
       })
 
-      // Stamp duty clearance requires Sale Deed Registration first
+      // DP_DEED_EXECUTED requires SALE_DEED_REGISTRATION first
       vi.mocked((db as any).manual_milestone.findMany).mockResolvedValue([])
 
       const stampDutyFail = await milestoneService.recordMilestone({
         entity_type: ACQ_LAND_SCHEDULE,
         entity_id: 'prop_dp_006',
-        milestone_type: 'STAMP_DUTY_CLEARANCE',
+        milestone_type: 'DP_DEED_EXECUTED',
         milestone_date: new Date(),
         outcome: 'CLEARED',
         user_id: 'user_legal',
+        proof_document_id: 'doc-proof-01',
+        reference_no: 'DEED-2026-001',
       })
       expect(stampDutyFail.isFailure).toBe(true)
       expect(String(stampDutyFail.error)).toContain('Sale Deed Registration')
@@ -291,10 +288,12 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
         milestone_date: new Date(),
         outcome: 'REGISTERED',
         user_id: 'user_legal',
+        proof_document_id: 'doc-proof-01',
+        reference_no: 'DEED-2026-001',
       })
       expect(saleDeedSuccess.isSuccess).toBe(true)
 
-      // Now Stamp Duty Clearance succeeds
+      // Now DP_DEED_EXECUTED succeeds
       vi.mocked((db as any).manual_milestone.findMany).mockResolvedValue([
         { id: 'm_dp_1', milestone_type: 'SALE_DEED_REGISTRATION', sent_at: new Date() }
       ] as any)
@@ -302,10 +301,12 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
       const stampDutySuccess = await milestoneService.recordMilestone({
         entity_type: ACQ_LAND_SCHEDULE,
         entity_id: 'prop_dp_006',
-        milestone_type: 'STAMP_DUTY_CLEARANCE',
+        milestone_type: 'DP_DEED_EXECUTED',
         milestone_date: new Date(),
         outcome: 'STAMP_CLEARED',
         user_id: 'user_legal',
+        proof_document_id: 'doc-proof-01',
+        reference_no: 'DEED-2026-001',
       })
       expect(stampDutySuccess.isSuccess).toBe(true)
     })

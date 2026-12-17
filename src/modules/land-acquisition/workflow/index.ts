@@ -4,7 +4,7 @@
  * Module 2 (Land Acquisition Proposals) Workflow Plugin Exports.
  */
 
-import { MODULE_CODES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import type {
   WorkflowModulePlugin,
@@ -18,6 +18,9 @@ import {
   landAcquisitionRfctlarrFlow,
 } from '@/core/workflow/flows/landAcquisition.flow'
 import { landAcquisitionGuards } from './landAcquisition.guards'
+import { freezeAcquisitionBaselineUseCase } from '@/modules/land-acquisition/application/use-cases/FreezeAcquisitionBaselineUseCase'
+import { openClaimsWindowUseCase } from '@/modules/land-acquisition/application/use-cases/OpenClaimsWindowUseCase'
+import { isReturnActionName } from '@/shared/utils/workflow-action.utils'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { db } from '@/lib/db'
 
@@ -62,53 +65,96 @@ export async function handleLandAcquisitionTransition(
   const actor = String(actionDTO.actorId || 'system')
   const epoch = nowEpoch()
 
-  // 1. Sync acq_proposal.overall_status for FORWARD/SANCTION transitions only (A1).
-  //    RETURN/PEER_FORWARD must NOT decrement overall_status below the vesting
-  //    milestone, otherwise statutory_vested would flip back to false and the
-  //    M3 claims window would incorrectly close.
-  if (client.acq_proposal?.update && proposalId) {
-    const isForwardOrSanction =
-      actionDTO.action === 'FORWARD' || actionDTO.action === 'SANCTION'
-    if (isForwardOrSanction) {
-      try {
-        await client.acq_proposal.update({
-          where: { proposal_id: proposalId },
-          data: {
-            overall_status: toState,
-            updt_by: actor.slice(0, 10),
-            updt_ts: epoch,
-          },
-        })
-      } catch (err: any) {
-        // In isolated mock tests where proposal table isn't seeded, don't fail unless real DB
-        console.warn(
-          '[handleLandAcquisitionTransition] overall_status update warning:',
-          err?.message
-        )
-      }
+  // 1. Sync acq_proposal.overall_status on all progressive transitions.
+  //    RETURN / PEER_FORWARD / REQUEST_REVIEW must NOT decrement overall_status below
+  //    the vesting milestone, otherwise statutory_vested / M3 claims window would close.
+  const actionUpper = String(actionDTO.action || '').trim().toUpperCase()
+  const isNonProgressiveAction =
+    actionUpper === 'RETURN' ||
+    actionUpper === 'PEER_FORWARD' ||
+    actionUpper === 'REQUEST_REVIEW' ||
+    isReturnActionName(actionUpper)
+
+  if (client.acq_proposal?.update && proposalId && !isNonProgressiveAction) {
+    try {
+      await client.acq_proposal.update({
+        where: { proposal_id: proposalId },
+        data: {
+          overall_status: toState,
+          updt_by: actor.slice(0, 20),
+          updt_ts: epoch,
+        },
+      })
+    } catch (err: any) {
+      // In isolated mock tests where proposal table isn't seeded, don't fail unless real DB
+      console.warn(
+        '[handleLandAcquisitionTransition] overall_status update warning:',
+        err?.message
+      )
     }
   }
 
-  // 2. Terminal statutory transition checks ('PUBLISHED' or 'APPROVED')
+  // 2. Declaration baseline freeze at CBA Gazette Section 9 (guarded for partial mocks)
+  if (
+    toState === WORKFLOW_STAGE.GAZETTE_S9_PUBLISHED &&
+    typeof client.satellite_freeze?.findFirst === 'function'
+  ) {
+    const freezeS9Res = await freezeAcquisitionBaselineUseCase.execute({
+      proposalId,
+      actorUserId: actionDTO.actorId,
+      triggerEvent: 'S9_NOTIFIED',
+      tx: client,
+      skipTransaction: true,
+    })
+    if (freezeS9Res.isFailure) {
+      throw new Error(freezeS9Res.error)
+    }
+  }
+
+  // 3. Statutory vesting transitions (CBA S11, RFCTLARR S19, DP DeedExecuted) and terminal states
+  const isCbaVesting = toState === WORKFLOW_STAGE.GAZETTE_S11_PUBLISHED
+  const isRfctlarrVesting = toState === WORKFLOW_STAGE.SEC19_PUBLISHED
+  const isDpVesting = toState === WORKFLOW_STAGE.DEED_EXECUTED
+  const isVesting = isCbaVesting || isRfctlarrVesting || isDpVesting
   const isTerminal =
     toState === WORKFLOW_STAGE.PUBLISHED ||
     toState === WORKFLOW_STAGE.APPROVED
 
-  if (!isTerminal) {
+  if (!isVesting && !isTerminal) {
     return
   }
 
-  // 1. Query active unencumbered plots (strictly excluding Annexure B per BR-9)
-  const rawPlots = await client.plot_schedule.findMany({
-    where: {
-      proposal_id: proposalId,
-      del_ts: null,
-      NOT: [
-        { annexure_state: 'B' },
-        { annexure_state: 'ANNEXURE_B' },
-      ],
-    },
-  })
+  // Declaration/execution freeze for RFCTLARR S19 & Direct Purchase DeedExecuted
+  if (
+    (isRfctlarrVesting || isDpVesting) &&
+    typeof client.satellite_freeze?.findFirst === 'function'
+  ) {
+    const freezeRes = await freezeAcquisitionBaselineUseCase.execute({
+      proposalId,
+      actorUserId: actionDTO.actorId,
+      triggerEvent: isRfctlarrVesting ? 'S19_NOTIFIED' : 'DEED_EXECUTED',
+      tx: client,
+      skipTransaction: true,
+    })
+    if (freezeRes.isFailure) {
+      throw new Error(freezeRes.error)
+    }
+  }
+
+  // Query active unencumbered plots (strictly excluding Annexure B per BR-9)
+  const rawPlots =
+    typeof client.plot_schedule?.findMany === 'function'
+      ? await client.plot_schedule.findMany({
+          where: {
+            proposal_id: proposalId,
+            del_ts: null,
+            NOT: [
+              { annexure_state: 'B' },
+              { annexure_state: 'ANNEXURE_B' },
+            ],
+          },
+        })
+      : []
 
   const eligiblePlots = (rawPlots || []).filter((sched: any) => {
     if (sched.acq_status === 'DROPPED') return false
@@ -123,75 +169,36 @@ export async function handleLandAcquisitionTransition(
     return avail > 0
   })
 
-  // 2. Update eligible plots to acq_status = 'PUBLISHED'
-  if (eligiblePlots.length > 0 && client.plot_schedule?.updateMany) {
-    const eligibleScheduleIds = eligiblePlots.map((p: any) => p.schedule_id)
-    await client.plot_schedule.updateMany({
-      where: {
-        schedule_id: { in: eligibleScheduleIds },
-      },
-      data: {
-        acq_status: 'PUBLISHED',
-        updt_by: actor.slice(0, 10),
-        updt_ts: epoch,
-      },
+  // Atomically open claims window & release plots to Module 3 when eligible plots exist
+  // (OpenClaimsWindowUseCase delegates CBA/RFCTLARR to ReleasePlotsToM3UseCase and preserves DP claim-first;
+  //  both are idempotent when terminal PUBLISHED is reached after vesting).
+  if (eligiblePlots.length > 0 && typeof client.acq_proposal?.findUnique === 'function') {
+    const proposal = await client.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
     })
+    if (proposal) {
+      const openRes = await openClaimsWindowUseCase.execute({
+        proposalId,
+        actorUserId: actionDTO.actorId,
+        tx: client,
+        skipTransaction: true,
+      })
+      if (openRes.isFailure) {
+        throw new Error(openRes.error)
+      }
+    }
   }
 
-  // Fetch proposal to check acquisition mode
-  const proposal = await client.acq_proposal?.findUnique?.({
-    where: { proposal_id: proposalId },
-  })
-
-  // 3. Populate and lock claims.share_register only when eligible plots exist
-  // Skip for Direct Purchase (claim-first) - register stays empty until deed claim verified
-  const isDirectPurchase = proposal?.acq_mode_id === BigInt(ACQ_MODE_ID.DIRECT_PURCHASE)
-  if (eligiblePlots.length > 0 && !isDirectPurchase) {
-    const { ReleasePlotsToM3UseCase } = await import(
-      '@/application/use-cases/land-acquisition/ReleasePlotsToM3UseCase'
-    )
-    const releaseUseCase = new ReleasePlotsToM3UseCase({
-      prisma: client,
-    })
-
-    await releaseUseCase.execute({
-      proposalId,
-      actorUserId: Number(actionDTO.actorId) || undefined,
-      skipTransaction: true, // already inside the workflow transaction
-    })
-  }
-
-  // 5. Update proposal overall_status to PUBLISHED
-  if (client.acq_proposal?.update) {
+  // Ensure proposal overall_status is normalized to 'PUBLISHED' at terminal completion
+  if (isTerminal && client.acq_proposal?.update) {
     await client.acq_proposal.update({
       where: { proposal_id: proposalId },
       data: {
-        overall_status: 'PUBLISHED',
-        updt_by: actor.slice(0, 10),
+        overall_status: WORKFLOW_STAGE.PUBLISHED,
+        updt_by: actor.slice(0, 20),
         updt_ts: epoch,
       },
     })
-  }
-
-  // 6. Emit outbox event PLOTS_RELEASED_TO_M3
-  try {
-    const { EventBus } = await import('@/core/notifications/EventBus')
-    await EventBus.publish(
-      {
-        event_name: 'PLOTS_RELEASED_TO_M3',
-        module: MODULE_CODES.FORM_I_CLAIM,
-        entity_id: proposalId,
-        timestamp: Date.now(),
-        data: {
-          proposal_id: proposalId,
-          released_plots_count: eligiblePlots.length,
-          actor,
-        },
-      } as any,
-      client
-    )
-  } catch (err: any) {
-    console.warn('[handleLandAcquisitionTerminalTransition] EventBus publish warning:', err?.message)
   }
 }
 

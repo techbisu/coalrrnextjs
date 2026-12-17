@@ -1,9 +1,19 @@
 import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
-import { ok, badRequest, notFound, serverError, readJson } from '@/app/api/_lib'
+import { ok, badRequest, forbidden, notFound, serverError, readJson } from '@/app/api/_lib'
 import { GetAvailableRoutesQuerySchema, ExecuteRouteSchema } from '@/shared/schemas/workflow-spine.schema'
 import { workflowSpineEngine, getAvailableRoutesUseCase } from '@/infrastructure/di/modules/workflow.di'
+
+const RESERVED_INTERNAL_META_KEYS = [
+  'autoProgressed',
+  'bypassGuards',
+  'skipGazetteValidation',
+  'skipDossierSeal',
+  'ignoreSealFailure',
+  'deed_reg_no',
+  'deedRegNo',
+] as const
 
 export async function GET(req: NextRequest) {
   try {
@@ -77,6 +87,23 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    const rawMeta = parsed.data.meta
+    if (rawMeta && typeof rawMeta === 'object') {
+      const spoofedKey = RESERVED_INTERNAL_META_KEYS.find(
+        (key) => Object.prototype.hasOwnProperty.call(rawMeta, key) && (rawMeta as Record<string, unknown>)[key] !== undefined
+      )
+      if (spoofedKey) {
+        return forbidden(
+          `FORBIDDEN_INTERNAL_META_OVERRIDE: Client requests may not specify internal override key "${spoofedKey}"`
+        )
+      }
+    }
+
+    const sanitizedMeta: Record<string, unknown> = { ...(rawMeta ?? {}) }
+    for (const key of RESERVED_INTERNAL_META_KEYS) {
+      delete sanitizedMeta[key]
+    }
+
     const actorId = auth.user.id ? Number(auth.user.id) : 0
     const actorRoles = auth.user.roles ?? []
     const actorPermissions = auth.user.permissions ?? []
@@ -92,7 +119,7 @@ export async function POST(req: NextRequest) {
       recommendation: parsed.data.recommendation,
       inReplyTo: parsed.data.inReplyTo,
       meta: {
-        ...(parsed.data.meta ?? {}),
+        ...sanitizedMeta,
         ...(parsed.data.attachmentFileIds?.length ? { attachmentFileIds: parsed.data.attachmentFileIds } : {}),
         ...(parsed.data.attachments?.length ? { attachments: parsed.data.attachments } : {}),
         ...(parsed.data.tasksCompleted?.length ? { tasks_completed: parsed.data.tasksCompleted } : {}),

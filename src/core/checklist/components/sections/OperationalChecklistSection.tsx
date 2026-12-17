@@ -13,6 +13,7 @@ import { TextInputField } from '../fields/TextInputField'
 import { NumberInputField } from '../fields/NumberInputField'
 import { DateField } from '../fields/DateField'
 import { SelectField } from '../fields/SelectField'
+import { isGeneratedDocumentChecklistItem } from '../../utils/checklist-item-type'
 
 interface OperationalChecklistSectionProps {
   items: any[];
@@ -53,15 +54,7 @@ export function OperationalChecklistSection({
   });
 
   const renderField = (item: any) => {
-    const isGenDoc =
-      item.type === 'generated_document' ||
-      item.type === 'GENERATED_DOCUMENT' ||
-      item.inputSchema?.type === 'generated_document' ||
-      Boolean(item.templateCode && item.templateCode !== 'UNKNOWN') ||
-      Boolean(item.inputSchema?.template_code) ||
-      Boolean(item.chkCode?.toUpperCase().includes('FORM_VII'));
-
-    if (isGenDoc) {
+    if (isGeneratedDocumentChecklistItem(item)) {
       return (
         <GeneratedDocumentField
           key={item.virtualKey || item.ruleId}
@@ -83,9 +76,10 @@ export function OperationalChecklistSection({
       );
     }
 
-    const type = item.inputSchema?.type || item.type;
+    const rawType = item.inputSchema?.type || item.type;
+    const type = typeof rawType === 'string' ? rawType.trim().toLowerCase() : '';
 
-    if (type === 'document' || type === 'file' || !type) {
+    if (type === 'document' || type === 'file' || type === 'document_upload' || !type) {
       return (
         <DocumentUploadField
           key={item.ruleId}
@@ -196,6 +190,7 @@ export function OperationalChecklistSection({
         moduleCode={moduleCode}
         submission={item.submission}
         onSubmit={onSubmit}
+        readonly={readonly}
       />
     );
   };

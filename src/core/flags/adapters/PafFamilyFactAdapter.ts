@@ -15,6 +15,9 @@ export class PafFamilyFactAdapter implements IFactSourceAdapter {
     // Use raw query until Prisma schema is regenerated after migration
     const rows = await db.$queryRaw<any[]>`
       SELECT
+        f.proposal_id,
+        f.proj_cd,
+        p.acq_mode_id,
         f.pan_verified,
         f.category,
         f.dependency_years,
@@ -29,11 +32,13 @@ export class PafFamilyFactAdapter implements IFactSourceAdapter {
         COUNT(DISTINCT CASE WHEN a.freeze_status = 'FLAGGED' THEN a.asset_id END) AS flagged_asset_count,
         COUNT(DISTINCT m.member_id) AS member_count
       FROM paf.paf_family f
+      LEFT JOIN acquisition.acq_proposal p ON p.proposal_id = f.proposal_id
       LEFT JOIN paf.paf_asset a ON a.paf_id = f.paf_id AND a.asset_state = 'ACTIVE'
       LEFT JOIN paf.paf_family_member m ON m.paf_id = f.paf_id
       WHERE f.paf_id = ${entityId}
         AND f.superseded_by IS NULL
-      GROUP BY f.paf_id, f.pan_verified, f.category, f.dependency_years,
+      GROUP BY f.paf_id, f.proposal_id, f.proj_cd, p.acq_mode_id,
+               f.pan_verified, f.category, f.dependency_years,
                f.is_bpl, f.is_female_headed, f.has_disabled_member,
                f.census_state, f.sc_st_obc
     `.catch(() => [] as any[])
@@ -46,6 +51,11 @@ export class PafFamilyFactAdapter implements IFactSourceAdapter {
     const memberCount = Number(r.member_count ?? 0)
 
     return {
+      // Proposal & acquisition context
+      proposal_id:                r.proposal_id ?? null,
+      proj_cd:                    r.proj_cd ?? null,
+      acq_mode_id:                r.acq_mode_id === null || r.acq_mode_id === undefined ? null : Number(r.acq_mode_id),
+
       // Identity & verification
       pan_verified:               Boolean(r.pan_verified),
       category:                   r.category,

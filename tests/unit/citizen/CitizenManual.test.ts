@@ -129,47 +129,65 @@ describe('Citizen Portal Application-Wise User Manual (Markdown & UI/UX)', () =>
       expect(content).toContain('Joint Measurement Survey')
     })
 
-    it('Guide 2 (Employment Nomination): includes 2.0000 quota, pooling, BR-1, BR-2, BR-56 separate deeds, and 2 witnesses', () => {
+    it('Guide 2 (Employment Nomination): includes 2.0000-acre pooling, PAN & Choose Once rules, separate Form-A per contributor, 2 witnesses, and 10 readiness checks', () => {
       const doc = getCitizenManualDocBySlug(['02-how-to-nominate-for-employment-form-a'])
       expect(doc).not.toBeNull()
       const content = doc!.content
 
-      // Statutory backing & Business Invariants
+      // Statutory backing & key plain-English rules
       expect(content).toContain('CIL R&R Policy 2012')
-      expect(content).toContain('2.0000') // BR-10
-      expect(content).toContain('BR-1') // One Job Per PAN
-      expect(content).toContain('BR-2') // XOR Burn
-      expect(content).toContain('BR-56') // Multi-Landowner Separate Form-A Deeds
+      expect(content).toContain('Minimum 2.0000 Acres Land Rule (Pooling Permitted)')
+      expect(content).toContain('2.00-Acre Gate Met')
+      expect(content).toContain('One Job Per Person (PAN Rule)')
+      expect(content).toContain('Choose Once Rule (Employment OR Cash-in-Lieu)')
 
       // Eligible relationships
-      expect(content).toContain('Biological Son')
-      expect(content).toContain('Biological Unmarried Daughter')
-      expect(content).toContain('Legally Adopted')
+      expect(content).toContain('Biological son')
+      expect(content).toContain('Biological unmarried daughter')
+      expect(content).toContain('Legally Adopted Son / Daughter')
 
-      // Execution with 2 ECL Colliery Witnesses
-      expect(content).toContain('Witness 1 (ECL Colliery Officer / Surveyor)')
-      expect(content).toContain('Witness 2 (ECL Personnel Officer / Regular Staff)')
-      expect(content).toContain('Form-VI Family Maintenance Undertaking')
+      // Separate Form-A per contributor, signed copy upload & witnesses
+      expect(content).toContain('separate, personalized Form-A deed for each contributing landowner')
+      expect(content).toContain('Upload Signed Copy')
+      expect(content).toContain('Two independent local village / colliery witnesses')
+      expect(content).toContain('Form-VI')
+
+      // Downstream 10 readiness checks & GM (L&RE) appointment
+      expect(content).toContain('The 10 Final Readiness Checks Before Appointment')
+      expect(content).toContain('100% Signed Form-A Uploaded')
+      expect(content).toContain('General Manager (L&RE)')
+      expect(content).toContain('Appointment Order')
     })
 
-    it('Guide 3 (Candidate Application): includes Form-V bio-data, 8 gates, Category-I medical, police verification, and appointment order', () => {
+    it('Guide 3 (Candidate Application): includes Form-V & Form-VI, Document Center 4 uploads, 21-day notice, Category A-1 medical, police verification, 10 readiness checks, and GM (L&RE) appointment', () => {
       const doc = getCitizenManualDocBySlug(['03-how-nominated-candidate-applies-for-employment-form-v'])
       expect(doc).not.toBeNull()
       const content = doc!.content
 
-      // Candidate steps
-      expect(content).toContain('Form-V Candidate Bio-Data')
-      expect(content).toContain('Nominated Opportunities')
-      expect(content).toContain('Class 10 / Madhyamik Pass Certificate')
-      expect(content).toContain('Caste Certificate (SC / ST / OBC)')
+      // Pooling gate & Form-V / Form-VI application flow
+      expect(content).toContain('2.0000 acres')
+      expect(content).toContain('Start Application (Form-V & VI)')
+      expect(content).toContain('Form-V (Candidate Bio-Data)')
+      expect(content).toContain('Form-VI (Self-Declaration & Plots)')
+      expect(content).toContain('two permanent ECL employee witnesses')
 
-      // 8-Gate Process & Medical
-      expect(content).toContain('8-Gate')
-      expect(content).toContain('Category-I Medical Board Examination')
-      expect(content).toContain('ECL Central Hospital')
-      expect(content).toContain('Special Branch Police Verification')
-      expect(content).toContain('Download Official Appointment Order')
-      expect(content).toContain('30 days')
+      // Document Center 4 upload slots & auto-submission
+      expect(content).toContain('4 Upload Slots')
+      expect(content).toContain('Age Proof (Matric/Class 10th)')
+      expect(content).toContain('Land Loser Non-Employment Affidavit')
+      expect(content).toContain('SIGNED_COPY_PENDING')
+      expect(content).toContain('FORM_V_SUBMITTED')
+
+      // 21-day notice, Category A-1 medical, police verification, 10 readiness checks & appointment
+      expect(content).toContain('21-Day Public Website Notice')
+      expect(content).toContain('Category A-1 Medical Examination')
+      expect(content).toContain('ECL Central Hospital, Sanctoria')
+      expect(content).toContain('Form-O Medical Fitness Certificate')
+      expect(content).toContain('Police Verification')
+      expect(content).toContain('The 10 Final Readiness Checks Before Appointment')
+      expect(content).toContain('General Manager (L&RE)')
+      expect(content).toContain('Download Official Appointment Order (PDF)')
+      expect(content).toContain('Permanent Job Serial Code')
     })
 
     it('Guide 4 (Compensation Award): includes BMV, 100% Solatium, 12% Additional Comp, B+C=T invariant, and Maker-Checker bank update', () => {

@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
     }
 
-    if (body.screening_data !== undefined) {
+        if (body.screening_data !== undefined) {
             if (![
         EMPLOYMENT_STATES.SIGNED_COPY_PENDING,
         EMPLOYMENT_STATES.FORM_V_SUBMITTED,
@@ -50,12 +50,40 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         EMPLOYMENT_STATES.HQ_SCREENING,
         EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
         EMPLOYMENT_STATES.APPOINTED,
-      ].includes(app.state as EmploymentState)) {
-        return badRequest(
-          `screening_data update forbidden: application is in state '${app.state}'. Permitted states: SIGNED_COPY_PENDING, FORM_V_SUBMITTED, ACCEPTED, UNIT_VERIFICATION, PROPOSAL_DRAFTED, AREA_VERIFICATION, HQ_SCREENING, WEBSITE_PUBLICATION, APPOINTED`
-        )
-      }
-    }
+      ].includes(app.state as EmploymentState)) {
+        return badRequest(
+          `screening_data update forbidden: application is in state '${app.state}'. Permitted states: SIGNED_COPY_PENDING, FORM_V_SUBMITTED, ACCEPTED, UNIT_VERIFICATION, PROPOSAL_DRAFTED, AREA_VERIFICATION, HQ_SCREENING, WEBSITE_PUBLICATION, APPOINTED`
+        )
+      }
+
+      // Medical-fitness details guard: medical_board / medical_fitness_verified /
+      // medical_status nested inside screening_data may only be mutated in the
+      // same states allowed by /api/employment/[id]/medical-board.
+      if (body.screening_data && typeof body.screening_data === 'object') {
+        const sd = body.screening_data as Record<string, unknown>
+        const touchesMedical =
+          sd.medical_board !== undefined ||
+          sd.medical_fitness_verified !== undefined ||
+          sd.medical_status !== undefined ||
+          sd.medical_fitness !== undefined
+        if (touchesMedical) {
+          const MEDICAL_ALLOWED = [
+            EMPLOYMENT_STATES.ACCEPTED,
+            EMPLOYMENT_STATES.UNIT_VERIFICATION,
+            EMPLOYMENT_STATES.PROPOSAL_DRAFTED,
+            EMPLOYMENT_STATES.AREA_VERIFICATION,
+            EMPLOYMENT_STATES.HQ_SCREENING,
+            EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
+          ]
+          if (!MEDICAL_ALLOWED.includes(app.state as EmploymentState)) {
+            return badRequest(
+              `medical fitness details update forbidden: application is in state '${app.state}'. Permitted states: ${MEDICAL_ALLOWED.join(', ')}`
+            )
+          }
+        }
+      }
+    }
+
 
     if (body.publication_data !== undefined) {
       if (app.state !== 'WEBSITE_PUBLICATION') {

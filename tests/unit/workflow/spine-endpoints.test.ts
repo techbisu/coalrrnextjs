@@ -767,17 +767,16 @@ describe('Derived Spine API Route Handlers (DEC-16)', () => {
     expect(routesSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('C19: routing-action & re-execute reject apex roles, forward actorPermissions, and Advance* use cases wire MODULE_PLUGINS', async () => {
+  it('C19: routing-action & re-execute reject apex roles, forward actorPermissions, and WorkflowSpineEngine plugin registrations are valid', async () => {
     const { AdvanceEmploymentWorkflowUseCase } = await import(
       '@/application/use-cases/employment/AdvanceEmploymentWorkflowUseCase'
     )
-    const { AdvanceLandAcquisitionWorkflowUseCase } = await import(
-      '@/application/use-cases/land-acquisition/AdvanceLandAcquisitionWorkflowUseCase'
-    )
+    const { WorkflowSpineEngine } = await import('@/core/workflow/spine/engine')
+    const { landAcquisitionPlugins } = await import('@/modules/land-acquisition/workflow')
     const empUc = new AdvanceEmploymentWorkflowUseCase()
-    const laUc = new AdvanceLandAcquisitionWorkflowUseCase()
+    const laEngine = new WorkflowSpineEngine({ prisma: {} as any, plugins: landAcquisitionPlugins, eventBus: {} as any })
     expect(((empUc as any).engine.plugins as Map<string, any>).size).toBeGreaterThan(0)
-    expect(((laUc as any).engine.plugins as Map<string, any>).size).toBeGreaterThan(0)
+    expect(((laEngine as any).plugins as Map<string, any>).size).toBeGreaterThan(0)
 
     for (const apexRole of ['director', 'cmd', 'board']) {
       vi.spyOn(authorizeModule, 'authorizeApi').mockResolvedValueOnce({

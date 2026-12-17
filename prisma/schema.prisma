@@ -785,6 +785,7 @@ model form_i_claim {
   match_score                          Decimal?                    @default(0.0000) @db.Decimal(5, 4)
   match_detail                         Json?                       @default("{}")
   form_i_claim_plot                    form_i_claim_plot[]
+  pool_contribution                    pool_contribution[]
   compensation_payroll_line            compensation_payroll_line[]
 
   @@index([match_status], map: "idx_form_i_claim_match_status")
@@ -2276,7 +2277,7 @@ model entitlement_ledger {
   entry_by             String   @db.VarChar(64)
   entry_ts             BigInt   @default(dbgenerated("date_part('epoch'::text, now())"))
   job_serial_no        Int?
-  job_serial_code      String?  @db.VarChar(40)
+  job_serial_code      String?  @unique(map: "uq_entitlement_ledger_job_serial_code") @db.VarChar(40)
 
   @@unique([share_reg_id, delta_type], map: "uq_entitlement_ledger_share_burn", where: raw("((share_reg_id IS NOT NULL) AND ((delta_type)::text = ANY ((ARRAY['AREA_EXHAUSTED_MONETARY'::character varying, 'JOB_CONSUMED'::character varying])::text[])))"))
   @@index([proj_cd, delta_type], map: "idx_el_proj")
@@ -2455,10 +2456,14 @@ model employment_nominee_pool {
   nominee_pan_last4           String?
   relationship_with_landloser String?
   owner_id                    String?                                @db.Uuid
+  form_a_uploaded             Boolean                                @default(false)
+  form_a_file_id              String?                                @db.Uuid
+  form_a_uploaded_ts          BigInt?
   application                 application?
   land_owner                  land_owner?                            @relation(fields: [owner_id], references: [owner_id], map: "fk_nominee_pool_owner")
   project                     Project                                @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "nominee_pool_proj_cd_fkey")
   nominee_pool_contribution   employment_nominee_pool_contribution[]
+  pool_contribution           pool_contribution[]
 
   @@unique([nominee_pan_hash, proj_cd], map: "uq_nominee_pool_pan_project")
   @@unique([proj_cd, nominee_pan_hash], map: "uq_nominee_pool_proj_pan_active", where: raw("((status)::text <> 'REVOKED'::text)"))
@@ -2698,6 +2703,7 @@ model share_register {
   khatian_share             khatian_share?                        @relation(fields: [share_id], references: [share_id], onDelete: Restrict, onUpdate: NoAction, map: "share_register_khatian_share_id_fkey")
   order_line                order_line[]
   nominee_pool_contribution employment_nominee_pool_contribution?
+  pool_contribution         pool_contribution[]
 
   @@unique([proposal_id, share_id], map: "uq_share_register_proposal_slice")
   @@unique([proposal_id, plot_id, share_id], map: "uq_share_register_active_slice", where: raw("((share_id IS NOT NULL) AND ((share_status)::text <> 'CANCELLED'::text))"))
@@ -3093,6 +3099,30 @@ model v_trg_count {
 
   @@ignore
   @@schema("acquisition")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model pool_contribution {
+  contribution_id      String                  @id @default(dbgenerated("public.gen_random_uuid()")) @db.Uuid
+  pool_id              String                  @db.Uuid
+  share_reg_id         String?
+  form_i_claim_id      String?
+  contributor_pan_hash String?                 @db.Char(64)
+  share_acres          Decimal                 @db.Decimal(10, 4)
+  nomination_source    String                  @default("PORTAL") @db.VarChar(15)
+  status               String                  @default("ACTIVE") @db.VarChar(20)
+  revoked_reason       String?                 @db.VarChar(100)
+  consumed_ts          BigInt?
+  entry_by             String                  @db.VarChar(64)
+  updt_by              String?                 @db.VarChar(64)
+  entry_ts             BigInt                  @default(dbgenerated("date_part('epoch'::text, now())"))
+  updt_ts              BigInt                  @default(dbgenerated("date_part('epoch'::text, now())"))
+  form_i_claim         form_i_claim?           @relation(fields: [form_i_claim_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  nominee_pool         employment_nominee_pool @relation(fields: [pool_id], references: [pool_id], onDelete: Cascade, onUpdate: NoAction)
+  share_register       share_register?         @relation(fields: [share_reg_id], references: [share_reg_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@schema("employment")
 }
 
 enum ScopeLevel {

@@ -11,17 +11,13 @@ import {
   type AdditionalWorkflowAction,
 } from '@/shared/components/coalrr'
 import { ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config'
-import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { M3_CLAIMS_TRIGGER_ROLES, isStatutoryVestingState } from '@/core/config/claims.config'
 import { useRole, usePermission } from '@/core/authorization/hooks'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { resolveProposalTitle, resolveProposalSubtitle } from '@/shared/utils/proposal.utils'
 import { MODE_META, ScheduleDetail } from '../../types'
 
-export const STATUTORY_VESTING_STATES: ReadonlySet<string> = new Set<string>([
-  WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED,
-  WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.SEC19_PUBLISHED,
-  WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED,
-])
+export const STATUTORY_VESTING_STATES: ReadonlySet<string> = new Set<string>()
 
 export interface ProposalHeaderBarProps {
   schedule: ScheduleDetail
@@ -43,10 +39,10 @@ export function ProposalHeaderBar({ schedule }: ProposalHeaderBarProps) {
 
   const canTriggerM3 =
     hasPermission('claim.trigger_m3') ||
-    hasAnyRole(['AreaLandOfficer', 'AreaGeneralManager', 'Admin', 'Super Administrator'])
+    hasAnyRole([...M3_CLAIMS_TRIGGER_ROLES])
 
   const currentState = schedule.overall_status || schedule.state || 'DRAFTING'
-  const isStatutoryState = STATUTORY_VESTING_STATES.has(currentState)
+  const isStatutoryState = isStatutoryVestingState(Number(schedule.acq_mode_id), currentState)
 
   const additionalDropdownActions: AdditionalWorkflowAction[] = []
   if (canTriggerM3 && isStatutoryState) {

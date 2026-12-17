@@ -5,7 +5,6 @@ import { db } from '@/lib/db'
 const clearWorkflowAuthorityCaches = () => {}
 import { timelineService } from '@/core/workflow/services/TimelineService'
 import { EventBus } from '@/core/notifications/EventBus'
-import { workflowActionHistoryService } from '@/core/workflow/services/WorkflowActionHistoryService'
 
 let currentUser = { id: 1, name: 'Unit Surveyor', email: 'surveyor@example.com', roles: ['Land Clerk'], permissions: ['proposal.submit'] }
 let currentRequiredPermission: string | null = 'proposal.submit'
@@ -67,6 +66,7 @@ function makeDb() {
         }
       }),
     },
+    $transaction: vi.fn(async (cb: any) => cb(makeDb())),
     process_instance: {
       findFirst: vi.fn(async () => ({
         id: 'pi-1',
@@ -172,9 +172,13 @@ const { mockWorkflowSpineEngine } = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/infrastructure/di/modules/workflow.di', () => ({
-  workflowSpineEngine: mockWorkflowSpineEngine,
-}))
+vi.mock('@/infrastructure/di/modules/workflow.di', async () => {
+  const actual = await import('@/infrastructure/di/modules/workflow.di')
+  return {
+    ...actual,
+    workflowSpineEngine: mockWorkflowSpineEngine,
+  }
+})
 
 // Base request body shared by every test in this suite.
 const BASE = {

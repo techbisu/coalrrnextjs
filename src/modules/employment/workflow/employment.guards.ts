@@ -49,15 +49,6 @@ const MEDICAL_UNFIT_OUTCOMES = new Set([
   'MEDICAL_DISQUALIFIED',
 ])
 
-const MEDICAL_CHECKLIST_SATISFIED = new Set([
-  'APPROVED',
-  'VERIFIED',
-  'COMPLETED',
-  'SATISFIED',
-  'SUBMITTED',
-  'AUTO_SATISFIED',
-])
-
 async function resolveGuardClient(ctx: GuardContext): Promise<any> {
   if (ctx.tx) return ctx.tx as any
   const { db } = await import('@/lib/db')
@@ -448,9 +439,10 @@ export const employmentGuards: Record<string, GuardFn> = {
 
   /**
    * medicalPassed.
-   * DB-backed verification of Initial Medical Examination (IME) / Colliery Medical Board fitness
-   * via employment.application.screening_data, public.manual_milestone (MEDICAL_FITNESS_CERTIFICATE),
-   * and public.checklist_submission (EMP_CL_005). Strictly fail-closed when unrecorded or UNFIT.
+   * DB-backed verification of statutory medical fitness.
+   * The single pass condition is a COMPLETED MEDICAL_FITNESS_CERTIFICATE milestone
+   * (Gate 9 checks the same milestone). screening_data.medical_board.medical_status
+   * is checked only to reject UNFIT / DEFERRED. Form-O upload is NOT required by the SOP.
    */
   medicalPassed: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
@@ -464,9 +456,8 @@ export const employmentGuards: Record<string, GuardFn> = {
       const client = await resolveGuardClient(ctx)
       const hasAppLookup = typeof client?.application?.findUnique === 'function'
       const hasMilestoneLookup = typeof client?.manual_milestone?.findFirst === 'function'
-      const hasChecklistLookup = typeof client?.checklist_submission?.findFirst === 'function'
 
-      if (!hasAppLookup && !hasMilestoneLookup && !hasChecklistLookup) {
+      if (!hasAppLookup || !hasMilestoneLookup) {
         return {
           passed: false,
           reason:
@@ -474,104 +465,76 @@ export const employmentGuards: Record<string, GuardFn> = {
         }
       }
 
-      let hasScreeningFit = false
-      if (hasAppLookup) {
-        const app = await client.application.findUnique({
-          where: { application_id: ctx.entityId },
-          select: { application_id: true, screening_data: true },
-        })
-        const sd = parseJsonRecord(app?.screening_data)
-        if (sd) {
-          const statusToken = String(
-            sd.medical_status ?? sd.ime_status ?? sd.medical_result ?? ''
-          )
-            .trim()
-            .toUpperCase()
+      const app = await client.application.findUnique({
+        where: { application_id: ctx.entityId },
+        select: { application_id: true, screening_data: true },
+      })
+      const sd = parseJsonRecord(app?.screening_data)
+      if (sd) {
+        const medicalBoard = parseJsonRecord(sd.medical_board) || {}
+        const statusToken = String(
+          medicalBoard.medical_status ??
+            sd.medical_status ??
+            sd.ime_status ??
+            sd.medical_result ??
+            ''
+        )
+          .trim()
+          .toUpperCase()
 
-          if (
-            sd.medical_fitness_verified === false ||
-            sd.medical_fitness === false ||
-            sd.medical_passed === false ||
-            sd.medicalPassed === false ||
-            (statusToken && MEDICAL_UNFIT_OUTCOMES.has(statusToken))
-          ) {
-            return {
-              passed: false,
-              reason: 'Candidate declared medically unfit by Medical Board (screening_data)',
-            }
+        if (
+          sd.medical_fitness_verified === false ||
+          sd.medical_fitness === false ||
+          sd.medical_passed === false ||
+          sd.medicalPassed === false ||
+          (statusToken && MEDICAL_UNFIT_OUTCOMES.has(statusToken))
+        ) {
+          return {
+            passed: false,
+            reason: 'Candidate declared medically unfit by Medical Board (screening_data)',
           }
+        }
 
-          if (
-            sd.medical_fitness_verified === true ||
-            sd.medical_fitness === true ||
-            sd.medical_passed === true ||
-            sd.medicalPassed === true ||
-            (statusToken && MEDICAL_FIT_OUTCOMES.has(statusToken))
-          ) {
-            hasScreeningFit = true
+        if (statusToken === 'DEFERRED') {
+          return {
+            passed: false,
+            reason: 'Medical Board fitness examination is deferred (screening_data)',
           }
         }
       }
 
-      let hasMilestoneFit = false
-      if (hasMilestoneLookup) {
-        const milestone = await client.manual_milestone.findFirst({
-          where: {
-            entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-            entity_id: ctx.entityId,
-            milestone_type: 'MEDICAL_FITNESS_CERTIFICATE',
-          },
-          orderBy: { entry_ts: 'desc' },
-        })
-        if (milestone) {
-          const outcome = String(milestone.outcome ?? '').trim().toUpperCase()
-          if (MEDICAL_UNFIT_OUTCOMES.has(outcome)) {
-            return {
-              passed: false,
-              reason: 'Medical Board fitness milestone recorded as UNFIT/REJECTED',
-            }
-          }
-          if (MEDICAL_FIT_OUTCOMES.has(outcome)) {
-            hasMilestoneFit = true
-          }
+      const milestone = await client.manual_milestone.findFirst({
+        where: {
+          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+          entity_id: ctx.entityId,
+          milestone_type: 'MEDICAL_FITNESS_CERTIFICATE',
+        },
+        orderBy: { entry_ts: 'desc' },
+      })
+
+      if (!milestone) {
+        return {
+          passed: false,
+          reason:
+            'Colliery Medical Board (IME) fitness clearance not recorded for this application (MEDICAL_FITNESS_CERTIFICATE milestone required, fail-closed)',
         }
       }
 
-      let hasChecklistFit = false
-      if (hasChecklistLookup) {
-        const sub = await client.checklist_submission.findFirst({
-          where: {
-            checkable_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-            checkable_id: ctx.entityId,
-            checklist_requirement_rule: {
-              chk_code: 'EMP_CL_005',
-            },
-          },
-          orderBy: { updt_ts: 'desc' },
-        })
-        if (sub) {
-          const subStatus = String(sub.status ?? '').trim().toUpperCase()
-          if (MEDICAL_UNFIT_OUTCOMES.has(subStatus)) {
-            return {
-              passed: false,
-              reason: 'Apex Medical Fitness Certificate (EMP_CL_005) was rejected',
-            }
-          }
-          if (MEDICAL_CHECKLIST_SATISFIED.has(subStatus)) {
-            hasChecklistFit = true
-          }
+      const outcome = String(milestone.outcome ?? '').trim().toUpperCase()
+      if (MEDICAL_UNFIT_OUTCOMES.has(outcome)) {
+        return {
+          passed: false,
+          reason: 'Medical Board fitness milestone recorded as UNFIT/REJECTED',
+        }
+      }
+      if (outcome !== 'COMPLETED') {
+        return {
+          passed: false,
+          reason: `MEDICAL_FITNESS_CERTIFICATE milestone is not COMPLETED (current: ${outcome || 'EMPTY'})`,
         }
       }
 
-      if (hasScreeningFit || hasMilestoneFit || hasChecklistFit) {
-        return { passed: true }
-      }
-
-      return {
-        passed: false,
-        reason:
-          'Colliery Medical Board (IME) fitness clearance not recorded for this application (fail-closed)',
-      }
+      return { passed: true }
     } catch (err: any) {
       return {
         passed: false,

@@ -1,22 +1,23 @@
 import type { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, badRequest, notFound, serverError, readJson } from '../../../_lib'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
-import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { nowEpoch } from '@/shared/utils/epoch'
-import { Container } from '@/infrastructure/di/Container'
+import { Audit } from '@/core/audit/services/AuditService'
+import { employmentRepository } from '@/infrastructure/di/modules/employment.di'
 import { MedicalBoardPatchSchema } from '@/shared/schemas/employment-application.schema'
 
-const ALLOWED_STATES_FOR_EDIT = [
-  EMPLOYMENT_STATES.ACCEPTED,
-  EMPLOYMENT_STATES.UNIT_VERIFICATION,
-  EMPLOYMENT_STATES.PROPOSAL_DRAFTED,
-  EMPLOYMENT_STATES.AREA_VERIFICATION,
-  EMPLOYMENT_STATES.HQ_SCREENING,
-  EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
-]
+const MB = employmentConfig.medicalBoard
+const ALLOWED_STATES_FOR_EDIT = MB.editableStates
+
+function parseReceivedAt(examDate: unknown): Date {
+  if (typeof examDate === 'string' && examDate.trim()) {
+    const parsed = new Date(examDate)
+    if (!Number.isNaN(parsed.getTime())) return parsed
+  }
+  return new Date()
+}
 
 export async function PATCH(
   req: NextRequest,
@@ -37,21 +38,14 @@ export async function PATCH(
       return badRequest('Invalid medical board payload', parsed.error.flatten())
     }
     const updates = parsed.data
+    const repo = employmentRepository
 
-    // Validate application exists
-    const app = await db.application.findUnique({
-      where: { application_id: id },
-      select: { state: true, screening_data: true, pool_id: true, application_id: true },
-    })
-
+    const app = await repo.findMedicalBoardApplication(id)
     if (!app) {
       return notFound('EMPLOYMENT_APPLICATION_NOT_FOUND: Application not found')
     }
 
-    // Check if current state allows medical board updates
-    const isEditableState = ALLOWED_STATES_FOR_EDIT.includes(
-      app.state as (typeof ALLOWED_STATES_FOR_EDIT)[number]
-    )
+    const isEditableState = (ALLOWED_STATES_FOR_EDIT as readonly string[]).includes(app.state)
     if (!isEditableState) {
       return badRequest(
         `MEDICAL_BOARD_EDIT_FORBIDDEN: Cannot update medical board in state '${app.state}'. ` +
@@ -59,49 +53,57 @@ export async function PATCH(
       )
     }
 
-    // Deep merge with existing screening_data (JSONB requires numeric epoch seconds, not BigInt)
+    const actorId = String(auth.user?.id || 'system')
     const existingScreeningData = (app.screening_data as Record<string, unknown>) || {}
     const existingMedicalBoard =
       (existingScreeningData.medical_board as Record<string, unknown>) || {}
     const tsSeconds = Number(nowEpoch())
-    const effectiveFormODocId =
-      updates.form_o_doc_id ?? (existingMedicalBoard.form_o_doc_id as string | undefined)
+
+    const effectiveCertificateId =
+      updates.form_o_doc_id !== undefined
+        ? updates.form_o_doc_id || undefined
+        : (existingMedicalBoard.form_o_doc_id as string | undefined)
+
+    const effectiveStatus =
+      updates.medical_status ??
+      (existingMedicalBoard.medical_status as string | undefined)
 
     const mergedMedicalBoard: Record<string, unknown> = {
       ...existingMedicalBoard,
       ...updates,
       ...(updates.medical_status ? { status_updated_ts: tsSeconds } : {}),
-      ...(updates.medical_status === 'FIT' && effectiveFormODocId
-        ? {
-            completed_ts: tsSeconds,
-            completed_by: String(auth.user?.id || 'system'),
-          }
-        : {}),
     }
 
-    // Update application with merged screening_data
-    const updatedApp = await db.application.update({
-      where: { application_id: id },
-      data: {
-        screening_data: {
-          ...existingScreeningData,
-          medical_board: mergedMedicalBoard,
-          // Auto-set medical_fitness_verified when status is FIT and form_o_doc_id exists
-          medical_fitness_verified:
-            updates.medical_status === 'FIT' && Boolean(effectiveFormODocId)
-              ? true
-              : Boolean(existingScreeningData.medical_fitness_verified ?? false),
-        } as object,
-        updt_ts: nowEpoch(),
-        updt_by: String(auth.user?.id || 'system'),
+    if (updates.form_o_doc_id === null) {
+      delete mergedMedicalBoard.form_o_doc_id
+    }
+
+    if (updates.medical_status) {
+      if (effectiveStatus === MB.statuses.FIT) {
+        mergedMedicalBoard.completed_ts = tsSeconds
+        mergedMedicalBoard.completed_by = actorId
+      } else {
+        delete mergedMedicalBoard.completed_ts
+        delete mergedMedicalBoard.completed_by
+      }
+    }
+
+    const medicalFitnessVerified = updates.medical_status
+      ? effectiveStatus === MB.statuses.FIT
+      : Boolean(existingScreeningData.medical_fitness_verified ?? false)
+
+    const updatedApp = await repo.updateMedicalBoardApplication(id, {
+      screening_data: {
+        ...existingScreeningData,
+        medical_board: mergedMedicalBoard,
+        medical_fitness_verified: medicalFitnessVerified,
       },
-      select: { application_id: true, state: true, screening_data: true },
+      actorId,
     })
 
-    // Audit log via canonical Container.auditService
-    await Container.auditService.logCustomAction({
+    await Audit.logCustomAction({
       activity: 'MEDICAL_BOARD_UPDATED',
-      userId: String(auth.user?.id || 'system'),
+      userId: actorId,
       metadata: {
         module: MODULE_CODES.EMPLOYMENT_APP,
         entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
@@ -113,33 +115,82 @@ export async function PATCH(
       },
     })
 
-    // Auto-create milestone if FIT + Form-O uploaded
-    if (updates.medical_status === 'FIT' && effectiveFormODocId) {
-      try {
-        const existingMilestone = await db.manual_milestone.findFirst({
-          where: {
-            entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-            entity_id: id,
-            milestone_type: employmentConfig.milestoneCodes.MEDICAL_FITNESS,
-          },
-        })
+    // Store the medical report clearly in one MEDICAL_FITNESS_CERTIFICATE milestone.
+    // COMPLETED = Fit, REJECTED = Unfit, PENDING = Deferred/Scheduled.
+    const milestoneCode = employmentConfig.milestoneCodes.MEDICAL_FITNESS
+    let existingMilestone: Record<string, any> | null = null
+    if (updates.medical_status || updates.form_o_doc_id !== undefined) {
+      existingMilestone = await repo.findMilestoneByType(
+        CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        id,
+        milestoneCode
+      )
+    }
 
-        if (!existingMilestone) {
-          await db.manual_milestone.create({
-            data: {
-              entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-              entity_id: id,
-              milestone_type: employmentConfig.milestoneCodes.MEDICAL_FITNESS,
-              outcome: 'COMPLETED',
-              reference_no: `FORM-O-${String(effectiveFormODocId).slice(0, 8)}`,
-              document_id: String(effectiveFormODocId),
-              entry_by: String(auth.user?.id || 'system'),
-            },
-          })
-        }
-      } catch (e) {
-        console.warn('Failed to auto-create medical fitness milestone:', e)
+    const certificateDocId = effectiveCertificateId
+      ? String(effectiveCertificateId)
+      : (existingMilestone?.document_id ?? null)
+
+    const boardMembers = Array.isArray(mergedMedicalBoard.board_members)
+      ? (mergedMedicalBoard.board_members as string[]).filter(Boolean).join(', ')
+      : null
+
+    const referenceNo = String(
+      mergedMedicalBoard.slip_ref_no ||
+        existingMilestone?.reference_no ||
+        `${MB.milestoneReferencePrefix}-${String(certificateDocId ?? id).slice(0, 8)}`
+    )
+
+    if (
+      updates.medical_status &&
+      (effectiveStatus === MB.statuses.FIT || effectiveStatus === MB.statuses.UNFIT)
+    ) {
+      const outcome = effectiveStatus === MB.statuses.FIT ? 'COMPLETED' : 'REJECTED'
+      const receivedAt = parseReceivedAt(mergedMedicalBoard.exam_date)
+      const milestoneData = {
+        outcome,
+        reference_no: referenceNo,
+        document_id: certificateDocId,
+        authority_name: boardMembers || existingMilestone?.authority_name || null,
+        received_at: receivedAt,
+        remarks: (mergedMedicalBoard.restrictions as string | undefined) || null,
       }
+
+      if (existingMilestone) {
+        await repo.updateMilestone(existingMilestone.id, {
+          ...milestoneData,
+          updt_ts: new Date(),
+          updt_by: actorId,
+        })
+      } else {
+        await repo.createMilestone({
+          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+          entity_id: id,
+          milestone_type: milestoneCode,
+          ...milestoneData,
+          entry_by: actorId,
+          updt_by: actorId,
+        })
+      }
+    } else if (
+      updates.medical_status &&
+      existingMilestone &&
+      (effectiveStatus === MB.statuses.DEFERRED ||
+        effectiveStatus === MB.statuses.SCHEDULED ||
+        effectiveStatus === MB.statuses.PENDING)
+    ) {
+      await repo.updateMilestone(existingMilestone.id, {
+        outcome: 'PENDING',
+        received_at: null,
+        updt_ts: new Date(),
+        updt_by: actorId,
+      })
+    } else if (existingMilestone && updates.form_o_doc_id !== undefined && certificateDocId) {
+      await repo.updateMilestone(existingMilestone.id, {
+        document_id: certificateDocId,
+        updt_ts: new Date(),
+        updt_by: actorId,
+      })
     }
 
     return ok({
@@ -165,18 +216,7 @@ export async function GET(
     if (!auth.success) return auth.response
 
     const { id } = await params
-
-    const app = await db.application.findUnique({
-      where: { application_id: id },
-      select: {
-        application_id: true,
-        state: true,
-        screening_data: true,
-        nominee_name: true,
-        application_code: true,
-      },
-    })
-
+    const app = await employmentRepository.findMedicalBoardApplication(id)
     if (!app) {
       return notFound('Application not found')
     }

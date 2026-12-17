@@ -41,7 +41,6 @@ export function UserFormDialog({ mode, initialData, onSuccess, trigger }: { mode
       email: initialData?.email || '',
       mobile: initialData?.mobile || '',
       tenant_id: initialData?.tenant_id || '',
-      role: initialData?.role || 'VIEWER',
       designation: initialData?.designation || '',
     },
   })
@@ -66,12 +65,11 @@ export function UserFormDialog({ mode, initialData, onSuccess, trigger }: { mode
         email: initialData.email || '',
         mobile: initialData.mobile || '',
         tenant_id: initialData.tenant_id || '',
-        role: initialData.role || 'VIEWER',
         designation: initialData.designation || '',
       })
     } else if (open && !initialData) {
       form.reset({
-        name: '', email: '', mobile: '', tenant_id: '', role: 'VIEWER', designation: ''
+        name: '', email: '', mobile: '', tenant_id: '', designation: ''
       })
     }
   }, [open, initialData, form])
@@ -187,40 +185,23 @@ export function UserFormDialog({ mode, initialData, onSuccess, trigger }: { mode
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Designation</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. Area Manager" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="role"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Role</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    value={field.value || 'VIEWER'}
-                  >
+                  <Select onValueChange={field.onChange} value={field.value || 'UNIT'}>
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select role" />
+                        <SelectValue placeholder="Select designation" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="VIEWER">Viewer</SelectItem>
-                      <SelectItem value="EDITOR">Editor</SelectItem>
-                      <SelectItem value="ADMIN">Admin</SelectItem>
-                      <SelectItem value="AREA_LAND_OFFICER">Area Land Officer</SelectItem>
-                      <SelectItem value="HQ_OFFICE">HQ Office</SelectItem>
+                      <SelectItem value="UNIT">Unit</SelectItem>
+                      <SelectItem value="AREA">Area</SelectItem>
+                      <SelectItem value="HQ">HQ</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />
                 </FormItem>
               )}
             />
+            
             <DialogFooter>
               <Button type="submit" disabled={isLoading}>
                 {isLoading ? 'Saving...' : 'Save changes'}

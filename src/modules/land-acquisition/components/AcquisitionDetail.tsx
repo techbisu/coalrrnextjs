@@ -37,7 +37,7 @@ import { ProposalMetaBreakdownCard } from './sections/ProposalMetaBreakdownCard'
 import { ProposalPlotsTab } from './sections/ProposalPlotsTab'
 import { SectionStatusCards } from './sections/SectionStatusCards'
 import { sortPendingActions, resolveFocusTarget } from './sections/proposal-focus'
-import { STATUTORY_VESTING_STATES } from './sections/ProposalHeaderBar'
+import { M3_CLAIMS_TRIGGER_ROLES, isStatutoryVestingState } from '@/core/config/claims.config'
 import {
   ChecklistTab,
   MilestonesTab,
@@ -151,9 +151,9 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
   // Statutory check & Open M3 Claims trigger
   const canTriggerM3 =
     hasPermission('claim.trigger_m3') ||
-    hasAnyRole(['AreaLandOfficer', 'AreaGeneralManager', 'Admin', 'Super Administrator'])
+    hasAnyRole([...M3_CLAIMS_TRIGGER_ROLES])
 
-  const isStatutoryState = STATUTORY_VESTING_STATES.has(currentState)
+  const isStatutoryState = isStatutoryVestingState(Number(schedule.acq_mode_id), currentState)
 
   const additionalDropdownActions: AdditionalWorkflowAction[] = []
   if (canTriggerM3 && isStatutoryState) {

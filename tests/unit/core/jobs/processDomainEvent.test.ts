@@ -13,12 +13,6 @@ vi.mock('@/modules/land-acquisition/services/SatelliteFreezeService', () => ({
   },
 }))
 
-vi.mock('@/core/workflow/services/ProcessInstanceService', () => ({
-  processInstanceService: {
-    getOrCreateInstance: vi.fn().mockResolvedValue({ isSuccess: true, value: { id: 'paf-inst-test' } }),
-  },
-}))
-
 vi.mock('@/core/workflow/TaskWorkflowEngine', () => ({
   taskWorkflowEngine: {
     spawnPhaseTasks: vi.fn().mockResolvedValue({ isSuccess: true, value: { spawned: 3 } }),
@@ -460,7 +454,6 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
         await import('@/infrastructure/di/modules/finance.di')
       expect(populateRnrPayrollLinesUseCase.execute).toHaveBeenCalledWith({
         payroll_id: 'payroll-1',
-        proposal_id: 'prop-001',
       })
     })
 

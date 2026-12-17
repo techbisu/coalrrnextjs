@@ -8,14 +8,10 @@
 
 
 // ─── Services ─────────────────────────────────────────────────────────────────
-export { ProcessInstanceService, processInstanceService } from './services/ProcessInstanceService'
-export type { ProcessContext } from './services/ProcessInstanceService'
-
 export { TimelineService, timelineService } from './services/TimelineService'
 export type { RecordTimelineEventDTO } from './services/TimelineService'
 
 export { ManualMilestoneService } from './services/ManualMilestoneService'
-export { WorkflowActionHistoryService } from './services/WorkflowActionHistoryService'
 export { StepTrackingService } from './services/StepTrackingService'
 export { AssignmentService } from './services/AssignmentService'
 export { WorkflowSnapshotQueryService, workflowSnapshotQueryService } from './services/WorkflowSnapshotQueryService'

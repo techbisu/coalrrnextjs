@@ -1,28 +1,25 @@
 /**
  * tests/unit/workflow/land-acquisition-spine.test.ts
  *
- * Statutory Land Acquisition Regimes Spine Integration Tests (Phase 7 Wave 4):
- * - Coal Bearing Areas Act 1957 (Mode 1 - 23 states)
- * - RFCTLARR Act 2013 (Mode 2 - 17 states)
- * - Direct Purchase / Negotiated Private Treaty (Mode 6 - 19 states)
+ * Statutory Land Acquisition Regimes Spine Integration Tests (Phase 17 Migrated):
+ * - Coal Bearing Areas Act 1957 (Mode 1 - 22 states)
+ * - RFCTLARR Act 2013 (Mode 2 - 16 states)
+ * - Direct Purchase / Negotiated Private Treaty (Mode 6 - 18 states)
  *
  * Verifies:
- * 1. Multi-regime advancement along statutory gazette staircases via WorkflowSpineEngine.
- * 2. Deed verification gate for Direct Purchase (deed_reg_no required before DeedExecuted).
- * 3. Dynamic Board escalation fork triggers (area >= 100 Ha or budget >= ₹50 Crore).
- * 4. Gazette milestone validations (CBA S4/S7/S9/S11, RFCTLARR S19).
- * 5. Minimum 20-character justification check (BR-29) and single-writer spine state updates.
+ * 1. Multi-regime advancement along statutory gazette staircases via WorkflowSpineEngine + landAcquisitionPlugins.
+ * 2. Fail-closed Deed verification & DP_DEED_EXECUTED milestone gates for Direct Purchase.
+ * 3. Dynamic Board escalation thresholds via AcqLandScheduleFactAdapter + proposalConfig and BOARD_ESCALATION -> BOARD_SANCTION cycle.
+ * 4. Gazette milestone validations (CBA S4/S7/S9/S11, RFCTLARR S19) and citizen claim release gates.
+ * 5. Minimum 20-character justification check (BR-29) and Apex Sanction FORM_XXI signature gates.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { Ok } from '@/core'
+import { Ok, type Result } from '@/core'
 import { checklistFullySatisfiedGuard } from '@/core/workflow/guards/ChecklistFullySatisfiedGuard'
-import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
-import {
-  AdvanceLandAcquisitionWorkflowUseCase,
-  BOARD_ESCALATION_THRESHOLDS,
-} from '@/application/use-cases/land-acquisition/AdvanceLandAcquisitionWorkflowUseCase'
+import { checklistVerificationService } from '@/core/checklist/services/ChecklistVerificationService'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
+import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
 import {
   LA_CBA_STATES,
   LA_DP_STATES,
@@ -31,9 +28,31 @@ import {
   landAcquisitionDPFlow,
   landAcquisitionRfctlarrFlow,
 } from '@/core/workflow/flows/landAcquisition.flow'
+import { landAcquisitionPlugins } from '@/modules/land-acquisition/workflow'
+import { AcqLandScheduleFactAdapter } from '@/core/flags/adapters/AcqLandScheduleFactAdapter'
+import { proposalConfig } from '@/core/config/proposal.config'
 import { ACQ_MODE_ID, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
 import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
+
+let activeMockDb: any = {}
+
+vi.mock('@/lib/db', () => ({
+  db: new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        return activeMockDb?.[prop]
+      },
+    }
+  ),
+}))
+
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: {
+    publish: vi.fn().mockResolvedValue(undefined),
+  },
+}))
 
 function createMockPrisma() {
   const processes = new Map<string, any>()
@@ -44,6 +63,16 @@ function createMockPrisma() {
   const documentInstances: any[] = []
   const costRateSchedules: any[] = []
   const manualMilestones: any[] = []
+  const auditLogs: any[] = []
+  const outboxEvents: any[] = []
+
+  const matchesIdFilter = (value: unknown, filter: any) => {
+    if (filter === undefined) return true
+    if (typeof filter === 'object' && filter !== null && Array.isArray(filter.in)) {
+      return filter.in.includes(value)
+    }
+    return value === filter
+  }
 
   const client: any = {
     acq_proposal: {
@@ -85,14 +114,32 @@ function createMockPrisma() {
     mine: {
       findMany: vi.fn(async () => []),
     },
+    landtype: {
+      findMany: vi.fn(async () => []),
+    },
+    checklist_entity_context: {
+      findFirst: vi.fn(async () => null),
+    },
     plot_schedule: {
       findMany: vi.fn(async ({ where }: any) => {
         return Array.from(plotSchedules.values()).filter((ps) => {
-          if (where.proposal_id && ps.proposal_id !== where.proposal_id) return false
-          if (where.del_ts === null && ps.del_ts !== null) return false
-          if (where.NOT?.annexure_state && ps.annexure_state === where.NOT.annexure_state) return false
+          if (where?.proposal_id && ps.proposal_id !== where.proposal_id) return false
+          if (where?.del_ts === null && ps.del_ts !== null) return false
+          if (where?.NOT) {
+            const notList = Array.isArray(where.NOT) ? where.NOT : [where.NOT]
+            for (const n of notList) {
+              if (n?.annexure_state && ps.annexure_state === n.annexure_state) return false
+            }
+          }
           return true
         })
+      }),
+      count: vi.fn(async ({ where }: any) => {
+        return Array.from(plotSchedules.values()).filter((ps) => {
+          if (where?.proposal_id && ps.proposal_id !== where.proposal_id) return false
+          if (where?.del_ts === null && ps.del_ts !== null) return false
+          return true
+        }).length
       }),
       update: vi.fn(async ({ where, data }: any) => {
         const ps = plotSchedules.get(where.schedule_id)
@@ -101,36 +148,73 @@ function createMockPrisma() {
         plotSchedules.set(where.schedule_id, updated)
         return updated
       }),
+      updateMany: vi.fn(async ({ where, data }: any) => {
+        let count = 0
+        for (const [key, ps] of plotSchedules.entries()) {
+          if (!matchesIdFilter(ps.schedule_id, where?.schedule_id)) continue
+          if (where?.proposal_id && ps.proposal_id !== where.proposal_id) continue
+          plotSchedules.set(key, { ...ps, ...data })
+          count++
+        }
+        return { count }
+      }),
     },
     share_register: {
       findFirst: vi.fn(async ({ where }: any) => {
         for (const sr of shareRegisters.values()) {
-          if (where.proposal_id && sr.proposal_id !== where.proposal_id) continue
-          if (where.schedule_id && sr.schedule_id !== where.schedule_id) continue
+          if (where?.proposal_id && sr.proposal_id !== where.proposal_id) continue
+          if (where?.schedule_id && sr.schedule_id !== where.schedule_id) continue
           return { ...sr }
         }
         return null
+      }),
+      findMany: vi.fn(async ({ where }: any) => {
+        const results: any[] = []
+        for (const sr of shareRegisters.values()) {
+          if (where?.proposal_id && sr.proposal_id !== where.proposal_id) continue
+          if (!matchesIdFilter(sr.schedule_id, where?.schedule_id)) continue
+          results.push({ ...sr })
+        }
+        return results
       }),
       create: vi.fn(async ({ data }: any) => {
         shareRegisters.set(data.share_reg_id, { ...data })
         return { ...data }
       }),
+      updateMany: vi.fn(async ({ where, data }: any) => {
+        let count = 0
+        for (const [key, sr] of shareRegisters.entries()) {
+          if (where?.proposal_id && sr.proposal_id !== where.proposal_id) continue
+          if (where?.register_locked_ts === null && sr.register_locked_ts !== null && sr.register_locked_ts !== undefined) continue
+          shareRegisters.set(key, { ...sr, ...data })
+          count++
+        }
+        return { count }
+      }),
       count: vi.fn(async ({ where }: any) => {
         let count = 0
         for (const sr of shareRegisters.values()) {
-          if (where.proposal_id && sr.proposal_id === where.proposal_id) count++
+          if (where?.proposal_id && sr.proposal_id === where.proposal_id) count++
         }
         return count
       }),
     },
     process: {
       findFirst: vi.fn(async ({ where }: any) => {
+        const checkMatch = (p: any, cond: any) => {
+          if (cond?.entity_type && p.entity_type !== cond.entity_type) return false
+          if (cond?.entity_id && p.entity_id !== cond.entity_id) return false
+          if (cond?.flow_code && p.flow_code !== cond.flow_code) return false
+          return true
+        }
         for (const p of processes.values()) {
-          let match = true
-          if (where.entity_type && p.entity_type !== where.entity_type) match = false
-          if (where.entity_id && p.entity_id !== where.entity_id) match = false
-          if (where.flow_code && p.flow_code !== where.flow_code) match = false
-          if (match) return { ...p }
+          if (where?.OR && Array.isArray(where.OR)) {
+            if (where.OR.some((cond: any) => checkMatch(p, cond))) {
+              return { ...p }
+            }
+          } else if (checkMatch(p, where || {})) {
+            return { ...p }
+          }
         }
         return null
       }),
@@ -184,12 +268,38 @@ function createMockPrisma() {
         actions.push(record)
         return { ...record }
       }),
+      findFirst: vi.fn(async ({ where }: any) => {
+        const matching = actions.filter((a) => a.process_id === where.process_id)
+        return matching.length > 0 ? { ...matching[matching.length - 1] } : null
+      }),
       findMany: vi.fn(async ({ where }: any) => {
         return actions.filter((a) => a.process_id === where.process_id)
       }),
     },
+    audit_log: {
+      create: vi.fn(async ({ data }: any) => {
+        const rec = { id: `audit-${auditLogs.length + 1}`, ...data }
+        auditLogs.push(rec)
+        return rec
+      }),
+    },
+    outbox_event: {
+      create: vi.fn(async ({ data }: any) => {
+        const rec = { id: `outbox-${outboxEvents.length + 1}`, ...data }
+        outboxEvents.push(rec)
+        return rec
+      }),
+    },
+    outbox_events: {
+      create: vi.fn(async ({ data }: any) => {
+        const rec = { id: `outbox-${outboxEvents.length + 1}`, ...data }
+        outboxEvents.push(rec)
+        return rec
+      }),
+    },
     $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(client)),
     $queryRaw: vi.fn(async () => []),
+    $executeRaw: vi.fn(async () => 0),
     manual_milestone: {
       findFirst: vi.fn(async ({ where }: any) => {
         const matchesFilter = (val: any, filter: any) => {
@@ -220,7 +330,7 @@ function createMockPrisma() {
     },
   }
 
-  return { client, processes, actions, proposals, plotSchedules, shareRegisters, documentInstances, costRateSchedules }
+  return { client, processes, actions, proposals, plotSchedules, shareRegisters, documentInstances, costRateSchedules, manualMilestones }
 }
 
 const mockSurveyorUser: AuthUserSubject = {
@@ -241,34 +351,10 @@ const mockAreaOfficerUser: AuthUserSubject = {
   permissions: ['land_acquisition.vet', 'land_acquisition.forward', 'land_acquisition.escalate'],
 }
 
-const mockBoardUser: AuthUserSubject = {
-  id: 104,
-  roles: ['Board', 'CompanySecretary', 'Admin'],
-  permissions: ['land_acquisition.board_approve', 'land_acquisition.resolve'],
-}
-
 const mockHqUser: AuthUserSubject = {
   id: 105,
   roles: ['GMLre', 'HQOffice', 'Admin'],
-  permissions: ['land_acquisition.hq_vet', 'land_acquisition.forward'],
-}
-
-const mockDirectorUser: AuthUserSubject = {
-  id: 106,
-  roles: ['DirectorTechnical', 'Admin'],
-  permissions: ['land_acquisition.director_consent'],
-}
-
-const mockCmdUser: AuthUserSubject = {
-  id: 107,
-  roles: ['CMD', 'Admin'],
-  permissions: ['land_acquisition.cmd_sanction'],
-}
-
-const mockFinanceUser: AuthUserSubject = {
-  id: 108,
-  roles: ['AreaFinance', 'AreaOffice', 'Admin'],
-  permissions: ['land_acquisition.payment'],
+  permissions: ['land_acquisition.hq_vet', 'land_acquisition.forward', 'land_acquisition.resolve'],
 }
 
 const mockAdjacentSurveyorUser: AuthUserSubject = {
@@ -277,10 +363,69 @@ const mockAdjacentSurveyorUser: AuthUserSubject = {
   permissions: ['land_acquisition.forward'],
 }
 
+function resolveFlowCodeForMode(acqModeId: number): string {
+  switch (acqModeId) {
+    case ACQ_MODE_ID.DIRECT_PURCHASE:
+      return landAcquisitionDPFlow.flowCode
+    case ACQ_MODE_ID.RFCTLARR:
+      return landAcquisitionRfctlarrFlow.flowCode
+    case ACQ_MODE_ID.CBA:
+    default:
+      return landAcquisitionCbaFlow.flowCode
+  }
+}
+
 describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
   let mockPrisma: ReturnType<typeof createMockPrisma>
   let mockEventBus: { publish: any }
-  let useCase: AdvanceLandAcquisitionWorkflowUseCase
+  let engine: WorkflowSpineEngine
+
+  async function routeProposal(params: {
+    processId?: string
+    proposalId: string
+    action: string
+    toState: string
+    acqModeId: number
+    user: AuthUserSubject
+    justification: string
+    recommendation?: string
+    meta?: Record<string, any>
+  }): Promise<Result<WorkflowActionDTO>> {
+    const flowCode = resolveFlowCodeForMode(params.acqModeId)
+    let proc = params.processId
+      ? await mockPrisma.client.process.findUnique({ where: { id: params.processId } })
+      : await mockPrisma.client.process.findFirst({
+          where: {
+            entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+            entity_id: params.proposalId,
+            flow_code: flowCode,
+          },
+        })
+
+    if (!proc) {
+      const created = await engine.createProcess({
+        flowCode,
+        entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        entityId: params.proposalId,
+      })
+      if (created.isFailure) {
+        return created as unknown as Result<WorkflowActionDTO>
+      }
+      proc = created.value
+    }
+
+    return engine.route({
+      processId: proc.id,
+      action: params.action,
+      toState: params.toState,
+      actorId: Number(params.user.id),
+      actorRoles: [...(params.user.roles ?? [])],
+      actorPermissions: [...(params.user.permissions ?? [])],
+      justification: params.justification,
+      recommendation: params.recommendation,
+      meta: params.meta,
+    })
+  }
 
   beforeEach(() => {
     vi.restoreAllMocks()
@@ -288,9 +433,11 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       Ok(true)
     )
     mockPrisma = createMockPrisma()
+    activeMockDb = mockPrisma.client
     mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
-    useCase = new AdvanceLandAcquisitionWorkflowUseCase({
+    engine = new WorkflowSpineEngine({
       prisma: mockPrisma.client,
+      plugins: landAcquisitionPlugins,
       eventBus: mockEventBus,
     })
   })
@@ -298,11 +445,11 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
   // ==========================================================================
   // 1. Direct Purchase (Mode 6) Regime & Deed Verification Gate
   // ==========================================================================
-  describe('Direct Purchase Regime (Mode 6 - 19 states)', () => {
+  describe('Direct Purchase Regime (Mode 6 - 18 states)', () => {
     const proposalId = 'prop-dp-001'
 
     it('should reject justification shorter than 20 characters (BR-29)', async () => {
-      const res = await useCase.execute({
+      const res = await routeProposal({
         proposalId,
         action: 'FORWARD',
         toState: LA_DP_STATES.UNIT_SUBMITTED,
@@ -316,7 +463,6 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
     })
 
     it('should advance from Drafting to UnitSubmitted and directly to AreaVetting, and support Area-dispatched CrossCollieryVerification', async () => {
-      // Seed valid drafting prerequisites for fail-closed draftingRequirementsCleared & plotsValidated gates
       mockPrisma.proposals.set(proposalId, {
         proposal_id: proposalId,
         acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
@@ -344,7 +490,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       })
 
       // Step 1: Drafting -> UnitSubmitted
-      const step1 = await useCase.execute({
+      const step1 = await routeProposal({
         proposalId,
         action: 'FORWARD',
         toState: LA_DP_STATES.UNIT_SUBMITTED,
@@ -357,7 +503,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(step1.value!.toState).toBe(LA_DP_STATES.UNIT_SUBMITTED)
 
       // Step 2: UnitSubmitted -> AreaVetting (Direct forward from Unit to Area)
-      const step2 = await useCase.execute({
+      const step2 = await routeProposal({
         proposalId,
         action: 'FORWARD',
         toState: LA_DP_STATES.AREA_VETTING,
@@ -369,7 +515,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(step2.value!.toState).toBe(LA_DP_STATES.AREA_VETTING)
 
       // Step 3: AreaVetting -> CrossCollieryVerification (Area-dispatched)
-      const step3 = await useCase.execute({
+      const step3 = await routeProposal({
         proposalId,
         action: 'FORWARD',
         toState: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
@@ -396,7 +542,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           { sig_permission: 'form_vii.sign.adjacent_area_gm', signed_at: new Date().toISOString() },
         ],
       })
-      const step4 = await useCase.execute({
+      const step4 = await routeProposal({
         proposalId,
         action: 'FORWARD',
         toState: LA_DP_STATES.AREA_VETTING,
@@ -408,9 +554,14 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(step4.value!.toState).toBe(LA_DP_STATES.AREA_VETTING)
     }, 35000)
 
-    it('should strictly enforce deed registration number before entering DeedExecuted', async () => {
+    it('should strictly enforce persisted deed_reg_no and DP_DEED_EXECUTED milestone before entering DeedExecuted', async () => {
       const deedProposalId = 'prop-dp-deed-002'
-      // Set process to DeedExecutionPending
+      mockPrisma.proposals.set(deedProposalId, {
+        proposal_id: deedProposalId,
+        acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        overall_status: LA_DP_STATES.DEED_EXECUTION_PENDING,
+        deed_reg_no: null,
+      })
       await mockPrisma.client.process.create({
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -420,29 +571,57 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         },
       })
 
-      // Attempt to advance to DeedExecuted without deed_reg_no -> FAILS
-      const failRes = await useCase.execute({
+      // Attempt to advance without acq_proposal.deed_reg_no (even if meta.deed_reg_no is supplied) -> FAILS fail-closed
+      const failRes = await routeProposal({
         proposalId: deedProposalId,
         action: 'EXECUTE_DEED',
         toState: LA_DP_STATES.DEED_EXECUTED,
         acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
         user: mockAreaOfficerUser,
-        justification: 'Attempting to confirm deed execution without presenting registration number.',
-        meta: { deed_reg_no: null },
+        justification: 'Attempting to confirm deed execution without persisted deed registration number.',
+        meta: { deed_reg_no: 'SPOOFED-META-DEED-001' },
       })
 
       expect(failRes.isFailure).toBe(true)
-      expect(failRes.error).toContain('DEED_REG_NO_REQUIRED')
+      expect(failRes.error).toMatch(/deedVerified|deed_reg_no|milestoneRecorded/)
 
-      // Now provide deed_reg_no -> SUCCEEDS
-      const passRes = await useCase.execute({
+      // Seed persisted acq_proposal.deed_reg_no, still missing DP_DEED_EXECUTED milestone -> FAILS
+      mockPrisma.proposals.set(deedProposalId, {
+        proposal_id: deedProposalId,
+        acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        overall_status: LA_DP_STATES.DEED_EXECUTION_PENDING,
+        deed_reg_no: 'DEED-JH-2026-987654',
+      })
+
+      const missingMilestoneRes = await routeProposal({
+        proposalId: deedProposalId,
+        action: 'EXECUTE_DEED',
+        toState: LA_DP_STATES.DEED_EXECUTED,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockAreaOfficerUser,
+        justification: 'Attempting to confirm deed execution before recording DP_DEED_EXECUTED milestone.',
+      })
+
+      expect(missingMilestoneRes.isFailure).toBe(true)
+      expect(missingMilestoneRes.error).toMatch(/milestoneRecorded|DP_DEED_EXECUTED/)
+
+      // Seed DP_DEED_EXECUTED milestone -> SUCCEEDS
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: deedProposalId,
+          milestone_type: 'DP_DEED_EXECUTED',
+          outcome: 'COMPLETED',
+        },
+      })
+
+      const passRes = await routeProposal({
         proposalId: deedProposalId,
         action: 'EXECUTE_DEED',
         toState: LA_DP_STATES.DEED_EXECUTED,
         acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
         user: mockAreaOfficerUser,
         justification: 'Registered sale deed executed at Sub-Registrar Office with valid registration deed number.',
-        meta: { deed_reg_no: 'DEED-JH-2026-987654' },
       })
 
       expect(passRes.isSuccess).toBe(true)
@@ -451,66 +630,54 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
   })
 
   // ==========================================================================
-  // 2. Dynamic Board Escalation Fork (Threshold >= 100 Ha or >= ₹50 Crore)
+  // 2. Dynamic Board Escalation Fork (proposalConfig + AcqLandScheduleFactAdapter + Spine)
   // ==========================================================================
   describe('Dynamic Board Escalation Fork', () => {
-    const proposalIdArea = 'prop-escalate-area'
-    const proposalIdBudget = 'prop-escalate-budget'
+    it('computes requires_board_approval from proposalConfig.boardApprovalThresholds.areaGmDelegationLimitLakhs via AcqLandScheduleFactAdapter', async () => {
+      const adapter = new AcqLandScheduleFactAdapter()
+      const delegationLimitLakhs = proposalConfig.boardApprovalThresholds.areaGmDelegationLimitLakhs
+      const delegationLimitInr = delegationLimitLakhs * 100000
 
-    it('should block advance to HqVetting when land area >= 100 Ha without Board approval', async () => {
-      await mockPrisma.client.process.create({
-        data: {
-          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          entity_id: proposalIdArea,
-          flow_code: landAcquisitionCbaFlow.flowCode,
-          state: LA_CBA_STATES.AREA_VETTING,
-        },
+      expect(delegationLimitLakhs).toBe(500)
+
+      const withinLimitId = 'prop-within-delegation'
+      mockPrisma.proposals.set(withinLimitId, {
+        proposal_id: withinLimitId,
+        acq_mode_id: ACQ_MODE_ID.CBA,
+        overall_status: LA_CBA_STATES.AREA_VETTING,
+        grand_total_cost_est: delegationLimitInr,
       })
 
-      // Attempt to forward directly to HQ Vetting with 120 Ha -> BLOCKED
-      const blockedRes = await useCase.execute({
-        proposalId: proposalIdArea,
-        action: 'FORWARD',
-        toState: LA_CBA_STATES.HQ_VETTING,
-        acqModeId: ACQ_MODE_ID.CBA,
-        user: mockAreaOfficerUser,
-        justification: 'Forwarding large area proposal directly to HQ without escalating to Board first.',
-        meta: { areaHa: 120 },
+      const withinFacts = await adapter.resolveDomainFacts(withinLimitId)
+      expect(withinFacts.requires_board_approval).toBe(false)
+      expect(withinFacts.is_board_approval_req).toBe(false)
+
+      const aboveLimitId = 'prop-above-delegation'
+      mockPrisma.proposals.set(aboveLimitId, {
+        proposal_id: aboveLimitId,
+        acq_mode_id: ACQ_MODE_ID.CBA,
+        overall_status: LA_CBA_STATES.AREA_VETTING,
+        grand_total_cost_est: delegationLimitInr + 25_000_000,
       })
 
-      expect(blockedRes.isFailure).toBe(true)
-      expect(blockedRes.error).toContain('BOARD_ESCALATION_REQUIRED')
-      expect(blockedRes.error).toContain('120.0 Ha')
+      const aboveFacts = await adapter.resolveDomainFacts(aboveLimitId)
+      expect(aboveFacts.requires_board_approval).toBe(true)
+      expect(aboveFacts.is_board_approval_req).toBe(true)
     })
 
-    it('should block advance to HqVetting when budget >= ₹50 Crore without Board approval', async () => {
-      await mockPrisma.client.process.create({
-        data: {
-          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          entity_id: proposalIdBudget,
-          flow_code: landAcquisitionCbaFlow.flowCode,
-          state: LA_CBA_STATES.AREA_VETTING,
-        },
-      })
-
-      // Attempt to forward directly to HQ Vetting with ₹75 Crore -> BLOCKED
-      const blockedRes = await useCase.execute({
-        proposalId: proposalIdBudget,
-        action: 'FORWARD',
-        toState: LA_CBA_STATES.HQ_VETTING,
-        acqModeId: ACQ_MODE_ID.CBA,
-        user: mockAreaOfficerUser,
-        justification: 'Forwarding high budget proposal directly to HQ without escalating to Board first.',
-        meta: { budgetInr: 750_000_000 },
-      })
-
-      expect(blockedRes.isFailure).toBe(true)
-      expect(blockedRes.error).toContain('BOARD_ESCALATION_REQUIRED')
-      expect(blockedRes.error).toContain('₹75.0 Cr')
-    })
-
-    it('should successfully route ESCALATE to BoardEscalation and RESOLVE back to AreaVetting', async () => {
+    it('declares sealRequired: true on BOARD_ESCALATION, blocks RESOLVE without BOARD_SANCTION, and routes AREA_VETTING -> BOARD_ESCALATION -> AREA_VETTING -> HQ_VETTING once recorded', async () => {
       const proposalId = 'prop-escalate-cycle'
+      expect(landAcquisitionCbaFlow.states[LA_CBA_STATES.BOARD_ESCALATION]?.sealRequired).toBe(true)
+      expect(landAcquisitionDPFlow.states[LA_DP_STATES.BOARD_ESCALATION]?.sealRequired).toBe(true)
+      expect(landAcquisitionRfctlarrFlow.states[LA_RFCTLARR_STATES.BOARD_ESCALATION]?.sealRequired).toBe(true)
+
+      mockPrisma.proposals.set(proposalId, {
+        proposal_id: proposalId,
+        acq_mode_id: ACQ_MODE_ID.CBA,
+        overall_status: LA_CBA_STATES.AREA_VETTING,
+        grand_total_cost_est: (proposalConfig.boardApprovalThresholds.areaGmDelegationLimitLakhs + 100) * 100000,
+      })
+
       await mockPrisma.client.process.create({
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -520,49 +687,33 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         },
       })
 
-      const sealSpy = vi.spyOn(sealDossierUseCase, 'seal').mockResolvedValueOnce(
-        Ok({
-          manifestSha256: 'mock-board-escalation-sha256',
-          zipSha256: null,
-          zipFileId: null,
-          exchangeId: null,
-          exchangeType: 'BOARD_DEVIATION',
-          triggerState: LA_CBA_STATES.BOARD_ESCALATION,
-          manifest: {
-            entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-            entity_id: proposalId,
-            workflow_code: landAcquisitionCbaFlow.flowCode,
-            trigger_state: LA_CBA_STATES.BOARD_ESCALATION,
-            exchange_type: 'BOARD_DEVIATION',
-            sealed_at: new Date().toISOString(),
-            actor_user_id: mockAreaOfficerUser.id ?? 103,
-            artifact_count: 1,
-            artifacts: [],
-          },
-        })
-      )
-
-      // 1. Escalate to BoardEscalation
-      const escalateRes = await useCase.execute({
+      // 1. Escalate to BOARD_ESCALATION
+      const escalateRes = await routeProposal({
         proposalId,
         action: 'ESCALATE',
         toState: LA_CBA_STATES.BOARD_ESCALATION,
         acqModeId: ACQ_MODE_ID.CBA,
         user: mockAreaOfficerUser,
-        justification: 'Escalating 150 Ha mega-acquisition proposal to Coal India Board for limit concurrence.',
-        meta: { areaHa: 150 },
+        justification: 'Escalating proposal exceeding Area GM delegation threshold to Board for approval.',
       })
 
-      expect(sealSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          entityId: proposalId,
-          triggerState: LA_CBA_STATES.BOARD_ESCALATION,
-        })
-      )
       expect(escalateRes.isSuccess).toBe(true)
       expect(escalateRes.value!.toState).toBe(LA_CBA_STATES.BOARD_ESCALATION)
 
-      // 2. Board resolves and approves (seeded BOARD_SANCTION milestone)
+      // 2. RESOLVE without BOARD_SANCTION milestone -> BLOCKED fail-closed by milestoneRecorded
+      const blockedResolve = await routeProposal({
+        proposalId,
+        action: 'RESOLVE',
+        toState: LA_CBA_STATES.AREA_VETTING,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockHqUser,
+        justification: 'Attempting to resolve Board Escalation prior to recording BOARD_SANCTION milestone.',
+      })
+
+      expect(blockedResolve.isFailure).toBe(true)
+      expect(blockedResolve.error).toMatch(/milestoneRecorded|BOARD_SANCTION/)
+
+      // 3. Record BOARD_SANCTION milestone -> RESOLVE succeeds
       await mockPrisma.client.manual_milestone.create({
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -571,28 +722,27 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           outcome: 'COMPLETED',
         },
       })
-      const resolveRes = await useCase.execute({
+
+      const resolveRes = await routeProposal({
         proposalId,
         action: 'RESOLVE',
         toState: LA_CBA_STATES.AREA_VETTING,
         acqModeId: ACQ_MODE_ID.CBA,
-        user: mockBoardUser,
+        user: mockHqUser,
         justification: 'Board resolution 402/2026 passed approving acquisition subject to standard vetting.',
-        meta: { boardApproved: true, areaHa: 150 },
       })
 
       expect(resolveRes.isSuccess).toBe(true)
       expect(resolveRes.value!.toState).toBe(LA_CBA_STATES.AREA_VETTING)
 
-      // 3. Now advance from AreaVetting to HqVetting with boardApproved=true -> SUCCEEDS
-      const hqRes = await useCase.execute({
+      // 4. Advance from AREA_VETTING to HQ_VETTING -> SUCCEEDS
+      const hqRes = await routeProposal({
         proposalId,
         action: 'FORWARD',
         toState: LA_CBA_STATES.HQ_VETTING,
         acqModeId: ACQ_MODE_ID.CBA,
         user: mockAreaOfficerUser,
         justification: 'Forwarding Board-sanctioned proposal to HQ GM(LRE) for formal apex vetting.',
-        meta: { boardApproved: true, areaHa: 150 },
       })
 
       expect(hqRes.isSuccess).toBe(true)
@@ -606,7 +756,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
   describe('CBA Act 1957 Gazette Staircase Milestones', () => {
     const proposalId = 'prop-cba-gazette'
 
-    it('should validate Section 4 Gazette notification number before publication', async () => {
+    it('should validate Section 4 Gazette notification milestone before publication', async () => {
       await mockPrisma.client.process.create({
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -616,20 +766,19 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         },
       })
 
-      // Attempt to publish without gazette notification number -> FAILS
-      const failRes = await useCase.execute({
+      // Attempt to publish without Section 4 milestone -> FAILS
+      const failRes = await routeProposal({
         proposalId,
         action: 'PUBLISH_S4',
         toState: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
         acqModeId: ACQ_MODE_ID.CBA,
         user: mockAreaOfficerUser,
-        justification: 'Attempting to record Section 4 gazette publication without entering gazette number.',
+        justification: 'Attempting to record Section 4 gazette publication without entering milestone.',
         meta: { s4_gazette_no: null },
       })
 
       expect(failRes.isFailure).toBe(true)
-      expect(failRes.error).toContain('GAZETTE_MILESTONE_REQUIRED')
-      expect(failRes.error).toContain('Section 4')
+      expect(failRes.error).toMatch(/milestoneRecorded|SECTION_4_NOTIFICATION/)
 
       // Record valid Section 4 Gazette Notification milestone -> SUCCEEDS
       await mockPrisma.client.manual_milestone.create({
@@ -640,7 +789,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           outcome: 'COMPLETED',
         },
       })
-      const passRes = await useCase.execute({
+      const passRes = await routeProposal({
         proposalId,
         action: 'PUBLISH_S4',
         toState: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
@@ -654,7 +803,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(passRes.value!.toState).toBe(LA_CBA_STATES.GAZETTE_S4_PUBLISHED)
     })
 
-    it('should validate Section 7, 9 and 11 Gazette notification numbers', async () => {
+    it('should validate Section 7, 9 and 11 Gazette notification milestones', async () => {
       // S7 validation
       const s7Proc = 'prop-cba-s7'
       await mockPrisma.client.process.create({
@@ -666,7 +815,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         },
       })
 
-      const s7Fail = await useCase.execute({
+      const s7Fail = await routeProposal({
         proposalId: s7Proc,
         action: 'PUBLISH_S7',
         toState: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
@@ -675,7 +824,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         justification: 'Attempting Section 7 recording without providing gazette notification publication.',
       })
       expect(s7Fail.isFailure).toBe(true)
-      expect(s7Fail.error).toContain('Section 7')
+      expect(s7Fail.error).toMatch(/milestoneRecorded|SECTION_7_NOTIFICATION/)
 
       await mockPrisma.client.manual_milestone.create({
         data: {
@@ -685,7 +834,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           outcome: 'COMPLETED',
         },
       })
-      const s7Pass = await useCase.execute({
+      const s7Pass = await routeProposal({
         proposalId: s7Proc,
         action: 'PUBLISH_S7',
         toState: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
@@ -715,7 +864,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           outcome: 'COMPLETED',
         },
       })
-      const s9Pass = await useCase.execute({
+      const s9Pass = await routeProposal({
         proposalId: s9Proc,
         action: 'PUBLISH_S9',
         toState: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
@@ -745,7 +894,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           outcome: 'COMPLETED',
         },
       })
-      const s11Pass = await useCase.execute({
+      const s11Pass = await routeProposal({
         proposalId: s11Proc,
         action: 'PUBLISH_S11',
         toState: LA_CBA_STATES.GAZETTE_S11_PUBLISHED,
@@ -761,10 +910,10 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
   // ==========================================================================
   // 4. RFCTLARR 2013 Statutory Gazette Milestones
   // ==========================================================================
-  describe('RFCTLARR 2013 Gazette Route (Mode 2 - 17 states)', () => {
+  describe('RFCTLARR 2013 Gazette Route (Mode 2 - 16 states)', () => {
     const proposalId = 'prop-rfctlarr-001'
 
-    it('should validate Section 19 publication number before advancing', async () => {
+    it('should validate Section 19 publication milestone before advancing', async () => {
       await mockPrisma.client.process.create({
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -774,8 +923,8 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         },
       })
 
-      // Missing Sec 19 publication number -> FAILS
-      const failRes = await useCase.execute({
+      // Missing Sec 19 publication milestone -> FAILS
+      const failRes = await routeProposal({
         proposalId,
         action: 'PUBLISH_SEC19',
         toState: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
@@ -786,19 +935,18 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       })
 
       expect(failRes.isFailure).toBe(true)
-      expect(failRes.error).toContain('GAZETTE_MILESTONE_REQUIRED')
-      expect(failRes.error).toContain('Section 19')
+      expect(failRes.error).toMatch(/milestoneRecorded|RFT_S19_NOTIFIED/)
 
-      // With Sec 19 publication milestone + number -> SUCCEEDS
+      // With Sec 19 publication milestone -> SUCCEEDS
       await mockPrisma.client.manual_milestone.create({
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: proposalId,
-          milestone_type: 'SEC_19_NOTIFIED',
+          milestone_type: 'RFT_S19_NOTIFIED',
           outcome: 'COMPLETED',
         },
       })
-      const passRes = await useCase.execute({
+      const passRes = await routeProposal({
         proposalId,
         action: 'PUBLISH_SEC19',
         toState: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
@@ -813,17 +961,40 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
     })
 
     it('should reject progression when mandatory Section checklist items are pending', async () => {
+      const chkPropId = 'prop-rfctlarr-chk'
+      mockPrisma.proposals.set(chkPropId, {
+        proposal_id: chkPropId,
+        acq_mode_id: ACQ_MODE_ID.RFCTLARR,
+        overall_status: LA_RFCTLARR_STATES.DRAFTING,
+        cost_sheet_locked: true,
+      })
+      mockPrisma.plotSchedules.set('sched-rf-chk-1', {
+        schedule_id: 'sched-rf-chk-1',
+        proposal_id: chkPropId,
+        plot_no: '201',
+        total_ror_area: 6.0,
+        previously_purchased_area: 0,
+        available_area: 6.0,
+        annexure_state: 'C',
+        del_ts: null,
+      })
       await mockPrisma.client.process.create({
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          entity_id: 'prop-rfctlarr-chk',
+          entity_id: chkPropId,
           flow_code: landAcquisitionRfctlarrFlow.flowCode,
           state: LA_RFCTLARR_STATES.DRAFTING,
         },
       })
 
-      const res = await useCase.execute({
-        proposalId: 'prop-rfctlarr-chk',
+      vi.spyOn(checklistVerificationService, 'verifyMandatoryItems').mockResolvedValueOnce({
+        isSatisfied: false,
+        unsatisfiedCount: 1,
+        missingItems: ['CHK_RFT_INIT_01'],
+      })
+
+      const res = await routeProposal({
+        proposalId: chkPropId,
         action: 'FORWARD',
         toState: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
         acqModeId: ACQ_MODE_ID.RFCTLARR,
@@ -833,20 +1004,20 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       })
 
       expect(res.isFailure).toBe(true)
-      expect(res.error).toContain('CHECKLIST_ITEMS_PENDING')
+      expect(res.error).toMatch(/Unsatisfied initiation checklist items|CHECKLIST_ITEMS_PENDING/)
     })
   })
 
   // ==========================================================================
-  // 5. Statutory Citizen Claim Release Gates (CBA S9, RFCTLARR S19, DP DeedExecuted)
+  // 5. Statutory Citizen Claim Release Gates (CBA S11, RFCTLARR S19, DP DeedExecuted)
   // ==========================================================================
   describe('Statutory Citizen Claim Release Gates', () => {
-    it('CBA Mode: should release plots and populate share_register when entering GazetteS9Published', async () => {
-      const cbaPropId = 'prop-cba-release-s9'
+    it('CBA Mode: should release plots and populate share_register when entering GazetteS11Published', async () => {
+      const cbaPropId = 'prop-cba-release-s11'
       mockPrisma.proposals.set(cbaPropId, {
         proposal_id: cbaPropId,
         acq_mode_id: ACQ_MODE_ID.CBA,
-        overall_status: LA_CBA_STATES.GAZETTE_S9_PENDING,
+        overall_status: LA_CBA_STATES.GAZETTE_S11_PENDING,
       })
       mockPrisma.plotSchedules.set('sched-cba-1', {
         schedule_id: 'sched-cba-1',
@@ -864,30 +1035,30 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: cbaPropId,
           flow_code: landAcquisitionCbaFlow.flowCode,
-          state: LA_CBA_STATES.GAZETTE_S9_PENDING,
+          state: LA_CBA_STATES.GAZETTE_S11_PENDING,
         },
       })
       await mockPrisma.client.manual_milestone.create({
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: cbaPropId,
-          milestone_type: 'SECTION_9_NOTIFICATION',
+          milestone_type: 'SECTION_11_NOTIFICATION',
           outcome: 'COMPLETED',
         },
       })
 
-      const res = await useCase.execute({
+      const res = await routeProposal({
         proposalId: cbaPropId,
-        action: 'PUBLISH_S9',
-        toState: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
+        action: 'PUBLISH_S11',
+        toState: LA_CBA_STATES.GAZETTE_S11_PUBLISHED,
         acqModeId: ACQ_MODE_ID.CBA,
         user: mockAreaOfficerUser,
-        justification: 'Section 9 declaration published in Gazette of India; vesting title in Central Government.',
-        meta: { s9_gazette_no: 'S.O. 9988(E)/2026' },
+        justification: 'Section 11 vesting order published in Gazette of India; vesting title in Coal Company.',
+        meta: { s11_gazette_no: 'S.O. 9988(E)/2026' },
       })
 
       expect(res.isSuccess).toBe(true)
-      expect(res.value!.toState).toBe(LA_CBA_STATES.GAZETTE_S9_PUBLISHED)
+      expect(res.value!.toState).toBe(LA_CBA_STATES.GAZETTE_S11_PUBLISHED)
 
       // Verify plot schedule was marked PUBLISHED
       const sched = mockPrisma.plotSchedules.get('sched-cba-1')
@@ -931,12 +1102,12 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: rfctlarrPropId,
-          milestone_type: 'SEC_19_NOTIFIED',
+          milestone_type: 'RFT_S19_NOTIFIED',
           outcome: 'COMPLETED',
         },
       })
 
-      const res = await useCase.execute({
+      const res = await routeProposal({
         proposalId: rfctlarrPropId,
         action: 'PUBLISH_SEC19',
         toState: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
@@ -959,12 +1130,13 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(entries[0].share_status).toBe('UNCLAIMED')
     })
 
-    it('Direct Purchase Mode: should release plots and populate share_register when entering DeedExecuted', async () => {
+    it('Direct Purchase Mode: should mark plots PUBLISHED while keeping share_register claim-first when entering DeedExecuted', async () => {
       const dpPropId = 'prop-dp-release-deed'
       mockPrisma.proposals.set(dpPropId, {
         proposal_id: dpPropId,
         acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
         overall_status: LA_DP_STATES.DEED_EXECUTION_PENDING,
+        deed_reg_no: 'DEED-2026-REG-77712',
       })
       mockPrisma.plotSchedules.set('sched-dp-1', {
         schedule_id: 'sched-dp-1',
@@ -985,15 +1157,22 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
           state: LA_DP_STATES.DEED_EXECUTION_PENDING,
         },
       })
+      await mockPrisma.client.manual_milestone.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: dpPropId,
+          milestone_type: 'DP_DEED_EXECUTED',
+          outcome: 'COMPLETED',
+        },
+      })
 
-      const res = await useCase.execute({
+      const res = await routeProposal({
         proposalId: dpPropId,
         action: 'EXECUTE_DEED',
         toState: LA_DP_STATES.DEED_EXECUTED,
         acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
         user: mockAreaOfficerUser,
         justification: 'Conveyance Sale Deed executed and registered at Sub-Registrar Office; title transferred.',
-        meta: { deed_reg_no: 'DEED-2026-REG-77712' },
       })
 
       expect(res.isSuccess).toBe(true)
@@ -1003,10 +1182,10 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       const sched = mockPrisma.plotSchedules.get('sched-dp-1')
       expect(sched?.acq_status).toBe('PUBLISHED')
 
-      // Verify share_register slice created for compensation disbursement
+      // Direct Purchase is claim-first: share_register stays unseeded until claims intake
       const entries = Array.from(mockPrisma.shareRegisters.values()).filter((e) => e.proposal_id === dpPropId)
-      expect(entries.length).toBe(1)
-      expect(entries[0].share_status).toBe('UNCLAIMED')
+      expect(entries.length).toBe(0)
+      expect(mockPrisma.shareRegisters.size).toBe(0)
     })
   })
 
@@ -1057,30 +1236,8 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         },
       })
 
-      vi.spyOn(sealDossierUseCase, 'seal').mockResolvedValue(
-        Ok({
-          manifestSha256: 'mock-admin-approval-sha256',
-          zipSha256: null,
-          zipFileId: null,
-          exchangeId: null,
-          exchangeType: 'BOARD_DEVIATION',
-          triggerState: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
-          manifest: {
-            entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-            entity_id: proposalId,
-            workflow_code: landAcquisitionCbaFlow.flowCode,
-            trigger_state: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
-            exchange_type: 'BOARD_DEVIATION',
-            sealed_at: new Date().toISOString(),
-            actor_user_id: mockHqUser.id ?? 105,
-            artifact_count: 1,
-            artifacts: [],
-          },
-        })
-      )
-
       // 1. Missing FORM_XXI -> fail-closed via documentsSigned
-      const blockedMissing = await useCase.execute({
+      const blockedMissing = await routeProposal({
         proposalId,
         action: 'SANCTION',
         toState: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
@@ -1103,7 +1260,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         ],
       })
 
-      const blockedPartial = await useCase.execute({
+      const blockedPartial = await routeProposal({
         proposalId,
         action: 'SANCTION',
         toState: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
@@ -1128,7 +1285,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
         ],
       })
 
-      const passed = await useCase.execute({
+      const passed = await routeProposal({
         proposalId,
         action: 'SANCTION',
         toState: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,

@@ -164,6 +164,59 @@ export const employmentConfig = {
   // Acquisition modes that generate employment quota (M10 applies).
   // Govt (3/4) and Forest (5) land generate zero quota.
   eligibleAcqModes: [1, 2, 6] as const, // CBA, RFCTLARR, Direct Purchase
+
+  // ── Medical Board & Fitness (SOP: medical fitness examination) ──────────
+  // Form-O is not required by the SOP. The workflow guard checks the
+  // MEDICAL_FITNESS_CERTIFICATE milestone; the certificate PDF is an optional
+  // attachment stored on that milestone.
+  medicalBoard: {
+    editableStates: [
+      'ACCEPTED',
+      'UNIT_VERIFICATION',
+      'PROPOSAL_DRAFTED',
+      'AREA_VERIFICATION',
+      'HQ_SCREENING',
+      'WEBSITE_PUBLICATION',
+    ] as const,
+    statuses: {
+      SCHEDULED: 'SCHEDULED',
+      FIT: 'FIT',
+      UNFIT: 'UNFIT',
+      DEFERRED: 'DEFERRED',
+      PENDING: 'PENDING',
+    } as const,
+    hospitals: [
+      {
+        name: 'ECL Central Hospital, Sanctoria',
+        address: 'P.O. Dishergarh, Dist. Paschim Bardhaman, West Bengal',
+      },
+      {
+        name: 'ECL Central Hospital, Kalla',
+        address: 'P.O. Kalla, Dist. Paschim Bardhaman, West Bengal',
+      },
+    ] as const,
+    otherHospitalValue: 'other',
+    fitnessStandards: [
+      { value: 'A-1', label: 'Category A-1 (Underground Fit)' },
+      { value: 'B-1', label: 'Category B-1 (Surface Fit)' },
+      { value: 'A-2', label: 'Category A-2 (Underground with Restrictions)' },
+      { value: 'B-2', label: 'Category B-2 (Surface with Restrictions)' },
+    ] as const,
+    requiredScheduleFields: [
+      'hospital_name',
+      'exam_date',
+      'reporting_time',
+      'fitness_standard',
+    ] as const,
+    certificate: {
+      checklistItemKey: 'medical_fitness_certificate',
+      label: 'Medical Fitness Certificate',
+      tag: 'MEDICAL_FITNESS_CERTIFICATE',
+      tags: ['MEDICAL_FITNESS'],
+      maxSizeMb: 10,
+    },
+    milestoneReferencePrefix: 'MEDCERT',
+  },
 } as const
 
 // Derived types

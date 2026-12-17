@@ -12,6 +12,7 @@ import { ACQ_LAND_SCHEDULE, MODULE_CODES } from '@/core/config/module-codes.conf
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import type { ChecklistStageDTO } from '../usecases/GetChecklistStatusUseCase'
 import { realtimePool } from '@/shared/utils/realtime-client'
+import { isGeneratedDocumentChecklistItem } from '../utils/checklist-item-type'
 
 interface GenericChecklistWorkspaceProps {
   moduleCode?: string;
@@ -178,19 +179,8 @@ export function GenericChecklistWorkspace({
           items: allItems,
         }];
 
-    const isGeneratedDoc = (item: any) =>
-      item.type === 'generated_document' ||
-      item.type === 'GENERATED_DOCUMENT' ||
-      item.inputSchema?.type === 'generated_document' ||
-      Boolean(item.templateCode && item.templateCode !== 'UNKNOWN') ||
-      Boolean(item.inputSchema?.template_code) ||
-      Boolean(item.chkCode?.toUpperCase().includes('FORM_VII')) ||
-      Boolean(item.chkCode?.toUpperCase().includes('FORM_XVI')) ||
-      Boolean(item.chkCode?.toUpperCase().includes('FORM_XVII')) ||
-      Boolean(item.chkCode?.toUpperCase().includes('FORM_XVIII'));
-
-    const generatedForms = allItems.filter(isGeneratedDoc);
-    const operationalItems = allItems.filter((item: any) => !isGeneratedDoc(item));
+    const generatedForms = allItems.filter(isGeneratedDocumentChecklistItem);
+    const operationalItems = allItems.filter((item: any) => !isGeneratedDocumentChecklistItem(item));
 
     // Filter items based on hideGeneratedForms prop
     const displayItems = hideGeneratedForms ? operationalItems : allItems;
@@ -198,7 +188,7 @@ export function GenericChecklistWorkspace({
       ? stages
       : stages.map(stage => ({
           ...stage,
-          items: stage.items.filter((item: any) => !isGeneratedDoc(item))
+          items: stage.items.filter((item: any) => !isGeneratedDocumentChecklistItem(item))
         }));
 
     // Overall Status Metrics — using authoritative `item.isSatisfied` from DTO

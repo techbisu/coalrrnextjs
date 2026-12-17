@@ -1,158 +1,144 @@
-# How a Landowner Nominates a Family Member for Employment (Form-A & Pooling)
+# How a Landowner Nominates a Family Member for Employment (Form-A & Land Pooling)
 
-> **Statutory Policy**: Coal India Limited (CIL) Rehabilitation & Resettlement Policy 2012, Clauses 4.1 & 4.2  
-> **Business Invariants**: BR-1 (One Job Per PAN), BR-2 (XOR Burn), BR-10 (2.0000 Acre Quota), BR-56 (Multi-Landowner Separate Form-A Deeds)  
-> **Target Audience**: Contributing Landowners, Co-Sharers, and Colliery Witnesses  
-> **Expected Time to Complete**: 15 to 20 minutes  
-
----
-
-## 1. Statutory Employment Quota Rules & Invariants
-
-Under the Coal India Limited Rehabilitation & Resettlement Policy 2012 (Clauses 4.1 & 4.2), provision of employment to landlosers whose land has been acquired under the CBA Act 1957 is governed by strict statutory rules:
-
-### A. The 2.0000-Acre Quota Rule (BR-10)
-- **Minimum 2.0000 Acres**: One permanent employment vacancy in Category-I is admissible for every **2.0000 acres** of non-irrigated land (or 1.0000 acre of irrigated/homestead land as notified).
-- **Fractional Pooling**: If an individual landowner holds less than 2.0000 acres, family members or co-sharers holding land within the same acquisition project may pool their fractional acreage together until the sum meets or exceeds 2.0000 acres ($A \ge 2.0000$).
-- **Precision Calculation**: Acreage is measured to 4 decimal places. An aggregated holding of 1.9999 acres is rejected by the system until fractional pooling reaches exactly 2.0000 acres.
-
-### B. Business Rule BR-1: One Job per PAN Rule
-- Once a candidate is appointed under the landloser quota in Eastern Coalfields Limited (or any CIL subsidiary: BCCL, CCL, WCL, SECL, MCL, NCL), their PAN number is permanently recorded and locked.
-- **Strict Prohibition**: Neither the candidate nor their PAN can ever be nominated again for another employment opportunity across any Coal India Limited company.
-
-### C. Business Rule BR-2: Irreversible XOR Burn
-- **Employment OR Monetary Package**: Opting for employment permanently burns and extinguishes the right to claim monetary compensation in lieu of employment for all plots contributed into the pool.
-- Once a nomination pool is sanctioned, contributing landowners cannot change their minds and demand cash compensation for those contributed plots.
+> **Governing Policy:** Coal India Limited (CIL) Rehabilitation & Resettlement Policy 2012, Clauses 4.1 & 4.2  
+> **Who This Guide Is For:** Contributing Landowners, Co-Sharers, and Witnesses  
+> **Estimated Time:** 15 to 20 minutes on the portal (plus physical signing)
 
 ---
 
-## 2. Who is Eligible to be Nominated?
+## 1. Key Rules Before You Start
 
-Under CIL R&R Policy 2012 Clause 4.2, the nominee must have one of the following legal relationships to the contributing landowners:
+Under the Coal India Limited R&R Policy 2012, nominating a family member for permanent colliery employment follows three strict rules:
 
-1. **Self (The Landloser)**: The recorded landowner themselves.
-2. **Biological Son**: Direct legitimate son of any contributing landowner.
-3. **Biological Unmarried Daughter**: Direct unmarried daughter of any contributing landowner.
-4. **Legally Adopted Son / Daughter**: Provided a legally registered adoption deed was executed before the date of publication of the Section 4 notification under CBA Act 1957.
-5. **Special Dependent Cases**: If a family has no direct sons or daughters, a dependent son-in-law or brother permanently residing with the family may be nominated, subject to Area General Manager recommendation and Corporate Board approval.
+### A. Minimum 2.0000 Acres Land Rule (Pooling Permitted)
+- **2.0000 Acres Per Job:** One permanent entry-level job (General Mazdoor Category-I) is eligible for every **2.0000 acres** of eligible acquired land.
+- **Pooling Across Co-Sharers / Families:** If you own less than 2.0000 acres on your own, multiple landowners or co-sharers whose land falls under the **same acquisition project** can pool their shares together until the total reaches **2.0000 acres or more**.
+- **Exact Measurement:** Land area is counted up to 4 decimal places. Even **1.9999 acres** will not unlock the job application until additional eligible land brings the total to **2.0000 acres**.
 
-### Age & Educational Criteria:
-- **Age**: Must be at least **18 years** and not have completed **35 years** on the date of nomination (age relaxations apply for SC/ST candidates as per Government of India directives).
-- **Physical Fitness**: Must be certified fit for underground and opencast mining operations in **Category-I Medical Examination** by the ECL Medical Board.
+### B. One Job Per Person (PAN Rule)
+- A person identified by their **PAN** can receive **at most one** land loser job across all Coal India Limited companies (ECL, BCCL, CCL, WCL, SECL, MCL, NCL) for their entire lifetime.
+- If the person you try to nominate has already received an employment appointment anywhere in Coal India, the portal immediately blocks the nomination.
 
----
-
-## 3. Pre-Requisites & Required Documents Checklist
-
-Before initiating the nomination on the portal, collect the following documents:
-
-| # | Document Name | Purpose | Format & Authority |
-|---|---|---|---|
-| 1 | **Verified Form-I Claim Codes** | Identifies the contributing plots | Available on Citizen Dashboard |
-| 2 | **Nominee PAN Card & Aadhaar** | Identity, age & quota verification | Scanned PDF / JPG |
-| 3 | **Nominee Educational Certificate** | Proof of minimum literacy (Class 8/10/ITI) | Board Certificate |
-| 4 | **Pre-filled Form-A Deeds** | Deed of nomination per landowner | Generated by Portal |
-| 5 | **Form-VI Family Maintenance Undertaking** | Candidate affidavit to support family | Notarized Non-Judicial Stamp Paper (Rs. 100) |
-| 6 | **Colliery Witness IDs** | Two active regular ECL employees | Colliery Office |
+### C. Choose Once Rule (Employment OR Cash-in-Lieu)
+- For any land share, you may choose **either** employment **or** monetary compensation in lieu of employment — **never both**.
+- If you already opted for cash compensation in lieu of employment on a plot, that plot cannot be used for employment nomination. Similarly, once a candidate is appointed against pooled land, those land shares are permanently marked as used for employment.
 
 ---
 
-## 4. Step-by-Step Portal Walkthrough: Creating the Nomination
+## 2. Who Can Be Nominated?
 
-### Step 1: Login & Access Employment Nomination
-1. Log in to the Citizen Portal with your Mobile Number / PAN OTP.
-2. On your dashboard navigation, click the **Nomination for Employment** card or go to `/citizen/nomination`.
-3. The dashboard displays all your verified Form-I plots and available land acreage.
+Under CIL R&R Policy 2012, the nominated candidate must have one of the following relationships to a contributing landowner:
 
-### Step 2: Select Contributing Plots & Pool Land
-1. Click the button labelled **+ Initiate Employment Nomination**.
-2. From the list of verified plots, check the boxes next to the plots you wish to contribute into this nomination pool.
-3. Notice the **Running Acreage Total**:
-   - If the total acreage is less than 2.0000 acres, the system displays a status: `Acreage Deficit: Need X.XXXX more acres`.
-   - Add co-sharer plots from the same project until the total reaches at least `2.0000` acres.
-4. Once $A \ge 2.0000$ acres, the progress bar turns green: `Eligible for 1 Employment Slot (BR-10 Met)`.
+1. **Self:** The recorded landowner themselves.
+2. **Son:** Biological son of a contributing landowner.
+3. **Unmarried Daughter:** Biological unmarried daughter of a contributing landowner.
+4. **Legally Adopted Son / Daughter:** Supported by a legally registered adoption deed executed prior to the statutory acquisition notification.
+5. **Other Eligible Dependent (Special Cases):** Where no direct son or daughter is available, a dependent spouse, brother, or grandson/dependent family member as permitted under policy and approved during scrutiny.
 
-### Step 3: Enter Nominee Particulars
-1. **Nominee Full Name**: Enter the candidate's name exactly as stated on their Class 10 / Aadhaar card.
-2. **Father / Husband Name**: Enter nominee's father name.
-3. **Nominee PAN Number**: Enter candidate's 10-character PAN. The portal validates against the CIL central employee registry to ensure compliance with **BR-1 (One Job per PAN)**.
-4. **Nominee Aadhaar Number**: Enter nominee's 12-digit Aadhaar.
-5. **Date of Birth**: Select nominee's date of birth. The portal automatically computes age eligibility (18–35 years).
-6. **Relationship to Landowner**: Select the relation (e.g., *Son*, *Unmarried Daughter*, *Self*).
+### Age & Fitness Requirements
+- **Age:** The nominee must be between **18 and 35 years** of age (with statutory relaxations where applicable).
+- **Medical Fitness:** The nominee must pass the **Category A-1 Medical Examination** conducted by the ECL Medical Board.
 
 ---
 
-## 5. Multi-Landowner Separate Form-A Deeds Protocol (BR-56)
+## 3. What to Keep Ready Before Starting
 
-> **Important Rule (BR-56)**: In the past, single joint affidavits signed by multiple family members caused widespread disputes when one co-sharer later claimed their signature was forged. Under COALRR rule BR-56, **every contributing landowner must execute an individual, personalized Form-A Deed of Nomination**.
-
-### Step 4: Download Individual Pre-Filled Form-A Deeds
-1. On the nomination screen, the portal generates a separate downloadable Form-A PDF for each contributing landowner.
-2. Click **Download Form-A Deed** next to each landowner’s name.
-3. Each document contains:
-   - Official ECL / Ministry of Coal header.
-   - Exact contributing plots, mouza, and acreage belonging to that specific landowner.
-   - Name and bio-data of the nominated candidate.
-   - Dedicated signature blocks for:
-     1. Contributing Landowner
-     2. Nominee (Candidate)
-     3. **Witness 1 (ECL Colliery Officer / Surveyor)**
-     4. **Witness 2 (ECL Personnel Officer / Regular Staff)**
-
-### Step 5: The Physical Execution & Witness Ceremony
-1. Print the downloaded Form-A deeds.
-2. The landowner, candidate, and two colliery witnesses meet at the Colliery Area Land Office.
-3. In the presence of the colliery officers:
-   - The contributing landowner signs or affixes their left thumb impression.
-   - The nominee signs in acceptance.
-   - **Witness 1 & Witness 2** sign, affix their official ECL Colliery Stamp, and write their ECL Employee ID Number (e.g., *ECL Emp No: 2458912*).
-
-### Step 6: Upload Signed Form-A Deeds on the Portal
-1. Scan the fully executed, stamped deeds as clear PDF files (under 10 MB).
-2. On the portal screen under **Contributing Landowners Upload Section**:
-   - Next to Landowner 1's name, click **Upload Executed Form-A** and select their signed PDF.
-   - Next to Landowner 2's name, upload their respective signed PDF.
-   - Repeat for all contributing co-sharers.
-3. Enter the **Employee Numbers** and **Names** of the two Colliery Witnesses in the verification fields.
-
-### Step 7: Upload Form-VI Family Maintenance Undertaking
-1. Download the standard **Form-VI Undertaking Template**.
-2. The nominee prints this on a **Rs. 100 Non-Judicial Stamp Paper** and gets it notarized before a Notary Public or Executive Magistrate.
-3. In Form-VI, the nominee solemnizes: *"I undertake to maintain all contributing landowners and their dependent family members throughout my service in Eastern Coalfields Limited."*
-4. Upload the scanned notarized Form-VI affidavit.
-
-### Step 8: Final Review & Submission to Area Scrutiny
-1. Review the aggregated acreage, nominee details, and uploaded deeds.
-2. Click **Submit Employment Nomination Pool**.
-3. The nomination pool is now locked and assigned a **Pool Reference Number** (e.g., `POOL-ECL-2026-0018`).
-4. Contributing landowners and the candidate receive SMS confirmation.
+| # | Item Needed | Why It Is Needed |
+|---|---|---|
+| 1 | **Approved Form-I Claim & Form-III Certificate** | Only plots with approved Form-I claims, completed possession, and Form-III generated (without opting for cash-in-lieu) appear as eligible. |
+| 2 | **Nominee's PAN Card & Aadhaar / Voter EPIC** | Used to verify identity, age (18–35), and the One-Job-per-PAN rule. |
+| 3 | **Nominee's Educational & Personal Details** | Class 8 / 10 / higher qualification, caste category, date of birth, and residential address. |
+| 4 | **Nominee's Passport-Size Photograph** | Affixed on the printed Form-A before collecting physical signatures. |
+| 5 | **Two Local Village / Colliery Witnesses** | Must physically sign the printed Form-A with their full address. |
 
 ---
 
-## 6. What Happens Next? The 8-Gate Approval Process
+## 4. Step-by-Step Guide: Creating the Nomination & Uploading Signed Form-A
 
-Your nomination now enters the rigorous 8-Gate verification workflow:
+### Step 1: Log In and Open Employment Nomination
+1. Open the **COALRR Citizen Portal** in your web browser (using the official ECL portal link).
+2. Log in with your registered **Mobile Number / PAN OTP** and ensure your KYC details are complete.
+3. On your Citizen Dashboard, open **Nomination for Employment** (**Form-A Nomination Act & Plot Assignment**).
+4. You will see two tabs: **Create Nomination Act** and **Nomination Records**.
 
-| Gate | Verification Stage | Responsibility | Statutory Goal |
-|---|---|---|---|
-| **Gate 1** | Plot Quota & Gazette Schedule | Colliery Surveyor & Amin | Verifies contributed plots against Section 9 notification. |
-| **Gate 2** | Title & Share Audit | Area Revenue Inspector | Audits ownership records and checks for conflicting claims. |
-| **Gate 3** | Colliery Witness Verification | Area Personnel Manager | Audits witness signatures and physical execution authenticity. |
-| **Gate 4** | Area GM Recommendation | Area General Manager (AGM) | Formally recommends proposal to ECL Corporate Headquarters. |
-| **Gate 5** | 21-Day Website Notice Freeze | Citizen Portal Notice Board | Mandatory 21-day public notice window for any family objections. |
-| **Gate 6** | HQ Screening Committee | GM (L&RE) & HQ Committee | Final corporate compliance check against CIL R&R Policy. |
-| **Gate 7** | Medical & Police Verification | Medical Board & Police | Category-I medical exam & Special Branch antecedent check. |
-| **Gate 8** | Appointment Order Issuance | Director (Personnel) | Generates official appointment letter and colliery posting. |
+### Step 2: Select Eligible Plots & Check the 2.00-Acre Meter (Wizard Step 1 — Plot Selection)
+1. Under **Step 1: Select Eligible Plots & Pool Acreage**, review your eligible land parcels.
+2. Tick the checkbox on each plot you wish to contribute and confirm the **Nominated Area Share (Acres)** (if contributing a partial share).
+3. Watch the **Selected Acreage** progress meter at the top right:
+   - If your share is under 2.0000 acres, the meter shows **Short by X.XXXX Ac**. Co-sharers in the same project can add their shares into the same pool to reach 2.0000 acres.
+   - Once the total reaches **2.0000 acres or more**, the badge turns green: **2.00-Acre Gate Met**.
+4. Click **Continue to Nominee Details**.
+
+### Step 3: Enter Nominee Details (Wizard Step 2 — Nominee Details)
+1. If your family has a completed **PAF Family Census**, click a family member button under **Quick Fill from PAF Family Census** to auto-fill their details, or enter them manually:
+   - **Nominee Full Name** *(exactly as on Aadhaar / Class 10 certificate)*
+   - **Relationship to Land Loser** *(Son, Daughter, Wife, Husband, Brother, Grandson, or Self)*
+   - **Nominee PAN** *(10-character PAN — checked automatically against prior CIL jobs)*
+   - **Nominee Aadhaar / EPIC Number**
+   - **Date of Birth** *(must be 18–35 years)*
+   - **Gender**, **Caste Category**, **Educational Qualification**, and **Present Residential Address**
+2. Read and tick the **Statutory Declaration** checkbox confirming the pooled land is acquired by ECL and no other person has taken a job against it.
+3. Click **Save Nomination & Generate Form-A**.
+
+### Step 4: Download Pre-Filled Form-A (Wizard Step 3 — Form-A Generation)
+1. On **Step 3: Download Pre-filled Statutory Form-A**, click **Download Form-A (PDF)**.
+2. **Important Multi-Landowner Rule:** When multiple landowners pool land together for one candidate, the portal generates a **separate, personalized Form-A deed for each contributing landowner** showing only their specific plots and share. Every contributing landowner must download and sign their own Form-A deed.
+
+### Step 5: Print & Obtain Physical Wet-Ink Signatures
+1. Print the downloaded Form-A PDF on clean legal/A4 paper.
+2. Affix a recent passport-size photograph of the nominee in the designated box.
+3. Collect physical signatures (or left thumb impressions) from:
+   - The **Contributing Landowner**,
+   - The **Nominated Candidate**, and
+   - **Two independent local village / colliery witnesses** (including their full addresses).
+
+### Step 6: Scan & Upload Signed Form-A (Wizard Step 4 — Physical Upload)
+1. Scan or photograph the fully signed Form-A clearly (**PDF, PNG, or JPG, maximum 10 MB**).
+2. Click **Proceed to Upload Signed Copy** to open **Step 4: Upload Physically Signed Form-A**, and upload your scanned file.
+3. You can also upload or replace your signed copy anytime before intake under the **Nomination Records** tab by clicking **Upload Signed Copy** next to your contribution.
+
+> **Privacy & Locking Rules for Co-Sharers:**
+> - **Co-Sharer Privacy:** In a joint pool with multiple landowners, you can view and upload **only your own** share and Form-A deed; for other co-sharers, you see only their combined total acreage so everyone's personal details stay private. Only the **Nominated Candidate** sees all contributors' names and Form-A upload statuses.
+> - **Form-A Lock Rule:** Once the candidate submits their application and the Unit Office starts intake, all signed Form-A deeds are **permanently locked** and cannot be changed.
 
 ---
 
-## 7. Frequently Asked Questions (FAQ)
+## 5. What Happens Next? (Candidate Application & 10 Readiness Checks)
 
-#### Q1: Can land from two different villages (mouzas) be pooled together?
-Yes, provided both villages fall within the same notified Land Acquisition Project under the CBA Act 1957. Pooling across different projects is strictly prohibited.
+1. **Candidate Logs In & Applies:** Once the pool has **≥ 2.0000 acres** AND **100%** of active contributing landowners have uploaded their signed Form-A deeds, the **Nominated Candidate** logs into their **own Citizen Account** to submit **Form-V** and **Form-VI** and upload the 4 signed documents in the **Document Center**. *(See the companion guide: **How a Nominated Candidate Applies for Employment**.)*
+2. **Three-Level Official Verification:** The file moves sequentially through:
+   - **Unit Office** (Colliery Manager & Surveyor — intake check, possession check, Form-XVI & Form-VII from Land Acquisition, Form-B, and Unit Advisory Proposal)
+   - **Area Office** (Area Land Officer & Area GM — title scrutiny, exhaustion/quota sheets, original document verification, Patta land verification and female counselling if applicable)
+   - **Corporate HQ — L&RE Department** (Land Officer L&RE & General Manager L&RE — HQ verification, recording offline Screening Committee / Corporate Board / CMD / Director Personnel / Gazette milestones, 21-Day Public Notice, Medical Board, and Police Verification)
+3. **The 10 Final Readiness Checks Before Appointment:** Before the **General Manager (L&RE)** can issue the final **Appointment Order**, the system confirms all 10 checks pass:
 
-#### Q2: What happens if a contributing landowner passes away during the process?
-If a contributing co-sharer passes away before Gate 6 approval, their legal heirs must submit a succession certificate and execute a fresh Form-A deed confirming their consent to the nominee.
+| Check | What Is Verified |
+|---|---|
+| **1. Pooled Land ≥ 2.0000 Acres** | Total active pooled land meets or exceeds 2.0000 acres. |
+| **2. All Land Shares Active** | None of the contributing landowner shares have been revoked. |
+| **3. Application at Final Notice Stage** | Application has cleared Unit, Area, and HQ screening and entered the 21-day notice stage. |
+| **4. 21-Day Public Notice Cleared** | Full 21 calendar days have passed on the public notice board with no unresolved objections. |
+| **5. Female Nominee Counselling** | Mandatory Form-XXIII counselling by Area GM completed (if the nominee is female). |
+| **6. One Job Per PAN Check** | Nominee's PAN has never been used for any job across Coal India / ECL. |
+| **7. Project Job Quota Available** | The mining project still has available sanctioned employment slots. |
+| **8. Physical Land Possession Taken** | Physical possession is officially completed for every pooled plot. |
+| **9. All 7 Offline Clearances Recorded** | HQ Screening Committee, Corporate Board Resolution, CMD Sanction, Director (Personnel) Sanction, Gazette Notice, Medical Fitness (Form-O), and Police Verification are all recorded. |
+| **10. 100% Signed Form-A Uploaded** | Every active contributing landowner's physically signed Form-A deed is uploaded. |
 
-#### Q3: Can a contributing landowner cancel their nomination?
-A landowner may withdraw consent only before Gate 5 clearance by submitting a physical withdrawal petition before the Area General Manager. Once Gate 6 is approved, nominations cannot be cancelled.
+4. **Final Appointment:** Once all 10 checks pass, the **General Manager (L&RE)** issues the official **Appointment Order** and permanent **Job Serial Code**.
+
+---
+
+## 6. Frequently Asked Questions
+
+#### Q1: Why don't some of my plots appear in Step 1?
+Only plots that have an approved **Form-I claim**, completed physical possession with **Form-III generated**, have **not** opted for cash-in-lieu of employment, and are not already pledged to another active nomination pool are eligible.
+
+#### Q2: Can land from two different villages (mouzas) be pooled together?
+Yes, as long as all pooled plots belong to the **same Land Acquisition Project**. Pooling across two different projects is not allowed.
+
+#### Q3: Where is Form-VI (Self-Declaration & 2 ECL Witnesses) uploaded?
+**Form-VI** is filled out, printed on **₹100 Non-Judicial Stamp Paper**, signed before two permanent ECL employees, and uploaded by the **Nominated Candidate** (not the landowner) during the **Form-V & Form-VI Application** step in the **Document Center**.
+
+#### Q4: What if a contributing landowner passes away or wants to withdraw before approval?
+If a contributing landowner passes away or withdraws before screening approval, their share cannot remain active without updated legal heir consent (succession proof and fresh Form-A). If the remaining pooled acreage drops below 2.0000 acres, another eligible landowner must contribute land to restore the 2.0000-acre minimum.

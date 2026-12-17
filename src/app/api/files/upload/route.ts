@@ -47,6 +47,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
 
+    // Guard: file must be a File/Blob with a string name (prevents path.extname crash on non-File payloads)
+    if (!file || typeof (file as any).name !== 'string' || !(file instanceof Blob)) {
+      return NextResponse.json({ error: 'No valid file provided' }, { status: 400 });
+    }
+
     // Resolve MIME type fallback from filename extension if browser omitted file.type
     const ext = path.extname(file.name).toLowerCase();
     let resolvedMimeType = file.type;

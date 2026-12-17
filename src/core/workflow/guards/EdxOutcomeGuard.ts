@@ -129,7 +129,7 @@ export const PHASE_EDX_REQUIREMENTS: Record<string, PhaseEdxRule> = {
     exchangeType: 'DP_REGISTERED_SALE_DEED',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'COMPLETED', 'RECORDED', 'EXECUTED'],
-    milestoneCodes: ['DEED_EXECUTED', 'DP_REGISTERED_SALE_DEED', 'DP_DEED_EXECUTED', 'SALE_DEED_REGISTRATION'],
+    milestoneCodes: ['DP_DEED_EXECUTED', 'DEED_EXECUTED', 'DP_REGISTERED_SALE_DEED', 'SALE_DEED_REGISTRATION'],
   },
 }
 

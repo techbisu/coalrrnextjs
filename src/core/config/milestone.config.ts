@@ -44,20 +44,16 @@ export function getSeedMilestoneDefinitions() {
     required_roles?: string[];
   }> = [];
 
-  // Direct Purchase (DP) milestones
+  // Direct Purchase (DP) milestones — partitioned onto LAND_SCHEDULE_DP (aligned with M59 & config-consistency)
   const DP: Array<{ id: string; label: string; requires: string[] }> = [
+    { id: 'DP_DOCKET_ISSUED', label: 'DP Docket Issued', requires: [] },
     { id: 'SALE_DEED_REGISTRATION', label: 'Sale Deed Registration', requires: [] },
-    { id: 'STAMP_DUTY_CLEARANCE', label: 'Stamp Duty Clearance', requires: ['SALE_DEED_REGISTRATION'] },
-    { id: 'VALUATION_APPROVAL', label: 'Valuation Committee Approval', requires: [] },
-    { id: 'DEED_EXECUTED', label: 'Sale Deed Executed & Registered', requires: ['SALE_DEED_REGISTRATION', 'STAMP_DUTY_CLEARANCE'] },
-    { id: 'POSSESSION_HANDOVER', label: 'Physical Possession Handover', requires: ['SALE_DEED_REGISTRATION', 'STAMP_DUTY_CLEARANCE'] },
-    { id: 'BOARD_SANCTION', label: 'Board Administrative Approval', requires: [] },
-    { id: 'CMD_SANCTION', label: 'CMD Administrative Sanction Order', requires: [] },
-    { id: 'MUTATION_COMPLETED', label: 'Land Mutation Completed', requires: ['DEED_EXECUTED'] },
-    { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
+    { id: 'DP_DEED_EXECUTED', label: 'Deed Executed & Registered', requires: ['DP_DOCKET_ISSUED'] },
+    { id: 'DP_COMPENSATION_PAID', label: 'DP Compensation Paid', requires: ['DP_DEED_EXECUTED'] },
+    { id: 'DP_MUTATION_COMPLETE', label: 'DP Mutation Complete', requires: ['DP_COMPENSATION_PAID'] },
   ];
 
-  // Coal Bearing Areas (CBA) Act milestones
+  // Coal Bearing Areas (CBA) Act milestones — partitioned onto LAND_SCHEDULE_CBA
   const CBA: Array<{ id: string; label: string; requires: string[] }> = [
     { id: 'SECTION_4_NOTIFICATION', label: 'Section 4 Gazette Notification', requires: [] },
     { id: 'SECTION_7_NOTIFICATION', label: 'Section 7 Gazette Notification', requires: ['SECTION_4_NOTIFICATION'] },
@@ -65,18 +61,22 @@ export function getSeedMilestoneDefinitions() {
     { id: 'SECTION_11_NOTIFICATION', label: 'Section 11 Declaration', requires: ['SECTION_9_NOTIFICATION'] },
     { id: 'MUTATION_COMPLETED', label: 'Land Mutation Completed', requires: ['SECTION_11_NOTIFICATION'] },
     { id: 'FORM_XXII_ISSUE', label: 'Form-XXII Public Notice', requires: [] },
+    { id: 'BOARD_SANCTION', label: 'Board Administrative Approval', requires: [] },
     { id: 'CMD_SANCTION', label: 'CMD Administrative Sanction Order', requires: [] },
     { id: 'POSSESSION_TAKEN', label: 'Physical Possession Taken & Handover Complete', requires: [] },
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
   ];
 
-  // RFCTLARR Act 2013 milestones
+  // RFCTLARR Act 2013 milestones — partitioned onto LAND_SCHEDULE_RFCTLARR (aligned with M59)
   const RFCTLARR: Array<{ id: string; label: string; requires: string[] }> = [
-    { id: 'STATE_LA_APPLICATION_FILED', label: 'State LA Application Filed', requires: [] },
-    { id: 'COST_OF_ACQUISITION_DEPOSITED', label: 'Cost of Acquisition Deposited', requires: ['STATE_LA_APPLICATION_FILED'] },
-    { id: 'SEC_19_NOTIFIED', label: 'Section 19 Declaration & Award', requires: ['COST_OF_ACQUISITION_DEPOSITED'] },
-    { id: 'MUTATION_COMPLETED', label: 'Land Mutation Completed', requires: ['SEC_19_NOTIFIED'] },
-    { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
+    { id: 'RFT_STATE_LA_APPLIED', label: 'State LA Application Submitted', requires: [] },
+    { id: 'RFT_COST_DEPOSITED', label: 'Cost of Acquisition Deposited', requires: ['RFT_STATE_LA_APPLIED'] },
+    { id: 'RFT_S19_NOTIFIED', label: 'Section 19 Notification', requires: ['RFT_COST_DEPOSITED'] },
+    { id: 'RFT_MUTATION_COMPLETE', label: 'RFCTLARR Mutation Complete', requires: ['RFT_S19_NOTIFIED'] },
+    { id: 'RFCTLARR_SECTION_11_PRELIMINARY', label: 'RFCTLARR Section 11 Preliminary Notification', requires: [] },
+    { id: 'RFCTLARR_SECTION_19_DECLARATION', label: 'RFCTLARR Section 19 Declaration', requires: ['RFCTLARR_SECTION_11_PRELIMINARY'] },
+    { id: 'RFCTLARR_SECTION_23_AWARD', label: 'RFCTLARR Section 23 Award', requires: ['RFCTLARR_SECTION_19_DECLARATION'] },
+    { id: 'RFCTLARR_SIA_NOTIFICATION', label: 'RFCTLARR Social Impact Assessment (SIA) Notification', requires: [] },
   ];
 
   // Compensation Payroll (Module 04) milestones
@@ -204,7 +204,7 @@ export function getSeedMilestoneDefinitions() {
 
   for (const m of DP) {
     definitions.push({
-      moduleCode: MODULE_CODES.LAND_SCHEDULE,
+      moduleCode: MODULE_CODES.LAND_SCHEDULE_DP,
       milestoneCode: m.id,
       name: m.label,
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -214,7 +214,7 @@ export function getSeedMilestoneDefinitions() {
 
   for (const m of CBA) {
     definitions.push({
-      moduleCode: MODULE_CODES.LAND_SCHEDULE,
+      moduleCode: MODULE_CODES.LAND_SCHEDULE_CBA,
       milestoneCode: m.id,
       name: m.label,
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -224,7 +224,7 @@ export function getSeedMilestoneDefinitions() {
 
   for (const m of RFCTLARR) {
     definitions.push({
-      moduleCode: MODULE_CODES.LAND_SCHEDULE,
+      moduleCode: MODULE_CODES.LAND_SCHEDULE_RFCTLARR,
       milestoneCode: m.id,
       name: m.label,
       entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,

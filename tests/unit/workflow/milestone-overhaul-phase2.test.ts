@@ -163,13 +163,14 @@ describe('Phase 2 Milestone Subsystem Overhaul (D1 - D15)', () => {
 
       const dpDeed = landAcquisitionDPFlow.transitions.find((t) => t.action === 'EXECUTE_DEED')
       const dpCmd = landAcquisitionDPFlow.transitions.find((t) => t.action === 'SANCTION')
-      expect(dpDeed).toMatchObject({ requiredMilestone: 'DEED_EXECUTED', autoProgressable: true })
+      expect(dpDeed).toMatchObject({ requiredMilestone: 'DP_DEED_EXECUTED' })
+      expect(dpDeed?.autoProgressable).toBeFalsy()
       expect(dpCmd).toMatchObject({ requiredMilestone: 'CMD_SANCTION', autoProgressable: true })
       expect(dpCmd?.guards).not.toContain('cmdSanctionCompleted')
 
       const rftS19 = landAcquisitionRfctlarrFlow.transitions.find((t) => t.action === 'PUBLISH_SEC19')
       const rftCmd = landAcquisitionRfctlarrFlow.transitions.find((t) => t.action === 'SANCTION')
-      expect(rftS19).toMatchObject({ requiredMilestone: 'SEC_19_NOTIFIED', autoProgressable: true })
+      expect(rftS19).toMatchObject({ requiredMilestone: 'RFT_S19_NOTIFIED', autoProgressable: true })
       expect(rftCmd).toMatchObject({ requiredMilestone: 'CMD_SANCTION', autoProgressable: true })
       expect(rftCmd?.guards).not.toContain('cmdSanctionCompleted')
     })

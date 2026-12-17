@@ -39,12 +39,6 @@ vi.mock('@/core/workflow/services/WorkflowReturnInvalidationService', () => ({
   },
 }))
 
-vi.mock('@/core/workflow/services/ChecklistTaskSpawnerService', () => ({
-  checklistTaskSpawnerService: {
-    spawnTasksForChecklistStage: vi.fn().mockResolvedValue({ spawned: 0 }),
-  },
-}))
-
 vi.mock('@/core/workflow/services/WorkflowTransitionAuthority', () => ({
   resolveWorkflowCodeForInstance: vi.fn().mockResolvedValue('LAND_SCHEDULE_CBA'),
   resolveCurrentFsmStateForInstance: vi.fn().mockResolvedValue('Drafting'),

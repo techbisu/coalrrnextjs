@@ -18,6 +18,9 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
 
   const appModules = [
     { module_code: MODULE_CODES.LAND_SCHEDULE, name: 'Land Acquisition', description: 'Plot acquisition proposals, CL-1 checklists, area/HQ vetting' },
+    { module_code: MODULE_CODES.LAND_SCHEDULE_CBA, name: 'Land Acquisition (CBA Act)', description: 'CBA (A&D) Act 1957 Land Acquisition workflow machine' },
+    { module_code: MODULE_CODES.LAND_SCHEDULE_DP, name: 'Land Acquisition (Direct Purchase)', description: 'Direct Purchase Land Acquisition workflow machine' },
+    { module_code: MODULE_CODES.LAND_SCHEDULE_RFCTLARR, name: 'Land Acquisition (RFCTLARR)', description: 'RFCTLARR Act 2013 Land Acquisition workflow machine' },
     { module_code: MODULE_CODES.COMPENSATION_PAYROLL, name: 'Compensation Payroll', description: 'Compensation calculation, award publication, and payroll generation' },
     { module_code: MODULE_CODES.EMPLOYMENT_APP, name: 'Employment Application', description: 'Land-loser employment proposals, nominee pooling, screening committee clearance' },
     { module_code: MODULE_CODES.RNR_PAYROLL, name: 'R&R Asset & Payroll', description: 'Rehabilitation & Resettlement asset valuation and payroll entitlement' },
@@ -25,16 +28,30 @@ export async function seedMilestoneDefinitions(db: PrismaClient) {
     { module_code: MODULE_CODES.POSSESSION, name: 'Physical Land Possession', description: 'Physical possession scheduling, demarcation, and handover verification' },
   ]
 
+  const definitions = getSeedMilestoneDefinitions()
+
+  // Ensure every distinct moduleCode referenced by milestone definitions exists in master.app_modules (FK fk_milestone_module)
+  const appModuleByCode = new Map<string, { module_code: string; name: string; description: string }>(
+    appModules.map((m) => [m.module_code, m])
+  )
+  for (const def of definitions) {
+    if (!appModuleByCode.has(def.moduleCode)) {
+      appModuleByCode.set(def.moduleCode, {
+        module_code: def.moduleCode,
+        name: def.moduleCode,
+        description: `Workflow module ${def.moduleCode}`,
+      })
+    }
+  }
+
   // Referential integrity: milestone_definition has FK to app_modules
-  for (const m of appModules) {
+  for (const m of appModuleByCode.values()) {
     await db.app_modules.upsert({
       where: { module_code: m.module_code },
       update: { name: m.name, is_active: true },
       create: { ...m, is_active: true, entry_by: 'system', updt_by: 'system' },
     })
   }
-
-  const definitions = getSeedMilestoneDefinitions()
 
   // 1. Upsert all definitions first (dependencies reference them by PK)
   for (const def of definitions) {

@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
 import { Audit } from '@/core/audit/services/AuditService'
 import { timelineService } from '@/core/workflow/services/TimelineService'
+import { normalizeFreezeTriggerEvent } from '@/lib/utils/acq-mode'
 
 export class SatelliteFreezeService {
   /**
@@ -42,8 +43,9 @@ export class SatelliteFreezeService {
           to_be_acquired_area: p.to_be_acquired_area != null ? String(p.to_be_acquired_area) : null,
         }))
       )
+      const canonicalEvent = normalizeFreezeTriggerEvent(eventCode)
       const imageryHash = crypto.createHash('sha256').update(plotData).digest('hex')
-      const imageryPath = `/storage/satellite/${proposalId}/${eventCode}.tif`
+      const imageryPath = `/storage/satellite/${proposalId}/${canonicalEvent}.tif`
       const capturedTs = nowEpoch()
 
       // 3. Upsert into master.satellite_freeze
@@ -52,12 +54,12 @@ export class SatelliteFreezeService {
           where: {
             proposal_id_trigger_event: {
               proposal_id: proposalId,
-              trigger_event: eventCode,
+              trigger_event: canonicalEvent,
             },
           },
           create: {
             proposal_id: proposalId,
-            trigger_event: eventCode,
+            trigger_event: canonicalEvent,
             imagery_path: imageryPath,
             imagery_hash: imageryHash,
             captured_ts: capturedTs,
@@ -71,13 +73,12 @@ export class SatelliteFreezeService {
           },
         })
       } catch (err: any) {
-        // Defensive: If the database check constraint chk_sf_event has legacy values
-        // ('CBA_SEC_9', 'RFCTLARR_SEC_19', 'DEED_EXECUTED'), fallback to CBA_SEC_9
+        // Defensive: retry with canonical chk_sf_event value ('S9_NOTIFIED' / 'S19_NOTIFIED' / 'DEED_EXECUTED')
         if (err?.message?.includes('chk_sf_event') || err?.code === 'P2010') {
           console.warn(
             `[SatelliteFreezeService] chk_sf_event check constraint fallback triggered for event ${eventCode}`
           )
-          const fallbackEvent = 'CBA_SEC_9'
+          const fallbackEvent = normalizeFreezeTriggerEvent(eventCode)
           await db.satellite_freeze.upsert({
             where: {
               proposal_id_trigger_event: {
@@ -113,7 +114,7 @@ export class SatelliteFreezeService {
 
       // 5. Audit log
       await Audit.logCustomAction({
-        activity: `[SATELLITE_FREEZE] Proposal ${proposalId} frozen on event ${eventCode} (hash: ${imageryHash})`,
+        activity: `[SATELLITE_FREEZE] Proposal ${proposalId} frozen on event ${canonicalEvent} (hash: ${imageryHash})`,
         userId: actor || 'system',
       }).catch(console.error)
 
@@ -134,10 +135,10 @@ export class SatelliteFreezeService {
           actorUserId: Number.isFinite(numericActor) && numericActor > 0 ? numericActor : undefined,
           fromPhase: activeProcess.state,
           toPhase: activeProcess.state,
-          message: `Satellite freeze baseline captured for event ${eventCode}`,
+          message: `Satellite freeze baseline captured for event ${canonicalEvent}`,
           metadataJson: {
             proposal_id: proposalId,
-            trigger_event: eventCode,
+            trigger_event: canonicalEvent,
             imagery_hash: imageryHash,
             plot_count: plots.length,
           },

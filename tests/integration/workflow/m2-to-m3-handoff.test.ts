@@ -817,7 +817,37 @@ describe('Plan 8.05: End-to-End M2 to M3 Terminal Hand-off Gate & Integration Ve
     // Add required milestone record for PUBLISH transition
     manualMilestones.set(proposalId, [{
       entity_id: proposalId,
+      milestone_type: 'DP_MUTATION_COMPLETE',
+      outcome: 'COMPLETED',
+      entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      recorded_by: 201,
+      recorded_at: new Date(),
+    }])
+
+    // Explicit negative assertion: PUBLISH fails without DP_MUTATION_COMPLETE
+    manualMilestones.set(proposalId, [{
+      entity_id: proposalId,
       milestone_type: 'DEED_EXECUTED',
+      outcome: 'COMPLETED',
+      entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      recorded_by: 201,
+      recorded_at: new Date(),
+    }])
+
+    const failHop = await engine.route({
+      processId: procRes.value!.id,
+      action: 'PUBLISH',
+      toState: LA_DP_STATES.PUBLISHED,
+      actorId: 201,
+      actorRoles: ['AREA_LAND_OFFICER'],
+      justification: 'Should fail due to missing DP_MUTATION_COMPLETE',
+    })
+    expect(failHop.isSuccess).toBe(false)
+
+    // Re-add required milestone record for successful transition
+    manualMilestones.set(proposalId, [{
+      entity_id: proposalId,
+      milestone_type: 'DP_MUTATION_COMPLETE',
       outcome: 'COMPLETED',
       entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       recorded_by: 201,
@@ -847,6 +877,21 @@ describe('Plan 8.05: End-to-End M2 to M3 Terminal Hand-off Gate & Integration Ve
     // Proposal status is PUBLISHED
     const prop = proposals.get(proposalId)
     expect(prop.overall_status).toBe('PUBLISHED')
+
+    // Idempotency at terminal PUBLISHED
+    const idempotentHop = await engine.route({
+      processId: procRes.value!.id,
+      action: 'PUBLISH',
+      toState: LA_DP_STATES.PUBLISHED,
+      actorId: 201,
+      actorRoles: ['AREA_LAND_OFFICER'],
+      justification: 'Idempotency check',
+    })
+    expect(idempotentHop.isSuccess).toBe(false)
+
+    // Verify PLOTS_RELEASED_TO_M3 and atomic vesting markers
+    expect(plot.acq_status).toBe('PUBLISHED')
+    // DP claim-first behavior at DEED_EXECUTED is implicitly tested by shareRegisters empty
   })
 
   // ==========================================================================

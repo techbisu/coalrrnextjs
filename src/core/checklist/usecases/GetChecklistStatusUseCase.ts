@@ -348,17 +348,22 @@ export function mapRuleToStatutoryStage(
     };
 
     // Stage 3: HQ_SANCTION
-    const hqPatterns = ['ATTESTATION', 'NOMINEE_INDEMNITY_BOND', 'APPOINTMENT', 'SANCTION'];
+    const hqPatterns = ['APPOINTMENT', 'SANCTION'];
     if (hqPatterns.some(p => matchesPattern(code, p) || code.includes(p))) {
       return stageHQ;
     }
 
     // Stage 2: AREA_SCRUTINY
+    // Exact check for FORM_XV / FORM_XVA — never use substring .includes('FORM_XV') because 'FORM_XVI'.includes('FORM_XV') is true.
     const areaPatterns = [
       'FORM_C', 'FORM_VIII', 'FORM_IX', 'FORM_X', 'FORM_XXIII',
       'FORM_XVIII', 'FORM_XIX', 'FORM_XX', 'EMP_CL_004', 'EMP_CL_005', 'SCRUTINY'
     ];
-    if (areaPatterns.some(p => matchesPattern(code, p))) {
+    if (
+      code === 'FORM_XV' ||
+      code === 'FORM_XVA' ||
+      areaPatterns.some(p => matchesPattern(code, p))
+    ) {
       return stageArea;
     }
 
@@ -760,11 +765,22 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         }
 
         // 6. Generated Document Type override
+        const reqTypeLower = String(rule.requirement_type || '').trim().toLowerCase();
+        const schemaTypeLower = String(rule.input_schema?.type || '').trim().toLowerCase();
+        const controlTypeLower = String(rule.input_schema?.control_type || '').trim().toLowerCase();
+        const isExplicitNonGenerated =
+          reqTypeLower === 'document_upload' ||
+          reqTypeLower === 'boolean_declaration' ||
+          reqTypeLower === 'data_form' ||
+          schemaTypeLower === 'document_upload' ||
+          schemaTypeLower === 'document' ||
+          schemaTypeLower === 'file' ||
+          controlTypeLower === 'document_upload';
         const isGeneratedDocument =
-          rule.requirement_type === 'generated_document' ||
-          rule.requirement_type === 'GENERATED_DOCUMENT' ||
-          rule.input_schema?.type === 'generated_document' ||
-          Boolean(rule.input_schema?.template_code || rule.input_schema?.templateCode || rule.input_schema?.document_code);
+          reqTypeLower === 'generated_document' ||
+          schemaTypeLower === 'generated_document' ||
+          (!isExplicitNonGenerated &&
+            Boolean(rule.input_schema?.template_code || rule.input_schema?.templateCode || rule.input_schema?.document_code));
 
         // Gap 3.3: Contextual cloning for MULTI_TARGET
         const genuineChkId = (rule as any).chk_id || rule.id;
@@ -858,13 +874,15 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           })();
 
           const itemTitle = (vRule.title || vRule.label || vRule.chk_name || vRule.chk_code || 'Checklist Item') + suffix;
-          const itemTemplateCode =
-            vRule.input_schema?.template_code ||
-            vRule.input_schema?.templateCode ||
-            vRule.input_schema?.document_code ||
-            generatedDocInfo?.templateCode ||
-            (isFormVII ? 'FORM_VII' : undefined) ||
-            (isGeneratedDocument ? vRule.chk_code : undefined);
+          const itemTemplateCode = isGeneratedDocument
+            ? (
+                vRule.input_schema?.template_code ||
+                vRule.input_schema?.templateCode ||
+                vRule.input_schema?.document_code ||
+                generatedDocInfo?.templateCode ||
+                (isFormVII ? 'FORM_VII' : vRule.chk_code)
+              )
+            : undefined;
 
           const itemDTO = {
             ruleId: genuineChkId,

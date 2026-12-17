@@ -2,9 +2,16 @@ import { ok, badRequest, serverError, unauthorized, readJson } from '@/app/api/_
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { db } from '@/lib/db'
-import { nowEpoch } from '@/shared/utils/epoch'
 import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
-import { v4 as uuidv4 } from 'uuid'
+import { employmentConfig } from '@/core/config/employment.config'
+import { employmentRepository } from '@/infrastructure/di/modules/employment.di'
+
+function parseOptionalDate(value: unknown): Date | null | undefined {
+  if (value === undefined) return undefined
+  if (value === null || value === '') return null
+  const parsed = new Date(String(value))
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
 
 // Allowed milestone codes per entity type
 const ALLOWED_MILESTONES: Record<string, string[]> = {
@@ -68,6 +75,9 @@ export async function POST(
       document_id?: string
       remarks?: string
       authority?: string
+      dispatch_date?: string
+      received_at?: string
+      received_date?: string
     }>(req)
 
     const milestoneCode = body?.milestone_code || body?.milestone_type
@@ -96,45 +106,40 @@ export async function POST(
       return badRequest(`Entity '${entityId}' not found for type '${canonicalEntityType}'`)
     }
 
-    // Check if milestone already recorded (idempotent)
-    const existing = await db.manual_milestone.findFirst({
-      where: {
-        entity_type: canonicalEntityType,
-        entity_id: entityId,
-        milestone_type: milestoneCode,
-      },
-    })
+    const repo = employmentRepository
+    const existing = await repo.findMilestoneByType(canonicalEntityType, entityId, milestoneCode)
+    const sentAt = parseOptionalDate(body.dispatch_date)
+    const receivedAt = parseOptionalDate(body.received_at ?? body.received_date)
 
     let milestone
     if (existing) {
       // Update existing
-      milestone = await db.manual_milestone.update({
-        where: { id: existing.id },
-        data: {
-          outcome: body.outcome,
-          reference_no: body.reference_no ?? existing.reference_no,
-          document_id: body.document_id ?? existing.document_id,
-          remarks: body.remarks ?? existing.remarks,
-          authority_name: authority ?? existing.authority_name,
-          updt_ts: new Date(),
-          updt_by: auth.user.id.toString(),
-        },
+      milestone = await repo.updateMilestone(existing.id, {
+        outcome: body.outcome,
+        reference_no: body.reference_no ?? existing.reference_no,
+        document_id: body.document_id ?? existing.document_id,
+        remarks: body.remarks ?? existing.remarks,
+        authority_name: authority ?? existing.authority_name,
+        ...(sentAt !== undefined ? { sent_at: sentAt } : {}),
+        ...(receivedAt !== undefined ? { received_at: receivedAt } : {}),
+        updt_ts: new Date(),
+        updt_by: auth.user.id.toString(),
       })
     } else {
       // Create new
-      milestone = await db.manual_milestone.create({
-        data: {
-          entity_type: canonicalEntityType,
-          entity_id: entityId,
-          milestone_type: milestoneCode,
-          outcome: body.outcome,
-          reference_no: body.reference_no ?? null,
-          document_id: body.document_id ?? null,
-          remarks: body.remarks ?? null,
-          authority_name: authority ?? null,
-          entry_by: auth.user.id.toString(),
-          updt_by: auth.user.id.toString(),
-        },
+      milestone = await repo.createMilestone({
+        entity_type: canonicalEntityType,
+        entity_id: entityId,
+        milestone_type: milestoneCode,
+        outcome: body.outcome,
+        reference_no: body.reference_no ?? null,
+        document_id: body.document_id ?? null,
+        remarks: body.remarks ?? null,
+        authority_name: authority ?? null,
+        sent_at: sentAt ?? null,
+        received_at: receivedAt ?? null,
+        entry_by: auth.user.id.toString(),
+        updt_by: auth.user.id.toString(),
       })
     }
 
@@ -154,27 +159,25 @@ export async function POST(
       milestone.outcome === 'COMPLETED'
     ) {
       try {
-        const app = await db.application.findUnique({
-          where: { application_id: entityId },
-          select: { screening_data: true },
-        })
-        if (app) {
-          const existingScreening = (app.screening_data as Record<string, any>) || {}
-          await db.application.update({
-            where: { application_id: entityId },
-            data: {
-              screening_data: {
-                ...existingScreening,
-                police_clearance_verified: true,
-              },
-              updt_ts: nowEpoch(),
-              updt_by: auth.user.id.toString(),
-            },
-          })
-        }
+        await repo.syncEmploymentPoliceClearance(entityId, auth.user.id.toString())
       } catch (e) {
         console.warn('Failed to sync police_clearance_verified:', e)
       }
+    }
+
+    // Sync medical_fitness_verified when MEDICAL_FITNESS_CERTIFICATE is recorded
+    if (
+      canonicalEntityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION &&
+      milestone.milestone_type === employmentConfig.milestoneCodes.MEDICAL_FITNESS &&
+      (milestone.outcome === 'COMPLETED' || milestone.outcome === 'REJECTED')
+    ) {
+      const isCompleted = milestone.outcome === 'COMPLETED'
+      await repo.syncEmploymentMedicalVerification(
+        entityId,
+        isCompleted,
+        auth.user.id.toString(),
+        isCompleted ? employmentConfig.medicalBoard.statuses.FIT : employmentConfig.medicalBoard.statuses.UNFIT
+      )
     }
 
     return ok({

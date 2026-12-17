@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { linkFileUseCase } from '@/infrastructure/di/Container';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
+import { isPrivileged } from '@/core/authorization/privilege';
 import { getCurrentUser } from '@/lib/auth';
 import { getCurrentCitizen } from '@/lib/citizen-auth';
 
@@ -18,9 +19,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    // Ownership verification: only the file owner may link it
+    // Ownership verification: file owner OR privileged user may link it
     const existing = await linkFileUseCase['repo'].findById(file_id);
-    if (!existing || existing.file.ownerId !== owner_id) {
+    if (!existing) {
+      return NextResponse.json({ error: 'File not found or access denied' }, { status: 403 });
+    }
+    if (existing.file.ownerId !== owner_id && !isPrivileged(auth.user)) {
       return NextResponse.json({ error: 'File not found or access denied' }, { status: 403 });
     }
 

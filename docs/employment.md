@@ -56,16 +56,16 @@ To align with Eastern Coalfields Limited (ECL) SOP and statutory mandates, the p
 6. **`Nominee Indemnity Bond`**: Indemnity undertaking against double nomination or title challenges (`UNIT_VERIFICATION`).
 7. **`FORM-B`**: Certificate of Possession of Land by Unit (`UNIT_VERIFICATION`).
 8. **`FORM-C`**: Certificate of Relationship Verification (`UNIT_VERIFICATION`).
-9. **`FORM-VII`**: Reconciliation Certificate (Anti-Duplication of Land/Shares) (`UNIT_VERIFICATION`).
+9. **`FORM-VII`**: Joint Reconciliation Certificate — Signed Copy Uploaded from M2 Land Acquisition (`DOCUMENT_UPLOAD`, `UNIT_VERIFICATION`).
 10. **`FORM-VIII`**: Land Utilisation Certificate (`UNIT_VERIFICATION`).
 11. **`FORM-IX`**: Area Exhaustion Tracking Sheet (Circular 984) (`AREA_VERIFICATION`).
 12. **`FORM-X`**: Employment Quota Tracking Sheet (Circular 983) (`AREA_VERIFICATION`).
 13. **`FORM-XI`**: Composite Summary Sheet (`AREA_VERIFICATION`).
 14. **`FORM-XII`**: Quantum-Wise Land Offered Sheet (`AREA_VERIFICATION`).
-15. **`FORM-XVI`**: Five-Point Certificate (`AREA_VERIFICATION`).
+15. **`FORM-XVI`**: Five-Point Land Condition Certificate — Signed Copy Uploaded from M2 Land Acquisition (`DOCUMENT_UPLOAD`, `UNIT_VERIFICATION`).
 16. **`FORM-XIII`**: 18-Point Proforma Recommendation of Area Land Cell (`AREA_VERIFICATION`).
-17. **`FORM-XV`**: Field Verification Report by Area Officials (`AREA_VERIFICATION`).
-18. **`FORM-XVA`**: On-the-Spot Declaration by Landowner during Field Visit (`AREA_VERIFICATION`).
+17. **`FORM-XV`**: On-the-Spot Declaration by Area Verification Team — Uploaded Signed PDF Scan of the physical on-the-spot declaration signed by the Area team, landowner, nominee, and 2 neighbour witnesses (`DOCUMENT_UPLOAD`, `AREA_SCRUTINY` / `AREA_VERIFICATION`).
+18. **`FORM-XVA`**: On-the-Spot Declaration by Landowner — Uploaded Signed PDF Scan of the landowner's physical on-the-spot relationship declaration signed by the landowner, nominee, 4 Area officials, and 2 neighbour witnesses (`DOCUMENT_UPLOAD`, `AREA_SCRUTINY` / `AREA_VERIFICATION`).
 19. **`FORM-XXI`**: Certificate for Verification of Original Documents (`AREA_VERIFICATION`).
 20. **`FORM-XVII`**: Certificate for Compliance of Conditions (`AREA_VERIFICATION`).
 21. **`FORM-XVIII`**: Certificate for Government Patta Land Employment (Conditional: `has_patta_land = true`) (`AREA_VERIFICATION`).

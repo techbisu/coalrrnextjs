@@ -340,16 +340,55 @@ export const payrollGuards: Record<string, GuardFn> = {
       const { db } = await import('@/lib/db')
       const client = (ctx.tx ?? db) as any
 
+      const deedMilestoneTypes = [
+        'DP_DEED_EXECUTED',
+        'SALE_DEED_REGISTRATION',
+        'DEED_EXECUTED',
+        'DEED_REGISTRATION',
+        'SALE_DEED_EXECUTED',
+        'SALE_DEED',
+      ]
+
       const milestone = await client.manual_milestone?.findFirst?.({
         where: {
           entity_id: ctx.entityId,
-          milestone_type: { in: ['DEED_EXECUTED', 'DEED_REGISTRATION', 'SALE_DEED_EXECUTED', 'SALE_DEED'] },
+          milestone_type: { in: deedMilestoneTypes },
         },
       })
       if (milestone) {
         const outcome = String(milestone.outcome || '').toUpperCase()
         if (outcome === WORKFLOW_STAGE.COMPLETED || outcome === WORKFLOW_STAGE.APPROVED) {
           return { passed: true }
+        }
+      }
+
+      const payroll = await client.compensation_payroll?.findUnique?.({
+        where: { id: ctx.entityId },
+        select: {
+          proposal_id: true,
+          acq_proposal: { select: { deed_reg_no: true } },
+        },
+      })
+
+      if (
+        typeof payroll?.acq_proposal?.deed_reg_no === 'string' &&
+        payroll.acq_proposal.deed_reg_no.trim().length > 0
+      ) {
+        return { passed: true }
+      }
+
+      if (payroll?.proposal_id) {
+        const proposalMilestone = await client.manual_milestone?.findFirst?.({
+          where: {
+            entity_id: payroll.proposal_id,
+            milestone_type: { in: deedMilestoneTypes },
+          },
+        })
+        if (proposalMilestone) {
+          const outcome = String(proposalMilestone.outcome || '').toUpperCase()
+          if (outcome === WORKFLOW_STAGE.COMPLETED || outcome === WORKFLOW_STAGE.APPROVED) {
+            return { passed: true }
+          }
         }
       }
 

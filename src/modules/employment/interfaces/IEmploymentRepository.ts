@@ -21,6 +21,14 @@ export interface AppointNomineeResult {
   error_message: string | null
 }
 
+export interface MedicalBoardApplicationDTO {
+  application_id: string
+  application_code?: string | null
+  nominee_name?: string | null
+  state: string
+  screening_data: unknown
+}
+
 export interface IEmploymentRepository {
   findById(id: string): Promise<ApplicationDTO | null>
   findByPoolId(poolId: string): Promise<ApplicationDTO | null>
@@ -65,4 +73,23 @@ export interface IEmploymentRepository {
   updateProposalDetails(id: string, details: Record<string, any>, actorId: string, tx?: unknown): Promise<void>
   getPrimaryMineCodeForProject(projCd: string, tx?: unknown): Promise<string | null>
   updatePoolStatus(poolId: string, status: string, actorId?: string, tx?: unknown): Promise<void>
+  findMedicalBoardApplication(id: string): Promise<MedicalBoardApplicationDTO | null>
+  updateMedicalBoardApplication(
+    id: string,
+    data: { screening_data: Record<string, unknown>; actorId: string }
+  ): Promise<MedicalBoardApplicationDTO>
+  findMilestoneByType(
+    entityType: string,
+    entityId: string,
+    milestoneType: string
+  ): Promise<Record<string, any> | null>
+  createMilestone(data: Record<string, unknown>): Promise<Record<string, any>>
+  updateMilestone(id: string, data: Record<string, unknown>): Promise<Record<string, any>>
+  syncEmploymentMedicalVerification(
+    applicationId: string,
+    verified: boolean,
+    actorId: string,
+    medicalStatus?: string
+  ): Promise<void>
+  syncEmploymentPoliceClearance(applicationId: string, actorId: string): Promise<void>
 }

@@ -5,6 +5,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ## Ratified Architectural Decisions (DEC-1 through DEC-40)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
@@ -27,6 +42,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-2: Clean Architecture and Domain-Driven Design Layering
 - **Date**: 2026-07-22
 - **Status**: **AFFIRMED & BINDING**
@@ -45,6 +75,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-3: Cryptographic & Architectural Separation of Citizen and Enterprise Realms
 - **Date**: 2026-09-09
 - **Status**: **AFFIRMED & BINDING**
@@ -61,6 +106,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-4: Database-Seeded Workflow State Machines as Single Source of Truth (SSoT)
 - **Date**: 2026-08-14
 - **Status**: **AFFIRMED & BINDING** (SUPERSEDED by DEC-40: Code-Defined Typed Workflow Spine with Derived Projections)
@@ -73,6 +133,21 @@
   - Application code remains completely generic and data-driven.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-5: Centralized Asynchronous Job Execution via JobDispatcherService
 - **Date**: 2026-07-27
@@ -89,6 +164,21 @@
   - Operational transparency with centralized job monitoring and failure handling.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-6: Universal Foreign Key & Primary Key Naming Convention
 - **Date**: 2026-08-21
@@ -107,6 +197,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-7: Epoch-Second Time Convention and `nowEpoch()` Gate
 - **Date**: 2026-09-29
 - **Status**: **AFFIRMED & BINDING**
@@ -122,6 +227,21 @@
   - Rows already written with millisecond values during development (audit trail, PAF drafts) are display-corrupt but not statutorily significant; a dev-data backfill may be scripted if reporting is affected.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-8: PAF Identifier Sequence Keyed by Project Code (not Proposal)
 - **Date**: 2026-09-29
@@ -139,6 +259,21 @@
   - `prisma/schema.prisma` `paf_id_sequence` model aligned; after the SQL is applied, regenerate schema memory (`scripts/audit/generate-schema-memory.ts`) and re-run `tests/unit/memory/schema-memory-fresh.test.ts`.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-9: Dossier Seal at Apex Entry (CR4) — Whitelist Mutation-Set + Byte-Carrying ZIP
 - **Date**: 2026-10-01
@@ -160,6 +295,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-10: PermissionCache Freshness — Config-Driven TTL + Gated Admin Invalidation Endpoint
 - **Date**: 2026-10-05
 - **Status**: **AFFIRMED & BINDING** (unit-verified 16/16; live-verified deny→grant pickup without restart)
@@ -178,6 +328,21 @@
   - Route files consumed by vitest must import via `@/core/authorization/...` — the `@/authorization/*` tsconfig alias is not resolvable under vitest.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-11: M58/M60/M61 Pending Invariants & CR1/CR2 Coupling Requirements
 - **Date**: 2026-10-05
@@ -213,6 +378,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-12: Migration-Status CI Gate — README Registry versus Live DB Probes
 - **Date**: 2026-10-05
 - **Status**: **AFFIRMED & IMPLEMENTED** (structural tests green — 8 passed / 2 skipped without live DB)
@@ -235,6 +415,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-13: Retiring Sequential paf.paf_id_sequence in Favor of Card-Aligned Sample-Code PAF ID
 - **Date**: 2026-10-06
 - **Status**: **AFFIRMED & IMPLEMENTED** (migration M68 generated; prisma schema synced to 131 models; unit tests 89/89 passing)
@@ -251,6 +446,21 @@
   - 89/89 PAF tests and `schema-memory-fresh.test.ts` pass with 100% compliance.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-14: Schema Alignment — Relocating proposal_snapshot to acquisition and Security Logs to audit
 - **Date**: 2026-10-06
@@ -272,6 +482,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-15: Unified Document Instance Retrieval and Deprecation of Ad-Hoc Registry Endpoints
 - **Date**: 2026-10-07
 - **Status**: **AFFIRMED & IMPLEMENTED** (type check and tests green)
@@ -289,6 +514,21 @@
   - Preserves Clean Architecture layering across the Document Engine.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-16: Strict API Route Clean Architecture Layering & Real-Time Event Streaming Pattern
 - **Date**: 2026-10-07
@@ -316,6 +556,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-17: Ambient Database Transaction & Rollback Management via ITransactionManager
 - **Date**: 2026-10-07
 - **Status**: **AFFIRMED & IMPLEMENTED** (ambient transaction infrastructure + disbursement flows remediated; tests 62/62 green, tsc clean)
@@ -340,6 +595,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-18: Infrastructure Formalization — File Storage, Edge Perimeter, and Standalone Tracing
 - **Date**: 2026-10-08
 - **Status**: **AFFIRMED & IMPLEMENTED**
@@ -360,6 +630,21 @@
   - Hardened API endpoints.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-19: Web-First Physical Possession Architecture & Forward-Compatible Mobile Contracts (Plan Ref: DEC-18)
 - **Date**: 2026-10-09
@@ -395,6 +680,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-20: Shared Utils Reuse-First — Canonical Formatting & Display SSoT
 - **Date**: 2026-10-09
 - **Status**: **AFFIRMED & BINDING**
@@ -408,6 +708,21 @@
   - Handbook §31 is the discoverability index for both utils homes.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-21: Universal Database-Driven Workflow State Machine & state_code Harmonization
 - **Date**: 2026-10-12
@@ -432,6 +747,21 @@
   - Ensures clean UI state rendering and role-based action gate verification across all 8 workflows.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-22: Configurable Notification Subsystem & Outbox Repository Clean Architecture Layering
 - **Date**: 2026-10-12
@@ -467,6 +797,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-23: M2/M3 Master-Slice Ownership Topology, Share Register Bridge, and Tally Matching Engine
 - **Date**: 2026-10-13
 - **Status**: **AFFIRMED & IMPLEMENTED** (Migration M73 applied, 33/33 unit tests passing, tsc clean)
@@ -492,6 +837,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-24: Khatian Share Uniqueness Scoped to Plot Extent (M74)
 - **Date**: 2026-10-13
 - **Status**: **AFFIRMED & IMPLEMENTED** (Migration M74 applied, schema memory fresh)
@@ -511,6 +871,21 @@
   - Duplicate active share rows within the same plot-extent remain strictly prevented.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-25: 16-Digit Numeric Aadhaar-Style PAF Identifier with Embedded Area Traceability (Superseding §75 Hex Format & DEC-13)
 - **Date**: 2026-10-14
@@ -543,6 +918,21 @@
      - *Layer 4 (In-Batch Deduplication)*: `importAgencyCensus.job.ts` tracks `seenPafIdsInBatch`, rejecting duplicate IDs via `validation.duplicate_paf_id_in_batch` and preventing intra-batch collisions.
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-26: Inter-Module Data Availability Contract Audit & Fail-Closed Guard Governance
 - **Date**: 2026-10-22
 - **Status**: **RATIFIED & BINDING**
@@ -572,6 +962,21 @@
   - Eliminates zombie column drift and ensures checklist rules evaluate live proposal FSM states.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-27: Unified Workflow Routing Action Pipeline, Review-Only Forwarding, Assignment Pinning & Safe Re-Execution
 - **Date**: 2026-10-15
@@ -609,6 +1014,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-28 (Workflow Simplification): Deletion Migration: No ORs, Net-Negative Result
 - **Date**: 2026-10-17
 - **Status**: **RATIFIED & COMPLETED** (M72, M73, M74, M75 executed; net-negative LOC and zero OR branches)
@@ -633,6 +1053,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-30: Domain Event Handler Decoupling and Elimination of Direct Database Calls in processDomainEvent.job
 - **Date**: 2026-10-22
 - **Status**: **RATIFIED & IMPLEMENTED** (tsc --noEmit clean; 14/14 processDomainEvent tests passing; memory fresh)
@@ -649,6 +1084,21 @@
   - All 14 tests in `tests/unit/core/jobs/processDomainEvent.test.ts` pass cleanly.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-29: M1 & M2 Production Data Sanitization & Orphan Purge
 - **Date**: 2026-10-22
@@ -683,6 +1133,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-31 (ADR DEC-11 Ratification): 16-Digit CSPRNG Verhoeff PAF ID Structure (4 Area, 11 Random, 1 Checksum Digit, String Representation)
 - **Date**: 2026-10-27
 - **Status**: **RATIFIED & BINDING** (Superseding interim hex format and legacy slash format; ratified in `src/domain/value-objects/PafId.ts`, `src/lib/utils/verhoeff.ts`, and `src/shared/schemas/paf-code.schema.ts`; BR-36)
@@ -708,6 +1173,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-32 (ADR DEC-12 Ratification): Form-XXII Award Document Generation & Templating via DocxGeneratorEngine
 - **Date**: 2026-10-27
 - **Status**: **RATIFIED & BINDING** (Implemented in `src/lib/engines/docx/generator.ts`, `src/modules/document-engine/application/resolvers/FormXXIIResolver.ts`, and `src/application/use-cases/payrolls/PublishAwardUseCase.ts`)
@@ -732,6 +1212,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-33 (ADR DEC-13 Ratification): Statutory 4-Way Convergence Verification Join before Batch Allocation
 - **Date**: 2026-10-27
 - **Status**: **RATIFIED & BINDING** (Implemented in `src/modules/disbursement/services/ConvergenceGate.ts`, `ConvergenceService.ts`, and `PrismaConvergenceRepository.ts`; Contract C8, BR-4, BR-5)
@@ -753,6 +1248,21 @@
   - Per-payee isolation ensures undisputed landowners receive prompt compensation without being blocked by unrelated disputes.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-34 (ADR DEC-14 Ratification): Form-D Append-Only Ledger & Cryptographic Idempotency Key ($C9$)
 - **Date**: 2026-10-27
@@ -778,7 +1288,37 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-35: Boundary Demarcation Pillar Chaining, WGS84 Geodesic Closure Tolerance (≤ 0.50 m), and Form-IV Joint Certification
 - **Date**: 2026-10-27
@@ -803,6 +1343,21 @@
   - Ensures legal compliance with statutory handover mandates prior to colliery ground breaking.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-36: CIL R&R Policy 2012 & RFCTLARR Schedule II Entitlement Calculation Engine and 1-Plot-per-PAF Colony Allotment Invariant
 - **Date**: 2026-10-27
@@ -830,6 +1385,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-37: Zero-Tolerance Active Encroachment Blocker on Statutory 4-Way Convergence Gate
 - **Date**: 2026-10-27
 - **Status**: **RATIFIED & BINDING** (Implemented in `src/modules/disbursement/services/ConvergenceService.ts`, `ConvergenceGate.ts`, `PrismaEncroachmentRepository.ts`, and `IssueEvictionNoticeUseCase.ts`; Wave 3)
@@ -852,6 +1422,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-38: Form-I Citizen Intake vs Internal ECL Registry Boundary
 - **Date**: 2026-10-27
 - **Status**: **RATIFIED & BINDING** (Enforced in `src/app/(dashboard)/claims/`, `ClaimsPageClient.tsx`, `FormIWizardView.tsx`, and `ClaimECLView.tsx`)
@@ -867,6 +1452,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-39: Multi-Schema SQL Stored Procedure Qualification Invariant & Runtime Fallbacks
 - **Date**: 2026-10-27
 - **Status**: **RATIFIED & BINDING** (Enforced in migration `M78_fix_possession_unlock_gate_schema_refs.sql` and `PrismaPossessionRepository.ts`)
@@ -880,6 +1480,21 @@
   - Guarantees high availability and zero runtime downtime for statutory gate checks.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-40: Code-Defined Typed Workflow Spine with Derived Projections
 - **Date**: 2026-10-30
@@ -908,6 +1523,21 @@
 
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-41: Area-Dispatched Cross-Colliery Verification Architecture & Reconciled State Decommissioning
 - **Date**: 2026-11-02
@@ -942,6 +1572,21 @@
   - Guarantees fail-loud, deterministic routing for adjacent colliery concurrence and return loops.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-42: Role-Wise Staged Document Signatures, Fail-Closed Pre-Forward Drafting Gate & Document STALE Return Invalidation
 - **Date**: 2026-11-03
@@ -981,6 +1626,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-50: Terminal M2 to M3 Hand-off Gate, Annexure B Exclusion Invariant, and Automated Share Register Population and Lock
 - **Date**: 2026-11-03
 - **Status**: **RATIFIED & BINDING** (Implemented in `src/modules/land-acquisition/workflow/index.ts`, `ReleasePlotsToM3UseCase.ts`, `PopulateShareRegisterUseCase.ts`, `LockShareRegisterUseCase.ts`, and verified in `tests/integration/workflow/m2-to-m3-handoff.test.ts`)
@@ -1010,6 +1670,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-51: PAF Supersession Integrity, Ingestion Quarantine Logging, and BR-46 Residential Dwelling Invariant
 - **Date**: 2026-11-04
 - **Status**: **RATIFIED & BINDING** (Migration `M73_paf_supersession_and_quarantine.sql` applied; Prisma models synced; implemented in `PopulateRnrPayrollLinesUseCase.ts`, `AgencyImportValidator.ts`, `importAgencyCensus.job.ts`, `RnrEntitlementCalculationService.ts`, and workflow guards; verified in unit test suites)
@@ -1038,6 +1713,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-52: Complete Elimination of `project_id` from R&R Payroll Schemas and Domain Interfaces
 - **Date**: 2026-11-04
 - **Status**: **RATIFIED & BINDING** (Implemented in `src/shared/schemas/rnr-payroll.schema.ts`, `IRnrPayrollRepository.ts`, `PrismaRnrPayrollRepository.ts`, `CreateRnrPayrollUseCase.ts`, `PublishRnrAwardUseCase.ts`, and verified in test suites)
@@ -1065,6 +1755,21 @@
   - Consistent single-hierarchy alignment: proposals own R&R payrolls; projects own proposals.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-53: Canonical 7-Tier Statutory Workflow Harmonization for Module 4 (Land Compensation Payroll)
 - **Date**: 2026-11-05
@@ -1107,6 +1812,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-54: Multi-Entity Workflow Spine Harmonization & Route Preview Parity (M7 R&R Payroll, M6 PAF Census, M10 Employment)
 - **Date**: 2026-11-05
 - **Status**: **RATIFIED & BINDING** (Implemented in `rnr.flow.ts`, `AdvanceRnrPayrollUseCase.ts`, `TransitionRouter.ts`, `route-preview/route.ts`, `UnifiedRoutingActionDialog.tsx`, and verified by 254/254 workflow unit tests)
@@ -1143,6 +1863,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-41: Cadastral Mouza Composite Uniqueness & CTE Deduplicated Tally Reporting
 - **Date**: 2026-11-13
 - **Status**: **RATIFIED & BINDING**
@@ -1164,6 +1899,21 @@
   - Guarantees database-level enforcement of BR-1, BR-2, BR-9, BR-14, and BR-27.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-55: Acquisition-Mode-Specific Workflow Partitioning for Module 4 (Compensation Payroll Direct Purchase Expedited Lifecycle)
 - **Date**: 2026-11-17
@@ -1202,6 +1952,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ### DEC-56: HQ Operational User Scope Limitation to L&RE Department & GM (L&RE) (Others Handled Offline via Milestones)
 - **Date**: 2026-11-18
 - **Status**: **RATIFIED & BINDING**
@@ -1220,6 +1985,21 @@
   - Guarantees seamless progression of land acquisition and employment dossiers without unclaimable apex workflow bottlenecks.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-57: Harmonization of 33 Genuine Manual Checklist Requirement Rules across Enterprise Modules (M94)
 - **Date**: 2026-11-18
@@ -1248,6 +2028,21 @@
 
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-58: Airtight Database Calculation, Anti-Duplication, and Sanctioned Quota Guards (M99)
 - **Date**: 2026-11-24
@@ -1281,6 +2076,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ## DEC-30: Security & Statutory Consistency Architecture (Form-A XOR, SSoT Citizen Capabilities, KYC DOB Protection, devOtp Production Guard)
 - **Status**: **RATIFIED**
 - **Date**: 2026-11-24
@@ -1304,6 +2114,21 @@
 
 ---
 
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
+
 ## DEC-7 — M5 gate functions have exactly one authoritative definition (M101)
 
 **Date:** 2026-12-02 · **Status:** Ratified
@@ -1318,6 +2143,21 @@ live DB on 2026-12-02 (10 record columns, proposal + encroachment tables, 8 chec
 possession milestones present) — `db/migrations/README.md` was stale, not the database.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-60: Canonical `UPPER_SNAKE_CASE` Workflow States & Decommissioning of Runtime Casing Bridges (M107)
 - **Date**: 2026-12-02
@@ -1335,6 +2175,21 @@ possession milestones present) — `db/migrations/README.md` was stale, not the 
 
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-61: Dual-Realm Authorization Policy, Controlled Portal Component Sharing & Fail-Closed Session/Crypto Guarantees
 - **Date**: 2026-12-03
@@ -1385,6 +2240,21 @@ possession milestones present) — `db/migrations/README.md` was stale, not the 
 - **Consequences**: The workflow routing surface (14 components) is token-correct in light and dark. ~3,300 numbered-status occurrences remain outside the workflow module (citizen, admin, claims, payroll, registration, checklist) and still render unstyled; that sweep must apply the same mapping before an ESLint guard for numbered status classes can be enabled.
 
 ---
+
+### DEC-64: M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Spine Dead-Code Consolidation
+
+- **Date**: 2026-12-17
+- **Status**: **RATIFIED & BINDING** (Verified via live walk tests and `tests/unit/memory/schema-memory-fresh.test.ts`)
+- **Context**: Phase 17 Waves 1–5 hardened the Direct Purchase (`acq_mode_id = 6`, `LAND_SCHEDULE_DP`) workflow, establishing an 18-state statutory machine (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `COMPENSATION_PENDING` -> `AREA_LAND_OFFICER`), rigorous pre-execution deed gates (`deedVerified` + `DP_DEED_EXECUTED`), forward-payment & mutation application gates, explicit publication milestones across CBA (`MUTATION_COMPLETED`), DP (`DP_MUTATION_COMPLETE`), and RFCTLARR (`RFT_MUTATION_COMPLETE`), along with Mode 6 `PAYMENT_READY` M8 convergence equivalence. In addition, critical live vesting and freeze fixes (`ProposalMilestoneProgressionService` canonical/legacy matching, M4/M7 `autoProgressable`, `chk_sf_event`-valid freeze triggers `S9_NOTIFIED`/`S19_NOTIFIED`/`DEED_EXECUTED`), atomic CBA (`GAZETTE_S11_PUBLISHED`) & RFCTLARR (`SEC19_PUBLISHED`) plot/share release (`ReleasePlotsToM3UseCase` + DP claim-first), Form VII drafting signature lookups, and `claims.config.ts` SSoT + `ROLE_NAMES` UI cleanup were finalized. Dead code (`17-03B`–`17-03C`, including `AdvanceLandAcquisitionWorkflowUseCase.ts`) was removed, and manual SQL migrations `M117` & `M118` were applied.
+- **Decision**:
+  1. **Hardened 18-State `LAND_SCHEDULE_DP` FSM**: Operationalized the dedicated Direct Purchase lifecycle with explicit role assignments (`AREA_LAND_OFFICER`), strict conveyancing checks (`deedVerified`), and mutation completion milestones (`DP_MUTATION_COMPLETE`).
+  2. **Statutory Vesting & Atomic Plot Release**: Enforced atomic plot/share release on statutory gazette publication (`ReleasePlotsToM3UseCase` for CBA/RFCTLARR; claim-first matching for Direct Purchase) ensuring M3 claims and M6 census receive verified net parcels.
+  3. **Milestone Progression & Freeze Trigger Harmonization**: Reconciled canonical/legacy milestone matching and standardized `autoProgressable` rules so statutory freezes (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`) trigger reliably without manual deadlocks.
+  4. **Codebase Consolidation & Dead-Code Removal**: Permanently removed obsolete temporary modules (`17-03B`–`17-03C` files, including `AdvanceLandAcquisitionWorkflowUseCase.ts`), ensuring single-writer Spine adherence and clean architecture layers.
+- **Consequences**:
+  - Direct Purchase mode fully aligns with statutory conveyancing and audit requirements.
+  - Zero dead/duplicate workflow orchestration paths.
+  - Complete integrity of downstream M3/M4/M6 convergence.
 
 ### DEC-63: Phase 16 Architecture Ratification — Employment Single-Writer Spine, Atomic Proc Delegation, Dual Partial Unique Indexes, Canonical 8-State + 9-Gate Parity, Strict Operational Scope Boundaries
 

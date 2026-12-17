@@ -28,6 +28,7 @@ import { IConvergenceRepository } from '../interfaces/IConvergenceRepository'
 import { IEncroachmentRepository } from '@/modules/possession/interfaces/IEncroachmentRepository'
 import { isActiveEncroachmentStatus } from '@/shared/schemas/encroachment.schema'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { PAYROLL_DP_STATES } from '@/core/workflow/flows/payrollDp.flow'
 import { isClaimUnverified, isPaymentEligibleClaimState } from '@/shared/utils/claim.utils'
 
 const RFCTLARR_PILLAR3_REASON =
@@ -98,6 +99,7 @@ export class ConvergenceService implements IConvergenceService {
     }
 
     // Pillar 1: Award Published (normalize to handle PascalCase from tests/legacy rows)
+    // Mode 6 Direct Purchase (COMPENSATION_PAYROLL_DP) terminates in PAYMENT_READY instead of AWARD_PUBLISHED.
     const normalizeAwardState = (state?: string | null): string =>
       String(state || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
     const PUBLISHED_AWARD_STATE_KEYS = new Set([
@@ -106,6 +108,9 @@ export class ConvergenceService implements IConvergenceService {
       'PUBLISHED',
       'APPROVED',
     ])
+    if (isDirectPurchase) {
+      PUBLISHED_AWARD_STATE_KEYS.add(normalizeAwardState(PAYROLL_DP_STATES.PAYMENT_READY))
+    }
     const awardState = candidate.award_state?.trim() || ''
     const awardPublished = PUBLISHED_AWARD_STATE_KEYS.has(normalizeAwardState(awardState))
 
@@ -162,7 +167,12 @@ export class ConvergenceService implements IConvergenceService {
       isDirectPurchaseBypass = false
       isSection38DepositBypass = false
 
-      if (isStatusTaken && hasActiveEncroachments) {
+      if (isDirectPurchase && candidate.deed_reg_no !== undefined && !hasDeedRegNo) {
+        // BR-4: Direct Purchase without registered deed_reg_no cannot satisfy Pillar 3
+        possessionTaken = false
+        encroachmentFree = !hasActiveEncroachments
+        pillar3PossessionLocked = false
+      } else if (isStatusTaken && hasActiveEncroachments) {
         // Physical possession recorded but compromised by active encroachments -> Pillar 3 fails!
         possessionTaken = false
         encroachmentFree = false

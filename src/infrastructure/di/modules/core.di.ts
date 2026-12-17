@@ -48,6 +48,7 @@ import { EmploymentChecklistResolver } from '@/modules/employment/services/Emplo
 import { PossessionChecklistContextResolver } from '@/core/checklist/services/PossessionChecklistContextResolver'
 import { NomineePoolFactAdapter } from '@/core/flags/adapters/NomineePoolFactAdapter'
 import { DisbursementFactAdapter } from '@/core/flags/adapters/DisbursementFactAdapter'
+import { PafFamilyFactAdapter } from '@/core/flags/adapters/PafFamilyFactAdapter'
 import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextBuilder'
 
 // Removed PrismaWorkflowStateRepository
@@ -108,6 +109,7 @@ factResolver.registerAdapter(new PossessionFactAdapter())
 factResolver.registerAdapter(new RnrPayrollFactAdapter())
 factResolver.registerAdapter(new NomineePoolFactAdapter())
 factResolver.registerAdapter(new DisbursementFactAdapter())
+factResolver.registerAdapter(new PafFamilyFactAdapter())
 
 export const conditionContextBuilder = new ConditionContextBuilder(factResolver)
 

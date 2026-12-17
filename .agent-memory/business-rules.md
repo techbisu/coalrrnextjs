@@ -5,6 +5,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ## Active Business Rules (BR-1 through BR-20)
 
 ### BR-1: One Job per PAN Lifetime Limit
@@ -22,6 +50,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-2: Money OR Job Entitlement Burn (XOR Invariant)
 - **Category**: Land Entitlement / Statutory Rights Protection
 - **Rule Statement**: For any land share, accepting monetary compensation in lieu of employment irrevocably exhausts employment eligibility for that share (XOR: Money $\oplus$ Job). Claimants choosing statutory employment eligibility (`monetary_in_lieu = false`) retain nomination rights untouched upon receiving land valuation compensation.
@@ -37,6 +93,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-3: Single Payment per Payroll Line (Double-Pay Prevention)
 - **Category**: Financial Anti-Fraud / Ledger Invariant
 - **Rule Statement**: A compensation payroll line or R&R payroll line can be paid exactly once. Re-executing an existing line or creating multiple payment orders for the same payee entitlement is rejected at the database level.
@@ -49,6 +133,34 @@
 - **Last Verified**: 2026-09-28
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-4: Possession-Before-Payment Sequence & RFCTLARR §38 / Mode 6 Specialization
 - **Category**: Acquisition Sequence / Statutory Mandate
@@ -66,6 +178,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-5: Per-Payee Convergence Isolation
 - **Category**: Disbursement Architecture / Pipeline Resilience
 - **Rule Statement**: Payment convergence is evaluated strictly per-order and per-line. An unencumbered landowner's payment is never blocked by an unrelated family's R&R objection, dispute, or incomplete survey.
@@ -78,6 +218,34 @@
 - **Last Verified**: 2026-09-28
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-6: Append-Only Immutable Financial Ledger
 - **Category**: Accounting Integrity / Statutory Compliance
@@ -93,6 +261,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-7: Atomic Job Serial Allocation under Project Row-Lock
 - **Category**: Concurrency Control / Quota Integrity
 - **Rule Statement**: Allocation of permanent employment serial codes (`JOB/<proj_cd>/<seq>`) must be executed within an atomic database transaction that acquires an exclusive row-level lock (`SELECT ... FOR UPDATE`) on `master.project(proj_cd)` to guarantee sequential numbers without race conditions or quota overruns.
@@ -105,6 +301,34 @@
 - **Last Verified**: 2026-09-28
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-8: Statutory 21-Day Publication Notice Window
 - **Category**: Public Transparency / Due Process
@@ -119,6 +343,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-9: Annexure A/B/C Plot Classification & Golden Invariant
 - **Category**: Land Acquisition Invariant / Mathematical Precision
 - **Rule Statement**: Every plot in a proposal's schedule is classified based on gross RoR area $T$ and prior purchases $P$: Annexure A ($P = 0$), Annexure B ($P > 0$), and Annexure C ($T - P$). Across all statements, the Golden Invariant $\sum \text{Annexure B Area} + \sum \text{Annexure C Area} \equiv \sum \text{Gross RoR Area } (T)$ holds with 0.0000 acre tolerance.
@@ -131,6 +383,34 @@
 - **Last Verified**: 2026-09-28
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-10: Nominee Pool Threshold Requirement ($\ge 2.0000$ Acres)
 - **Category**: Employment Entitlement / Land Pooling
@@ -146,6 +426,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-11: Mandatory Pre-Employment Female Nominee Counselling
 - **Category**: Statutory Safeguard / Gender Protection
 - **Rule Statement**: Where a nominated candidate for colliery employment is female (`nominee_gender = 'F'`), statutory Form-XXIII counselling by the General Manager must be conducted and documented in `female_counselling_data` before the appointment transaction is permitted.
@@ -160,6 +468,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-12: Four-Eyes Dual Control on Payment Execution
 - **Category**: Financial Governance / Segregation of Duties
 - **Rule Statement**: Execution of disbursement orders strictly requires explicit prior approval from the Area Finance Manager (`status = 'FINANCE_APPROVED'`). Direct execution from `DRAFT`, `CONVERGENCE_VERIFIED`, or `FAILED_EXECUTION` states is rejected.
@@ -172,6 +508,34 @@
 - **Last Verified**: 2026-09-28
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-13: Tribunal Transformation for Disputed Claims
 - **Category**: Dispute Handling / Operations Continuity
@@ -186,6 +550,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-14: Sensitive PII Encryption & Canonical PAN Hashing
 - **Category**: Data Privacy / DPDP Act 2023 Compliance
 - **Rule Statement**: Bank account details (account number, IFSC code, branch) must be encrypted using authenticated AES-256-GCM. PAN numbers must never be stored as plaintext; identity derivation is strictly deterministic HMAC-SHA256 (`pan_hash = sha256('PAN:' + upper(trim(pan)))`). PAN hash columns are never foreign-keyed.
@@ -199,6 +591,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-15: Super Administrator Wildcard Privilege Separation
 - **Category**: RBAC Security / Least Privilege
 - **Rule Statement**: The `'*'` wildcard permission is strictly reserved for the `Super Administrator` system role. Executive roles (including `Director`) hold comprehensive domain authority but are strictly excluded from `'*'` and `'role.manage'`, maintaining strict segregation between operational authority and RBAC security administration.
@@ -211,6 +631,34 @@
 - **Last Verified**: 2026-09-28
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-16: Form-IV Dual-Signoff Physical Possession Locking
 - **Category**: Physical Possession / Statutory Handover
@@ -226,6 +674,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-17: Satellite Baseline Freeze Anti-Fraud Gate
 - **Category**: Anti-Fraud / Valuation & Possession Integrity
 - **Rule Statement**: High-resolution satellite imagery captured at the Section 9/19 statutory notification date establishes the immovable baseline in `master.satellite_freeze`. Any physical structures erected after this freeze date detected via GIS differential analysis are disqualified from compensation. In Module 5 field inspection, on-ground PAF census structures are cross-referenced against `master.satellite_freeze` via PostGIS-free in-memory ray-casting; unvacated standing structures transition the record to `INCOMPLETE`, blocking Form-IV execution.
@@ -239,6 +715,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-18: PAF Family Census Lock Prerequisite for R&R Payroll
 - **Category**: Rehabilitation & Resettlement / Census Integrity
 - **Rule Statement**: R&R compensation and entitlement lines can only be calculated and approved when the corresponding Project Affected Family record in `paf.paf_family` is in `LOCKED` status with verified family member census.
@@ -251,6 +755,34 @@
 - **Last Verified**: 2026-09-28
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-19: Foreign Key Column Name Identity Convention
 - **Category**: Database Architecture / Schema Consistency
@@ -266,7 +798,63 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-20: Mode-Specific State Machines as DB-Seeded SSoT\n- **Category**: Process Platform / Workflow Engine\n- **Rule Statement**: Workflow states and transitions are managed by the WorkflowSpineEngine, which utilizes the database as the SSoT (public.workflow_states and public.workflow_transitions). The engine operates on a single-writer spine pattern where domain services (e.g., LandAcqWorkflowService) publish events to an EventBus, and the spine engine reacts to execute state transitions via a standardized routing pipeline (public.workflow_routing_action). Hardcoded workflow logic or manual manipulation of state/step groups is strictly forbidden.\n- **Verification Status**: **HOLDS** (Verified 2026-11-19)\n- **Code & Catalog Evidence**:\n  - Engine: src/core/workflow/TaskWorkflowEngine.ts\n  - Integration: src/modules/land-acquisition/services/LandAcqWorkflowService.ts\n  - Routing: public.workflow_routing_action\n- **Enforcement Layer**: Workflow Spine Engine Dynamic Engine Execution\n- **Last Verified**: 2026-11-19\n\n---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-23: Statutory Organization Scope Isolation Gate
 - **Category**: Security / Multi-Tier Organizational Scope Isolation
@@ -285,6 +873,34 @@
 - **Last Verified**: 2026-11-02
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-26: Database Configuration Consistency & Purge Invariants
 - **Category**: Database Architecture / Configuration Consistency
@@ -306,6 +922,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-27: PAF Identifier Sequence Keyed by Project Code
 - **Category**: Database Architecture / Identifier Allocation
 - **Rule Statement**: PAF identifier uniqueness is scoped to the **project code**: `paf.paf_id_sequence` MUST be keyed by `proj_cd` (PK + FK → `master.project`) and `allocatePafId` MUST accept `proj_cd` only. Keying the counter by `proposal_id` re-opens `PAF/<PROJ_CD>/<SEQ>` collisions whenever two proposals share one project code. `paf.paf_family.proposal_id` and `paf.paf_family.proj_cd` MUST carry FKs (`fk_paf_family_proposal`, `fk_paf_family_project`, both `ON DELETE RESTRICT`) — orphan PAF families are invalid state.
@@ -318,6 +962,34 @@
 - **Last Verified**: 2026-09-29 (M62/M63 applied + verified live; snapshot 133 tables / 9 views / 100 FKs)
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-28: PDF Primary Viewing Artifact & Statutory Signature Integrity Gate (Plan Ref: BR-27)
 - **Category**: Document Platform / Statutory Security & Artifact Immutability
@@ -337,6 +1009,34 @@
 - **Last Verified**: 2026-10-05
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-21: Dossier Sealing at Apex Entry & On-Demand Polymorphic Working Docket Export
 - **Category**: Statutory Integrity / Case Docket Security & Auditability
@@ -376,6 +1076,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-30: RoR Ownership Mathematical Closure Invariant & Pin-to-Desk Working Claim
 - **Category**: Master Data / Mathematical Integrity & Workflow Working Desk Claim
 - **Rule Statement**:
@@ -396,6 +1124,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-31: First-Write-Wins Title Scrutiny & Share Tally Invariant
 - **Category**: Claims & Title Verification / Identity Integrity
 - **Rule Statement**:
@@ -412,6 +1168,34 @@
 - **Last Verified**: 2026-10-13
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-32: Land Plot Composite BigInt & Clean Plot Numbering / Khatian ID Formula Invariant
 - **Category**: Master Data / Spatial & Record of Rights Identification
@@ -432,6 +1216,34 @@
 - **Last Verified**: 2026-10-13
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-33: Single Possession-Taken Writer Invariant & Downstream Plot Usability Gate Topology
 - **Category**: Statutory Land Usability / Inter-Module Gate Invariants (M2–M10)
@@ -461,6 +1273,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-34: Inter-Module Data Availability Contracts (Single Source of Truth)
 - **Category**: Inter-Module Architecture / Data Availability Contracts (M1–M10)
 - **Rule Statement**:
@@ -478,6 +1318,34 @@
 - **Last Verified**: 2026-10-22
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-36: PAF Identifier 16-Digit Verhoeff-Checked Numeric Code (Single Stored Form)
 - **Category**: Entity Identity / Cryptographic Validation / PAF Lifecycle (M6)
@@ -517,6 +1385,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-35: Routing Action Invariants & Mandatory Justification Gate
 - **Category**: Workflow Engine / Audit Traceability / Justification Boundary
 - **Rule Statement**:
@@ -534,6 +1430,34 @@
 - **Last Verified**: 2026-10-15
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-37: Complete-Task Assignment Pinning & Safe Re-Execution Protocol
 - **Category**: Workflow Security / Task Claim Pinning / Re-Execution Boundary
@@ -564,11 +1488,123 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-38: One-Owner Architecture Table (SSoT State Resolution)
 - **Category**: Workflow Architecture / Single Source of Truth
 - **Rule Statement**: Every critical workflow question across the platform has exactly ONE owning table and resolution mechanism. Competing dual spines, redundant boolean columns, and static heuristic sets are strictly forbidden.
   | Question | Single Owner / SSoT | Resolution Mechanism |
-  |---|---|---|
+  |---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17|---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17|---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17|
   | **Where is this entity?** | `public.process_instance.current_phase` | Resolved via `resolveCurrentState(entityId)` (macro status reflected on `overall_status`) |
   | **Can I edit?** | `public.workflow_states.allows_edit` | Resolved via `workflowStateService.allowsEdit(workflowCode, state)` |
   | **What's next?** | `public.workflow_transitions` | Dynamic routing query via `TransitionRouter.resolveRoute(...)` |
@@ -587,6 +1623,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-39: Routing Action Immutability & Supersede-Only Correction
 - **Category**: Audit Integrity / Statutory Traceability
 - **Rule Statement**: Records in `public.workflow_routing_action` are strictly append-only and immutable. UPDATE and DELETE operations are prohibited. When a routing error must be corrected before downstream work begins:
@@ -602,6 +1666,34 @@
 - **Last Verified**: 2026-10-17
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-40: Review-Only Never Advances State
 - **Category**: Consultation Protocol / State Machine Boundary
@@ -620,6 +1712,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-41: Section Completion is Derived, Never Stored
 - **Category**: Domain State Derivation / Mutability Boundary
 - **Rule Statement**: Completion status of entity subsections (e.g. `PLOT_SCHEDULE`, `RATES`, `CHECKLIST`, `DOCUMENTS`, `SOCIO_ECONOMIC`) must be computed dynamically on demand from domain tables via `SectionRegistry` evaluators. Persisting static boolean completion flags (such as `plots_locked`, `rates_completed`, `checklist_done`) on the parent proposal record is strictly forbidden to eliminate synchronization drift.
@@ -635,6 +1755,34 @@
 - **Last Verified**: 2026-10-17
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-42 (Statutory Invariant BR-37): Statutory Compensation Calculation Engine, CBA/RFCTLARR Award Precision & Banker's Rounding (HALF_EVEN)
 - **Category**: Financial Calculation / Statutory Compensation / Mathematical Precision (M4)
@@ -663,6 +1811,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-43 (Statutory Invariant BR-38): Statutory 4-Way Convergence Gate Verification Join before Payment Allocation
 - **Category**: Statutory Disbursement / Inter-Module Boundary / Convergence Gate (M8 / C8)
 - **Rule Statement**:
@@ -688,6 +1864,34 @@
 - **Last Verified**: 2026-10-27
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-44 (Financial Invariant BR-39): Form-D Append-Only Financial Ledger Immutability & Cryptographic Idempotency Key ($C9$)
 - **Category**: Financial Audit / Ledger Immutability / Double-Pay Prevention (M8 / C9)
@@ -715,6 +1919,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-45: Boundary Demarcation Perimeter Closure Tolerance (≤ 0.50 m) & GPS Positional Accuracy (≤ 3.0 m)
 - **Category**: Physical Possession / Geodetic Boundary Invariant
 - **Rule Statement**:
@@ -738,6 +1970,34 @@
 - **Last Verified**: 2026-10-27
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-46: Displaced Family Homestead Loss Invariant & 1-Plot-per-Displaced-PAF Resettlement Colony Allotment Invariant
 - **Category**: Statutory R&R / Entitlement Invariant
@@ -770,6 +2030,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-47: Encroachment Zero-Tolerance Blocker on Pillar 3 Physical Possession in 4-Way Convergence Join
 - **Category**: Statutory Disbursement / Convergence Gate Invariant
 - **Rule Statement**:
@@ -791,6 +2079,34 @@
 - **Last Verified**: 2026-10-27
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-48: Single-Writer State Mutex & Atomic Row Locking
 - **Category**: Workflow Integrity / Concurrency Control & State Mutex
@@ -817,6 +2133,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-49: PAF Census Lock Atomicity & Single ACTIVE Card (C9/C9b)
 - **Category**: Census Integrity / Transactional Consistency
 - **Rule Statement**:
@@ -835,6 +2179,34 @@
 - **Last Verified**: 2026-11-03
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-50: CENSUS_LOCKED → M7 Population Idempotency (C10b)
 - **Category**: Payroll Provisioning / Idempotency
@@ -855,6 +2227,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-51: Module 4 Statutory Compensation Award Lifecycle & 4-Way Convergence Handoff
 - **Category**: Statutory Compensation / Workflow Lifecycle & Convergence Pillar 1
 - **Rule Statement**:
@@ -874,6 +2274,34 @@
 - **Last Verified**: 2026-11-05
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-52: Multi-Khatian Plot Area Remaining Allocation Invariant
 - **Category**: Land Acquisition / RoR & Share Register Statutory Entitlement
@@ -896,6 +2324,34 @@
 
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-53: Land Purchase Tally Deduplication & Co-owner Share Integrity Invariant
 - **Category**: Land Acquisition & Financial Tally / Co-owner Share Integrity & Anti-Duplication
@@ -927,6 +2383,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-54: Workflow Desk Claim Exclusivity & Sender Pre-Claim Recall Lifecycle
 - **Category**: Workflow Architecture / Single-Writer Desk Claim & Statutory Dispatch Lifecycle (DEC-40)
 - **Rule Statement**:
@@ -952,6 +2436,34 @@
 - **Last Verified**: 2026-11-17
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-55: Offline Corporate Governance via Evidentiary Milestones (HQ L&RE Operational Boundary)
 - **Category**: Organizational Scope / Corporate Governance / Milestone Ledger Boundary
@@ -979,6 +2491,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-56: Statutory Multi-Landowner Separate Form-A Deeds Execution Invariant
 - **Category**: Statutory Employment / Multi-Landowner Pooling / Document Engine
 - **Rule Statement**:
@@ -1004,6 +2544,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-57: Citizen Portal Nomination Record Visibility & Scope Isolation Invariant
 - **Category**: Security / Multi-Tenant Isolation / Citizen Portal Entitlements
 - **Rule Statement**:
@@ -1027,6 +2595,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-58: Unique Land Share Pledging Invariant Across Nominee Pools (Anti-Double-Pledging)
 - **Category**: Statutory Employment / Land Pledging Integrity / Anti-Fraud Invariant
 - **Rule Statement**:
@@ -1048,6 +2644,34 @@
 - **Last Verified**: 2026-11-23
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-59: Action User Task Completion Snapshotting & Retrospective Audit Traceability
 - **Category**: Workflow Architecture / Statutory Audit Traceability / SSoT
@@ -1083,6 +2707,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-60: Airtight Calculation, Deduplication & Sanctioned Quota Hard Backstops
 - **Category**: Cross-Module Financial Arithmetic, Statutory Cadastre & Employment Quota Integrity
 - **Rule Statement**:
@@ -1115,6 +2767,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-61: Statutory Claims Intake Verification & Share Register Linkage Gates
 - **Category**: Land Acquisition Claims / Statutory Cadastre / Identity Fraud Prevention
 - **Rule Statement**:
@@ -1143,6 +2823,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ### BR-62: Statutory Security & Identity Boundary Invariants (Form-A XOR, SSoT Citizen Capabilities, KYC DOB Protection, devOtp Production Guard)
 - **Category**: Security / Statutory Nomination / Identity Protection / RBAC
 - **Rule Statement**:
@@ -1167,6 +2875,34 @@
 - **Last Verified**: 2026-11-24
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-63: UNVERIFIED Citizen Claims Require Officer Adjudication Before Any Payment
 - **Category**: Land Acquisition Claims / Cadastre Integrity / Financial Control
@@ -1199,6 +2935,34 @@
 
 ---
 
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
+
 ## BR-21 — Unverified CBA dispatch fails closed with a named blocker
 
 **Date:** 2026-12-02 · **Status:** Active
@@ -1217,6 +2981,34 @@ CBA field dispatch requires all 8 active `POSSESSION_CBA_CHK_*` verification rul
 - Supersession (DEC style): the conflict rule now lives in exactly one predicate, `assertPayrollAcqModeConsistent()` (`src/lib/utils/acq-mode.ts`), replacing the duplicated guards in `PrismaRnrPayrollRepository.create()` and `PopulateRnrPayrollLinesUseCase`. `RnrPayrollData.proposal_acq_mode_id` is a read-only join on the payroll's own `proposal_id` (not a caller-supplied id, and not `findProposalAcqModeId`, which is removed); `PopulateRnrPayrollLinesSchema` no longer takes `proposal_id`.
 
 ---
+
+### BR-67: Direct Purchase Mode 6 Fail-Closed Conveyance, Consideration & Mutation Gating
+
+- **Category**: Land Acquisition / Direct Purchase (Mode 6) / Statutory Conveyance
+- **Rule Statement**:
+  1. **18-State FSM Rigidity**: Direct Purchase (`LAND_SCHEDULE_DP`) flows through 18 strict statutory states (`DOCKET_ISSUED`, `NEGOTIATION_IN_PROGRESS`, `RATE_FINALIZED`, `DEED_EXECUTION_PENDING`, `DEED_EXECUTED`, `COMPENSATION_PENDING`, `MUTATION_PENDING`, etc.), assigned strictly to `AREA_LAND_OFFICER` and authorized approvers.
+  2. **Deed Verification Gate**: Transitioning to `DEED_EXECUTED` and `FORWARD_PAYMENT` is strictly gated by database validation `deedVerified === true` and the statutory milestone `DP_DEED_EXECUTED`. Unverified deeds or missing physical signatures fail closed with HTTP 400.
+  3. **Consideration & Mutation Completion**: `COMPENSATION_PENDING` requires consideration deposit proof, and `MUTATION_PENDING` requires official revenue mutation entry recorded as `DP_MUTATION_COMPLETE` before terminal proposal publication (`Published`).
+- **Verification Status**: **HOLDS** (Verified via M2 walk harness & unit tests)
+- **Code & Catalog Evidence**:
+  - State machine seeds in `db/migrations/M117_m118_direct_purchase_hardening.sql`
+  - Use cases in `src/application/use-cases/proposal/`
+- **Last Verified**: 2026-12-17
+
+---
+
+### BR-68: M4 PAYMENT_READY Convergence Equivalence & Statutory Vesting Atomic Plot Release
+
+- **Category**: Land Acquisition / Downstream Convergence / Statutory Vesting
+- **Rule Statement**:
+  1. **Mode 6 `PAYMENT_READY` Convergence Equivalence**: Direct Purchase Mode 6 achieves convergence equivalence with CBA and RFCTLARR upon reaching `COMPENSATION_PENDING`, enabling M4 payroll generation and M6 census workflows without bypassing statutory milestones.
+  2. **Atomic Plot/Share Release**: Statutory publication events (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, `DP_MUTATION_COMPLETE`) invoke `ReleasePlotsToM3UseCase` (or claim-first matching for DP) to atomically release net plot schedules to M3/M4, ensuring zero orphaned shares or double-allocation.
+  3. **Milestone & Freeze Trigger Harmonization**: Proposal Milestone Progression service enforces canonical/legacy matching with robust `autoProgressable` rules and `chk_sf_event`-valid freeze triggers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`).
+- **Verification Status**: **HOLDS** (Verified via live walk tests and `schema-memory-fresh.test.ts`)
+- **Code & Catalog Evidence**:
+  - `src/application/use-cases/proposal/ReleasePlotsToM3UseCase.ts`
+  - `src/application/use-cases/proposal/ProposalMilestoneProgressionService.ts`
+- **Last Verified**: 2026-12-17
 
 ### BR-66: Employment Pool Lifecycle Separation & Single-Writer State Authority
 

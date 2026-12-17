@@ -60,7 +60,6 @@ export class ResolverRegistry {
 
     const formViResolver = new FormVIResolver()
     this.resolvers.set('FORM_VI', formViResolver)
-    this.resolvers.set('NOMINEE_INDEMNITY_BOND', formViResolver)
 
     this.resolvers.set('FORM_VIII', new FormVIIIResolver())
     this.resolvers.set('FORM_IX', new FormIXResolver())
@@ -89,7 +88,6 @@ export class ResolverRegistry {
     this.resolvers.set('FORM_D', new FormDCompensationRegisterResolver())
 
     const attestationFormResolver = new AttestationFormResolver()
-    this.resolvers.set('ATTESTATION_FORM', attestationFormResolver)
     this.resolvers.set('FORM_ATTESTATION', attestationFormResolver)
   }
 

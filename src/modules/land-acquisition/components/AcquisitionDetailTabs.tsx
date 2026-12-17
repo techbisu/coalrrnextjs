@@ -41,6 +41,8 @@ import { formatNumber } from '@/lib/utils/formatters'
 import { getProposalValuationRateRows } from '@/shared/utils/proposal.utils'
 import { toast } from 'sonner'
 import { ScheduleDetail, MODE_META } from '../types'
+import { resolveTierPermissionForRole } from '@/core/config/workflow-mapping.config'
+import { ROLE_NAMES } from '@/core/config/rbac.config'
 import { Switch } from '@/shared/components/ui/switch'
 import { Label } from '@/shared/components/ui/label'
 import { Separator } from '@/shared/components/ui/separator'
@@ -48,14 +50,8 @@ import { Separator } from '@/shared/components/ui/separator'
 /** DB role name → workflow actor-role bucket (pure; shared by tabs + timeline). */
 export function mapUserRole(rawRole?: string): string {
   if (!rawRole) return 'unit_office'
-  const lower = rawRole.toLowerCase()
-  if (lower.includes('unit')) return 'unit_office'
-  if (lower.includes('area')) return 'area_office'
-  if (lower.includes('lre') || lower.includes('planning')) return 'gm_planning'
-  if (lower.includes('finance')) return 'gm_finance'
-  if (lower.includes('director')) return 'director'
-  if (lower.includes('cmd')) return 'cmd'
-  return 'unit_office'
+  const role = resolveTierPermissionForRole(rawRole)
+  return role ? role.replace('tier.', '') : 'unit_office'
 }
 
 /** Special Land Flag Toggle Component */

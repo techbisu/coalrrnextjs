@@ -580,4 +580,107 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
       },
     })
   }
+
+  async findMedicalBoardApplication(id: string) {
+    return db.application.findUnique({
+      where: { application_id: id },
+      select: {
+        application_id: true,
+        application_code: true,
+        nominee_name: true,
+        state: true,
+        screening_data: true,
+      },
+    })
+  }
+
+  async updateMedicalBoardApplication(
+    id: string,
+    data: { screening_data: Record<string, unknown>; actorId: string }
+  ) {
+    return db.application.update({
+      where: { application_id: id },
+      data: {
+        screening_data: data.screening_data as object,
+        updt_ts: nowEpoch(),
+        updt_by: data.actorId,
+      },
+      select: {
+        application_id: true,
+        application_code: true,
+        nominee_name: true,
+        state: true,
+        screening_data: true,
+      },
+    })
+  }
+
+  async findMilestoneByType(entityType: string, entityId: string, milestoneType: string) {
+    return db.manual_milestone.findFirst({
+      where: {
+        entity_type: entityType,
+        entity_id: entityId,
+        milestone_type: milestoneType,
+      },
+    })
+  }
+
+  async createMilestone(data: Record<string, unknown>) {
+    return db.manual_milestone.create({ data: data as any })
+  }
+
+  async updateMilestone(id: string, data: Record<string, unknown>) {
+    return db.manual_milestone.update({
+      where: { id },
+      data: data as any,
+    })
+  }
+
+  async syncEmploymentMedicalVerification(
+    applicationId: string,
+    verified: boolean,
+    actorId: string,
+    medicalStatus?: string
+  ): Promise<void> {
+    const app = await db.application.findUnique({
+      where: { application_id: applicationId },
+      select: { screening_data: true },
+    })
+    if (!app) return
+    const existing = (app.screening_data as Record<string, any>) || {}
+    const medicalBoard = { ...((existing.medical_board as Record<string, any>) || {}) }
+    if (medicalStatus) medicalBoard.medical_status = medicalStatus
+    await db.application.update({
+      where: { application_id: applicationId },
+      data: {
+        screening_data: {
+          ...existing,
+          medical_board: medicalBoard,
+          medical_fitness_verified: verified,
+        } as object,
+        updt_ts: nowEpoch(),
+        updt_by: actorId,
+      },
+    })
+  }
+
+  async syncEmploymentPoliceClearance(applicationId: string, actorId: string): Promise<void> {
+    const app = await db.application.findUnique({
+      where: { application_id: applicationId },
+      select: { screening_data: true },
+    })
+    if (!app) return
+    const existing = (app.screening_data as Record<string, any>) || {}
+    await db.application.update({
+      where: { application_id: applicationId },
+      data: {
+        screening_data: {
+          ...existing,
+          police_clearance_verified: true,
+        } as object,
+        updt_ts: nowEpoch(),
+        updt_by: actorId,
+      },
+    })
+  }
 }

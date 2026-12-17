@@ -844,4 +844,104 @@ describe('WorkflowSpineEngine (Wave 1 Core Engine)', () => {
       })
     ).toBe(true)
   })
+
+  it('deduplicates overlapping attachment file IDs (including supportingFileId) and links each file exactly once via createMany', async () => {
+    const createManySpy = vi.fn().mockResolvedValue({ count: 1 })
+    const txWithCreateMany: any = {
+      ...mockPrisma.client,
+      file_attachment: {
+        createMany: createManySpy,
+      },
+      $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(txWithCreateMany)),
+    }
+
+    const dedupEngine = new WorkflowSpineEngine({
+      prisma: txWithCreateMany,
+      flows: { [sampleFlow.flowCode]: sampleFlow },
+      guards: customGuards,
+      eventBus: mockEventBus,
+    })
+
+    const procRes = await dedupEngine.createProcess({
+      entityType: 'acq_proposal',
+      entityId: 'PROP-DUP-ATTACH-1',
+      flowCode: 'ACQ_PROPOSAL_CBA',
+    })
+    expect(procRes.isSuccess).toBe(true)
+    if (!procRes.isSuccess) return
+
+    const routeRes = await dedupEngine.route({
+      processId: procRes.value.id,
+      action: 'FORWARD',
+      toState: 'SUBMITTED',
+      actorId: 42,
+      actorRoles: ['Surveyor'],
+      justification: 'Forwarding proposal with overlapping supporting document references.',
+      attachmentFileIds: ['file-dup-1', '  file-dup-1  '],
+      attachments: [{ file_id: 'file-dup-1' }],
+      meta: {
+        supportingFileId: 'file-dup-1',
+        supportingFileIds: ['file-dup-1'],
+        attachmentFileIds: ['file-dup-1'],
+        attachments: [{ fileId: 'file-dup-1' }],
+      },
+    })
+
+    expect(routeRes.isSuccess).toBe(true)
+    expect(createManySpy).toHaveBeenCalledTimes(1)
+    const createManyArg = createManySpy.mock.calls[0][0]
+    expect(createManyArg.skipDuplicates).toBe(true)
+    expect(createManyArg.data).toHaveLength(1)
+    expect(createManyArg.data[0].file_id).toBe('file-dup-1')
+    expect(createManyArg.data[0].entity_type).toBe('workflow_action')
+  })
+
+  it('deduplicates overlapping attachment file IDs on fallback create path and skips already-linked rows', async () => {
+    const createSpy = vi.fn().mockResolvedValue({})
+    const findManySpy = vi.fn().mockResolvedValue([{ file_id: 'file-already-linked' }])
+    const txWithCreateOnly: any = {
+      ...mockPrisma.client,
+      file_attachment: {
+        findMany: findManySpy,
+        create: createSpy,
+      },
+      $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(txWithCreateOnly)),
+    }
+
+    const fallbackEngine = new WorkflowSpineEngine({
+      prisma: txWithCreateOnly,
+      flows: { [sampleFlow.flowCode]: sampleFlow },
+      guards: customGuards,
+      eventBus: mockEventBus,
+    })
+
+    const procRes = await fallbackEngine.createProcess({
+      entityType: 'acq_proposal',
+      entityId: 'PROP-DUP-ATTACH-2',
+      flowCode: 'ACQ_PROPOSAL_CBA',
+    })
+    expect(procRes.isSuccess).toBe(true)
+    if (!procRes.isSuccess) return
+
+    const routeRes = await fallbackEngine.route({
+      processId: procRes.value.id,
+      action: 'FORWARD',
+      toState: 'SUBMITTED',
+      actorId: 42,
+      actorRoles: ['Surveyor'],
+      justification: 'Forwarding proposal on fallback create path with overlapping file IDs.',
+      attachmentFileIds: ['file-dup-1', 'file-already-linked'],
+      attachments: [{ file_id: 'file-dup-1' }],
+      meta: {
+        supportingFileId: 'file-dup-1',
+        supportingFileIds: ['file-dup-1'],
+        attachmentFileIds: ['file-dup-1'],
+      },
+    })
+
+    expect(routeRes.isSuccess).toBe(true)
+    expect(findManySpy).toHaveBeenCalledTimes(1)
+    expect(createSpy).toHaveBeenCalledTimes(1)
+    expect(createSpy.mock.calls[0][0].data.file_id).toBe('file-dup-1')
+  })
 })

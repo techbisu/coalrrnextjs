@@ -19,6 +19,7 @@ import {
 } from '@/core/config/module-codes.config'
 import { isPrivileged } from '@/core/authorization/privilege'
 import { FLOWS } from '../spine/registry'
+import { nowEpoch } from '@/shared/utils/epoch'
 
 export const MILESTONE_STATUS = {
   PENDING: 'PENDING',
@@ -164,6 +165,88 @@ export class ManualMilestoneService {
   }
 
   /**
+   * Resolve candidate module_code values for milestone_definition lookup (D9 / M59).
+   * M59 partitioned milestone_definition out of generic 'LAND_SCHEDULE' into
+   * 'LAND_SCHEDULE_DP', 'LAND_SCHEDULE_CBA', and 'LAND_SCHEDULE_RFCTLARR'.
+   */
+  private async resolveLookupModuleCodes(
+    canonicalType: string,
+    entityId: string
+  ): Promise<string[]> {
+    if (canonicalType !== CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
+      return [normalizeModuleCode(canonicalType)]
+    }
+
+    let flowCode: string | undefined
+    try {
+      if (db && typeof (db as any).process?.findFirst === 'function') {
+        const proc = await (db as any).process.findFirst({
+          where: {
+            entity_type: { in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, 'acq_proposal', 'proposal'] },
+            entity_id: entityId,
+          },
+          orderBy: { created_at: 'desc' },
+          select: { flow_code: true },
+        })
+        if (typeof proc?.flow_code === 'string' && proc.flow_code.trim().length > 0) {
+          flowCode = proc.flow_code.trim()
+        }
+      }
+    } catch {
+      // Safe fallback when process lookup is unavailable
+    }
+
+    const candidates = [
+      flowCode,
+      WORKFLOW_CODES.LAND_SCHEDULE_DP,
+      WORKFLOW_CODES.LAND_SCHEDULE_CBA,
+      WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR,
+      MODULE_CODES.LAND_SCHEDULE,
+    ].filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+
+    return Array.from(new Set(candidates))
+  }
+
+  /**
+   * Look up an active milestone_definition row across ordered candidate module codes,
+   * prioritizing the entity's active workflow machine while supporting shared apex sanctions
+   * (CMD_SANCTION, BOARD_SANCTION, OTHER_MILESTONE) across land machines.
+   */
+  private async findMilestoneDefinition(
+    canonicalType: string,
+    entityId: string,
+    milestoneCode: string
+  ): Promise<{ definition: any | null; moduleCode: string }> {
+    const candidateModuleCodes = await this.resolveLookupModuleCodes(canonicalType, entityId)
+    const includeDeps = {
+      milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: {
+        include: {
+          milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition: true,
+        },
+      },
+    }
+
+    for (const candidateCode of candidateModuleCodes) {
+      const found = await db.milestone_definition.findFirst({
+        where: {
+          milestone_code: milestoneCode,
+          module_code: candidateCode,
+          is_active: true,
+        },
+        include: includeDeps,
+      })
+      if (found) {
+        return { definition: found, moduleCode: found.module_code || candidateCode }
+      }
+    }
+
+    return {
+      definition: null,
+      moduleCode: candidateModuleCodes[0] || normalizeModuleCode(canonicalType),
+    }
+  }
+
+  /**
    * Start a milestone (transitions to IN_PROGRESS, records dispatch memo & date).
    */
   async startMilestone(data: StartMilestoneDTO, user?: any): Promise<Result<any>> {
@@ -179,19 +262,13 @@ export class ManualMilestoneService {
       }
 
       const canonicalType = normalizeCheckableEntityType(data.entity_type)
-      const moduleCode = normalizeModuleCode(canonicalType)
 
-      // ── DB-driven dependency check ──────────────────────────────────────
-      const milestoneDef = await db.milestone_definition.findFirst({
-        where: { milestone_code: data.milestone_type, module_code: moduleCode, is_active: true },
-        include: {
-          milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: {
-            include: {
-              milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition: true
-            }
-          }
-        }
-      })
+      // ── DB-driven dependency check (partitioned machine module codes) ───
+      const { definition: milestoneDef } = await this.findMilestoneDefinition(
+        canonicalType,
+        data.entity_id,
+        data.milestone_type
+      )
 
       if (milestoneDef) {
         const deps = milestoneDef.milestone_dependency_milestone_dependency_milestone_idTomilestone_definition
@@ -380,11 +457,21 @@ export class ManualMilestoneService {
         return Fail(claimCheck.error)
       }
 
-      // D11: Statutory gazette and deed milestones must include proof_document_id
+      // D11: Statutory gazette, deed, consideration payment, and mutation milestones must include proof_document_id
+      const proofRequiredMilestones = new Set([
+        'DP_DEED_EXECUTED',
+        'SALE_DEED_REGISTRATION',
+        'DP_COMPENSATION_PAID',
+        'DP_MUTATION_COMPLETE',
+        'MUTATION_COMPLETED',
+        'RFT_MUTATION_COMPLETE',
+      ])
       const requiresProofDoc =
         data.milestone_type.startsWith('SEC_') ||
+        data.milestone_type.startsWith('SECTION_') ||
         data.milestone_type.startsWith('DEED_') ||
-        data.milestone_type.startsWith('DP_DEED_')
+        data.milestone_type.startsWith('DP_DEED_') ||
+        proofRequiredMilestones.has(data.milestone_type)
       if (
         requiresProofDoc &&
         (typeof data.proof_document_id !== 'string' || data.proof_document_id.trim().length === 0)
@@ -404,23 +491,13 @@ export class ManualMilestoneService {
       }
 
       const canonicalType = normalizeCheckableEntityType(data.entity_type)
-      const moduleCode = normalizeModuleCode(canonicalType)
 
-      // ── DB-driven dependency check (D9: scoped by module_code) ──────────
-      const milestoneDef = await db.milestone_definition.findFirst({
-        where: {
-          milestone_code: data.milestone_type,
-          module_code: moduleCode,
-          is_active: true,
-        },
-        include: {
-          milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: {
-            include: {
-              milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition: true
-            }
-          }
-        }
-      })
+      // ── DB-driven dependency check (D9: machine-partitioned module_code lookup) ──
+      const { definition: milestoneDef, moduleCode } = await this.findMilestoneDefinition(
+        canonicalType,
+        data.entity_id,
+        data.milestone_type
+      )
 
       if (milestoneDef) {
         const deps = milestoneDef.milestone_dependency_milestone_dependency_milestone_idTomilestone_definition
@@ -464,6 +541,24 @@ export class ManualMilestoneService {
 
       const effectiveDate = data.milestone_date || new Date()
       const effectiveOutcome = data.outcome || MILESTONE_STATUS.COMPLETED
+
+      const deedExecutionMilestones = new Set([
+        'DP_DEED_EXECUTED',
+        'DEED_EXECUTED',
+        'SALE_DEED_REGISTRATION',
+      ])
+      const isDeedExecutionCompleted =
+        canonicalType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE &&
+        deedExecutionMilestones.has(data.milestone_type) &&
+        effectiveOutcome === MILESTONE_STATUS.COMPLETED
+
+      const trimmedDeedRef =
+        typeof data.reference_no === 'string' ? data.reference_no.trim() : ''
+      if (isDeedExecutionCompleted && trimmedDeedRef.length === 0) {
+        return Fail(
+          `DEED_REG_NO_REQUIRED: Registered sale deed number (reference_no) is required when completing statutory milestone '${data.milestone_type}'`
+        )
+      }
 
       const persistAndProgress = async (txClient: any, insideTx: boolean): Promise<any> => {
         let milestone: any = null
@@ -540,6 +635,36 @@ export class ManualMilestoneService {
             }
           } catch (attachErr) {
             console.error('[ManualMilestoneService] file_attachment creation failed:', attachErr)
+          }
+        }
+
+        // Persist Direct Purchase sale deed registration atomically inside the same tx BEFORE
+        // auto-progression invokes deedVerified, so DB state and unique constraint uq_acq_proposal_deed_reg_no are authoritative.
+        if (isDeedExecutionCompleted) {
+          if (typeof txClient.acq_proposal?.update !== 'function') {
+            throw new Error(
+              'DEED_PERSISTENCE_UNAVAILABLE: Unable to persist registered sale deed number on proposal'
+            )
+          }
+          try {
+            await txClient.acq_proposal.update({
+              where: { proposal_id: data.entity_id },
+              data: {
+                deed_reg_no: trimmedDeedRef,
+                deed_reg_dt: effectiveDate,
+                updt_ts: nowEpoch(),
+                updt_by: String(data.user_id || 'SYSTEM').slice(0, 20),
+              },
+            })
+          } catch (deedErr: any) {
+            const errCode = deedErr?.code
+            const errMsg = String(deedErr?.message ?? '')
+            if (errCode === 'P2002' || errMsg.includes('uq_acq_proposal_deed_reg_no')) {
+              throw new Error(
+                `DEED_REG_NO_ALREADY_REGISTERED: Sale deed registration number '${trimmedDeedRef}' is already registered on another proposal`
+              )
+            }
+            throw deedErr
           }
         }
 
@@ -656,14 +781,35 @@ export class ManualMilestoneService {
       }
 
       const targetCodes = new Set<string>([resolvedCode])
+      const SHARED_LAND_APEX_CODES = ['CMD_SANCTION', 'BOARD_SANCTION', 'OTHER_MILESTONE']
+      const isSpecificLandMachine =
+        resolvedCode === WORKFLOW_CODES.LAND_SCHEDULE_DP ||
+        resolvedCode === WORKFLOW_CODES.LAND_SCHEDULE_CBA ||
+        resolvedCode === WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR
 
-      // Only when base generic 'LAND_SCHEDULE' or mode-specific is requested,
-      // include all mode-wise machines and base LAND_SCHEDULE as a fallback union
-      if (resolvedCode.startsWith('LAND_SCHEDULE') || resolvedCode === 'LAND') {
+      let moduleWhere: any
+      if (resolvedCode === WORKFLOW_CODES.LAND_SCHEDULE_CBA) {
+        moduleWhere = { module_code: { in: [WORKFLOW_CODES.LAND_SCHEDULE_CBA] } }
+      } else if (isSpecificLandMachine) {
+        // Scope strictly to the requested land machine + shared apex sanctions (no 23 CBA gazette bleed into DP/RFCTLARR)
+        moduleWhere = {
+          OR: [
+            { module_code: resolvedCode },
+            {
+              module_code: { in: [WORKFLOW_CODES.LAND_SCHEDULE_CBA, MODULE_CODES.LAND_SCHEDULE] },
+              milestone_code: { in: SHARED_LAND_APEX_CODES },
+            },
+          ],
+        }
+      } else if (resolvedCode === MODULE_CODES.LAND_SCHEDULE || resolvedCode === 'LAND') {
+        // Union fallback ONLY when generic LAND_SCHEDULE without acqModeId is requested
         targetCodes.add(MODULE_CODES.LAND_SCHEDULE)
         targetCodes.add(WORKFLOW_CODES.LAND_SCHEDULE_CBA)
         targetCodes.add(WORKFLOW_CODES.LAND_SCHEDULE_DP)
         targetCodes.add(WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR)
+        moduleWhere = { module_code: { in: Array.from(targetCodes) } }
+      } else {
+        moduleWhere = { module_code: { in: Array.from(targetCodes) } }
       }
 
       // In M2 land acquisition, proposal and land schedule represent the same domain entity
@@ -683,7 +829,7 @@ export class ManualMilestoneService {
 
       const defs = await db.milestone_definition.findMany({
         where: {
-          module_code: { in: Array.from(targetCodes) },
+          ...moduleWhere,
           is_active: true,
           ...(entityFilter ? { entity_type: entityFilter } : {})
         },
@@ -699,7 +845,20 @@ export class ManualMilestoneService {
         orderBy: { entry_ts: 'asc' }
       })
 
-      const mapped = defs.map((d: any) => ({
+      // Deduplicate by milestone_code, preferring exact machine matches over shared fallbacks
+      const prioritizedDefs = [...defs].sort((a: any, b: any) => {
+        const aExact = a.module_code === resolvedCode ? 0 : 1
+        const bExact = b.module_code === resolvedCode ? 0 : 1
+        return aExact - bExact
+      })
+      const seenCodes = new Set<string>()
+      const uniqueDefs = prioritizedDefs.filter((d: any) => {
+        if (seenCodes.has(d.milestone_code)) return false
+        seenCodes.add(d.milestone_code)
+        return true
+      })
+
+      const mapped = uniqueDefs.map((d: any) => ({
         id: d.milestone_code,
         label: d.name,
         description: d.description,

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   assertPayrollAcqModeConsistent,
+  freezeTriggerEventForMode,
+  normalizeFreezeTriggerEvent,
   resolveAcqModeAlias,
   resolveRnrModeSummary,
 } from '@/lib/utils/acq-mode'
@@ -157,5 +159,25 @@ describe('acq-mode — resolveRnrModeSummary (UI derivation)', () => {
     expect(summary.alias).toBeNull()
     expect(summary.is_rfctlarr_mode).toBe(false)
     expect(summary.error).toContain('WORKFLOW_CODE_UNRESOLVED')
+  })
+})
+
+describe('acq-mode — canonical chk_sf_event satellite freeze triggers', () => {
+  it('maps acquisition mode ids to DB-valid chk_sf_event codes', () => {
+    expect(freezeTriggerEventForMode(ACQ_MODE_ID.CBA)).toBe('S9_NOTIFIED')
+    expect(freezeTriggerEventForMode(ACQ_MODE_ID.RFCTLARR)).toBe('S19_NOTIFIED')
+    expect(freezeTriggerEventForMode(ACQ_MODE_ID.DIRECT_PURCHASE)).toBe('DEED_EXECUTED')
+  })
+
+  it('normalizes legacy and milestone aliases to S9_NOTIFIED / S19_NOTIFIED / DEED_EXECUTED', () => {
+    expect(normalizeFreezeTriggerEvent('CBA_SEC_9')).toBe('S9_NOTIFIED')
+    expect(normalizeFreezeTriggerEvent('SECTION_9_NOTIFICATION')).toBe('S9_NOTIFIED')
+    expect(normalizeFreezeTriggerEvent('RFCTLARR_SEC_19')).toBe('S19_NOTIFIED')
+    expect(normalizeFreezeTriggerEvent('SEC_19_NOTIFIED')).toBe('S19_NOTIFIED')
+    expect(normalizeFreezeTriggerEvent('RFT_S19_NOTIFIED')).toBe('S19_NOTIFIED')
+    expect(normalizeFreezeTriggerEvent('DP_DEED_EXECUTED')).toBe('DEED_EXECUTED')
+    expect(normalizeFreezeTriggerEvent('SALE_DEED_REGISTRATION')).toBe('DEED_EXECUTED')
+    expect(normalizeFreezeTriggerEvent('UNRECOGNIZED_EVENT', ACQ_MODE_ID.RFCTLARR)).toBe('S19_NOTIFIED')
+    expect(normalizeFreezeTriggerEvent('UNRECOGNIZED_EVENT')).toBe('S9_NOTIFIED')
   })
 })

@@ -5,7 +5,9 @@ import { randomUUID } from 'crypto'
 import { db } from '@/lib/db'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
-import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import {
+  getClaimsNotifiedStatesForMode,
+} from '@/core/config/claims.config'
 import { populateShareRegisterUseCase, lockShareRegisterUseCase, shareRegisterRepository } from '@/infrastructure/di/modules/land.di'
 
 /**
@@ -55,55 +57,8 @@ export async function POST(req: NextRequest) {
       })
       if (!proposal) return badRequest('Proposal not found')
 
-      // R-1: Proposal Notification Gate (Contract C1 M2 -> M3)
-      // Share register can only be populated once proposal is statutorily notified / deed executed
-      const STATUTORY_POPULATE_STATES_BY_MODE: Record<number, string[]> = {
-        [ACQ_MODE_ID.CBA]: [
-          WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED,
-          WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S11_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S11_PUBLISHED,
-          WORKFLOW_STATES.LAND_SCHEDULE_CBA.MUTATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_CBA.PUBLISHED,
-          'APPROVED',
-        ],
-        [ACQ_MODE_ID.RFCTLARR]: [
-          WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.SEC19_PUBLISHED,
-          WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.MUTATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.PUBLISHED,
-          'APPROVED',
-        ],
-        [ACQ_MODE_ID.DIRECT_PURCHASE]: [
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.COMPENSATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.MUTATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.PUBLISHED,
-          'APPROVED',
-        ],
-        [ACQ_MODE_ID.GOVT_TRANSFER]: [
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.COMPENSATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.MUTATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.PUBLISHED,
-          'APPROVED',
-        ],
-        [ACQ_MODE_ID.LEASE_GOVT]: [
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.COMPENSATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.MUTATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.PUBLISHED,
-          'APPROVED',
-        ],
-        [ACQ_MODE_ID.FOREST_DIVERSION]: [
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.COMPENSATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.MUTATION_PENDING,
-          WORKFLOW_STATES.LAND_SCHEDULE_DP.PUBLISHED,
-          'APPROVED',
-        ],
-      }
-
       const modeId = Number(proposal.acq_mode_id)
-      const allowedStates = STATUTORY_POPULATE_STATES_BY_MODE[modeId]
+      const allowedStates = getClaimsNotifiedStatesForMode(modeId)
       if (allowedStates && (!proposal.overall_status || !allowedStates.includes(proposal.overall_status))) {
         return badRequest(
           `Proposal status '${proposal.overall_status || 'UNKNOWN'}' is not statutorily notified for acquisition mode ${modeId}. Allowed states: ${allowedStates.join(', ')}`,

@@ -407,6 +407,15 @@ export class WorkflowSpineEngine {
       )
     }
 
+    if (
+      (params.meta?.autoProgressed === true || params.meta?.bypassGuards === true) &&
+      getRequestContext()?.accessMode === 'user'
+    ) {
+      return Fail(
+        'FORBIDDEN_INTERNAL_META_OVERRIDE: User-scoped requests cannot supply autoProgressed or bypassGuards'
+      )
+    }
+
     if (params.meta?.autoProgressed === true && edge.autoProgressable !== true) {
       return Fail(
         `AUTO_PROGRESSION_NOT_ALLOWED: Transition "${params.action}" from "${proc.state}" to "${params.toState}" in flow "${proc.flow_code}" is not autoProgressable`
@@ -794,58 +803,79 @@ export class WorkflowSpineEngine {
     })
 
     // 9b. Link optional supporting document attachments to workflow_action in file_attachment (BR-29, DEC-40)
-    const attachmentFileIds: string[] = []
-    if (Array.isArray(params.attachmentFileIds)) {
-      for (const id of params.attachmentFileIds) {
-        if (typeof id === 'string' && id.trim() && !attachmentFileIds.includes(id.trim())) {
-          attachmentFileIds.push(id.trim())
-        }
-      }
-    }
-    if (typeof params.meta?.supportingFileId === 'string' && params.meta.supportingFileId.trim()) {
-      attachmentFileIds.push(params.meta.supportingFileId.trim())
-    }
-    if (Array.isArray(params.meta?.supportingFileIds)) {
-      for (const id of params.meta.supportingFileIds) {
-        if (typeof id === 'string' && id.trim() && !attachmentFileIds.includes(id.trim())) {
-          attachmentFileIds.push(id.trim())
-        }
-      }
-    }
-    if (Array.isArray(params.attachments)) {
-      for (const att of params.attachments) {
-        const id = (att as any)?.fileId || (att as any)?.file_id || (att as any)?.id
-        if (typeof id === 'string' && id.trim() && !attachmentFileIds.includes(id.trim())) {
-          attachmentFileIds.push(id.trim())
-        }
-      }
-    }
-    if (Array.isArray(params.meta?.attachments)) {
-      for (const att of params.meta.attachments) {
-        const id = (att as any)?.fileId || (att as any)?.file_id || (att as any)?.id
-        if (typeof id === 'string' && id.trim() && !attachmentFileIds.includes(id.trim())) {
-          attachmentFileIds.push(id.trim())
-        }
+    const uniqueFileIds = new Set<string>()
+    const addFileId = (raw: unknown) => {
+      if (typeof raw === 'string') {
+        const trimmed = raw.trim()
+        if (trimmed) uniqueFileIds.add(trimmed)
       }
     }
 
-    if (attachmentFileIds.length > 0 && typeof txClient.file_attachment?.create === 'function') {
+    if (Array.isArray(params.attachmentFileIds)) {
+      for (const id of params.attachmentFileIds) addFileId(id)
+    }
+    addFileId(params.meta?.supportingFileId)
+    if (Array.isArray(params.meta?.supportingFileIds)) {
+      for (const id of params.meta.supportingFileIds) addFileId(id)
+    }
+    if (Array.isArray(params.meta?.attachmentFileIds)) {
+      for (const id of params.meta.attachmentFileIds) addFileId(id)
+    }
+    for (const att of allAttachments) {
+      addFileId((att as any)?.fileId || (att as any)?.file_id || (att as any)?.id)
+    }
+
+    const attachmentFileIds = Array.from(uniqueFileIds)
+
+    if (attachmentFileIds.length > 0 && txClient.file_attachment) {
       const cryptoModule = await import('crypto')
-      for (const fileId of attachmentFileIds) {
-        try {
+      const now = new Date()
+      const entityId = String(actionRecord.id)
+      const moduleName = flow.moduleCode || 'workflow'
+      const attachedBy = String(params.actorId)
+
+      if (typeof txClient.file_attachment.createMany === 'function') {
+        await txClient.file_attachment.createMany({
+          data: attachmentFileIds.map((fileId) => ({
+            file_attachment_id: cryptoModule.randomUUID(),
+            file_id: fileId,
+            entity_type: 'workflow_action',
+            entity_id: entityId,
+            module: moduleName,
+            attached_by: attachedBy,
+            updt_ts: now,
+          })),
+          skipDuplicates: true,
+        })
+      } else if (typeof txClient.file_attachment.create === 'function') {
+        let existingFileIds = new Set<string>()
+        if (typeof txClient.file_attachment.findMany === 'function') {
+          const existing = await txClient.file_attachment.findMany({
+            where: {
+              entity_type: 'workflow_action',
+              entity_id: entityId,
+              file_id: { in: attachmentFileIds },
+            },
+            select: { file_id: true },
+          })
+          if (Array.isArray(existing)) {
+            existingFileIds = new Set(existing.map((e: any) => String(e.file_id)))
+          }
+        }
+
+        for (const fileId of attachmentFileIds) {
+          if (existingFileIds.has(fileId)) continue
           await txClient.file_attachment.create({
             data: {
               file_attachment_id: cryptoModule.randomUUID(),
               file_id: fileId,
               entity_type: 'workflow_action',
-              entity_id: String(actionRecord.id),
-              module: flow.moduleCode || 'workflow',
-              attached_by: String(params.actorId),
-              updt_ts: new Date(),
+              entity_id: entityId,
+              module: moduleName,
+              attached_by: attachedBy,
+              updt_ts: now,
             },
           })
-        } catch {
-          // Non-blocking in case of duplicate link or test isolation
         }
       }
     }
@@ -866,11 +896,17 @@ export class WorkflowSpineEngine {
 
     if (this.eventBus) {
       await this.eventBus.publish(eventPayload, txClient)
+    } else if (typeof txClient.outbox_events?.create === 'function') {
+      const { EventBus } = await import('@/core/notifications/EventBus')
+      await EventBus.publish(eventPayload as any, txClient)
     } else {
       try {
         const { EventBus } = await import('@/core/notifications/EventBus')
         await EventBus.publish(eventPayload as any, txClient)
-      } catch {
+      } catch (err: any) {
+        if (typeof err?.code === 'string' && (/^[0-9A-Z]{5}$/.test(err.code) || /^P\d{4}$/.test(err.code))) {
+          throw err
+        }
         // Safe in testing / offline environments without configured outbox
       }
     }

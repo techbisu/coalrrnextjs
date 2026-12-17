@@ -113,3 +113,68 @@ export function assertPayrollAcqModeConsistent(input: PayrollAcqModeInput): numb
 
   return proposalModeId
 }
+
+/** Canonical PostgreSQL `chk_sf_event` trigger values on `master.satellite_freeze`. */
+export type FreezeTriggerEvent = 'S9_NOTIFIED' | 'S19_NOTIFIED' | 'DEED_EXECUTED'
+
+/**
+ * Maps acquisition mode id to its DB-valid `chk_sf_event` declaration freeze trigger event.
+ */
+export function freezeTriggerEventForMode(modeId: number): FreezeTriggerEvent {
+  if (modeId === ACQ_MODE_ID.CBA) return 'S9_NOTIFIED'
+  if (modeId === ACQ_MODE_ID.RFCTLARR) return 'S19_NOTIFIED'
+  return 'DEED_EXECUTED'
+}
+
+/**
+ * Normalizes milestone or legacy satellite freeze trigger codes into canonical
+ * `chk_sf_event` values (`'S9_NOTIFIED' | 'S19_NOTIFIED' | 'DEED_EXECUTED'`).
+ */
+export function normalizeFreezeTriggerEvent(
+  rawEvent?: string | null,
+  fallbackModeId?: number
+): FreezeTriggerEvent {
+  const compact = String(rawEvent ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+
+  if (
+    compact === 'S9NOTIFIED' ||
+    compact === 'SECTION9NOTIFICATION' ||
+    compact === 'SECTION9NOTIFIED' ||
+    compact === 'SEC9NOTIFIED' ||
+    compact === 'CBASEC9' ||
+    compact === 'GAZETTES9PUBLISHED'
+  ) {
+    return 'S9_NOTIFIED'
+  }
+
+  if (
+    compact === 'S19NOTIFIED' ||
+    compact === 'SEC19NOTIFIED' ||
+    compact === 'SECTION19NOTIFICATION' ||
+    compact === 'SECTION19NOTIFIED' ||
+    compact === 'RFTS19NOTIFIED' ||
+    compact === 'RFCTLARRSEC19' ||
+    compact === 'RFCTLARRSECTION19DECLARATION' ||
+    compact === 'SEC19PUBLISHED'
+  ) {
+    return 'S19_NOTIFIED'
+  }
+
+  if (
+    compact === 'DEEDEXECUTED' ||
+    compact === 'DPDEEDEXECUTED' ||
+    compact === 'SALEDEEDREGISTRATION' ||
+    compact === 'REGISTERED'
+  ) {
+    return 'DEED_EXECUTED'
+  }
+
+  if (fallbackModeId !== undefined) {
+    return freezeTriggerEventForMode(fallbackModeId)
+  }
+
+  return 'S9_NOTIFIED'
+}

@@ -325,7 +325,7 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
               template_code: 'FORM_VII',
               is_required: true,
               workflow_state: {
-                in: ['CBA_PREPARATION', 'DP_PREPARATION', 'RFCTLARR_PREPARATION'],
+                in: [WORKFLOW_STAGE.DRAFTING, 'CBA_PREPARATION', 'DP_PREPARATION', 'RFCTLARR_PREPARATION'],
               },
             },
             orderBy: { display_order: 'asc' },
@@ -454,7 +454,7 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
             template_code: 'FORM_VII',
             is_required: true,
             workflow_state: {
-              in: ['CBA_PREPARATION', 'DP_PREPARATION', 'RFCTLARR_PREPARATION'],
+              in: [WORKFLOW_STAGE.DRAFTING, 'CBA_PREPARATION', 'DP_PREPARATION', 'RFCTLARR_PREPARATION'],
             },
           },
           orderBy: { display_order: 'asc' },
@@ -514,7 +514,7 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
             where: {
               template_code: 'FORM_VII',
               workflow_state: {
-                in: ['CBA_CROSS_COLLIERY', 'DP_CROSS_COLLIERY', 'RFCTLARR_CROSS_COLLIERY'],
+                in: [WORKFLOW_STAGE.CROSS_COLLIERY_VERIFICATION, 'CBA_CROSS_COLLIERY', 'DP_CROSS_COLLIERY', 'RFCTLARR_CROSS_COLLIERY'],
               },
               is_required: true,
             },
@@ -577,17 +577,17 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
 
   /**
    * deedVerified.
-   * Direct Purchase Deed Verification Gate (deed_reg_no required before DeedExecuted).
+   * Fail-closed Direct Purchase Deed Verification Gate:
+   * requires persisted acq_proposal.deed_reg_no in PostgreSQL (ctx.meta bypasses forbidden).
    */
   deedVerified: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (ctx.meta?.deed_reg_no || ctx.meta?.deedRegNo) {
-        return { passed: true }
-      }
-
       const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
-      if (!client?.acq_proposal?.findUnique) {
-        return { passed: true }
+      if (typeof client?.acq_proposal?.findUnique !== 'function') {
+        return {
+          passed: false,
+          reason: 'DEED_VERIFICATION_UNAVAILABLE: Proposal repository unavailable to verify deed_reg_no',
+        }
       }
 
       const proposal = await client.acq_proposal.findUnique({
@@ -595,7 +595,7 @@ export const landAcquisitionGuards: Record<string, GuardFn> = {
         select: { deed_reg_no: true },
       })
 
-      if (!proposal?.deed_reg_no) {
+      if (typeof proposal?.deed_reg_no !== 'string' || proposal.deed_reg_no.trim().length === 0) {
         return {
           passed: false,
           reason: 'Direct Purchase conveyance deed registration number (deed_reg_no) is missing',
