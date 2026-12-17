@@ -14,6 +14,8 @@ import { GetDocumentInstancesUseCase } from '@/modules/document-engine/applicati
 import { GetDocumentInstanceStatusUseCase } from '@/modules/document-engine/application/use-cases/GetDocumentInstanceStatusUseCase'
 import { documentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
 import { claimRepository } from '@/infrastructure/di/modules/land.di'
+import { storageProvider } from '@/infrastructure/di/modules/file.di'
+import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
 
 import { SignDocumentUseCase } from '@/modules/document-engine/application/use-cases/SignDocumentUseCase'
 
@@ -32,7 +34,8 @@ const globalForDocEngineDI = globalThis as unknown as {
 export const documentInstanceRepository = new PrismaDocumentInstanceRepository()
 export const documentTemplateRepository = new PrismaDocumentTemplateRepository()
 export const documentQueryService = new PrismaDocumentQueryService()
-export const resolverRegistry = new ResolverRegistry(documentQueryService)
+export const resolverRegistry = new ResolverRegistry(documentQueryService, storageProvider)
+export const formAResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_A)
 
 export const startDocumentWorkspaceUseCase = globalForDocEngineDI.startDocumentWorkspaceUseCase ?? new StartDocumentWorkspaceUseCase(
   documentInstanceRepository,

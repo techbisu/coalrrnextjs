@@ -29,27 +29,33 @@ import { FormCResolver } from './resolvers/FormCResolver'
 import { FormDCompensationRegisterResolver } from './resolvers/FormDCompensationRegisterResolver'
 import { AttestationFormResolver } from './resolvers/AttestationFormResolver'
 import { IDocumentQueryService } from './queries/IDocumentQueryService'
+import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
+import type { StorageProvider } from '@/modules/file-management/storage/StorageProvider'
 
 export class ResolverRegistry {
   private resolvers: Map<string, IDocumentResolver> = new Map()
   private queryService: IDocumentQueryService | null = null
 
-  constructor(queryService?: IDocumentQueryService) {
+  constructor(queryService?: IDocumentQueryService, storageProvider?: StorageProvider) {
     this.queryService = queryService || null
 
     this.resolvers.set('FORM_I', new FormIResolver())
     this.resolvers.set('FORM_II', new FormIIResolver())
     this.resolvers.set('FORM_III', new FormIIIResolver())
-    this.resolvers.set('FORM_A', new FormAResolver())
     this.resolvers.set('FORM_V', new FormVResolver())
     this.resolvers.set('FORM_VI', new FormVIResolver())
     this.resolvers.set('FORM_XI', new FormXIResolver())
     this.resolvers.set('FORM_XII', new FormXIIResolver())
     if (this.queryService) {
+      this.resolvers.set(
+        DOCUMENT_TEMPLATES.FORM_A,
+        new FormAResolver(this.queryService, storageProvider)
+      )
       this.resolvers.set('FORM_XXII', new FormXXIIResolver(this.queryService))
       this.resolvers.set('FORM_VII', new FormVIIResolver(this.queryService))
       this.resolvers.set('FORM_XVI', new FormXVIResolver(this.queryService))
     } else {
+      this.resolvers.set(DOCUMENT_TEMPLATES.FORM_A, new FormAResolver())
       this.resolvers.set('FORM_XXII', new FormXXIIResolver())
       this.resolvers.set('FORM_VII', new FormVIIResolver())
       this.resolvers.set('FORM_XVI', new FormXVIResolver())

@@ -1,7 +1,32 @@
 import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumentResolver'
-import { db } from '@/lib/db'
+import {
+  FormAClaimPlotProjection,
+  FormAClaimProjection,
+  FormAContributionProjection,
+  FormALandOwnerProjection,
+  FormANomineePoolProjection,
+  FormAPlotScheduleProjection,
+  IDocumentQueryService,
+} from '../queries/IDocumentQueryService'
+import type { StorageProvider } from '@/modules/file-management/storage/StorageProvider'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { normalizePoolApplications } from '@/shared/utils/employment.utils'
+import { formatDOB, formatFixedNumber, maskAadhaar } from '@/lib/utils/formatters'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { FORM_A_CONFIG } from '@/core/config/document-engine.config'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+
+interface BuildPlotRowParams {
+  slNo: number
+  pool: FormANomineePoolProjection
+  matchedClaim: FormAClaimProjection | null
+  matchedPlot: FormAClaimPlotProjection | null
+  contrib: FormAContributionProjection | null
+  shareAcres: number
+  ownersById: Record<string, FormALandOwnerProjection>
+  plotSchedulesByKey: Record<string, FormAPlotScheduleProjection>
+  fallbackLandLoserName: string
+}
 
 /**
  * FormAResolver — Statutory Form-A Employment Application Form Resolver
@@ -13,427 +38,362 @@ import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
  * Template Code: FORM_A
  */
 export class FormAResolver implements IDocumentResolver {
+  constructor(
+    private readonly queryService?: IDocumentQueryService,
+    private readonly storageProvider?: StorageProvider
+  ) {}
+
   async resolve(
     applicationId: string,
     context?: Record<string, any>
   ): Promise<DocumentResolverResult> {
+    if (!this.queryService) {
+      throw new Error('QueryService not injected into FormAResolver')
+    }
+
     try {
       const cleanId = String(applicationId || '').trim()
+      const batch = await this.queryService.getFormAContext(cleanId)
 
-      // Fetch nomination pool record with linked contributions and plots
-      // Schema-honest: contribution -> claim via form_i_claim_id ?? share_register.claim_id (no @relation).
-      const pool = await db.employment_nominee_pool.findFirst({
-        where: {
-          OR: [
-            { pool_id: cleanId },
-            { nominee_name: cleanId },
-            { nominee_pan_hash: cleanId },
-          ],
-        },
-        include: {
-          nominee_pool_contribution: {
-            include: {
-              share_register: true,
-            },
-          },
-        },
-      })
-
-      // Batched claim lookup (contribution.form_i_claim_id ?? share_register.claim_id).
-      const formAContribs = pool?.nominee_pool_contribution ?? []
-      const formAClaimIds = [...new Set(formAContribs.map((c) => c.form_i_claim_id ?? c.share_register?.claim_id).filter(Boolean))] as string[]
-      const formAClaimRows = formAClaimIds.length
-        ? await db.form_i_claim.findMany({
-            where: { id: { in: formAClaimIds } },
-            include: { form_i_claim_plot: true },
-          })
-        : []
-      const formAClaimMap = new Map(formAClaimRows.map((c) => [c.id, c]))
-
-      if (!pool) {
+      if (!batch) {
         return {
           fields: {
             ApplicationId: cleanId,
             ApplicationCode: cleanId,
-            NomineeName: 'N/A',
-            LandloserName: 'N/A',
-            LandOwnerName: 'N/A',
+            NomineeName: FORM_A_CONFIG.notAvailableLabel,
+            LandLoserName: FORM_A_CONFIG.notAvailableLabel,
+            LandOwnerName: FORM_A_CONFIG.notAvailableLabel,
             ApplicationDate: new Date().toLocaleDateString('en-IN'),
-            Status: 'NOT_FOUND',
+            Status: FORM_A_CONFIG.notFoundStatus,
           },
           tables: {
             NomineePlotTable: [],
             NominatedPlots: [],
+            Plots: [],
           },
         }
       }
 
-      const p = pool as any
-      const contributions = formAContribs.map((c: any) => ({
-        ...c,
-        form_i_claim: formAClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') ?? null,
-      }))
-      const plotContributions = p.nomineePlotContributions || p.nominee_plot_contribution || []
+      const { pool, claimsById, ownersById, plotSchedulesByKey } = batch
+      const contributions = pool.contributions ?? []
+      const formData = (
+        context?.form_data && typeof context.form_data === 'object' ? context.form_data : {}
+      ) as Record<string, any>
 
-      // Target contribution resolution (if contribution_id is passed in context for multi-owner separate Form-A)
-      const targetContributionId = context?.contribution_id ? String(context.contribution_id).trim() : ''
+      const targetContributionId = context?.contribution_id
+        ? String(context.contribution_id).trim()
+        : ''
       const targetContrib = targetContributionId
-        ? contributions.find((c: any) => c.id === targetContributionId)
+        ? contributions.find((c) => c.id === targetContributionId) ?? null
         : null
 
-      // Primary claim and claimant information
-      const claims = contributions.map((c: any) => c.form_i_claim).filter(Boolean)
-      const primaryClaim = (targetContrib?.form_i_claim || claims[0] || {}) as any
+      const getContribClaim = (c: FormAContributionProjection): FormAClaimProjection | null => {
+        const claimId = c.form_i_claim_id ?? c.share_register?.claim_id ?? ''
+        return claimId ? (claimsById[claimId] ?? null) : null
+      }
 
-      // Land Loser profile
-      const landloserName = primaryClaim.claimant_name || 'N/A'
-      const landloserFatherName = primaryClaim.father_husband_name || 'N/A'
-      const landloserPresentAddr = primaryClaim.present_address || 'N/A'
-      const landloserPermAddr = primaryClaim.permanent_address || landloserPresentAddr
-      const landloserEpicNo = IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || primaryClaim.epic_no || 'N/A'
-      const landloserOccupation = primaryClaim.occupation || 'N/A'
+      const seenClaimIds = new Set<string>()
+      const claims: FormAClaimProjection[] = []
+      for (const c of contributions) {
+        const cl = getContribClaim(c)
+        if (cl && !seenClaimIds.has(cl.id)) {
+          seenClaimIds.add(cl.id)
+          claims.push(cl)
+        }
+      }
+      if (claims.length === 0) {
+        claims.push(...Object.values(claimsById))
+      }
 
-      const rawLandloserAadhaar = primaryClaim.pan_number || primaryClaim.pan_last4 || ''
-      const landloserAadhaarNo = rawLandloserAadhaar && rawLandloserAadhaar.length >= 4
-        ? `•••• •••• ${rawLandloserAadhaar.slice(-4).toUpperCase()}`
-        : 'N/A'
+      const primaryClaim = (targetContrib ? getContribClaim(targetContrib) : null) ?? claims[0] ?? null
+      const primaryOwnerId =
+        primaryClaim?.owner_id ??
+        targetContrib?.share_register?.owner_id ??
+        targetContrib?.owner_id ??
+        pool.owner_id ??
+        null
+      const claimOwner =
+        (primaryOwnerId ? ownersById[primaryOwnerId] : null) ?? pool.land_owner ?? null
 
-      // Land Loser Passport Photo File Resolution (Right-side photo tag)
-      const photoDocId = primaryClaim.photo_doc_id || ''
+      // Land Loser profile (schema-honest: claims.form_i_claim + master.land_owner + context.form_data)
+      const landLoserName =
+        primaryClaim?.claimant_name || claimOwner?.full_name || FORM_A_CONFIG.notAvailableLabel
+      const landLoserFatherName =
+        formData.FatherName ||
+        formData.father_name ||
+        formData.father_husband_name ||
+        FORM_A_CONFIG.notAvailableLabel
+      const landLoserPresentAddr =
+        primaryClaim?.present_address ||
+        claimOwner?.present_address ||
+        FORM_A_CONFIG.notAvailableLabel
+      const landLoserPermAddr =
+        primaryClaim?.permanent_address ||
+        claimOwner?.permanent_address ||
+        landLoserPresentAddr
+      const landLoserEpicNo =
+        IdentityCryptoService.decrypt(primaryClaim?.epic_no_enc) || FORM_A_CONFIG.notAvailableLabel
+      const landLoserOccupation =
+        primaryClaim?.occupation || claimOwner?.occupation || FORM_A_CONFIG.notAvailableLabel
+
+      const rawLast4 = claimOwner?.pan_last4 || pool.nominee_pan_last4
+      const landLoserAadhaarNo =
+        rawLast4 && String(rawLast4).trim().length >= 4
+          ? maskAadhaar(String(rawLast4).trim().toUpperCase())
+          : FORM_A_CONFIG.notAvailableLabel
+
+      // Land Loser Passport Photo File Resolution
+      const photoDocId = primaryClaim?.photo_doc_id || ''
       let photoBuffer: Buffer | null = null
       if (photoDocId) {
         try {
-          const fileRec = await db.file_record.findFirst({
-            where: { OR: [{ file_id: photoDocId }, { original_name: photoDocId }] },
-            include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
-          })
-          if (fileRec?.file_version?.[0]?.storage_path) {
-            const { storageProvider } = await import('@/infrastructure/di/modules/file.di')
-            photoBuffer = await storageProvider.download(fileRec.file_version[0].storage_path)
+          const storagePath = await this.queryService.getFileStoragePath(photoDocId)
+          if (storagePath) {
+            const provider =
+              this.storageProvider ??
+              (await import('@/infrastructure/di/modules/file.di')).storageProvider
+            photoBuffer = await provider.download(storagePath)
           }
         } catch (err) {
-          console.warn('Failed to download FormA photo:', err)
+          console.warn(
+            'Failed to download FormA photo:',
+            err instanceof Error ? err.message : String(err)
+          )
         }
       }
 
-      const claimantNamesStr = Array.from(new Set(claims.map((c: any) => c.claimant_name).filter(Boolean))).join(', ') || landloserName
-      const claimCodesStr = Array.from(new Set(claims.map((c: any) => c.claim_code).filter(Boolean))).join(', ') || cleanId
+      const pooledAcreage = Number(pool.pooled_acreage ?? 0)
 
-      const pooledAcreage = Number(p.pooled_acreage ?? 0)
-      const isEligibleForEmployment = pooledAcreage >= 2.0 || p.apply_button_unlocked === true
+      // Nominee profile (schema-honest: pool + application + application.form_v_data + context.form_data)
+      const app = normalizePoolApplications(pool.application)[0] ?? null
+      const formVData = (
+        app?.form_v_data && typeof app.form_v_data === 'object' ? app.form_v_data : {}
+      ) as Record<string, any>
 
-      // Format Nominee Date of Birth as DD/MM/YYYY (e.g. 01/01/2000)
-      const formatDOB = (dateVal: any) => {
-        if (!dateVal) return 'N/A'
-        const d = new Date(dateVal)
-        if (isNaN(d.getTime())) return String(dateVal)
-        const day = String(d.getDate()).padStart(2, '0')
-        const month = String(d.getMonth() + 1).padStart(2, '0')
-        const year = d.getFullYear()
-        return `${day}/${month}/${year}`
-      }
+      const nomineeDisplayName =
+        pool.nominee_name || app?.nominee_name || FORM_A_CONFIG.notAvailableLabel
+      const nomineeNameUpper =
+        nomineeDisplayName !== FORM_A_CONFIG.notAvailableLabel
+          ? String(nomineeDisplayName).toUpperCase()
+          : FORM_A_CONFIG.notAvailableLabel
 
-      const nomineeNameUpper = p.nominee_name ? String(p.nominee_name).toUpperCase() : 'N/A'
-      const nomineeFatherNameUpper = p.father_husband_name ? String(p.father_husband_name).toUpperCase() : 'N/A'
-      const nominationReasonStr = p.reason_for_nomination || 'N/A'
+      const rawNomineeFather =
+        formData.NomineeFatherName ||
+        formData.nominee_father_name ||
+        formVData.father_husband_name ||
+        formVData.father_name ||
+        formVData.NomineeFatherName
+      const nomineeFatherNameUpper = rawNomineeFather
+        ? String(rawNomineeFather).toUpperCase()
+        : FORM_A_CONFIG.notAvailableLabel
 
-      // Format Nominee Aadhaar/EPIC
-      const rawNomineeAadhaarEpic = p.nominee_aadhaar_epic || 'N/A'
-      const maskedNomineeAadhaar = rawNomineeAadhaarEpic.length >= 4
-        ? `XXXX-XXXX-${rawNomineeAadhaarEpic.slice(-4).toUpperCase()}`
-        : 'N/A'
+      const nominationReasonStr =
+        formData.NominationReason ||
+        formData.nomination_reason ||
+        formVData.reason_for_nomination ||
+        formVData.nomination_reason ||
+        FORM_A_CONFIG.notAvailableLabel
 
-      // Build claimant map for multi-claim resolution
-      // Claimant profiles keyed by the claim's owner (pan_hash is the identity key)
-      const claimantMap = new Map<string, any>()
-      for (const c of claims) {
-        const key = c.owner?.pan_hash
-        if (key && !claimantMap.has(key)) {
-          claimantMap.set(key, c.owner)
-        }
-      }
+      const rawNomineeDob =
+        app?.nominee_dob ||
+        formVData.date_of_birth ||
+        formData.NomineeDOB ||
+        formData.nominee_dob
+      const formattedNomineeDob =
+        typeof rawNomineeDob === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(rawNomineeDob.trim())
+          ? rawNomineeDob.trim()
+          : formatDOB(rawNomineeDob, FORM_A_CONFIG.notAvailableLabel)
 
-      // Build nominated plots table rows
-      const tableRows: any[] = []
+      const nomineeAddress =
+        app?.nominee_address ||
+        formVData.present_address ||
+        formData.NomineeAddress ||
+        formData.nominee_address ||
+        FORM_A_CONFIG.notAvailableLabel
+
+      const nomineeGender =
+        app?.nominee_gender ||
+        formVData.gender ||
+        formData.NomineeGender ||
+        formData.nominee_gender ||
+        FORM_A_CONFIG.notAvailableLabel
+
+      const communityCategory =
+        app?.nominee_category ||
+        formVData.caste_category ||
+        formData.CommunityCategory ||
+        FORM_A_CONFIG.defaultCommunityCategory
+
+      const rawNomineePan =
+        formData.NomineePanNo ||
+        formData.nominee_pan_no ||
+        (pool.nominee_pan_last4
+          ? `${FORM_A_CONFIG.panMaskPrefix}${pool.nominee_pan_last4}`
+          : '')
+      const nomineePanNoUpper =
+        rawNomineePan &&
+        rawNomineePan !== FORM_A_CONFIG.notAvailableLabel &&
+        rawNomineePan !== 'null'
+          ? String(rawNomineePan).toUpperCase()
+          : FORM_A_CONFIG.notAvailableLabel
+
+      // Build nominated plots table rows from batched context using shared helper
+      const tableRows: Record<string, any>[] = []
       const mouzaSet = new Set<string>()
-      const plotNoSet = new Set<string>()
+      const activeContributions = targetContrib ? [targetContrib] : contributions
+      let slIdx = 1
 
-      const targetClaimPlots = primaryClaim?.form_i_claim_plot || []
-      const targetPlotIds = new Set(targetClaimPlots.map((tp: any) => tp.id))
-      const targetPlotNos = new Set(targetClaimPlots.map((tp: any) => tp.plot_no || tp.plot_number))
+      if (activeContributions.length > 0) {
+        const visitedPlotIds = new Set<string>()
+        for (const contrib of activeContributions) {
+          const matchedClaim = getContribClaim(contrib) ?? primaryClaim
+          const claimPlots = matchedClaim?.form_i_claim_plot ?? []
 
-      const activePlotContributions = targetContrib
-        ? (plotContributions.filter((pc: any) =>
-            (pc.form_i_claim_plot_id && targetPlotIds.has(pc.form_i_claim_plot_id)) ||
-            (pc.plot_number && targetPlotNos.has(pc.plot_number))
-          ).length > 0
-            ? plotContributions.filter((pc: any) =>
-                (pc.form_i_claim_plot_id && targetPlotIds.has(pc.form_i_claim_plot_id)) ||
-                (pc.plot_number && targetPlotNos.has(pc.plot_number))
-              )
-            : plotContributions)
-        : plotContributions
-
-      if (activePlotContributions.length > 0) {
-        let slIdx = 1
-        for (const pc of activePlotContributions) {
-          const plotNo = pc.plot_number || 'N/A'
-          const shareAcres = Number(pc.nominated_share_acres ?? 0)
-          
-          let mouza = ''
-          let khatianNo = 'NA'
-          let matchedPlot: any = null
-          let matchedClaim: any = primaryClaim
-
-          for (const c of claims) {
-            matchedPlot = (c.form_i_claim_plot || []).find(
-              (fip: any) => fip.id === pc.form_i_claim_plot_id || fip.plot_no === pc.plot_number
-            )
-            if (matchedPlot) {
-              mouza = matchedPlot.mouza || c.mouza || mouza
-              khatianNo = matchedPlot.khatian_no || c.khatian_no || khatianNo
-              matchedClaim = c
-              break
-            }
+          let matchedPlots: FormAClaimPlotProjection[] = []
+          if (contrib.form_i_claim_plot_id) {
+            const exact = claimPlots.find((pl) => pl.id === contrib.form_i_claim_plot_id)
+            if (exact) matchedPlots = [exact]
+          }
+          if (matchedPlots.length === 0 && contrib.share_reg_id) {
+            matchedPlots = claimPlots.filter((pl) => pl.share_reg_id === contrib.share_reg_id)
+          }
+          if (matchedPlots.length === 0 && claimPlots.length > 0) {
+            matchedPlots = claimPlots.filter((pl) => !visitedPlotIds.has(pl.id))
           }
 
-          const totalPlotAreaVal = matchedPlot?.total_ror_area ? Number(matchedPlot.total_ror_area).toFixed(4) : shareAcres.toFixed(4)
-          const ownShareAreaVal = matchedPlot?.own_share_acres ? Number(matchedPlot.own_share_acres).toFixed(4) : shareAcres.toFixed(4)
+          if (matchedPlots.length > 0) {
+            for (const pl of matchedPlots) {
+              visitedPlotIds.add(pl.id)
+              const rowShareAcres =
+                matchedPlots.length === 1 && Number(contrib.share_acres ?? 0) > 0
+                  ? Number(contrib.share_acres)
+                  : Number(pl.own_share_acres || contrib.share_acres || 0)
 
-          // Query authoritative acquisition mode & mouza name from acquisition.plot_schedule + master.mouza & acq_proposal
-          let acqMethodName = ''
-          let displayPlotNo = plotNo
-          try {
-            const rawSched: any = await db.$queryRawUnsafe(
-              `SELECT am.aquisition_method, m.mouza_en, ps.state_lgd, ps.mouza_lgd, ps.plot_ty, ps.plot_number
-               FROM acquisition.plot_schedule ps
-               JOIN acquisition.acq_proposal ap ON ap.proposal_id = ps.proposal_id
-               LEFT JOIN master.acqu_mode am ON am.acq_mode_id = ap.acq_mode_id
-               LEFT JOIN master.mouza m ON m.mouza_lgd = ps.mouza_lgd
-               WHERE ps.plot_no = $1 
-               LIMIT 1`,
-              plotNo
-            )
-            if (rawSched?.[0]?.aquisition_method) {
-              acqMethodName = rawSched[0].aquisition_method
+              const row = this.buildPlotRow({
+                slNo: slIdx++,
+                pool,
+                matchedClaim,
+                matchedPlot: pl,
+                contrib,
+                shareAcres: rowShareAcres,
+                ownersById,
+                plotSchedulesByKey,
+                fallbackLandLoserName: landLoserName,
+              })
+              if (row.MouzaName && row.MouzaName !== FORM_A_CONFIG.notAvailableLabel) {
+                mouzaSet.add(row.MouzaName)
+              }
+              tableRows.push(row)
             }
-            if (rawSched?.[0]?.mouza_en && (!mouza || mouza === 'NA')) {
-              mouza = rawSched[0].mouza_en
-            }
-            if (rawSched?.[0]?.plot_number) {
-              displayPlotNo = rawSched[0].plot_number
-            } else if (rawSched?.[0]) {
-              displayPlotNo = getDisplayPlotNo(plotNo, rawSched[0].state_lgd, rawSched[0].mouza_lgd, rawSched[0].plot_ty)
-            } else {
-              displayPlotNo = getDisplayPlotNo(plotNo)
-            }
-          } catch (_) {
-            displayPlotNo = getDisplayPlotNo(plotNo)
-          }
-
-          if (!mouza) mouza = 'NA'
-
-          const acqMode = (acqMethodName || 'DIRECT_PURCHASE').toUpperCase()
-
-          let directPurchaseArea = 'NA'
-          let cbaArea = 'NA'
-          let laArea = 'NA'
-          let directPurchaseRef = 'NA'
-          let cbaLaRef = 'NA'
-
-          if (acqMode.includes('DIRECT') || acqMode.includes('PURCHASE')) {
-            directPurchaseArea = shareAcres.toFixed(4)
-            directPurchaseRef = 'Direct Purchase'
-          } else if (acqMode.includes('LA') || acqMode.includes('RFCTLARR')) {
-            laArea = shareAcres.toFixed(4)
-            cbaLaRef = 'LA Act'
-          } else if (acqMode.includes('CBA')) {
-            cbaArea = shareAcres.toFixed(4)
-            cbaLaRef = 'CBA Act'
           } else {
-            directPurchaseArea = shareAcres.toFixed(4)
-            directPurchaseRef = 'Direct Purchase'
+            const row = this.buildPlotRow({
+              slNo: slIdx++,
+              pool,
+              matchedClaim,
+              matchedPlot: null,
+              contrib,
+              shareAcres: Number(contrib.share_acres ?? 0),
+              ownersById,
+              plotSchedulesByKey,
+              fallbackLandLoserName: landLoserName,
+            })
+            if (row.MouzaName && row.MouzaName !== FORM_A_CONFIG.notAvailableLabel) {
+              mouzaSet.add(row.MouzaName)
+            }
+            tableRows.push(row)
           }
-
-          const plotOwnerProfile = matchedClaim?.owner?.pan_hash ? claimantMap.get(matchedClaim.owner.pan_hash) : null
-          const plotOwnerName = plotOwnerProfile?.full_name || matchedClaim?.claimant_name || landloserName
-
-          mouzaSet.add(mouza)
-          plotNoSet.add(displayPlotNo)
-
-          tableRows.push({
-            SlNo: slIdx++,
-            NomineeName: p.nominee_name || 'N/A',
-            LandOwnerName: plotOwnerName,
-            RelationWithNominee: p.relationship_with_landloser || 'N/A',
-            MouzaName: mouza,
-            PlotNumber: displayPlotNo,
-            PlotNo: displayPlotNo,
-            TotalPlotArea: totalPlotAreaVal,
-            KhatianNo: khatianNo,
-            OwnShareArea: ownShareAreaVal,
-            OwnershipSource: 'Inherited',
-            OwnershipReference: 'RS/LR Record',
-            DirectPurchaseArea: directPurchaseArea,
-            CBAArea: cbaArea,
-            LAArea: laArea,
-            TotalArea: shareAcres.toFixed(4),
-            DirectPurchaseReference: directPurchaseRef,
-            CBALAReference: cbaLaRef,
-            Remarks: 'NA',
-          })
         }
       } else {
-        // Fallback to contribution claims plots
-        const activeClaims = targetContrib && primaryClaim?.id ? [primaryClaim] : claims
-        let slIdx = 1
-        for (const c of activeClaims) {
-          const plots = c.form_i_claim_plot || []
-          const cProfile = c.owner?.pan_hash ? claimantMap.get(c.owner.pan_hash) : null
-          const cOwnerName = cProfile?.full_name || c.claimant_name || landloserName
-
-          for (const pl of plots) {
-            let plotNo = pl.plot_no || pl.plot_number || 'NA'
-            let mouza = pl.mouza || c.mouza || 'NA'
-            const khatianNo = pl.khatian_no || c.khatian_no || 'NA'
-            const shareAcres = Number(pl.own_share_acres || pl.share_acres || 0)
-
-            let acqMethodName = ''
-            let displayPlotNo = plotNo
-            try {
-              const rawSched: any = await db.$queryRawUnsafe(
-                `SELECT am.aquisition_method, m.mouza_en, ps.state_lgd, ps.mouza_lgd, ps.plot_ty, ps.plot_number
-                 FROM acquisition.plot_schedule ps
-                 JOIN acquisition.acq_proposal ap ON ap.proposal_id = ps.proposal_id
-                 LEFT JOIN master.acqu_mode am ON am.acq_mode_id = ap.acq_mode_id
-                 LEFT JOIN master.mouza m ON m.mouza_lgd = ps.mouza_lgd
-                 WHERE ps.plot_no = $1 
-                 LIMIT 1`,
-                plotNo
-              )
-              if (rawSched?.[0]?.aquisition_method) {
-                acqMethodName = rawSched[0].aquisition_method
-              }
-              if (rawSched?.[0]?.mouza_en && (!mouza || mouza === 'NA')) {
-                mouza = rawSched[0].mouza_en
-              }
-              if (rawSched?.[0]?.plot_number) {
-                displayPlotNo = rawSched[0].plot_number
-              } else if (rawSched?.[0]) {
-                displayPlotNo = getDisplayPlotNo(plotNo, rawSched[0].state_lgd, rawSched[0].mouza_lgd, rawSched[0].plot_ty)
-              } else {
-                displayPlotNo = getDisplayPlotNo(plotNo)
-              }
-            } catch (_) {
-              displayPlotNo = getDisplayPlotNo(plotNo)
-            }
-
-            const acqMode = (acqMethodName || 'DIRECT_PURCHASE').toUpperCase()
-
-            let directPurchaseArea = 'NA'
-            let cbaArea = 'NA'
-            let laArea = 'NA'
-            let directPurchaseRef = 'NA'
-            let cbaLaRef = 'NA'
-
-            if (acqMode.includes('DIRECT') || acqMode.includes('PURCHASE')) {
-              directPurchaseArea = shareAcres.toFixed(4)
-              directPurchaseRef = 'Direct Purchase'
-            } else if (acqMode.includes('LA') || acqMode.includes('RFCTLARR')) {
-              laArea = shareAcres.toFixed(4)
-              cbaLaRef = 'LA Act'
-            } else if (acqMode.includes('CBA')) {
-              cbaArea = shareAcres.toFixed(4)
-              cbaLaRef = 'CBA Act'
-            } else {
-              directPurchaseArea = shareAcres.toFixed(4)
-              directPurchaseRef = 'Direct Purchase'
-            }
-
-            mouzaSet.add(mouza)
-            plotNoSet.add(displayPlotNo)
-
-            tableRows.push({
-              SlNo: slIdx++,
-              NomineeName: p.nominee_name || 'N/A',
-              LandOwnerName: cOwnerName,
-              RelationWithNominee: p.relationship_with_landloser || 'N/A',
-              MouzaName: mouza,
-              PlotNumber: displayPlotNo,
-              PlotNo: displayPlotNo,
-              TotalPlotArea: pl.total_ror_area ? Number(pl.total_ror_area).toFixed(4) : shareAcres.toFixed(4),
-              KhatianNo: khatianNo,
-              OwnShareArea: pl.own_share_acres ? Number(pl.own_share_acres).toFixed(4) : shareAcres.toFixed(4),
-              OwnershipSource: 'Inherited',
-              OwnershipReference: 'RS/LR Record',
-              DirectPurchaseArea: directPurchaseArea,
-              CBAArea: cbaArea,
-              LAArea: laArea,
-              TotalArea: shareAcres.toFixed(4),
-              DirectPurchaseReference: directPurchaseRef,
-              CBALAReference: cbaLaRef,
-              Remarks: 'NA',
+        const activeClaims = targetContrib && primaryClaim ? [primaryClaim] : claims
+        for (const claim of activeClaims) {
+          for (const pl of claim.form_i_claim_plot ?? []) {
+            const row = this.buildPlotRow({
+              slNo: slIdx++,
+              pool,
+              matchedClaim: claim,
+              matchedPlot: pl,
+              contrib: null,
+              shareAcres: Number(pl.own_share_acres ?? 0),
+              ownersById,
+              plotSchedulesByKey,
+              fallbackLandLoserName: landLoserName,
             })
+            if (row.MouzaName && row.MouzaName !== FORM_A_CONFIG.notAvailableLabel) {
+              mouzaSet.add(row.MouzaName)
+            }
+            tableRows.push(row)
           }
         }
       }
 
-      const allMouzasStr = Array.from(mouzaSet).filter(Boolean).join(', ') || 'NA'
+      const allMouzasStr =
+        Array.from(mouzaSet).filter(Boolean).join(', ') || FORM_A_CONFIG.notAvailableLabel
 
-      // Direct database lookup for PAN number to bypass any stale ORM client mapping
-      let nomineePan = (p as any).nominee_pan_no
-      if (!nomineePan && p?.id) {
-        try {
-          const rawRows: any = await db.$queryRawUnsafe(
-            `SELECT nominee_pan_no FROM public.nominee_pool WHERE id = $1 LIMIT 1`,
-            p.id
-          )
-          if (rawRows?.[0]?.nominee_pan_no) {
-            nomineePan = rawRows[0].nominee_pan_no
-          }
-        } catch (_) {}
-      }
-      if (!nomineePan && context?.form_data) {
-        nomineePan = context.form_data.NomineePanNo || context.form_data.nominee_pan_no || context.form_data.pan_no || context.form_data.PANNumber
-      }
+      const directPurchaseRefs = Array.from(
+        new Set(
+          tableRows
+            .map((r) => r.DirectPurchaseReference)
+            .filter(
+              (ref) =>
+                ref &&
+                ref !== FORM_A_CONFIG.emptyRefLabel &&
+                ref !== FORM_A_CONFIG.notAvailableLabel
+            )
+        )
+      )
+      const cbaLaRefs = Array.from(
+        new Set(
+          tableRows
+            .map((r) => r.CBALAReference)
+            .filter(
+              (ref) =>
+                ref &&
+                ref !== FORM_A_CONFIG.emptyRefLabel &&
+                ref !== FORM_A_CONFIG.notAvailableLabel
+            )
+        )
+      )
 
-      const nomineePanNoUpper = nomineePan && nomineePan !== 'N/A' && nomineePan !== 'null'
-        ? String(nomineePan).toUpperCase()
-        : 'N/A'
-
-      const nomineeAddress = p.present_address
-        ? (p.present_address === p.permanent_address || !p.permanent_address ? p.present_address : `${p.present_address} & ${p.permanent_address}`)
-        : 'N/A'
+      const offeredAreaVal = targetContrib ? Number(targetContrib.share_acres ?? 0) : pooledAcreage
+      const formattedOfferedArea = formatFixedNumber(offeredAreaVal, FORM_A_CONFIG.areaDecimals)
+      const formattedPooledArea = formatFixedNumber(pooledAcreage, FORM_A_CONFIG.areaDecimals)
 
       return {
         fields: {
+          ApplicationId: pool.pool_id,
+          ApplicationCode: app?.application_code || pool.pool_id,
           ApplicantPhoto: photoBuffer || null,
-          LandLoserName: landloserName,
-          FatherName: landloserFatherName,
-          PresentAddress: landloserPresentAddr,
-          PermanentAddress: landloserPermAddr,
-          VoterCardNo: landloserEpicNo,
-          VoterNo: landloserEpicNo,
-          VoterId: landloserEpicNo,
-          AadhaarNo: landloserAadhaarNo,
-          Occupation: landloserOccupation,
+          LandLoserName: landLoserName,
+          FatherName: landLoserFatherName,
+          PresentAddress: landLoserPresentAddr,
+          PermanentAddress: landLoserPermAddr,
+          VoterCardNo: landLoserEpicNo,
+          VoterNo: landLoserEpicNo,
+          VoterId: landLoserEpicNo,
+          AadhaarNo: landLoserAadhaarNo,
+          Occupation: landLoserOccupation,
           SlNo: 1,
-          NomineeName: p.nominee_name || 'N/A',
+          NomineeName: nomineeDisplayName,
           NomineeBlockName: nomineeNameUpper,
-          LandOwnerName: landloserName,
-          RelationWithNominee: p.relationship_with_landloser || 'N/A',
+          LandOwnerName: landLoserName,
+          RelationWithNominee:
+            pool.relationship_with_landloser || FORM_A_CONFIG.notAvailableLabel,
           MouzaName: allMouzasStr,
-          DirectPurchaseReference: tableRows.some(r => r.DirectPurchaseArea !== 'NA' && r.DirectPurchaseArea !== '0.0000') ? 'Direct Purchase' : 'NA',
-          CBALAReference: tableRows.some(r => r.CBAArea !== 'NA' && r.CBAArea !== '0.0000') ? 'CBA Act' : (tableRows.some(r => r.LAArea !== 'NA' && r.LAArea !== '0.0000') ? 'LA Act' : 'NA'),
-          Remarks: 'NA',
-          TotalOfferedArea: (targetContrib ? Number(targetContrib.share_acres ?? 0) : pooledAcreage).toFixed(4),
-          GrandTotalLand: (targetContrib ? Number(targetContrib.share_acres ?? 0) : pooledAcreage).toFixed(4),
-          TotalPooledArea: pooledAcreage.toFixed(4),
+          DirectPurchaseReference:
+            directPurchaseRefs.length > 0
+              ? directPurchaseRefs.join(', ')
+              : FORM_A_CONFIG.emptyRefLabel,
+          CBALAReference:
+            cbaLaRefs.length > 0 ? cbaLaRefs.join(', ') : FORM_A_CONFIG.emptyRefLabel,
+          Remarks: FORM_A_CONFIG.emptyRefLabel,
+          TotalOfferedArea: formattedOfferedArea,
+          GrandTotalLand: formattedOfferedArea,
+          TotalPooledArea: formattedPooledArea,
           NomineeFatherName: nomineeFatherNameUpper,
-          NomineeDOB: formatDOB(p.date_of_birth),
+          NomineeDOB: formattedNomineeDob,
           NomineeAddress: nomineeAddress,
-          NomineeGender: p.gender || 'N/A',
-          CommunityCategory: p.caste_category || 'General',
+          NomineeGender: nomineeGender,
+          CommunityCategory: communityCategory,
           NomineePanNo: nomineePanNoUpper,
           NominationReason: nominationReasonStr,
         },
@@ -443,38 +403,42 @@ export class FormAResolver implements IDocumentResolver {
           NomineePlotTable: tableRows,
         },
       }
-    } catch (err: any) {
-      console.error('Error resolving FormAResolver:', err)
+    } catch (err: unknown) {
+      console.error(
+        'Error resolving FormAResolver:',
+        err instanceof Error ? err.message : String(err)
+      )
       return {
         fields: {
           ApplicantPhoto: '',
-          LandLoserName: 'N/A',
-          FatherName: 'N/A',
-          PresentAddress: 'N/A',
-          PermanentAddress: 'N/A',
-          VoterCardNo: 'N/A',
-          VoterNo: 'N/A',
-          VoterId: 'N/A',
-          AadhaarNo: 'N/A',
-          Occupation: 'N/A',
+          LandLoserName: FORM_A_CONFIG.notAvailableLabel,
+          FatherName: FORM_A_CONFIG.notAvailableLabel,
+          PresentAddress: FORM_A_CONFIG.notAvailableLabel,
+          PermanentAddress: FORM_A_CONFIG.notAvailableLabel,
+          VoterCardNo: FORM_A_CONFIG.notAvailableLabel,
+          VoterNo: FORM_A_CONFIG.notAvailableLabel,
+          VoterId: FORM_A_CONFIG.notAvailableLabel,
+          AadhaarNo: FORM_A_CONFIG.notAvailableLabel,
+          Occupation: FORM_A_CONFIG.notAvailableLabel,
           SlNo: 1,
-          NomineeName: 'Error Loading',
-          NomineeBlockName: 'N/A',
-          LandOwnerName: 'N/A',
-          RelationWithNominee: 'N/A',
-          MouzaName: 'N/A',
-          DirectPurchaseReference: 'NA',
-          CBALAReference: 'NA',
-          Remarks: 'NA',
-          TotalOfferedArea: '0.0000',
-          GrandTotalLand: '0.0000',
-          NomineeFatherName: 'N/A',
-          NomineeDOB: 'N/A',
-          NomineeAddress: 'N/A',
-          NomineeGender: 'N/A',
-          CommunityCategory: 'General',
-          NomineePanNo: 'N/A',
-          NominationReason: 'N/A',
+          NomineeName: FORM_A_CONFIG.errorNomineeLabel,
+          NomineeBlockName: FORM_A_CONFIG.notAvailableLabel,
+          LandOwnerName: FORM_A_CONFIG.notAvailableLabel,
+          RelationWithNominee: FORM_A_CONFIG.notAvailableLabel,
+          MouzaName: FORM_A_CONFIG.notAvailableLabel,
+          DirectPurchaseReference: FORM_A_CONFIG.emptyRefLabel,
+          CBALAReference: FORM_A_CONFIG.emptyRefLabel,
+          Remarks: FORM_A_CONFIG.emptyRefLabel,
+          TotalOfferedArea: formatFixedNumber(0, FORM_A_CONFIG.areaDecimals),
+          GrandTotalLand: formatFixedNumber(0, FORM_A_CONFIG.areaDecimals),
+          TotalPooledArea: formatFixedNumber(0, FORM_A_CONFIG.areaDecimals),
+          NomineeFatherName: FORM_A_CONFIG.notAvailableLabel,
+          NomineeDOB: FORM_A_CONFIG.notAvailableLabel,
+          NomineeAddress: FORM_A_CONFIG.notAvailableLabel,
+          NomineeGender: FORM_A_CONFIG.notAvailableLabel,
+          CommunityCategory: FORM_A_CONFIG.defaultCommunityCategory,
+          NomineePanNo: FORM_A_CONFIG.notAvailableLabel,
+          NominationReason: FORM_A_CONFIG.notAvailableLabel,
         },
         tables: {
           NominatedPlots: [],
@@ -484,6 +448,122 @@ export class FormAResolver implements IDocumentResolver {
       }
     }
   }
-}
 
-
+  private buildPlotRow(params: BuildPlotRowParams): Record<string, any> {
+    const {
+      slNo,
+      pool,
+      matchedClaim,
+      matchedPlot,
+      contrib,
+      shareAcres,
+      ownersById,
+      plotSchedulesByKey,
+      fallbackLandLoserName,
+    } = params
+
+    const scheduleIdKey = contrib?.share_register?.schedule_id ?? matchedPlot?.plot_schedule_id
+    const plotIdKey = contrib?.share_register?.plot_id ?? matchedPlot?.plot_id ?? contrib?.plot_id
+    const rawPlotNo = matchedPlot?.plot_no ?? ''
+
+    const schedule =
+      (scheduleIdKey ? plotSchedulesByKey[`schedule:${scheduleIdKey}`] : undefined) ??
+      (plotIdKey ? plotSchedulesByKey[`plot_id:${plotIdKey}`] : undefined) ??
+      (rawPlotNo ? plotSchedulesByKey[`plot_no:${rawPlotNo}`] : undefined) ??
+      null
+
+    const sourcePlotNo = rawPlotNo || schedule?.plot_no || schedule?.plot_number || ''
+    const displayPlotNo = schedule?.plot_number
+      ? schedule.plot_number
+      : sourcePlotNo
+      ? getDisplayPlotNo(
+          sourcePlotNo,
+          schedule?.state_lgd,
+          schedule?.mouza_lgd,
+          schedule?.plot_ty ?? matchedPlot?.khatian_type
+        )
+      : FORM_A_CONFIG.notAvailableLabel
+
+    const mouzaName = schedule?.mouza?.mouza_en || FORM_A_CONFIG.notAvailableLabel
+    const khatianNo = matchedPlot?.khatian_no || FORM_A_CONFIG.notAvailableLabel
+
+    const totalPlotAreaVal = formatFixedNumber(
+      matchedPlot?.total_ror_area ?? schedule?.total_ror_area ?? shareAcres,
+      FORM_A_CONFIG.areaDecimals
+    )
+    const ownShareAreaVal = formatFixedNumber(
+      matchedPlot?.own_share_acres ?? shareAcres,
+      FORM_A_CONFIG.areaDecimals
+    )
+    const formattedShareArea = formatFixedNumber(shareAcres, FORM_A_CONFIG.areaDecimals)
+
+    const rawOwnershipSource = matchedClaim?.ownership_source
+    const ownershipSourceLabel =
+      (rawOwnershipSource && FORM_A_CONFIG.ownershipSourceLabels[rawOwnershipSource]) ||
+      rawOwnershipSource ||
+      FORM_A_CONFIG.notAvailableLabel
+
+    const ownershipReference =
+      matchedPlot?.link_deed_no ||
+      matchedPlot?.khatian_no ||
+      (rawOwnershipSource && FORM_A_CONFIG.ownershipReferenceDefaults[rawOwnershipSource]) ||
+      FORM_A_CONFIG.emptyRefLabel
+
+    const acqModeId =
+      schedule?.acq_proposal?.acq_mode_id ?? contrib?.share_register?.acq_mode_id ?? null
+    const dbMethod = schedule?.acq_proposal?.acqu_mode?.aquisition_method?.trim()
+    const configMethod =
+      acqModeId != null ? FORM_A_CONFIG.acqModeReferenceLabels[Number(acqModeId)] : undefined
+    const proposalNo = schedule?.acq_proposal?.proposal_no?.trim()
+    const baseAcqLabel = dbMethod || configMethod || ''
+    const acqRefLabel =
+      proposalNo && baseAcqLabel
+        ? `${baseAcqLabel} (${proposalNo})`
+        : proposalNo || baseAcqLabel || FORM_A_CONFIG.emptyRefLabel
+
+    let directPurchaseArea: string = FORM_A_CONFIG.emptyRefLabel
+    let cbaArea: string = FORM_A_CONFIG.emptyRefLabel
+    let laArea: string = FORM_A_CONFIG.emptyRefLabel
+    let directPurchaseRef: string = FORM_A_CONFIG.emptyRefLabel
+    let cbaLaRef: string = FORM_A_CONFIG.emptyRefLabel
+
+    if (acqModeId === ACQ_MODE_ID.CBA) {
+      cbaArea = formattedShareArea
+      cbaLaRef = acqRefLabel
+    } else if (acqModeId === ACQ_MODE_ID.RFCTLARR || acqModeId === ACQ_MODE_ID.LA_ACT_1948) {
+      laArea = formattedShareArea
+      cbaLaRef = acqRefLabel
+    } else if (acqModeId != null) {
+      directPurchaseArea = formattedShareArea
+      directPurchaseRef = acqRefLabel
+    }
+
+    const rowOwnerId =
+      matchedClaim?.owner_id ?? contrib?.share_register?.owner_id ?? contrib?.owner_id ?? null
+    const plotOwnerProfile = rowOwnerId ? ownersById[rowOwnerId] : null
+    const plotOwnerName =
+      plotOwnerProfile?.full_name || matchedClaim?.claimant_name || fallbackLandLoserName
+
+    return {
+      SlNo: slNo,
+      NomineeName: pool.nominee_name || FORM_A_CONFIG.notAvailableLabel,
+      LandOwnerName: plotOwnerName,
+      RelationWithNominee: pool.relationship_with_landloser || FORM_A_CONFIG.notAvailableLabel,
+      MouzaName: mouzaName,
+      PlotNumber: displayPlotNo,
+      PlotNo: displayPlotNo,
+      TotalPlotArea: totalPlotAreaVal,
+      KhatianNo: khatianNo,
+      OwnShareArea: ownShareAreaVal,
+      OwnershipSource: ownershipSourceLabel,
+      OwnershipReference: ownershipReference,
+      DirectPurchaseArea: directPurchaseArea,
+      CBAArea: cbaArea,
+      LAArea: laArea,
+      TotalArea: formattedShareArea,
+      DirectPurchaseReference: directPurchaseRef,
+      CBALAReference: cbaLaRef,
+      Remarks: FORM_A_CONFIG.emptyRefLabel,
+    }
+  }
+}
