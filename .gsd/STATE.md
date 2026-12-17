@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-15T12:15:00+05:30
+updated: 2026-12-16T14:15:00+05:30
 ---
 
 # Project State
@@ -7,18 +7,30 @@ updated: 2026-12-15T12:15:00+05:30
 ## Current Position
 
 **Milestone:** m2-dp-mode6-hardening
-**Phase:** 17 & 18 Planned (`17-01`–`17-04` and `18-01`–`18-09` ready for execution)
-**Status:** Phase 17 Planned (`17-01`–`17-04`; Wave 4 `17-04` scope-gated) + Phase 18 Planned (`18-01`–`18-09` Waves 1–8)
-**Plan:** Phase 16 Wave 4 executed (`16.01`–`16.08` complete on disk; awaiting DB auth fix for `schema-map.md` refresh); Phase 17 (`17-01`–`17-04`) and Phase 18 (`18-01`–`18-09`) authored and plan-checked.
+**Phase:** 17 In Progress (`17-01` & `17-02` executed on disk; `17-03`–`17-03C` Production-Readiness Slice Waves 3–5 ready; deferred `17-04` Wave 6; Phase 18 `18-01`–`18-09` Planned; Phase 19 `19-01`–`19-05` Planned, 0/5 executed)
+**Status:** Phase 17 Wave 2 (`17-02-PLAN.md`) executed on disk (`2/6` plans done; uncommitted pending review; `M117` & `M118` ready for manual DB review)
+**Plan:** `17-02` executed on disk (14 `src/` files + `acq-mode.test.ts` + `README.md` edited; `M118_convergence_dp_payment_ready.sql` + `17-02-SUMMARY.md` created); `17-03` next.
 
 ## Last Action
 
-Planned **Phase 18 (`Generic Core Workflow Spine & Plugin SPI Refactoring`)** (`18-01-PLAN.md`–`18-09-PLAN.md` across Waves 1–8) and registered it in `.gsd/ROADMAP.md`, incorporating explicit shared-file coordination cross-notes with Phase 17 (`17-01`, `17-02`, `17-04`). Earlier planned Phase 17 (`M2 Direct Purchase Mode 6 Hardening & Modes 3/4/5 Separation`):
-- Authored `.gsd/phases/17/17-01-PLAN.md` (Wave 1 — D6, D7, D9 & flow hygiene + `M116` SQL plan)
-- Authored `.gsd/phases/17/17-02-PLAN.md` (Wave 2 — D2, D3, D4, D5 guards, anti-spoof `autoProgressable`, payment & mutation gates, `PAYMENT_READY` convergence + `M117` SQL plan)
-- Authored `.gsd/phases/17/17-03-PLAN.md` (Wave 3 — D8 canonical claims-eligible states SSoT, D2–D9 regression suite, docs & `.agent-memory/` sync)
-- Authored `.gsd/phases/17/17-04-PLAN.md` (Wave 4 Scope-Gated — D10 Modes 3/4/5 separation from `LAND_SCHEDULE_DP` + `M118` SQL plan)
-- Registered Phase 17 in `.gsd/ROADMAP.md`.
+Executed **Phase 17 Wave 2 (`17-02-PLAN.md`)** on disk (uncommitted by request; `M118` SQL authored for manual DBA review and not executed):
+- `src/modules/land-acquisition/workflow/landAcquisition.guards.ts` & `src/application/use-cases/land-acquisition/AdvanceLandAcquisitionWorkflowUseCase.ts` — fail-closed `deedVerified` (removed `ctx.meta.deed_reg_no` bypass), `FORM_VII` `WORKFLOW_STAGE.DRAFTING` / `CROSS_COLLIERY_VERIFICATION` signature lookup, removed duplicate deed check + stripped `bypassGuards`/`autoProgressed`
+- `src/core/workflow/services/ManualMilestoneService.ts`, `src/app/api/workflow/spine/route/route.ts`, `src/core/workflow/spine/engine.ts`, `src/core/workflow/services/ProposalMilestoneProgressionService.ts` — atomic `deed_reg_no` + `deed_reg_dt` persistence (`P2002` guard) before milestone auto-progression, HTTP 403 + stripping of reserved `meta` keys on `/api/workflow/spine/route`, `accessMode === 'user'` anti-spoof guard in `engine.ts` with `worker` scope propagation for server progression
+- `src/core/workflow/flows/landAcquisition.flow.ts`, `src/lib/utils/acq-mode.ts`, `src/modules/land-acquisition/application/use-cases/FreezeAcquisitionBaselineUseCase.ts`, `src/modules/land-acquisition/services/SatelliteFreezeService.ts`, `tests/unit/lib/acq-mode.test.ts` — D2/D3/D5 flow gates (`EXECUTE_DEED` manual, `FORWARD_PAYMENT` & `APPLY_MUTATION` & `PUBLISH` requiredMilestones/guards), shared DB-valid `chk_sf_event` normalizers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`)
+- `src/application/use-cases/land-acquisition/ReleasePlotsToM3UseCase.ts`, `src/modules/land-acquisition/application/use-cases/OpenClaimsWindowUseCase.ts`, `src/modules/land-acquisition/workflow/index.ts` — atomic vesting plot/share release (`GAZETTE_S11_PUBLISHED`, `SEC19_PUBLISHED`, DP claim-first `DEED_EXECUTED`), `preserveProposalStatus`, `claims.share_register.register_locked_ts` & `claims.notification_publication`, idempotent terminal `PUBLISHED`, removed broken `employment_nominee_pool_contribution` & non-existent `m3_triggered_*` writes, progressive `overall_status` sync
+- `src/modules/disbursement/services/ConvergenceService.ts`, `db/migrations/M118_convergence_dp_payment_ready.sql`, `db/migrations/README.md` — Mode 6 `PAYMENT_READY` Pillar 1 acceptance + BR-4 Pillar 3 hardening, manual SQL `M118` & registry
+- `.gsd/phases/17/17-02-SUMMARY.md` & `.gsd/ROADMAP.md` (`17-02` checked, `2/6`)
+
+Prior action executed **Phase 17 Wave 1 (`17-01-PLAN.md`)** (`17-01-SUMMARY.md`).
+
+Prior planning updated **Phase 17 (`M2 Direct Purchase Mode 6 Hardening, Live Vesting/Freeze Fixes & Safe Cleanup`)** to incorporate sequential migration renumbering (`M117` / `M118` / deferred `M119` since `M116` already exists on disk), verified live fixes 1–4, and safe zero-caller dead-code cleanup across Waves 1–5 (keeping `17-04` Modes 3/4/5 separation deferred in Wave 6):
+- Updated `.gsd/phases/17/17-01-PLAN.md` (Wave 1 — D6, D7, D9, Fix 1 `ProposalMilestoneProgressionService` canonical/legacy matching + M4/M7 `autoProgressable`, `RFT_S19_NOTIFIED`/`DP_DEED_EXECUTED` alignment, `M117_dp_milestone_alignment_and_deps.sql`)
+- Updated `.gsd/phases/17/17-02-PLAN.md` (Wave 2 — D2–D5, Fix 2 `chk_sf_event` `'S9_NOTIFIED'`/`'S19_NOTIFIED'`/`'DEED_EXECUTED'` freeze fixes, Fix 3 atomic CBA `GAZETTE_S11_PUBLISHED` & RFCTLARR `SEC19_PUBLISHED` plot/share release via `ReleasePlotsToM3UseCase` + `notification_publication` + DP claim-first replacing `employment_nominee_pool_contribution`, Fix 4 `FORM_VII` `DRAFTING` signature lookup in `landAcquisition.guards.ts`, `M118_convergence_dp_payment_ready.sql`)
+- Updated `.gsd/phases/17/17-03-PLAN.md` (Wave 3 — D8 `claims.config.ts` SSoT w/ `GAZETTE_S11_PUBLISHED` for CBA, `TriggerM3ClaimsUseCase` schema-safe writes, Fix 4 UI role/tier cleanup in `ProposalHeaderBar`/`AcquisitionDetail`/`AcquisitionDetailTabs`, updated `m2-to-m3-handoff.test.ts` + `milestone-overhaul-phase2.test.ts` + `SatelliteFreezeService.test.ts`, comprehensive `dp-mode6-hardening.test.ts`)
+- Authored `.gsd/phases/17/17-03B-PLAN.md` (Wave 4 — Safe Zero-Caller Dead-Code & `*_PHASE` Cleanup: delete `RoutingResolverRegistry.ts`, `WorkflowReactionService.ts`, `ChecklistTaskSpawnerService.ts`, `ProcessInstanceService.ts`, `WorkflowActionHistoryService.ts`; trim `src/core/workflow/index.ts` & 5 unused `*_PHASE` constants in `workflow-stages.ts` while preserving `POOLING`/`THRESHOLD_MET`, `STEP_GROUPS_CONFIG`, `WORKFLOW_STATE_TO_DOC_PHASE`, `PrismaWorkflowTaskRepository`, `StepTrackingService`, `EntityPrerequisiteRegistry`; clean 6 unit tests)
+- Authored `.gsd/phases/17/17-03C-PLAN.md` (Wave 5 — Delete zero-caller `AdvanceLandAcquisitionWorkflowUseCase.ts`, migrate `spine-endpoints.test.ts` & `land-acquisition-spine.test.ts` to `WorkflowSpineEngine`, synchronize `docs/land-acquisition.md`, `docs/m2.md`, `.agent-memory/decisions.md` `DEC-64`, `.agent-memory/business-rules.md` `BR-67`/`BR-68`, and verify `schema-memory-fresh.test.ts` + `tsc --noEmit`)
+- Updated `.gsd/phases/17/17-04-PLAN.md` (Wave 6 — `[DEFERRED POST-PRODUCTION — SCOPE-GATED]`, sequential `M119_separate_govt_forest_acq_modes.sql`)
+- Reconciled `.gsd/ROADMAP.md` Phase 17 summary (`0/6`).
 
 Prior action completed **Phase 16 Wave 4** (`16-07-PLAN.md` & `16-08-PLAN.md`):
 - **`16.07`**: Frontend UI + Unit advisory `PROPOSAL_DRAFTED` form + `GM_LRE` Appoint modal + `NomineeDocumentCenterModal` remove/rollback & `NomineeDashboardView` Form-A completeness badges + en/hi/bn translations
@@ -36,11 +48,12 @@ Key deliverables in 16.08:
 
 ## Next Steps
 
-1. Execute Phase 17 Wave 1 (`17-01-PLAN.md`), Wave 2 (`17-02-PLAN.md`), and Wave 3 (`17-03-PLAN.md`), reviewing & executing manual SQL migrations `M116` and `M117` before `npx prisma db pull && npx prisma generate`.
-2. Confirm with user before executing Phase 17 Wave 4 (`17-04-PLAN.md` — Modes 3/4/5 separation + `M118` SQL).
+1. Review & execute `db/migrations/M117_dp_milestone_alignment_and_deps.sql` and `db/migrations/M118_convergence_dp_payment_ready.sql` manually against PostgreSQL, then continue Phase 17 Production-Readiness M2 Slice Waves 3–5 (`17-03-PLAN.md` -> `17-03B-PLAN.md` -> `17-03C-PLAN.md`), running `npx prisma db pull && npx prisma generate` after manual DB migration review if needed.
+2. Keep Phase 17 Wave 6 (`17-04-PLAN.md` — Modes 3/4/5 separation + `M119` SQL) deferred post-production unless explicitly unlocked by user decision.
 3. Execute Phase 18 Waves 1–8 (`18-01-PLAN.md`–`18-09-PLAN.md`) in dependency order (`18-01` -> `18-02` -> `18-03` -> `18-04` -> `18-05` -> `[18-06 || 18-07]` -> `18-08` -> `18-09`), preserving Phase 17 cross-note invariants on shared files.
-4. Regenerate `.agent-memory/schema-map.md` via `npx tsx scripts/audit/generate-schema-memory.ts` once `DATABASE_URL` password authentication is restored, and run `npx vitest run tests/unit/memory/schema-memory-fresh.test.ts` + `npx tsc --noEmit`.
-5. Resume remaining Phase 14 Wave 6 (`14.10`) and Phase 16 roadmap reconciliation (`ROADMAP.md` Phase 16 checkboxes).
+4. Execute Phase 19 Waves 1–4 (`19-01-PLAN.md`–`19-05-PLAN.md`, 0/5 executed) in dependency order (`19-01` -> `[19-02 || 19-03]` -> `19-04` -> `19-05`).
+5. Regenerate `.agent-memory/schema-map.md` via `npx tsx scripts/audit/generate-schema-memory.ts` once `DATABASE_URL` password authentication is restored, and run `npx vitest run tests/unit/memory/schema-memory-fresh.test.ts` + `npx tsc --noEmit`.
+6. Resume remaining Phase 14 Wave 6 (`14.10`) and Phase 16 roadmap reconciliation (`ROADMAP.md` Phase 16 checkboxes).
 
 ## Active Decisions
 
