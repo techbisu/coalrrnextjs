@@ -1,3 +1,6 @@
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { CLAIM_OWNERSHIP_SOURCES } from '@/core/config/claims.config'
+
 /**
  * Document Engine Module Configuration (COALRR spec §2.3).
  *
@@ -74,3 +77,57 @@ export const documentEngineConfig = {
   defaultPageSize: Number(process.env.DOC_ENGINE_PAGE_SIZE ?? 20),
   maxPageSize: Number(process.env.DOC_ENGINE_MAX_PAGE_SIZE ?? 100),
 } as const
+
+export const OWNERSHIP_SOURCE_LABELS: Record<string, string> = {
+  [CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER]: 'Recorded Owner (RoR)',
+  [CLAIM_OWNERSHIP_SOURCES.INHERITED]: 'Inherited / Legal Heir',
+  [CLAIM_OWNERSHIP_SOURCES.POST_NOTIFICATION_TRANSFEREE]: 'Post-Notification Transferee',
+  [CLAIM_OWNERSHIP_SOURCES.UNREGISTERED_CLAIMANT]: 'Unregistered Claimant (Pending Adjudication)',
+  HEIR: 'Inherited / Legal Heir',
+  LEGAL_HEIR: 'Legal Heir',
+  TRANSFEREE: 'Transferee',
+  MUTATION_PENDING: 'Mutation Pending',
+} as const
+
+export const OWNERSHIP_REFERENCE_DEFAULTS: Record<string, string> = {
+  [CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER]: 'RoR / Khatian Record',
+  [CLAIM_OWNERSHIP_SOURCES.INHERITED]: 'Succession / RoR Record',
+  [CLAIM_OWNERSHIP_SOURCES.POST_NOTIFICATION_TRANSFEREE]: 'Registered Transfer Deed',
+  [CLAIM_OWNERSHIP_SOURCES.UNREGISTERED_CLAIMANT]: 'Claimant Supporting Record',
+  HEIR: 'Succession / RoR Record',
+  LEGAL_HEIR: 'Heirship / Succession Record',
+  TRANSFEREE: 'Registered Transfer Deed',
+  MUTATION_PENDING: 'Mutation Application Pending',
+} as const
+
+export const ACQ_MODE_REFERENCE_LABELS: Record<number, string> = {
+  [ACQ_MODE_ID.CBA]: 'CBA (A&D) Act',
+  [ACQ_MODE_ID.RFCTLARR]: 'RFCTLARR Act, 2013',
+  [ACQ_MODE_ID.GOVT_TRANSFER]: 'Govt. Land Transfer',
+  [ACQ_MODE_ID.LEASE_GOVT]: 'Govt. Lease',
+  [ACQ_MODE_ID.FOREST_DIVERSION]: 'Forest Land Diversion',
+  [ACQ_MODE_ID.DIRECT_PURCHASE]: 'Direct Purchase',
+  [ACQ_MODE_ID.INHERITED_LAND]: 'Inherited Land',
+  [ACQ_MODE_ID.LA_ACT_1948]: 'LA Act',
+  [ACQ_MODE_ID.LEASE_TENANCY]: 'Lease Tenancy',
+} as const
+
+export const FORM_A_DEFAULTS = {
+  notAvailableLabel: 'N/A',
+  emptyRefLabel: '-',
+  errorNomineeLabel: 'Error Loading',
+  defaultCommunityCategory: 'General',
+  employmentThresholdAcres: 2.0,
+  areaDecimals: 4,
+  panMaskPrefix: 'XXXXXX',
+  notFoundStatus: 'NOT_FOUND',
+} as const
+
+export const FORM_A_CONFIG = {
+  ...FORM_A_DEFAULTS,
+  ownershipSourceLabels: OWNERSHIP_SOURCE_LABELS,
+  ownershipReferenceDefaults: OWNERSHIP_REFERENCE_DEFAULTS,
+  acqModeReferenceLabels: ACQ_MODE_REFERENCE_LABELS,
+} as const
+
+export const formAConfig = FORM_A_CONFIG

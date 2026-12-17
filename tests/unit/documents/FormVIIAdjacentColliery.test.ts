@@ -12,6 +12,8 @@ describe('FormVIIResolver Adjacent Colliery Population Tests', () => {
     getPlots: vi.fn(),
     getAllMines: vi.fn(),
     getAllAreas: vi.fn(),
+    getFormAContext: vi.fn(),
+    getFileStoragePath: vi.fn(),
   }
 
   const resolver = new FormVIIResolver(mockQueryService)
