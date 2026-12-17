@@ -413,8 +413,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Validate payload against strict CitizenEmploymentApplySchema
-    const parseResult = CitizenEmploymentApplySchema.safeParse(body)
+    // Validate payload against strict ApplyEmploymentSchema
+    const { ApplyEmploymentSchema } = await import('@/shared/schemas/employment-application.schema')
+    const parseResult = ApplyEmploymentSchema.safeParse(body)
     if (!parseResult.success) {
       return NextResponse.json(
         {
@@ -442,7 +443,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Resolve ApplyEmploymentUseCase from DI container
+    // Delegate strictly through Container.applyEmploymentUseCase (enforces THRESHOLD_MET + apply_button_unlocked + 100% Form-A)
     const result = await Container.applyEmploymentUseCase.execute({
       pool_id: data.pool_id,
       actor_id: citizen.id || citizen.pan_number || 'CITIZEN_CANDIDATE',

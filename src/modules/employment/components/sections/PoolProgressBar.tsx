@@ -25,7 +25,7 @@ const STATUS_CONFIG: Record<string, { bar: string; badge: string; icon: React.Re
     label: 'Threshold Met',
   },
   CONSUMED: {
-    bar: '[&>div]:bg-muted400',
+    bar: '[&>div]:bg-muted',
     badge: 'bg-muted text-muted-foreground border-border',
     icon: <Archive className="w-3 h-3 mr-1" />,
     label: 'Consumed',

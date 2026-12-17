@@ -15,6 +15,10 @@ export interface StateMeta {
 export const DEFAULT_STATE_META: Record<string, StateMeta> = {
   DRAFT:                { label: 'Draft',                color: 'bg-muted text-foreground border-border dark:bg-muted dark:text-foreground', icon: 'FileEdit' },
   DRAFTING:             { label: 'Drafting',             color: 'bg-muted text-foreground border-border dark:bg-muted dark:text-foreground', icon: 'FileEdit' },
+  // Canonical Part B2 employment application states (Plan 16.07 Task 1)
+  ACCEPTED:             { label: 'Accepted (Intake)',    color: 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground', icon: 'Send', description: 'Application accepted at intake desk' },
+  PROPOSAL_DRAFTED:     { label: 'Unit Advisory Draft',  color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground', icon: 'ShieldCheck', description: 'Unit advisory proposal drafted (SOP Step 7.F)' },
+  APPLICATION_SUBMITTED:{ label: 'Application Submitted', color: 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground', icon: 'ClipboardCheck', description: 'Pool submitted for employment processing' },
   APC_VETTING:          { label: 'APC Vetting',          color: 'bg-warning-100 text-warning-800 border-warning-300 dark:bg-warning-900/40 dark:text-warning-300 dark:border-warning-700', icon: 'ShieldCheck', description: 'Area Purchase Committee Vetting' },
   SANCTION_APPROVED:    { label: 'Sanction Approved',    color: 'bg-success-100 text-success-800 border-success-300 dark:bg-success-900/40 dark:text-success-300 dark:border-success-700', icon: 'Award', description: 'General Manager Sanction Approved' },
   PAYMENT_READY:        { label: 'Payment Ready',        color: 'bg-success-100 text-success-800 border-success-300 dark:bg-success-900/40 dark:text-success-300 dark:border-success-700', icon: 'CheckCircle2', description: 'Payment Ready / Disbursal Authorized' },

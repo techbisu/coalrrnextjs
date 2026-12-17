@@ -2,10 +2,11 @@
 // POST /api/claims/nomination-form-a — Submit / save Nomination Form-A nomination
 // PATCH /api/claims/nomination-form-a — Attach physically signed Form-A document instance
 import { NextRequest } from 'next/server'
-import { ok, badRequest, forbidden, serverError, readJson } from '../../_lib'
+import { ok, badRequest, serverError, readJson } from '../../_lib'
 import { db } from '@/lib/db'
-import { getClaimsUseCase, attachSignedFormAUseCase } from '@/infrastructure/di/Container'
+import { getClaimsUseCase } from '@/infrastructure/di/Container'
 import { nomineeClaimSchema } from '@/shared/schemas/nominee-claim.schema'
+import { AttachSignedFormASchema } from '@/shared/schemas/nominee-pool.schema'
 import { randomUUID } from 'crypto'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
@@ -16,7 +17,7 @@ import { employmentConfig } from '@/core/config/employment.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { getCurrentCitizen, type CitizenAuthUser } from '@/lib/citizen-auth'
 import { nowEpoch } from '@/shared/utils/epoch'
-import { normalizePoolApplications } from '@/shared/utils/employment.utils'
+import { attachSignedFormAUseCase } from '@/infrastructure/di/modules/employment.di'
 
 export async function GET() {
   try {
@@ -226,112 +227,6 @@ export async function GET() {
         }
       })
 
-    // Batch-resolve plot_schedule -> master.mouza (plus khatian fallback) before building eligiblePlots
-    const scheduleIds = new Set<bigint>()
-    const plotIdKeys = new Set<bigint>()
-    const plotNoKeys = new Set<string>()
-    const khatianIds = new Set<string>()
-    const mouzaLgds = new Set<bigint>()
-
-    for (const c of eligibleClaims) {
-      const rawPlots = Array.isArray(c.plots) && c.plots.length > 0
-        ? c.plots
-        : (Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : [])
-      const unoptedPlots = rawPlots.filter(
-        (p: any) =>
-          (p.opted_monetary_in_lieu ?? p.opted_monetary_in_lieu_of_employment) !== true &&
-          String(p.opted_monetary_in_lieu ?? p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true'
-      )
-
-      for (const p of unoptedPlots) {
-        if (p.plot_schedule_id != null && p.plot_schedule_id !== '') {
-          try { scheduleIds.add(BigInt(p.plot_schedule_id)) } catch {}
-        }
-        if (p.plot_id != null && p.plot_id !== '') {
-          try {
-            const bigPlotId = BigInt(p.plot_id)
-            scheduleIds.add(bigPlotId)
-            plotIdKeys.add(bigPlotId)
-          } catch {}
-        }
-        if (p.plot_no) plotNoKeys.add(String(p.plot_no).trim())
-        if (p.plot_number) plotNoKeys.add(String(p.plot_number).trim())
-        if (p.khatian_id && typeof p.khatian_id === 'string') {
-          khatianIds.add(p.khatian_id)
-          const match = p.khatian_id.match(/^(\d{8})/)
-          if (match) {
-            try { mouzaLgds.add(BigInt(match[1])) } catch {}
-          }
-        }
-        if (p.mouza_lgd != null && p.mouza_lgd !== '') {
-          try { mouzaLgds.add(BigInt(p.mouza_lgd)) } catch {}
-        }
-      }
-    }
-
-    const plotSchedules = (typeof db.plot_schedule?.findMany === 'function' && (scheduleIds.size > 0 || plotIdKeys.size > 0 || plotNoKeys.size > 0))
-      ? await db.plot_schedule.findMany({
-          where: {
-            OR: [
-              ...(scheduleIds.size > 0 ? [{ schedule_id: { in: Array.from(scheduleIds) } }] : []),
-              ...(plotIdKeys.size > 0 ? [{ plot_id: { in: Array.from(plotIdKeys) } }] : []),
-              ...(plotNoKeys.size > 0 ? [{ plot_no: { in: Array.from(plotNoKeys) } }] : []),
-              ...(plotNoKeys.size > 0 ? [{ plot_number: { in: Array.from(plotNoKeys) } }] : []),
-            ],
-          },
-          select: {
-            schedule_id: true,
-            plot_id: true,
-            plot_no: true,
-            plot_number: true,
-            mouza_lgd: true,
-            jl_no: true,
-          },
-        })
-      : []
-
-    const schedByScheduleId = new Map<string, any>()
-    const schedByPlotId = new Map<string, any>()
-    const schedByPlotNo = new Map<string, any>()
-    const schedByPlotNumber = new Map<string, any>()
-
-    for (const s of plotSchedules) {
-      if (s.schedule_id != null) schedByScheduleId.set(String(s.schedule_id), s)
-      if (s.plot_id != null) schedByPlotId.set(String(s.plot_id), s)
-      if (s.plot_no) schedByPlotNo.set(String(s.plot_no).trim(), s)
-      if (s.plot_number) schedByPlotNumber.set(String(s.plot_number).trim(), s)
-      if (s.mouza_lgd != null) {
-        try { mouzaLgds.add(BigInt(s.mouza_lgd)) } catch {}
-      }
-    }
-
-    const khatians = (typeof db.khatian?.findMany === 'function' && khatianIds.size > 0)
-      ? await db.khatian.findMany({
-          where: { khatian_id: { in: Array.from(khatianIds) } },
-          select: { khatian_id: true, khatian_no: true, mouza_lgd: true },
-        })
-      : []
-    const khatianMap = new Map<string, any>(khatians.map((k: any) => [String(k.khatian_id), k]))
-    for (const k of khatians) {
-      if (k.mouza_lgd != null) {
-        try { mouzaLgds.add(BigInt(k.mouza_lgd)) } catch {}
-      }
-    }
-
-    const mouzas = (typeof db.mouza?.findMany === 'function' && mouzaLgds.size > 0)
-      ? await db.mouza.findMany({
-          where: { mouza_lgd: { in: Array.from(mouzaLgds) } },
-          select: { mouza_lgd: true, mouza_en: true, mouza_loc_vern: true },
-        })
-      : []
-    const mouzaMap = new Map<string, any>(mouzas.map((m: any) => [String(m.mouza_lgd), m]))
-
-    const cleanMouza = (val: unknown): string => {
-      const s = typeof val === 'string' ? val.trim() : ''
-      if (!s || s === '-' || s.toUpperCase() === 'N/A') return ''
-      return s
-    }
-
     // Flatten to individual plots
     const eligiblePlots: any[] = []
     for (const c of eligibleClaims) {
@@ -339,34 +234,6 @@ export async function GET() {
       const unoptedPlots = rawPlots.filter((p: any) => (p.opted_monetary_in_lieu ?? p.opted_monetary_in_lieu_of_employment) !== true && String(p.opted_monetary_in_lieu ?? p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true')
 
       for (const p of unoptedPlots) {
-        const sched =
-          (p.plot_schedule_id != null && schedByScheduleId.get(String(p.plot_schedule_id))) ||
-          (p.plot_id != null && (schedByPlotId.get(String(p.plot_id)) || schedByScheduleId.get(String(p.plot_id)))) ||
-          (p.plot_no && (schedByPlotNo.get(String(p.plot_no).trim()) || schedByPlotNumber.get(String(p.plot_no).trim()))) ||
-          (p.plot_number && (schedByPlotNo.get(String(p.plot_number).trim()) || schedByPlotNumber.get(String(p.plot_number).trim())))
-
-        const khatianInfo = p.khatian_id ? khatianMap.get(String(p.khatian_id)) : null
-        let mouzaInfo = sched?.mouza_lgd != null ? mouzaMap.get(String(sched.mouza_lgd)) : null
-        if (!mouzaInfo && khatianInfo?.mouza_lgd != null) {
-          mouzaInfo = mouzaMap.get(String(khatianInfo.mouza_lgd))
-        }
-        if (!mouzaInfo && p.mouza_lgd != null) {
-          mouzaInfo = mouzaMap.get(String(p.mouza_lgd))
-        }
-        if (!mouzaInfo && p.khatian_id) {
-          const match = String(p.khatian_id).match(/^(\d{8})/)
-          if (match) mouzaInfo = mouzaMap.get(match[1])
-        }
-
-        const resolvedMouza =
-          cleanMouza(mouzaInfo?.mouza_en) ||
-          cleanMouza(mouzaInfo?.mouza_loc_vern) ||
-          cleanMouza(p.mouza) ||
-          cleanMouza(c.mouza) ||
-          'Unspecified'
-
-        const rawKhatianNo = typeof p.khatian_no === 'string' && p.khatian_no.trim() && p.khatian_no.trim() !== '-' ? p.khatian_no.trim() : ''
-
         eligiblePlots.push({
           plot_id: p.id,
           claim_id: c.id,
@@ -374,8 +241,8 @@ export async function GET() {
           claimant_name: c.claimant_name,
           father_husband_name: c.father_husband_name,
           plot_number: p.display_plot_no || p.plot_no || p.plot_number || c.plot_number,
-          mouza: resolvedMouza,
-          khatian_no: rawKhatianNo || khatianInfo?.khatian_no || c.khatian_no || 'N/A',
+          mouza: p.mouza || c.mouza || 'MADHAIPUR',
+          khatian_no: p.khatian_no || c.khatian_no || 'N/A',
           own_share_acres: Number(p.own_share_acres || p.share_acres || 0) || Number(c.own_share_acres || 0),
           can_handover_possession: c.can_handover_possession !== false,
           opted_monetary_in_lieu_of_employment: false,
@@ -629,7 +496,7 @@ export async function GET() {
           plot_numbers: finalPlotNumbers,
           entry_ts: pool.entry_ts,
           updt_ts: pool.updt_ts,
-          has_application: normalizePoolApplications(pool.application).length > 0,
+          has_application: Array.isArray(pool.application) && pool.application.length > 0,
           plots_count: finalPlotsCount,
           role_in_pool: isCitizenScoped ? (isCandidate ? 'NOMINEE' : 'LANDOWNER') : 'STAFF',
         }
@@ -1122,19 +989,18 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    const body = await readJson<{
-      pool_id: string
-      contribution_id?: string
-      signed_form_a_doc_id?: string | null
-      action?: 'attach' | 'remove'
-    }>(req)
-    const isRemove = body?.action === 'remove' || body?.signed_form_a_doc_id === null
-    if (!body || !body.pool_id || (!isRemove && !body.signed_form_a_doc_id)) {
-      return badRequest('pool_id and signed_form_a_doc_id are required')
+    const body = await readJson<{ pool_id: string; contribution_id?: string; signed_form_a_doc_id: string | null; action?: 'attach' | 'remove' }>(req)
+    const parsed = AttachSignedFormASchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest(`VALIDATION_FAILED: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
     }
 
+    const { pool_id, contribution_id, signed_form_a_doc_id, action } = parsed.data
+    const isRemove = action === 'remove' || signed_form_a_doc_id === null
+
+    // Verify pool exists
     const pool = await db.employment_nominee_pool.findUnique({
-      where: { pool_id: body.pool_id },
+      where: { pool_id },
       include: {
         nominee_pool_contribution: {
           include: {
@@ -1143,21 +1009,11 @@ export async function PATCH(req: NextRequest) {
         },
       },
     })
-
     if (!pool) {
       return badRequest('Nominee pool not found')
     }
 
-    const poolContributions = pool.nominee_pool_contribution ?? []
-    let targetContributionId = (body.contribution_id || '').trim()
-
-    if (targetContributionId) {
-      const match = poolContributions.some((c) => c.id === targetContributionId)
-      if (!match) {
-        return badRequest(`Contribution '${targetContributionId}' does not belong to nomination pool '${body.pool_id}'`)
-      }
-    }
-
+    // BR-57: citizen ownership checks
     if (citizen) {
       const allowedPanHashes = new Set<string>()
       if (citizen.pan_hash) allowedPanHashes.add(citizen.pan_hash.toLowerCase().trim())
@@ -1180,37 +1036,7 @@ export async function PATCH(req: NextRequest) {
         } catch {}
       }
 
-      // Auto-detect citizen's contribution if contribution_id was not explicitly specified
-      if (!targetContributionId) {
-        for (const c of poolContributions) {
-          const claimId = c.form_i_claim_id ?? c.share_register?.claim_id
-          if (claimId) {
-            const cl = await db.form_i_claim.findUnique({
-              where: { id: claimId },
-              select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
-            })
-            if (cl) {
-              const clHash = (cl.citizen_id_hash || '').toLowerCase()
-              const matches = (
-                (clHash && allowedPanHashes.has(clHash)) ||
-                (cl.citizen_id && cl.citizen_id.toLowerCase() === (citizen.id || '').toLowerCase()) ||
-                (citizenOwnerId && cl.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId)
-              )
-              if (matches) {
-                targetContributionId = c.id
-                break
-              }
-            }
-          }
-        }
-        if (!targetContributionId && pool.owner_id && citizenOwnerId && pool.owner_id.toLowerCase() === citizenOwnerId) {
-          if (poolContributions.length > 0) {
-            targetContributionId = poolContributions[0].id
-          }
-        }
-      }
-
-      // 1. Is nominee candidate?
+      // Is nominee candidate?
       const candidateHashMatch = Boolean(
         pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
       )
@@ -1224,23 +1050,21 @@ export async function PATCH(req: NextRequest) {
       )
       const isNominee = candidateHashMatch || candidateFallbackMatch
 
-      // 2. Is landowner?
+      // Is landowner?
       let isLandowner = false
       if (citizenOwnerId && pool.owner_id && citizenOwnerId === pool.owner_id.toLowerCase()) {
         isLandowner = true
       }
       if (!isLandowner) {
-        const contribClaimIds = poolContributions
+        const contribClaimIds = pool.nominee_pool_contribution
           .map((c) => c.form_i_claim_id ?? c.share_register?.claim_id)
           .filter(Boolean) as string[]
-
         if (contribClaimIds.length > 0) {
           const matchedClaims = await db.form_i_claim.findMany({
             where: { id: { in: contribClaimIds } },
             select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
           })
           const citizenId = (citizen.id || '').toLowerCase()
-
           isLandowner = matchedClaims.some((c) => {
             const cHash = (c.citizen_id_hash || '').toLowerCase()
             return (
@@ -1257,8 +1081,8 @@ export async function PATCH(req: NextRequest) {
       }
 
       // If targeting a specific contribution and citizen is not the candidate, ensure they own that contribution
-      if (targetContributionId && !isNominee) {
-        const targetContrib = poolContributions.find((c) => c.id === targetContributionId)
+      if (contribution_id && !isNominee) {
+        const targetContrib = pool.nominee_pool_contribution.find((c) => c.id === contribution_id)
         if (targetContrib) {
           const claimId = targetContrib.form_i_claim_id ?? targetContrib.share_register?.claim_id
           if (claimId) {
@@ -1274,7 +1098,7 @@ export async function PATCH(req: NextRequest) {
                 (citizenOwnerId && cl.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId) ||
                 (targetContrib.entry_by && (citizen.id || '') && targetContrib.entry_by.toLowerCase() === (citizen.id || '').toLowerCase()) ||
                 (targetContrib.share_register?.owner_id && citizenOwnerId && targetContrib.share_register.owner_id.toLowerCase() === citizenOwnerId) ||
-                (poolContributions.length <= 1 && citizenOwnerId && pool.owner_id && pool.owner_id.toLowerCase() === citizenOwnerId)
+                (pool.nominee_pool_contribution.length <= 1 && citizenOwnerId && pool.owner_id && pool.owner_id.toLowerCase() === citizenOwnerId)
               )
               if (!matches) {
                 return badRequest('Unauthorized: You can only upload signed Form-A documents for your own contributed share')
@@ -1287,22 +1111,25 @@ export async function PATCH(req: NextRequest) {
 
     const actorId = (staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'system')).slice(0, 64)
 
+    // Delegate to AttachSignedFormAUseCase (Clean Architecture)
     const result = await attachSignedFormAUseCase.execute({
-      pool_id: body.pool_id,
-      contribution_id: targetContributionId || undefined,
-      signed_form_a_doc_id: isRemove ? null : (body.signed_form_a_doc_id ?? null),
+      pool_id,
+      contribution_id,
+      signed_form_a_doc_id,
       actor_id: actorId,
       action: isRemove ? 'remove' : 'attach',
     })
 
     if (result.isFailure) {
-      if (result.error.startsWith('FORM_A_LOCKED')) {
-        return forbidden(result.error)
-      }
       return badRequest(result.error)
     }
 
-    return ok(result.value)
+    return ok({
+      success: true,
+      pool_id,
+      contribution_id: contribution_id || null,
+      signed_form_a_doc_id,
+    })
   } catch (e: any) {
     return serverError('Failed to update signed Form-A document', e.message || String(e))
   }

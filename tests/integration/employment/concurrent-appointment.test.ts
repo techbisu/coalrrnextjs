@@ -2,6 +2,8 @@ import { nowEpoch } from '@/shared/utils/epoch';
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AppointNomineeUseCase } from '@/application/use-cases/employment/AppointNomineeUseCase'
 import { CheckApplicationGatesUseCase } from '@/application/use-cases/employment/CheckApplicationGatesUseCase'
+import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
+import { Ok, Fail } from '@/core'
 import { db } from '@/lib/db'
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService'
 
@@ -36,13 +38,62 @@ vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
   },
 }))
 
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: {
+    publish: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
 describe('M10 Employment Appointment: Concurrency & Fail-Closed Gate Tests', () => {
   let appointUseCase: AppointNomineeUseCase
   let gatesUseCase: CheckApplicationGatesUseCase
+  let mockTxManager: any
+  let mockSpine: any
+  let mockEmploymentRepo: any
 
   beforeEach(() => {
     vi.clearAllMocks()
-    appointUseCase = new AppointNomineeUseCase()
+    mockTxManager = {
+      runInTransaction: vi.fn(async (fn: any) => fn(db)),
+    }
+    mockSpine = {
+      getProcessByEntity: vi.fn(async (_entityType: string, entityId: string) =>
+        Ok({ id: entityId })
+      ),
+      createProcess: vi.fn(async (params: any) => Ok({ id: params.entityId })),
+      route: vi.fn(async (params: any, tx: any) => {
+        const rows = await tx.$queryRawUnsafe(
+          'SELECT * FROM employment.appoint_nominee($1::uuid, $2::varchar, $3::varchar, $4::varchar, $5::varchar)',
+          params.processId,
+          String(params.actorId),
+          params.meta?.post_title,
+          params.meta?.unit_cd,
+          params.meta?.joining_date
+        )
+        const row = rows?.[0]
+        if (!row?.success) {
+          return Fail(row?.error_message || 'ENT_QUOTA_EXHAUSTED')
+        }
+        return Ok({
+          id: 'act-1',
+          processId: params.processId,
+          action: params.action,
+          fromState: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
+          toState: EMPLOYMENT_STATES.APPOINTED,
+          actorId: params.actorId,
+          justification: params.justification,
+          meta: { job_serial_code: row.out_serial_code },
+          createdAt: new Date(),
+        })
+      }),
+    }
+    mockEmploymentRepo = {}
+    appointUseCase = new AppointNomineeUseCase(
+      mockTxManager,
+      mockSpine,
+      mockEmploymentRepo,
+      jobDispatcher as any
+    )
     gatesUseCase = new CheckApplicationGatesUseCase()
   })
 
@@ -54,6 +105,26 @@ describe('M10 Employment Appointment: Concurrency & Fail-Closed Gate Tests', () 
     it('allows exactly ONE appointment to succeed and rejects the concurrent call with ENT_QUOTA_EXHAUSTED', async () => {
       let quotaRemaining = 1
       let serialCounter = 0
+      const appointedSerials = new Map<string, { serialNo: number; serialCode: string }>()
+
+      ;(vi.mocked(db.application.findUnique) as any).mockImplementation(async ({ where }: any) => {
+        const appId = where?.application_id
+        const appointed = appointedSerials.get(appId)
+        if (appointed) {
+          return {
+            application_id: appId,
+            state: EMPLOYMENT_STATES.APPOINTED,
+            job_serial_no: appointed.serialNo,
+            job_serial_code: appointed.serialCode,
+          }
+        }
+        return {
+          application_id: appId,
+          state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
+          job_serial_no: null,
+          job_serial_code: null,
+        }
+      })
 
       // Simulate postgres row-lock and atomic procedure execution
       ;(vi.mocked(db.$queryRawUnsafe) as any).mockImplementation(async (sql: string, ...params: any[]) => {
@@ -63,6 +134,8 @@ describe('M10 Employment Appointment: Concurrency & Fail-Closed Gate Tests', () 
             quotaRemaining -= 1
             serialCounter += 1
             const serialCode = `JOB/PROJ-ECL-01/${String(serialCounter).padStart(4, '0')}`
+            const appId = params[0]
+            appointedSerials.set(appId, { serialNo: serialCounter, serialCode })
             return [
               {
                 success: true,
@@ -116,7 +189,7 @@ describe('M10 Employment Appointment: Concurrency & Fail-Closed Gate Tests', () 
 
       expect(successes[0].value!.job_serial_code).toBe('JOB/PROJ-ECL-01/0001')
       expect(String(failures[0].error)).toContain('ENT_QUOTA_EXHAUSTED')
-      expect(jobDispatcher.dispatch).toHaveBeenCalledTimes(1)
+      expect(jobDispatcher.dispatchSystem).toHaveBeenCalledTimes(1)
     })
   })
 

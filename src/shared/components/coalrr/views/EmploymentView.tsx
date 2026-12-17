@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { SectionCard, StateBadge } from '@/shared/components/coalrr'
+import { MedicalBoardPanel } from '@/shared/components/coalrr/employment/MedicalBoardPanel'
 import { ManualMilestonePanel, type Milestone } from '@/shared/components/coalrr/ManualMilestonePanel'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { formatNumber, calculateAge } from '@/lib/utils/formatters'
@@ -15,14 +16,12 @@ import {
 import { employmentConfig } from '@/core/config/employment.config'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
-import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow/GenericWorkflowActionCenter'
 import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/workflow/UnifiedWorkflowTimeline'
 import { StageProgressLine } from '@/shared/components/coalrr/workflow/StageProgressLine'
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
 import { DownloadDossierButton } from '@/shared/components/coalrr/dossier/DownloadDossierButton'
-import { MedicalBoardPanel } from '@/shared/components/coalrr/employment/MedicalBoardPanel'
 import {
   Table,
   TableBody,
@@ -58,13 +57,13 @@ import {
   FileText,
   Clock,
   Award,
+  Stethoscope,
   Briefcase,
   CheckCircle,
   XCircle,
   Copy,
   ExternalLink,
   ListChecks,
-  FileCheck2,
   Scale,
   ShieldCheck,
   Download,
@@ -74,11 +73,27 @@ import {
   GraduationCap,
   Building2,
   UserCheck,
-  Info,
-  Stethoscope,
 } from 'lucide-react'
+import { z } from 'zod'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { cn } from '@/lib/utils'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import {
+  AppointNomineeSchema,
+  ProposalDraftSchema,
+  type ProposalDraftInput,
+} from '@/shared/schemas/employment-application.schema'
+import { hasRole } from '@/core/authorization/utils/auth-user-guards'
+import { RoleGuard } from '@/core/authorization/components/RoleGuard'
+import {
+  Form,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormControl,
+  FormMessage,
+} from '@/shared/components/ui/form'
 
 // ─── Types ─────────────────────────────────────────────────────
 
@@ -134,7 +149,13 @@ interface EmploymentApp {
   nominee_pool?: {
     pool_id: string
   } | null
-  screening_data?: Record<string, any>
+
+  // Advisory proposal draft (PROPOSAL_DRAFTED)
+  proposal_details?: {
+    recommended_unit_cd?: string
+    recommended_post_title?: string
+    proposal_notes?: string
+  } | null
 
   // Temporal data
   form_ix?: TemporalFormIX
@@ -176,10 +197,10 @@ interface GateCheckResponse {
 // ─── Canonical 9-State Configuration ──────────────────────────
 
 const CANONICAL_STATES = [
-  'POOLING',
-  'THRESHOLD_MET',
   'FORM_V_SUBMITTED',
+  'ACCEPTED',
   'UNIT_VERIFICATION',
+  'PROPOSAL_DRAFTED',
   'AREA_VERIFICATION',
   'HQ_SCREENING',
   'WEBSITE_PUBLICATION',
@@ -188,10 +209,10 @@ const CANONICAL_STATES = [
 ] as const
 
 const LINEAR_STEP_SEQUENCE = [
-  'POOLING',
-  'THRESHOLD_MET',
   'FORM_V_SUBMITTED',
+  'ACCEPTED',
   'UNIT_VERIFICATION',
+  'PROPOSAL_DRAFTED',
   'AREA_VERIFICATION',
   'HQ_SCREENING',
   'WEBSITE_PUBLICATION',
@@ -199,8 +220,8 @@ const LINEAR_STEP_SEQUENCE = [
 ] as const
 
 const STATE_CONFIG: Record<string, { color: string; label: string; stepOrder: number }> = {
-  POOLING: { color: 'bg-muted text-foreground border-border', label: 'Pooling', stepOrder: 1 },
-  THRESHOLD_MET: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Threshold Met', stepOrder: 2 },
+  ACCEPTED: { color: 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground', label: 'Accepted (Intake)', stepOrder: 2 },
+  PROPOSAL_DRAFTED: { color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground', label: 'Unit Advisory Draft', stepOrder: 4 },
   FORM_V_SUBMITTED: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Form-V Submitted', stepOrder: 3 },
   UNIT_VERIFICATION: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Unit Verification', stepOrder: 4 },
   AREA_VERIFICATION: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Area Verification', stepOrder: 5 },
@@ -208,15 +229,6 @@ const STATE_CONFIG: Record<string, { color: string; label: string; stepOrder: nu
   WEBSITE_PUBLICATION: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Website Publication', stepOrder: 7 },
   APPOINTED: { color: 'bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300', label: 'Appointed', stepOrder: 8 },
   REJECTED: { color: 'bg-destructive-50 text-destructive-700 border-destructive-300 dark:bg-destructive-950/40 dark:text-destructive-300', label: 'Rejected', stepOrder: 9 },
-
-  // Legacy canonical display metadata
-  DRAFTING: { color: 'bg-muted text-foreground border-border', label: 'Drafting', stepOrder: 1 },
-  SUBMITTED: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Submitted', stepOrder: 3 },
-  MATH_VERIFICATION: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Math Verification', stepOrder: 4 },
-  CL4_CHECKLIST: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'CL-4 Checklist', stepOrder: 5 },
-  AWAITING_HQ: { color: 'bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300', label: 'Awaiting HQ', stepOrder: 6 },
-  TRANSPARENCY_WINDOW: { color: 'bg-info-50 text-info-700 border-info-300 dark:bg-info-950/40 dark:text-info-300', label: 'Transparency Window', stepOrder: 7 },
-  COMPLETED: { color: 'bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300', label: 'Completed', stepOrder: 8 },
 }
 
 async function fetchEmploymentApps(): Promise<EmploymentApp[]> {
@@ -240,7 +252,7 @@ export function EmploymentView() {
   const t = useAppTranslation('employment')
   const qc = useQueryClient()
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
-  const [activeTab, setActiveTab] = React.useState<'dossier' | 'checklist' | 'gates' | 'medical' | 'milestones'>('dossier')
+  const [activeTab, setActiveTab] = React.useState<'dossier' | 'checklist' | 'gates' | 'milestones'>('dossier')
 
   // Document workspace modal state
   const [docWorkspaceOpen, setDocWorkspaceOpen] = React.useState(false)
@@ -248,11 +260,33 @@ export function EmploymentView() {
 
   // Appointment dialog state
   const [appointDialogOpen, setAppointDialogOpen] = React.useState(false)
-  const [postTitle, setPostTitle] = React.useState('General Mazdoor (Cat-I)')
-  const [unitCd, setUnitCd] = React.useState('UNIT-01')
-  const [joiningDate, setJoiningDate] = React.useState(
-    new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
-  )
+  const [proposalDraftDialogOpen, setProposalDraftDialogOpen] = React.useState(false)
+
+  // Advisory proposal draft form (Unit: UNIT_VERIFICATION -> PROPOSAL_DRAFTED)
+  const proposalDraftForm = useForm<ProposalDraftInput>({
+    resolver: zodResolver(ProposalDraftSchema),
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
+    defaultValues: {
+      recommended_unit_cd: '',
+      recommended_post_title: employmentConfig.defaultPostTitle,
+      proposal_notes: '',
+    },
+  })
+
+  // HQ GM_LRE Appoint form (WEBSITE_PUBLICATION -> APPOINTED)
+  const appointForm = useForm<z.input<typeof AppointNomineeSchema>>({
+    resolver: zodResolver(AppointNomineeSchema),
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
+    defaultValues: {
+      post_title: employmentConfig.defaultPostTitle,
+      unit_cd: '',
+      joining_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+      justification: '',
+      idempotency_key: '',
+    },
+  })
 
   const { data: apps, isLoading } = useQuery({
     queryKey: ['employment'],
@@ -302,7 +336,7 @@ export function EmploymentView() {
     )
   }, [apps, selectedId])
 
-  // Live 8-Gate checklist query
+  // Live 9-Gate checklist query
   const { data: gateData, isLoading: gatesLoading, refetch: refetchGates } = useQuery({
     queryKey: ['employment-gates', selected?.id],
     queryFn: () => fetchApplicationGates(selected!.id),
@@ -310,17 +344,26 @@ export function EmploymentView() {
     refetchInterval: 15000,
   })
 
-  // Appoint mutation
+  // Appoint mutation (HQ GM_LRE only — WEBSITE_PUBLICATION -> APPOINTED)
   const appointMutation = useMutation({
     mutationFn: async () => {
       if (!selected) throw new Error('No application selected')
+      const formData = appointForm.getValues()
+      const idempotencyKey = crypto.randomUUID()
       const r = await fetch(`/api/employment/${selected.id}/appoint`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({
-          post_title: postTitle,
-          unit_cd: unitCd,
-          joining_date: joiningDate,
+          post_title: formData.post_title,
+          unit_cd: formData.unit_cd,
+          joining_date: formData.joining_date,
+          justification: formData.justification,
+          idempotency_key: idempotencyKey,
+          application_id: selected.application_id,
+          actor: String(1),
         }),
       })
       const data = await r.json()
@@ -349,8 +392,8 @@ export function EmploymentView() {
       if (!selected?.id) return []
       const res = await fetch(`/api/milestones/${CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}/${selected.id}`)
       if (!res.ok) return []
-      const data = await res.json()
-      return data.milestones || []
+      const json = await res.json()
+      return Array.isArray(json?.milestones) ? json.milestones : []
     },
     enabled: Boolean(selected?.id),
   })
@@ -392,16 +435,16 @@ export function EmploymentView() {
   const formIX = selected?.form_ix
   const formX = selected?.form_x
 
-  const totalAreaAcres = formIX?.total_project_area_acres ?? 100
+  const totalAreaAcres = formIX?.total_project_area_acres ?? 0
   const consumedAreaAcres = formIX?.consumed_acres ?? Number(selected?.form_ix_balance_acres || 0)
   const formIXPct = totalAreaAcres > 0 ? Math.min(100, (consumedAreaAcres / totalAreaAcres) * 100) : 0
 
-  const totalSanctionedJobs = formX?.sanctioned_jobs ?? 50
+  const totalSanctionedJobs = formX?.sanctioned_jobs ?? 0
   const consumedJobs = formX?.consumed_jobs ?? (totalSanctionedJobs - (selected?.form_x_balance_jobs ?? 0))
   const remainingJobs = formX?.remaining_jobs ?? (selected?.form_x_balance_jobs ?? 0)
   const formXPct = totalSanctionedJobs > 0 ? Math.min(100, (consumedJobs / totalSanctionedJobs) * 100) : 0
 
-  const isAppointed = selected?.state === EMPLOYMENT_STATES.APPOINTED || !!selected?.job_serial_code
+  const isAppointed = selected?.state === 'APPOINTED' || !!selected?.job_serial_code
   const permanentSerial =
     selected?.job_serial_code ||
     (isAppointed ? `JOB/${selected?.project_id}/${String(selected?.job_serial_no || 1).padStart(4, '0')}` : null)
@@ -417,13 +460,13 @@ export function EmploymentView() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 pb-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Briefcase className="h-6 w-6 text-warning-600 dark:text-warning-400" />
+            <Briefcase className="h-6 w-6 text-warning-foreground dark:text-warning-400" />
             {t('title', 'M10 Employment Verification & Statutory Appointment Workspace')}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {t(
               'subtitle',
-              'Comprehensive Colliery Desk: Dossier, Statutory Clearances, Live 10-Gate Vetting, and Unified Tier Workflow'
+              'Comprehensive Colliery Desk: Dossier, Statutory Clearances, Live 9-Gate Vetting, and Unified Tier Workflow'
             )}
           </p>
         </div>
@@ -441,7 +484,7 @@ export function EmploymentView() {
 
       {!selected ? (
         <div className="rounded-xl border border-dashed border-border/80 bg-muted/10 p-12 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-warning-500/10 text-warning-600 dark:text-warning-400">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-warning/10 text-warning-foreground dark:text-warning-400">
             <Briefcase className="h-7 w-7" />
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
@@ -548,7 +591,7 @@ export function EmploymentView() {
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        <Download className="h-3.5 w-3.5 text-success-600" />
+                        <Download className="h-3.5 w-3.5 text-success-foreground" />
                         Download Appointment Order (PDF)
                       </a>
                     </Button>
@@ -565,7 +608,7 @@ export function EmploymentView() {
                 </div>
               </div>
 
-              {/* 5 Tabs: Dossier, Checklist, Statutory Gates, Medical Board, Milestones */}
+              {/* 4 Tabs: Dossier, Checklist, 9-Gates, Milestones */}
               <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full space-y-4">
                 <TabsList className="grid w-full grid-cols-5">
                   <TabsTrigger value="dossier" className="text-xs gap-1.5">
@@ -578,15 +621,15 @@ export function EmploymentView() {
                   </TabsTrigger>
                   <TabsTrigger value="gates" className="text-xs gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    Statutory Gates
-                  </TabsTrigger>
-                  <TabsTrigger value="medical" className="text-xs gap-1.5">
-                    <Stethoscope className="h-3.5 w-3.5" />
-                    Medical Board
+                    9-Gate Vetting
                   </TabsTrigger>
                   <TabsTrigger value="milestones" className="text-xs gap-1.5">
                     <Award className="h-3.5 w-3.5" />
                     Milestones
+                  </TabsTrigger>
+                  <TabsTrigger value="medical" className="text-xs gap-1.5">
+                    <Stethoscope className="h-3.5 w-3.5" />
+                    Medical Board
                   </TabsTrigger>
                 </TabsList>
 
@@ -686,7 +729,7 @@ export function EmploymentView() {
 
                       <div className="rounded-lg border border-border/60 bg-muted/10 p-2.5 space-y-1">
                         <p className="text-xs text-muted-foreground uppercase font-semibold flex items-center gap-1">
-                          <UserCheck className="h-3 w-3 text-success-600" /> Form-VI Permanent ECL Witnesses
+                          <UserCheck className="h-3 w-3 text-success-foreground" /> Form-VI Permanent ECL Witnesses
                         </p>
                         {selected.form_vi_data?.witness_1 || selected.form_vi_data?.witness_2 ? (
                           <div className="text-xs text-foreground space-y-1">
@@ -713,7 +756,7 @@ export function EmploymentView() {
                     <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
                       <div>
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <Scale className="h-4 w-4 text-success-600" />
+                          <Scale className="h-4 w-4 text-success-foreground" />
                           Contributing Land Plots &amp; Nominee Pool Schedule
                         </h4>
                         <p className="text-xs text-muted-foreground mt-0.5">
@@ -774,7 +817,7 @@ export function EmploymentView() {
                   {/* Temporal Form-IX & Form-X Bars */}
                   <div className="rounded-xl border border-border/60 bg-muted/10 p-4 space-y-3">
                     <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                      <Scale className="h-4 w-4 text-success-600" />
+                      <Scale className="h-4 w-4 text-success-foreground" />
                       Temporal Ledger Quota Tracking (M73 Ledger Invariant)
                     </h4>
 
@@ -782,7 +825,7 @@ export function EmploymentView() {
                     <div className="space-y-1 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="font-medium flex items-center gap-1.5">
-                          <BarChart3 className="h-3.5 w-3.5 text-success-600" />
+                          <BarChart3 className="h-3.5 w-3.5 text-success-foreground" />
                           Form-IX: Project Land Deducted for Employment
                         </span>
                         <span className="font-mono font-semibold tabular-nums">
@@ -800,7 +843,7 @@ export function EmploymentView() {
                     <div className="space-y-1 text-xs pt-1">
                       <div className="flex items-center justify-between">
                         <span className="font-medium flex items-center gap-1.5">
-                          <Briefcase className="h-3.5 w-3.5 text-warning-600" />
+                          <Briefcase className="h-3.5 w-3.5 text-warning-foreground" />
                           Form-X: Project Employment Quota Consumption
                         </span>
                         <span className="font-mono font-semibold tabular-nums">
@@ -815,7 +858,6 @@ export function EmploymentView() {
                     </div>
                   </div>
 
-                  
                 </TabsContent>
 
                 {/* ─── TAB 2: DOCUMENT CHECKLIST & ATTACHMENTS ─── */}
@@ -841,19 +883,11 @@ export function EmploymentView() {
                     <div className="flex items-center justify-between border-b border-border/60 pb-3">
                       <div>
                         <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                          <ShieldCheck className="h-5 w-5 text-success-600" />
-                          Live 10-Gate Statutory Verification (`check_application_gates`)
+                          <ShieldCheck className="h-5 w-5 text-success-foreground" />
+                          Live 9-Gate Statutory Verification (`check_application_gates`)
                         </h4>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          {selected.state === EMPLOYMENT_STATES.APPOINTED
-                            ? t(
-                                'gates_post_appointment_desc',
-                                'Historical statutory verification record — nominee has already been appointed and permanent job serial allocated.'
-                              )
-                            : t(
-                                'gates_pre_appointment_desc',
-                                'Every gate must PASS before the atomic appointment procedure unlocks.'
-                              )}
+                          Every gate must PASS before the atomic appointment procedure unlocks.
                         </p>
                       </div>
                       <Button
@@ -866,23 +900,9 @@ export function EmploymentView() {
                       </Button>
                     </div>
 
-                    {selected.state === EMPLOYMENT_STATES.APPOINTED && (
-                      <Alert className="border-success-300 bg-success-50/70 dark:border-success-800 dark:bg-success-950/30">
-                        <CheckCircle2 className="h-4 w-4 text-success-600" />
-                        <AlertDescription className="text-xs text-success-800 dark:text-success-300">
-                          <strong>{t('gates_appointment_completed_title', 'Appointment Completed — Terminal Record.')}</strong>{' '}
-                          {t(
-                            'gates_appointment_completed_desc',
-                            'All statutory gates were cleared prior to appointment. Pool acreage and job quota are permanently consumed.'
-                          )}
-                          {permanentSerial ? ` (${permanentSerial})` : ''}
-                        </AlertDescription>
-                      </Alert>
-                    )}
-
                     {gatesLoading ? (
                       <div className="py-8 flex flex-col items-center justify-center gap-2">
-                        <Loader2 className="h-6 w-6 animate-spin text-warning-600" />
+                        <Loader2 className="h-6 w-6 animate-spin text-warning-foreground" />
                         <p className="text-xs text-muted-foreground">Evaluating 8 statutory gates in real-time...</p>
                       </div>
                     ) : (
@@ -891,20 +911,16 @@ export function EmploymentView() {
                           const isPassed = g.status === 'PASSED'
                           const isNA = g.status === 'NOT_APPLICABLE'
                           const isFailed = g.status === 'FAILED'
-                          const isPending = g.status === 'PENDING'
 
-                          let icon = <Clock className="h-4 w-4 text-warning-600 shrink-0" />
+                          let icon = <Clock className="h-4 w-4 text-warning-foreground shrink-0" />
                           let badgeClass = 'bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300'
 
                           if (isPassed) {
-                            icon = <CheckCircle className="h-4 w-4 text-success-600 shrink-0" />
+                            icon = <CheckCircle className="h-4 w-4 text-success-foreground shrink-0" />
                             badgeClass = 'bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300'
                           } else if (isNA) {
                             icon = <CheckCircle2 className="h-4 w-4 text-muted-foreground shrink-0" />
                             badgeClass = 'bg-muted text-muted-foreground border-border'
-                          } else if (isPending) {
-                            icon = <Clock className="h-4 w-4 text-warning-600 shrink-0" />
-                            badgeClass = 'bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300'
                           } else if (isFailed) {
                             icon = <XCircle className="h-4 w-4 text-destructive-600 shrink-0" />
                             badgeClass = 'bg-destructive-50 text-destructive-700 border-destructive-300 dark:bg-destructive-950/40 dark:text-destructive-300'
@@ -937,25 +953,12 @@ export function EmploymentView() {
                   </div>
                 </TabsContent>
 
-                {/* ─── TAB 4: MEDICAL BOARD & FITNESS ─── */}
-                <TabsContent value="medical" className="space-y-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
-                  <MedicalBoardPanel
-                    applicationId={selected.id}
-                    currentState={selected.state}
-                    screeningData={selected.screening_data}
-                    onUpdate={() => {
-                      qc.invalidateQueries({ queryKey: ['employment', selected.id] })
-                      qc.invalidateQueries({ queryKey: ['employment-gates', selected.id] })
-                    }}
-                  />
-                </TabsContent>
-
-                {/* ─── TAB 5: STATUTORY MILESTONES & APEX SANCTIONS ─── */}
+                {/* ─── TAB 4: STATUTORY MILESTONES & APEX SANCTIONS ─── */}
                 <TabsContent value="milestones" className="space-y-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
                   <Card className="border-border shadow-xs">
                     <CardHeader className="pb-3">
                       <CardTitle className="text-sm font-bold flex items-center gap-2">
-                        <Award className="h-4 w-4 text-success-600" />
+                        <Award className="h-4 w-4 text-success-foreground" />
                         Statutory Milestones &amp; Apex Sanctions
                       </CardTitle>
                       <CardDescription className="text-xs text-muted-foreground">
@@ -975,6 +978,19 @@ export function EmploymentView() {
                     </CardContent>
                   </Card>
                 </TabsContent>
+
+                {/* ─── TAB 5: MEDICAL BOARD & FITNESS ─── */}
+                <TabsContent value="medical" className="space-y-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring">
+                  <MedicalBoardPanel
+                    applicationId={selected.id}
+                    currentState={selected.state}
+                    screeningData={selected.screening_data}
+                    onUpdate={() => {
+                      qc.invalidateQueries({ queryKey: ['employment'] })
+                      qc.invalidateQueries({ queryKey: ['employment-gates', selected.id] })
+                    }}
+                  />
+                </TabsContent>
               </Tabs>
             </div>
           </div>
@@ -988,7 +1004,7 @@ export function EmploymentView() {
               entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
               entityId={selected.id}
               onNavigateTab={(tab) => {
-                if (tab === 'checklist' || tab === 'gates' || tab === 'medical' || tab === 'milestones') {
+                if (tab === 'checklist' || tab === 'gates' || tab === 'milestones') {
                   setActiveTab(tab)
                 }
               }}
@@ -1077,12 +1093,12 @@ export function EmploymentView() {
                 {isAppointed ? (
                   <div className="space-y-3">
                     <Alert className="border-success-300 bg-success-50 dark:border-success-800 dark:bg-success-950/40">
-                      <CheckCircle2 className="h-4 w-4 text-success-600" />
+                      <CheckCircle2 className="h-4 w-4 text-success-foreground" />
                       <AlertDescription className="text-xs text-success-800 dark:text-success-300">
                         <strong>Nominee Appointed.</strong> This application has reached the terminal APPOINTED stage. Quota and land acreage have been consumed.
                       </AlertDescription>
                     </Alert>
-                    <Button asChild className="w-full bg-success-600 hover:bg-success-700 text-white gap-2 font-semibold">
+                    <Button asChild className="w-full bg-success hover:bg-success/90 text-white gap-2 font-semibold">
                       <a
                         href={`/api/employment/documents/download-appointment-letter?application_id=${selected.id}`}
                         target="_blank"
@@ -1094,162 +1110,172 @@ export function EmploymentView() {
                   </div>
                 ) : (
                   <>
-                    {/* Stage-Aware Status Banner */}
-                    {(() => {
-                      const state = selected?.state;
-                      const gatesPassed = gateData?.all_gates_passed;
-                      const canAppoint = gateData?.can_appoint;
-                      
-                      // Stage-aware status messages
-                      if (state === EMPLOYMENT_STATES.APPOINTED) {
-                        return (
-                          <Alert className="border-success-300 bg-success-50 dark:border-success-800 dark:bg-success-950/40">
-                            <CheckCircle2 className="h-4 w-4 text-success-600" />
-                            <AlertDescription className="text-xs text-success-800 dark:text-success-300">
-                              <strong>Nominee Appointed.</strong> Application has reached terminal APPOINTED stage.
-                            </AlertDescription>
-                          </Alert>
-                        );
-                      }
-                      
-                      if (state === EMPLOYMENT_STATES.WEBSITE_PUBLICATION) {
-                        if (gatesPassed && canAppoint) {
-                          return (
-                            <Alert className="border-success-300 bg-success-50/60 dark:border-success-800 dark:bg-success-950/30">
-                              <CheckCircle className="h-4 w-4 text-success-600" />
-                              <AlertDescription className="text-xs text-success-800 dark:text-success-300">
-                                <strong>All 10 Gates Cleared.</strong> Candidate is fully verified and ready for atomic appointment.
-                              </AlertDescription>
-                            </Alert>
-                          );
-                        }
-                        return (
-                          <Alert className="border-warning-300 bg-warning-50/60 dark:border-warning-800 dark:bg-warning-950/20">
-                            <Lock className="h-4 w-4 text-warning-600" />
-                            <AlertDescription className="text-xs text-warning-800 dark:text-warning-300">
-                              <strong>Awaiting Gate Clearance.</strong> {gateData?.gates?.filter(g => g.status === 'FAILED').map(g => g.message).join('; ') || 'One or more statutory gates have not passed. Review Statutory Gates tab.'}
-                            </AlertDescription>
-                          </Alert>
-                        );
-                      }
-                      
-                      if (state === EMPLOYMENT_STATES.HQ_SCREENING) {
-                        return (
-                          <Alert className="border-info-300 bg-info-50/60 dark:border-info-800 dark:bg-info-950/30">
-                            <ShieldCheck className="h-4 w-4 text-info-600" />
-                            <AlertDescription className="text-xs text-info-800 dark:text-info-300">
-                              <strong>HQ Screening Stage.</strong> Medical board, police verification, and director sanctions pending. Gates evaluated at this stage: 5, 9, 10.
-                            </AlertDescription>
-                          </Alert>
-                        );
-                      }
-                      
-                      if (state === EMPLOYMENT_STATES.AREA_VERIFICATION) {
-                        return (
-                          <Alert className="border-info-300 bg-info-50/60 dark:border-info-800 dark:bg-info-950/30">
-                            <ShieldCheck className="h-4 w-4 text-info-600" />
-                            <AlertDescription className="text-xs text-info-800 dark:text-info-300">
-                              <strong>Area Verification Stage.</strong> Area screening committee, land utilisation, and landowner affidavits under review. Gates evaluated at this stage: 8, 10.
-                            </AlertDescription>
-                          </Alert>
-                        );
-                      }
-                      
-                      if (['UNIT_VERIFICATION', 'PROPOSAL_DRAFTED', 'ACCEPTED', 'FORM_V_SUBMITTED'].includes(state)) {
-                        return (
-                          <Alert className="border-brand-300 bg-brand-50/60 dark:border-brand-800 dark:bg-brand-950/30">
-                            <CheckCircle className="h-4 w-4 text-brand-600" />
-                            <AlertDescription className="text-xs text-brand-800 dark:text-brand-300">
-                              <strong>Verification in Progress.</strong> Currently at {STATE_CONFIG[state]?.label || state}. Gates 1-2 active; gates 3-10 evaluated at later stages.
-                            </AlertDescription>
-                          </Alert>
-                        );
-                      }
-                      
-                      // Default fallback
-                      return (
-                        <Alert className="border-muted-300 bg-muted-50/60 dark:border-muted-800 dark:bg-muted-950/30">
-                          <Info className="h-4 w-4 text-muted-600" />
-                          <AlertDescription className="text-xs text-muted-800 dark:text-muted-300">
-                            <strong>Workflow Stage:</strong> {STATE_CONFIG[state]?.label || state}
-                          </AlertDescription>
-                        </Alert>
-                      );
-                    })()}
+                    {/* Live Gate Status Banner */}
+                    {gateData?.all_gates_passed ? (
+                      <Alert className="border-success-300 bg-success-50/60 dark:border-success-800 dark:bg-success-950/30">
+                        <CheckCircle className="h-4 w-4 text-success-foreground" />
+                        <AlertDescription className="text-xs text-success-800 dark:text-success-300">
+                          <strong>All 8 Gates Cleared.</strong> The candidate is fully verified and ready for atomic appointment.
+                        </AlertDescription>
+                      </Alert>
+                    ) : (
+                      <Alert className="border-warning-300 bg-warning-50/60 dark:border-warning-800 dark:bg-warning-950/20">
+                        <Lock className="h-4 w-4 text-warning-foreground" />
+                        <AlertDescription className="text-xs text-warning-800 dark:text-warning-300">
+                          <strong>Appointment Blocked.</strong> One or more statutory gates have not passed. Review 9-Gate tab.
+                        </AlertDescription>
+                      </Alert>
+                    )}
 
-                    {/* Appoint Nominee Guarded Dialog */}
-                    <Dialog open={appointDialogOpen} onOpenChange={setAppointDialogOpen}>
-                      <DialogTrigger asChild>
-                        <Button
-                          className="w-full bg-success-600 hover:bg-success-700 text-white gap-2 font-semibold shadow-xs"
-                          disabled={!gateData?.can_appoint || appointMutation.isPending}
-                        >
-                          {appointMutation.isPending ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Award className="h-4 w-4" />
-                          )}
-                          {t('appoint_nominee_button', 'Appoint Nominee & Allocate Serial')}
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="sm:max-w-[440px]">
-                        <DialogHeader>
-                          <DialogTitle className="flex items-center gap-2">
-                            <Award className="h-5 w-5 text-success-600" />
-                            {t('confirm_appointment_title', 'Confirm Statutory Appointment')}
-                          </DialogTitle>
-                          <DialogDescription className="text-xs">
-                            This action is atomic and irreversible. It row-locks the project quota, writes to the permanent entitlement ledger, and allocates a permanent employee serial code.
-                          </DialogDescription>
-                        </DialogHeader>
-
-                        <div className="space-y-3 py-3 text-xs">
-                          <div className="space-y-1">
-                            <Label className="text-xs">{t('post_title_label', 'Designation / Post Title')}</Label>
-                            <Input
-                              value={postTitle}
-                              onChange={(e) => setPostTitle(e.target.value)}
-                              placeholder="e.g. Cat-I Mining Sirdar"
-                            />
-                          </div>
-
-                          <div className="space-y-1">
-                            <Label className="text-xs">{t('unit_cd_label', 'Colliery Unit Code')}</Label>
-                            <Input
-                              value={unitCd}
-                              onChange={(e) => setUnitCd(e.target.value)}
-                              placeholder="e.g. UNIT-01"
-                            />
-                          </div>
-
-                          <div className="space-y-1">
-                            <Label className="text-xs">{t('joining_date_label', 'Joining Date (YYYY-MM-DD)')}</Label>
-                            <Input
-                              type="date"
-                              value={joiningDate}
-                              onChange={(e) => setJoiningDate(e.target.value)}
-                            />
-                          </div>
-                        </div>
-
-                        <DialogFooter className="gap-2 sm:gap-0">
-                          <Button variant="outline" size="sm" onClick={() => setAppointDialogOpen(false)}>
-                            Cancel
-                          </Button>
+                    {/* Appoint Nominee Guarded Dialog (HQ GM_LRE only) */}
+                    <RoleGuard role="GM_LRE" fallback={null}>
+                      <Dialog open={appointDialogOpen} onOpenChange={setAppointDialogOpen}>
+                        <DialogTrigger asChild>
                           <Button
-                            size="sm"
-                            className="bg-success-600 hover:bg-success-700 text-white font-semibold"
-                            onClick={() => appointMutation.mutate()}
-                            disabled={appointMutation.isPending}
+                            className="w-full bg-success hover:bg-success/90 text-white gap-2 font-semibold shadow-xs"
+                            disabled={
+                              !gateData?.can_appoint || appointMutation.isPending
+                            }
                           >
                             {appointMutation.isPending ? (
-                              <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                            ) : null}
-                            Confirm &amp; Allocate
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Award className="h-4 w-4" />
+                            )}
+                            {t('appoint_nominee_button', 'Appoint Nominee & Allocate Serial')}
                           </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-[440px]">
+                          <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2">
+                              <Award className="h-5 w-5 text-success-foreground" />
+                              {t('confirm_appointment_title', 'Confirm Statutory Appointment')}
+                            </DialogTitle>
+                            <DialogDescription className="text-xs">
+                              This action is atomic and irreversible. It row-locks the project quota, writes to the permanent entitlement ledger, and allocates a permanent employee serial code.
+                            </DialogDescription>
+                          </DialogHeader>
+
+                          <Form {...appointForm}>
+                            <div className="space-y-3 py-3 text-xs">
+                              <div className="space-y-1">
+                                <FormField
+                                  name="post_title"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel className="text-xs">
+                                        {t('post_title_label', 'Designation / Post Title')}
+                                      </FormLabel>
+                                      <FormControl className="h-7 text-xs">
+                                        <Input
+                                          {...field}
+                                          placeholder={
+                                            selected?.proposal_details?.recommended_post_title ??
+                                            employmentConfig.defaultPostTitle
+                                          }
+                                        />
+                                      </FormControl>
+                                      <FormMessage className="text-xs" />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <FormField
+                                  name="unit_cd"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel className="text-xs">
+                                        {t('unit_cd_label', 'Colliery Unit Code')}
+                                      </FormLabel>
+                                      <FormControl className="h-7 text-xs">
+                                        <Input
+                                          {...field}
+                                          placeholder={
+                                            selected?.proposal_details?.recommended_unit_cd ??
+                                            selected?.project_id ??
+                                            ''
+                                          }
+                                        />
+                                      </FormControl>
+                                      <FormMessage className="text-xs" />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <FormField
+                                  name="joining_date"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel className="text-xs">
+                                        {t('joining_date_label', 'Joining Date (YYYY-MM-DD)')}
+                                      </FormLabel>
+                                      <FormControl className="h-7 text-xs">
+                                        <Input
+                                          {...field}
+                                          type="date"
+                                        />
+                                      </FormControl>
+                                      <FormMessage className="text-xs" />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <FormField
+                                  name="justification"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel className="text-xs">
+                                        {t('justification_label', 'Justification (min 20 chars)')}
+                                      </FormLabel>
+                                      <textarea
+                                        {...field}
+                                        className="h-10 text-xs p-2 border border-border/60 rounded-md focus:border-brand focus:ring-1 focus:ring-brand"
+                                        placeholder="Provide statutory justification for appointment..."
+                                      />
+                                      <FormMessage className="text-xs" />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+                            </div>
+                          </Form>
+
+                          <DialogFooter className="gap-2 sm:gap-0">
+                            <Button variant="outline" size="sm" onClick={() => setAppointDialogOpen(false)}>
+                              Cancel
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="bg-success hover:bg-success/90 text-white font-semibold"
+                              onClick={() => {
+                                appointForm.reset({
+                                  post_title: employmentConfig.defaultPostTitle,
+                                  unit_cd: '',
+                                  joining_date: new Date(
+                                    Date.now() + 14 * 86400000
+                                  ).toISOString().slice(0, 10),
+                                  justification: '',
+                                  idempotency_key: '',
+                                })
+                                appointMutation.mutate()
+                              }}
+                              disabled={appointMutation.isPending}
+                            >
+                              {appointMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                              ) : null}
+                              Confirm & Allocate
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    </RoleGuard>
                   </>
                 )}
               </div>

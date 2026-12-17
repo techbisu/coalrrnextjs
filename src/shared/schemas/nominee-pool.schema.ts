@@ -72,6 +72,29 @@ export const RevokeContributionSchema = z
 
 export type RevokeContributionInput = z.infer<typeof RevokeContributionSchema>
 
+export const AttachSignedFormASchema = z
+  .object({
+    pool_id: UuidSchema,
+    contribution_id: UuidSchema.optional(),
+    signed_form_a_doc_id: UuidSchema.nullable(),
+    action: z.enum(['attach', 'remove']).optional(),
+  })
+  .strict()
+  .refine(
+    (data) => {
+      if (data.action === 'attach' || !data.action) {
+        return data.signed_form_a_doc_id !== null && data.signed_form_a_doc_id !== undefined
+      }
+      return true
+    },
+    {
+      message: 'validation.signed_form_a_doc_id_required_for_attach',
+      path: ['signed_form_a_doc_id'],
+    }
+  )
+
+export type AttachSignedFormAInput = z.infer<typeof AttachSignedFormASchema>
+
 export const CheckEligibilitySchema = z
   .object({
     pool_id: UuidSchema,

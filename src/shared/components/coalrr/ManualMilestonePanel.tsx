@@ -132,7 +132,7 @@ export interface ManualMilestonePanelProps {
 }
 
 export function ManualMilestonePanel({
-  milestones,
+  milestones: milestonesProp,
   onAddSubmit,
   onEditSubmit,
   onDeleteSubmit,
@@ -144,6 +144,7 @@ export function ManualMilestonePanel({
   entityId,
   className,
 }: ManualMilestonePanelProps) {
+  const milestones = Array.isArray(milestonesProp) ? milestonesProp : []
   const t = useAppTranslation('common')
   const queryClient = useQueryClient()
   const [open, setOpen] = React.useState(false)

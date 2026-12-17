@@ -6,6 +6,7 @@ import { getRequestContext } from '@/core/context/RequestContext'
 // Import Handlers
 import { auditLogHandler } from '../handlers/auditLog.job'
 import { expireCaptchasHandler } from '../handlers/expireCaptchas.job'
+import { employmentAppointedJob } from '../handlers/employmentAppointed.job'
 import { processNotificationEvent } from '../handlers/processNotificationEvent.job'
 import { dispatchNotification } from '../handlers/dispatchNotification.job'
 import { pollOutboxHandler } from '../handlers/pollOutbox.job'
@@ -30,6 +31,7 @@ import { employmentReconciliationJob } from '../handlers/employmentReconciliatio
 export const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
   auditLog:                auditLogHandler,
   expireCaptchas:          expireCaptchasHandler,
+  employmentAppointed:     employmentAppointedJob,
   processNotificationEvent: processNotificationEvent,
   dispatchNotification:    dispatchNotification,
   pollOutbox:              pollOutboxHandler,

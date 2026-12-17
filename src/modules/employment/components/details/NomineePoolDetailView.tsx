@@ -64,19 +64,19 @@ const POOL_STATUS_STYLES: Record<string, { label: string; className: string }> =
   CONSUMED: {
     label: 'Consumed (Appointed)',
     className:
-      'bg-success-500/10 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800',
+      'bg-success/10 text-success-foreground border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800',
   },
 }
 
 function getPossessionBadge(status: string) {
   const norm = (status || '').toUpperCase()
-  if (norm === 'SIGNED_LOCKED' || norm === 'COMPLETED' || norm === 'POSSESSION_TAKEN') {
+  if (norm === 'SIGNED_LOCKED' || norm === 'COMPLETED' || norm === 'POSSESSION_TAKEN' || norm === 'TAKEN') {
     return (
       <Badge
         variant="outline"
         className="bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800 text-xs gap-1"
       >
-        <CheckCircle2 className="h-3 w-3 text-success-600" />
+        <CheckCircle2 className="h-3 w-3 text-success-foreground" />
         {norm}
       </Badge>
     )
@@ -87,7 +87,7 @@ function getPossessionBadge(status: string) {
         variant="outline"
         className="bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300 dark:border-warning-800 text-xs gap-1"
       >
-        <Clock className="h-3 w-3 text-warning-600" />
+        <Clock className="h-3 w-3 text-warning-foreground" />
         {norm}
       </Badge>
     )
@@ -221,6 +221,21 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
               <Badge variant="outline" className={cn('text-xs font-semibold border', statusMeta.className)}>
                 {statusMeta.label}
               </Badge>
+              {data.active_contribution_count !== undefined && data.signed_form_a_count !== undefined && (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'text-xs font-semibold border',
+                    data.all_form_a_uploaded
+                      ? 'border-success-300 bg-success-50 text-success-800 dark:bg-success-950/40 dark:text-success-300'
+                      : 'border-warning-300 bg-warning-50 text-warning-700 dark:bg-warning-950/40 dark:text-warning-300'
+                  )}
+                >
+                  {data.all_form_a_uploaded
+                    ? `Form-A Complete (${data.signed_form_a_count}/${data.active_contribution_count})`
+                    : `Form-A Pending (${data.signed_form_a_count}/${data.active_contribution_count})`}
+                </Badge>
+              )}
             </div>
 
             <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
@@ -250,7 +265,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                 title="Copy SHA-256 PAN Hash"
               >
                 {copiedHash ? (
-                  <Check className="h-3.5 w-3.5 text-success-600" />
+                  <Check className="h-3.5 w-3.5 text-success-foreground" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -277,7 +292,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
               <span
                 className={cn(
                   'font-semibold',
-                  data.threshold_met ? 'text-success-600 dark:text-success-400' : 'text-warning-600 dark:text-warning-400'
+                  data.threshold_met ? 'text-success-foreground dark:text-success-400' : 'text-warning-foreground dark:text-warning-400'
                 )}
               >
                 {data.threshold_met
@@ -307,7 +322,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                   variant="outline"
                   className="bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800 gap-1.5 text-xs font-medium"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success-foreground dark:text-success-400" />
                   BR-1 Verified (0 Jobs Consumed)
                 </Badge>
               ) : (
@@ -323,7 +338,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                   variant="outline"
                   className="bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800 gap-1.5 text-xs font-medium"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success-foreground dark:text-success-400" />
                   BR-2 Verified (No Monetary Burn)
                 </Badge>
               ) : (
@@ -347,7 +362,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                   variant="outline"
                   className="bg-warning-50 text-warning-700 border-warning-300 dark:bg-warning-950/40 dark:text-warning-300 dark:border-warning-800 gap-1.5 text-xs font-medium"
                 >
-                  <Clock className="h-3.5 w-3.5 text-warning-600 dark:text-warning-400" />
+                  <Clock className="h-3.5 w-3.5 text-warning-foreground dark:text-warning-400" />
                   Under Threshold (&lt; 2.0000 ac)
                 </Badge>
               )}
@@ -359,13 +374,13 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
             <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-muted-foreground">
               {data.eligibility?.br1_message && (
                 <div className="rounded-lg bg-muted/40 p-2.5 border border-border/50 flex items-start gap-2">
-                  <ShieldCheck className="h-4 w-4 text-success-600 shrink-0 mt-0.5" />
+                  <ShieldCheck className="h-4 w-4 text-success-foreground shrink-0 mt-0.5" />
                   <span>{data.eligibility.br1_message}</span>
                 </div>
               )}
               {data.eligibility?.br2_message && (
                 <div className="rounded-lg bg-muted/40 p-2.5 border border-border/50 flex items-start gap-2">
-                  <ShieldCheck className="h-4 w-4 text-success-600 shrink-0 mt-0.5" />
+                  <ShieldCheck className="h-4 w-4 text-success-foreground shrink-0 mt-0.5" />
                   <span>{data.eligibility.br2_message}</span>
                 </div>
               )}
@@ -432,7 +447,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                           variant="outline"
                           className="bg-success-50 text-success-700 border-success-300 dark:bg-success-950/40 dark:text-success-300 dark:border-success-800 gap-1 text-xs"
                         >
-                          <CheckCircle2 className="h-3 w-3 text-success-600" />
+                          <CheckCircle2 className="h-3 w-3 text-success-foreground" />
                           CLEAR
                         </Badge>
                       )}
@@ -531,7 +546,7 @@ export function NomineePoolDetailView({ poolId }: NomineePoolDetailViewProps) {
                   </span>
                   <StateBadge state={data.application.state} />
                   {data.application.job_serial_code && (
-                    <Badge className="bg-success-600 text-white gap-1 text-xs">
+                    <Badge className="bg-success text-white gap-1 text-xs">
                       <Award className="h-3.5 w-3.5" />
                       Job Serial: {data.application.job_serial_code}
                     </Badge>

@@ -46,8 +46,7 @@ import { Label } from '@/shared/components/ui/label'
 import { citizenConfig } from '@/core/config/citizen.config'
 import { employmentConfig } from '@/core/config/employment.config'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { formatDate, formatNumber } from '@/lib/utils/formatters'
-import { parseTimestamp } from '@/shared/utils/epoch'
+import { formatNumber } from '@/lib/utils/formatters'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
@@ -84,146 +83,6 @@ export interface NomineeDashboardViewProps {
   onRefresh?: () => void
 }
 
-function isPoolFormAComplete(pool: any): boolean {
-  if (!pool) return false
-  const contribs = Array.isArray(pool.contributions) ? pool.contributions : []
-  const activeContribs = contribs.filter(
-    (c: any) => !c.status || c.status === employmentConfig.contributionStatuses.ACTIVE
-  )
-  if (activeContribs.length > 0) {
-    return activeContribs.every((c: any) => Boolean(c.signed_form_a_doc_id))
-  }
-  if (typeof pool.all_form_a_uploaded === 'boolean') {
-    return pool.all_form_a_uploaded
-  }
-  return Boolean(pool.signed_form_a_doc_id)
-}
-
-interface ContributionFormAListProps {
-  pool: any
-  contributions: any[]
-  isLocked: boolean
-  onUploadClick: (contributionId: string | null) => void
-}
-
-function ContributionFormAList({
-  pool,
-  contributions,
-  isLocked,
-  onUploadClick,
-}: ContributionFormAListProps) {
-  const rows =
-    contributions.length > 0
-      ? contributions
-      : [
-          {
-            id: null,
-            landowner_name: pool?.landowner_name || 'Landowner / PAF Head',
-            share_acres: Number(pool?.pooled_acreage ?? 0),
-            plot_no: null,
-            khatian_no: null,
-            mouza: null,
-            signed_form_a_doc_id: pool?.signed_form_a_doc_id || null,
-          },
-        ]
-
-  return (
-    <div className="space-y-2">
-      {rows.map((c: any, idx: number) => {
-        const hasSigned = Boolean(c.signed_form_a_doc_id)
-        const metaParts = [
-          c.plot_no ? `Plot: ${c.plot_no}` : null,
-          c.khatian_no ? `Kh: ${c.khatian_no}` : null,
-          c.mouza ? `${c.mouza}` : null,
-          `${Number(c.share_acres ?? 0).toFixed(4)} Acres`,
-        ].filter(Boolean)
-        const downloadHref = c.id
-          ? `/api/claims/nomination-form-a/download?pool_id=${encodeURIComponent(pool?.pool_id || pool?.id || '')}&contribution_id=${encodeURIComponent(c.id)}&format=pdf`
-          : `/api/claims/nomination-form-a/download?pool_id=${encodeURIComponent(pool?.pool_id || pool?.id || '')}&format=pdf`
-
-        return (
-          <div
-            key={c.id || `pool-fallback-${idx}`}
-            className={cn(
-              'flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs',
-              hasSigned
-                ? 'border-success-200 bg-success-50/50 dark:border-success-900/50 dark:bg-success-950/20'
-                : 'border-warning-200 bg-warning-50/50 dark:border-warning-900/50 dark:bg-warning-950/20'
-            )}
-          >
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-semibold text-foreground truncate">
-                  {c.landowner_name || pool?.landowner_name || `Landowner ${idx + 1}`}
-                </span>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'text-[11px] px-1.5 py-0 font-semibold',
-                    hasSigned
-                      ? 'border-success-300 bg-success-50 text-success-700 dark:border-success-800 dark:text-success-300'
-                      : 'border-warning-300 bg-warning-50 text-warning-700 dark:border-warning-800 dark:text-warning-300'
-                  )}
-                >
-                  {hasSigned ? 'Signed Form-A Attached' : 'Form-A Pending'}
-                </Badge>
-              </div>
-              <p className="text-[11px] text-muted-foreground truncate">
-                {metaParts.join(' · ')}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-              {pool?.pool_id && (
-                <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs gap-1">
-                  <a href={downloadHref} target="_blank" rel="noopener noreferrer">
-                    <Download className="h-3.5 w-3.5 text-brand" />
-                    Form-A PDF
-                  </a>
-                </Button>
-              )}
-
-              {hasSigned && (
-                <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs gap-1">
-                  <a
-                    href={`/api/files/${encodeURIComponent(c.signed_form_a_doc_id)}/download`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    View
-                  </a>
-                </Button>
-              )}
-
-              {isLocked ? (
-                <Badge
-                  variant="outline"
-                  className="h-7 px-2.5 text-xs gap-1 border-border bg-muted/40 text-muted-foreground font-medium"
-                >
-                  <Lock className="h-3 w-3" />
-                  Locked
-                </Badge>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={hasSigned ? 'outline' : 'brand'}
-                  onClick={() => onUploadClick(c.id ?? null)}
-                  className="h-7 px-2.5 text-xs gap-1 cursor-pointer"
-                >
-                  <UploadCloud className="h-3.5 w-3.5" />
-                  {hasSigned ? 'Replace' : 'Upload Signed Copy'}
-                </Button>
-              )}
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 export function NomineeDashboardView({
   citizen,
   nomineePools,
@@ -236,7 +95,6 @@ export function NomineeDashboardView({
 
   // Modals
   const [formAUploadOpen, setFormAUploadOpen] = useState(false)
-  const [selectedContributionId, setSelectedContributionId] = useState<string | null>(null)
   const [isApplicationWizardOpen, setIsApplicationWizardOpen] = useState(false)
   const [isDocumentCenterOpen, setIsDocumentCenterOpen] = useState(false)
   const [uploadFile, setUploadFile] = useState<File | null>(null)
@@ -251,12 +109,6 @@ export function NomineeDashboardView({
   const [medicalSlipOpen, setMedicalSlipOpen] = useState(false)
   const [submittedApp, setSubmittedApp] = useState<any | null>(null)
 
-  const openFormAUploadModal = (contributionId?: string | null) => {
-    setSelectedContributionId(contributionId ?? null)
-    setUploadFile(null)
-    setFormAUploadOpen(true)
-  }
-
   // Pick active pool
   const activePool = nomineePools[selectedPoolIndex] || nomineePools[0] || null
   const activeApp =
@@ -265,9 +117,6 @@ export function NomineeDashboardView({
     ) ||
     employmentApplications[0] ||
     null
-
-  const effectiveAppState: string | null =
-    activeApp?.state || activePool?.applications?.[0]?.state || submittedApp?.state || null
 
   // Candidate identity check (Mandatory Nominee Persona Separation)
   const isCandidate =
@@ -283,36 +132,16 @@ export function NomineeDashboardView({
       citizen.full_name.trim().toLowerCase() === activePool.nominee_name.trim().toLowerCase())
 
   const hasSubmittedApp = Boolean(
-    (activeApp?.application_code && activeApp?.state && activeApp.state !== employmentConfig.appStates.POOLING) ||
+    (activeApp?.application_code && activeApp?.state && activeApp.state !== 'POOLING') ||
     activePool?.has_application ||
-    (activePool?.applications &&
-      activePool.applications.length > 0 &&
-      activePool.applications[0].state !== employmentConfig.appStates.POOLING) ||
-    submittedApp?.application_id ||
-    submittedApp?.application_code
+    (activePool?.applications && activePool.applications.length > 0 && activePool.applications[0].state !== 'POOLING')
   )
-
-  const activePoolContributions = (Array.isArray(activePool?.contributions) ? activePool.contributions : []).filter(
-    (c: any) => !c.status || c.status === employmentConfig.contributionStatuses.ACTIVE
-  )
-  const activeContribSignedCount = activePoolContributions.filter((c: any) =>
-    Boolean(c.signed_form_a_doc_id)
-  ).length
-  const allActiveContribsFormAUploaded =
-    activePoolContributions.length > 0
-      ? activePoolContributions.every((c: any) => Boolean(c.signed_form_a_doc_id))
-      : Boolean(activePool?.all_form_a_uploaded ?? activePool?.signed_form_a_doc_id)
 
   const pendingFormAPools = nomineePools.filter(
     (p) =>
       p.role_in_pool === 'NOMINEE' &&
-      !isPoolFormAComplete(p) &&
-      !(
-        (p.applications &&
-          p.applications.length > 0 &&
-          p.applications[0].state !== employmentConfig.appStates.POOLING) ||
-        p.has_application
-      )
+      !p.signed_form_a_doc_id &&
+      !((p.applications && p.applications.length > 0 && p.applications[0].state !== 'POOLING') || p.has_application)
   )
   const allFormAUploaded = pendingFormAPools.length === 0
 
@@ -322,66 +151,28 @@ export function NomineeDashboardView({
   const acreagePercent = Math.min(100, Math.round((pooledAcreage / minRequiredAcreage) * 100))
 
   // Determine application state
-  const appState =
-    effectiveAppState ||
-    (thresholdMet ? employmentConfig.appStates.THRESHOLD_MET : employmentConfig.appStates.POOLING)
-  const isAppointed = appState === employmentConfig.appStates.APPOINTED
-  const isRejected = appState === employmentConfig.appStates.REJECTED
-  const unlockedFormAStates: readonly string[] = [
-    employmentConfig.appStates.POOLING,
-    employmentConfig.appStates.THRESHOLD_MET,
-    employmentConfig.appStates.REJECTED,
-  ]
-  const isFormALocked = Boolean(
-    (hasSubmittedApp && effectiveAppState !== employmentConfig.appStates.REJECTED) ||
-    (effectiveAppState && !unlockedFormAStates.includes(effectiveAppState))
-  )
-
-  const selectedContribution = selectedContributionId
-    ? activePoolContributions.find((c: any) => c.id === selectedContributionId) || null
-    : activePoolContributions.length === 1
-      ? activePoolContributions[0]
-      : null
+  const appState = activeApp?.state || (thresholdMet ? 'THRESHOLD_MET' : 'POOLING')
+  const isAppointed = appState === 'APPOINTED'
 
   // Map progress steps
   // 1: Nominated -> 2: Scrutiny Passed -> 3: Medical Board -> 4: Form-C Sanctioned -> 5: Appointed
-  const getStepStatus = (stepIndex: number): 'completed' | 'current' | 'upcoming' | 'rejected' => {
-    const scrutinyActiveStates: readonly string[] = [
-      employmentConfig.appStates.SIGNED_COPY_PENDING,
-      employmentConfig.appStates.FORM_V_SUBMITTED,
-      employmentConfig.appStates.ACCEPTED,
-      employmentConfig.appStates.UNIT_VERIFICATION,
-      employmentConfig.appStates.PROPOSAL_DRAFTED,
-      employmentConfig.appStates.AREA_VERIFICATION,
-    ]
-    const scrutinyCompletedStates: readonly string[] = [
-      employmentConfig.appStates.HQ_SCREENING,
-      employmentConfig.appStates.WEBSITE_PUBLICATION,
-      employmentConfig.appStates.APPOINTED,
-    ]
-
+  const getStepStatus = (stepIndex: number): 'completed' | 'current' | 'upcoming' => {
     switch (stepIndex) {
       case 1: // Nominated
-        return thresholdMet || hasSubmittedApp ? 'completed' : 'current'
+        return thresholdMet || activePool ? 'completed' : 'current'
       case 2: // Scrutiny Passed
-        if (isRejected) return 'rejected'
-        if (scrutinyCompletedStates.includes(appState)) return 'completed'
-        if (scrutinyActiveStates.includes(appState) || thresholdMet) return 'current'
-        return 'upcoming'
-      case 3: // Medical Board
-        if (
-          ([
-            employmentConfig.appStates.WEBSITE_PUBLICATION,
-            employmentConfig.appStates.APPOINTED,
-          ] as readonly string[]).includes(appState)
-        ) {
+        if (['UNIT_VERIFICATION', 'AREA_VERIFICATION', 'HQ_SCREENING', 'WEBSITE_PUBLICATION', 'APPOINTED'].includes(appState)) {
           return 'completed'
         }
-        if (appState === employmentConfig.appStates.HQ_SCREENING) return 'current'
+        if (thresholdMet) return 'current'
+        return 'upcoming'
+      case 3: // Medical Board
+        if (['WEBSITE_PUBLICATION', 'APPOINTED'].includes(appState)) return 'completed'
+        if (['AREA_VERIFICATION', 'HQ_SCREENING'].includes(appState)) return 'current'
         return 'upcoming'
       case 4: // Form-C Sanctioned
         if (isAppointed) return 'completed'
-        if (appState === employmentConfig.appStates.WEBSITE_PUBLICATION) return 'current'
+        if (appState === 'WEBSITE_PUBLICATION') return 'current'
         return 'upcoming'
       case 5: // Appointed
         if (isAppointed) return 'completed'
@@ -393,10 +184,6 @@ export function NomineeDashboardView({
 
   // Upload physically signed Form-A handler
   const handleUploadSignedFormA = async () => {
-    if (isFormALocked) {
-      toast.error(t('nominee.form_a_locked_after_acceptance', 'Signed Form-A is locked after application submission.'))
-      return
-    }
     if (!uploadFile) {
       toast.error(t('nominee.select_form_a'))
       return
@@ -406,26 +193,13 @@ export function NomineeDashboardView({
       return
     }
 
-    const targetContributionId =
-      selectedContributionId || (activePoolContributions.length === 1 ? activePoolContributions[0].id : null)
-
-    if (activePoolContributions.length > 1 && !targetContributionId) {
-      toast.error('Please select the landowner contribution for this Form-A deed')
-      return
-    }
-
     setIsUploading(true)
     try {
       const formData = new FormData()
       formData.append('file', uploadFile)
       formData.append('module', MODULE_CODES.EMPLOYMENT_APP)
-      formData.append(
-        'entity_type',
-        targetContributionId
-          ? CHECKABLE_ENTITY_TYPES.NOMINEE_POOL_CONTRIBUTION
-          : CHECKABLE_ENTITY_TYPES.NOMINEE_POOL
-      )
-      formData.append('entity_id', targetContributionId || activePool.pool_id)
+      formData.append('entity_type', CHECKABLE_ENTITY_TYPES.NOMINEE_POOL)
+      formData.append('entity_id', activePool.pool_id)
 
       const uploadRes = await fetch('/api/files/upload', {
         method: 'POST',
@@ -441,7 +215,6 @@ export function NomineeDashboardView({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           pool_id: activePool.pool_id,
-          contribution_id: targetContributionId || undefined,
           signed_form_a_doc_id: uploadData.file_id,
           witness_1_name: witness1Name.trim() || undefined,
           witness_1_contact: witness1Contact.trim() || undefined,
@@ -457,7 +230,6 @@ export function NomineeDashboardView({
 
       toast.success(t('nominee.form_a_attached'))
       setFormAUploadOpen(false)
-      setSelectedContributionId(null)
       setUploadFile(null)
       onRefresh?.()
     } catch (err: any) {
@@ -534,7 +306,7 @@ export function NomineeDashboardView({
       {isCandidate && pendingFormAPools.length > 0 && (
         <div className="rounded-2xl border border-warning-300 bg-warning-50/80 p-4 shadow-xs dark:border-warning-900/60 dark:bg-warning-950/30 space-y-2">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-warning-600 shrink-0" />
+            <AlertCircle className="h-4 w-4 text-warning-foreground shrink-0" />
             <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
               {t('nominee.form_a_pending')}
             </h3>
@@ -550,13 +322,9 @@ export function NomineeDashboardView({
                   </span>
                   <button
                     onClick={() => {
-                      const idx = nomineePools.findIndex((np) => np.pool_id === p.pool_id)
+                      const idx = nomineePools.findIndex(np => np.pool_id === p.pool_id)
                       if (idx >= 0) setSelectedPoolIndex(idx)
-                      const poolContribs = (Array.isArray(p.contributions) ? p.contributions : []).filter(
-                        (c: any) => !c.status || c.status === employmentConfig.contributionStatuses.ACTIVE
-                      )
-                      const firstMissing = poolContribs.find((c: any) => !c.signed_form_a_doc_id)
-                      openFormAUploadModal(firstMissing?.id ?? poolContribs[0]?.id ?? null)
+                      setFormAUploadOpen(true)
                     }}
                     className="text-xs font-semibold text-warning-700 hover:text-warning-900 dark:text-warning-300 underline underline-offset-2 cursor-pointer"
                   >
@@ -597,6 +365,12 @@ export function NomineeDashboardView({
                   : thresholdMet
                   ? t('nominee.threshold_cleared', { pooled: pooledAcreage.toFixed(2), required: minRequiredAcreage.toFixed(2) })
                   : t('nominee.pooling_in_progress', { pooled: pooledAcreage.toFixed(2), required: minRequiredAcreage.toFixed(2) })}
+
+                {activePool && activePool.signed_form_a_count !== undefined && activePool.active_contribution_count !== undefined && (
+                  <span className="ml-2 text-xs font-mono text-muted-foreground">
+                    Form-A: {activePool.signed_form_a_count}/{activePool.active_contribution_count}
+                  </span>
+                )}
               </Badge>
             </div>
 
@@ -665,7 +439,7 @@ export function NomineeDashboardView({
             <Progress value={acreagePercent} className="h-2.5 bg-brand-soft dark:bg-brand-foreground-strong" />
             <div className="mt-2.5 flex items-center justify-between text-xs text-muted-foreground">
               <span>{t('nominee.required_acres', { value: minRequiredAcreage.toFixed(2) })}</span>
-              <span className={cn('font-semibold', thresholdMet ? 'text-success-600' : 'text-warning-600')}>
+              <span className={cn('font-semibold', thresholdMet ? 'text-success-foreground' : 'text-warning-foreground')}>
                 {thresholdMet ? t('nominee.requirement_met') : t('nominee.acres_remaining', { value: (minRequiredAcreage - pooledAcreage).toFixed(2) })}
               </span>
             </div>
@@ -726,120 +500,100 @@ export function NomineeDashboardView({
         </div>
       )}
 
-      {thresholdMet && isCandidate && !hasSubmittedApp && (
-        <div
-          className={cn(
-            'rounded-2xl border p-5 shadow-xs space-y-4',
-            allActiveContribsFormAUploaded && allFormAUploaded
-              ? 'border-success-300 bg-gradient-to-r from-success-soft via-info-soft to-card dark:border-success-800 dark:from-success-soft dark:via-info-soft'
-              : 'border-warning-300 bg-warning-50/80 dark:border-warning-900/60 dark:bg-warning-950/30'
-          )}
-        >
+      {thresholdMet && isCandidate && !hasSubmittedApp && !activePool?.signed_form_a_doc_id && (
+        <div className="rounded-2xl border border-warning-300 bg-warning-50/80 p-5 shadow-xs dark:border-warning-900/60 dark:bg-warning-950/30">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div
-                className={cn(
-                  'rounded-xl p-2.5 shrink-0',
-                  allActiveContribsFormAUploaded && allFormAUploaded
-                    ? 'bg-success-100 text-success-700 dark:bg-success-900/40 dark:text-success-300'
-                    : 'bg-warning-100 text-warning-700 dark:bg-warning-900/50 dark:text-warning-300'
-                )}
-              >
-                {allActiveContribsFormAUploaded && allFormAUploaded ? (
-                  <Sparkles className="h-5 w-5" />
-                ) : !allActiveContribsFormAUploaded ? (
-                  <AlertCircle className="h-5 w-5" />
-                ) : (
-                  <Lock className="h-5 w-5" />
-                )}
+              <div className="rounded-xl bg-warning-100 p-2.5 text-warning-700 dark:bg-warning-900/50 dark:text-warning-300 shrink-0">
+                <AlertCircle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3
-                    className={cn(
-                      'text-sm font-bold',
-                      allActiveContribsFormAUploaded && allFormAUploaded
-                        ? 'text-success-950 dark:text-success-200'
-                        : 'text-warning-950 dark:text-warning-200'
-                    )}
-                  >
-                    {allActiveContribsFormAUploaded && allFormAUploaded
-                      ? t('nominee.threshold_met')
-                      : !allActiveContribsFormAUploaded
-                      ? t('nominee.form_a_required_title')
-                      : t('nominee.all_pools_require_form_a')}
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
+                    {t('nominee.form_a_required_title')}
                   </h3>
-                  {allActiveContribsFormAUploaded && allFormAUploaded ? (
-                    <Badge className="bg-success-600 text-white text-xs">{t('nominee.ready_to_apply')}</Badge>
-                  ) : !allActiveContribsFormAUploaded ? (
-                    <Badge
-                      variant="outline"
-                      className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs"
-                    >
-                      {activeContribSignedCount} / {activePoolContributions.length || 1} Signed
-                    </Badge>
-                  ) : (
-                    <Badge
-                      variant="outline"
-                      className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs"
-                    >
-                      {pendingFormAPools.length} {t('nominee.pending')}
-                    </Badge>
-                  )}
+                  <Badge variant="outline" className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs">
+                    {t('nominee.action_required')}
+                  </Badge>
                 </div>
-                <p
-                  className={cn(
-                    'text-xs leading-relaxed',
-                    allActiveContribsFormAUploaded && allFormAUploaded
-                      ? 'text-success-900 dark:text-success-300'
-                      : 'text-warning-900 dark:text-warning-300'
-                  )}
-                >
-                  {allActiveContribsFormAUploaded && allFormAUploaded
-                    ? 'All contributing landowner Form-A deeds are attached. You are eligible to submit your Employment Application (Form-V & Form-VI) under Coal India R&R Policy 2012 norms.'
-                    : !allActiveContribsFormAUploaded
-                    ? t('nominee.form_a_first_desc')
-                    : t('nominee.all_pools_desc', { count: pendingFormAPools.length })}
+                <p className="text-xs text-warning-900 dark:text-warning-300 leading-relaxed">
+                  {t('nominee.form_a_first_desc')}
                 </p>
               </div>
             </div>
-
-            {allActiveContribsFormAUploaded && allFormAUploaded ? (
-              <Button
-                onClick={() => setIsApplicationWizardOpen(true)}
-                variant="success"
-                size="sm"
-                className="shrink-0 gap-1.5 cursor-pointer"
-              >
-                {t('nominee.start_application', { forms: 'Form-V & VI' })}
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            ) : (
-              <Button
-                disabled
-                variant="warning"
-                size="sm"
-                className="cursor-not-allowed shrink-0 gap-1.5"
-              >
-                <Lock className="h-4 w-4" />
-                {t('nominee.start_application', { forms: 'Form-V & VI' })}
-              </Button>
-            )}
+            <Button
+              onClick={() => setFormAUploadOpen(true)}
+              className="bg-warning-600 hover:bg-warning-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
+            >
+              <UploadCloud className="h-4 w-4" />
+              {t('nominee.upload_signed_form_a')}
+            </Button>
           </div>
+        </div>
+      )}
 
-          <div className="space-y-2 border-t border-border/50 pt-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground">
-                Per-Landowner Form-A Checklist ({activeContribSignedCount}/{activePoolContributions.length || 1} Signed)
-              </span>
-              <span className="text-muted-foreground">BR-56 Statutory Prerequisite</span>
+      {thresholdMet && isCandidate && !hasSubmittedApp && Boolean(activePool?.signed_form_a_doc_id) && !allFormAUploaded && (
+        <div className="rounded-2xl border border-warning-300 bg-warning-50/80 p-5 shadow-xs dark:border-warning-900/60 dark:bg-warning-950/30">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-warning-100 p-2.5 text-warning-700 dark:bg-warning-900/50 dark:text-warning-300 shrink-0">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-warning-950 dark:text-warning-200">
+                    {t('nominee.all_pools_require_form_a')}
+                  </h3>
+                  <Badge variant="outline" className="border-warning-400 text-warning-800 dark:border-warning-700 dark:text-warning-300 text-xs">
+                    {pendingFormAPools.length} {t('nominee.pending')}
+                  </Badge>
+                </div>
+                <p className="text-xs text-warning-900 dark:text-warning-300 leading-relaxed">
+                  {t('nominee.all_pools_desc', { count: pendingFormAPools.length })}
+                </p>
+              </div>
             </div>
-            <ContributionFormAList
-              pool={activePool}
-              contributions={activePoolContributions}
-              isLocked={false}
-              onUploadClick={(contribId) => openFormAUploadModal(contribId)}
-            />
+            <Button
+              disabled
+              variant="warning"
+              size="sm"
+              className="cursor-not-allowed shrink-0 gap-1.5"
+            >
+              <Lock className="h-4 w-4" />
+              {t('nominee.start_application', { forms: 'Form-V & VI' })}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {thresholdMet && isCandidate && !hasSubmittedApp && Boolean(activePool?.signed_form_a_doc_id) && allFormAUploaded && (
+        <div className="rounded-2xl border border-success-300 bg-gradient-to-r from-success-soft via-info-soft to-card p-5 shadow-xs dark:border-success-800 dark:from-success-soft dark:via-info-soft">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-success-100 p-2.5 text-success-700 dark:bg-success-900/40 dark:text-success-300 shrink-0">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-success-950 dark:text-success-200">
+                    {t('nominee.threshold_met')}
+                  </h3>
+                  <Badge className="bg-success text-white text-xs">{t('nominee.ready_to_apply')}</Badge>
+                </div>
+                <p className="text-xs text-success-900 dark:text-success-300 leading-relaxed">
+                  You are eligible to submit your Employment Application (Form-V &amp; Form-VI) under Coal India R&amp;R Policy 2012 norms.
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={() => setIsApplicationWizardOpen(true)}
+              variant="success"
+              size="sm"
+              className="shrink-0 gap-1.5"
+            >
+              {t('nominee.start_application', { forms: 'Form-V & VI' })}
+              <ArrowRight className="h-4 w-4" />
+            </Button>
           </div>
         </div>
       )}
@@ -860,17 +614,11 @@ export function NomineeDashboardView({
                     variant="outline"
                     className="border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft text-xs"
                   >
-                    {appState === employmentConfig.appStates.SIGNED_COPY_PENDING
-                      ? t('nominee.signed_copies_pending', 'Signed Copies Pending')
-                      : activeApp?.state || activePool?.applications?.[0]?.state || t('common.submitted', 'Submitted')}
+                    {activeApp?.state || activePool?.applications?.[0]?.state || t('common.submitted')}
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {(() => {
-                    const submittedMs = parseTimestamp(activeApp?.entry_ts)
-                    const formattedDate = submittedMs !== null ? formatDate(submittedMs) : '—'
-                    return t('nominee.submitted_on', { date: formattedDate })
-                  })()}. {t('nominee.verification_underway')}
+                  {t('nominee.submitted_on', { date: activeApp?.entry_ts ? new Date(activeApp.entry_ts).toLocaleDateString() : t('common.recent') })}. {t('nominee.verification_underway')}
                 </p>
               </div>
             </div>
@@ -917,10 +665,7 @@ export function NomineeDashboardView({
             {
               step: 2,
               title: t('nominee.step2_title'),
-              subtitle:
-                appState === employmentConfig.appStates.SIGNED_COPY_PENDING
-                  ? t('nominee.signed_copies_pending', 'Signed Copies Pending')
-                  : t('nominee.step2_subtitle'),
+              subtitle: t('nominee.step2_subtitle'),
               desc: t('nominee.step2_desc'),
             },
             {
@@ -950,8 +695,6 @@ export function NomineeDashboardView({
                   'relative rounded-xl border p-3.5 transition-all flex flex-col justify-between space-y-2',
                   status === 'completed'
                     ? 'border-success-300 bg-success-50/50 dark:border-success-900/60 dark:bg-success-950/20'
-                    : status === 'rejected'
-                    ? 'border-red-300 bg-red-50/50 dark:border-red-900/60 dark:bg-red-950/20'
                     : status === 'current'
                     ? 'border-brand-500 bg-brand-soft/60 shadow-xs dark:border-brand-foreground-strong dark:bg-brand-foreground-strong/30'
                     : 'border-border/60 bg-muted/20 opacity-70'
@@ -963,20 +706,12 @@ export function NomineeDashboardView({
                       'flex h-9 w-7 items-center justify-center rounded-full text-xs font-bold',
                       status === 'completed'
                         ? 'bg-success-600 text-white'
-                        : status === 'rejected'
-                        ? 'bg-red-600 text-white'
                         : status === 'current'
                         ? 'bg-brand text-white animate-pulse'
                         : 'bg-muted text-muted-foreground'
                     )}
                   >
-                    {status === 'completed' ? (
-                      <Check className="h-4 w-4" />
-                    ) : status === 'rejected' ? (
-                      <AlertCircle className="h-4 w-4" />
-                    ) : (
-                      s.step
-                    )}
+                    {status === 'completed' ? <Check className="h-4 w-4" /> : s.step}
                   </div>
                   <Badge
                     variant="outline"
@@ -984,20 +719,12 @@ export function NomineeDashboardView({
                       'text-xs px-1.5 py-0',
                       status === 'completed'
                         ? 'border-success-300 text-success-700 dark:border-success-800 dark:text-success-300'
-                        : status === 'rejected'
-                        ? 'border-red-300 text-red-700 dark:border-red-800 dark:text-red-300'
                         : status === 'current'
                         ? 'border-brand-soft-ring text-brand-soft-foreground dark:border-brand-foreground-strong dark:text-brand-soft font-bold'
                         : 'border-border text-muted-foreground'
                     )}
                   >
-                    {status === 'completed'
-                      ? t('common.cleared')
-                      : status === 'rejected'
-                      ? t('common.rejected', 'Rejected')
-                      : status === 'current'
-                      ? t('common.in_progress')
-                      : t('common.pending')}
+                    {status === 'completed' ? t('common.cleared') : status === 'current' ? t('common.in_progress') : t('common.pending')}
                   </Badge>
                 </div>
 
@@ -1060,45 +787,88 @@ export function NomineeDashboardView({
                 variant="outline"
                 className={cn(
                   'text-xs shrink-0 font-semibold',
-                  allActiveContribsFormAUploaded
+                  activePool?.signed_form_a_doc_id
                     ? 'border-success-300 bg-success-50 text-success-700 dark:bg-success-950/60 dark:text-success-300'
                     : 'border-warning-300 bg-warning-50 text-warning-700 dark:bg-warning-950/60 dark:text-warning-300'
                 )}
               >
-                {activePoolContributions.length > 1
-                  ? `${activeContribSignedCount}/${activePoolContributions.length} Signed`
-                  : allActiveContribsFormAUploaded
-                  ? t('nominee.signed_copy_attached')
-                  : t('nominee.awaiting_physical_upload')}
+                {activePool?.signed_form_a_doc_id ? t('nominee.signed_copy_attached') : t('nominee.awaiting_physical_upload')}
               </Badge>
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
               Download the official pre-filled Form-A generated dynamically by DocxEngine (<code className="text-xs font-mono font-medium text-brand-soft-foreground dark:text-brand">Form-A-Template.docx</code>), print on legal paper, affix candidate and landowner
-              wet-ink signatures along with two independent witnesses, and upload the signed copy for each contributing landowner.
+              wet-ink signatures along with two independent witnesses, and upload the signed copy.
             </p>
 
-            {activePool && (
-              <ContributionFormAList
-                pool={activePool}
-                contributions={activePoolContributions}
-                isLocked={isFormALocked}
-                onUploadClick={(contribId) => openFormAUploadModal(contribId)}
-              />
+            {activePool?.signed_form_a_doc_id && (
+              <div className="rounded-lg border border-success-200 bg-success-50/50 p-2.5 dark:border-success-900/40 dark:bg-success-950/20 text-xs flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-success-800 dark:text-success-300 font-medium">
+                  <CheckCircle2 className="h-4 w-4 text-success-600" /> Form-A Digitally Archived
+                </span>
+                <a
+                  href={`/api/files/${activePool.signed_form_a_doc_id}/download`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-semibold text-success-700 hover:underline dark:text-success-300 flex items-center gap-1"
+                >
+                  <Eye className="h-3.5 w-3.5" /> View Uploaded Copy
+                </a>
+              </div>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/50">
             {activePool ? (
-              <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 cursor-pointer border-brand-soft-ring text-brand-soft-foreground hover:bg-brand-soft dark:border-brand-foreground-strong dark:text-brand-soft">
-                <a
-                  href={`/api/employment/documents/download-acknowledgment?application_id=${encodeURIComponent(activeApp?.application_id || activeApp?.id || '')}&pool_id=${encodeURIComponent(activePool?.pool_id || activeApp?.pool_id || '')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+              <>
+                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 cursor-pointer">
+                  <a
+                    href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Download className="h-3.5 w-3.5 text-red-600" /> Download Form-A (PDF)
+                  </a>
+                </Button>
+
+                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 cursor-pointer border-brand-soft-ring text-brand-soft-foreground hover:bg-brand-soft dark:border-brand-foreground-strong dark:text-brand-soft">
+                  <a
+                    href={`/api/employment/documents/download-acknowledgment?application_id=${encodeURIComponent(activeApp?.application_id || activeApp?.id || '')}&pool_id=${encodeURIComponent(activePool?.pool_id || activeApp?.pool_id || '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-brand" /> Acknowledgment Slip (PDF)
+                  </a>
+                </Button>
+
+                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 cursor-pointer">
+                  <a
+                    href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=docx`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Download className="h-3.5 w-3.5 text-info-600" /> Download Form-A (Word/DOCX)
+                  </a>
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsDocumentCenterOpen(true)}
+                  className="h-9 text-xs gap-1.5 border-brand-soft-ring text-brand-soft-foreground hover:bg-brand-soft dark:hover:bg-brand-foreground-strong/40 cursor-pointer"
                 >
-                  <FileText className="h-3.5 w-3.5 text-brand" /> Acknowledgment Slip (PDF)
-                </a>
-              </Button>
+                  <FileText className="h-3.5 w-3.5" /> Document Center
+                </Button>
+
+                <Button
+                  size="sm"
+                  onClick={() => setFormAUploadOpen(true)}
+                  className="h-9 text-xs bg-brand hover:bg-brand-foreground-strong text-white gap-1.5 ml-auto cursor-pointer"
+                >
+                  <UploadCloud className="h-3.5 w-3.5" />
+                  {activePool.signed_form_a_doc_id ? 'Replace Signed Copy' : 'Upload Signed Copy'}
+                </Button>
+              </>
             ) : (
               <p className="text-xs text-muted-foreground italic">No nomination pool record linked</p>
             )}
@@ -1149,7 +919,7 @@ export function NomineeDashboardView({
                         <span className="font-medium">{c.label}</span>
                         {val === true ? (
                           <span className="text-success-600 font-semibold flex items-center gap-1">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+                            <CheckCircle2 className="h-3.5 w-3.5 text-success-foreground" /> Verified
                           </span>
                         ) : val === false ? (
                           <span className="text-red-600 font-semibold flex items-center gap-1">
@@ -1312,7 +1082,7 @@ export function NomineeDashboardView({
               <Button
                 asChild
                 size="sm"
-                className="h-9 text-xs bg-success-600 hover:bg-success-700 text-white gap-1.5 w-full font-semibold"
+                className="h-9 text-xs bg-success hover:bg-success-foreground text-white gap-1.5 w-full font-semibold"
               >
                 <a
                   href={`/api/employment/documents/download-appointment-letter?application_id=${activeApp?.application_id || activeApp?.id || activePool?.pool_id}`}
@@ -1354,16 +1124,7 @@ export function NomineeDashboardView({
       </div>
 
       {/* ─── MODAL 1: Upload Physically Signed Form-A ─── */}
-      <Dialog
-        open={formAUploadOpen}
-        onOpenChange={(open) => {
-          setFormAUploadOpen(open)
-          if (!open) {
-            setSelectedContributionId(null)
-            setUploadFile(null)
-          }
-        }}
-      >
+      <Dialog open={formAUploadOpen} onOpenChange={setFormAUploadOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
@@ -1371,59 +1132,11 @@ export function NomineeDashboardView({
               Upload Physically Signed Form-A
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Attach the scanned Form-A legal instrument signed by Candidate ({activePool?.nominee_name || citizen.full_name}),{' '}
-              {selectedContribution?.landowner_name || activePool?.landowner_name || 'Landowner'}, and 2 independent witnesses.
+              Attach the scanned Form-A legal instrument signed by Candidate ({activePool?.nominee_name || citizen.full_name}), Landowner, and 2 independent witnesses.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-xs">
-            {/* Selected Contribution / Plot Context */}
-            {activePoolContributions.length > 1 && (
-              <div className="space-y-1.5">
-                <Label htmlFor="form-a-contrib-select" className="text-xs font-semibold">
-                  Contributing Landowner &amp; Land Share
-                </Label>
-                <select
-                  id="form-a-contrib-select"
-                  className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-                  value={selectedContributionId || ''}
-                  onChange={(e) => setSelectedContributionId(e.target.value || null)}
-                >
-                  <option value="">Select contributing landowner...</option>
-                  {activePoolContributions.map((c: any, idx: number) => (
-                    <option key={c.id} value={c.id}>
-                      {c.landowner_name || `Landowner ${idx + 1}`}
-                      {c.plot_no ? ` · Plot ${c.plot_no}` : ''}
-                      {c.khatian_no ? ` · Kh ${c.khatian_no}` : ''}
-                      {` · ${Number(c.share_acres ?? 0).toFixed(4)} Acres`}
-                      {c.signed_form_a_doc_id ? ' (Signed)' : ' (Pending)'}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {selectedContribution && (
-              <div className="rounded-xl border border-brand-soft bg-brand-soft/40 p-3 space-y-1 dark:border-brand-foreground-strong/50">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-foreground">
-                    {selectedContribution.landowner_name || activePool?.landowner_name || 'Contributing Landowner'}
-                  </span>
-                  <Badge variant="outline" className="text-[11px] px-1.5 py-0">
-                    {Number(selectedContribution.share_acres ?? 0).toFixed(4)} Acres
-                  </Badge>
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  {[
-                    selectedContribution.plot_no ? `Plot: ${selectedContribution.plot_no}` : null,
-                    selectedContribution.khatian_no ? `Khatian: ${selectedContribution.khatian_no}` : null,
-                    selectedContribution.mouza ? `Mouza: ${selectedContribution.mouza}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || 'Statutory Nomination Contribution Deed'}
-                </p>
-              </div>
-            )}
             {/* File Input */}
             <div className="rounded-xl border-2 border-dashed border-border p-5 text-center">
               <input
@@ -1638,17 +1351,11 @@ export function NomineeDashboardView({
             activePool?.applications?.[0]?.application_code ||
             submittedApp?.application_code
           }
-          applicationState={effectiveAppState}
           signedFormADocId={activePool?.signed_form_a_doc_id}
-          onOpenFormAUpload={
-            isFormALocked
-              ? undefined
-              : () => {
-                  setIsDocumentCenterOpen(false)
-                  const firstPending = activePoolContributions.find((c: any) => !c.signed_form_a_doc_id)
-                  openFormAUploadModal(firstPending?.id ?? activePoolContributions[0]?.id ?? null)
-                }
-          }
+          onOpenFormAUpload={() => {
+            setIsDocumentCenterOpen(false)
+            setFormAUploadOpen(true)
+          }}
           onUploadSuccess={() => {
             onRefresh?.()
           }}

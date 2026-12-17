@@ -16,6 +16,12 @@ export const Container = {
   citizenNotificationDispatcher: InfraContainer.citizenNotificationDispatcher,
   applyEmploymentUseCase: InfraContainer.applyEmploymentUseCase,
   employmentRepository: InfraContainer.employmentRepository,
+  appointNomineeUseCase: InfraContainer.appointNomineeUseCase,
+  publishEmploymentApplicationUseCase: InfraContainer.publishEmploymentApplicationUseCase,
+  attachSignedFormAUseCase: InfraContainer.attachSignedFormAUseCase,
+  revokeContributionUseCase: InfraContainer.revokeContributionUseCase,
+  advanceEmploymentWorkflowUseCase: InfraContainer.advanceEmploymentWorkflowUseCase,
+  checkApplicationGatesUseCase: InfraContainer.checkApplicationGatesUseCase,
 }
 
 export * from '@/infrastructure/di/Container'

@@ -147,7 +147,7 @@ async function fetchPoolDetail(id: string): Promise<NomineePoolDetail> {
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-const THRESHOLD_ACRES = 2.0
+const THRESHOLD_ACRES = employmentConfig.minPoolAcreage
 
 const RELATIONSHIP_OPTIONS = [
   { value: 'Spouse', label: 'Spouse' },

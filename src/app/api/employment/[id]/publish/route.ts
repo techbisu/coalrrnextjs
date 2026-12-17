@@ -2,49 +2,48 @@ import { ok, badRequest, serverError, readJson } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { withRequestContext } from '@/app/api/_server'
-import { hasAnyRole, hasPermission, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
-import { ROLE_NAMES, TIER_PERMISSION_CODES } from '@/core/config/rbac.config'
-import { PublishEmploymentApplicationUseCase } from '@/application/use-cases/employment/PublishEmploymentApplicationUseCase'
+import { hasRole, hasPermission } from '@/core/authorization/utils/auth-user-guards'
+import { publishEmploymentApplicationUseCase } from '@/infrastructure/di/modules/employment.di'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string }> }
 
-const publishEmploymentApplicationUseCase = new PublishEmploymentApplicationUseCase()
+const PublishSchema = z
+  .object({
+    window_days: z.coerce.number().int().min(1).max(365).optional(),
+    windowDays: z.coerce.number().int().min(1).max(365).optional(),
+    justification: z.string().trim().min(20).optional(),
+  })
+  .strict()
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
-    let auth = await authorizeApi([
+    const auth = await authorizeApi([
       'employment.edit',
       'employment.publish',
-      'employment.approve',
       'tier.hq_office',
-      'workflow.approve',
     ])
+    if (!auth.success) return auth.response
 
-    if (!auth.success) {
-      const { getCurrentUser } = await import('@/lib/auth')
-      const user = await getCurrentUser().catch(() => null)
-      if (
-        user &&
-        (hasAnyRole(user, [
-          ROLE_NAMES.GM_LRE,
-          ROLE_NAMES.LAND_OFFICER_LRE,
-          ROLE_NAMES.SUPER_ADMINISTRATOR,
-        ]) ||
-          hasPermission(user, TIER_PERMISSION_CODES.HQ_OFFICE) ||
-          isPrivileged(user))
-      ) {
-        auth = { success: true, user: user as any }
-      } else {
-        return auth.response
-      }
+    // Canonical GM_LRE / HQ L&RE role + permission enforcement
+    if (
+      !hasRole(auth.user, 'GM_LRE') &&
+      !hasRole(auth.user, 'LAND_OFFICER_LRE') &&
+      !hasPermission(auth.user, 'employment.publish')
+    ) {
+      return badRequest(
+        'UNAUTHORIZED_ROLE: GM_LRE, LAND_OFFICER_LRE, or employment.publish permission required'
+      )
     }
 
     const { id } = await ctx.params
-    const body = await readJson<{
-      window_days?: number
-      windowDays?: number
-      justification?: string
-    }>(req).catch(() => null)
+    const body = await readJson(req).catch(() => null)
+    const parsed = PublishSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest(
+        `VALIDATION_FAILED: ${parsed.error.issues.map((i) => i.message).join('; ')}`
+      )
+    }
 
     return withRequestContext(req, async () => {
       const actorId = String(auth.user?.id || auth.user?.email || 'system')
@@ -53,12 +52,23 @@ export async function POST(req: NextRequest, ctx: Ctx) {
         applicationId: id,
         actorId,
         user: auth.user,
-        windowDays: body?.window_days ?? body?.windowDays,
-        justification: body?.justification,
+        windowDays: parsed.data.window_days ?? parsed.data.windowDays,
+        justification: parsed.data.justification,
       })
 
       if (result.isFailure) {
         return badRequest(result.error)
+      }
+
+      // Audit log
+      try {
+        const { Audit } = await import('@/core/audit/services/AuditService')
+        await Audit.logCustomAction({
+          activity: `Employment publication notice issued for application ${id} (${result.value.window_days}-day window)`,
+          userId: actorId,
+        })
+      } catch {
+        // Non-blocking audit
       }
 
       return ok(result.value)

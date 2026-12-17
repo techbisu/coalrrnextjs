@@ -15,6 +15,7 @@ import { CheckReadinessUseCase } from '@/application/use-cases/workflow/spine/Ch
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { employmentFlow, EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
+import { employmentConfig } from '@/core/config/employment.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { Ok } from '@/core'
 
@@ -384,8 +385,12 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
         ),
       }
 
+      const mockTxManager: any = {
+        runInTransaction: vi.fn(async (fn: any) => fn(mockPrisma)),
+      }
+
       const useCase = new PublishEmploymentApplicationUseCase({
-        prisma: mockPrisma,
+        txManager: mockTxManager,
         advanceWorkflowUseCase: mockAdvanceUseCase as any,
       })
 
@@ -398,7 +403,7 @@ describe('Employment Workflow Pipeline Discrepancy Fixes', () => {
       expect(result.isSuccess).toBe(true)
       expect(mockPrisma.workflow_freeze.create).toHaveBeenCalledWith({
         data: {
-          freeze_type: 'WEBSITE_PUBLICATION',
+          freeze_type: employmentConfig.freezeType,
           entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entity_id: 'app-freeze-1',
           reason: '21-Day Statutory Website Publication Notice',

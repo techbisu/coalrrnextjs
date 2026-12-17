@@ -15,8 +15,15 @@ vi.mock('@/core/authorization/middleware/authorize', () => ({
   authorizeApi: vi.fn(),
 }))
 
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: {
+    publish: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
 describe('PublishEmploymentApplicationUseCase', () => {
   let mockPrisma: any
+  let mockTxManager: any
   let mockAdvanceUseCase: any
   let sampleUser: any
 
@@ -42,6 +49,10 @@ describe('PublishEmploymentApplicationUseCase', () => {
       },
     }
 
+    mockTxManager = {
+      runInTransaction: vi.fn(async (fn: any) => fn(mockPrisma)),
+    }
+
     mockAdvanceUseCase = {
       execute: vi.fn(),
     }
@@ -49,7 +60,7 @@ describe('PublishEmploymentApplicationUseCase', () => {
 
   it('rejects when applicationId is missing or empty', async () => {
     const useCase = new PublishEmploymentApplicationUseCase({
-      prisma: mockPrisma,
+      txManager: mockTxManager,
       advanceWorkflowUseCase: mockAdvanceUseCase,
     })
 
@@ -69,7 +80,7 @@ describe('PublishEmploymentApplicationUseCase', () => {
     mockPrisma.application.findUnique.mockResolvedValue(null)
 
     const useCase = new PublishEmploymentApplicationUseCase({
-      prisma: mockPrisma,
+      txManager: mockTxManager,
       advanceWorkflowUseCase: mockAdvanceUseCase,
     })
 
@@ -91,7 +102,7 @@ describe('PublishEmploymentApplicationUseCase', () => {
     })
 
     const useCase = new PublishEmploymentApplicationUseCase({
-      prisma: mockPrisma,
+      txManager: mockTxManager,
       advanceWorkflowUseCase: mockAdvanceUseCase,
     })
 
@@ -144,7 +155,7 @@ describe('PublishEmploymentApplicationUseCase', () => {
     )
 
     const useCase = new PublishEmploymentApplicationUseCase({
-      prisma: mockPrisma,
+      txManager: mockTxManager,
       advanceWorkflowUseCase: mockAdvanceUseCase,
     })
 
@@ -169,7 +180,7 @@ describe('PublishEmploymentApplicationUseCase', () => {
     // Verify disbursement.workflow_freeze insertion
     expect(mockPrisma.workflow_freeze.create).toHaveBeenCalledWith({
       data: {
-        freeze_type: 'WEBSITE_PUBLICATION',
+        freeze_type: employmentConfig.freezeType,
         entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
         entity_id: 'app-999',
         reason: '21-Day Statutory Website Publication Notice',
@@ -185,10 +196,10 @@ describe('PublishEmploymentApplicationUseCase', () => {
         publication_expires_ts: BigInt(expectedEndTs),
         publication_data: expect.objectContaining({
           freeze_id: mockFreezeId,
-          freeze_type: 'WEBSITE_PUBLICATION',
+          freeze_type: employmentConfig.freezeType,
           window_days: 21,
-          start_ts: nowSec,
-          end_ts: expectedEndTs,
+          start_ts: BigInt(nowSec),
+          end_ts: BigInt(expectedEndTs),
           notice_type: '21_DAY_STATUTORY_WEBSITE_NOTICE',
           published_by: '101',
         }),
@@ -205,8 +216,8 @@ describe('PublishEmploymentApplicationUseCase', () => {
         meta: expect.objectContaining({
           freeze_id: mockFreezeId,
           window_days: 21,
-          start_ts: nowSec,
-          end_ts: expectedEndTs,
+          start_ts: BigInt(nowSec),
+          end_ts: BigInt(expectedEndTs),
           checklistComplete: true,
         }),
       })
@@ -237,7 +248,7 @@ describe('PublishEmploymentApplicationUseCase', () => {
     )
 
     const useCase = new PublishEmploymentApplicationUseCase({
-      prisma: mockPrisma,
+      txManager: mockTxManager,
       advanceWorkflowUseCase: mockAdvanceUseCase,
     })
 
@@ -271,7 +282,7 @@ describe('PublishEmploymentApplicationUseCase', () => {
     )
 
     const useCase = new PublishEmploymentApplicationUseCase({
-      prisma: mockPrisma,
+      txManager: mockTxManager,
       advanceWorkflowUseCase: mockAdvanceUseCase,
     })
 

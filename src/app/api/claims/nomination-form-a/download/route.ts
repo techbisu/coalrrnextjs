@@ -207,6 +207,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Process through the Global File Service (Upload + Prepare for Watermarking & Auditing)
+    // Tag generated drafts as GENERATED_FORM_A_DRAFT so they never pass Form-A completeness checks
     try {
       const uploadRes = await uploadFileUseCase.execute({
         buffer: fileBuffer,
@@ -216,7 +217,7 @@ export async function GET(req: NextRequest) {
         ownerId: actorUser?.id || 'system',
         entityType: 'employment_nominee_pool',
         entityId: poolId,
-        module: 'EMPLOYMENT_APPLICATION',
+        module: 'GENERATED_FORM_A_DRAFT',
         skipNotification: true,
       })
 

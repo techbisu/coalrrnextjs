@@ -4,10 +4,9 @@ import * as React from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  FormVSchema,
-  FormVISchema,
-  type FormVInput,
+  ApplyEmploymentSchema,
   type FormVIInput,
+  type ApplyEmploymentInput,
 } from '@/shared/schemas/employment-application.schema'
 import {
   Form,
@@ -23,6 +22,7 @@ import { SectionCard, StateBadge, DocumentUploader } from '@/shared/components/c
 import { UnifiedWorkflowTimeline, StageProgressLine } from '@/shared/components/coalrr/workflow'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { formatNumber, timeAgo } from '@/lib/utils/formatters'
+import { employmentConfig } from '@/core/config/employment.config'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useUiState } from '@/providers/UiStateProvider'
 import { Button } from '@/shared/components/ui/button'
@@ -48,6 +48,7 @@ import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 interface nominee_pool {
   id: string
+  pool_id?: string
   projectName: string
   nominee_name: string
   nominee_pan_hash?: string
@@ -59,6 +60,9 @@ interface nominee_pool {
   contributionCount: number
   exception_flags: string | null
   state: string
+  signed_form_a_count?: number
+  active_contribution_count?: number
+  all_form_a_uploaded?: boolean
 }
 
 interface employment_application {
@@ -126,7 +130,7 @@ async function fetchApplication(id: string): Promise<employment_application> {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const EMPLOYMENT_THRESHOLD = 2.0
+const EMPLOYMENT_THRESHOLD = employmentConfig.minPoolAcreage
 
 const EDUCATION_OPTIONS = [
   { value: 'none', label: 'None' },
@@ -177,32 +181,48 @@ export function EmploymentWizardView() {
   const [applicationId, setApplicationId] = React.useState<string | null>(null)
   const [submitting, setSubmitting] = React.useState(false)
 
-  // React Hook Form for Form-V with strict zodResolver, mode onTouched, reValidateMode onChange
-  const form = useForm<FormVInput>({
-    resolver: zodResolver(FormVSchema),
+  // React Hook Form for ApplyEmployment with strict zodResolver, mode onTouched, reValidateMode onChange
+  const form = useForm<ApplyEmploymentInput>({
+    resolver: zodResolver(ApplyEmploymentSchema),
     mode: 'onTouched',
     reValidateMode: 'onChange',
     defaultValues: {
-      nominee_name: '',
-      nominee_gender: 'M',
-      nominee_dob: '',
-      nominee_education: 'matric',
-      nominee_pan: '',
-      nominee_address: '',
-      nominee_phone: '',
-      technical_skills: '',
-      work_experience: '',
-      nominee_category: 'General',
-      medical_fitness: true,
+      pool_id: '',
+      form_v: {
+        nominee_name: '',
+        nominee_gender: 'M',
+        nominee_dob: '',
+        nominee_education: 'matric',
+        nominee_pan: '',
+        nominee_address: '',
+        nominee_phone: '',
+        nominee_category: 'General',
+        nominee_father_name: '',
+        identification_mark_1: '',
+        technical_skills: '',
+        work_experience: '',
+        voter_epic: '',
+        marital_status: 'Single',
+        relative_ecl_employee: null,
+        medical_fitness: true,
+      },
+      declaration: true,
     },
   })
 
-  // Form-VI declaration state
+  // Form-VI declaration state (kept separate as FormVIInput is optional in ApplyEmploymentSchema)
   const [declaration, setDeclaration] = React.useState<FormVIInput>({
     relationship_with_landloser: 'Self',
     never_employed_declaration: false,
     xor_acknowledgment: false,
   })
+
+  // Reset form pool_id when selection changes
+  React.useEffect(() => {
+    if (selectedPoolId) {
+      form.setValue('pool_id', selectedPoolId)
+    }
+  }, [selectedPoolId, form])
 
   // Upload state (step 3)
   const [uploadedDocs, setUploadedDocs] = React.useState<Record<string, Array<{ file_name: string; file_size_kb: number; mime_type: string; virus_scan_status: 'clean' | 'scanning'; uploadedAt: string }>>>({})
@@ -224,7 +244,7 @@ export function EmploymentWizardView() {
   React.useEffect(() => {
     if (poolDetail) {
       if (poolDetail.nominee_name) {
-        form.setValue('nominee_name', poolDetail.nominee_name, { shouldValidate: true })
+        form.setValue('form_v.nominee_name', poolDetail.nominee_name, { shouldValidate: true })
       }
     }
   }, [poolDetail, form])
@@ -254,18 +274,18 @@ export function EmploymentWizardView() {
     mutationFn: (appId: string) => {
       const v = form.getValues()
       return updateApplication(appId, {
-        form_v_data: v,
+        form_v_data: v.form_v,
         form_vi_data: declaration,
-        nominee_name: v.nominee_name,
-        nominee_gender: v.nominee_gender,
-        nominee_dob: v.nominee_dob,
-        nominee_education: v.nominee_education,
-        nominee_pan: v.nominee_pan,
-        nominee_address: v.nominee_address,
-        nominee_phone: v.nominee_phone,
-        nominee_category: v.nominee_category,
-        bioData: JSON.stringify(v),
-        selfDeclarationConfirmed: declaration.never_employed_declaration && declaration.xor_acknowledgment,
+        nominee_name: v.form_v.nominee_name,
+        nominee_gender: v.form_v.nominee_gender,
+        nominee_dob: v.form_v.nominee_dob,
+        nominee_education: v.form_v.nominee_education,
+        nominee_pan: v.form_v.nominee_pan,
+        nominee_address: v.form_v.nominee_address,
+        nominee_phone: v.form_v.nominee_phone,
+        nominee_category: v.form_v.nominee_category,
+        bioData: JSON.stringify({ ...v.form_v, declaration: v.declaration }),
+        selfDeclarationConfirmed: v.declaration,
       })
     },
     onSuccess: () => {
@@ -279,17 +299,17 @@ export function EmploymentWizardView() {
     mutationFn: (appId: string) => {
       const v = form.getValues()
       return updateApplication(appId, {
-        form_v_data: v,
+        form_v_data: v.form_v,
         form_vi_data: declaration,
-        nominee_name: v.nominee_name,
-        nominee_gender: v.nominee_gender,
-        nominee_dob: v.nominee_dob,
-        nominee_education: v.nominee_education,
-        nominee_pan: v.nominee_pan,
-        nominee_address: v.nominee_address,
-        nominee_phone: v.nominee_phone,
-        nominee_category: v.nominee_category,
-        bioData: JSON.stringify(v),
+        nominee_name: v.form_v.nominee_name,
+        nominee_gender: v.form_v.nominee_gender,
+        nominee_dob: v.form_v.nominee_dob,
+        nominee_education: v.form_v.nominee_education,
+        nominee_pan: v.form_v.nominee_pan,
+        nominee_address: v.form_v.nominee_address,
+        nominee_phone: v.form_v.nominee_phone,
+        nominee_category: v.form_v.nominee_category,
+        bioData: JSON.stringify({ ...v.form_v, declaration: v.declaration }),
         selfDeclarationConfirmed: true,
         state: 'FORM_V_SUBMITTED',
       })
@@ -600,7 +620,12 @@ export function EmploymentWizardView() {
           <Button
             type="button"
             onClick={handleSubmit}
-            disabled={!allRequiredDocsUploaded || submitting || submitApplicationMutation.isPending}
+            disabled={
+              !allRequiredDocsUploaded ||
+              !poolDetail?.all_form_a_uploaded ||
+              submitting ||
+              submitApplicationMutation.isPending
+            }
             className="bg-brand hover:bg-brand/90"
           >
             {submitting || submitApplicationMutation.isPending ? (
