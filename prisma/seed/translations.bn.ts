@@ -1192,6 +1192,10 @@ export const bengaliTranslations: Record<string, Record<string, string>> = {
     'success_dialog.title': "ফর্ম-V কর্মসংস্থান আবেদন জমা হয়েছে!",
     title: "কর্মসংস্থান যাচাইকরণ ও বিধিবদ্ধ নিয়োগ কর্মক্ষেত্র",
     unit_cd_label: "কোলিয়ারি ইউনিট কোড",
+    'form_a.field.father_name': "ভূমিহারা ব্যক্তির পিতার নাম",
+    'form_a.field.nominee_father_name': "মনোনীত ব্যক্তির পিতা / স্বামীর নাম",
+    'form_a.field.nomination_reason': "মনোনয়নের কারণ",
+    'form_a.field.nominee_pan_no': "মনোনীত ব্যক্তির প্যান (PAN) নম্বর (ঐচ্ছিক)",
   },
   employment_wizard: {
     back: "পূর্ববর্তী",
@@ -1324,6 +1328,12 @@ export const bengaliTranslations: Record<string, Record<string, string>> = {
     tribal_help: "আদিবাসী সুরক্ষা (তফসিলি এলাকা) অধীন জমি",
     update_failed: "বিশেষ জমির শ্রেণি চিহ্নিতকরণ হালনাগাদ করতে ব্যর্থ হয়েছে",
     updated: "বিশেষ জমির শ্রেণি চিহ্নিতকরণ হালনাগাদ হয়েছে",
+  },
+  form_a: {
+    'field.father_name': "ভূমিহারা ব্যক্তির পিতার নাম",
+    'field.nominee_father_name': "মনোনীত ব্যক্তির পিতা / স্বামীর নাম",
+    'field.nomination_reason': "মনোনয়নের কারণ",
+    'field.nominee_pan_no': "মনোনীত ব্যক্তির প্যান (PAN) নম্বর (ঐচ্ছিক)",
   },
   form_i_claim: {
     'registry.all_projects': "সকল সক্রিয় প্রকল্প",

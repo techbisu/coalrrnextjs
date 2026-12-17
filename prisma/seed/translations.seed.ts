@@ -6033,6 +6033,16 @@ export async function seedTranslations(db: PrismaClient) {
     "success_dialog.threshold_met": { en: "Threshold Met", hi: "सीमा पूर्ण" },
     "success_dialog.title": { en: "Form-V Employment Application Submitted!", hi: "प्रपत्र-V रोज़गार आवेदन जमा हो गया!" },
     "title": { en: "Employment Verification & Statutory Appointment Workspace", hi: "रोज़गार सत्यापन एवं वैधानिक नियुक्ति कार्यक्षेत्र" },
+    "form_a.field.father_name": { en: "Father's Name of the Land Loser", hi: "भूमि विस्थापित के पिता का नाम" },
+    "form_a.field.nominee_father_name": { en: "Father's / Husband's Name of the Nominee", hi: "नामिती के पिता / पति का नाम" },
+    "form_a.field.nomination_reason": { en: "Reason for Nomination", hi: "नामांकन का कारण" },
+    "form_a.field.nominee_pan_no": { en: "Nominee PAN Number (Optional)", hi: "नामिती का पैन नंबर (वैकल्पिक)" },
+  },
+  "form_a": {
+    "field.father_name": { en: "Father's Name of the Land Loser", hi: "भूमि विस्थापित के पिता का नाम" },
+    "field.nominee_father_name": { en: "Father's / Husband's Name of the Nominee", hi: "नामिती के पिता / पति का नाम" },
+    "field.nomination_reason": { en: "Reason for Nomination", hi: "नामांकन का कारण" },
+    "field.nominee_pan_no": { en: "Nominee PAN Number (Optional)", hi: "नामिती का पैन नंबर (वैकल्पिक)" },
   },
   "employment_wizard": {
     "formvi.fix_validation_errors": {

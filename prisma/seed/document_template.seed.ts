@@ -252,13 +252,13 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       config: { category: 'CHECKLIST', module_code: 'LAND_SCHEDULE' },
     },
 
-    // ── Form-A: Baseline PAF Census Form ──────────────────────────────────
+    // ── Form-A: Landowner Employment Nomination Deed ──────────────────────
     {
       template_code: 'FORM_A',
-      template_name: 'Form-A: Project Affected Family (PAF) Baseline Survey',
-      description: 'Comprehensive socio-economic census form for PAFs.',
+      template_name: 'Form-A: Landowner Employment Nomination Deed',
+      description: 'Statutory Form-A nomination of family member for R&R employment against acquired land plots.',
       storage_path: 'Form-A-Template.docx',
-      config: { category: 'CENSUS', module_code: MODULE_CODES.PAF_CENSUS },
+      config: { category: 'EMPLOYMENT', module_code: MODULE_CODES.EMPLOYMENT_APP },
     },
 
     // ── Form-B: Nominee Entitlement Sheet ─────────────────────────────────
@@ -490,6 +490,40 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       is_required: true,
       display_order: 4,
     },
+
+    // ── Form-A Statutory Nomination Additional Info Fields ──────────────────
+    {
+      template_code: 'FORM_A',
+      field_key: 'FatherName',
+      field_type: 'text',
+      label: 'form_a.field.father_name',
+      is_required: true,
+      display_order: 1,
+    },
+    {
+      template_code: 'FORM_A',
+      field_key: 'NomineeFatherName',
+      field_type: 'text',
+      label: 'form_a.field.nominee_father_name',
+      is_required: true,
+      display_order: 2,
+    },
+    {
+      template_code: 'FORM_A',
+      field_key: 'NominationReason',
+      field_type: 'textarea',
+      label: 'form_a.field.nomination_reason',
+      is_required: true,
+      display_order: 3,
+    },
+    {
+      template_code: 'FORM_A',
+      field_key: 'NomineePanNo',
+      field_type: 'text',
+      label: 'form_a.field.nominee_pan_no',
+      is_required: false,
+      display_order: 4,
+    },
   ]
 
   for (const f of fields) {
@@ -533,5 +567,5 @@ export async function seedDocumentTemplate(db: PrismaClient) {
     }
   }
 
-  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, and Form-XXII.`)
+  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, Form-XXII, and Form-A.`)
 }
