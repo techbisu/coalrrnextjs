@@ -411,7 +411,7 @@ export const DOCUMENT_TEMPLATE_SIGNATURES: DocumentTemplateSignatureSeed[] = [
     placeholders: { placeholder_key: 'AreaGeneralManagerSignature', label: 'Area General Manager' }, is_required: true, display_order: 1 },
 
   // ════════════════════════════════════════════════════════════════════════════
-  // FORM_A — PAF BASELINE SURVEY & NOMINEE FORM (Stage 1 -> 2)
+  // FORM_A — STATUTORY LANDOWNER EMPLOYMENT NOMINATION DEED (Stage 1 -> 2)
   // ════════════════════════════════════════════════════════════════════════════
   { template_code: 'FORM_A', sig_permission: 'form_a.sign.land_clerk', workflow_state: 'DRAFTING',
     placeholders: { placeholder_key: 'LandClerkSignature', label: 'Land Clerk/Dealing Assistant' }, is_required: true, display_order: 1 },
