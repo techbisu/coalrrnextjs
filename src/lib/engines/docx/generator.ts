@@ -80,8 +80,12 @@ export class DocxGeneratorEngine {
         docXml = docXml.replace(/<w:t>\{PossessionTotalArea\}<\/w:t>/g, "<w:t>{PossessionTotalArea}{/LandParcels}</w:t>");
       }
 
+      const isFormVTemplate =
+        baseName.toUpperCase().includes("FORM-V") ||
+        docXml.includes("APPLICATION OF NOMINEE FOR EMPLOYMENT AGAINST LAND");
+
       // 4. Form-A table row loop setup for Table 1 (Item 6 Land offered)
-      if (docXml.includes("{LandOwnerName}") && docXml.includes("{RelationWithNominee}")) {
+      if (!isFormVTemplate && docXml.includes("{LandOwnerName}") && docXml.includes("{RelationWithNominee}")) {
         // Fix column 6 placeholder and clear stray loop tags
         docXml = docXml.replace(/<w:t>\{#Plots\}<\/w:t>/g, "<w:t>{PlotNumber}</w:t>");
         docXml = docXml.replace(/\{#Plots\}/g, "{PlotNumber}");
@@ -121,7 +125,11 @@ export class DocxGeneratorEngine {
       }
 
       // 7. Form-V table row loop setup for Table 1 (Item 13 Land offered for employment)
-      if (docXml.includes("Details of the plots/land offered for this employment") && !docXml.includes("{#LandScheduleTable}")) {
+      if (
+        isFormVTemplate &&
+        docXml.includes("Details of the plots/land offered for this employment") &&
+        !docXml.includes("{#LandScheduleTable}")
+      ) {
         const makeCell = (tag: string) => `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="16"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="16"/></w:rPr><w:t>${tag}</w:t></w:r></w:p></w:tc>`;
         const rowTags = [
           '{SlNo}', '{NomineeName}', '{LandOwnerName}', '{RelationWithNominee}',
