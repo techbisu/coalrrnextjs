@@ -39,6 +39,7 @@ export const formAResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FOR
 export const formBResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_B)
 export const formCResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_C)
 export const formDResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_D)
+export const formXResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_X)
 
 export const startDocumentWorkspaceUseCase = globalForDocEngineDI.startDocumentWorkspaceUseCase ?? new StartDocumentWorkspaceUseCase(
   documentInstanceRepository,

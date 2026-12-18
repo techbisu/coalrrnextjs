@@ -63,6 +63,10 @@ export class ResolverRegistry {
         DOCUMENT_TEMPLATES.FORM_D,
         new FormDResolver(this.queryService)
       )
+      this.resolvers.set(
+        DOCUMENT_TEMPLATES.FORM_X,
+        new FormXResolver(this.queryService)
+      )
       this.resolvers.set('FORM_XXII', new FormXXIIResolver(this.queryService))
       this.resolvers.set('FORM_VII', new FormVIIResolver(this.queryService))
       this.resolvers.set('FORM_XVI', new FormXVIResolver(this.queryService))
@@ -73,6 +77,10 @@ export class ResolverRegistry {
       this.resolvers.set(
         DOCUMENT_TEMPLATES.FORM_D,
         new FormDResolver()
+      )
+      this.resolvers.set(
+        DOCUMENT_TEMPLATES.FORM_X,
+        new FormXResolver()
       )
       this.resolvers.set('FORM_XXII', new FormXXIIResolver())
       this.resolvers.set('FORM_VII', new FormVIIResolver())
@@ -87,7 +95,6 @@ export class ResolverRegistry {
 
     this.resolvers.set('FORM_VIII', new FormVIIIResolver())
     this.resolvers.set('FORM_IX', new FormIXResolver())
-    this.resolvers.set('FORM_X', new FormXResolver())
     this.resolvers.set('FORM_XIII', new FormXIIIResolver())
     this.resolvers.set('FORM_XIV', new FormXIVResolver())
 
