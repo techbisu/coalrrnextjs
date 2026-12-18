@@ -306,6 +306,46 @@ updated: 2026-12-03T21:50:00+05:30
 
 ---
 
+### Phase 21: `FORM_B` Resolver, Batched Query, Template, Signature & Additional Info Config Rectification
+**Status:** 📋 Planned (Waves 1–2 Ready; `21-01`–`21-02`, 0/2 executed)
+**Goal:** Rectify `FORM_B` end-to-end across `FormBResolver`, `PrismaDocumentQueryService` batched queries (`getFormBContext`), `Form-B-Template.docx` XML tags & `{#Plots}...{/Plots}` loop, `public.document_template` / `public.document_template_signature` metadata, and `public.document_template_field` user-editable/additional-info fields (`PackageDealReference`, `RelaxationReference`, `ObjectionStatus`, `WorkingAreaStatus`, `PreviousAcquisitionStatus`, `ErstwhileManagementStatus`, `NationalizationDamageStatus`, `StateGovernmentLandStatus`, `MutationStatus`, `LandInventoryStatus`).
+**Depends on:** Phase 20 (`FORM_A` Resolver, Batched Query, Template, Signature & Additional Info Config Rectification)
+**Plans:**
+- [ ] `21-01-PLAN.md` (Wave 1) — Repository & Optimized Batch Query + `FormBResolver` Rectification (`FORM_B_CONFIG` with `ACQ_MODE_ID` in `document-engine.config.ts`, batched `IDocumentQueryService.getFormBContext` across 15 tables using real schema columns, DI-injected `FormBResolver` wired via `ResolverRegistry` & `document-engine.di.ts`, all 36 `Form-B-Template.docx` keys + `Plots` loop, `* 1000` epoch fix, `context.form_data` overrides, zero fabricated `'101'`/`new Date()` fallbacks, updated `FormB_C_D_VIII_Resolvers.test.ts` & new `FormBResolver.test.ts`)
+- [ ] `21-02-PLAN.md` (Wave 2, manual SQL `M121`) — `Form-B-Template.docx`, Signature Config & Additional Info (`document_template_field`) Config (`{#Plots}...{/Plots}` + `{PlotTotalPossessedArea}` in Table 0 Row 3, remove stray `'Collection'` text, fix `'Weather'` -> `'Whether'`, align `{LandClerkSignature}`/`{SurveyorSignature}`/`{ManagerSignature}`/`{AgentSignature}`, rectify `FORM_B` `document_template` metadata, add `form_b.sign.land_clerk` + 4-row signature seed + `M121_rectify_form_b_template_and_fields.sql` removing duplicate `workflow_state = NULL` rows, 10 `document_template_field` seeds + `en`/`hi`/`bn` i18n keys, `FormBTemplateAndFields.test.ts`)
+
+---
+
+### Phase 22: `FORM_C` Resolver, Batched Query, Template, `generator.ts`, Signature & Additional Info Config Rectification
+**Status:** 📋 Planned (Waves 1–2 Ready; `22-01`–`22-02`, 0/2 executed)
+**Goal:** Rectify `FORM_C` end-to-end across `FormCResolver`, `PrismaDocumentQueryService` batched queries (`getFormCContext`), `Form-C-Template.docx` XML tags & signature placeholder, `src/lib/engines/docx/generator.ts` `{VoterCardNo}` handling, `public.document_template` / `public.document_template_signature` metadata, and `public.document_template_field` user-supplied/personnel verification fields (`NomineeFatherName`, `AadhaarNo`, `TechnicalQualification`, `IsPhysicallyChallenged`, `DisabilityDetails`, `MedicalCertificatePageNo`, `BelongsToECLFamily`, `ECLEmployeeName`, `PostingPlace`, `EmployeeDesignation`, `EmployeeUMNo`, `GenealogyVerified`, `RelationshipVerified`, `VerifiedNominator`).
+**Depends on:** Phase 21 (`FORM_B` Resolver, Batched Query, Template, Signature & Additional Info Config Rectification)
+**Plans:**
+- [ ] `22-01-PLAN.md` (Wave 1) — Repository & Optimized Batch Query + `FormCResolver` Rectification (`FORM_C_DEFAULTS`/`FORM_C_CONFIG` in `document-engine.config.ts`, batched `IDocumentQueryService.getFormCContext` across 12 tables using real schema columns, DI-injected `FormCResolver` wired via `ResolverRegistry` & `document-engine.di.ts`, all 28 exact `Form-C-Template.docx` keys, `context.form_data` overrides, zero hardcoded `'Male'`/`'Hindu'`/`'Matriculation'`/`'Son'`/`'Yes'` or synthetic `'55'`/`'26'`/`'2.0000'`/`new Date()` fallbacks, updated `FormB_C_D_VIII_Resolvers.test.ts` & new `FormCResolver.test.ts`)
+- [ ] `22-02-PLAN.md` (Wave 2, manual SQL `M122`) — `Form-C-Template.docx`, `generator.ts`, Signature Config & Additional Info (`document_template_field`) Config (clean `{EducationalQualification}` run, `{AreaPersonnelOfficerName}` -> `{AreaPersonnelManagerSignature}`, fix `generator.ts` `{VoterCardNo}` -> `{VoterNo}` global rewrite for `Form-C-Template.docx` & `Form-A-Template.docx`, rectify `FORM_C` `document_template` metadata, clean duplicate `workflow_state IS NULL` signature rows in `M122_rectify_form_c_template_and_fields.sql`, 14 `document_template_field` seeds + `en`/`hi`/`bn` i18n keys, `FormCTemplateAndFields.test.ts`)
+
+---
+
+### Phase 23: `FORM_D` Resolver, Batched Query, Template, Signature & Additional Info Config Rectification
+**Status:** 📋 Planned (Waves 1–2 Ready; `23-01`–`23-02`, 0/2 executed)
+**Goal:** Rectify `FORM_D` end-to-end across `FormDCompensationRegisterResolver`, `PrismaDocumentQueryService` batched queries (`getFormDContext`), `Form-D-Template.docx` XML tags & 5 signature placeholders, `public.document_template` / `public.document_template_signature` metadata, and `public.document_template_field` R&R / additional disbursement override fields (`SubsistenceGrantAmount`, `SubsistenceGrantPaymentDate`, `TransportationCostAmount`, `TransportationCostPaymentDate`, `CattleShedGrantAmount`, `CattleShedGrantPaymentDate`, `ArtisanGrantAmount`, `ArtisanGrantPaymentDate`, `OtherPaymentDetails`, `OtherPaymentAmount`, `OtherPaymentDate`).
+**Depends on:** Phase 22 (`FORM_C` Resolver, Batched Query, Template, `generator.ts`, Signature & Additional Info Config Rectification)
+**Plans:**
+- [ ] `23-01-PLAN.md` (Wave 1) — Repository & Optimized Batch Query + `FormDCompensationRegisterResolver` Rectification (`FORM_D_DEFAULTS`/`FORM_D_CONFIG` in `document-engine.config.ts`, batched `IDocumentQueryService.getFormDContext` across 14+ tables with `isValidUuid` guards and real schema columns, DI-injected `FormDCompensationRegisterResolver` wired via `ResolverRegistry` & `document-engine.di.ts` exporting `formDResolver`, all 25 exact `Form-D-Template.docx` keys + 5 signature keys, `context.form_data` overrides, shared `formatDOB`/`formatINR`/`formatFixedNumber`/`maskPan`/`maskBankAccount` replacing local `formatDDMMYYYY()`, zero hardcoded `'500000'`/`'1000000'`/`'Colliery Mouza'`/`'101'`/`'2.0000'`/`'State Bank of India'`/`'9876'`/`'SBIN0001234'`/`new Date()` fallbacks, updated `FormB_C_D_VIII_Resolvers.test.ts` & new `FormDResolver.test.ts`)
+- [ ] `23-02-PLAN.md` (Wave 2, manual SQL `M123`) — `Form-D-Template.docx`, Signature Config & Additional Info (`document_template_field`) Config (add 5 signature placeholders `{SurveyorSignature}`, `{ManagerSignature}`, `{AgentSignature}`, `{AreaLandOfficerSignature}`, `{AreaFinanceManagerSignature}` & clean 25 existing tags, rectify `FORM_D` `document_template` metadata with `MODULE_CODES.COMPENSATION_PAYROLL`, align `document_template_signature` with `WORKFLOW_STAGE` constants & remove duplicate `workflow_state IS NULL` rows in `M123_rectify_form_d_template_and_fields.sql`, 11 `document_template_field` seeds + `en`/`hi`/`bn` i18n keys, `FormDTemplateAndFields.test.ts`)
+
+---
+
+### Phase 24: `FORM_X` Resolver, Batched Query, Template, Signature & Additional Info Config Rectification
+**Status:** 📋 Planned (Waves 1–2 Ready; `24-01`–`24-02`, 0/2 executed)
+**Goal:** Rectify `FORM_X` end-to-end across `FormXResolver`, `PrismaDocumentQueryService` batched queries (`getFormXContext`), `Form-X-Template.docx` XML tags & 7 signature placeholders, `public.document_template` / `public.document_template_signature` metadata, and `public.document_template_field` user-editable override fields (`ApprovalReference`, `ApprovalDate`, `EmploymentsAlreadyOffered`, `CurrentEmploymentSerialNo`, `Remarks`).
+**Depends on:** Phase 23 (`FORM_D` Resolver, Batched Query, Template, Signature & Additional Info Config Rectification)
+**Plans:**
+- [ ] `24-01-PLAN.md` (Wave 1) — Repository & Optimized Batch Query + `FormXResolver` Rectification (`FORM_X_DEFAULTS`/`FORM_X_CONFIG` in `document-engine.config.ts`, batched `IDocumentQueryService.getFormXContext` across `employment.application`, `employment.nominee_pool`, `master.project`, `master.proj_aprv`, `master.mine`, `master.area`, `acquisition.acq_proposal`, and `disbursement.entitlement_ledger` with `UUID_PATTERN` guards and real schema columns, DI-injected `FormXResolver` wired via `ResolverRegistry` & `document-engine.di.ts` exporting `formXResolver`, all 13 exact `Form-X-Template.docx` data keys + 7 signature keys, `context.form_data` overrides, shared `formatDOB`/`formatFixedNumber` replacing local `formatDDMMYYYY()`, zero hardcoded `'Area Name'`/`'0'`/`new Date()` fallbacks, `FormXResolver.test.ts`)
+- [ ] `24-02-PLAN.md` (Wave 2, manual SQL `M124`) — `Form-X-Template.docx`, Signature Config & Additional Info (`document_template_field`) Config (align `{SurveyOfficerSignature}` -> `{SurveyorSignature}` and `{AreaPMSignature}` -> `{AreaPersonnelManagerSignature}` while keeping all 20 clean single-run XML tags including `{AMPCDESignature}`, rectify `FORM_X` `document_template` metadata with `MODULE_CODES.EMPLOYMENT_APP`, add `form_x.sign.am_pcde` in `role.seed.ts` & align all 7 `document_template_signature` rows with `WORKFLOW_STAGE` constants + remove 6 duplicate `workflow_state IS NULL` rows in `M124_rectify_form_x_template_and_fields.sql`, 5 `document_template_field` seeds + `en`/`hi`/`bn` i18n keys, `FormXTemplateAndFields.test.ts`)
+
+---
+
 ## Progress Summary
 
 | Phase | Status | Plans | Complete |
@@ -330,3 +370,7 @@ updated: 2026-12-03T21:50:00+05:30
 | 18 | 📋 | 0/9 | 0% |
 | 19 | 📋 | 0/5 | 0% |
 | 20 | ✅ | 2/2 | 100% |
+| 21 | 📋 | 0/2 | 0% |
+| 22 | 📋 | 0/2 | 0% |
+| 23 | 📋 | 0/2 | 0% |
+| 24 | 📋 | 0/2 | 0% |
