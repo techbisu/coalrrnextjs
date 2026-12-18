@@ -444,15 +444,15 @@ export const DOCUMENT_TEMPLATE_SIGNATURES: DocumentTemplateSignatureSeed[] = [
   // ════════════════════════════════════════════════════════════════════════════
   // FORM_D — COMPENSATION DISBURSEMENT REGISTER (Stage 1 -> 2 -> 3)
   // ════════════════════════════════════════════════════════════════════════════
-  { template_code: 'FORM_D', sig_permission: 'form_d.sign.surveyor', workflow_state: 'DRAFTING',
+  { template_code: 'FORM_D', sig_permission: 'form_d.sign.surveyor', workflow_state: WORKFLOW_STAGE.DRAFTING,
     placeholders: { placeholder_key: 'SurveyorSignature', label: 'Unit Surveyor / RI / Amin' }, is_required: true, display_order: 1 },
-  { template_code: 'FORM_D', sig_permission: 'form_d.sign.colliery_manager', workflow_state: 'UNIT_SUBMITTED',
+  { template_code: 'FORM_D', sig_permission: 'form_d.sign.colliery_manager', workflow_state: WORKFLOW_STAGE.UNIT_SUBMITTED,
     placeholders: { placeholder_key: 'ManagerSignature', label: 'Colliery Manager' }, is_required: true, display_order: 2 },
-  { template_code: 'FORM_D', sig_permission: 'form_d.sign.project_agent', workflow_state: 'UNIT_SUBMITTED',
+  { template_code: 'FORM_D', sig_permission: 'form_d.sign.project_agent', workflow_state: WORKFLOW_STAGE.UNIT_SUBMITTED,
     placeholders: { placeholder_key: 'AgentSignature', label: 'Project Agent' }, is_required: true, display_order: 3 },
-  { template_code: 'FORM_D', sig_permission: 'form_d.sign.area_land_officer', workflow_state: 'AREA_VETTING',
+  { template_code: 'FORM_D', sig_permission: 'form_d.sign.area_land_officer', workflow_state: WORKFLOW_STAGE.AREA_VETTING,
     placeholders: { placeholder_key: 'AreaLandOfficerSignature', label: 'Area Land Dealing Officer' }, is_required: true, display_order: 4 },
-  { template_code: 'FORM_D', sig_permission: 'form_d.sign.area_finance_manager', workflow_state: 'AREA_VETTING',
+  { template_code: 'FORM_D', sig_permission: 'form_d.sign.area_finance_manager', workflow_state: WORKFLOW_STAGE.AREA_VETTING,
     placeholders: { placeholder_key: 'AreaFinanceManagerSignature', label: 'Area Finance Manager' }, is_required: true, display_order: 5 },
 
   // ════════════════════════════════════════════════════════════════════════════

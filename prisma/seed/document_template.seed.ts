@@ -279,13 +279,13 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       config: { category: 'VERIFICATION', module_code: MODULE_CODES.EMPLOYMENT_APP },
     },
 
-    // ── Form-D: Compensation Disbursement Ledger ──────────────────────────
+    // ── Form-D: Compensation Disbursement Register ────────────────────────
     {
       template_code: 'FORM_D',
       template_name: 'Form-D: Compensation Disbursement Register',
-      description: 'Ledger register recording individual bank transactions and vouchers.',
+      description: 'Statutory Form-D Compensation & R&R Disbursement Register recording individual land, asset, employment-in-lieu, and R&R grant transactions.',
       storage_path: 'Form-D-Template.docx',
-      config: { category: 'DISBURSEMENT', module_code: 'COMPENSATION_PAYROLL' },
+      config: { category: 'DISBURSEMENT', module_code: MODULE_CODES.COMPENSATION_PAYROLL },
     },
 
     // ── Attestation Form ──────────────────────────────────────────────────
@@ -731,6 +731,96 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       is_required: true,
       display_order: 14,
     },
+
+    // ── Form-D: Compensation Disbursement Register R&R / Additional Fields ─
+    {
+      template_code: 'FORM_D',
+      field_key: 'SubsistenceGrantAmount',
+      field_type: 'text',
+      label: 'form_d.field.subsistence_grant_amount',
+      is_required: false,
+      display_order: 1,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'SubsistenceGrantPaymentDate',
+      field_type: 'date',
+      label: 'form_d.field.subsistence_grant_payment_date',
+      is_required: false,
+      display_order: 2,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'TransportationCostAmount',
+      field_type: 'text',
+      label: 'form_d.field.transportation_cost_amount',
+      is_required: false,
+      display_order: 3,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'TransportationCostPaymentDate',
+      field_type: 'date',
+      label: 'form_d.field.transportation_cost_payment_date',
+      is_required: false,
+      display_order: 4,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'CattleShedGrantAmount',
+      field_type: 'text',
+      label: 'form_d.field.cattle_shed_grant_amount',
+      is_required: false,
+      display_order: 5,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'CattleShedGrantPaymentDate',
+      field_type: 'date',
+      label: 'form_d.field.cattle_shed_grant_payment_date',
+      is_required: false,
+      display_order: 6,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'ArtisanGrantAmount',
+      field_type: 'text',
+      label: 'form_d.field.artisan_grant_amount',
+      is_required: false,
+      display_order: 7,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'ArtisanGrantPaymentDate',
+      field_type: 'date',
+      label: 'form_d.field.artisan_grant_payment_date',
+      is_required: false,
+      display_order: 8,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'OtherPaymentDetails',
+      field_type: 'text',
+      label: 'form_d.field.other_payment_details',
+      is_required: false,
+      display_order: 9,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'OtherPaymentAmount',
+      field_type: 'text',
+      label: 'form_d.field.other_payment_amount',
+      is_required: false,
+      display_order: 10,
+    },
+    {
+      template_code: 'FORM_D',
+      field_key: 'OtherPaymentDate',
+      field_type: 'date',
+      label: 'form_d.field.other_payment_date',
+      is_required: false,
+      display_order: 11,
+    },
   ]
 
   for (const f of fields) {
@@ -776,5 +866,5 @@ export async function seedDocumentTemplate(db: PrismaClient) {
     }
   }
 
-  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, Form-XXII, Form-A, Form-B, and Form-C.`)
+  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, Form-XXII, Form-A, Form-B, Form-C, and Form-D.`)
 }
