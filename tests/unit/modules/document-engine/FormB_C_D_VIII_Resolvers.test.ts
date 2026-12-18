@@ -4,6 +4,14 @@ import { FormBResolver } from '@/modules/document-engine/application/resolvers/F
 import { FormDCompensationRegisterResolver } from '@/modules/document-engine/application/resolvers/FormDCompensationRegisterResolver'
 import { FormVIIIResolver } from '@/modules/document-engine/application/resolvers/FormVIIIResolver'
 import { ResolverRegistry } from '@/modules/document-engine/application/ResolverRegistry'
+import type {
+  FormBBatchContext,
+  IDocumentQueryService,
+} from '@/modules/document-engine/application/queries/IDocumentQueryService'
+import { FORM_B_CONFIG } from '@/core/config/document-engine.config'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { CLAIM_OWNERSHIP_SOURCES } from '@/core/config/claims.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { db } from '@/lib/db'
 
 vi.mock('@/lib/db', () => ({
@@ -226,113 +234,215 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
   // 2. FormBResolver Tests
   // =========================================================================
   describe('FormBResolver (Colliery Possession Certificate)', () => {
+    let mockQueryService: IDocumentQueryService
     let resolver: FormBResolver
 
     beforeEach(() => {
-      resolver = new FormBResolver()
+      mockQueryService = {
+        getProposal: vi.fn(),
+        getProposalByProjectOrNumber: vi.fn(),
+        getProject: vi.fn(),
+        getMineMaster: vi.fn(),
+        getAreaMaster: vi.fn(),
+        getPlots: vi.fn(),
+        getAllMines: vi.fn(),
+        getAllAreas: vi.fn(),
+        getFormAContext: vi.fn(),
+        getFormBContext: vi.fn(),
+        getFileStoragePath: vi.fn(),
+      }
+      resolver = new FormBResolver(mockQueryService)
     })
 
-    it('resolves 18 statutory items, possession breakdown, and 12-column table from possession record and proposal', async () => {
-      const mockRecord = {
-        possession_id: 'poss-rec-001',
-        proposal_id: 'prop-001',
-        taken_ts: BigInt(1762416000),
-        status: 'SIGNED_LOCKED',
-        collector_signed_date: new Date('2026-10-15'),
-        acq_proposal: {
+    it('resolves 18 statutory items, 36 template placeholders, and Plots loop via IDocumentQueryService', async () => {
+      const mockBatch: FormBBatchContext = {
+        application: null,
+        pool: null,
+        claimsById: {
+          'claim-b-001': {
+            id: 'claim-b-001',
+            claim_code: 'CLM/ECL/2026/001',
+            owner_id: 'owner-b-001',
+            claimant_name: 'Biren Roy',
+            ownership_source: CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER,
+            form_i_claim_plot: [
+              {
+                id: 'cplot-b-1',
+                form_i_claim_id: 'claim-b-001',
+                share_reg_id: 'sr-b-1',
+                khatian_id: 'kh-b-1',
+                plot_id: '101',
+                plot_schedule_id: '1',
+                plot_no: '101',
+                khatian_no: 'KH-45/1',
+                khatian_type: '1',
+                own_share_acres: 5.2,
+                total_ror_area: 5.2,
+              },
+            ],
+          },
+        },
+        ownersById: {
+          'owner-b-001': {
+            owner_id: 'owner-b-001',
+            full_name: 'Biren Roy',
+            owner_type: 'PERSON',
+          },
+        },
+        proposal: {
           proposal_id: 'prop-001',
           proposal_no: 'PROP/ECL/2026/088',
           proposal_dt: new Date('2026-01-10'),
-          acq_mode_id: BigInt(1), // CBA Act
-          cmd_admin_approval_ref: 'CMD/ECL/2026/APRV/101',
-          pr_scheme_ref_no: 'PR-SCH-500-ACRES',
+          mine_cd: 'KOCP-MINE',
+          area_cd: 'KUNUSTORIA',
+          proj_cd: 'KOCP',
+          acq_mode_id: ACQ_MODE_ID.CBA,
           purpose_justification: 'Open cast coal mining excavation and OB dump',
-          tot_aprv_area: '150.0000',
+          pr_scheme_ref_no: 'PR-SCH-500-ACRES',
+          cmd_admin_approval_ref: 'CMD/ECL/2026/APRV/101',
+          tot_acq_area: 150.0,
+          tot_aprv_area: 150.0,
+          notification_dt: null,
           employment_proposed_count: 50,
           employment_system: 'PACKAGE_DEAL',
+          gazette_s4_ref: null,
+          gazette_s7_ref: null,
           gazette_s9_ref: 'S.O. 452(E) CBA Act u/s 9(1)',
+          gazette_s11_ref: null,
+          deed_reg_no: null,
+          deed_reg_dt: null,
+          state_la_ref: null,
+          s19_notified_dt: null,
           mutation_order_no: 'MUT/REV/2026/99',
           mutation_dt: new Date('2026-08-20'),
+          overall_status: WORKFLOW_STAGE.VERIFIED,
           project: {
-            projCd: 'KOCP',
-            projNm: 'Kunustoria OCP',
-            area_cd: 'KUNUSTORIA',
-            mine_cd: 'KOCP-MINE',
+            proj_cd: 'KOCP',
+            proj_nm: 'Kunustoria OCP',
           },
-          area: { area_name: 'Kunustoria Area' },
-          mine: { mine_en: 'Kunustoria Colliery' },
-          acqu_mode: { name: 'CBA Act, 1957' },
-          plot_schedule: [
-            {
-              schedule_id: BigInt(1),
-              plot_no: '101',
-              total_ror_area: '5.2000',
-              total_poss_area: '5.2000',
-              jl_no: '45',
-              mouza: { mouza_name: 'Pandaveswar' },
-            },
-            {
-              schedule_id: BigInt(2),
-              plot_no: '102',
-              total_ror_area: '3.8000',
-              total_poss_area: '3.8000',
-              jl_no: '45',
-              mouza: { mouza_name: 'Pandaveswar' },
-            },
-          ],
+          area: { area_cd: 'KUNUSTORIA', area_en: 'Kunustoria Area' },
+          mine: { mine_cd: 'KOCP-MINE', mine_en: 'Kunustoria Colliery' },
+          acqu_mode: {
+            acq_mode_id: ACQ_MODE_ID.CBA,
+            aquisition_method: 'CBA (A&D) Act 1957',
+          },
         },
+        plotSchedulesByKey: {
+          'schedule:1': {
+            schedule_id: '1',
+            proposal_id: 'prop-001',
+            plot_no: '101',
+            plot_number: 'LR 101',
+            plot_ty: '1',
+            bata_no: null,
+            state_lgd: '19',
+            mouza_lgd: '2819052',
+            jl_no: '45',
+            plot_id: '101',
+            total_ror_area: 5.2,
+            to_be_acquired_area: 5.2,
+            total_poss_area: 5.2,
+            mouza: { mouza_lgd: '2819052', mouza_en: 'Pandaveswar', jl_no: '45' },
+          },
+          'schedule:2': {
+            schedule_id: '2',
+            proposal_id: 'prop-001',
+            plot_no: '102',
+            plot_number: 'LR 102',
+            plot_ty: '1',
+            bata_no: null,
+            state_lgd: '19',
+            mouza_lgd: '2819052',
+            jl_no: '45',
+            plot_id: '102',
+            total_ror_area: 3.8,
+            to_be_acquired_area: 3.8,
+            total_poss_area: 3.8,
+            mouza: { mouza_lgd: '2819052', mouza_en: 'Pandaveswar', jl_no: '45' },
+          },
+        },
+        possessionRecord: {
+          possession_id: 'poss-rec-001',
+          proposal_id: 'prop-001',
+          claim_id: 'claim-b-001',
+          status: 'SIGNED_LOCKED',
+          client_ts: 1762416000,
+          taken_ts: 1762416000,
+          collector_signed_date: new Date('2026-10-15'),
+          deed_reference: null,
+          collector_memo_no: null,
+        },
+        grievances: [],
       }
 
-      vi.mocked(db.record.findFirst).mockResolvedValue(mockRecord as any)
+      vi.mocked(mockQueryService.getFormBContext).mockResolvedValue(mockBatch)
 
       const result = await resolver.resolve('poss-rec-001', {
         nominee_name: 'Anupam Roy',
-        landloser_name: 'Biren Roy',
       })
 
-      // Header fields
-      expect(result.fields.ProposalNo).toBe('PROP/ECL/2026/088')
-      expect(result.fields.CollieryName).toBe('Kunustoria Colliery')
-      expect(result.fields.AreaName).toBe('Kunustoria Area')
-      expect(result.fields.NomineeName).toBe('Anupam Roy')
-      expect(result.fields.LandloserName).toBe('Biren Roy')
+      expect(mockQueryService.getFormBContext).toHaveBeenCalledTimes(1)
 
-      // Approval & Sanction
-      expect(result.fields.ApprovalRef).toBe('CMD/ECL/2026/APRV/101')
-      expect(result.fields.AcquisitionMode).toBe('CBA Act, 1957')
-      expect(result.fields.GazetteRef).toBe('S.O. 452(E) CBA Act u/s 9(1)')
-      expect(result.fields.IsPackageDeal).toBe('Yes')
+      // Header & Approval
+      expect(result.fields.UnitName).toBe('Kunustoria Colliery / Kunustoria Area')
+      expect(result.fields.NomineeName).toBe('Anupam Roy')
+      expect(result.fields.LandOwnerNames).toBe('Biren Roy')
+      expect(result.fields.AcquisitionApprovalRef).toBe('CMD/ECL/2026/APRV/101')
+      expect(result.fields.ApprovedLandArea).toBe('150.0000 acres | 50 employment')
+      expect(result.fields.AcquisitionMode).toBe('CBA (A&D) Act 1957 (S.O. 452(E) CBA Act u/s 9(1))')
+      expect(result.fields.PackageDealReference).toBe('PR-SCH-500-ACRES')
+      expect(result.fields.RelaxationReference).toBe(FORM_B_CONFIG.defaultRelaxationNoRef)
+
+      // Totals, Dates (* 1000 epoch fix), Purpose & Deed
+      expect(result.fields.PossessedArea).toBe('9.0000')
+      expect(result.fields.TotalLandOffered).toBe('9.0000')
+      expect(result.fields.WebsitePublicationDate).toBe('06/11/2025')
+      expect(result.fields.PhysicalPossessionDate).toBe('06/11/2025')
+      expect(result.fields.AcquisitionPurpose).toBe('Open cast coal mining excavation and OB dump')
+      expect(result.fields.DeedNumber).toBe(FORM_B_CONFIG.notAvailableLabel)
 
       // Statutory Invariants (Items 12-18)
-      expect(result.fields.LyingOverApprovedWorkingArea).toBe('Yes')
-      expect(result.fields.PriorAcquisitionStatus).toContain('Never acquired')
-      expect(result.fields.AcquiredByErstwhileManagement).toBe('No')
-      expect(result.fields.AffectedBeforeNationalisation).toBe('No')
-      expect(String(result.fields.RecordedInBoundPagedBook).toLowerCase()).toContain('bound paged')
-      expect(result.fields.MutatedInFavorOfEcl).toContain('MUT/REV/2026/99')
+      expect(result.fields.WorkingAreaStatus).toBe('Yes')
+      expect(String(result.fields.PreviousAcquisitionStatus)).toContain('Never acquired')
+      expect(result.fields.ErstwhileManagementStatus).toBe('No')
+      expect(result.fields.NationalizationDamageStatus).toBe('No')
+      expect(String(result.fields.LandInventoryStatus).toLowerCase()).toContain('bound paged')
+      expect(result.fields.MutationStatus).toBe('MUT/REV/2026/99 dt. 20/08/2026')
 
-      // Signatories
-      expect(result.fields.UnitSurveyor).toBe('Unit Surveyor')
-      expect(result.fields.CollieryManagerAgent).toBe('Manager / Agent (Colliery)')
+      // Signatory placeholders
+      expect(result.fields.LandClerkSignature).toBe('')
+      expect(result.fields.SurveyorSignature).toBe('')
+      expect(result.fields.ManagerSignature).toBe('')
+      expect(result.fields.AgentSignature).toBe('')
 
-      // 12-column table
-      expect(result.tables.OfferedLandPossessionTable).toHaveLength(2)
-      expect(result.tables.OfferedLandPossessionTable[0].plot_no).toBe('LR 1')
-      expect(result.tables.OfferedLandPossessionTable[0].poss_cba).toBe('5.2000')
-      expect(result.tables.OfferedLandPossessionTable[0].poss_direct_purchase).toBe('0.0000')
+      // Plots loop rows (11 canonical columns)
+      expect(result.tables.Plots).toHaveLength(2)
+      expect(result.fields.Plots).toEqual(result.tables.Plots)
+      expect(result.tables.Plots[0]).toEqual({
+        SerialNo: '1',
+        LandLoserName: 'Biren Roy',
+        Mouza: 'Pandaveswar',
+        PlotNo: 'LR 101',
+        TotalArea: '5.2000',
+        ApprovedArea: '5.2000',
+        KhatianNo: 'KH-45/1',
+        DirectPurchaseArea: '0.0000',
+        CBAArea: '5.2000',
+        LAArea: '0.0000',
+        PlotTotalPossessedArea: '5.2000',
+      })
+      expect(result.tables.Plots[1].KhatianNo).toBe('JL 45')
     })
 
-    it('returns safe fallback defaults when no entity is found', async () => {
-      vi.mocked(db.record.findFirst).mockResolvedValue(null)
-      vi.mocked(db.acq_proposal.findFirst).mockResolvedValue(null)
-      vi.mocked(db.application.findFirst).mockResolvedValue(null)
-      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(null)
+    it('returns safe fallback defaults with zero fabricated plots when no entity is found', async () => {
+      vi.mocked(mockQueryService.getFormBContext).mockResolvedValue(null)
 
       const result = await resolver.resolve('unknown-possession-id')
 
-      expect(result.fields.Status).toBe('NOT_FOUND')
-      expect(result.fields.NomineeName).toBe('N/A')
-      expect(result.tables.OfferedLandPossessionTable).toEqual([])
+      expect(result.fields.Status).toBe(FORM_B_CONFIG.notFoundStatus)
+      expect(result.fields.NomineeName).toBe(FORM_B_CONFIG.notAvailableLabel)
+      expect(result.fields.Plots).toEqual([])
+      expect(result.tables.Plots).toEqual([])
     })
   })
 

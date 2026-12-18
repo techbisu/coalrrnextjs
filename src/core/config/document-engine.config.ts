@@ -1,5 +1,6 @@
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { CLAIM_OWNERSHIP_SOURCES } from '@/core/config/claims.config'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 /**
  * Document Engine Module Configuration (COALRR spec §2.3).
@@ -137,7 +138,7 @@ export const FORM_B_DEFAULTS = {
   emptyRefLabel: '—',
   areaDecimals: 4,
   notFoundStatus: 'NOT_FOUND',
-  verifiedStatus: 'VERIFIED',
+  verifiedStatus: WORKFLOW_STAGE.VERIFIED,
   errorStatus: 'ERROR',
   directPurchaseModeIds: [ACQ_MODE_ID.DIRECT_PURCHASE] as readonly number[],
   laModeIds: [ACQ_MODE_ID.RFCTLARR, ACQ_MODE_ID.LA_ACT_1948] as readonly number[],
