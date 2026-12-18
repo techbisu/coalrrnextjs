@@ -24,6 +24,7 @@ function createMockQueryService(): IDocumentQueryService {
     getFormBContext: vi.fn(),
     getFormCContext: vi.fn(),
     getFormDContext: vi.fn(),
+    getFormXContext: vi.fn(),
     getFileStoragePath: vi.fn(),
   }
 }

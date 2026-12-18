@@ -473,6 +473,7 @@ describe('FORM_A Template, Signature Alignment, Dynamic Fields & Rendering', () 
         getFormBContext: vi.fn(),
         getFormCContext: vi.fn(),
         getFormDContext: vi.fn(),
+        getFormXContext: vi.fn(),
         getFileStoragePath: vi.fn(),
       }
       const storageProvider: StorageProvider = {

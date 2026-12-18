@@ -570,6 +570,7 @@ describe('FORM_B Template, Signature Alignment, Dynamic Fields & Rendering', () 
         getFormBContext: vi.fn().mockResolvedValue(createSampleFormBBatchContext()),
         getFormCContext: vi.fn(),
         getFormDContext: vi.fn(),
+        getFormXContext: vi.fn(),
         getFileStoragePath: vi.fn(),
       }
 

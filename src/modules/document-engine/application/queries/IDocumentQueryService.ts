@@ -738,6 +738,85 @@ export interface FormDBatchContext {
   shareRegistersById?: Record<string, FormDShareRegisterProjection>
 }
 
+export interface FormXAreaProjection {
+  area_cd: string
+  area_en: string
+}
+
+export interface FormXMineProjection {
+  mine_cd: string
+  mine_en: string
+  area: FormXAreaProjection | null
+}
+
+export interface FormXProjectMineProjection {
+  proj_cd: string
+  mine_cd: string
+  is_primary: boolean | null
+  mine: FormXMineProjection | null
+}
+
+export interface FormXProjectProjection {
+  proj_cd: string
+  proj_nm: string
+  total_approved_area: number | null
+  total_emp_sanctioned: number | null
+  total_emp_completed: number | null
+  project_mines: FormXProjectMineProjection[]
+}
+
+export interface FormXProjectApprovalProjection {
+  aprv_cd: string
+  proj_cd: string
+  aprv_area: number | null
+  emp_sanc: number | null
+  aprv_ref_no: string | null
+  aprv_dt: Date | string | null
+}
+
+export interface FormXApplicationProjection {
+  application_id: string
+  application_code: string
+  proj_cd: string
+  pool_id: string
+  nominee_name: string
+  job_serial_no: number | null
+  job_serial_code: string | null
+  quota_total_at_appointment: number | null
+  entry_ts: number | null
+  proposal_details: Record<string, any> | null
+  form_v_data: Record<string, any> | null
+}
+
+export interface FormXNomineePoolProjection {
+  pool_id: string
+  proj_cd: string
+  pooled_acreage: number
+  status: string
+}
+
+export interface FormXProposalProjection {
+  proposal_id: string
+  proposal_no: string
+  proj_cd: string
+  tot_aprv_area: number | null
+  tot_acq_area: number | null
+  proposal_dt: Date | string | null
+  cmd_admin_approval_ref: string | null
+  pr_scheme_ref_no: string | null
+  area: FormXAreaProjection | null
+  mine: FormXMineProjection | null
+}
+
+export interface FormXBatchContext {
+  application: FormXApplicationProjection | null
+  nomineePool: FormXNomineePoolProjection | null
+  project: FormXProjectProjection | null
+  projectApproval: FormXProjectApprovalProjection | null
+  proposal: FormXProposalProjection | null
+  jobConsumedCount: number
+}
+
 export interface IDocumentQueryService {
   getProposal(proposalId: string, includeRelations?: boolean): Promise<any>
   getProposalByProjectOrNumber(proposalId: string, includeRelations?: boolean): Promise<any>
@@ -751,5 +830,6 @@ export interface IDocumentQueryService {
   getFormBContext(lookupId: string): Promise<FormBBatchContext | null>
   getFormCContext(lookupId: string): Promise<FormCBatchContext | null>
   getFormDContext(lookupId: string): Promise<FormDBatchContext | null>
+  getFormXContext(lookupId: string): Promise<FormXBatchContext | null>
   getFileStoragePath(fileIdOrName: string): Promise<string | null>
 }

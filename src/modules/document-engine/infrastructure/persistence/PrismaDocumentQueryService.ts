@@ -28,13 +28,20 @@ import {
   FormDProposalProjection,
   FormDRnrPayrollLineProjection,
   FormDShareRegisterProjection,
+  FormXApplicationProjection,
+  FormXBatchContext,
+  FormXNomineePoolProjection,
+  FormXProjectApprovalProjection,
+  FormXProjectProjection,
+  FormXProposalProjection,
   IDocumentQueryService,
 } from '../../application/queries/IDocumentQueryService'
 import { FORM_D_CONFIG } from '@/core/config/document-engine.config'
+import { disbursementConfig } from '@/core/config/disbursement.config'
 import { db } from '@/lib/db'
 import { normalizePoolApplications } from '@/shared/utils/employment.utils'
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const NUMERIC_ID_PATTERN = /^\d+$/
 
 function isValidUuid(value: unknown): value is string {
@@ -2189,6 +2196,256 @@ export class PrismaDocumentQueryService implements IDocumentQueryService {
       plotSchedulesByKey,
       mouzasByLgd,
       shareRegistersById,
+    }
+  }
+
+  async getFormXContext(lookupId: string): Promise<FormXBatchContext | null> {
+    const cleanId = String(lookupId || '').trim()
+    if (!cleanId) return null
+
+    const isUuid = UUID_PATTERN.test(cleanId)
+    const projectInclude = {
+      project_mines: {
+        include: {
+          mine: {
+            include: { area: true },
+          },
+        },
+        orderBy: { is_primary: 'desc' as const },
+      },
+    }
+
+    // 1. Anchor lookup by employment.application (guarding UUID columns)
+    const appWhereOr: any[] = [{ application_code: cleanId }, { job_serial_code: cleanId }]
+    if (isUuid) {
+      appWhereOr.unshift({ application_id: cleanId }, { pool_id: cleanId })
+    }
+
+    const app: any = await db.application.findFirst({
+      where: { OR: appWhereOr },
+      include: {
+        project: { include: projectInclude },
+        nominee_pool: {
+          include: {
+            nominee_pool_contribution: {
+              include: { share_register: true },
+            },
+          },
+        },
+      },
+    })
+
+    // 2. Fallback anchor lookup by acquisition.acq_proposal (guarding UUID column)
+    let initialProposal: any = null
+    if (!app) {
+      const proposalWhereOr: any[] = [{ proposal_no: cleanId }, { proj_cd: cleanId }]
+      if (isUuid) {
+        proposalWhereOr.unshift({ proposal_id: cleanId })
+      }
+      initialProposal = await db.acq_proposal.findFirst({
+        where: { OR: proposalWhereOr },
+        include: {
+          area: true,
+          mine: { include: { area: true } },
+          project: { include: projectInclude },
+        },
+      })
+    }
+
+    if (!app && !initialProposal) {
+      return null
+    }
+
+    const pool: any = app?.nominee_pool ?? null
+    const contribRows: any[] = pool?.nominee_pool_contribution ?? []
+    const linkedProposalIds = [
+      ...new Set(
+        contribRows
+          .map((c: any) => c.share_register?.proposal_id)
+          .filter(isValidUuid)
+      ),
+    ]
+    const detailsProposalId =
+      app?.proposal_details && typeof app.proposal_details === 'object'
+        ? (app.proposal_details as Record<string, any>).proposal_id
+        : null
+    if (isValidUuid(detailsProposalId) && !linkedProposalIds.includes(detailsProposalId)) {
+      linkedProposalIds.push(detailsProposalId)
+    }
+
+    const projCd: string | null = app?.proj_cd ?? pool?.proj_cd ?? initialProposal?.proj_cd ?? null
+    const rawProject = app?.project ?? initialProposal?.project ?? null
+
+    // 3. Batch-fetch proposal (if needed), project (if needed), latest active master.proj_aprv, and JOB_CONSUMED count
+    const [resolvedProposal, resolvedProject, projAprv, jobConsumedCount] = await Promise.all([
+      initialProposal
+        ? Promise.resolve(initialProposal)
+        : linkedProposalIds.length > 0
+        ? db.acq_proposal.findFirst({
+            where: { proposal_id: { in: linkedProposalIds }, del_ts: null },
+            include: {
+              area: true,
+              mine: { include: { area: true } },
+            },
+            orderBy: { entry_ts: 'desc' },
+          })
+        : projCd
+        ? db.acq_proposal.findFirst({
+            where: { proj_cd: projCd, del_ts: null },
+            include: {
+              area: true,
+              mine: { include: { area: true } },
+            },
+            orderBy: { entry_ts: 'desc' },
+          })
+        : Promise.resolve(null),
+      !rawProject && projCd
+        ? db.project.findUnique({
+            where: { projCd },
+            include: projectInclude,
+          })
+        : Promise.resolve(rawProject),
+      projCd
+        ? db.projAprv.findFirst({
+            where: { projCd, isActive: true, delTs: null },
+            orderBy: [{ aprvDt: 'desc' }, { aprvCd: 'desc' }],
+          })
+        : Promise.resolve(null),
+      projCd
+        ? db.entitlement_ledger.count({
+            where: {
+              proj_cd: projCd,
+              delta_type: disbursementConfig.entitlementDeltaTypes.JOB_CONSUMED,
+            },
+          })
+        : Promise.resolve(0),
+    ])
+
+    const applicationProjection: FormXApplicationProjection | null = app
+      ? {
+          application_id: app.application_id,
+          application_code: app.application_code,
+          proj_cd: app.proj_cd,
+          pool_id: app.pool_id,
+          nominee_name: app.nominee_name,
+          job_serial_no: app.job_serial_no != null ? Number(app.job_serial_no) : null,
+          job_serial_code: app.job_serial_code ?? null,
+          quota_total_at_appointment:
+            app.quota_total_at_appointment != null ? Number(app.quota_total_at_appointment) : null,
+          entry_ts: app.entry_ts != null ? Number(app.entry_ts) : null,
+          proposal_details:
+            app.proposal_details && typeof app.proposal_details === 'object'
+              ? (app.proposal_details as Record<string, any>)
+              : null,
+          form_v_data:
+            app.form_v_data && typeof app.form_v_data === 'object'
+              ? (app.form_v_data as Record<string, any>)
+              : null,
+        }
+      : null
+
+    const nomineePoolProjection: FormXNomineePoolProjection | null = pool
+      ? {
+          pool_id: pool.pool_id,
+          proj_cd: pool.proj_cd,
+          pooled_acreage: Number(pool.pooled_acreage ?? 0),
+          status: pool.status,
+        }
+      : null
+
+    const projectProjection: FormXProjectProjection | null = resolvedProject
+      ? {
+          proj_cd: resolvedProject.projCd ?? resolvedProject.proj_cd,
+          proj_nm: resolvedProject.projNm ?? resolvedProject.proj_nm,
+          total_approved_area:
+            (resolvedProject.totalApprovedArea ?? resolvedProject.total_approved_area) != null
+              ? Number(resolvedProject.totalApprovedArea ?? resolvedProject.total_approved_area)
+              : null,
+          total_emp_sanctioned:
+            (resolvedProject.totalEmpSanctioned ?? resolvedProject.total_emp_sanctioned) != null
+              ? Number(resolvedProject.totalEmpSanctioned ?? resolvedProject.total_emp_sanctioned)
+              : null,
+          total_emp_completed:
+            (resolvedProject.totalEmpCompleted ?? resolvedProject.total_emp_completed) != null
+              ? Number(resolvedProject.totalEmpCompleted ?? resolvedProject.total_emp_completed)
+              : null,
+          project_mines: (resolvedProject.project_mines ?? []).map((pm: any) => ({
+            proj_cd: pm.proj_cd,
+            mine_cd: pm.mine_cd,
+            is_primary: pm.is_primary ?? null,
+            mine: pm.mine
+              ? {
+                  mine_cd: pm.mine.mine_cd,
+                  mine_en: pm.mine.mine_en,
+                  area: pm.mine.area
+                    ? {
+                        area_cd: pm.mine.area.area_cd,
+                        area_en: pm.mine.area.area_en,
+                      }
+                    : null,
+                }
+              : null,
+          })),
+        }
+      : null
+
+    const projectApprovalProjection: FormXProjectApprovalProjection | null = projAprv
+      ? {
+          aprv_cd: String(projAprv.aprvCd ?? (projAprv as any).aprv_cd),
+          proj_cd: projAprv.projCd ?? (projAprv as any).proj_cd,
+          aprv_area:
+            (projAprv.aprvArea ?? (projAprv as any).aprv_area) != null
+              ? Number(projAprv.aprvArea ?? (projAprv as any).aprv_area)
+              : null,
+          emp_sanc:
+            (projAprv.empSanc ?? (projAprv as any).emp_sanc) != null
+              ? Number(projAprv.empSanc ?? (projAprv as any).emp_sanc)
+              : null,
+          aprv_ref_no: projAprv.aprvRefNo ?? (projAprv as any).aprv_ref_no ?? null,
+          aprv_dt: projAprv.aprvDt ?? (projAprv as any).aprv_dt ?? null,
+        }
+      : null
+
+    const proposalProjection: FormXProposalProjection | null = resolvedProposal
+      ? {
+          proposal_id: resolvedProposal.proposal_id,
+          proposal_no: resolvedProposal.proposal_no,
+          proj_cd: resolvedProposal.proj_cd,
+          tot_aprv_area:
+            resolvedProposal.tot_aprv_area != null ? Number(resolvedProposal.tot_aprv_area) : null,
+          tot_acq_area:
+            resolvedProposal.tot_acq_area != null ? Number(resolvedProposal.tot_acq_area) : null,
+          proposal_dt: resolvedProposal.proposal_dt ?? null,
+          cmd_admin_approval_ref: resolvedProposal.cmd_admin_approval_ref ?? null,
+          pr_scheme_ref_no: resolvedProposal.pr_scheme_ref_no ?? null,
+          area: resolvedProposal.area
+            ? {
+                area_cd: resolvedProposal.area.area_cd,
+                area_en: resolvedProposal.area.area_en,
+              }
+            : null,
+          mine: resolvedProposal.mine
+            ? {
+                mine_cd: resolvedProposal.mine.mine_cd,
+                mine_en: resolvedProposal.mine.mine_en,
+                area: resolvedProposal.mine.area
+                  ? {
+                      area_cd: resolvedProposal.mine.area.area_cd,
+                      area_en: resolvedProposal.mine.area.area_en,
+                    }
+                  : null,
+              }
+            : null,
+        }
+      : null
+
+    return {
+      application: applicationProjection,
+      nomineePool: nomineePoolProjection,
+      project: projectProjection,
+      projectApproval: projectApprovalProjection,
+      proposal: proposalProjection,
+      jobConsumedCount: Number(jobConsumedCount ?? 0),
     }
   }
 

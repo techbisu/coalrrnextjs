@@ -2,6 +2,7 @@ import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { CLAIM_OWNERSHIP_SOURCES } from '@/core/config/claims.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 import { disbursementConfig } from '@/core/config/disbursement.config'
+import { employmentConfig } from '@/core/config/employment.config'
 
 /**
  * Document Engine Module Configuration (COALRR spec §2.3).
@@ -249,3 +250,31 @@ export const FORM_D_CONFIG = {
 } as const
 
 export const formDConfig = FORM_D_CONFIG
+
+export const FORM_X_DEFAULTS = {
+  notAvailableLabel: 'N/A',
+  emptyRefLabel: '—',
+  areaDecimals: 4,
+  acresPerEmploymentNorm: employmentConfig.minPoolAcreage,
+  notFoundStatus: 'NOT_FOUND',
+  resolvedStatus: 'RESOLVED',
+  errorStatus: 'ERROR',
+  defaultApprovalReference: '—',
+  defaultRemarks: 'Verified against Computerized Land Information System (LIS)',
+  defaultSignatoryLabels: {
+    landClerk: 'Land Clerk / Dealing Assistant',
+    surveyor: 'Unit Surveyor',
+    manager: 'Colliery Manager',
+    agent: 'Project Agent',
+    areaLandOfficer: 'Area Land Dealing Officer',
+    areaPersonnelManager: 'Area Personnel Manager',
+    amPcde: 'AM (PCDE)',
+  } as const,
+  errorMessageFallback: 'Failed to resolve Form-X data',
+} as const
+
+export const FORM_X_CONFIG = {
+  ...FORM_X_DEFAULTS,
+} as const
+
+export const formXConfig = FORM_X_CONFIG
