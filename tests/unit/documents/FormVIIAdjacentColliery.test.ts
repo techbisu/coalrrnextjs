@@ -13,6 +13,7 @@ describe('FormVIIResolver Adjacent Colliery Population Tests', () => {
     getAllMines: vi.fn(),
     getAllAreas: vi.fn(),
     getFormAContext: vi.fn(),
+    getFormBContext: vi.fn(),
     getFileStoragePath: vi.fn(),
   }
 

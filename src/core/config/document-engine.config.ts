@@ -131,3 +131,41 @@ export const FORM_A_CONFIG = {
 } as const
 
 export const formAConfig = FORM_A_CONFIG
+
+export const FORM_B_DEFAULTS = {
+  notAvailableLabel: 'N/A',
+  emptyRefLabel: '—',
+  areaDecimals: 4,
+  notFoundStatus: 'NOT_FOUND',
+  verifiedStatus: 'VERIFIED',
+  errorStatus: 'ERROR',
+  directPurchaseModeIds: [ACQ_MODE_ID.DIRECT_PURCHASE] as readonly number[],
+  laModeIds: [ACQ_MODE_ID.RFCTLARR, ACQ_MODE_ID.LA_ACT_1948] as readonly number[],
+  cbaModeIds: [ACQ_MODE_ID.CBA] as readonly number[],
+  defaultAcquisitionModeLabel: ACQ_MODE_REFERENCE_LABELS[ACQ_MODE_ID.CBA],
+  packageDealSystemCode: 'PACKAGE_DEAL',
+  defaultPackageDealApprovedRef: 'Approved under CIL Package Deal Norms',
+  defaultPackageDealNoRef: 'N/A',
+  defaultRelaxationNoRef: 'N/A',
+  defaultAcquisitionPurpose:
+    'Open Cast Coal Mining, Overburden Dumping & Colliery Infrastructure',
+  defaultObjectionStatus: 'Nil / No objections received till date',
+  defaultWorkingAreaStatus: 'Yes',
+  defaultPreviousAcquisitionStatus:
+    'Never acquired/purchased by ECL before / Belongs exclusively to ECL',
+  defaultErstwhileManagementStatus: 'No',
+  defaultNationalizationDamageStatus: 'No',
+  defaultStateGovernmentLandStatus:
+    'No / Lawfully vested as per statutory Gazette notification',
+  defaultMutationStatus: 'Yes, mutated in favor of Eastern Coalfields Limited',
+  defaultLandInventoryStatus:
+    'Yes, recorded in bound paged book and counter signed by Authority along with computerized Land Inventory database',
+  errorMessageFallback: 'Failed to resolve Form-B data',
+} as const
+
+export const FORM_B_CONFIG = {
+  ...FORM_B_DEFAULTS,
+  acqModeReferenceLabels: ACQ_MODE_REFERENCE_LABELS,
+} as const
+
+export const formBConfig = FORM_B_CONFIG

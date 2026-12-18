@@ -135,6 +135,199 @@ export interface FormABatchContext {
   plotSchedulesByKey: Record<string, FormAPlotScheduleProjection>
 }
 
+export interface FormBProjectProjection {
+  proj_cd: string
+  proj_nm: string
+}
+
+export interface FormBLandOwnerProjection {
+  owner_id: string
+  full_name: string
+  owner_type: string
+}
+
+export interface FormBShareRegisterProjection {
+  share_reg_id: string
+  proposal_id: string
+  schedule_id: string
+  acq_mode_id: number
+  plot_id: string
+  khatian_id: string | null
+  owner_id: string | null
+  claim_id: string | null
+}
+
+export interface FormBContributionProjection {
+  id: string
+  pool_id: string
+  share_acres: number
+  status: string
+  nomination_source: string
+  share_reg_id: string
+  owner_id: string | null
+  plot_id: string | null
+  form_i_claim_id: string | null
+  form_i_claim_plot_id: string | null
+  share_register: FormBShareRegisterProjection | null
+}
+
+export interface FormBApplicationProjection {
+  application_id: string
+  application_code: string
+  proj_cd: string
+  pool_id: string
+  nominee_name: string
+  state: string
+  form_v_data: Record<string, any> | null
+  publication_data: Record<string, any> | null
+  publication_expires_ts: number | null
+  entry_ts: number | null
+  proposal_details: Record<string, any> | null
+  project?: FormBProjectProjection | null
+}
+
+export interface FormBNomineePoolProjection {
+  pool_id: string
+  proj_cd: string
+  nominee_name: string
+  pooled_acreage: number
+  threshold_met: boolean
+  owner_id: string | null
+  land_owner: FormBLandOwnerProjection | null
+  project?: FormBProjectProjection | null
+  contributions: FormBContributionProjection[]
+}
+
+export interface FormBClaimPlotProjection {
+  id: string
+  form_i_claim_id: string
+  share_reg_id: string | null
+  khatian_id: string | null
+  plot_id: string | null
+  plot_schedule_id: string | null
+  plot_no: string | null
+  khatian_no: string | null
+  khatian_type: string | null
+  own_share_acres: number
+  total_ror_area: number | null
+}
+
+export interface FormBClaimProjection {
+  id: string
+  claim_code: string
+  owner_id: string | null
+  claimant_name: string | null
+  ownership_source: string
+  form_i_claim_plot: FormBClaimPlotProjection[]
+}
+
+export interface FormBAreaProjection {
+  area_cd: string
+  area_en: string
+}
+
+export interface FormBMineProjection {
+  mine_cd: string
+  mine_en: string
+}
+
+export interface FormBAcquModeProjection {
+  acq_mode_id: number
+  aquisition_method: string
+}
+
+export interface FormBProposalProjection {
+  proposal_id: string
+  proposal_no: string
+  proposal_dt: Date | string | null
+  mine_cd: string
+  area_cd: string
+  proj_cd: string
+  acq_mode_id: number
+  purpose_justification: string
+  pr_scheme_ref_no: string | null
+  cmd_admin_approval_ref: string | null
+  tot_acq_area: number | null
+  tot_aprv_area: number | null
+  notification_dt: Date | string | null
+  employment_proposed_count: number | null
+  employment_system: string | null
+  gazette_s4_ref: string | null
+  gazette_s7_ref: string | null
+  gazette_s9_ref: string | null
+  gazette_s11_ref: string | null
+  deed_reg_no: string | null
+  deed_reg_dt: Date | string | null
+  state_la_ref: string | null
+  s19_notified_dt: Date | string | null
+  mutation_order_no: string | null
+  mutation_dt: Date | string | null
+  overall_status: string
+  project: FormBProjectProjection | null
+  area: FormBAreaProjection | null
+  mine: FormBMineProjection | null
+  acqu_mode: FormBAcquModeProjection | null
+}
+
+export interface FormBPlotScheduleProjection {
+  schedule_id: string
+  proposal_id: string
+  plot_no: string
+  plot_number: string | null
+  plot_ty: string | null
+  bata_no: string | null
+  state_lgd: string | null
+  mouza_lgd: string
+  jl_no: string | null
+  plot_id: string | null
+  total_ror_area: number
+  to_be_acquired_area: number
+  total_poss_area: number | null
+  mouza: {
+    mouza_lgd: string
+    mouza_en: string
+    jl_no: string | null
+  } | null
+  acq_proposal?: {
+    proposal_id: string
+    proposal_no: string
+    acq_mode_id: number
+    acqu_mode: FormBAcquModeProjection | null
+  } | null
+}
+
+export interface FormBPossessionRecordProjection {
+  possession_id: string
+  proposal_id: string
+  claim_id: string | null
+  status: string
+  client_ts: number | null
+  taken_ts: number | null
+  collector_signed_date: Date | string | null
+  deed_reference: string | null
+  collector_memo_no: string | null
+}
+
+export interface FormBGrievanceProjection {
+  id: string
+  grievance_code: string
+  claim_id: string | null
+  capa_status: string
+  resolution_type: string | null
+  resolution_note: string | null
+}
+
+export interface FormBBatchContext {
+  application: FormBApplicationProjection | null
+  pool: FormBNomineePoolProjection | null
+  claimsById: Record<string, FormBClaimProjection>
+  ownersById: Record<string, FormBLandOwnerProjection>
+  proposal: FormBProposalProjection | null
+  plotSchedulesByKey: Record<string, FormBPlotScheduleProjection>
+  possessionRecord: FormBPossessionRecordProjection | null
+  grievances: FormBGrievanceProjection[]
+}
+
 export interface IDocumentQueryService {
   getProposal(proposalId: string, includeRelations?: boolean): Promise<any>
   getProposalByProjectOrNumber(proposalId: string, includeRelations?: boolean): Promise<any>
@@ -145,5 +338,6 @@ export interface IDocumentQueryService {
   getAllMines(): Promise<Array<{ mine_cd: string; mine_en: string }>>
   getAllAreas(): Promise<Array<{ area_cd: string; area_en: string }>>
   getFormAContext(lookupId: string): Promise<FormABatchContext | null>
+  getFormBContext(lookupId: string): Promise<FormBBatchContext | null>
   getFileStoragePath(fileIdOrName: string): Promise<string | null>
 }
