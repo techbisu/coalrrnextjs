@@ -737,6 +737,7 @@ describe('FORM_C Template, Signature Alignment, Dynamic Fields & Rendering', () 
         getFormAContext: vi.fn().mockResolvedValue(createSampleFormABatchContext()),
         getFormBContext: vi.fn(),
         getFormCContext: vi.fn().mockResolvedValue(createSampleFormCBatchContext()),
+        getFormDContext: vi.fn(),
         getFileStoragePath: vi.fn(),
       }
       const storageProvider: StorageProvider = {

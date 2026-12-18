@@ -87,6 +87,7 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
         getFormAContext: vi.fn(),
         getFormBContext: vi.fn(),
         getFormCContext: vi.fn(),
+        getFormDContext: vi.fn(),
         getFileStoragePath: vi.fn(),
       }
       resolver = new FormCResolver(mockQueryService)
@@ -425,6 +426,7 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
         getFormAContext: vi.fn(),
         getFormBContext: vi.fn(),
         getFormCContext: vi.fn(),
+        getFormDContext: vi.fn(),
         getFileStoragePath: vi.fn(),
       }
       resolver = new FormBResolver(mockQueryService)

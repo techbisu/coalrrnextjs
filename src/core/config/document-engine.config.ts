@@ -1,6 +1,7 @@
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { CLAIM_OWNERSHIP_SOURCES } from '@/core/config/claims.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
+import { disbursementConfig } from '@/core/config/disbursement.config'
 
 /**
  * Document Engine Module Configuration (COALRR spec §2.3).
@@ -197,3 +198,54 @@ export const FORM_C_CONFIG = {
 } as const
 
 export const formCConfig = FORM_C_CONFIG
+
+export const FORM_D_DEFAULTS = {
+  registerTitle: 'COMPENSATION AND R&R REGISTER (FORM - D)',
+  notAvailableLabel: 'N/A',
+  emptyRefLabel: '—',
+  areaDecimals: 4,
+  zeroCurrencyLabel: '₹0.00',
+  notFoundStatus: 'NOT_FOUND',
+  reconciledStatus: disbursementConfig.orderStatuses.RECONCILED,
+  executedStatus: disbursementConfig.orderStatuses.EXECUTED,
+  errorStatus: 'ERROR',
+  defaultPayeeType: disbursementConfig.payeeTypes.INDIVIDUAL,
+  monetaryInLieuDefaultAmount: 500000,
+  solatiumMultiplierDefault: 1.0,
+  defaultSignatoryLabels: {
+    surveyor: 'Unit Surveyor / RI / Amin',
+    manager: 'Manager (Colliery)',
+    agent: 'Agent / Project Officer',
+    areaLandOfficer: 'Area Land Dealing Officer',
+    areaFinanceManager: 'Area Finance Manager',
+  } as const,
+  rnrSourceModules: [
+    disbursementConfig.sourceModules.RNR_PAYROLL,
+    'RNR_PAYROLL',
+  ] as readonly string[],
+  rnrGrantLineKinds: {
+    subsistence: ['SUBSISTENCE'] as readonly string[],
+    transportation: [
+      'TRANSPORT',
+      'SHIFTING',
+      'TRANSPORTATION',
+      'RESETTLEMENT_ALLOWANCE',
+    ] as readonly string[],
+    cattleShed: ['CATTLE_SHED'] as readonly string[],
+    artisan: ['ARTISAN', 'ARTISAN_TOOLKIT', 'LIVELIHOOD_DISRUPTION'] as readonly string[],
+    asset: ['ASSET', 'HOUSE_CASH_IN_LIEU'] as readonly string[],
+    employmentInLieu: ['CASH_IN_LIEU_EMPLOYMENT'] as readonly string[],
+  } as const,
+  otherPaymentLabels: {
+    solatiumAndAddlComp: '100% Solatium & 12% Addl Comp',
+    solatiumOnly: '100% Solatium',
+    rnrEntitlements: 'R&R Entitlements',
+  } as const,
+  errorMessageFallback: 'Failed to resolve Form-D data',
+} as const
+
+export const FORM_D_CONFIG = {
+  ...FORM_D_DEFAULTS,
+} as const
+
+export const formDConfig = FORM_D_CONFIG

@@ -17,13 +17,29 @@ import {
   FormCPlotScheduleProjection,
   FormCProjectProjection,
   FormCProposalProjection,
+  FormDBatchContext,
+  FormDClaimProjection,
+  FormDLandOwnerProjection,
+  FormDLedgerProjection,
+  FormDMouzaProjection,
+  FormDOrderProjection,
+  FormDPayrollProjection,
+  FormDPlotScheduleProjection,
+  FormDProposalProjection,
+  FormDRnrPayrollLineProjection,
+  FormDShareRegisterProjection,
   IDocumentQueryService,
 } from '../../application/queries/IDocumentQueryService'
+import { FORM_D_CONFIG } from '@/core/config/document-engine.config'
 import { db } from '@/lib/db'
 import { normalizePoolApplications } from '@/shared/utils/employment.utils'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const NUMERIC_ID_PATTERN = /^\d+$/
+
+function isValidUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value.trim())
+}
 
 export class PrismaDocumentQueryService implements IDocumentQueryService {
   async getProposal(proposalId: string, includeRelations = true): Promise<any> {
@@ -1403,6 +1419,776 @@ export class PrismaDocumentQueryService implements IDocumentQueryService {
       plotSchedulesById,
       proposalsById,
       pafFamily: pafFamilyProjection,
+    }
+  }
+
+  async getFormDContext(lookupId: string): Promise<FormDBatchContext | null> {
+    const cleanId = String(lookupId || '').trim()
+    if (!cleanId) return null
+
+    const isUuid = isValidUuid(cleanId)
+    const proposalInclude = {
+      project: true,
+      area: true,
+      mine: true,
+      plot_schedule: {
+        include: { mouza: true },
+        orderBy: { schedule_id: 'asc' as const },
+      },
+    }
+    const orderInclude = {
+      order_line: {
+        include: {
+          share_register: {
+            include: { khatian_share: true },
+          },
+        },
+      },
+      form_d_ledger: {
+        orderBy: { paid_at: 'desc' as const },
+        take: 1,
+      },
+      acq_proposal: {
+        include: proposalInclude,
+      },
+    }
+
+    let ledger: any = null
+    let order: any = null
+    let payroll: any = null
+    let claim: any = null
+    let proposal: any = null
+
+    // 1. Anchor lookup: disbursement.form_d_ledger
+    const ledgerWhereOr: any[] = [
+      { id: cleanId },
+      { idempotency_key: cleanId },
+      { rtgs_utr_reference: cleanId },
+    ]
+    if (isUuid) {
+      ledgerWhereOr.push({ order_id: cleanId })
+    }
+    ledger = await db.form_d_ledger.findFirst({
+      where: { OR: ledgerWhereOr },
+      include: {
+        order: {
+          include: {
+            order_line: {
+              include: {
+                share_register: {
+                  include: { khatian_share: true },
+                },
+              },
+            },
+            acq_proposal: {
+              include: proposalInclude,
+            },
+          },
+        },
+      },
+      orderBy: { paid_at: 'desc' },
+    })
+    if (ledger?.order) {
+      order = ledger.order
+      if (order.acq_proposal) {
+        proposal = order.acq_proposal
+      }
+    }
+
+    // 2. Anchor fallback: disbursement.order
+    if (!order) {
+      const orderWhereOr: any[] = [{ order_no: cleanId }, { rtgs_urn: cleanId }]
+      if (isUuid) {
+        orderWhereOr.unshift({ order_id: cleanId })
+      }
+      order = await db.order.findFirst({
+        where: { OR: orderWhereOr },
+        include: orderInclude,
+      })
+      if (order?.form_d_ledger?.[0] && !ledger) {
+        ledger = order.form_d_ledger[0]
+      }
+      if (order?.acq_proposal && !proposal) {
+        proposal = order.acq_proposal
+      }
+    }
+
+    // 3. Anchor fallback: payroll.compensation_payroll
+    if (!ledger && !order) {
+      const payrollWhereOr: any[] = [
+        { id: cleanId },
+        { award_no: cleanId },
+        { payroll_code: cleanId },
+      ]
+      if (isUuid) {
+        payrollWhereOr.push({ proposal_id: cleanId })
+      }
+      payroll = await db.compensation_payroll.findFirst({
+        where: { OR: payrollWhereOr },
+        include: {
+          compensation_payroll_line: true,
+          acq_proposal: {
+            include: proposalInclude,
+          },
+        },
+      })
+      if (payroll?.acq_proposal && !proposal) {
+        proposal = payroll.acq_proposal
+      }
+    }
+
+    // 4. Anchor fallback: claims.form_i_claim
+    if (!ledger && !order && !payroll) {
+      claim = await db.form_i_claim.findFirst({
+        where: { OR: [{ id: cleanId }, { claim_code: cleanId }] },
+        include: { form_i_claim_plot: true },
+      })
+    }
+
+    // 5. Anchor fallback: acquisition.acq_proposal
+    if (!ledger && !order && !payroll && !claim && !proposal) {
+      const proposalWhereOr: any[] = [{ proposal_no: cleanId }]
+      if (isUuid) {
+        proposalWhereOr.unshift({ proposal_id: cleanId })
+      }
+      proposal = await db.acq_proposal.findFirst({
+        where: { OR: proposalWhereOr },
+        include: {
+          ...proposalInclude,
+          order: {
+            include: {
+              order_line: {
+                include: {
+                  share_register: {
+                    include: { khatian_share: true },
+                  },
+                },
+              },
+              form_d_ledger: {
+                orderBy: { paid_at: 'desc' },
+                take: 1,
+              },
+            },
+            orderBy: { entry_ts: 'desc' },
+            take: 1,
+          },
+          compensation_payroll: {
+            include: { compensation_payroll_line: true },
+            orderBy: { entry_ts: 'desc' },
+            take: 1,
+          },
+        },
+      })
+      if (proposal?.order?.[0]) {
+        order = proposal.order[0]
+        if (order.form_d_ledger?.[0] && !ledger) {
+          ledger = order.form_d_ledger[0]
+        }
+      }
+      if (proposal?.compensation_payroll?.[0] && !payroll) {
+        payroll = proposal.compensation_payroll[0]
+      }
+    }
+
+    if (!ledger && !order && !payroll && !claim && !proposal) {
+      return null
+    }
+
+    // 6. Batch 1: hydrate missing proposal, linked order/payroll, and rnr.payroll IDs
+    const resolvedProposalId: string | null =
+      proposal?.proposal_id ??
+      order?.proposal_id ??
+      ledger?.proposal_id ??
+      payroll?.proposal_id ??
+      claim?.proposal_id ??
+      null
+
+    const orderLandPayrollIds: string[] = Array.from(
+      new Set<string>(
+        ((order?.order_line ?? []) as any[])
+          .filter(
+            (l) =>
+              !FORM_D_CONFIG.rnrSourceModules.includes(String(l.source_module || '')) &&
+              typeof l.payroll_id === 'string' &&
+              l.payroll_id.trim().length > 0
+          )
+          .map((l) => String(l.payroll_id).trim())
+      )
+    )
+
+    const [hydratedProposal, hydratedOrder, hydratedPayroll, rnrPayrollRows] = await Promise.all([
+      !proposal && isValidUuid(resolvedProposalId)
+        ? db.acq_proposal.findUnique({
+            where: { proposal_id: resolvedProposalId },
+            include: proposalInclude,
+          })
+        : Promise.resolve(proposal),
+      !order && isValidUuid(ledger?.order_id)
+        ? db.order.findUnique({
+            where: { order_id: ledger.order_id },
+            include: orderInclude,
+          })
+        : !order && payroll?.id
+        ? db.order.findFirst({
+            where: {
+              order_line: { some: { payroll_id: payroll.id } },
+            },
+            include: orderInclude,
+            orderBy: { entry_ts: 'desc' },
+          })
+        : Promise.resolve(order),
+      !payroll && orderLandPayrollIds.length > 0
+        ? db.compensation_payroll.findFirst({
+            where: { id: { in: orderLandPayrollIds } },
+            include: { compensation_payroll_line: true },
+          })
+        : !payroll && isValidUuid(resolvedProposalId) && !order && !ledger
+        ? db.compensation_payroll.findFirst({
+            where: { proposal_id: resolvedProposalId },
+            include: { compensation_payroll_line: true },
+            orderBy: { entry_ts: 'desc' },
+          })
+        : Promise.resolve(payroll),
+      isValidUuid(resolvedProposalId)
+        ? db.payroll.findMany({
+            where: { proposal_id: resolvedProposalId },
+            select: { id: true },
+          })
+        : Promise.resolve([]),
+    ])
+
+    proposal = hydratedProposal ?? proposal
+    order = hydratedOrder ?? order
+    payroll = hydratedPayroll ?? payroll
+    if (!ledger && order?.form_d_ledger?.[0]) {
+      ledger = order.form_d_ledger[0]
+    }
+
+    // 7. Batch 2: claims, missing share_registers, and rnr.payroll_line
+    const orderLines: any[] = order?.order_line ?? []
+    const payrollLines: any[] = payroll?.compensation_payroll_line ?? []
+
+    const claimIdSet = new Set<string>()
+    if (claim?.id) claimIdSet.add(claim.id)
+    for (const ol of orderLines) {
+      if (typeof ol.claim_id === 'string' && ol.claim_id.trim()) {
+        claimIdSet.add(ol.claim_id.trim())
+      }
+      if (typeof ol.share_register?.claim_id === 'string' && ol.share_register.claim_id.trim()) {
+        claimIdSet.add(ol.share_register.claim_id.trim())
+      }
+    }
+    for (const pl of payrollLines) {
+      if (typeof pl.claim_id === 'string' && pl.claim_id.trim()) {
+        claimIdSet.add(pl.claim_id.trim())
+      }
+    }
+    const missingClaimIds = Array.from(claimIdSet).filter((id) => !claim || claim.id !== id)
+
+    const existingShareRegIds = new Set<string>(
+      orderLines
+        .map((ol) => ol.share_register?.share_reg_id)
+        .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    )
+    const missingShareRegIds = [
+      ...new Set(
+        payrollLines
+          .map((pl) => pl.share_reg_id)
+          .filter(
+            (id): id is string =>
+              typeof id === 'string' && id.trim().length > 0 && !existingShareRegIds.has(id)
+          )
+      ),
+    ]
+
+    const rnrPayrollIdSet = new Set<string>(
+      (rnrPayrollRows ?? []).map((r: any) => String(r.id)).filter(Boolean)
+    )
+    const rnrOrderLineIds: string[] = []
+    const pafIds: string[] = []
+    for (const ol of orderLines) {
+      const isRnrLine = FORM_D_CONFIG.rnrSourceModules.includes(String(ol.source_module || ''))
+      if (isRnrLine && typeof ol.payroll_id === 'string' && ol.payroll_id.trim()) {
+        rnrPayrollIdSet.add(ol.payroll_id.trim())
+      }
+      if (isRnrLine && typeof ol.payroll_line_id === 'string' && ol.payroll_line_id.trim()) {
+        rnrOrderLineIds.push(ol.payroll_line_id.trim())
+      }
+      if (typeof ol.paf_id === 'string' && ol.paf_id.trim()) {
+        pafIds.push(ol.paf_id.trim())
+      }
+    }
+
+    const anchorOwnerIds = [
+      ...new Set(
+        [
+          order?.owner_id,
+          claim?.owner_id,
+          ...orderLines.map((ol) => ol.share_register?.owner_id),
+          ...orderLines.map((ol) => ol.share_register?.khatian_share?.owner_id),
+          ...payrollLines.map((pl) => pl.owner_id),
+        ].filter(isValidUuid)
+      ),
+    ]
+    const anchorPanHashes = [
+      ...new Set(
+        [
+          order?.payee_pan_hash,
+          ledger?.payee_pan_hash,
+          ...payrollLines.map((pl) => pl.payee_pan_hash),
+        ].filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
+      ),
+    ]
+
+    const rnrPayrollIds = Array.from(rnrPayrollIdSet)
+    const uniqueRnrLineIds = [...new Set(rnrOrderLineIds)]
+    const uniquePafIds = [...new Set(pafIds)]
+
+    let rnrLineWhere: any = null
+    const payeeScopeOr: any[] = []
+    if (anchorOwnerIds.length > 0) {
+      payeeScopeOr.push({ owner_id: { in: anchorOwnerIds } })
+    }
+    if (anchorPanHashes.length > 0) {
+      payeeScopeOr.push({ payee_pan_hash: { in: anchorPanHashes } })
+    }
+    if (uniquePafIds.length > 0) {
+      payeeScopeOr.push({ paf_id: { in: uniquePafIds } })
+    }
+    if (uniqueRnrLineIds.length > 0) {
+      payeeScopeOr.push({ id: { in: uniqueRnrLineIds } })
+    }
+
+    if (uniqueRnrLineIds.length > 0 || uniquePafIds.length > 0) {
+      const orClauses: any[] = []
+      if (uniqueRnrLineIds.length > 0) orClauses.push({ id: { in: uniqueRnrLineIds } })
+      if (uniquePafIds.length > 0) orClauses.push({ paf_id: { in: uniquePafIds } })
+      if (rnrPayrollIds.length > 0 && payeeScopeOr.length > 0) {
+        orClauses.push({
+          payroll_id: { in: rnrPayrollIds },
+          OR: payeeScopeOr,
+        })
+      }
+      rnrLineWhere = { OR: orClauses }
+    } else if (rnrPayrollIds.length > 0) {
+      const isSinglePayeeAnchor = Boolean(order || ledger || claim) && payeeScopeOr.length > 0
+      rnrLineWhere = isSinglePayeeAnchor
+        ? { payroll_id: { in: rnrPayrollIds }, OR: payeeScopeOr }
+        : { payroll_id: { in: rnrPayrollIds } }
+    } else if (payeeScopeOr.length > 0) {
+      rnrLineWhere = { OR: payeeScopeOr }
+    }
+
+    const [extraClaimRows, extraShareRegRows, rnrLineRows] = await Promise.all([
+      missingClaimIds.length > 0
+        ? db.form_i_claim.findMany({
+            where: { id: { in: missingClaimIds } },
+            include: { form_i_claim_plot: true },
+          })
+        : Promise.resolve([]),
+      missingShareRegIds.length > 0
+        ? db.share_register.findMany({
+            where: { share_reg_id: { in: missingShareRegIds } },
+            include: { khatian_share: true },
+          })
+        : Promise.resolve([]),
+      rnrLineWhere
+        ? db.payroll_line.findMany({
+            where: rnrLineWhere,
+            orderBy: { entry_ts: 'asc' },
+          })
+        : Promise.resolve([]),
+    ])
+
+    const allClaimRows: any[] = [...(claim ? [claim] : []), ...(extraClaimRows ?? [])]
+    const claimsById: Record<string, FormDClaimProjection> = {}
+    for (const cl of allClaimRows) {
+      if (!cl?.id || claimsById[cl.id]) continue
+      claimsById[cl.id] = {
+        id: cl.id,
+        claim_code: cl.claim_code,
+        proposal_id: cl.proposal_id ?? null,
+        owner_id: cl.owner_id ?? null,
+        claimant_name: cl.claimant_name ?? null,
+        bank_name: cl.bank_name ?? null,
+        bank_branch: cl.bank_branch ?? null,
+        bank_account_number: cl.bank_account_number ?? null,
+        bank_ifsc: cl.bank_ifsc ?? null,
+        own_share_acres: Number(cl.own_share_acres ?? 0),
+        form_i_claim_plot: (cl.form_i_claim_plot ?? []).map((p: any) => ({
+          id: p.id,
+          form_i_claim_id: p.form_i_claim_id,
+          share_reg_id: p.share_reg_id ?? null,
+          khatian_id: p.khatian_id ?? null,
+          plot_id: p.plot_id != null ? String(p.plot_id) : null,
+          plot_schedule_id: p.plot_schedule_id ?? null,
+          plot_no: p.plot_no ?? null,
+          khatian_no: p.khatian_no ?? null,
+          khatian_type: p.khatian_type ?? null,
+          own_share_acres: Number(p.own_share_acres ?? 0),
+          total_ror_area: p.total_ror_area != null ? Number(p.total_ror_area) : null,
+        })),
+      }
+    }
+
+    const toShareRegProjection = (sr: any): FormDShareRegisterProjection => ({
+      share_reg_id: sr.share_reg_id,
+      proposal_id: sr.proposal_id,
+      schedule_id: String(sr.schedule_id),
+      acq_mode_id: Number(sr.acq_mode_id),
+      plot_id: String(sr.plot_id),
+      khatian_id: sr.khatian_id ?? null,
+      owner_id: sr.owner_id ?? null,
+      claim_id: sr.claim_id ?? null,
+      share_id: sr.share_id ?? null,
+      pan_hash: sr.pan_hash ?? null,
+      khatian_share: sr.khatian_share
+        ? {
+            share_id: sr.khatian_share.share_id,
+            owner_id: sr.khatian_share.owner_id,
+            share_acres: Number(sr.khatian_share.share_acres ?? 0),
+          }
+        : null,
+    })
+
+    const shareRegistersById: Record<string, FormDShareRegisterProjection> = {}
+    for (const ol of orderLines) {
+      if (ol.share_register?.share_reg_id) {
+        shareRegistersById[ol.share_register.share_reg_id] = toShareRegProjection(ol.share_register)
+      }
+    }
+    for (const sr of extraShareRegRows ?? []) {
+      if (sr?.share_reg_id) {
+        shareRegistersById[sr.share_reg_id] = toShareRegProjection(sr)
+      }
+    }
+
+    // 8. Batch 3: land_owner, plot_schedule (+ mouza), and extra mouza rows
+    const allOwnerIds = [
+      ...new Set(
+        [
+          ...anchorOwnerIds,
+          ...allClaimRows.map((c) => c.owner_id),
+          ...Object.values(shareRegistersById).map((sr) => sr.owner_id),
+          ...Object.values(shareRegistersById).map((sr) => sr.khatian_share?.owner_id),
+          ...(rnrLineRows ?? []).map((r: any) => r.owner_id),
+        ].filter(isValidUuid)
+      ),
+    ]
+
+    const plotSchedulesByKey: Record<string, FormDPlotScheduleProjection> = {}
+    const mouzasByLgd: Record<string, FormDMouzaProjection> = {}
+
+    const indexPlotScheduleD = (ps: any) => {
+      const mouzaProj: FormDMouzaProjection | null = ps.mouza
+        ? {
+            mouza_lgd: String(ps.mouza.mouza_lgd),
+            mouza_en: ps.mouza.mouza_en,
+            jl_no: ps.mouza.jl_no ?? null,
+          }
+        : null
+      if (mouzaProj) {
+        mouzasByLgd[mouzaProj.mouza_lgd] = mouzaProj
+      }
+      const proj: FormDPlotScheduleProjection = {
+        schedule_id: String(ps.schedule_id),
+        proposal_id: ps.proposal_id,
+        plot_id: ps.plot_id != null ? String(ps.plot_id) : null,
+        plot_no: ps.plot_no,
+        plot_number: ps.plot_number ?? null,
+        plot_ty: ps.plot_ty ?? null,
+        state_lgd: ps.state_lgd != null ? String(ps.state_lgd) : null,
+        mouza_lgd: String(ps.mouza_lgd),
+        jl_no: ps.jl_no ?? null,
+        total_ror_area: Number(ps.total_ror_area ?? 0),
+        to_be_acquired_area: Number(ps.to_be_acquired_area ?? 0),
+        total_poss_area: ps.total_poss_area != null ? Number(ps.total_poss_area) : null,
+        mouza: mouzaProj,
+      }
+      plotSchedulesByKey[`schedule:${proj.schedule_id}`] = proj
+      if (proj.plot_id) {
+        plotSchedulesByKey[`plot_id:${proj.plot_id}`] = proj
+      }
+      if (proj.plot_no) {
+        plotSchedulesByKey[`plot_no:${proj.plot_no}`] = proj
+      }
+    }
+
+    for (const ps of proposal?.plot_schedule ?? []) {
+      indexPlotScheduleD(ps)
+    }
+
+    const scheduleIdSet = new Set<bigint>()
+    const plotIdSet = new Set<bigint>()
+    const plotNoSet = new Set<string>()
+    const mouzaLgdSet = new Set<bigint>()
+
+    if (ledger?.plot_id != null && !plotSchedulesByKey[`plot_id:${String(ledger.plot_id)}`]) {
+      plotIdSet.add(BigInt(ledger.plot_id))
+    }
+
+    for (const sr of Object.values(shareRegistersById)) {
+      if (sr.schedule_id && !plotSchedulesByKey[`schedule:${sr.schedule_id}`]) {
+        if (NUMERIC_ID_PATTERN.test(sr.schedule_id)) {
+          scheduleIdSet.add(BigInt(sr.schedule_id))
+        }
+      }
+      if (sr.plot_id && !plotSchedulesByKey[`plot_id:${sr.plot_id}`]) {
+        if (NUMERIC_ID_PATTERN.test(sr.plot_id)) {
+          plotIdSet.add(BigInt(sr.plot_id))
+        }
+      }
+    }
+
+    for (const pl of payrollLines) {
+      if (pl.plot_no && !plotSchedulesByKey[`plot_no:${String(pl.plot_no).trim()}`]) {
+        plotNoSet.add(String(pl.plot_no).trim())
+      }
+      if (pl.mouza_lgd != null && !mouzasByLgd[String(pl.mouza_lgd)]) {
+        mouzaLgdSet.add(BigInt(pl.mouza_lgd))
+      }
+    }
+
+    for (const rl of rnrLineRows ?? []) {
+      if (rl.plot_no && !plotSchedulesByKey[`plot_no:${String(rl.plot_no).trim()}`]) {
+        plotNoSet.add(String(rl.plot_no).trim())
+      }
+    }
+
+    for (const cl of allClaimRows) {
+      for (const cp of cl.form_i_claim_plot ?? []) {
+        if (
+          cp.plot_schedule_id &&
+          NUMERIC_ID_PATTERN.test(String(cp.plot_schedule_id).trim()) &&
+          !plotSchedulesByKey[`schedule:${String(cp.plot_schedule_id).trim()}`]
+        ) {
+          scheduleIdSet.add(BigInt(String(cp.plot_schedule_id).trim()))
+        }
+        if (cp.plot_id != null && !plotSchedulesByKey[`plot_id:${String(cp.plot_id)}`]) {
+          plotIdSet.add(BigInt(cp.plot_id))
+        }
+        if (cp.plot_no && !plotSchedulesByKey[`plot_no:${String(cp.plot_no).trim()}`]) {
+          plotNoSet.add(String(cp.plot_no).trim())
+        }
+      }
+    }
+
+    const plotScheduleOr: any[] = []
+    if (scheduleIdSet.size > 0) {
+      plotScheduleOr.push({ schedule_id: { in: Array.from(scheduleIdSet) } })
+    }
+    if (plotIdSet.size > 0) {
+      plotScheduleOr.push({ plot_id: { in: Array.from(plotIdSet) } })
+    }
+    if (plotNoSet.size > 0) {
+      plotScheduleOr.push({ plot_no: { in: Array.from(plotNoSet) } })
+    }
+
+    const [ownerRows, extraSchedules, extraMouzas] = await Promise.all([
+      allOwnerIds.length > 0
+        ? db.land_owner.findMany({
+            where: { owner_id: { in: allOwnerIds } },
+          })
+        : Promise.resolve([]),
+      plotScheduleOr.length > 0
+        ? db.plot_schedule.findMany({
+            where: isValidUuid(resolvedProposalId)
+              ? { proposal_id: resolvedProposalId, OR: plotScheduleOr }
+              : { OR: plotScheduleOr },
+            include: { mouza: true },
+          })
+        : Promise.resolve([]),
+      mouzaLgdSet.size > 0
+        ? db.mouza.findMany({
+            where: { mouza_lgd: { in: Array.from(mouzaLgdSet) } },
+          })
+        : Promise.resolve([]),
+    ])
+
+    for (const ps of extraSchedules ?? []) {
+      indexPlotScheduleD(ps)
+    }
+    for (const m of extraMouzas ?? []) {
+      const lgd = String(m.mouza_lgd)
+      mouzasByLgd[lgd] = {
+        mouza_lgd: lgd,
+        mouza_en: m.mouza_en,
+        jl_no: m.jl_no ?? null,
+      }
+    }
+
+    const ownersById: Record<string, FormDLandOwnerProjection> = {}
+    for (const o of ownerRows ?? []) {
+      ownersById[o.owner_id] = {
+        owner_id: o.owner_id,
+        full_name: o.full_name,
+        owner_type: o.owner_type,
+        pan_last4: o.pan_last4 ?? null,
+      }
+    }
+
+    const ledgerProjection: FormDLedgerProjection | null = ledger
+      ? {
+          id: ledger.id,
+          order_id: ledger.order_id ?? null,
+          proposal_id: ledger.proposal_id,
+          plot_id: ledger.plot_id != null ? String(ledger.plot_id) : null,
+          payee_type: ledger.payee_type,
+          payee_pan_hash: ledger.payee_pan_hash ?? null,
+          payee_dept_code: ledger.payee_dept_code ?? null,
+          payee_name: ledger.payee_name ?? null,
+          amount_land: Number(ledger.amount_land ?? 0),
+          amount_rnr: Number(ledger.amount_rnr ?? 0),
+          rtgs_utr_reference: ledger.rtgs_utr_reference ?? null,
+          row_hash: ledger.row_hash ?? null,
+          idempotency_key: ledger.idempotency_key ?? null,
+          paid_at: ledger.paid_at ?? null,
+          state: ledger.state,
+        }
+      : null
+
+    const normalizeEncBytes = (val: unknown): string | null => {
+      if (val == null) return null
+      if (typeof val === 'string') return val
+      if (Buffer.isBuffer(val) || val instanceof Uint8Array) {
+        return Buffer.from(val).toString('utf8')
+      }
+      return String(val)
+    }
+
+    const orderProjection: FormDOrderProjection | null = order
+      ? {
+          order_id: order.order_id,
+          order_no: order.order_no ?? null,
+          proposal_id: order.proposal_id,
+          order_type: order.order_type,
+          payee_type: order.payee_type,
+          owner_id: order.owner_id ?? null,
+          payee_pan_hash: order.payee_pan_hash ?? null,
+          payee_pan_last4: order.payee_pan_last4 ?? null,
+          bank_details_enc: normalizeEncBytes(order.bank_details_enc),
+          total_amount: Number(order.total_amount ?? 0),
+          amount_land: Number(order.amount_land ?? 0),
+          amount_rnr: Number(order.amount_rnr ?? 0),
+          status: order.status,
+          rtgs_urn: order.rtgs_urn ?? null,
+          executed_ts: order.executed_ts != null ? Number(order.executed_ts) : null,
+          order_line: orderLines.map((ol: any) => ({
+            line_id: ol.line_id,
+            order_id: ol.order_id,
+            source_module: ol.source_module,
+            payroll_id: ol.payroll_id,
+            payroll_line_id: ol.payroll_line_id,
+            share_reg_id: ol.share_reg_id ?? null,
+            claim_id: ol.claim_id ?? null,
+            paf_id: ol.paf_id ?? null,
+            covers_land: Boolean(ol.covers_land),
+            plots: ol.plots ?? null,
+            amount: Number(ol.amount ?? 0),
+            ledger_entry_id: ol.ledger_entry_id ?? null,
+            monetary_in_lieu: Boolean(ol.monetary_in_lieu),
+            status: ol.status,
+            share_register: ol.share_register ? toShareRegProjection(ol.share_register) : null,
+          })),
+        }
+      : null
+
+    const payrollProjection: FormDPayrollProjection | null = payroll
+      ? {
+          id: payroll.id,
+          proj_cd: payroll.proj_cd,
+          payroll_code: payroll.payroll_code,
+          award_no: payroll.award_no ?? null,
+          proposal_id: payroll.proposal_id ?? null,
+          acq_mode_id: payroll.acq_mode_id != null ? Number(payroll.acq_mode_id) : null,
+          total_award: Number(payroll.total_award ?? 0),
+          state: payroll.state,
+          entry_ts: payroll.entry_ts ?? null,
+          compensation_payroll_line: payrollLines.map((pl: any) => ({
+            id: pl.id,
+            payroll_id: pl.payroll_id,
+            landowner_name: pl.landowner_name,
+            plot_reference: pl.plot_reference,
+            land_value: Number(pl.land_value ?? 0),
+            asset_value: Number(pl.asset_value ?? 0),
+            solatium_amount: Number(pl.solatium_amount ?? 0),
+            escalation_amount: Number(pl.escalation_amount ?? 0),
+            total_award: Number(pl.total_award ?? 0),
+            share_reg_id: pl.share_reg_id ?? null,
+            claim_id: pl.claim_id ?? null,
+            form_i_claim_plot_id: pl.form_i_claim_plot_id ?? null,
+            owner_id: pl.owner_id ?? null,
+            payee_pan_hash: pl.payee_pan_hash ?? null,
+            payee_pan_last4: pl.payee_pan_last4 ?? null,
+            payee_type: pl.payee_type ?? null,
+            monetary_in_lieu: Boolean(pl.monetary_in_lieu),
+            plot_no: pl.plot_no ?? null,
+            khatian_no: pl.khatian_no ?? null,
+            mouza_lgd: pl.mouza_lgd != null ? String(pl.mouza_lgd) : null,
+            own_share_acres: Number(pl.own_share_acres ?? 0),
+            payment_status: pl.payment_status ?? null,
+          })),
+        }
+      : null
+
+    const rnrLinesProjection: FormDRnrPayrollLineProjection[] = (rnrLineRows ?? []).map(
+      (rl: any) => ({
+        id: rl.id,
+        payroll_id: rl.payroll_id,
+        line_kind: rl.line_kind,
+        paf_id: rl.paf_id,
+        payee_name: rl.payee_name ?? null,
+        asset_class: rl.asset_class ?? null,
+        asset_description: rl.asset_description ?? null,
+        amount: Number(rl.amount ?? 0),
+        owner_id: rl.owner_id ?? null,
+        payee_pan_hash: rl.payee_pan_hash ?? null,
+        payee_pan_last4: rl.payee_pan_last4 ?? null,
+        plot_no: rl.plot_no ?? null,
+      })
+    )
+
+    const proposalProjection: FormDProposalProjection | null = proposal
+      ? {
+          proposal_id: proposal.proposal_id,
+          proposal_no: proposal.proposal_no,
+          proj_cd: proposal.proj_cd,
+          mine_cd: proposal.mine_cd,
+          area_cd: proposal.area_cd,
+          tot_aprv_area: proposal.tot_aprv_area != null ? Number(proposal.tot_aprv_area) : null,
+          tot_acq_area: proposal.tot_acq_area != null ? Number(proposal.tot_acq_area) : null,
+          project: proposal.project
+            ? {
+                proj_cd: proposal.project.projCd ?? proposal.project.proj_cd,
+                proj_nm: proposal.project.projNm ?? proposal.project.proj_nm,
+              }
+            : null,
+          area: proposal.area
+            ? {
+                area_cd: proposal.area.area_cd,
+                area_en: proposal.area.area_en,
+              }
+            : null,
+          mine: proposal.mine
+            ? {
+                mine_cd: proposal.mine.mine_cd,
+                mine_en: proposal.mine.mine_en,
+              }
+            : null,
+        }
+      : null
+
+    return {
+      ledger: ledgerProjection,
+      order: orderProjection,
+      payroll: payrollProjection,
+      rnrLines: rnrLinesProjection,
+      proposal: proposalProjection,
+      claimsById,
+      ownersById,
+      plotSchedulesByKey,
+      mouzasByLgd,
+      shareRegistersById,
     }
   }
 

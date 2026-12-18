@@ -520,6 +520,224 @@ export interface FormCBatchContext {
   pafFamily: FormCPafFamilyProjection | null
 }
 
+export interface FormDLedgerProjection {
+  id: string
+  order_id: string | null
+  proposal_id: string
+  plot_id: string | null
+  payee_type: string
+  payee_pan_hash: string | null
+  payee_dept_code: string | null
+  payee_name: string | null
+  amount_land: number
+  amount_rnr: number
+  rtgs_utr_reference: string | null
+  row_hash: string | null
+  idempotency_key: string | null
+  paid_at: Date | string | null
+  state: string
+}
+
+export interface FormDShareRegisterProjection {
+  share_reg_id: string
+  proposal_id: string
+  schedule_id: string
+  acq_mode_id: number
+  plot_id: string
+  khatian_id: string | null
+  owner_id: string | null
+  claim_id: string | null
+  share_id: string | null
+  pan_hash: string | null
+  khatian_share: {
+    share_id: string
+    owner_id: string
+    share_acres: number
+  } | null
+}
+
+export interface FormDOrderLineProjection {
+  line_id: string
+  order_id: string
+  source_module: string
+  payroll_id: string
+  payroll_line_id: string
+  share_reg_id: string | null
+  claim_id: string | null
+  paf_id: string | null
+  covers_land: boolean
+  plots: unknown
+  amount: number
+  ledger_entry_id: string | null
+  monetary_in_lieu: boolean
+  status: string
+  share_register: FormDShareRegisterProjection | null
+}
+
+export interface FormDOrderProjection {
+  order_id: string
+  order_no: string | null
+  proposal_id: string
+  order_type: string
+  payee_type: string
+  owner_id: string | null
+  payee_pan_hash: string | null
+  payee_pan_last4: string | null
+  bank_details_enc: string | null
+  total_amount: number
+  amount_land: number
+  amount_rnr: number
+  status: string
+  rtgs_urn: string | null
+  executed_ts: number | null
+  order_line: FormDOrderLineProjection[]
+}
+
+export interface FormDPayrollLineProjection {
+  id: string
+  payroll_id: string
+  landowner_name: string
+  plot_reference: string
+  land_value: number
+  asset_value: number
+  solatium_amount: number
+  escalation_amount: number
+  total_award: number
+  share_reg_id: string | null
+  claim_id: string | null
+  form_i_claim_plot_id: string | null
+  owner_id: string | null
+  payee_pan_hash: string | null
+  payee_pan_last4: string | null
+  payee_type: string | null
+  monetary_in_lieu: boolean
+  plot_no: string | null
+  khatian_no: string | null
+  mouza_lgd: string | null
+  own_share_acres: number
+  payment_status: string | null
+}
+
+export interface FormDPayrollProjection {
+  id: string
+  proj_cd: string
+  payroll_code: string
+  award_no: string | null
+  proposal_id: string | null
+  acq_mode_id: number | null
+  total_award: number
+  state: string
+  entry_ts: Date | string | null
+  compensation_payroll_line: FormDPayrollLineProjection[]
+}
+
+export interface FormDRnrPayrollLineProjection {
+  id: string
+  payroll_id: string
+  line_kind: string
+  paf_id: string
+  payee_name: string | null
+  asset_class: string | null
+  asset_description: string | null
+  amount: number
+  owner_id: string | null
+  payee_pan_hash: string | null
+  payee_pan_last4: string | null
+  plot_no: string | null
+}
+
+export interface FormDProposalProjection {
+  proposal_id: string
+  proposal_no: string
+  proj_cd: string
+  mine_cd: string
+  area_cd: string
+  tot_aprv_area: number | null
+  tot_acq_area: number | null
+  project: {
+    proj_cd: string
+    proj_nm: string
+  } | null
+  area: {
+    area_cd: string
+    area_en: string
+  } | null
+  mine: {
+    mine_cd: string
+    mine_en: string
+  } | null
+}
+
+export interface FormDClaimPlotProjection {
+  id: string
+  form_i_claim_id: string
+  share_reg_id: string | null
+  khatian_id: string | null
+  plot_id: string | null
+  plot_schedule_id: string | null
+  plot_no: string | null
+  khatian_no: string | null
+  khatian_type: string | null
+  own_share_acres: number
+  total_ror_area: number | null
+}
+
+export interface FormDClaimProjection {
+  id: string
+  claim_code: string
+  proposal_id: string | null
+  owner_id: string | null
+  claimant_name: string | null
+  bank_name: string | null
+  bank_branch: string | null
+  bank_account_number: string | null
+  bank_ifsc: string | null
+  own_share_acres: number
+  form_i_claim_plot: FormDClaimPlotProjection[]
+}
+
+export interface FormDLandOwnerProjection {
+  owner_id: string
+  full_name: string
+  owner_type: string
+  pan_last4: string | null
+}
+
+export interface FormDMouzaProjection {
+  mouza_lgd: string
+  mouza_en: string
+  jl_no: string | null
+}
+
+export interface FormDPlotScheduleProjection {
+  schedule_id: string
+  proposal_id: string
+  plot_id: string | null
+  plot_no: string
+  plot_number: string | null
+  plot_ty: string | null
+  state_lgd: string | null
+  mouza_lgd: string
+  jl_no: string | null
+  total_ror_area: number
+  to_be_acquired_area: number
+  total_poss_area: number | null
+  mouza: FormDMouzaProjection | null
+}
+
+export interface FormDBatchContext {
+  ledger: FormDLedgerProjection | null
+  order: FormDOrderProjection | null
+  payroll: FormDPayrollProjection | null
+  rnrLines: FormDRnrPayrollLineProjection[]
+  proposal: FormDProposalProjection | null
+  claimsById: Record<string, FormDClaimProjection>
+  ownersById: Record<string, FormDLandOwnerProjection>
+  plotSchedulesByKey: Record<string, FormDPlotScheduleProjection>
+  mouzasByLgd?: Record<string, FormDMouzaProjection>
+  shareRegistersById?: Record<string, FormDShareRegisterProjection>
+}
+
 export interface IDocumentQueryService {
   getProposal(proposalId: string, includeRelations?: boolean): Promise<any>
   getProposalByProjectOrNumber(proposalId: string, includeRelations?: boolean): Promise<any>
@@ -532,5 +750,6 @@ export interface IDocumentQueryService {
   getFormAContext(lookupId: string): Promise<FormABatchContext | null>
   getFormBContext(lookupId: string): Promise<FormBBatchContext | null>
   getFormCContext(lookupId: string): Promise<FormCBatchContext | null>
+  getFormDContext(lookupId: string): Promise<FormDBatchContext | null>
   getFileStoragePath(fileIdOrName: string): Promise<string | null>
 }
