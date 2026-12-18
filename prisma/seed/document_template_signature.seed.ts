@@ -434,11 +434,11 @@ export const DOCUMENT_TEMPLATE_SIGNATURES: DocumentTemplateSignatureSeed[] = [
     placeholders: { placeholder_key: 'AgentSignature', label: 'Project Agent' }, is_required: true, display_order: 4 },
 
   // ════════════════════════════════════════════════════════════════════════════
-  // FORM_C — SCREENING COMMITTEE RECOMMENDATION / RELATIONSHIP SCRUTINY (Stage 2 -> 3)
+  // FORM_C — CERTIFICATE OF RELATIONSHIP VERIFICATION (Stage 2 -> 3)
   // ════════════════════════════════════════════════════════════════════════════
-  { template_code: 'FORM_C', sig_permission: 'form_c.sign.unit_officer', workflow_state: 'UNIT_SUBMITTED',
+  { template_code: 'FORM_C', sig_permission: 'form_c.sign.unit_officer', workflow_state: WORKFLOW_STAGE.UNIT_SUBMITTED,
     placeholders: { placeholder_key: 'UnitPersonnelOfficerSignature', label: 'Unit / Mine Personnel Officer' }, is_required: true, display_order: 1 },
-  { template_code: 'FORM_C', sig_permission: 'form_c.sign.area_personnel_manager', workflow_state: 'AREA_VETTING',
+  { template_code: 'FORM_C', sig_permission: 'form_c.sign.area_personnel_manager', workflow_state: WORKFLOW_STAGE.AREA_VETTING,
     placeholders: { placeholder_key: 'AreaPersonnelManagerSignature', label: 'Area Personnel Manager' }, is_required: true, display_order: 2 },
 
   // ════════════════════════════════════════════════════════════════════════════

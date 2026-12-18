@@ -270,13 +270,13 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       config: { category: 'EMPLOYMENT', module_code: MODULE_CODES.EMPLOYMENT_APP },
     },
 
-    // ── Form-C: Screening Committee Recommendation ─────────────────────────
+    // ── Form-C: Certificate of Relationship Verification ────────────────────
     {
       template_code: 'FORM_C',
-      template_name: 'Form-C: Screening Committee Recommendation Report',
-      description: 'Area Screening Committee employment recommendation sheet.',
+      template_name: 'Form-C: Certificate of Relationship Verification',
+      description: 'Statutory Form-C Certificate of Relationship Verification & Scrutiny by Unit Personnel Officer and Area Personnel Manager.',
       storage_path: 'Form-C-Template.docx',
-      config: { category: 'SCREENING', module_code: 'EMPLOYMENT_APP' },
+      config: { category: 'VERIFICATION', module_code: MODULE_CODES.EMPLOYMENT_APP },
     },
 
     // ── Form-D: Compensation Disbursement Ledger ──────────────────────────
@@ -607,6 +607,130 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       is_required: true,
       display_order: 10,
     },
+
+    // ── Form-C: Certificate of Relationship Verification Additional Fields ─
+    {
+      template_code: 'FORM_C',
+      field_key: 'NomineeFatherName',
+      field_type: 'text',
+      label: 'form_c.field.nominee_father_name',
+      is_required: true,
+      display_order: 1,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'AadhaarNo',
+      field_type: 'text',
+      label: 'form_c.field.aadhaar_no',
+      is_required: false,
+      display_order: 2,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'TechnicalQualification',
+      field_type: 'text',
+      label: 'form_c.field.technical_qualification',
+      is_required: false,
+      display_order: 3,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'IsPhysicallyChallenged',
+      field_type: 'select',
+      label: 'form_c.field.is_physically_challenged',
+      options: ['Yes', 'No'],
+      is_required: true,
+      display_order: 4,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'DisabilityDetails',
+      field_type: 'text',
+      label: 'form_c.field.disability_details',
+      show_if: { IsPhysicallyChallenged: { $eq: 'Yes' } },
+      is_required: false,
+      display_order: 5,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'MedicalCertificatePageNo',
+      field_type: 'text',
+      label: 'form_c.field.medical_certificate_page_no',
+      show_if: { IsPhysicallyChallenged: { $eq: 'Yes' } },
+      is_required: false,
+      display_order: 6,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'BelongsToECLFamily',
+      field_type: 'select',
+      label: 'form_c.field.belongs_to_ecl_family',
+      options: ['Yes', 'No'],
+      is_required: true,
+      display_order: 7,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'ECLEmployeeName',
+      field_type: 'text',
+      label: 'form_c.field.ecl_employee_name',
+      show_if: { BelongsToECLFamily: { $eq: 'Yes' } },
+      is_required: false,
+      display_order: 8,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'PostingPlace',
+      field_type: 'text',
+      label: 'form_c.field.posting_place',
+      show_if: { BelongsToECLFamily: { $eq: 'Yes' } },
+      is_required: false,
+      display_order: 9,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'EmployeeDesignation',
+      field_type: 'text',
+      label: 'form_c.field.employee_designation',
+      show_if: { BelongsToECLFamily: { $eq: 'Yes' } },
+      is_required: false,
+      display_order: 10,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'EmployeeUMNo',
+      field_type: 'text',
+      label: 'form_c.field.employee_um_no',
+      show_if: { BelongsToECLFamily: { $eq: 'Yes' } },
+      is_required: false,
+      display_order: 11,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'GenealogyVerified',
+      field_type: 'select',
+      label: 'form_c.field.genealogy_verified',
+      options: ['Yes', 'No'],
+      is_required: true,
+      display_order: 12,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'RelationshipVerified',
+      field_type: 'select',
+      label: 'form_c.field.relationship_verified',
+      options: ['Yes', 'No'],
+      is_required: true,
+      display_order: 13,
+    },
+    {
+      template_code: 'FORM_C',
+      field_key: 'VerifiedNominator',
+      field_type: 'text',
+      label: 'form_c.field.verified_nominator',
+      is_required: true,
+      display_order: 14,
+    },
   ]
 
   for (const f of fields) {
@@ -624,6 +748,7 @@ export async function seedDocumentTemplate(db: PrismaClient) {
           field_type: f.field_type,
           label: f.label,
           options: f.options,
+          show_if: (f as { show_if?: Record<string, unknown> }).show_if,
           is_required: f.is_required,
           display_order: f.display_order,
           is_active: true,
@@ -639,6 +764,7 @@ export async function seedDocumentTemplate(db: PrismaClient) {
           field_type: f.field_type,
           label: f.label,
           options: f.options,
+          show_if: (f as { show_if?: Record<string, unknown> }).show_if,
           is_required: f.is_required,
           display_order: f.display_order,
           is_active: true,
@@ -650,5 +776,5 @@ export async function seedDocumentTemplate(db: PrismaClient) {
     }
   }
 
-  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, Form-XXII, Form-A, and Form-B.`)
+  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, Form-XXII, Form-A, Form-B, and Form-C.`)
 }
