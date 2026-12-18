@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ResolverRegistry } from '@/modules/document-engine/application/ResolverRegistry'
 import { FormIXResolver } from '@/modules/document-engine/application/resolvers/FormIXResolver'
 import { FormXResolver } from '@/modules/document-engine/application/resolvers/FormXResolver'
+import {
+  FormXBatchContext,
+  IDocumentQueryService,
+} from '@/modules/document-engine/application/queries/IDocumentQueryService'
+import { FORM_X_CONFIG } from '@/core/config/document-engine.config'
 import { FormXIIIResolver } from '@/modules/document-engine/application/resolvers/FormXIIIResolver'
 import { FormXIVResolver } from '@/modules/document-engine/application/resolvers/FormXIVResolver'
 import { FormXVResolver } from '@/modules/document-engine/application/resolvers/FormXVResolver'
@@ -180,67 +185,117 @@ describe('Phase 3 Statutory Document Resolvers (Remaining 11 Database Resolvers)
   })
 
   // =========================================================================
-  // 2. FormXResolver Tests
+  // 2. FormXResolver Tests (DI + 13+7 Form-X-Template Keys)
   // =========================================================================
-  describe('FormXResolver (100% Solatium & 12% Additional Compensation Schedule)', () => {
+  describe('FormXResolver (Prior Employments & Quota Certificate)', () => {
+    let mockQueryService: IDocumentQueryService
     let resolver: FormXResolver
 
     beforeEach(() => {
-      resolver = new FormXResolver()
+      mockQueryService = {
+        getProposal: vi.fn(),
+        getProposalByProjectOrNumber: vi.fn(),
+        getProject: vi.fn(),
+        getMineMaster: vi.fn(),
+        getAreaMaster: vi.fn(),
+        getPlots: vi.fn(),
+        getAllMines: vi.fn(),
+        getAllAreas: vi.fn(),
+        getFormAContext: vi.fn(),
+        getFormBContext: vi.fn(),
+        getFormCContext: vi.fn(),
+        getFormDContext: vi.fn(),
+        getFormXContext: vi.fn(),
+        getFileStoragePath: vi.fn(),
+      }
+      resolver = new FormXResolver(mockQueryService)
     })
 
-    it('resolves 100% solatium and 12% additional interest schedule accurately', async () => {
-      const mockPayroll = {
-        id: 'pay-002',
-        payroll_code: 'PAY/KOC/2026/02',
-        award_no: 'AWARD/KOC/2026/202',
-        entry_ts: new Date('2026-08-20'),
-        project: { proj_name: 'Kottadih OCP' },
-        acq_proposal: {
-          proposal_no: 'PROP/KOC/2026/002',
-          proposal_dt: new Date('2026-01-10'),
-          gazette_s4_dt: new Date('2024-01-10'),
-          tot_aprv_area: 10.0,
-          employment_proposed_count: 5,
-          area: { area_name: 'Pandaveswar Area' },
-          mine: { mine_name: 'Kottadih Colliery' },
+    it('resolves 13 Form-X-Template data keys and 7 signature keys via IDocumentQueryService', async () => {
+      const mockBatch: FormXBatchContext = {
+        application: {
+          application_id: 'app-x-002',
+          application_code: 'EMP/KOC/2026/002',
+          proj_cd: 'KOC',
+          pool_id: 'pool-x-002',
+          nominee_name: 'Subir Kumar Das',
+          job_serial_no: 4,
+          job_serial_code: 'JOB/KOC/004',
+          quota_total_at_appointment: 5,
+          entry_ts: 1787184000,
+          proposal_details: null,
+          form_v_data: null,
         },
-        compensation_payroll_line: [
-          {
-            id: 'line-002',
-            landowner_name: 'Subir Kumar Das',
-            plot_reference: 'Plot 205',
-            plot_no: '1904701LR205',
-            own_share_acres: 2.0,
-            land_value: 1000000,
-            solatium_amount: 1000000, // 100% solatium
-            escalation_amount: 240000, // 12% per annum x 2 years
-            total_award: 2240000,
-            asset_value: 0,
-          },
-        ],
+        nomineePool: {
+          pool_id: 'pool-x-002',
+          proj_cd: 'KOC',
+          pooled_acreage: 2.0,
+          status: 'APPLICATION_SUBMITTED',
+        },
+        project: {
+          proj_cd: 'KOC',
+          proj_nm: 'Kottadih OCP',
+          total_approved_area: 10.0,
+          total_emp_sanctioned: 5,
+          total_emp_completed: 2,
+          project_mines: [
+            {
+              proj_cd: 'KOC',
+              mine_cd: 'KOC-MINE',
+              is_primary: true,
+              mine: {
+                mine_cd: 'KOC-MINE',
+                mine_en: 'Kottadih Colliery',
+                area: { area_cd: 'PANDAVESWAR', area_en: 'Pandaveswar Area' },
+              },
+            },
+          ],
+        },
+        projectApproval: {
+          aprv_cd: '101',
+          proj_cd: 'KOC',
+          aprv_area: 10.0,
+          emp_sanc: 5,
+          aprv_ref_no: 'CIL/BRD/2026/101',
+          aprv_dt: new Date('2026-01-10'),
+        },
+        proposal: {
+          proposal_id: 'prop-x-002',
+          proposal_no: 'PROP/KOC/2026/002',
+          proj_cd: 'KOC',
+          tot_aprv_area: 10.0,
+          tot_acq_area: 8.0,
+          proposal_dt: new Date('2026-01-10'),
+          cmd_admin_approval_ref: 'CMD/2026/01',
+          pr_scheme_ref_no: null,
+          area: { area_cd: 'PANDAVESWAR', area_en: 'Pandaveswar Area' },
+          mine: { mine_cd: 'KOC-MINE', mine_en: 'Kottadih Colliery', area: null },
+        },
+        jobConsumedCount: 2,
       }
 
-      vi.mocked(db.compensation_payroll.findFirst).mockResolvedValue(mockPayroll as any)
+      vi.mocked(mockQueryService.getFormXContext).mockResolvedValue(mockBatch)
 
-      const result = await resolver.resolve('pay-002')
+      const result = await resolver.resolve('app-x-002')
 
-      expect(result.fields.AwardNo).toBe('AWARD/KOC/2026/202')
-      expect(result.fields.Section4NotificationDate).toBe('10/01/2024')
-      expect(result.fields.AwardDate).toBe('20/08/2026')
-      expect(result.fields.BasicLandValueRs).toContain('10,00,000')
-      expect(result.fields.Solatium100PercentRs).toContain('10,00,000')
-      expect(result.fields.AdditionalComp12PercentRateRs).toContain('2,40,000')
-      expect(result.fields.TotalPayableRs).toContain('22,40,000')
-
-      expect(result.tables.SolatiumScheduleTable).toBeDefined()
-      expect(result.tables.SolatiumScheduleTable.length).toBe(1)
-      expect(result.tables.SolatiumScheduleTable[0].AwardeeName).toBe('Subir Kumar Das')
-      expect(result.tables.SolatiumScheduleTable[0].PlotNo).toBe('LR 205')
-      expect(result.tables.SolatiumScheduleTable[0].NetAwardRs).toContain('22,40,000')
-
-      expect(result.tables.PastEmploymentDetailsTable).toBeDefined()
-      expect(result.tables.PastEmploymentDetailsTable[0].TotalEmploymentsApproved).toBe('5')
+      expect(mockQueryService.getFormXContext).toHaveBeenCalledTimes(1)
+      expect(mockQueryService.getFormXContext).toHaveBeenCalledWith('app-x-002')
+      expect(result.fields.AreaName).toBe('Pandaveswar Area')
+      expect(result.fields.ProjectName).toBe('Kottadih OCP')
+      expect(result.fields.EmploymentProposalRefNo).toBe('EMP/KOC/2026/002')
+      expect(result.fields.EmploymentProposalDate).toBe('20/08/2026')
+      expect(result.fields.NomineeName).toBe('Subir Kumar Das')
+      expect(result.fields.ApprovedLandArea).toBe('10.0000')
+      expect(result.fields.ApprovedEmploymentCount).toBe('5')
+      expect(result.fields.ApprovalReference).toBe('CIL/BRD/2026/101')
+      expect(result.fields.ApprovalDate).toBe('10/01/2026')
+      expect(result.fields.EmploymentsAlreadyOffered).toBe('2')
+      expect(result.fields.CurrentEmploymentSerialNo).toBe('4')
+      expect(result.fields.RemainingEmploymentCount).toBe('2')
+      expect(result.fields.Remarks).toBe(FORM_X_CONFIG.defaultRemarks)
+      expect(result.fields.LandClerkSignature).toBe('')
+      expect(result.fields.AMPCDESignature).toBe('')
+      expect(result.fields.Status).toBe(FORM_X_CONFIG.resolvedStatus)
     })
   })
 
