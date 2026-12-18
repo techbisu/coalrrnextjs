@@ -6,12 +6,14 @@ import { FormVIIIResolver } from '@/modules/document-engine/application/resolver
 import { ResolverRegistry } from '@/modules/document-engine/application/ResolverRegistry'
 import type {
   FormBBatchContext,
+  FormCBatchContext,
   IDocumentQueryService,
 } from '@/modules/document-engine/application/queries/IDocumentQueryService'
-import { FORM_B_CONFIG } from '@/core/config/document-engine.config'
+import { FORM_B_CONFIG, FORM_C_CONFIG } from '@/core/config/document-engine.config'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { CLAIM_OWNERSHIP_SOURCES } from '@/core/config/claims.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { db } from '@/lib/db'
 
 vi.mock('@/lib/db', () => ({
@@ -69,164 +71,337 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
   // 1. FormCResolver Tests
   // =========================================================================
   describe('FormCResolver (Relationship Scrutiny Certificate)', () => {
+    let mockQueryService: IDocumentQueryService
     let resolver: FormCResolver
 
     beforeEach(() => {
-      resolver = new FormCResolver()
+      mockQueryService = {
+        getProposal: vi.fn(),
+        getProposalByProjectOrNumber: vi.fn(),
+        getProject: vi.fn(),
+        getMineMaster: vi.fn(),
+        getAreaMaster: vi.fn(),
+        getPlots: vi.fn(),
+        getAllMines: vi.fn(),
+        getAllAreas: vi.fn(),
+        getFormAContext: vi.fn(),
+        getFormBContext: vi.fn(),
+        getFormCContext: vi.fn(),
+        getFileStoragePath: vi.fn(),
+      }
+      resolver = new FormCResolver(mockQueryService)
     })
 
-    it('resolves 12 statutory personnel scrutiny items, candidate bio-data, and tables', async () => {
-      const mockApp = {
-        application_id: 'app-c-101',
-        application_code: 'EMP/KOC/2026/042',
-        job_serial_no: 42,
-        job_serial_code: 'EMP-PROP-42',
-        nominee_name: 'Subir Kumar Das',
-        nominee_gender: 'M',
-        nominee_category: 'OBC',
-        nominee_dob: new Date('1998-05-15'),
-        nominee_education: 'Diploma in Mining Engineering',
-        nominee_address: 'Vill: Haripur, PO: Pandaveswar, Paschim Bardhaman',
-        state: 'SCREENING_VERIFIED',
-        entry_ts: BigInt(1762416000),
-        form_v_data: {
-          NomineeName: 'Subir Kumar Das',
-          FatherHusbandName: 'Late Birendra Nath Das',
-          PresentAddress: 'Vill: Haripur, PO: Pandaveswar',
-          NomineePan: 'ABCDE1234F',
-          EpicNo: 'WB/01/123/456789',
-          AadhaarNo: '987654321234',
-        },
-        form_vi_data: {
-          Relationship: 'Son',
-        },
-        form_c_data: {
-          candidate_name: 'Subir Kumar Das',
-          candidate_relation_to_owner: 'Son',
-          nominator_name: 'Late Birendra Nath Das',
-          genealogy_verified_status: 'VERIFIED',
-          genealogy_verified_source: 'Gram Panchayat & Land Revenue Record',
-          prior_employment_claimed_flag: 'No',
-          relationship_complying_norms: 'Yes',
-          ecl_family_flag: 'No',
-          physically_challenged_flag: 'No',
-          scrutiny_date: '2026-11-10',
-          family_members: [
-            { name: 'Late Birendra Nath Das', relationship: 'Father (Deceased Landowner)', age: '—', employment_claimed: 'No' },
-            { name: 'Asha Rani Das', relationship: 'Mother', age: '52', employment_claimed: 'No' },
-            { name: 'Subir Kumar Das', relationship: 'Son (Nominee Candidate)', age: '28', employment_claimed: 'Yes (Candidate)' },
-          ],
-        },
-        nominee_pool: {
+    it('resolves 12 statutory personnel scrutiny items, 28 Form-C-Template keys, and tables via IDocumentQueryService', async () => {
+      const encryptedEpic = IdentityCryptoService.encrypt('WB/01/123/456789')
+      const mockBatch: FormCBatchContext = {
+        application: {
+          application_id: 'app-c-101',
+          application_code: 'EMP/KOC/2026/042',
+          proj_cd: 'KOCP-2026',
           pool_id: 'pool-c-101',
-          pooled_acreage: '2.5000',
+          job_serial_no: 42,
+          job_serial_code: 'EMP-PROP-42',
           nominee_name: 'Subir Kumar Das',
+          nominee_gender: 'M',
+          nominee_category: 'OBC',
+          nominee_dob: new Date('1998-05-15'),
+          nominee_education: 'Diploma in Mining Engineering',
+          nominee_address: 'Vill: Haripur, PO: Pandaveswar, Paschim Bardhaman',
+          nominee_phone: '9876543210',
+          nominee_pan_hash: 'pan-hash-subir',
+          nominee_owner_id: null,
+          state: 'SCREENING_VERIFIED',
+          form_v_data: {
+            NomineeName: 'Subir Kumar Das',
+            FatherHusbandName: 'Late Birendra Nath Das',
+            PresentAddress: 'Vill: Haripur, PO: Pandaveswar',
+            AadhaarNo: '987654321234',
+          },
+          form_vi_data: {
+            Relationship: 'Son',
+          },
+          form_c_data: {
+            candidate_name: 'Subir Kumar Das',
+            candidate_relation_to_owner: 'Son',
+            nominator_name: 'Late Birendra Nath Das',
+            genealogy_verified: 'Yes',
+            relationship_verified: 'Yes',
+            ecl_family_flag: 'No',
+            physically_challenged_flag: 'No',
+            family_members: [
+              {
+                name: 'Late Birendra Nath Das',
+                relationship: 'Father (Deceased Landowner)',
+                age: '—',
+                employment_claimed: 'No',
+              },
+              {
+                name: 'Asha Rani Das',
+                relationship: 'Mother',
+                age: '52',
+                employment_claimed: 'No',
+              },
+              {
+                name: 'Subir Kumar Das',
+                relationship: 'Son (Nominee Candidate)',
+                age: '28',
+                employment_claimed: 'Yes (Candidate)',
+              },
+            ],
+          },
+          screening_data: {
+            genealogy_status: WORKFLOW_STAGE.VERIFIED,
+          },
+          proposal_details: null,
+          entry_ts: 1762416000,
+        },
+        pool: {
+          pool_id: 'pool-c-101',
+          proj_cd: 'KOCP-2026',
+          owner_id: 'owner-c-1',
+          nominee_name: 'Subir Kumar Das',
+          nominee_pan_hash: 'pan-hash-subir',
+          nominee_pan_last4: '1234',
+          pooled_acreage: 2.5,
           relationship_with_landloser: 'Son',
+          status: WORKFLOW_STAGE.VERIFIED,
           land_owner: {
+            owner_id: 'owner-c-1',
             full_name: 'Late Birendra Nath Das',
+            owner_type: 'PERSON',
             nationality: 'Indian',
             religion: 'Hindu',
             caste_category: 'OBC',
             present_address: 'Vill: Haripur, PO: Pandaveswar',
+            permanent_address: 'Vill: Haripur, PO: Pandaveswar, Paschim Bardhaman',
+            pan_last4: '9988',
           },
-          nominee_pool_contribution: [
+          contributions: [
             {
               id: 'contrib-1',
-              share_acres: '1.5000',
+              pool_id: 'pool-c-101',
+              share_acres: 1.5,
+              status: 'ACTIVE',
+              nomination_source: 'PORTAL',
+              share_reg_id: 'sr-1',
+              owner_id: 'owner-c-1',
               plot_id: '101',
               form_i_claim_id: 'claim-1',
+              form_i_claim_plot_id: 'cplot-1',
               share_register: {
-                plot_no: '101',
-                mouza: 'Pandaveswar',
-                khatian_no: '45/1',
-                landowner_name: 'Late Birendra Nath Das',
+                share_reg_id: 'sr-1',
+                proposal_id: 'prop-c-1',
+                schedule_id: '501',
+                acq_mode_id: ACQ_MODE_ID.CBA,
+                plot_id: '101',
+                khatian_id: 'kh-1',
+                owner_id: 'owner-c-1',
+                claim_id: 'claim-1',
               },
             },
             {
               id: 'contrib-2',
-              share_acres: '1.0000',
+              pool_id: 'pool-c-101',
+              share_acres: 1.0,
+              status: 'ACTIVE',
+              nomination_source: 'PORTAL',
+              share_reg_id: 'sr-2',
+              owner_id: 'owner-c-1',
               plot_id: '102',
               form_i_claim_id: 'claim-1',
+              form_i_claim_plot_id: 'cplot-2',
               share_register: {
-                plot_no: '102',
-                mouza: 'Pandaveswar',
-                khatian_no: '45/2',
-                landowner_name: 'Late Birendra Nath Das',
+                share_reg_id: 'sr-2',
+                proposal_id: 'prop-c-1',
+                schedule_id: '502',
+                acq_mode_id: ACQ_MODE_ID.CBA,
+                plot_id: '102',
+                khatian_id: 'kh-2',
+                owner_id: 'owner-c-1',
+                claim_id: 'claim-1',
               },
             },
           ],
         },
         project: {
-          projCd: 'KOCP-2026',
-          projNm: 'Kunustoria Open Cast Project',
-          area_cd: 'KUNUSTORIA',
-          mine_cd: 'KOCP',
+          proj_cd: 'KOCP-2026',
+          proj_nm: 'Kunustoria Open Cast Project',
+          mines: [
+            {
+              mine_cd: 'KOCP',
+              mine_en: 'Kunustoria Colliery',
+              is_primary: true,
+              area_cd: 'KUNUSTORIA',
+              area_en: 'Kunustoria Area',
+            },
+          ],
         },
+        claimsById: {
+          'claim-1': {
+            id: 'claim-1',
+            claim_code: 'CLM-C-001',
+            owner_id: 'owner-c-1',
+            claimant_name: 'Late Birendra Nath Das',
+            ownership_source: CLAIM_OWNERSHIP_SOURCES.RECORDED_OWNER,
+            nationality: 'Indian',
+            religion: 'Hindu',
+            caste_category: 'OBC',
+            epic_no_enc: encryptedEpic,
+            present_address: 'Vill: Haripur, PO: Pandaveswar',
+            permanent_address: 'Vill: Haripur, PO: Pandaveswar, Paschim Bardhaman',
+            form_i_claim_plot: [
+              {
+                id: 'cplot-1',
+                form_i_claim_id: 'claim-1',
+                share_reg_id: 'sr-1',
+                khatian_id: 'kh-1',
+                plot_id: '101',
+                plot_schedule_id: '501',
+                plot_no: '1928190521101',
+                khatian_no: '45/1',
+                khatian_type: '1',
+                own_share_acres: 1.5,
+                total_ror_area: 2.0,
+              },
+              {
+                id: 'cplot-2',
+                form_i_claim_id: 'claim-1',
+                share_reg_id: 'sr-2',
+                khatian_id: 'kh-2',
+                plot_id: '102',
+                plot_schedule_id: '502',
+                plot_no: '1928190521102',
+                khatian_no: '45/2',
+                khatian_type: '1',
+                own_share_acres: 1.0,
+                total_ror_area: 1.5,
+              },
+            ],
+          },
+        },
+        ownersById: {
+          'owner-c-1': {
+            owner_id: 'owner-c-1',
+            full_name: 'Late Birendra Nath Das',
+            owner_type: 'PERSON',
+            nationality: 'Indian',
+            religion: 'Hindu',
+            caste_category: 'OBC',
+            present_address: 'Vill: Haripur, PO: Pandaveswar',
+            permanent_address: 'Vill: Haripur, PO: Pandaveswar, Paschim Bardhaman',
+            pan_last4: '9988',
+          },
+        },
+        plotSchedulesById: {
+          '501': {
+            schedule_id: '501',
+            proposal_id: 'prop-c-1',
+            plot_no: '1928190521101',
+            plot_number: 'LR 101',
+            plot_ty: '1',
+            state_lgd: '19',
+            mouza_lgd: '2819052',
+            jl_no: '45',
+            plot_id: '101',
+            total_ror_area: 2.0,
+            to_be_acquired_area: 1.5,
+            mouza: { mouza_lgd: '2819052', mouza_en: 'Pandaveswar', jl_no: '45' },
+          },
+          '502': {
+            schedule_id: '502',
+            proposal_id: 'prop-c-1',
+            plot_no: '1928190521102',
+            plot_number: 'LR 102',
+            plot_ty: '1',
+            state_lgd: '19',
+            mouza_lgd: '2819052',
+            jl_no: '45',
+            plot_id: '102',
+            total_ror_area: 1.5,
+            to_be_acquired_area: 1.0,
+            mouza: { mouza_lgd: '2819052', mouza_en: 'Pandaveswar', jl_no: '45' },
+          },
+        },
+        proposalsById: {
+          'prop-c-1': {
+            proposal_id: 'prop-c-1',
+            proposal_no: 'PROP/KOC/2026/01',
+            mine_cd: 'KOCP',
+            area_cd: 'KUNUSTORIA',
+            proj_cd: 'KOCP-2026',
+            area: { area_cd: 'KUNUSTORIA', area_en: 'Kunustoria Area' },
+            mine: { mine_cd: 'KOCP', mine_en: 'Kunustoria Colliery' },
+          },
+        },
+        pafFamily: null,
       }
 
-      vi.mocked(db.application.findFirst).mockResolvedValue(mockApp as any)
-      vi.mocked(db.area.findFirst).mockResolvedValue({ area_name: 'Kunustoria Area' } as any)
-      vi.mocked(db.form_i_claim.findMany).mockResolvedValue([
-        {
-          id: 'claim-1',
-          claimant_name: 'Late Birendra Nath Das',
-          father_husband_name: 'Ramapada Das',
-          epic_no: 'WB/01/123/456789',
-          pan_last4: '1234',
-          mouza: 'Pandaveswar',
-        } as any,
-      ])
+      vi.mocked(mockQueryService.getFormCContext).mockResolvedValue(mockBatch)
 
       const result = await resolver.resolve('app-c-101')
 
+      expect(mockQueryService.getFormCContext).toHaveBeenCalledTimes(1)
+      expect(mockQueryService.getFormCContext).toHaveBeenCalledWith('app-c-101')
+
       // Assertions on Header and Unit
       expect(result.fields.ApplicationCode).toBe('EMP/KOC/2026/042')
-      expect(result.fields.CollieryName).toBe('KOCP')
+      expect(result.fields.UnitName).toBe('Kunustoria Colliery')
       expect(result.fields.AreaName).toBe('Kunustoria Area')
 
-      // Assertions on Nominee / Candidate bio-data
-      expect(result.fields.CandidateName).toBe('Subir Kumar Das')
+      // Assertions on Nominee / Candidate bio-data (28 canonical keys)
+      expect(result.fields.NomineeName).toBe('Subir Kumar Das')
+      expect(result.fields.NomineeFatherName).toBe('Late Birendra Nath Das')
       expect(result.fields.Gender).toBe('Male')
       expect(result.fields.Nationality).toBe('Indian')
+      expect(result.fields.Religion).toBe('Hindu')
       expect(result.fields.EducationalQualification).toBe('Diploma in Mining Engineering')
-      expect(result.fields.CasteCategory).toBe('OBC')
+      expect(result.fields.CommunityCategory).toBe('OBC')
       expect(result.fields.VoterCardNo).toBe('WB/01/123/456789')
-      expect(result.fields.PriorEmploymentClaimedFlag).toBe('No')
-      expect(result.fields.GenealogyVerifiedStatus).toBe('VERIFIED')
-      expect(result.fields.RelationshipComplyingNorms).toBe('Yes')
-      expect(result.fields.TotalPooledAcres).toBe('2.5000')
+      expect(result.fields.AadhaarNo).toBe('•••• •••• 1234')
+      expect(result.fields.IsPhysicallyChallenged).toBe('No')
+      expect(result.fields.BelongsToECLFamily).toBe('No')
+      expect(result.fields.GenealogyVerified).toBe('Yes')
+      expect(result.fields.RelationshipVerified).toBe('Yes')
+      expect(result.fields.VerifiedNominator).toBe('Late Birendra Nath Das')
+      expect(result.fields.RelationshipWithNominee).toBe('Son')
 
       // Assertions on Signatory placeholders
-      expect(result.fields.UnitPersonnelOfficer).toBe('Unit / Colliery Personnel Officer')
-      expect(result.fields.AreaPersonnelManager).toBe('Area Personnel Manager')
+      expect(result.fields.UnitPersonnelOfficerSignature).toBe('')
+      expect(result.fields.AreaPersonnelManagerSignature).toBe('')
 
       // Assertions on Tables
       expect(result.tables.FamilyMembersTable).toHaveLength(3)
       expect(result.tables.FamilyMembersTable[0].member_name).toBe('Late Birendra Nath Das')
       expect(result.tables.LandSchedulesTable).toHaveLength(2)
-      expect(result.tables.LandSchedulesTable[0].plot_no).toBe('LR 1')
+      expect(result.tables.LandSchedulesTable[0].plot_no).toBe('LR 101')
+      expect(result.tables.LandSchedulesTable[0].mouza).toBe('Pandaveswar')
+      expect(result.tables.LandSchedulesTable[0].khatian_no).toBe('45/1')
       expect(result.tables.LandSchedulesTable[0].share_acres).toBe('1.5000')
     })
 
     it('returns safe fallback defaults with NOT_FOUND status when entity is missing', async () => {
-      vi.mocked(db.application.findFirst).mockResolvedValue(null)
-      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(null)
+      vi.mocked(mockQueryService.getFormCContext).mockResolvedValue(null)
 
       const result = await resolver.resolve('unknown-app-id')
 
-      expect(result.fields.Status).toBe('NOT_FOUND')
-      expect(result.fields.NomineeName).toBe('N/A')
+      expect(result.fields.Status).toBe(FORM_C_CONFIG.notFoundStatus)
+      expect(result.fields.NomineeName).toBe(FORM_C_CONFIG.notAvailableLabel)
       expect(result.tables.FamilyMembersTable).toEqual([])
       expect(result.tables.LandSchedulesTable).toEqual([])
     })
 
     it('catches exceptions and returns an error result gracefully', async () => {
-      vi.mocked(db.application.findFirst).mockRejectedValue(new Error('DB Connection Timeout'))
+      vi.mocked(mockQueryService.getFormCContext).mockRejectedValue(
+        new Error('DB Connection Timeout')
+      )
 
       const result = await resolver.resolve('app-err')
 
-      expect(result.fields.Status).toBe('ERROR')
+      expect(result.fields.Status).toBe(FORM_C_CONFIG.errorStatus)
       expect(result.fields.Error).toContain('DB Connection Timeout')
+      expect(result.tables.FamilyMembersTable).toEqual([])
+      expect(result.tables.LandSchedulesTable).toEqual([])
     })
   })
 
