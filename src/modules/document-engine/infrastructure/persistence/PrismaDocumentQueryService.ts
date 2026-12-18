@@ -10,6 +10,13 @@ import {
   FormBPlotScheduleProjection,
   FormBPossessionRecordProjection,
   FormBProposalProjection,
+  FormCBatchContext,
+  FormCClaimProjection,
+  FormCLandOwnerProjection,
+  FormCPafFamilyProjection,
+  FormCPlotScheduleProjection,
+  FormCProjectProjection,
+  FormCProposalProjection,
   IDocumentQueryService,
 } from '../../application/queries/IDocumentQueryService'
 import { db } from '@/lib/db'
@@ -937,6 +944,465 @@ export class PrismaDocumentQueryService implements IDocumentQueryService {
       plotSchedulesByKey,
       possessionRecord: possessionRecordProjection,
       grievances,
+    }
+  }
+
+  async getFormCContext(lookupId: string): Promise<FormCBatchContext | null> {
+    const cleanId = String(lookupId || '').trim()
+    if (!cleanId) return null
+
+    const projectInclude = {
+      project_mines: {
+        include: {
+          mine: {
+            include: { area: true },
+          },
+        },
+        orderBy: { is_primary: 'desc' as const },
+      },
+    }
+
+    let app: any = null
+    let pool: any = null
+
+    // 1. Lookup by employment.application (application_id, pool_id, application_code, job_serial_code, nominee_pan_hash)
+    const appWhereOr: any[] = [
+      { application_code: cleanId },
+      { job_serial_code: cleanId },
+      { nominee_pan_hash: cleanId },
+    ]
+    if (UUID_PATTERN.test(cleanId)) {
+      appWhereOr.unshift({ application_id: cleanId }, { pool_id: cleanId })
+    }
+
+    app = await db.application.findFirst({
+      where: { OR: appWhereOr },
+      include: {
+        project: { include: projectInclude },
+        nominee_pool: {
+          include: {
+            land_owner: true,
+            project: { include: projectInclude },
+            nominee_pool_contribution: {
+              include: { share_register: true },
+            },
+          },
+        },
+      },
+    })
+    if (app?.nominee_pool) {
+      pool = app.nominee_pool
+    }
+
+    // 2. Fallback to employment.nominee_pool (pool_id, nominee_pan_hash, nominee_name)
+    if (!app && !pool) {
+      const poolWhereOr: any[] = [{ nominee_pan_hash: cleanId }, { nominee_name: cleanId }]
+      if (UUID_PATTERN.test(cleanId)) {
+        poolWhereOr.unshift({ pool_id: cleanId })
+      }
+      pool = await db.employment_nominee_pool.findFirst({
+        where: { OR: poolWhereOr },
+        include: {
+          application: {
+            include: {
+              project: { include: projectInclude },
+            },
+          },
+          land_owner: true,
+          project: { include: projectInclude },
+          nominee_pool_contribution: {
+            include: { share_register: true },
+          },
+        },
+      })
+      if (pool?.application) {
+        app = normalizePoolApplications(pool.application)[0] ?? null
+      }
+    }
+
+    if (!app && !pool) {
+      return null
+    }
+
+    const contribRows: any[] = pool?.nominee_pool_contribution ?? []
+    const projCd = app?.proj_cd ?? pool?.proj_cd ?? null
+    const rawProject = app?.project ?? pool?.project ?? null
+
+    const claimIds = [
+      ...new Set(
+        contribRows
+          .map((c: any) => c.form_i_claim_id ?? c.share_register?.claim_id)
+          .filter((id: unknown): id is string => typeof id === 'string' && id.trim().length > 0)
+      ),
+    ]
+
+    const proposalIdSet = new Set<string>()
+    for (const c of contribRows) {
+      const pid = c.share_register?.proposal_id
+      if (typeof pid === 'string' && UUID_PATTERN.test(pid)) {
+        proposalIdSet.add(pid)
+      }
+    }
+    const detailsProposalId =
+      app?.proposal_details && typeof app.proposal_details === 'object'
+        ? (app.proposal_details as Record<string, any>).proposal_id
+        : null
+    if (typeof detailsProposalId === 'string' && UUID_PATTERN.test(detailsProposalId)) {
+      proposalIdSet.add(detailsProposalId)
+    }
+
+    // 3. Batch 1: claims.form_i_claim, acquisition.acq_proposal (+ mine + area), master.project fallback
+    const [claimRows, proposalRows, resolvedProjectRow] = await Promise.all([
+      claimIds.length > 0
+        ? db.form_i_claim.findMany({
+            where: { id: { in: claimIds } },
+            include: { form_i_claim_plot: true },
+          })
+        : Promise.resolve([]),
+      proposalIdSet.size > 0
+        ? db.acq_proposal.findMany({
+            where: { proposal_id: { in: Array.from(proposalIdSet) } },
+            include: { area: true, mine: true },
+          })
+        : projCd
+        ? db.acq_proposal.findMany({
+            where: { proj_cd: projCd, del_ts: null },
+            include: { area: true, mine: true },
+            take: 5,
+            orderBy: { entry_ts: 'desc' },
+          })
+        : Promise.resolve([]),
+      !rawProject && projCd
+        ? db.project.findUnique({
+            where: { projCd },
+            include: projectInclude,
+          })
+        : Promise.resolve(rawProject),
+    ])
+
+    const claimsById: Record<string, FormCClaimProjection> = {}
+    for (const cl of claimRows) {
+      claimsById[cl.id] = {
+        id: cl.id,
+        claim_code: cl.claim_code,
+        owner_id: cl.owner_id ?? null,
+        claimant_name: cl.claimant_name ?? null,
+        ownership_source: cl.ownership_source,
+        nationality: cl.nationality ?? null,
+        religion: cl.religion ?? null,
+        caste_category: cl.caste_category ?? null,
+        epic_no_enc: cl.epic_no_enc ?? null,
+        present_address: cl.present_address ?? null,
+        permanent_address: cl.permanent_address ?? null,
+        form_i_claim_plot: (cl.form_i_claim_plot ?? []).map((p: any) => ({
+          id: p.id,
+          form_i_claim_id: p.form_i_claim_id,
+          share_reg_id: p.share_reg_id ?? null,
+          khatian_id: p.khatian_id ?? null,
+          plot_id: p.plot_id != null ? String(p.plot_id) : null,
+          plot_schedule_id: p.plot_schedule_id ?? null,
+          plot_no: p.plot_no ?? null,
+          khatian_no: p.khatian_no ?? null,
+          khatian_type: p.khatian_type ?? null,
+          own_share_acres: Number(p.own_share_acres ?? 0),
+          total_ror_area: p.total_ror_area != null ? Number(p.total_ror_area) : null,
+        })),
+      }
+    }
+
+    // 4. Collect secondary owner IDs, plot schedule keys, and PAF filter keys
+    const rawOwnerIds = [
+      pool?.owner_id,
+      app?.nominee_owner_id,
+      ...claimRows.map((c: any) => c.owner_id),
+      ...contribRows.map((c: any) => c.share_register?.owner_id),
+      ...contribRows.map((c: any) => c.owner_id),
+    ].filter((id: unknown): id is string => typeof id === 'string' && UUID_PATTERN.test(id))
+    const uniqueOwnerIds = [...new Set(rawOwnerIds)]
+
+    const scheduleIdSet = new Set<bigint>()
+    const plotIdSet = new Set<bigint>()
+    const plotNoSet = new Set<string>()
+
+    for (const c of contribRows) {
+      if (c.share_register?.schedule_id != null) {
+        scheduleIdSet.add(BigInt(c.share_register.schedule_id))
+      }
+      if (c.share_register?.plot_id != null) {
+        plotIdSet.add(BigInt(c.share_register.plot_id))
+      }
+      if (c.plot_id && NUMERIC_ID_PATTERN.test(String(c.plot_id).trim())) {
+        plotIdSet.add(BigInt(String(c.plot_id).trim()))
+      }
+    }
+
+    for (const cl of claimRows) {
+      for (const pl of cl.form_i_claim_plot ?? []) {
+        if (pl.plot_schedule_id && NUMERIC_ID_PATTERN.test(String(pl.plot_schedule_id).trim())) {
+          scheduleIdSet.add(BigInt(String(pl.plot_schedule_id).trim()))
+        }
+        if (pl.plot_no && pl.plot_no.trim()) {
+          plotNoSet.add(pl.plot_no.trim())
+        }
+        if (pl.plot_id != null) {
+          plotIdSet.add(BigInt(pl.plot_id))
+        }
+      }
+    }
+
+    const plotScheduleOr: any[] = []
+    if (scheduleIdSet.size > 0) {
+      plotScheduleOr.push({ schedule_id: { in: Array.from(scheduleIdSet) } })
+    }
+    if (plotNoSet.size > 0) {
+      plotScheduleOr.push({ plot_no: { in: Array.from(plotNoSet) } })
+    }
+    if (plotIdSet.size > 0) {
+      plotScheduleOr.push({ plot_id: { in: Array.from(plotIdSet) } })
+    }
+
+    const pafOr: any[] = []
+    if (uniqueOwnerIds.length > 0 && projCd) {
+      pafOr.push({ owner_id: { in: uniqueOwnerIds }, proj_cd: projCd })
+    } else if (uniqueOwnerIds.length > 0) {
+      pafOr.push({ owner_id: { in: uniqueOwnerIds } })
+    }
+    const nomineePanHash = app?.nominee_pan_hash ?? pool?.nominee_pan_hash ?? null
+    if (typeof nomineePanHash === 'string' && nomineePanHash.trim() && projCd) {
+      pafOr.push({ pan_hash: nomineePanHash.trim(), proj_cd: projCd })
+    }
+
+    // 5. Batch 2: master.land_owner, acquisition.plot_schedule (+ mouza + acq_proposal), paf.paf_family (+ paf_family_member)
+    const [ownerRows, scheduleRows, pafFamilyRow] = await Promise.all([
+      uniqueOwnerIds.length > 0
+        ? db.land_owner.findMany({
+            where: { owner_id: { in: uniqueOwnerIds } },
+          })
+        : Promise.resolve([]),
+      plotScheduleOr.length > 0
+        ? db.plot_schedule.findMany({
+            where: { OR: plotScheduleOr },
+            include: {
+              mouza: true,
+              acq_proposal: {
+                include: { area: true, mine: true },
+              },
+            },
+          })
+        : Promise.resolve([]),
+      pafOr.length > 0
+        ? db.paf_family.findFirst({
+            where: {
+              superseded_by: null,
+              OR: pafOr,
+            },
+            include: {
+              paf_family_member: true,
+            },
+            orderBy: { entry_ts: 'desc' },
+          })
+        : Promise.resolve(null),
+    ])
+
+    const toFormCOwnerProjection = (o: any): FormCLandOwnerProjection => ({
+      owner_id: o.owner_id,
+      full_name: o.full_name,
+      owner_type: o.owner_type,
+      nationality: o.nationality ?? null,
+      religion: o.religion ?? null,
+      caste_category: o.caste_category ?? null,
+      present_address: o.present_address ?? null,
+      permanent_address: o.permanent_address ?? null,
+      pan_last4: o.pan_last4 ?? null,
+    })
+
+    const ownersById: Record<string, FormCLandOwnerProjection> = {}
+    if (pool?.land_owner) {
+      ownersById[pool.land_owner.owner_id] = toFormCOwnerProjection(pool.land_owner)
+    }
+    for (const o of ownerRows) {
+      ownersById[o.owner_id] = toFormCOwnerProjection(o)
+    }
+
+    const proposalsById: Record<string, FormCProposalProjection> = {}
+    const registerProposal = (pr: any) => {
+      if (!pr?.proposal_id || proposalsById[pr.proposal_id]) return
+      proposalsById[pr.proposal_id] = {
+        proposal_id: pr.proposal_id,
+        proposal_no: pr.proposal_no,
+        mine_cd: pr.mine_cd,
+        area_cd: pr.area_cd,
+        proj_cd: pr.proj_cd,
+        area: pr.area
+          ? {
+              area_cd: pr.area.area_cd,
+              area_en: pr.area.area_en,
+            }
+          : null,
+        mine: pr.mine
+          ? {
+              mine_cd: pr.mine.mine_cd,
+              mine_en: pr.mine.mine_en,
+            }
+          : null,
+      }
+    }
+    for (const pr of proposalRows) {
+      registerProposal(pr)
+    }
+
+    const plotSchedulesById: Record<string, FormCPlotScheduleProjection> = {}
+    for (const ps of scheduleRows) {
+      if (ps.acq_proposal) {
+        registerProposal(ps.acq_proposal)
+      }
+      const sid = String(ps.schedule_id)
+      plotSchedulesById[sid] = {
+        schedule_id: sid,
+        proposal_id: ps.proposal_id,
+        plot_no: ps.plot_no,
+        plot_number: ps.plot_number ?? null,
+        plot_ty: ps.plot_ty ?? null,
+        state_lgd: ps.state_lgd != null ? String(ps.state_lgd) : null,
+        mouza_lgd: String(ps.mouza_lgd),
+        jl_no: ps.jl_no ?? null,
+        plot_id: ps.plot_id != null ? String(ps.plot_id) : null,
+        total_ror_area: Number(ps.total_ror_area ?? 0),
+        to_be_acquired_area: Number(ps.to_be_acquired_area ?? 0),
+        mouza: ps.mouza
+          ? {
+              mouza_lgd: String(ps.mouza.mouza_lgd),
+              mouza_en: ps.mouza.mouza_en,
+              jl_no: ps.mouza.jl_no ?? null,
+            }
+          : null,
+      }
+    }
+
+    const toJsonRecord = (val: unknown): Record<string, any> | null => {
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        return val as Record<string, any>
+      }
+      if (typeof val === 'string' && val.trim().startsWith('{')) {
+        return JSON.parse(val) as Record<string, any>
+      }
+      return null
+    }
+
+    const projectProjection: FormCProjectProjection | null = resolvedProjectRow
+      ? {
+          proj_cd: resolvedProjectRow.projCd ?? resolvedProjectRow.proj_cd,
+          proj_nm: resolvedProjectRow.projNm ?? resolvedProjectRow.proj_nm,
+          mines: (resolvedProjectRow.project_mines ?? [])
+            .filter((pm: any) => pm?.mine)
+            .map((pm: any) => ({
+              mine_cd: pm.mine.mine_cd,
+              mine_en: pm.mine.mine_en,
+              is_primary: pm.is_primary ?? null,
+              area_cd: pm.mine.area?.area_cd ?? pm.mine.area_cd ?? null,
+              area_en: pm.mine.area?.area_en ?? null,
+            })),
+        }
+      : null
+
+    const pafFamilyProjection: FormCPafFamilyProjection | null = pafFamilyRow
+      ? {
+          paf_id: pafFamilyRow.paf_id,
+          proposal_id: pafFamilyRow.proposal_id,
+          proj_cd: pafFamilyRow.proj_cd,
+          owner_id: pafFamilyRow.owner_id ?? null,
+          family_head_name: pafFamilyRow.family_head_name,
+          pan_last4: pafFamilyRow.pan_last4,
+          aadhaar_last4: pafFamilyRow.aadhaar_last4 ?? null,
+          category: pafFamilyRow.category,
+          sc_st_obc: pafFamilyRow.sc_st_obc ?? null,
+          has_disabled_member: pafFamilyRow.has_disabled_member ?? null,
+          socioeconomic: toJsonRecord(pafFamilyRow.socioeconomic),
+          paf_family_member: (pafFamilyRow.paf_family_member ?? []).map((m: any) => ({
+            member_id: m.member_id,
+            member_name: m.member_name,
+            relation: m.relation,
+            age: m.age != null ? Number(m.age) : null,
+            gender: m.gender ?? null,
+            aadhaar_last4: m.aadhaar_last4 ?? null,
+            pan_last4: m.pan_last4 ?? null,
+            is_dependent: m.is_dependent ?? null,
+            owner_id: m.owner_id ?? null,
+          })),
+        }
+      : null
+
+    return {
+      application: app
+        ? {
+            application_id: app.application_id,
+            application_code: app.application_code,
+            proj_cd: app.proj_cd,
+            pool_id: app.pool_id,
+            job_serial_no: app.job_serial_no != null ? Number(app.job_serial_no) : null,
+            job_serial_code: app.job_serial_code ?? null,
+            nominee_name: app.nominee_name,
+            nominee_gender: app.nominee_gender,
+            nominee_category: app.nominee_category ?? null,
+            nominee_dob: app.nominee_dob ?? null,
+            nominee_education: app.nominee_education ?? null,
+            nominee_address: app.nominee_address ?? null,
+            nominee_phone: app.nominee_phone ?? null,
+            nominee_pan_hash: app.nominee_pan_hash,
+            nominee_owner_id: app.nominee_owner_id ?? null,
+            state: app.state,
+            form_v_data: toJsonRecord(app.form_v_data),
+            form_vi_data: toJsonRecord(app.form_vi_data),
+            form_c_data: toJsonRecord(app.form_c_data),
+            screening_data: toJsonRecord(app.screening_data),
+            proposal_details: toJsonRecord(app.proposal_details),
+            entry_ts: app.entry_ts != null ? Number(app.entry_ts) : null,
+          }
+        : null,
+      pool: pool
+        ? {
+            pool_id: pool.pool_id,
+            proj_cd: pool.proj_cd,
+            owner_id: pool.owner_id ?? null,
+            nominee_name: pool.nominee_name,
+            nominee_pan_hash: pool.nominee_pan_hash,
+            nominee_pan_last4: pool.nominee_pan_last4 ?? null,
+            pooled_acreage: Number(pool.pooled_acreage ?? 0),
+            relationship_with_landloser: pool.relationship_with_landloser ?? null,
+            status: pool.status,
+            land_owner: pool.land_owner ? toFormCOwnerProjection(pool.land_owner) : null,
+            contributions: contribRows.map((c: any) => ({
+              id: c.id,
+              pool_id: c.pool_id,
+              share_acres: Number(c.share_acres ?? 0),
+              status: c.status,
+              nomination_source: c.nomination_source,
+              share_reg_id: c.share_reg_id,
+              owner_id: c.owner_id ?? null,
+              plot_id: c.plot_id ?? null,
+              form_i_claim_id: c.form_i_claim_id ?? null,
+              form_i_claim_plot_id: c.form_i_claim_plot_id ?? null,
+              share_register: c.share_register
+                ? {
+                    share_reg_id: c.share_register.share_reg_id,
+                    proposal_id: c.share_register.proposal_id,
+                    schedule_id: String(c.share_register.schedule_id),
+                    acq_mode_id: Number(c.share_register.acq_mode_id),
+                    plot_id: String(c.share_register.plot_id),
+                    khatian_id: c.share_register.khatian_id ?? null,
+                    owner_id: c.share_register.owner_id ?? null,
+                    claim_id: c.share_register.claim_id ?? null,
+                  }
+                : null,
+            })),
+          }
+        : null,
+      project: projectProjection,
+      claimsById,
+      ownersById,
+      plotSchedulesById,
+      proposalsById,
+      pafFamily: pafFamilyProjection,
     }
   }
 

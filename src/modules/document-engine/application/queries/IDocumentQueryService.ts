@@ -328,6 +328,198 @@ export interface FormBBatchContext {
   grievances: FormBGrievanceProjection[]
 }
 
+export interface FormCProjectMineProjection {
+  mine_cd: string
+  mine_en: string
+  is_primary?: boolean | null
+  area_cd: string | null
+  area_en: string | null
+}
+
+export interface FormCProjectProjection {
+  proj_cd: string
+  proj_nm: string
+  mines: FormCProjectMineProjection[]
+}
+
+export interface FormCLandOwnerProjection {
+  owner_id: string
+  full_name: string
+  owner_type: string
+  nationality: string | null
+  religion: string | null
+  caste_category: string | null
+  present_address: string | null
+  permanent_address: string | null
+  pan_last4: string | null
+}
+
+export interface FormCShareRegisterProjection {
+  share_reg_id: string
+  proposal_id: string
+  schedule_id: string
+  acq_mode_id: number
+  plot_id: string
+  khatian_id: string | null
+  owner_id: string | null
+  claim_id: string | null
+}
+
+export interface FormCContributionProjection {
+  id: string
+  pool_id: string
+  share_acres: number
+  status: string
+  nomination_source: string
+  share_reg_id: string
+  owner_id: string | null
+  plot_id: string | null
+  form_i_claim_id: string | null
+  form_i_claim_plot_id: string | null
+  share_register: FormCShareRegisterProjection | null
+}
+
+export interface FormCApplicationProjection {
+  application_id: string
+  application_code: string
+  proj_cd: string
+  pool_id: string
+  job_serial_no: number | null
+  job_serial_code: string | null
+  nominee_name: string
+  nominee_gender: string
+  nominee_category: string | null
+  nominee_dob: Date | string | null
+  nominee_education: string | null
+  nominee_address: string | null
+  nominee_phone: string | null
+  nominee_pan_hash: string
+  nominee_owner_id: string | null
+  state: string
+  form_v_data: Record<string, any> | null
+  form_vi_data: Record<string, any> | null
+  form_c_data: Record<string, any> | null
+  screening_data: Record<string, any> | null
+  proposal_details: Record<string, any> | null
+  entry_ts: number | null
+}
+
+export interface FormCNomineePoolProjection {
+  pool_id: string
+  proj_cd: string
+  owner_id: string | null
+  nominee_name: string
+  nominee_pan_hash: string
+  nominee_pan_last4: string | null
+  pooled_acreage: number
+  relationship_with_landloser: string | null
+  status: string
+  land_owner: FormCLandOwnerProjection | null
+  contributions: FormCContributionProjection[]
+}
+
+export interface FormCClaimPlotProjection {
+  id: string
+  form_i_claim_id: string
+  share_reg_id: string | null
+  khatian_id: string | null
+  plot_id: string | null
+  plot_schedule_id: string | null
+  plot_no: string | null
+  khatian_no: string | null
+  khatian_type: string | null
+  own_share_acres: number
+  total_ror_area: number | null
+}
+
+export interface FormCClaimProjection {
+  id: string
+  claim_code: string
+  owner_id: string | null
+  claimant_name: string | null
+  ownership_source: string
+  nationality: string | null
+  religion: string | null
+  caste_category: string | null
+  epic_no_enc: string | null
+  present_address: string | null
+  permanent_address: string | null
+  form_i_claim_plot: FormCClaimPlotProjection[]
+}
+
+export interface FormCPlotScheduleProjection {
+  schedule_id: string
+  proposal_id: string
+  plot_no: string
+  plot_number: string | null
+  plot_ty: string | null
+  state_lgd: string | null
+  mouza_lgd: string
+  jl_no: string | null
+  plot_id: string | null
+  total_ror_area: number
+  to_be_acquired_area: number
+  mouza: {
+    mouza_lgd: string
+    mouza_en: string
+    jl_no: string | null
+  } | null
+}
+
+export interface FormCProposalProjection {
+  proposal_id: string
+  proposal_no: string
+  mine_cd: string
+  area_cd: string
+  proj_cd: string
+  area: {
+    area_cd: string
+    area_en: string
+  } | null
+  mine: {
+    mine_cd: string
+    mine_en: string
+  } | null
+}
+
+export interface FormCPafFamilyMemberProjection {
+  member_id: string
+  member_name: string
+  relation: string
+  age: number | null
+  gender: string | null
+  aadhaar_last4: string | null
+  pan_last4: string | null
+  is_dependent: boolean | null
+  owner_id: string | null
+}
+
+export interface FormCPafFamilyProjection {
+  paf_id: string
+  proposal_id: string
+  proj_cd: string
+  owner_id: string | null
+  family_head_name: string
+  pan_last4: string
+  aadhaar_last4: string | null
+  category: string
+  sc_st_obc: string | null
+  has_disabled_member: boolean | null
+  socioeconomic: Record<string, any> | null
+  paf_family_member: FormCPafFamilyMemberProjection[]
+}
+
+export interface FormCBatchContext {
+  application: FormCApplicationProjection | null
+  pool: FormCNomineePoolProjection | null
+  project: FormCProjectProjection | null
+  claimsById: Record<string, FormCClaimProjection>
+  ownersById: Record<string, FormCLandOwnerProjection>
+  plotSchedulesById: Record<string, FormCPlotScheduleProjection>
+  proposalsById: Record<string, FormCProposalProjection>
+  pafFamily: FormCPafFamilyProjection | null
+}
+
 export interface IDocumentQueryService {
   getProposal(proposalId: string, includeRelations?: boolean): Promise<any>
   getProposalByProjectOrNumber(proposalId: string, includeRelations?: boolean): Promise<any>
@@ -339,5 +531,6 @@ export interface IDocumentQueryService {
   getAllAreas(): Promise<Array<{ area_cd: string; area_en: string }>>
   getFormAContext(lookupId: string): Promise<FormABatchContext | null>
   getFormBContext(lookupId: string): Promise<FormBBatchContext | null>
+  getFormCContext(lookupId: string): Promise<FormCBatchContext | null>
   getFileStoragePath(fileIdOrName: string): Promise<string | null>
 }

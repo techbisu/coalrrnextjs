@@ -170,3 +170,30 @@ export const FORM_B_CONFIG = {
 } as const
 
 export const formBConfig = FORM_B_CONFIG
+
+export const FORM_C_DEFAULTS = {
+  notAvailableLabel: 'N/A',
+  emptyRefLabel: '—',
+  areaDecimals: 4,
+  notFoundStatus: 'NOT_FOUND',
+  verifiedStatus: WORKFLOW_STAGE.VERIFIED,
+  errorStatus: 'ERROR',
+  defaultNationality: 'Indian',
+  defaultCommunityCategory: 'General',
+  defaultBooleanNo: 'No',
+  defaultBooleanYes: 'Yes',
+  defaultGenealogyStatus: 'UNVERIFIED',
+  defaultGenealogySource: 'Gram Panchayat & Revenue Authority Inspection',
+  genderLabels: {
+    M: 'Male',
+    F: 'Female',
+    O: 'Other',
+  } as const,
+  errorMessageFallback: 'Failed to resolve Form-C data',
+} as const
+
+export const FORM_C_CONFIG = {
+  ...FORM_C_DEFAULTS,
+} as const
+
+export const formCConfig = FORM_C_CONFIG
