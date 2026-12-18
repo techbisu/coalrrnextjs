@@ -7,9 +7,11 @@ import { ResolverRegistry } from '@/modules/document-engine/application/Resolver
 import type {
   FormBBatchContext,
   FormCBatchContext,
+  FormDBatchContext,
   IDocumentQueryService,
 } from '@/modules/document-engine/application/queries/IDocumentQueryService'
-import { FORM_B_CONFIG, FORM_C_CONFIG } from '@/core/config/document-engine.config'
+import { FORM_B_CONFIG, FORM_C_CONFIG, FORM_D_CONFIG } from '@/core/config/document-engine.config'
+import { disbursementConfig } from '@/core/config/disbursement.config'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { CLAIM_OWNERSHIP_SOURCES } from '@/core/config/claims.config'
 import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
@@ -628,79 +630,208 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
   // 3. FormDCompensationRegisterResolver Tests
   // =========================================================================
   describe('FormDCompensationRegisterResolver (Compensation & R&R Register)', () => {
+    let mockQueryService: IDocumentQueryService
     let resolver: FormDCompensationRegisterResolver
 
     beforeEach(() => {
-      resolver = new FormDCompensationRegisterResolver()
+      mockQueryService = {
+        getProposal: vi.fn(),
+        getProposalByProjectOrNumber: vi.fn(),
+        getProject: vi.fn(),
+        getMineMaster: vi.fn(),
+        getAreaMaster: vi.fn(),
+        getPlots: vi.fn(),
+        getAllMines: vi.fn(),
+        getAllAreas: vi.fn(),
+        getFormAContext: vi.fn(),
+        getFormBContext: vi.fn(),
+        getFormCContext: vi.fn(),
+        getFormDContext: vi.fn(),
+        getFileStoragePath: vi.fn(),
+      }
+      resolver = new FormDCompensationRegisterResolver(mockQueryService)
     })
 
-    it('resolves 25-column register table, financial breakdown, and cryptographic ledger hash', async () => {
-      const mockOrder = {
-        order_id: 'ord-d-001',
-        order_no: 'DO/ECL/2026/007',
-        proposal_id: 'prop-001',
-        order_type: 'LAND_COMP',
-        payee_type: 'INDIVIDUAL',
-        payee_pan_last4: '8899',
-        total_amount: '2400000.00',
-        amount_land: '1200000.00',
-        amount_rnr: '1200000.00',
-        status: 'EXECUTED',
-        rtgs_urn: 'RTGS-P260901-778899',
-        executed_ts: BigInt(1762416000),
-        order_line: [
-          {
-            line_id: 'line-1',
-            order_id: 'ord-d-001',
-            amount: '2400000.00',
-            covers_land: true,
-            monetary_in_lieu: false,
-            share_register: {
-              plot_no: '205/1',
-              mouza: 'Pandaveswar',
-              landowner_name: 'Bimal Kanti Ghosh',
-              share_acres: '1.2500',
+    it('resolves 25 Form-D-Template keys, 5 signature keys, register table, and cryptographic ledger hash via IDocumentQueryService', async () => {
+      const mockBatch: FormDBatchContext = {
+        ledger: {
+          id: 'ledger-001',
+          order_id: 'ord-d-001',
+          proposal_id: 'prop-001',
+          plot_id: '2051',
+          payee_type: disbursementConfig.payeeTypes.INDIVIDUAL,
+          payee_pan_hash: 'hash-pan-bimal',
+          payee_dept_code: null,
+          payee_name: 'Bimal Kanti Ghosh',
+          amount_land: 1200000,
+          amount_rnr: 1200000,
+          rtgs_utr_reference: 'UTR-2026-AXIS-998811',
+          row_hash: '0xabc123789fed456hash',
+          idempotency_key: 'IDEMP-DO-007',
+          paid_at: new Date('2026-10-25'),
+          state: 'executed',
+        },
+        order: {
+          order_id: 'ord-d-001',
+          order_no: 'DO/ECL/2026/007',
+          proposal_id: 'prop-001',
+          order_type: disbursementConfig.orderTypes.LAND,
+          payee_type: disbursementConfig.payeeTypes.INDIVIDUAL,
+          owner_id: 'owner-d-001',
+          payee_pan_hash: 'hash-pan-bimal',
+          payee_pan_last4: '8899',
+          bank_details_enc: null,
+          total_amount: 2400000,
+          amount_land: 1200000,
+          amount_rnr: 1200000,
+          status: disbursementConfig.orderStatuses.EXECUTED,
+          rtgs_urn: 'RTGS-P260901-778899',
+          executed_ts: 1762416000,
+          order_line: [
+            {
+              line_id: 'line-1',
+              order_id: 'ord-d-001',
+              source_module: disbursementConfig.sourceModules.COMPENSATION_PAYROLL,
+              payroll_id: 'pay-d-1',
+              payroll_line_id: 'pline-d-1',
+              share_reg_id: 'sr-d-1',
+              claim_id: 'claim-d-1',
+              paf_id: null,
+              covers_land: true,
+              plots: null,
+              amount: 2400000,
+              ledger_entry_id: 'ledger-001',
+              monetary_in_lieu: false,
+              status: disbursementConfig.orderStatuses.EXECUTED,
+              share_register: {
+                share_reg_id: 'sr-d-1',
+                proposal_id: 'prop-001',
+                schedule_id: '701',
+                acq_mode_id: ACQ_MODE_ID.CBA,
+                plot_id: '2051',
+                khatian_id: 'kh-d-1',
+                owner_id: 'owner-d-001',
+                claim_id: 'claim-d-1',
+                share_id: 'sh-d-1',
+                pan_hash: 'hash-pan-bimal',
+                khatian_share: {
+                  share_id: 'sh-d-1',
+                  owner_id: 'owner-d-001',
+                  share_acres: 1.25,
+                },
+              },
             },
-          },
-        ],
-        form_d_ledger: [
-          {
-            id: 'ledger-001',
-            payee_name: 'Bimal Kanti Ghosh',
-            paid_at: new Date('2026-10-25'),
-            state: 'executed',
-            rtgs_utr_reference: 'UTR-2026-AXIS-998811',
-            row_hash: '0xabc123789fed456hash',
-            idempotency_key: 'IDEMP-DO-007',
-          },
-        ],
-        acq_proposal: {
+          ],
+        },
+        payroll: null,
+        rnrLines: [],
+        proposal: {
           proposal_id: 'prop-001',
           proposal_no: 'PROP/KOCP/2026',
+          proj_cd: 'KOCP',
+          mine_cd: 'KOCP-MINE',
+          area_cd: 'KUNUSTORIA',
+          tot_aprv_area: 1.25,
+          tot_acq_area: 1.25,
           project: {
-            projCd: 'KOCP',
-            projNm: 'Kunustoria OCP',
-            area_cd: 'KUNUSTORIA',
-            mine_cd: 'KOCP-MINE',
+            proj_cd: 'KOCP',
+            proj_nm: 'Kunustoria OCP',
           },
-          area: { area_name: 'Kunustoria Area' },
-          mine: { mine_en: 'Kunustoria Colliery' },
+          area: { area_cd: 'KUNUSTORIA', area_en: 'Kunustoria Area' },
+          mine: { mine_cd: 'KOCP-MINE', mine_en: 'Kunustoria Colliery' },
+        },
+        claimsById: {
+          'claim-d-1': {
+            id: 'claim-d-1',
+            claim_code: 'CLM/KOCP/2026/01',
+            proposal_id: 'prop-001',
+            owner_id: 'owner-d-001',
+            claimant_name: 'Bimal Kanti Ghosh',
+            bank_name: 'State Bank of India',
+            bank_branch: 'Pandaveswar',
+            bank_account_number: '309911228877',
+            bank_ifsc: 'SBIN0004321',
+            own_share_acres: 1.25,
+            form_i_claim_plot: [
+              {
+                id: 'cplot-d-1',
+                form_i_claim_id: 'claim-d-1',
+                share_reg_id: 'sr-d-1',
+                khatian_id: 'kh-d-1',
+                plot_id: '2051',
+                plot_schedule_id: '701',
+                plot_no: '205/1',
+                khatian_no: 'KH-19/1',
+                khatian_type: '1',
+                own_share_acres: 1.25,
+                total_ror_area: 1.25,
+              },
+            ],
+          },
+        },
+        ownersById: {
+          'owner-d-001': {
+            owner_id: 'owner-d-001',
+            full_name: 'Bimal Kanti Ghosh',
+            owner_type: 'PERSON',
+            pan_last4: '8899',
+          },
+        },
+        plotSchedulesByKey: {
+          'schedule:701': {
+            schedule_id: '701',
+            proposal_id: 'prop-001',
+            plot_id: '2051',
+            plot_no: '205/1',
+            plot_number: 'LR 205/1',
+            plot_ty: '1',
+            state_lgd: '19',
+            mouza_lgd: '2819052',
+            jl_no: '45',
+            total_ror_area: 1.25,
+            to_be_acquired_area: 1.25,
+            total_poss_area: 1.25,
+            mouza: { mouza_lgd: '2819052', mouza_en: 'Pandaveswar', jl_no: '45' },
+          },
         },
       }
 
-      vi.mocked(db.order.findFirst).mockResolvedValue(mockOrder as any)
+      vi.mocked(mockQueryService.getFormDContext).mockResolvedValue(mockBatch)
 
       const result = await resolver.resolve('ord-d-001')
 
+      expect(mockQueryService.getFormDContext).toHaveBeenCalledTimes(1)
+      expect(mockQueryService.getFormDContext).toHaveBeenCalledWith('ord-d-001')
+
       // Assertions on Header & Proposal
-      expect(result.fields.RegisterTitle).toContain('COMPENSATION AND R&R REGISTER (FORM - D)')
+      expect(result.fields.RegisterTitle).toContain(FORM_D_CONFIG.registerTitle)
       expect(result.fields.AwardNo).toBe('DO/ECL/2026/007')
       expect(result.fields.CollieryName).toBe('Kunustoria Colliery')
       expect(result.fields.AreaName).toBe('Kunustoria Area')
 
+      // Canonical Form-D-Template.docx keys + 5 signature keys
+      expect(result.fields.AwardNoAndDate).toBe('DO/ECL/2026/007 dt. 06/11/2025')
+      expect(result.fields.AwardeeName).toBe('Bimal Kanti Ghosh')
+      expect(result.fields.MouzaName).toBe('Pandaveswar')
+      expect(result.fields.PlotNo).toBe('LR 205/1')
+      expect(result.fields.ApprovedArea).toBe('1.2500')
+      expect(result.fields.PurchasedArea).toBe('1.2500')
+      expect(result.fields.RecordedLandOwner).toBe('Bimal Kanti Ghosh')
+      expect(result.fields.LandCompensationAmount).toContain('12,00,000')
+      expect(result.fields.OtherPaymentAmount).toContain('12,00,000')
+      expect(result.fields.TotalCompensationPaid).toContain('24,00,000')
+      expect(result.fields.SurveyorSignature).toBe('')
+      expect(result.fields.ManagerSignature).toBe('')
+      expect(result.fields.AgentSignature).toBe('')
+      expect(result.fields.AreaLandOfficerSignature).toBe('')
+      expect(result.fields.AreaFinanceManagerSignature).toBe('')
+
       // Payee & Bank Information
       expect(result.fields.PayeeName).toBe('Bimal Kanti Ghosh')
       expect(result.fields.PayeePan).toContain('8899')
+      expect(result.fields.BankName).toBe('State Bank of India')
+      expect(result.fields.BankAccountNo).toBe('•••• 8877')
+      expect(result.fields.IfscCode).toBe('SBIN0004321')
 
       // Financial breakdown
       expect(result.fields.LandValueRs).toContain('12,00,000')
@@ -713,77 +844,122 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
       expect(result.fields.LedgerHash).toBe('0xabc123789fed456hash')
 
       // Signatories
-      expect(result.fields.UnitSurveyor).toContain('Unit Surveyor')
-      expect(result.fields.CollieryManager).toContain('Manager')
-      expect(result.fields.AreaLandOfficer).toContain('Area Land Dealing Officer')
+      expect(result.fields.UnitSurveyor).toBe(FORM_D_CONFIG.defaultSignatoryLabels.surveyor)
+      expect(result.fields.CollieryManager).toBe(FORM_D_CONFIG.defaultSignatoryLabels.manager)
+      expect(result.fields.AreaLandOfficer).toBe(
+        FORM_D_CONFIG.defaultSignatoryLabels.areaLandOfficer
+      )
 
       // 25-column register table
       expect(result.tables.CompensationRegisterTable).toHaveLength(1)
       expect(result.tables.CompensationRegisterTable[0].awardee_name).toBe('Bimal Kanti Ghosh')
-      expect(result.tables.CompensationRegisterTable[0].plot_no).toBe('205/1')
+      expect(result.tables.CompensationRegisterTable[0].plot_no).toBe('LR 205/1')
       expect(result.tables.CompensationRegisterTable[0].mouza).toBe('Pandaveswar')
 
       // Plots table
       expect(result.tables.PlotsTable).toHaveLength(1)
-      expect(result.tables.PlotsTable[0].plot_no).toBe('205/1')
+      expect(result.tables.PlotsTable[0].plot_no).toBe('LR 205/1')
       expect(result.tables.PlotsTable[0].area_acres).toBe('1.2500')
     })
 
-    it('resolves seamlessly from compensation_payroll with compensation lines', async () => {
-      const mockPayroll = {
-        id: 'pay-001',
-        payroll_code: 'PAY/KOCP/2026/01',
-        award_no: 'AWD/CBA/2026/55',
-        entry_ts: new Date('2026-09-01'),
-        total_award: '1500000.00',
-        project: {
-          projCd: 'KOCP',
-          projNm: 'Kunustoria OCP',
+    it('resolves seamlessly from compensation_payroll with real mouza and schedule projections', async () => {
+      const mockBatch: FormDBatchContext = {
+        ledger: null,
+        order: null,
+        payroll: {
+          id: 'pay-001',
+          proj_cd: 'KOCP',
+          payroll_code: 'PAY/KOCP/2026/01',
+          award_no: 'AWD/CBA/2026/55',
+          proposal_id: 'prop-pay-1',
+          acq_mode_id: ACQ_MODE_ID.CBA,
+          total_award: 1500000,
+          state: WORKFLOW_STAGE.AREA_VETTING,
+          entry_ts: new Date('2026-09-01'),
+          compensation_payroll_line: [
+            {
+              id: 'line-pay-1',
+              payroll_id: 'pay-001',
+              landowner_name: 'Savitri Devi',
+              plot_reference: 'CS 3',
+              land_value: 500000,
+              asset_value: 100000,
+              solatium_amount: 500000,
+              escalation_amount: 60000,
+              total_award: 1160000,
+              share_reg_id: null,
+              claim_id: null,
+              form_i_claim_plot_id: null,
+              owner_id: null,
+              payee_pan_hash: null,
+              payee_pan_last4: '5544',
+              payee_type: disbursementConfig.payeeTypes.INDIVIDUAL,
+              monetary_in_lieu: false,
+              plot_no: '303',
+              khatian_no: '41/1',
+              mouza_lgd: '2819052',
+              own_share_acres: 0.85,
+              payment_status: 'PENDING',
+            },
+          ],
         },
-        compensation_payroll_line: [
-          {
-            id: 'line-pay-1',
-            landowner_name: 'Savitri Devi',
-            plot_no: '303',
-            own_share_acres: '0.8500',
-            land_value: '500000.00',
-            asset_value: '100000.00',
-            solatium_amount: '500000.00',
-            escalation_amount: '60000.00',
-            total_award: '1160000.00',
-            payee_pan_last4: '5544',
-            monetary_in_lieu: false,
+        rnrLines: [],
+        proposal: {
+          proposal_id: 'prop-pay-1',
+          proposal_no: 'PROP/KOCP/2026/55',
+          proj_cd: 'KOCP',
+          mine_cd: 'KOCP-MINE',
+          area_cd: 'KUNUSTORIA',
+          tot_aprv_area: 0.85,
+          tot_acq_area: 0.85,
+          project: {
+            proj_cd: 'KOCP',
+            proj_nm: 'Kunustoria OCP',
           },
-        ],
+          area: { area_cd: 'KUNUSTORIA', area_en: 'Kunustoria Area' },
+          mine: { mine_cd: 'KOCP-MINE', mine_en: 'Kunustoria Colliery' },
+        },
+        claimsById: {},
+        ownersById: {},
+        plotSchedulesByKey: {},
+        mouzasByLgd: {
+          '2819052': {
+            mouza_lgd: '2819052',
+            mouza_en: 'Pandaveswar',
+            jl_no: '45',
+          },
+        },
       }
 
-      vi.mocked(db.order.findFirst).mockResolvedValue(null)
-      vi.mocked(db.form_d_ledger.findFirst).mockResolvedValue(null)
-      vi.mocked(db.compensation_payroll.findFirst).mockResolvedValue(mockPayroll as any)
+      vi.mocked(mockQueryService.getFormDContext).mockResolvedValue(mockBatch)
 
-      const result = await resolver.resolve('pay-001')
+      const result = await resolver.resolve('PAY/KOCP/2026/01')
 
       expect(result.fields.AwardNo).toBe('AWD/CBA/2026/55')
+      expect(result.fields.AwardeeName).toBe('Savitri Devi')
       expect(result.fields.PayeeName).toBe('Savitri Devi')
+      expect(result.fields.MouzaName).toBe('Pandaveswar')
+      expect(result.fields.PlotNo).toBe('CS 3')
       expect(result.fields.LandValueRs).toContain('5,00,000')
       expect(result.fields.SolatiumRs).toContain('5,00,000')
       expect(result.fields.AssetCompRs).toContain('1,00,000')
+      expect(result.fields.TotalCompensationPaid).toContain('11,60,000')
       expect(result.tables.CompensationRegisterTable).toHaveLength(1)
       expect(result.tables.CompensationRegisterTable[0].plot_no).toBe('CS 3')
+      expect(result.tables.CompensationRegisterTable[0].mouza).toBe('Pandaveswar')
     })
 
-    it('returns safe fallback defaults when no entity is found', async () => {
-      vi.mocked(db.order.findFirst).mockResolvedValue(null)
-      vi.mocked(db.form_d_ledger.findFirst).mockResolvedValue(null)
-      vi.mocked(db.compensation_payroll.findFirst).mockResolvedValue(null)
-      vi.mocked(db.form_i_claim.findFirst).mockResolvedValue(null)
-      vi.mocked(db.acq_proposal.findFirst).mockResolvedValue(null)
+    it('returns safe fallback defaults with zero fabricated plots or dates when no entity is found', async () => {
+      vi.mocked(mockQueryService.getFormDContext).mockResolvedValue(null)
 
       const result = await resolver.resolve('unknown-d-id')
 
-      expect(result.fields.Status).toBe('NOT_FOUND')
-      expect(result.fields.PayeeName).toBe('N/A')
+      expect(result.fields.Status).toBe(FORM_D_CONFIG.notFoundStatus)
+      expect(result.fields.PayeeName).toBe(FORM_D_CONFIG.notAvailableLabel)
+      expect(result.fields.AwardeeName).toBe(FORM_D_CONFIG.notAvailableLabel)
+      expect(result.fields.AwardDate).toBe(FORM_D_CONFIG.emptyRefLabel)
       expect(result.tables.CompensationRegisterTable).toEqual([])
+      expect(result.tables.PlotsTable).toEqual([])
     })
   })
 
