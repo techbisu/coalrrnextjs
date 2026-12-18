@@ -69,8 +69,7 @@ export class DocxGeneratorEngine {
     let docXml = zip.file("word/document.xml")?.asText();
     if (docXml) {
       // 1. Fix broken duplicate open/close tags like {{VoterCardNo}} or {{Vote...rdNo}} or double braces {{tag}}
-      docXml = docXml.replace(/\{\{VoterCardNo\}\}/g, "{VoterNo}");
-      docXml = docXml.replace(/\{VoterCardNo\}/g, "{VoterNo}");
+      docXml = docXml.replace(/\{\{VoterCardNo\}\}/g, "{VoterCardNo}");
       docXml = docXml.replace(/\{\{Vote/g, "{VoterI").replace(/rdNo\}\}/g, "rdNo}");
       docXml = docXml.replace(/\{\{/g, "{").replace(/\}\}/g, "}");
 
@@ -234,6 +233,12 @@ export class DocxGeneratorEngine {
       } else {
         sanitized[key] = value;
       }
+    }
+    if ((sanitized.VoterNo === undefined || sanitized.VoterNo === "") && sanitized.VoterCardNo !== undefined) {
+      sanitized.VoterNo = sanitized.VoterCardNo;
+    }
+    if ((sanitized.VoterCardNo === undefined || sanitized.VoterCardNo === "") && sanitized.VoterNo !== undefined) {
+      sanitized.VoterCardNo = sanitized.VoterNo;
     }
 
     doc.render(sanitized);
