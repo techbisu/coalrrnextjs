@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import PizZip from 'pizzip'
-import { FormDCompensationRegisterResolver } from '@/modules/document-engine/application/resolvers/FormDCompensationRegisterResolver'
+import { FormDResolver } from '@/modules/document-engine/application/resolvers/FormDResolver'
 import { ResolverRegistry } from '@/modules/document-engine/application/ResolverRegistry'
 import {
   FormDBatchContext,
@@ -291,14 +291,14 @@ function buildSampleFormDBatchContext(): FormDBatchContext {
   }
 }
 
-describe('FormDCompensationRegisterResolver (DI + Batched Query + 25+5 Form-D-Template Keys)', () => {
+describe('FormDResolver (DI + Batched Query + 25+5 Form-D-Template Keys)', () => {
   let queryService: IDocumentQueryService
-  let resolver: FormDCompensationRegisterResolver
+  let resolver: FormDResolver
 
   beforeEach(() => {
     vi.clearAllMocks()
     queryService = createMockQueryService()
-    resolver = new FormDCompensationRegisterResolver(queryService)
+    resolver = new FormDResolver(queryService)
   })
 
   afterEach(() => {
@@ -306,9 +306,9 @@ describe('FormDCompensationRegisterResolver (DI + Batched Query + 25+5 Form-D-Te
   })
 
   it('throws if IDocumentQueryService is not injected', async () => {
-    const uninjected = new FormDCompensationRegisterResolver()
+    const uninjected = new FormDResolver()
     await expect(uninjected.resolve('ord-001')).rejects.toThrow(
-      'QueryService not injected into FormDCompensationRegisterResolver'
+      'QueryService not injected into FormDResolver'
     )
   })
 
@@ -515,11 +515,11 @@ describe('FormDCompensationRegisterResolver (DI + Batched Query + 25+5 Form-D-Te
     const registry = new ResolverRegistry(queryService)
     expect(registry.hasResolver(DOCUMENT_TEMPLATES.FORM_D)).toBe(true)
     expect(registry.getResolver(DOCUMENT_TEMPLATES.FORM_D)).toBeInstanceOf(
-      FormDCompensationRegisterResolver
+      FormDResolver
     )
   })
 
-  it('renders Form-D-Template.docx cleanly from FormDCompensationRegisterResolver output with zero leftover placeholder tags', async () => {
+  it('renders Form-D-Template.docx cleanly from FormDResolver output with zero leftover placeholder tags', async () => {
     const batch = buildSampleFormDBatchContext()
     vi.mocked(queryService.getFormDContext).mockResolvedValue(batch)
 

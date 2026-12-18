@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import PizZip from 'pizzip'
 import { DocxGeneratorEngine } from '@/lib/engines/docx/generator'
-import { FormDCompensationRegisterResolver } from '@/modules/document-engine/application/resolvers/FormDCompensationRegisterResolver'
+import { FormDResolver } from '@/modules/document-engine/application/resolvers/FormDResolver'
 import type {
   FormDBatchContext,
   IDocumentQueryService,
@@ -604,8 +604,8 @@ describe('FORM_D Template, Signature Alignment, Dynamic Fields & Rendering', () 
     })
   })
 
-  describe('4. DocxGeneratorEngine Rendering for Form-D-Template.docx with FormDCompensationRegisterResolver', () => {
-    it('renders Form-D-Template.docx cleanly from FormDCompensationRegisterResolver output (25+5 tags) with zero leftover template placeholders', async () => {
+  describe('4. DocxGeneratorEngine Rendering for Form-D-Template.docx with FormDResolver', () => {
+    it('renders Form-D-Template.docx cleanly from FormDResolver output (25+5 tags) with zero leftover template placeholders', async () => {
       const queryService: IDocumentQueryService = {
         getProposal: vi.fn(),
         getProposalByProjectOrNumber: vi.fn(),
@@ -622,7 +622,7 @@ describe('FORM_D Template, Signature Alignment, Dynamic Fields & Rendering', () 
         getFileStoragePath: vi.fn(),
       }
 
-      const resolver = new FormDCompensationRegisterResolver(queryService)
+      const resolver = new FormDResolver(queryService)
       const resolved = await resolver.resolve('11111111-1111-4111-8111-111111111111', {
         form_data: {
           SubsistenceGrantAmount: '48000',

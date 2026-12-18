@@ -22,7 +22,7 @@ import { FORM_D_CONFIG } from '@/core/config/document-engine.config'
 import { Money } from '@/domain/value-objects/Money'
 
 /**
- * FormDCompensationRegisterResolver — Statutory Form-D Compensation & R&R Register Resolver
+ * FormDResolver — Statutory Form-D Compensation & R&R Register Resolver
  *
  * Implements Statutory Compensation & R&R Register aligned with Form-D-Template.docx:
  * - Consumes IDocumentQueryService.getFormDContext via constructor DI (zero direct Prisma calls)
@@ -31,7 +31,7 @@ import { Money } from '@/domain/value-objects/Money'
  * - Uses Money / Decimal for all monetary and acreage arithmetic (apply-math-precision)
  * - Reuses shared formatDOB, formatINR, formatFixedNumber, maskPan, maskBankAccount, getDisplayPlotNo
  */
-export class FormDCompensationRegisterResolver implements IDocumentResolver {
+export class FormDResolver implements IDocumentResolver {
   constructor(private readonly queryService?: IDocumentQueryService) {}
 
   async resolve(
@@ -39,7 +39,7 @@ export class FormDCompensationRegisterResolver implements IDocumentResolver {
     context?: Record<string, any>
   ): Promise<DocumentResolverResult> {
     if (!this.queryService) {
-      throw new Error('QueryService not injected into FormDCompensationRegisterResolver')
+      throw new Error('QueryService not injected into FormDResolver')
     }
 
     const rawContext = context && typeof context === 'object' ? context : {}
@@ -61,7 +61,7 @@ export class FormDCompensationRegisterResolver implements IDocumentResolver {
     } catch (err: unknown) {
       const errorMessage =
         err instanceof Error ? err.message : FORM_D_CONFIG.errorMessageFallback
-      console.error('Error resolving FormDCompensationRegisterResolver:', errorMessage)
+      console.error('Error resolving FormDResolver:', errorMessage)
       return this.buildEmptyResult(FORM_D_CONFIG.errorStatus, cleanId, formData, errorMessage)
     }
   }
@@ -1081,7 +1081,7 @@ export class FormDCompensationRegisterResolver implements IDocumentResolver {
           ifscCode = this.pickNonEmpty(parsed.ifsc, parsed.ifsc_code) ?? ifscCode
         } catch (err) {
           console.warn(
-            '[FormDCompensationRegisterResolver] Invalid JSON payload in decrypted bank_details_enc:',
+            '[FormDResolver] Invalid JSON payload in decrypted bank_details_enc:',
             err instanceof Error ? err.message : String(err)
           )
         }

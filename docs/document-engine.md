@@ -220,7 +220,7 @@ The `ResolverRegistry` binds core statutory templates to their dedicated resolve
 ### 2. Statutory Forms Inventory (Preserved for Production Workflows)
 To support the full statutory acquisition lifecycle across CBA Act 1957, RFCTLARR 2013, and Direct Purchase modes, the system maintains a complete library of 29 domain resolvers in `src/modules/document-engine/application/resolvers/`:
 - **CBA & Statutory Forms**: `FormIResolver` through `FormVIResolver`, `FormVIIResolver` through `FormXVResolver`, `FormXVIResolver`, `FormXVIIResolver` through `FormXXVIResolver`.
-- **R&R & Financial Claims**: `FormAResolver`, `FormBResolver`, `FormCResolver`, `FormDCompensationRegisterResolver`, `AttestationFormResolver`.
+- **R&R & Financial Claims**: `FormAResolver`, `FormBResolver`, `FormCResolver`, `FormDResolver`, `AttestationFormResolver`.
 - Each resolver implements standard lifecycle placeholders, table bindings, and dynamic signatures, ready to be registered in `ResolverRegistry.ts` as corresponding templates are activated in `document_template`.
 
 ---

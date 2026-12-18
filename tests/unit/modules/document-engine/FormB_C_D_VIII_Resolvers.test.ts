@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { FormCResolver } from '@/modules/document-engine/application/resolvers/FormCResolver'
 import { FormBResolver } from '@/modules/document-engine/application/resolvers/FormBResolver'
-import { FormDCompensationRegisterResolver } from '@/modules/document-engine/application/resolvers/FormDCompensationRegisterResolver'
+import { FormDResolver } from '@/modules/document-engine/application/resolvers/FormDResolver'
 import { FormVIIIResolver } from '@/modules/document-engine/application/resolvers/FormVIIIResolver'
 import { ResolverRegistry } from '@/modules/document-engine/application/ResolverRegistry'
 import type {
@@ -627,11 +627,11 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
   })
 
   // =========================================================================
-  // 3. FormDCompensationRegisterResolver Tests
+  // 3. FormDResolver Tests
   // =========================================================================
-  describe('FormDCompensationRegisterResolver (Compensation & R&R Register)', () => {
+  describe('FormDResolver (Compensation & R&R Register)', () => {
     let mockQueryService: IDocumentQueryService
-    let resolver: FormDCompensationRegisterResolver
+    let resolver: FormDResolver
 
     beforeEach(() => {
       mockQueryService = {
@@ -649,7 +649,7 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
         getFormDContext: vi.fn(),
         getFileStoragePath: vi.fn(),
       }
-      resolver = new FormDCompensationRegisterResolver(mockQueryService)
+      resolver = new FormDResolver(mockQueryService)
     })
 
     it('resolves 25 Form-D-Template keys, 5 signature keys, register table, and cryptographic ledger hash via IDocumentQueryService', async () => {
@@ -1100,7 +1100,7 @@ describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VII
       expect(registry.getResolver('FORM_C')).toBeInstanceOf(FormCResolver)
 
       expect(registry.hasResolver('FORM_D')).toBe(true)
-      expect(registry.getResolver('FORM_D')).toBeInstanceOf(FormDCompensationRegisterResolver)
+      expect(registry.getResolver('FORM_D')).toBeInstanceOf(FormDResolver)
 
       expect(registry.hasResolver('FORM_VIII')).toBe(true)
       expect(registry.getResolver('FORM_VIII')).toBeInstanceOf(FormVIIIResolver)

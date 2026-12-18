@@ -26,7 +26,7 @@ import { FormXIXResolver } from './resolvers/FormXIXResolver'
 import { RnrAwardLetterResolver } from './resolvers/RnrAwardLetterResolver'
 import { FormBResolver } from './resolvers/FormBResolver'
 import { FormCResolver } from './resolvers/FormCResolver'
-import { FormDCompensationRegisterResolver } from './resolvers/FormDCompensationRegisterResolver'
+import { FormDResolver } from './resolvers/FormDResolver'
 import { AttestationFormResolver } from './resolvers/AttestationFormResolver'
 import { IDocumentQueryService } from './queries/IDocumentQueryService'
 import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
@@ -61,7 +61,7 @@ export class ResolverRegistry {
       )
       this.resolvers.set(
         DOCUMENT_TEMPLATES.FORM_D,
-        new FormDCompensationRegisterResolver(this.queryService)
+        new FormDResolver(this.queryService)
       )
       this.resolvers.set('FORM_XXII', new FormXXIIResolver(this.queryService))
       this.resolvers.set('FORM_VII', new FormVIIResolver(this.queryService))
@@ -72,7 +72,7 @@ export class ResolverRegistry {
       this.resolvers.set(DOCUMENT_TEMPLATES.FORM_C, new FormCResolver())
       this.resolvers.set(
         DOCUMENT_TEMPLATES.FORM_D,
-        new FormDCompensationRegisterResolver()
+        new FormDResolver()
       )
       this.resolvers.set('FORM_XXII', new FormXXIIResolver())
       this.resolvers.set('FORM_VII', new FormVIIResolver())
