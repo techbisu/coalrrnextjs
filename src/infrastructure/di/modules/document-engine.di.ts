@@ -38,6 +38,7 @@ export const resolverRegistry = new ResolverRegistry(documentQueryService, stora
 export const formAResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_A)
 export const formBResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_B)
 export const formCResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_C)
+export const formDResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_D)
 
 export const startDocumentWorkspaceUseCase = globalForDocEngineDI.startDocumentWorkspaceUseCase ?? new StartDocumentWorkspaceUseCase(
   documentInstanceRepository,

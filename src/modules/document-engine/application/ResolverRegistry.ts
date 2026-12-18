@@ -59,6 +59,10 @@ export class ResolverRegistry {
         DOCUMENT_TEMPLATES.FORM_C,
         new FormCResolver(this.queryService)
       )
+      this.resolvers.set(
+        DOCUMENT_TEMPLATES.FORM_D,
+        new FormDCompensationRegisterResolver(this.queryService)
+      )
       this.resolvers.set('FORM_XXII', new FormXXIIResolver(this.queryService))
       this.resolvers.set('FORM_VII', new FormVIIResolver(this.queryService))
       this.resolvers.set('FORM_XVI', new FormXVIResolver(this.queryService))
@@ -66,6 +70,10 @@ export class ResolverRegistry {
       this.resolvers.set(DOCUMENT_TEMPLATES.FORM_A, new FormAResolver())
       this.resolvers.set(DOCUMENT_TEMPLATES.FORM_B, new FormBResolver())
       this.resolvers.set(DOCUMENT_TEMPLATES.FORM_C, new FormCResolver())
+      this.resolvers.set(
+        DOCUMENT_TEMPLATES.FORM_D,
+        new FormDCompensationRegisterResolver()
+      )
       this.resolvers.set('FORM_XXII', new FormXXIIResolver())
       this.resolvers.set('FORM_VII', new FormVIIResolver())
       this.resolvers.set('FORM_XVI', new FormXVIResolver())
@@ -99,7 +107,6 @@ export class ResolverRegistry {
     this.resolvers.set('FORM_XXI', new FormXXIResolver())
     this.resolvers.set('FORM_XXIII', new FormXXIIIResolver())
     this.resolvers.set('FORM_XXIV', new FormXXIVResolver())
-    this.resolvers.set('FORM_D', new FormDCompensationRegisterResolver())
 
     const attestationFormResolver = new AttestationFormResolver()
     this.resolvers.set('FORM_ATTESTATION', attestationFormResolver)
