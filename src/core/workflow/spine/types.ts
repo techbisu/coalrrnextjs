@@ -71,6 +71,13 @@ export interface EntityScopeResolution {
   cross_colliery_cds?: string[] | null
 }
 
+export interface FreezeWindowResolution {
+  windowDays?: number
+  expiresAtTs?: number | null
+  blockReason?: string | null
+  postExpiryAllowedActions?: readonly string[]
+}
+
 export interface WorkflowModulePlugin {
   moduleCode: string
   flowCode: string
@@ -83,6 +90,10 @@ export interface WorkflowModulePlugin {
     entityId: string,
     tx?: any
   ): Promise<EntityScopeResolution | null>
+  resolveFreezeWindow?(
+    entityId: string,
+    tx?: unknown
+  ): Promise<FreezeWindowResolution | null>
 }
 
 export interface GuardBlocker {

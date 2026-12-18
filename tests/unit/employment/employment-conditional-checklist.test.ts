@@ -42,7 +42,7 @@ describe('Employment Conditional Checklist Rules (AST Scrutiny Gate)', () => {
         has_female_nominee: false,
         has_patta_land: false,
         pool_has_patta_land: false,
-        current_stage_cd: 'AREA_SCRUTINY',
+        current_stage_cd: 'AREA_VERIFICATION',
       }
 
       expect(evaluateConditionNode(femaleRuleCondition, rajeshContext)).toBe(false)
@@ -57,7 +57,7 @@ describe('Employment Conditional Checklist Rules (AST Scrutiny Gate)', () => {
         has_female_nominee: true,
         has_patta_land: false,
         pool_has_patta_land: false,
-        current_stage_cd: 'AREA_SCRUTINY',
+        current_stage_cd: 'AREA_VERIFICATION',
       }
 
       expect(evaluateConditionNode(femaleRuleCondition, femaleCitizenContext)).toBe(true)
@@ -72,7 +72,7 @@ describe('Employment Conditional Checklist Rules (AST Scrutiny Gate)', () => {
         has_female_nominee: false,
         has_patta_land: true,
         pool_has_patta_land: true,
-        current_stage_cd: 'AREA_SCRUTINY',
+        current_stage_cd: 'AREA_VERIFICATION',
       }
 
       expect(evaluateConditionNode(femaleRuleCondition, malePattaContext)).toBe(false)
@@ -87,7 +87,7 @@ describe('Employment Conditional Checklist Rules (AST Scrutiny Gate)', () => {
         has_female_nominee: true,
         has_patta_land: true,
         pool_has_patta_land: true,
-        current_stage_cd: 'AREA_SCRUTINY',
+        current_stage_cd: 'AREA_VERIFICATION',
       }
 
       expect(evaluateConditionNode(femaleRuleCondition, femalePattaContext)).toBe(true)
@@ -112,7 +112,7 @@ describe('Employment Conditional Checklist Rules (AST Scrutiny Gate)', () => {
           title: 'Form-XVIII: Certificate for Government Patta Land Employment',
           is_mandatory: false,
           show_if: pattaRuleCondition,
-          input_schema: { stage_code: 'AREA_SCRUTINY' },
+          input_schema: { stage_code: 'AREA_VERIFICATION' },
         },
         {
           chk_id: 'rule-xix',
@@ -120,7 +120,7 @@ describe('Employment Conditional Checklist Rules (AST Scrutiny Gate)', () => {
           title: 'Form-XIX: Affidavit by Patta-Holder',
           is_mandatory: false,
           show_if: pattaRuleCondition,
-          input_schema: { stage_code: 'AREA_SCRUTINY' },
+          input_schema: { stage_code: 'AREA_VERIFICATION' },
         },
         {
           chk_id: 'rule-xx',
@@ -128,7 +128,7 @@ describe('Employment Conditional Checklist Rules (AST Scrutiny Gate)', () => {
           title: 'Form-XX: Agreement with Patta-Holder',
           is_mandatory: false,
           show_if: pattaRuleCondition,
-          input_schema: { stage_code: 'AREA_SCRUTINY' },
+          input_schema: { stage_code: 'AREA_VERIFICATION' },
         },
         {
           chk_id: 'rule-xxiii',
@@ -136,7 +136,7 @@ describe('Employment Conditional Checklist Rules (AST Scrutiny Gate)', () => {
           title: 'Form-XXIII: Report of Counseling for Female Nominee',
           is_mandatory: false,
           show_if: femaleRuleCondition,
-          input_schema: { stage_code: 'AREA_SCRUTINY' },
+          input_schema: { stage_code: 'AREA_VERIFICATION' },
         },
       ]
 
@@ -156,8 +156,8 @@ describe('Employment Conditional Checklist Rules (AST Scrutiny Gate)', () => {
           has_female_nominee: false,
           has_patta_land: false,
           pool_has_patta_land: false,
-          current_stage_cd: 'AREA_SCRUTINY',
-          currentStateCode: 'AREA_SCRUTINY',
+          current_stage_cd: 'AREA_VERIFICATION',
+          currentStateCode: 'AREA_VERIFICATION',
         }),
       }
 

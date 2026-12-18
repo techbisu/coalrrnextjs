@@ -323,7 +323,7 @@ export const DOCUMENT_TEMPLATE_SIGNATURES: DocumentTemplateSignatureSeed[] = [
     placeholders: { placeholder_key: 'AreaGeneralManagerSignature', label: 'Area General Manager' }, is_required: true, display_order: 3 },
 
   // ════════════════════════════════════════════════════════════════════════════
-  // FORM_XIV — REVENUE MUTATION & RECORD CORRECTION REPORT (Stage 4 HqVetting)
+  // FORM_XIV — 21-DAY STATUTORY WEBSITE PUBLICATION SYNOPSIS (Stage 4 HqVetting)
   // ════════════════════════════════════════════════════════════════════════════
   { template_code: 'FORM_XIV', sig_permission: 'form_xiv.sign.land_officer_hq', workflow_state: 'HQ_VETTING',
     placeholders: { placeholder_key: 'HqLandOfficerSignature', label: 'Land Officer (L&RE HQ)' }, is_required: true, display_order: 1 },

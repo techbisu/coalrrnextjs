@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, act } from '@testing-library/react'
+import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
 
@@ -321,5 +321,150 @@ describe('DocumentWorkspaceModal', () => {
       await vi.advanceTimersByTimeAsync(10000)
     })
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('enforces readOnly mode (prop and server isFrozen): locks mutations/auto-generate while preserving FilePreview and Word/PDF downloads', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        currentState: 'WEBSITE_PUBLICATION',
+        isFrozen: true,
+        freezeReason: '21-day website publication notice is active.',
+        instance: {
+          id: 'inst-ro-1',
+          status: 'GENERATED',
+          pdf_file_id: 'pdf-ro-1',
+          isFrozen: true,
+          freezeReason: '21-day website publication notice is active.',
+          form_data: { Remarks: 'Initial text' },
+          signature_data: [
+            {
+              role: 'form_xiv.sign.gm_lre',
+              sig_permission: 'form_xiv.sign.gm_lre',
+              userName: 'GM LRE',
+              signatureText: 'GM LRE',
+              signedAt: '2026-12-01T10:00:00.000Z',
+            },
+          ],
+          form_submitted_at: null,
+        },
+        fields: [
+          {
+            id: 'f-1',
+            field_key: 'Remarks',
+            field_type: 'text',
+            label: 'Remarks',
+            is_required: false,
+            display_order: 1,
+          },
+        ],
+        signatures: [
+          {
+            id: 'sig-1',
+            sig_permission: 'form_xiv.sign.gm_lre',
+            role: 'form_xiv.sign.gm_lre',
+            is_required: true,
+            display_order: 1,
+          },
+          {
+            id: 'sig-2',
+            sig_permission: 'form_xiv.sign.hq_officer',
+            role: 'form_xiv.sign.hq_officer',
+            is_required: true,
+            display_order: 2,
+          },
+        ],
+        userRoles: ['GM_LRE'],
+        userPermissions: ['*'],
+        userName: 'GM LRE',
+      }),
+    })
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    render(
+      <DocumentWorkspaceModal
+        isOpen={true}
+        onOpenChange={vi.fn()}
+        templateCode="FORM_XIV"
+        businessId="app-ro-1"
+        readOnly={true}
+        readOnlyReason="Locked during 21-day publication freeze."
+      />,
+      { wrapper: createQueryWrapper() },
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-file-preview')).toHaveTextContent('pdf-ro-1')
+    })
+
+    // Lock banner visible
+    const banner = screen.getByTestId('workspace-readonly-banner')
+    expect(banner).toHaveTextContent('Locked during 21-day publication freeze.')
+
+    // FilePreview + Word (.docx) + PDF downloads remain active
+    expect(screen.getByRole('button', { name: /Word \(\.docx\)/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^PDF$/i })).toBeEnabled()
+
+    // Generate / Regenerate / Sign buttons hidden
+    expect(screen.queryByRole('button', { name: /Regenerate/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Generate Document/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Sign Document/i })).toBeNull()
+
+    // Completed signature still shown; expand Additional Information to verify DynamicForm is locked
+    expect(screen.getByText('Signed By:')).toBeInTheDocument()
+    expect(screen.getByText('Submitted & Locked')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Additional Information/i }))
+    expect(screen.getByText('Form Submitted & Locked')).toBeDisabled()
+
+    // Only initial POST /api/document-engine/workspace fired (no auto-generate)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('activates readOnly automatically from server data.isFrozen even when readOnly prop is omitted and skips auto-generate', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        currentState: 'WEBSITE_PUBLICATION',
+        isFrozen: true,
+        freezeReason: 'Server freeze active',
+        instance: {
+          id: 'inst-srv-ro-1',
+          status: 'DRAFT',
+          pdf_file_id: null,
+          generated_docx_path: null,
+          form_data: {},
+          signature_data: [],
+          form_submitted_at: null,
+        },
+        fields: [],
+        signatures: [],
+        userRoles: ['GM_LRE'],
+        userPermissions: ['*'],
+        userName: 'GM LRE',
+      }),
+    })
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    render(
+      <DocumentWorkspaceModal
+        isOpen={true}
+        onOpenChange={vi.fn()}
+        templateCode="FORM_XIV"
+        businessId="app-srv-ro-1"
+      />,
+      { wrapper: createQueryWrapper() },
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('workspace-readonly-banner')).toHaveTextContent(
+        'Server freeze active',
+      )
+    })
+
+    // Empty state must NOT show Generate Document and must NOT auto-POST /generate
+    expect(screen.queryByRole('button', { name: /Generate Document/i })).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

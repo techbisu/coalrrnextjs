@@ -317,7 +317,7 @@ describe('EMPLOYMENT_APP FORM_VII and FORM_XVI as uploaded documents', () => {
   })
 })
 
-describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_SCRUTINY DOCUMENT_UPLOAD items', () => {
+describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_VERIFICATION DOCUMENT_UPLOAD items', () => {
   let mockRepo: IChecklistRepository
   let mockRegistry: ChecklistContextRegistry
   let mockDocRepo: any
@@ -335,7 +335,7 @@ describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_SCRUTINY DOCUMENT_UPLOAD i
       description: 'Physical on-the-spot declaration signed by the Area verification team, landowner, nominee, and 2 neighbour witnesses; upload the signed PDF scan here.',
       show_if: null,
       input_schema: {
-        stage_code: 'AREA_SCRUTINY',
+        stage_code: 'AREA_VERIFICATION',
         control_type: 'DOCUMENT_UPLOAD',
         requires_page_no: true,
         allowed_file_types: ['pdf'],
@@ -354,7 +354,7 @@ describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_SCRUTINY DOCUMENT_UPLOAD i
       description: 'Landowner physical on-the-spot relationship declaration signed by the landowner, nominee, 4 Area officials, and 2 neighbour witnesses; upload the signed PDF scan here.',
       show_if: null,
       input_schema: {
-        stage_code: 'AREA_SCRUTINY',
+        stage_code: 'AREA_VERIFICATION',
         control_type: 'DOCUMENT_UPLOAD',
         requires_page_no: true,
         allowed_file_types: ['pdf'],
@@ -430,26 +430,26 @@ describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_SCRUTINY DOCUMENT_UPLOAD i
     useCase = new GetChecklistStatusUseCase(mockRepo, mockRegistry, docAdapter)
   })
 
-  it('maps FORM_XV and FORM_XVA to AREA_SCRUTINY even without stage_code while keeping FORM_XVI in UNIT_VERIFICATION', () => {
+  it('maps FORM_XV and FORM_XVA to AREA_VERIFICATION via stage_code while keeping FORM_XVI in UNIT_VERIFICATION', () => {
     const stages = getStatutoryStagesForModule(MODULE_CODES.EMPLOYMENT_APP)
 
     expect(
       mapRuleToStatutoryStage(
-        { chk_code: 'FORM_XV', show_if: null, input_schema: { control_type: 'DOCUMENT_UPLOAD' } },
+        { chk_code: 'FORM_XV', show_if: null, input_schema: { control_type: 'DOCUMENT_UPLOAD', stage_code: 'AREA_VERIFICATION' } },
         stages,
       ).code,
-    ).toBe('AREA_SCRUTINY')
+    ).toBe('AREA_VERIFICATION')
 
     expect(
       mapRuleToStatutoryStage(
-        { chk_code: 'FORM_XVA', show_if: null, input_schema: { control_type: 'DOCUMENT_UPLOAD' } },
+        { chk_code: 'FORM_XVA', show_if: null, input_schema: { control_type: 'DOCUMENT_UPLOAD', stage_code: 'AREA_VERIFICATION' } },
         stages,
       ).code,
-    ).toBe('AREA_SCRUTINY')
+    ).toBe('AREA_VERIFICATION')
 
     expect(
       mapRuleToStatutoryStage(
-        { chk_code: 'FORM_XVI', show_if: null, input_schema: { control_type: 'DOCUMENT_UPLOAD' } },
+        { chk_code: 'FORM_XVI', show_if: null, input_schema: { control_type: 'DOCUMENT_UPLOAD', stage_code: 'UNIT_VERIFICATION' } },
         stages,
       ).code,
     ).toBe('UNIT_VERIFICATION')
@@ -475,7 +475,7 @@ describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_SCRUTINY DOCUMENT_UPLOAD i
     expect(result.value.stages.map((s: any) => s.code)).toEqual(['UNIT_VERIFICATION'])
   })
 
-  it('shows FORM_XV and FORM_XVA as mandatory editable DOCUMENT_UPLOAD items in AREA_SCRUTINY at AREA_VERIFICATION', async () => {
+  it('shows FORM_XV and FORM_XVA as mandatory editable DOCUMENT_UPLOAD items in AREA_VERIFICATION at AREA_VERIFICATION', async () => {
     mockRegistry.register(MODULE_CODES.EMPLOYMENT_APP, {
       resolve: vi.fn().mockResolvedValue({
         current_state: 'AREA_VERIFICATION',
@@ -491,7 +491,7 @@ describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_SCRUTINY DOCUMENT_UPLOAD i
     })
 
     expect(result.isSuccess).toBe(true)
-    const areaStage = result.value.stages.find((s: any) => s.code === 'AREA_SCRUTINY')
+    const areaStage = result.value.stages.find((s: any) => s.code === 'AREA_VERIFICATION')
     expect(areaStage).toBeDefined()
     expect(areaStage.status).toBe('CURRENT')
     expect(areaStage.isReadOnly).toBe(false)
@@ -502,7 +502,7 @@ describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_SCRUTINY DOCUMENT_UPLOAD i
       expect(item.type).toBe('DOCUMENT_UPLOAD')
       expect(item.templateCode).toBeUndefined()
       expect(item.generatedDocInfo).toBeUndefined()
-      expect(item.stageCode).toBe('AREA_SCRUTINY')
+      expect(item.stageCode).toBe('AREA_VERIFICATION')
       expect(item.isMandatory).toBe(true)
       expect(item.isSatisfied).toBe(false)
       expect(isGeneratedDocumentChecklistItem(item)).toBe(false)
@@ -511,7 +511,7 @@ describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_SCRUTINY DOCUMENT_UPLOAD i
     expect(mockDocRepo.findLatestByTemplateAndApplication).not.toHaveBeenCalled()
   })
 
-  it('retains FORM_XV and FORM_XVA read-only under AREA_SCRUTINY at HQ_SCREENING', async () => {
+  it('retains FORM_XV and FORM_XVA read-only under AREA_VERIFICATION at HQ_SCREENING', async () => {
     mockRegistry.register(MODULE_CODES.EMPLOYMENT_APP, {
       resolve: vi.fn().mockResolvedValue({
         current_state: 'HQ_SCREENING',
@@ -527,7 +527,7 @@ describe('EMPLOYMENT_APP FORM_XV and FORM_XVA as AREA_SCRUTINY DOCUMENT_UPLOAD i
     })
 
     expect(result.isSuccess).toBe(true)
-    const areaStage = result.value.stages.find((s: any) => s.code === 'AREA_SCRUTINY')
+    const areaStage = result.value.stages.find((s: any) => s.code === 'AREA_VERIFICATION')
     expect(areaStage).toBeDefined()
     expect(areaStage.status).toBe('COMPLETED')
     expect(areaStage.isReadOnly).toBe(true)

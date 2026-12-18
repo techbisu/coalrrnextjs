@@ -1,10 +1,11 @@
-import { ok, badRequest, serverError, unauthorized, readJson } from '@/app/api/_lib'
+import { ok, badRequest, forbidden, serverError, unauthorized, readJson } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { db } from '@/lib/db'
 import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { employmentConfig } from '@/core/config/employment.config'
 import { employmentRepository } from '@/infrastructure/di/modules/employment.di'
+import { workflowFreezeService } from '@/core/workflow/services/WorkflowFreezeService'
 
 function parseOptionalDate(value: unknown): Date | null | undefined {
   if (value === undefined) return undefined
@@ -104,6 +105,12 @@ export async function POST(
     const entityExists = await checkEntityExists(canonicalEntityType, entityId)
     if (!entityExists) {
       return badRequest(`Entity '${entityId}' not found for type '${canonicalEntityType}'`)
+    }
+
+    // Enforce generic workflow freeze lock
+    const freezeCheck = await workflowFreezeService.assertEntityUnfrozen(canonicalEntityType, entityId)
+    if (freezeCheck.isFailure) {
+      return forbidden(freezeCheck.error)
     }
 
     const repo = employmentRepository

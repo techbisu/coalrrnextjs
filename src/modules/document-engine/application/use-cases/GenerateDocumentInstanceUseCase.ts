@@ -4,12 +4,23 @@ import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepos
 import type { JobDispatcherService } from '@/core/jobs/services/JobDispatcherService'
 import { getTenantTransactionContext, runWithRequestContext } from '@/core/context/RequestContext'
 import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import {
+  WorkflowFreezeService,
+  workflowFreezeService,
+} from '@/core/workflow/services/WorkflowFreezeService'
+import {
+  resolveDocumentEntityType,
+  safeAssertEntityUnfrozen,
+} from '../utils/freezeGate'
 
 export interface GenerateDocumentInstanceDTO {
   instanceId: string
   tenantId?: string | null
   tenantContext?: TenantTransactionContext
   userId?: string
+  entityType?: string
+  moduleCode?: string
 }
 
 export interface GenerateDocumentInstanceResult {
@@ -20,10 +31,17 @@ export interface GenerateDocumentInstanceResult {
 }
 
 export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumentInstanceDTO, GenerateDocumentInstanceResult> {
+  private readonly hasCustomFreezeService: boolean
+  private readonly freezeService: WorkflowFreezeService
+
   constructor(
     private readonly instanceRepository: IDocumentInstanceRepository,
-    private readonly jobDispatcher: JobDispatcherService
-  ) {}
+    private readonly jobDispatcher: JobDispatcherService,
+    freezeService?: WorkflowFreezeService
+  ) {
+    this.hasCustomFreezeService = Boolean(freezeService)
+    this.freezeService = freezeService ?? workflowFreezeService
+  }
 
   async execute(request: GenerateDocumentInstanceDTO): Promise<Result<GenerateDocumentInstanceResult>> {
     try {
@@ -73,6 +91,26 @@ export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumen
       if (!existing) {
         return Fail('Document instance not found')
       }
+
+      // 0b. Generic workflow freeze gate before claiming generation lease or queuing
+      const resolvedEntityType = resolveDocumentEntityType({
+        instance: existing,
+        explicitEntityType: request.entityType,
+        explicitModuleCode: request.moduleCode,
+        fallbackEntityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      })
+      if (resolvedEntityType && existing.application_id) {
+        const freezeGate = await safeAssertEntityUnfrozen(
+          this.freezeService,
+          this.hasCustomFreezeService,
+          resolvedEntityType,
+          existing.application_id
+        )
+        if (freezeGate.isFailure) {
+          return Fail(freezeGate.error)
+        }
+      }
+
       if (existing.status === 'COMPLETED' || existing.status === 'FAILED') {
         return Ok({
           instanceId,

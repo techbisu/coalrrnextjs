@@ -55,6 +55,10 @@ vi.mock('@/lib/db', () => ({
       findFirst: vi.fn(),
       findMany: vi.fn(),
     },
+    land_owner: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
   },
 }))
 
@@ -350,56 +354,114 @@ describe('Phase 3 Statutory Document Resolvers (Remaining 11 Database Resolvers)
   // =========================================================================
   // 4. FormXIVResolver Tests
   // =========================================================================
-  describe('FormXIVResolver (Revenue Mutation & ECL Title Entry Report)', () => {
+  describe('FormXIVResolver (21-Day Statutory Website Publication Synopsis)', () => {
     let resolver: FormXIVResolver
 
     beforeEach(() => {
       resolver = new FormXIVResolver()
+      vi.mocked(db.plot_schedule.findMany).mockResolvedValue([])
+      vi.mocked(db.acq_proposal.findMany).mockResolvedValue([])
+      vi.mocked(db.acq_proposal.findFirst).mockResolvedValue(null as any)
+      vi.mocked(db.land_owner.findMany).mockResolvedValue([])
+      vi.mocked(db.form_i_claim.findMany).mockResolvedValue([])
     })
 
-    it('resolves revenue mutation details and MutationPlotsTable for 21-day public notice', async () => {
-      const mockProposal = {
-        proposal_id: 'prop-xiv-001',
-        proposal_no: 'PROP/KOC/2026/014',
-        mutation_order_no: 'MUT-ECL-889',
-        mutation_dt: new Date('2026-07-15'),
-        project: { proj_name: 'Kottadih OCP' },
-        area: { area_name: 'Pandaveswar Area' },
-        mine: { mine_name: 'Kottadih Colliery' },
-        plot_schedule: [
-          {
-            schedule_id: 401,
-            plot_no: '1904701LR401',
-            to_be_acquired_area: 4.5,
-            jl_no: '33',
-            mouza: { mouza_name: 'Chora', jl_no: '33' },
+    it('resolves all 20 employment synopsis fields from application, share_register, plot_schedule, and acq_proposal', async () => {
+      const pubStartSec = Math.floor(new Date(2026, 6, 15, 12, 0, 0).getTime() / 1000)
+
+      const mockApp = {
+        application_id: '11111111-1111-4111-8111-111111111114',
+        application_code: 'EMP/KOC/2026/014',
+        proj_cd: 'KOC-OCP',
+        nominee_name: 'Ramesh Mondal',
+        nominee_dob: new Date(1997, 2, 10),
+        nominee_category: 'General',
+        nominee_education: 'B.Sc',
+        nominee_address: 'Chora Colliery Quarters',
+        publication_data: { start_ts: pubStartSec },
+        form_v_data: {
+          nominee_father_name: 'Haradhan Mondal',
+          educational_passing_year: '2018',
+          educational_institute: 'Raniganj College',
+          technical_skills: 'Computer Diploma',
+          voter_card_no: 'WB/19/401/112233',
+          aadhaar_last4: '5678',
+        },
+        form_vi_data: {
+          relationship_with_landloser: 'Son',
+        },
+        project: { projCd: 'KOC-OCP', projNm: 'Kottadih OCP' },
+        nominee_pool: {
+          pooled_acreage: '4.5000',
+          relationship_with_landloser: 'Son',
+          land_owner: {
+            owner_id: 'owner-xiv-1',
+            full_name: 'Haradhan Mondal',
+            permanent_address: 'Vill: Chora, PO: Chora, Dist: Paschim Bardhaman',
           },
-        ],
-        mutation: [
-          {
-            mutation_no: 'MUT/BLLRO/2026/512',
-            total_area_mutated: 4.5,
-            mutation_date: new Date('2026-07-15'),
-          },
-        ],
+          nominee_pool_contribution: [
+            {
+              status: 'ACTIVE',
+              share_acres: '4.5000',
+              owner_id: 'owner-xiv-1',
+              form_i_claim_id: 'claim-xiv-1',
+              share_register: {
+                proposal_id: 'prop-xiv-001',
+                schedule_id: BigInt(401),
+                owner_id: 'owner-xiv-1',
+                claim_id: 'claim-xiv-1',
+              },
+            },
+          ],
+        },
       }
 
-      vi.mocked(db.acq_proposal.findFirst).mockResolvedValue(mockProposal as any)
+      vi.mocked(db.application.findFirst).mockResolvedValue(mockApp as any)
+      vi.mocked(db.plot_schedule.findMany).mockResolvedValue([
+        {
+          schedule_id: BigInt(401),
+          proposal_id: 'prop-xiv-001',
+          plot_no: '1904701LR401',
+          poss_status: 'TAKEN',
+          jl_no: '33',
+          mouza: { mouza_en: 'Chora', jl_no: '33' },
+        },
+      ] as any)
+      vi.mocked(db.acq_proposal.findMany).mockResolvedValue([
+        {
+          proposal_id: 'prop-xiv-001',
+          purpose_justification: 'Open Cast Coal Mining Operations',
+          project: { projNm: 'Kottadih OCP' },
+          area: { area_en: 'Pandaveswar Area' },
+          acqu_mode: { aquisition_method: 'CBA Act, 1957' },
+        },
+      ] as any)
+      vi.mocked(db.land_owner.findMany).mockResolvedValue([
+        { owner_id: 'owner-xiv-1', full_name: 'Haradhan Mondal' },
+      ] as any)
+      vi.mocked(db.form_i_claim.findMany).mockResolvedValue([
+        { id: 'claim-xiv-1', claimant_name: 'Haradhan Mondal' },
+      ] as any)
 
-      const result = await resolver.resolve('prop-xiv-001')
+      const result = await resolver.resolve('EMP/KOC/2026/014')
 
-      expect(result.fields.ProposalRef).toBe('PROP/KOC/2026/014')
-      expect(result.fields.MutationCaseNo).toBe('MUT/BLLRO/2026/512')
-      expect(result.fields.NewKhatianNoInFavorOfEcl).toContain('MUT-ECL-889')
-      expect(result.fields.TotalMutatedAreaAcres).toBe('4.5000')
-      expect(result.fields.RecordCorrectionDate).toBe('15/07/2026')
-      expect(result.fields.PublicationPeriodDays).toBe('21 Days')
-      expect(result.fields.ObjectionSubmissionAuthority).toContain('General Manager (L&RE), ECL HQ')
-
-      expect(result.tables.MutationPlotsTable).toBeDefined()
-      expect(result.tables.MutationPlotsTable.length).toBe(1)
-      expect(result.tables.MutationPlotsTable[0].PlotNo).toBe('LR 401')
-      expect(result.tables.MutationPlotsTable[0].MutatedAreaAcres).toBe('4.5000')
+      expect(result.fields.ProjectName).toBe('Kottadih OCP')
+      expect(result.fields.AreaName).toBe('Pandaveswar Area')
+      expect(result.fields.NomineeName).toBe('Ramesh Mondal')
+      expect(result.fields.NomineeFatherName).toBe('Haradhan Mondal')
+      expect(result.fields.TotalLandOffered).toBe('4.5000')
+      expect(result.fields.AcquisitionMode).toBe('CBA Act, 1957')
+      expect(result.fields.PurposeOfAcquisition).toBe('Open Cast Coal Mining Operations')
+      expect(result.fields.LandOwnerName).toBe('Haradhan Mondal')
+      expect(result.fields.RelationshipWithNominee).toBe('Son')
+      expect(result.fields.WebsitePublicationDate).toBe('15/07/2026')
+      expect(result.fields.IsUnderPhysicalPossession).toBe('Yes')
+      expect(result.fields.VoterCardNo).toBe('WB/19/401/112233')
+      expect(result.fields.VoterNo).toBe('WB/19/401/112233')
+      expect(result.fields.Status).toBe('RESOLVED')
+      expect(JSON.stringify(result.fields)).not.toContain('MUT/REV/2026/089')
+      expect(JSON.stringify(result.fields)).not.toContain('ECL-KHATIAN-901')
+      expect(JSON.stringify(result.fields)).not.toContain('"Area Name"')
     })
   })
 

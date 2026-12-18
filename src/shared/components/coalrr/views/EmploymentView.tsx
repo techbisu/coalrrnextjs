@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { SectionCard, StateBadge } from '@/shared/components/coalrr'
 import { MedicalBoardPanel } from '@/shared/components/coalrr/employment/MedicalBoardPanel'
+import { PublicationFreezeCountdownBanner } from '@/shared/components/coalrr/employment/PublicationFreezeCountdownBanner'
 import { ManualMilestonePanel, type Milestone } from '@/shared/components/coalrr/ManualMilestonePanel'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { formatNumber, calculateAge } from '@/lib/utils/formatters'
@@ -16,6 +17,8 @@ import {
 import { employmentConfig } from '@/core/config/employment.config'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
+import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
+import type { FreezeStatusDTO } from '@/core/workflow/repositories/IWorkflowFreezeRepository'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { GenericWorkflowActionCenter } from '@/shared/components/coalrr/workflow/GenericWorkflowActionCenter'
 import { UnifiedWorkflowTimeline } from '@/shared/components/coalrr/workflow/UnifiedWorkflowTimeline'
@@ -174,6 +177,12 @@ interface EmploymentApp {
   contributions: Contribution[]
   entry_ts: string
   updt_ts?: string | null
+  screening_data?: any
+  publication_expires_ts?: string | null
+  publication_data?: Record<string, any> | null
+  freezeStatus?: FreezeStatusDTO | null
+  form_xiv_pdf_file_id?: string | null
+  form_xiv_instance_id?: string | null
 }
 
 interface GateCheckItem {
@@ -444,7 +453,10 @@ export function EmploymentView() {
   const remainingJobs = formX?.remaining_jobs ?? (selected?.form_x_balance_jobs ?? 0)
   const formXPct = totalSanctionedJobs > 0 ? Math.min(100, (consumedJobs / totalSanctionedJobs) * 100) : 0
 
-  const isAppointed = selected?.state === 'APPOINTED' || !!selected?.job_serial_code
+  const isAppointed = selected?.state === EMPLOYMENT_STATES.APPOINTED || !!selected?.job_serial_code
+  const isRejected = selected?.state === EMPLOYMENT_STATES.REJECTED
+  const isWorkspaceFrozen = Boolean(selected?.freezeStatus?.isFrozen)
+  const isReadOnlyLocked = isWorkspaceFrozen || isAppointed || isRejected
   const permanentSerial =
     selected?.job_serial_code ||
     (isAppointed ? `JOB/${selected?.project_id}/${String(selected?.job_serial_no || 1).padStart(4, '0')}` : null)
@@ -453,6 +465,20 @@ export function EmploymentView() {
     setSelectedDocTemplate(templateCode)
     setDocWorkspaceOpen(true)
   }
+
+  const openFormXivWorkspace = () => {
+    setSelectedDocTemplate(DOCUMENT_TEMPLATES.FORM_XIV)
+    setDocWorkspaceOpen(true)
+  }
+
+  const showPublicationSection =
+    selected?.state === EMPLOYMENT_STATES.WEBSITE_PUBLICATION ||
+    Boolean(selected?.freezeStatus?.isFrozen) ||
+    selected?.state === EMPLOYMENT_STATES.APPOINTED
+
+  const showFormXivBarActions =
+    selected?.state === EMPLOYMENT_STATES.WEBSITE_PUBLICATION ||
+    selected?.state === EMPLOYMENT_STATES.APPOINTED
 
   return (
     <div className="space-y-6">
@@ -584,14 +610,51 @@ export function EmploymentView() {
                       Download Acknowledgment (PDF)
                     </a>
                   </Button>
+                  {showFormXivBarActions && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={openFormXivWorkspace}
+                        className="h-7 text-xs gap-1.5 font-medium"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-brand" />
+                        {t('preview_form_xiv_workspace', 'Preview Form-XIV Workspace')}
+                      </Button>
+                      {selected.form_xiv_pdf_file_id ? (
+                        <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium">
+                          <a
+                            href={`/api/files/${encodeURIComponent(selected.form_xiv_pdf_file_id)}/download?format=pdf`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Download className="h-3.5 w-3.5 text-brand" />
+                            {t('download_form_xiv_notice', 'Download Website Publication PDF (Form-XIV)')}
+                          </a>
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={openFormXivWorkspace}
+                          className="h-7 text-xs gap-1.5 font-medium"
+                        >
+                          <Download className="h-3.5 w-3.5 text-brand" />
+                          {t('download_form_xiv_notice', 'Download Website Publication PDF (Form-XIV)')}
+                        </Button>
+                      )}
+                    </>
+                  )}
                   {isAppointed && (
-                    <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium border-success-500/50 bg-success-50/50 text-success-800 dark:bg-success-950/30 dark:text-success-300 hover:bg-success-100">
+                    <Button variant="outline" size="sm" asChild className="h-7 text-xs gap-1.5 font-medium border-success/30 bg-success-soft text-success-soft-foreground hover:bg-success-soft/80">
                       <a
                         href={`/api/employment/documents/download-appointment-letter?application_id=${selected.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        <Download className="h-3.5 w-3.5 text-success-foreground" />
+                        <Download className="h-3.5 w-3.5 text-success-soft-foreground" />
                         Download Appointment Order (PDF)
                       </a>
                     </Button>
@@ -607,6 +670,20 @@ export function EmploymentView() {
                   />
                 </div>
               </div>
+
+              {showPublicationSection && (
+                <PublicationFreezeCountdownBanner
+                  applicationId={selected.id}
+                  currentState={selected.state}
+                  freezeStatus={selected.freezeStatus}
+                  publicationExpiresTs={selected.publication_expires_ts}
+                  publicationData={selected.publication_data}
+                  documentPdfFileId={selected.form_xiv_pdf_file_id}
+                  formXivPdfFileId={selected.form_xiv_pdf_file_id}
+                  onOpenDocumentWorkspace={openFormXivWorkspace}
+                  onPreviewWorkspace={openFormXivWorkspace}
+                />
+              )}
 
               {/* 4 Tabs: Dossier, Checklist, 9-Gates, Milestones */}
               <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full space-y-4">
@@ -869,6 +946,7 @@ export function EmploymentView() {
                     userId={selected.id}
                     title="M10 Statutory Clearances & Document Checklist"
                     description="Dynamic rules engine managing operational compliance, medical fitness, and legal verification"
+                    readonly={isReadOnlyLocked}
                     onChanged={() => {
                       qc.invalidateQueries({ queryKey: ['employment'] })
                       qc.invalidateQueries({ queryKey: ['employment-gates', selected.id] })
@@ -970,7 +1048,7 @@ export function EmploymentView() {
                         entityType={CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION}
                         entityId={selected.id}
                         milestones={milestones}
-                        readOnly={false}
+                        readOnly={isReadOnlyLocked}
                         onAddSubmit={async (m) => {
                           await addMilestoneMutation.mutateAsync(m)
                         }}
@@ -984,7 +1062,7 @@ export function EmploymentView() {
                   <MedicalBoardPanel
                     applicationId={selected.id}
                     currentState={selected.state}
-                    screeningData={selected.screening_data}
+                    readOnly={isReadOnlyLocked}
                     onUpdate={() => {
                       qc.invalidateQueries({ queryKey: ['employment'] })
                       qc.invalidateQueries({ queryKey: ['employment-gates', selected.id] })
@@ -1298,6 +1376,8 @@ export function EmploymentView() {
           }}
           templateCode={selectedDocTemplate}
           businessId={selected.id}
+          readOnly={isReadOnlyLocked}
+          readOnlyReason={selected?.freezeStatus?.reason ?? undefined}
         />
       )}
     </div>

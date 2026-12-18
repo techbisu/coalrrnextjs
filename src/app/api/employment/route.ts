@@ -5,6 +5,11 @@ import { NomineePoolThresholdCalculator, EMPLOYMENT_GATE_ACRES } from '@/lib/eng
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { employmentLedgerTemporalService } from '@/modules/employment/services/EmploymentLedgerTemporalService'
+import { employmentConfig } from '@/core/config/employment.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
+import { documentInstanceRepository } from '@/infrastructure/di/modules/document-engine.di'
+import { workflowFreezeService } from '@/core/workflow/services/WorkflowFreezeService'
 
 const thresholdCalc = new NomineePoolThresholdCalculator()
 
@@ -75,6 +80,37 @@ export async function GET(_req: NextRequest) {
       formXMap.set(pId, await employmentLedgerTemporalService.getFormXStatus(pId))
     }
 
+    // Batched freeze status + Form-XIV lookup (zero N+1)
+    const appIds = apps.map((a) => a.application_id)
+    const expiresAtTsByEntity = Object.fromEntries(
+      apps.map((a) => [
+        a.application_id,
+        a.publication_expires_ts ? Number(a.publication_expires_ts) : null,
+      ])
+    )
+    const [freezeStatusByApp, formXivInstances] = await Promise.all([
+      workflowFreezeService.getFreezeStatusBatch(
+        CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        appIds,
+        {
+          windowDays: employmentConfig.publicationWindowDays,
+          expiresAtTsByEntity,
+        }
+      ),
+      appIds.length > 0
+        ? documentInstanceRepository.findManyByTemplateCode(DOCUMENT_TEMPLATES.FORM_XIV)
+        : Promise.resolve([]),
+    ])
+
+    const formXivByApp = new Map<string, { pdf_file_id: string | null; document_instance_id: string }>()
+    for (const inst of formXivInstances) {
+      if (!inst.application_id || formXivByApp.has(inst.application_id)) continue
+      formXivByApp.set(inst.application_id, {
+        pdf_file_id: inst.pdf_file_id ?? null,
+        document_instance_id: inst.document_instance_id,
+      })
+    }
+
     const result = apps.map((a) => {
       const contributions = a.nominee_pool?.nominee_pool_contribution ?? []
       const shares = contributions.map((c) => c.share_acres.toString())
@@ -82,6 +118,18 @@ export async function GET(_req: NextRequest) {
 
       const pFormIX = formIXMap.get(a.proj_cd)
       const pFormX = formXMap.get(a.proj_cd)
+      const freezeStatus = freezeStatusByApp[a.application_id] ?? {
+        isFrozen: false,
+        freezeId: null,
+        freezeType: null,
+        reason: null,
+        createdAtTs: null,
+        expiresAtTs: null,
+        remainingSeconds: 0,
+        totalWindowDays: employmentConfig.publicationWindowDays,
+        windowElapsed: false,
+      }
+      const formXiv = formXivByApp.get(a.application_id)
 
       return {
         id: a.application_id,
@@ -148,6 +196,11 @@ export async function GET(_req: NextRequest) {
             poss_gate_passed: (plotSchedule?.poss_status || 'NOT_INITIATED') === 'TAKEN',
           }
         }),
+        publication_expires_ts: a.publication_expires_ts ? String(a.publication_expires_ts) : null,
+        publication_data: a.publication_data ?? null,
+        freezeStatus,
+        form_xiv_pdf_file_id: formXiv?.pdf_file_id ?? null,
+        form_xiv_instance_id: formXiv?.document_instance_id ?? null,
         entry_ts: String(a.entry_ts),
         updt_ts: a.updt_ts ? String(a.updt_ts) : null,
       }

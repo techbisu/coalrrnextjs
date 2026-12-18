@@ -1,19 +1,27 @@
 ---
-updated: 2026-12-16T14:15:00+05:30
+updated: 2026-12-18T04:20:00Z
 ---
 
 # Project State
 
 ## Current Position
 
-**Milestone:** m2-dp-mode6-hardening
-**Phase:** 17 In Progress (`17-01` & `17-02` executed on disk; `17-03`–`17-03C` Production-Readiness Slice Waves 3–5 ready; deferred `17-04` Wave 6; Phase 18 `18-01`–`18-09` Planned; Phase 19 `19-01`–`19-05` Planned, 0/5 executed)
-**Status:** Phase 17 Wave 2 (`17-02-PLAN.md`) executed on disk (`2/6` plans done; uncommitted pending review; `M117` & `M118` ready for manual DB review)
-**Plan:** `17-02` executed on disk (14 `src/` files + `acq-mode.test.ts` + `README.md` edited; `M118_convergence_dp_payment_ready.sql` + `17-02-SUMMARY.md` created); `17-03` next.
+**Milestone:** form-xiv-publication-freeze-hardening (Phase 17 Production-Readiness Slice committed on `biswajit`; Phase 20 Complete & Verified)
+**Phase:** 20 Complete (`20-01`–`20-04` executed & verified in `20-VERIFICATION.md`, `4/4` Complete; Phase 17 Production-Readiness Slice `17-01`–`17-03C` complete & committed on `biswajit` with `17-04` deferred post-production; Phase 18 `18-01`–`18-09` Planned; Phase 19 `19-01`–`19-05` Planned, 0/5 executed)
+**Status:** Phase 20 Complete (`4/4` plans verified on disk: `npx tsc --noEmit` exit `0`, 14/14 Vitest files / `161 passed | 1 skipped (162)`; `db/migrations/M119_align_form_xiv_template_and_signatures.sql`, `prisma/seed/translations.seed.ts` / `translations.bn.ts`, and `db/migrations/M117`/`M118` await manual DB application outside the sandbox)
+**Plan:** `20-04` & `20-VERIFICATION.md` complete (`20-01`–`20-04` verified on disk; Phase 17 `17-01`–`17-03C` committed & pushed on `biswajit` in `10134bce`, follow-up `cc8f336e`).
 
 ## Last Action
 
-Executed **Phase 17 Wave 2 (`17-02-PLAN.md`)** on disk (uncommitted by request; `M118` SQL authored for manual DBA review and not executed):
+Verified and completed **Phase 20 (`FORM_XIV Synopsis Resolver Fix, docx-engine Auto-Generation, 21-Day Timer & Proposal Freeze Lock`, `20-01`–`20-04`)** with [20-VERIFICATION.md](file:///d:/coalrrnextjs/.gsd/phases/20/20-VERIFICATION.md) (`22/22` must-haves verified on disk; `npx tsc --noEmit` exit `0`; consolidated 14 Vitest suites: `14/14` files passed, `161 passed | 1 DB-gated skipped`). Note: `db/migrations/M119_align_form_xiv_template_and_signatures.sql` + `translations` seed (`translations.seed.ts` / `translations.bn.ts`) + `db/migrations/M119` await manual DB application outside the sandbox before git commit/push:
+- `20-01` (Wave 1): Rewrote `FormXIVResolver` to resolve all 20 real placeholders from `employment.application`, `nominee_pool`, `share_register`, `plot_schedule`, `acq_proposal`, and `land_owner` (plus `VoterNo` and batch-fetched plot/proposal data), cleaned split `{AcquisitionMode}` XML runs in `Form-XIV-Template.docx`, aligned `document_template.seed.ts` + `document_template_signature.seed.ts` (preserving `HQ_VETTING`), authored manual SQL `db/migrations/M119_align_form_xiv_template_and_signatures.sql`, and updated `FormXIVResolver.test.ts` + `StatutoryResolversPhase3.test.ts`.
+- `20-02` (Wave 2): Added `WorkflowModulePlugin.resolveFreezeWindow` SPI (`types.ts`), `IWorkflowFreezeRepository` / `PrismaWorkflowFreezeRepository` / `WorkflowFreezeService`, closed `WorkflowSpineEngine.route()` publish bypass in `handleEmploymentTransition` with idempotent `WEBSITE_PUBLICATION` freeze + `publication_expires_ts` + `EMPLOYMENT_NOTICE_PUBLISHED` + idempotent `FORM_XIV` `docx-engine` auto-generation, aligned single-tx `PublishEmploymentApplicationUseCase.ts`, wired `workflow.di.ts` + `employment.di.ts`, enforced freeze lock on `WorkflowSpineEngine` (`route`/`claim`/`releaseClaim`) with post-expiry `APPOINT` auto-clear, exposed `freezeStatus` in `WorkflowHeaderService`, hardened `noticeWindowCleared` / `CheckApplicationGatesUseCase` Gate 4 / `employmentPublicationSweep.job.ts` with `nowEpoch()` and `capa_status` grievance guard, and updated `PublishEmploymentApplication.test.ts`.
+- `20-03` (Wave 3): Enforced freeze lock across `UpdateChecklistSubmissionUseCase.ts`, `SaveDocumentFormUseCase.ts`, `SignDocumentUseCase.ts`, `GenerateDocumentInstanceUseCase.ts`, `/api/document-engine/*` (403 mapping), `/api/milestones/[entityType]/[entityId]` (`POST`/`PATCH`/`DELETE`), `/api/employment/[id]/medical-board` (`PATCH`), and `/api/employment/[id]` (`PATCH`); added frozen read-only passthrough in `StartDocumentWorkspaceUseCase.ts`; exposed batched `freezeStatus`, `form_xiv_pdf_file_id`, and `form_xiv_instance_id` on `/api/employment/[id]` `GET` and `/api/employment` `GET`; and added `freeze-lock-enforcement.test.ts`.
+- `20-04` (Wave 4): Added `readOnly` + `readOnlyReason` mode to `DocumentWorkspaceModal.tsx`, built `PublicationFreezeCountdownBanner.tsx` (21-day live countdown + Form-XIV workspace preview + `/api/files/[fileId]/download?format=pdf`), propagated freeze locks and `readonly` across `GenericWorkflowActionCenter.tsx` (hiding unsupported `Review`), `EmploymentView.tsx`, `MedicalBoardPanel.tsx`, `GenericChecklistWorkspace.tsx`, and `ManualMilestonePanel.tsx`, added trilingual (`en`/`hi`/`bn`) seeds in `translations.seed.ts` + `translations.bn.ts`, updated `docs/employment.md`, and added `PublicationFreezeBanner.test.tsx` + `DocumentWorkspaceModal.test.tsx`.
+
+Prior action completed, verified, and pushed **Phase 17 Production-Readiness Slice (`17-01`–`17-03C`)** on branch `biswajit` (19 suites / 250 passed, 1 skipped) in commit `10134bce` (followed by `cc8f336e`); `17-04-PLAN.md` (Modes 3/4/5 separation) remains deferred post-production (`M120+` when unlocked, since `M119` is now used by Form-XIV).
+
+Prior action executed **Phase 17 Wave 2 (`17-02-PLAN.md`)** on disk (uncommitted by request; `M118` SQL authored for manual DBA review and not executed):
 - `src/modules/land-acquisition/workflow/landAcquisition.guards.ts` & `src/application/use-cases/land-acquisition/AdvanceLandAcquisitionWorkflowUseCase.ts` — fail-closed `deedVerified` (removed `ctx.meta.deed_reg_no` bypass), `FORM_VII` `WORKFLOW_STAGE.DRAFTING` / `CROSS_COLLIERY_VERIFICATION` signature lookup, removed duplicate deed check + stripped `bypassGuards`/`autoProgressed`
 - `src/core/workflow/services/ManualMilestoneService.ts`, `src/app/api/workflow/spine/route/route.ts`, `src/core/workflow/spine/engine.ts`, `src/core/workflow/services/ProposalMilestoneProgressionService.ts` — atomic `deed_reg_no` + `deed_reg_dt` persistence (`P2002` guard) before milestone auto-progression, HTTP 403 + stripping of reserved `meta` keys on `/api/workflow/spine/route`, `accessMode === 'user'` anti-spoof guard in `engine.ts` with `worker` scope propagation for server progression
 - `src/core/workflow/flows/landAcquisition.flow.ts`, `src/lib/utils/acq-mode.ts`, `src/modules/land-acquisition/application/use-cases/FreezeAcquisitionBaselineUseCase.ts`, `src/modules/land-acquisition/services/SatelliteFreezeService.ts`, `tests/unit/lib/acq-mode.test.ts` — D2/D3/D5 flow gates (`EXECUTE_DEED` manual, `FORWARD_PAYMENT` & `APPLY_MUTATION` & `PUBLISH` requiredMilestones/guards), shared DB-valid `chk_sf_event` normalizers (`S9_NOTIFIED`, `S19_NOTIFIED`, `DEED_EXECUTED`)
@@ -48,12 +56,13 @@ Key deliverables in 16.08:
 
 ## Next Steps
 
-1. Review & execute `db/migrations/M117_dp_milestone_alignment_and_deps.sql` and `db/migrations/M118_convergence_dp_payment_ready.sql` manually against PostgreSQL, then continue Phase 17 Production-Readiness M2 Slice Waves 3–5 (`17-03-PLAN.md` -> `17-03B-PLAN.md` -> `17-03C-PLAN.md`), running `npx prisma db pull && npx prisma generate` after manual DB migration review if needed.
-2. Keep Phase 17 Wave 6 (`17-04-PLAN.md` — Modes 3/4/5 separation + `M119` SQL) deferred post-production unless explicitly unlocked by user decision.
-3. Execute Phase 18 Waves 1–8 (`18-01-PLAN.md`–`18-09-PLAN.md`) in dependency order (`18-01` -> `18-02` -> `18-03` -> `18-04` -> `18-05` -> `[18-06 || 18-07]` -> `18-08` -> `18-09`), preserving Phase 17 cross-note invariants on shared files.
-4. Execute Phase 19 Waves 1–4 (`19-01-PLAN.md`–`19-05-PLAN.md`, 0/5 executed) in dependency order (`19-01` -> `[19-02 || 19-03]` -> `19-04` -> `19-05`).
-5. Regenerate `.agent-memory/schema-map.md` via `npx tsx scripts/audit/generate-schema-memory.ts` once `DATABASE_URL` password authentication is restored, and run `npx vitest run tests/unit/memory/schema-memory-fresh.test.ts` + `npx tsc --noEmit`.
-6. Resume remaining Phase 14 Wave 6 (`14.10`) and Phase 16 roadmap reconciliation (`ROADMAP.md` Phase 16 checkboxes).
+1. Review & execute manual SQL migrations `db/migrations/M117_dp_milestone_alignment_and_deps.sql`, `db/migrations/M118_convergence_dp_payment_ready.sql`, and `db/migrations/M119_align_form_xiv_template_and_signatures.sql` against PostgreSQL (per DEC-1), running `npx prisma db pull && npx prisma generate` after DB execution if schema sync is needed.
+2. Run DB translation seeding (`prisma/seed/translations.seed.ts` / `prisma/seed/translations.bn.ts`) and verify Phase 20 changes (`20-01`–`20-04`) before creating the git commit and pushing to `biswajit`.
+3. Keep Phase 17 Wave 6 (`17-04-PLAN.md` — Modes 3/4/5 separation; renumber SQL to `M120+` when unlocked since `M119` is now used by Form-XIV) deferred post-production unless explicitly unlocked by user decision.
+4. Execute Phase 18 Waves 1–8 (`18-01-PLAN.md`–`18-09-PLAN.md`, 0/9 executed) in dependency order (`18-01` -> `18-02` -> `18-03` -> `18-04` -> `18-05` -> `[18-06 || 18-07]` -> `18-08` -> `18-09`), preserving Phase 17 and Phase 20 cross-note invariants on shared files.
+5. Execute Phase 19 Waves 1–4 (`19-01-PLAN.md`–`19-05-PLAN.md`, 0/5 executed) in dependency order (`19-01` -> `[19-02 || 19-03]` -> `19-04` -> `19-05`).
+6. Regenerate `.agent-memory/schema-map.md` via `npx tsx scripts/audit/generate-schema-memory.ts` once `DATABASE_URL` password authentication is restored, and run `npx vitest run tests/unit/memory/schema-memory-fresh.test.ts` + `npx tsc --noEmit`.
+7. Resume remaining Phase 14 Wave 6 (`14.10`) and Phase 16 roadmap reconciliation (`ROADMAP.md` Phase 16 checkboxes).
 
 ## Active Decisions
 

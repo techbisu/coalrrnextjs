@@ -181,7 +181,7 @@ export function ManualMilestonePanel({
 
   const isTerminal = Boolean(
     summary?.currentState?.stateCode &&
-    ['PUBLISHED', 'REJECTED', 'CLOSED', 'ARCHIVED'].includes(summary.currentState.stateCode.toUpperCase())
+    ['PUBLISHED', 'APPOINTED', 'REJECTED', 'CLOSED', 'ARCHIVED'].includes(summary.currentState.stateCode.toUpperCase())
   )
 
   const isClaimedByMe = Boolean(
@@ -418,8 +418,21 @@ export function ManualMilestonePanel({
         </div>
       </div>
 
-      {hasActiveProcess && !isClaimedByMe && (
-        <div className="flex items-center gap-2 p-3 text-xs bg-warning-500/10 border border-warning-500/30 text-warning-700 dark:text-warning-400 rounded-lg">
+      {readOnly ? (
+        <div
+          role="status"
+          data-testid="milestones-readonly-banner"
+          className="flex items-center gap-2 p-3 text-xs bg-warning-soft border border-warning/30 text-warning-soft-foreground rounded-lg"
+        >
+          <Lock className="h-4 w-4 shrink-0" />
+          <span>
+            {t('milestones_ui.locked_readonly', {
+              defaultValue: 'Milestones are locked in read-only mode while the record is frozen or finalized.',
+            })}
+          </span>
+        </div>
+      ) : hasActiveProcess && !isClaimedByMe ? (
+        <div className="flex items-center gap-2 p-3 text-xs bg-warning-soft border border-warning/30 text-warning-soft-foreground rounded-lg">
           <Lock className="h-4 w-4 shrink-0" />
           <span>
             {isTerminal
@@ -429,7 +442,7 @@ export function ManualMilestonePanel({
               : t('milestones_ui.other_claimant_lock', { defaultValue: `Workflow process is claimed by ${claimantName}. Only the claimant or administrator can add, edit, or delete milestones.` })}
           </span>
         </div>
-      )}
+      ) : null}
 
       <CardContent className="p-0">
         {milestones.length === 0 ? (

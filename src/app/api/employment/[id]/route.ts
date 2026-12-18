@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { ok, badRequest, notFound, serverError, readJson } from '../../_lib'
+import { ok, badRequest, notFound, forbidden, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, hasPermission } from '@/core/authorization/utils/auth-user-guards'
@@ -7,6 +7,11 @@ import { advanceEmploymentWorkflowUseCase } from '@/infrastructure/di/modules/em
 import { PatchEmploymentApplicationSchema } from '@/shared/schemas/employment-application.schema'
 import { ProposalDraftSchema } from '@/shared/schemas/employment-application.schema'
 import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
+import { employmentConfig } from '@/core/config/employment.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { DOCUMENT_TEMPLATES } from '@/core/config/document-engine.config'
+import { documentInstanceRepository } from '@/infrastructure/di/modules/document-engine.di'
+import { workflowFreezeService } from '@/core/workflow/services/WorkflowFreezeService'
 import { z } from 'zod'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -37,6 +42,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return badRequest(
         'UNAUTHORIZED_ROLE: GM_LRE, LAND_OFFICER_LRE, employment.approve, or employment.reject required'
       )
+    }
+
+    // ── Enforce generic 21-day publication freeze lock (fail closed) ──
+    const freezeCheck = await workflowFreezeService.assertEntityUnfrozen(
+      CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+      app.application_id
+    )
+    if (freezeCheck.isFailure) {
+      return forbidden(freezeCheck.error)
     }
 
     // ── Separate data edits from workflow transitions ──
@@ -203,13 +217,44 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!app) return notFound('Employment application not found')
 
     const projectClient = db.project
-    const project = await projectClient.findUnique({ where: { projCd: app.proj_cd } })
+    const [project, freezeStatus, formXivInstance] = await Promise.all([
+      projectClient.findUnique({ where: { projCd: app.proj_cd } }),
+      workflowFreezeService.getFreezeStatus(
+        CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        app.application_id,
+        {
+          windowDays: employmentConfig.publicationWindowDays,
+          expiresAtTsOverride: app.publication_expires_ts
+            ? Number(app.publication_expires_ts)
+            : null,
+        }
+      ),
+      documentInstanceRepository.findLatestByTemplateAndApplication(
+        DOCUMENT_TEMPLATES.FORM_XIV,
+        app.application_id
+      ),
+    ])
 
-    return ok({
+    const payload = {
       ...app,
       id: app.application_id,
       mst_project: project || null,
-    })
+      entry_ts: app.entry_ts ? String(app.entry_ts) : null,
+      updt_ts: app.updt_ts ? String(app.updt_ts) : null,
+      publication_expires_ts: app.publication_expires_ts
+        ? String(app.publication_expires_ts)
+        : null,
+      publication_data: app.publication_data ?? null,
+      freezeStatus,
+      form_xiv_pdf_file_id: formXivInstance?.pdf_file_id ?? null,
+      form_xiv_instance_id: formXivInstance?.document_instance_id ?? null,
+    }
+
+    return ok(
+      JSON.parse(
+        JSON.stringify(payload, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))
+      )
+    )
   } catch (e) {
     return serverError('Failed to fetch employment application', e instanceof Error ? e.message : String(e))
   }

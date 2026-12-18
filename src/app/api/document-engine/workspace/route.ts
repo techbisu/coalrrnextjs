@@ -42,7 +42,9 @@ async function handleWorkspace(
   applicationId: string,
   extraData: any,
   user: AuthorizedApiUser,
-  contextId?: string
+  contextId?: string,
+  entityType?: string,
+  moduleCode?: string
 ) {
   if (!templateCode || !applicationId) {
     return badRequest('templateCode and applicationId are required')
@@ -70,12 +72,18 @@ async function handleWorkspace(
         extraData: extraData || {},
         userId,
         contextId,
+        entityType,
+        moduleCode,
         tenantId,
         tenantContext,
       })
 
       if (result.isFailure) {
-        return serverError(result.error as string)
+        const err = String(result.error || '')
+        if (err.includes('ENTITY_FROZEN')) {
+          return forbidden(err)
+        }
+        return serverError(err)
       }
 
       const instance = result.value
@@ -258,16 +266,22 @@ async function handleWorkspace(
       }))
 
       const activeGeneratedFileId: string | null = instance.generated_docx_path || null
+      const isFrozen = Boolean((instance as any).isFrozen)
+      const freezeReason = (instance as any).freezeReason ?? null
 
       return ok({
         success: true,
         currentState,
+        isFrozen,
+        freezeReason,
         instance: {
           id: (instance as any).document_instance_id || instance.id,
           template_code: instance.template_code,
           application_id: instance.application_id,
           generated_docx_path: activeGeneratedFileId,
           pdf_file_id: (instance as any).pdf_file_id || null,
+          isFrozen,
+          freezeReason,
           form_data: {
             ...(instance.resolver_fields_json && typeof instance.resolver_fields_json === 'object' ? {
               AdjacentCollieryName: (instance.resolver_fields_json as any).AdjacentCollieryName !== '[Adjacent Colliery Name]'
@@ -379,6 +393,8 @@ export async function POST(req: NextRequest) {
     const templateCode = String(body.templateCode || body.template_code || searchParams.get('templateCode') || '').trim()
     const applicationId = String(body.applicationId || body.application_id || searchParams.get('applicationId') || searchParams.get('scheduleId') || '').trim()
     const contextId = body.contextId || body.context_id || searchParams.get('contextId') || searchParams.get('context_id') || undefined
+    const entityType = body.entityType || body.entity_type || searchParams.get('entityType') || searchParams.get('entity_type') || undefined
+    const moduleCode = body.moduleCode || body.module_code || searchParams.get('moduleCode') || searchParams.get('module_code') || undefined
     const extraData = body.extraData || body.extra_data || {}
 
     if (!templateCode || !applicationId) {
@@ -395,7 +411,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return await handleWorkspace(templateCode, applicationId, extraData, auth.user, contextId)
+    return await handleWorkspace(templateCode, applicationId, extraData, auth.user, contextId, entityType, moduleCode)
   } catch (err: any) {
     console.error('[DocumentWorkspaceAPI POST] Error:', err)
     return serverError(err.message || 'Failed to process document workspace')

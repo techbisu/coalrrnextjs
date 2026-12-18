@@ -105,12 +105,12 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
   })
 
   describe('1. Statutory Stage & Rule Mapping for EMPLOYMENT_APP and COMPENSATION_PAYROLL', () => {
-    it('returns 3 statutory stages for EMPLOYMENT_APP: UNIT_VERIFICATION, AREA_SCRUTINY, HQ_SANCTION', () => {
+    it('returns 3 statutory stages for EMPLOYMENT_APP: UNIT_VERIFICATION, AREA_VERIFICATION, HQ_SCREENING', () => {
       const stages = getStatutoryStagesForModule(MODULE_CODES.EMPLOYMENT_APP)
       expect(stages).toHaveLength(3)
       expect(stages[0].code).toBe('UNIT_VERIFICATION')
-      expect(stages[1].code).toBe('AREA_SCRUTINY')
-      expect(stages[2].code).toBe('HQ_SANCTION')
+      expect(stages[1].code).toBe('AREA_VERIFICATION')
+      expect(stages[2].code).toBe('HQ_SCREENING')
     })
 
     it('returns 3 statutory stages for COMPENSATION_PAYROLL: UNIT_STAGE, AREA_STAGE, HQ_DISBURSEMENT', () => {
@@ -129,11 +129,11 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
       expect(unitStage.currentOrder).toBe(1)
 
       const areaStage = resolveCurrentStatutoryStageOrder(stages, 'ScrutinyPassed')
-      expect(areaStage.currentStage.code).toBe('AREA_SCRUTINY')
+      expect(areaStage.currentStage.code).toBe('AREA_VERIFICATION')
       expect(areaStage.currentOrder).toBe(2)
 
       const hqStage = resolveCurrentStatutoryStageOrder(stages, 'DirectorPersonnelSanctioned')
-      expect(hqStage.currentStage.code).toBe('HQ_SANCTION')
+      expect(hqStage.currentStage.code).toBe('HQ_SCREENING')
       expect(hqStage.currentOrder).toBe(3)
     })
 
@@ -155,11 +155,11 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
 
     it('maps statutory rules to stages based on input_schema.stage_code or form code', () => {
       const empStages = getStatutoryStagesForModule(MODULE_CODES.EMPLOYMENT_APP)
-      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_V' }, empStages).code).toBe('UNIT_VERIFICATION')
-      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_VI' }, empStages).code).toBe('UNIT_VERIFICATION')
-      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_B' }, empStages).code).toBe('UNIT_VERIFICATION')
-      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_C' }, empStages).code).toBe('AREA_SCRUTINY')
-      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_VIII' }, empStages).code).toBe('AREA_SCRUTINY')
+      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_V', input_schema: { stage_code: 'UNIT_VERIFICATION' } }, empStages).code).toBe('UNIT_VERIFICATION')
+      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_VI', input_schema: { stage_code: 'UNIT_VERIFICATION' } }, empStages).code).toBe('UNIT_VERIFICATION')
+      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_B', input_schema: { stage_code: 'UNIT_VERIFICATION' } }, empStages).code).toBe('UNIT_VERIFICATION')
+      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_C', input_schema: { stage_code: 'AREA_VERIFICATION' } }, empStages).code).toBe('AREA_VERIFICATION')
+      expect(mapRuleToStatutoryStage({ chk_code: 'FORM_VIII', input_schema: { stage_code: 'AREA_VERIFICATION' } }, empStages).code).toBe('AREA_VERIFICATION')
 
       const payrollStages = getStatutoryStagesForModule(MODULE_CODES.COMPENSATION_PAYROLL)
       expect(mapRuleToStatutoryStage({ chk_code: 'FORM_XI' }, payrollStages).code).toBe('UNIT_STAGE')
@@ -346,7 +346,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entityId: 'app-001',
           flowCode: 'EMPLOYMENT_APP',
-          initialState: EMPLOYMENT_STATES.UNIT_VERIFICATION,
+          initialState: EMPLOYMENT_STATES.PROPOSAL_DRAFTED,
         },
         mockPrisma.client
       )
@@ -389,7 +389,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entityId: 'app-002',
           flowCode: 'EMPLOYMENT_APP',
-          initialState: EMPLOYMENT_STATES.UNIT_VERIFICATION,
+          initialState: EMPLOYMENT_STATES.PROPOSAL_DRAFTED,
         },
         mockPrisma.client
       )
@@ -429,7 +429,7 @@ describe('Employment and Payroll Workflow Checklist & Signature Gating Suite (Ph
           entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entityId: 'app-003',
           flowCode: 'EMPLOYMENT_APP',
-          initialState: EMPLOYMENT_STATES.UNIT_VERIFICATION,
+          initialState: EMPLOYMENT_STATES.PROPOSAL_DRAFTED,
         },
         mockPrisma.client
       )

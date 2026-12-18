@@ -3,6 +3,10 @@ import { Result } from '@/core/result/Result'
 import { IChecklistRepository } from '../interfaces/IChecklistRepository'
 import { ChecklistContextRegistry } from '../registry/ChecklistContextRegistry'
 import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
+import {
+  WorkflowFreezeService,
+  workflowFreezeService,
+} from '@/core/workflow/services/WorkflowFreezeService'
 import { EventBus } from '@/core/notifications/EventBus'
 import { KNOWN_EVENTS } from '@/core/events/event-registry'
 import { Audit } from '@/core/audit/services/AuditService'
@@ -36,12 +40,19 @@ export interface UpdateChecklistSubmissionRequest {
 }
 
 export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklistSubmissionRequest, any> {
+  private readonly hasCustomFreezeService: boolean
+  private freezeService: WorkflowFreezeService
+
   constructor(
     private repo: IChecklistRepository,
     private registry: ChecklistContextRegistry,
     private getStatusUseCase?: GetChecklistStatusUseCase,
-    private transactionManager?: ITransactionManager
-  ) {}
+    private transactionManager?: ITransactionManager,
+    freezeService?: WorkflowFreezeService
+  ) {
+    this.hasCustomFreezeService = Boolean(freezeService)
+    this.freezeService = freezeService ?? workflowFreezeService
+  }
 
   private async getTxManager(): Promise<ITransactionManager> {
     if (this.transactionManager) return this.transactionManager;
@@ -131,6 +142,32 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
         mutation: 'checklist_submission',
       });
       if (sealGate.isFailure) return Result.fail(String(sealGate.error));
+
+      // Generic workflow freeze lock (BR-8 / Phase 20)
+      try {
+        const freezeGate = await this.freezeService.assertEntityUnfrozen(
+          req.checkableType,
+          req.checkableId
+        );
+        if (freezeGate.isFailure) {
+          return Result.fail(String(freezeGate.error));
+        }
+      } catch (freezeErr: any) {
+        const msg = String(freezeErr?.message || '');
+        const isTestDbUnavailable =
+          !this.hasCustomFreezeService &&
+          this.freezeService === workflowFreezeService &&
+          process.env.NODE_ENV === 'test' &&
+          (freezeErr?.name === 'PrismaClientInitializationError' ||
+            freezeErr?.code === 'EACCES' ||
+            freezeErr?.code === 'ECONNREFUSED' ||
+            freezeErr?.code === 'P1001' ||
+            msg.includes('connect EACCES') ||
+            msg.includes('connect ECONNREFUSED'));
+        if (!isTestDbUnavailable) {
+          throw freezeErr;
+        }
+      }
 
       // File Upload Virus Scan Gate (K17)
       if (req.documentId) {

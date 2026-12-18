@@ -14,6 +14,7 @@ import { NumberInputField } from '../fields/NumberInputField'
 import { DateField } from '../fields/DateField'
 import { SelectField } from '../fields/SelectField'
 import { isGeneratedDocumentChecklistItem } from '../../utils/checklist-item-type'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 interface OperationalChecklistSectionProps {
   items: any[];
@@ -37,6 +38,11 @@ export function OperationalChecklistSection({
   onOpenWorkspace,
 }: OperationalChecklistSectionProps) {
   const [filter, setFilter] = useState<'all' | 'pending' | 'satisfied'>('all');
+  const t = useAppTranslation('employment');
+  const translateTitle = (item: any) =>
+    item?.chkCode ? t(`${item.chkCode}.title`, item.title || item.label || item.chkCode) : (item?.title || item?.label || item?.chkCode);
+  const translateDesc = (item: any) =>
+    item?.chkCode ? t(`${item.chkCode}.description`, item.description || '') : (item?.description || '');
 
   if (items.length === 0) return null;
 
@@ -59,8 +65,8 @@ export function OperationalChecklistSection({
         <GeneratedDocumentField
           key={item.virtualKey || item.ruleId}
           ruleId={item.ruleId}
-          title={item.title || item.label}
-          description={item.description}
+          title={translateTitle(item)}
+          description={translateDesc(item)}
           isMandatory={item.isMandatory}
           inputSchema={item.inputSchema}
           generatedDocInfo={item.generatedDocInfo}
@@ -85,8 +91,8 @@ export function OperationalChecklistSection({
           key={item.ruleId}
           ruleId={item.ruleId}
           chkCode={item.chkCode}
-          title={item.title}
-          description={item.description}
+          title={translateTitle(item)}
+          description={translateDesc(item)}
           isMandatory={item.isMandatory}
           checkableType={checkableType}
           checkableId={checkableId}
@@ -103,8 +109,8 @@ export function OperationalChecklistSection({
         <BooleanField
           key={item.ruleId}
           ruleId={item.ruleId}
-          title={item.title}
-          description={item.description}
+          title={translateTitle(item)}
+          description={translateDesc(item)}
           isMandatory={item.isMandatory}
           submission={item.submission}
           onSubmit={onSubmit}
@@ -118,8 +124,8 @@ export function OperationalChecklistSection({
         <TextInputField
           key={item.ruleId}
           ruleId={item.ruleId}
-          title={item.title}
-          description={item.description}
+          title={translateTitle(item)}
+          description={translateDesc(item)}
           isMandatory={item.isMandatory}
           submission={item.submission}
           onSubmit={onSubmit}
@@ -133,8 +139,8 @@ export function OperationalChecklistSection({
         <NumberInputField
           key={item.ruleId}
           ruleId={item.ruleId}
-          title={item.title}
-          description={item.description}
+          title={translateTitle(item)}
+          description={translateDesc(item)}
           isMandatory={item.isMandatory}
           inputSchema={item.inputSchema}
           sourceFieldValue={item.inputSchema?.source_field && proposalContext ? proposalContext[item.inputSchema.source_field] : undefined}
@@ -150,8 +156,8 @@ export function OperationalChecklistSection({
         <DateField
           key={item.ruleId}
           ruleId={item.ruleId}
-          title={item.title}
-          description={item.description}
+          title={translateTitle(item)}
+          description={translateDesc(item)}
           isMandatory={item.isMandatory}
           submission={item.submission}
           onSubmit={onSubmit}
@@ -165,8 +171,8 @@ export function OperationalChecklistSection({
         <SelectField
           key={item.ruleId}
           ruleId={item.ruleId}
-          title={item.title}
-          description={item.description}
+          title={translateTitle(item)}
+          description={translateDesc(item)}
           isMandatory={item.isMandatory}
           inputSchema={item.inputSchema}
           submission={item.submission}
@@ -182,8 +188,8 @@ export function OperationalChecklistSection({
         key={item.ruleId}
         ruleId={item.ruleId}
         chkCode={item.chkCode}
-        title={item.title}
-        description={item.description}
+        title={translateTitle(item)}
+        description={translateDesc(item)}
         isMandatory={item.isMandatory}
         checkableType={checkableType}
         checkableId={checkableId}

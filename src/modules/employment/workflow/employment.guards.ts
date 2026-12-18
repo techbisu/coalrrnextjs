@@ -30,17 +30,6 @@ const NOMINEE_CONTRIB_ENTITY_TYPES = [
   'NOMINEE_POOL_CONTRIBUTION',
 ]
 
-const MEDICAL_FIT_OUTCOMES = new Set([
-  'FIT',
-  'FIT_CATEGORY_A',
-  'PASSED',
-  'CLEARED',
-  'VERIFIED',
-  'APPROVED',
-  'COMPLETED',
-  'ACHIEVED',
-])
-
 const MEDICAL_UNFIT_OUTCOMES = new Set([
   'UNFIT',
   'REJECTED',
@@ -250,6 +239,144 @@ export async function hasFormAAttachmentForPool(
   // Legacy pool-only DB mocks (where contribution delegate is absent) fall back to NOMINEE_POOL
   const poolAtts = await findAttachments(typedClient, NOMINEE_POOL_ENTITY_TYPES, [poolId])
   return poolAtts.length > 0
+}
+
+const RESOLVED_GRIEVANCE_STATUSES = [
+  'RESOLVED',
+  'DISMISSED',
+  'CLOSED',
+  'CLEARED',
+  'WITHDRAWN',
+] as const
+
+const RESOLVED_GRIEVANCE_STATUS_SET = new Set<string>(RESOLVED_GRIEVANCE_STATUSES)
+
+export interface UnresolvedEmploymentGrievanceResult {
+  count: number
+  grievanceIds: string[]
+}
+
+/**
+ * Queries `claims.grievance` for unresolved objections linked to an employment
+ * application (`related_id`) or its contributing Form-I claims / claim plots.
+ * Uses real schema columns (`resolved_at`, `capa_status`) — never `status`.
+ */
+export async function findUnresolvedEmploymentGrievances(
+  client: any,
+  applicationId: string,
+  appHint?: { pool_id?: string | null; nominee_pool?: any } | null
+): Promise<UnresolvedEmploymentGrievanceResult> {
+  if (!client || (!client.grievance?.findMany && !client.grievance?.count)) {
+    return { count: 0, grievanceIds: [] }
+  }
+
+  let poolId = appHint?.pool_id ?? null
+  let contribs: any[] = Array.isArray(appHint?.nominee_pool?.nominee_pool_contribution)
+    ? appHint!.nominee_pool.nominee_pool_contribution
+    : []
+
+  if (
+    appHint === undefined &&
+    !poolId &&
+    !contribs.length &&
+    typeof client.application?.findUnique === 'function'
+  ) {
+    const app = await client.application.findUnique({
+      where: { application_id: applicationId },
+      select: { pool_id: true },
+    })
+    poolId = app?.pool_id ?? null
+  }
+
+  if (
+    contribs.length === 0 &&
+    poolId &&
+    typeof client.employment_nominee_pool_contribution?.findMany === 'function'
+  ) {
+    contribs = await client.employment_nominee_pool_contribution.findMany({
+      where: {
+        pool_id: poolId,
+        status: { in: ['ACTIVE', 'CONSUMED', 'APPROVED'] },
+      },
+      select: {
+        form_i_claim_id: true,
+        form_i_claim_plot_id: true,
+        share_register: { select: { claim_id: true } },
+      },
+    })
+  }
+
+  const claimIdSet = new Set<string>()
+  const claimPlotIdSet = new Set<string>()
+
+  for (const c of Array.isArray(contribs) ? contribs : []) {
+    if (typeof c?.form_i_claim_id === 'string' && c.form_i_claim_id.trim()) {
+      claimIdSet.add(c.form_i_claim_id.trim())
+    }
+    if (typeof c?.share_register?.claim_id === 'string' && c.share_register.claim_id.trim()) {
+      claimIdSet.add(c.share_register.claim_id.trim())
+    }
+    if (typeof c?.form_i_claim_plot_id === 'string' && c.form_i_claim_plot_id.trim()) {
+      claimPlotIdSet.add(c.form_i_claim_plot_id.trim())
+    }
+  }
+
+  const claimIds = Array.from(claimIdSet)
+  const claimPlotIds = Array.from(claimPlotIdSet)
+  const orFilters: Array<Record<string, unknown>> = [{ related_id: applicationId }]
+  if (claimIds.length > 0) orFilters.push({ claim_id: { in: claimIds } })
+  if (claimPlotIds.length > 0) orFilters.push({ form_i_claim_plot_id: { in: claimPlotIds } })
+
+  if (typeof client.grievance?.findMany === 'function') {
+    const rows = await client.grievance.findMany({
+      where: {
+        resolved_at: null,
+        capa_status: { notIn: [...RESOLVED_GRIEVANCE_STATUSES] },
+        OR: orFilters,
+      },
+      select: {
+        id: true,
+        grievance_code: true,
+        capa_status: true,
+        resolved_at: true,
+        related_id: true,
+        claim_id: true,
+        form_i_claim_plot_id: true,
+      },
+    })
+
+    const unresolved = (Array.isArray(rows) ? rows : []).filter((g: any) => {
+      if (!g || g.resolved_at != null) return false
+      const capa = String(g.capa_status ?? 'OPEN').trim().toUpperCase()
+      if (RESOLVED_GRIEVANCE_STATUS_SET.has(capa)) return false
+
+      const hasLinkFields =
+        g.related_id != null || g.claim_id != null || g.form_i_claim_plot_id != null
+      if (!hasLinkFields) return true
+
+      return (
+        g.related_id === applicationId ||
+        (g.claim_id != null && claimIdSet.has(String(g.claim_id))) ||
+        (g.form_i_claim_plot_id != null && claimPlotIdSet.has(String(g.form_i_claim_plot_id)))
+      )
+    })
+
+    return {
+      count: unresolved.length,
+      grievanceIds: unresolved
+        .map((g: any) => String(g.id || g.grievance_code || ''))
+        .filter(Boolean),
+    }
+  }
+
+  const count = await client.grievance.count({
+    where: {
+      resolved_at: null,
+      capa_status: { notIn: [...RESOLVED_GRIEVANCE_STATUSES] },
+      OR: orFilters,
+    },
+  })
+  return { count: Number(count || 0), grievanceIds: [] }
 }
 
 export const employmentGuards: Record<string, GuardFn> = {
@@ -473,20 +600,13 @@ export const employmentGuards: Record<string, GuardFn> = {
       if (sd) {
         const medicalBoard = parseJsonRecord(sd.medical_board) || {}
         const statusToken = String(
-          medicalBoard.medical_status ??
-            sd.medical_status ??
-            sd.ime_status ??
-            sd.medical_result ??
-            ''
+          medicalBoard.medical_status ?? sd.medical_status ?? ''
         )
           .trim()
           .toUpperCase()
 
         if (
           sd.medical_fitness_verified === false ||
-          sd.medical_fitness === false ||
-          sd.medical_passed === false ||
-          sd.medicalPassed === false ||
           (statusToken && MEDICAL_UNFIT_OUTCOMES.has(statusToken))
         ) {
           return {
@@ -516,7 +636,7 @@ export const employmentGuards: Record<string, GuardFn> = {
         return {
           passed: false,
           reason:
-            'Colliery Medical Board (IME) fitness clearance not recorded for this application (MEDICAL_FITNESS_CERTIFICATE milestone required, fail-closed)',
+            'Offline milestone not cleared: MEDICAL_FITNESS_CERTIFICATE',
         }
       }
 
@@ -1097,39 +1217,64 @@ export const employmentGuards: Record<string, GuardFn> = {
 
   /**
    * noticeWindowCleared (BR-8).
-   * Verifies 21-day publication notice_end_ts <= nowEpoch() and zero active
-   * EMPLOYMENT_FROZEN / WEBSITE_PUBLICATION freezes. Fail-closed.
+   * Verifies 21-day publication publication_expires_ts <= nowEpoch(), zero unresolved
+   * `claims.grievance` objections (`resolved_at: null`, `capa_status` not resolved),
+   * and unblocks `APPOINT` once the window has elapsed with zero unresolved objections
+   * even if the sweep cron has not yet cleared the freeze row. Fail-closed.
    */
   noticeWindowCleared: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
       const client = (ctx.tx ?? (await import('@/lib/db')).db) as any
+      const nowTs = Number(nowEpoch())
+
+      let app: any = null
+      let pubExpiresTs: number | null = null
+      if (typeof client?.application?.findUnique === 'function') {
+        app = await client.application.findUnique({
+          where: { application_id: ctx.entityId },
+          select: { application_id: true, pool_id: true, publication_expires_ts: true },
+        })
+        pubExpiresTs = app?.publication_expires_ts ? Number(app.publication_expires_ts) : null
+        if (!pubExpiresTs || nowTs < pubExpiresTs) {
+          return {
+            passed: false,
+            reason: '21-day statutory public objection notice window has not yet completed',
+          }
+        }
+      }
+
+      const unresolvedGrievances = await findUnresolvedEmploymentGrievances(
+        client,
+        ctx.entityId,
+        app
+      )
+      if (unresolvedGrievances.count > 0) {
+        return {
+          passed: false,
+          reason: `${unresolvedGrievances.count} unresolved public objection grievance(s) blocking appointment`,
+        }
+      }
 
       const activeFreezes = await client.workflow_freeze?.findMany({
         where: {
-          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+          entity_type: {
+            in: [
+              CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+              'EMPLOYMENT_APP',
+              'employment_application',
+            ],
+          },
           entity_id: ctx.entityId,
           freeze_type: { in: [employmentConfig.freezeType, ...employmentConfig.legacyFreezeAliases] },
           status: 'ACTIVE',
         },
       })
-      if (activeFreezes?.length > 0) {
-        return {
-          passed: false,
-          reason: `${activeFreezes.length} active EMPLOYMENT_FROZEN freeze(s) still blocking appointment`,
-        }
-      }
 
-      const nowTs = Number(nowEpoch())
-      if (typeof client?.application?.findUnique === 'function') {
-        const app = await client.application.findUnique({
-          where: { application_id: ctx.entityId },
-          select: { publication_expires_ts: true },
-        })
-        const pubExpiresTs = app?.publication_expires_ts ? Number(app.publication_expires_ts) : null
-        if (pubExpiresTs && nowTs < pubExpiresTs) {
+      if (activeFreezes?.length > 0) {
+        if (pubExpiresTs == null || nowTs < pubExpiresTs) {
           return {
             passed: false,
-            reason: '21-day statutory public objection notice window has not yet completed',
+            reason: `${activeFreezes.length} active EMPLOYMENT_FROZEN freeze(s) still blocking appointment`,
           }
         }
       }

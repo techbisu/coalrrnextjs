@@ -140,25 +140,25 @@ const EMPLOYMENT_STAGE_MAP: Record<string, string> = {
   ACCEPTED: 'UNIT_VERIFICATION',
   UNIT_VERIFICATION: 'UNIT_VERIFICATION',
   PROPOSAL_DRAFTED: 'UNIT_VERIFICATION',
-  AREA_VERIFICATION: 'AREA_SCRUTINY',
-  HQ_SCREENING: 'HQ_SANCTION',
-  WEBSITE_PUBLICATION: 'HQ_SANCTION',
-  APPOINTED: 'HQ_SANCTION',
-  REJECTED: 'HQ_SANCTION',
+  AREA_VERIFICATION: 'AREA_VERIFICATION',
+  HQ_SCREENING: 'HQ_SCREENING',
+  WEBSITE_PUBLICATION: 'HQ_SCREENING',
+  APPOINTED: 'HQ_SCREENING',
+  REJECTED: 'HQ_SCREENING',
 
   // Legacy mappings for backwards-compatibility
   Draft: 'UNIT_VERIFICATION',
   NomineePooled: 'UNIT_VERIFICATION',
   OneJobPerPanCleared: 'UNIT_VERIFICATION',
-  ScrutinyPassed: 'AREA_SCRUTINY',
-  MedicalScheduled: 'AREA_SCRUTINY',
-  MedicalPassed: 'AREA_SCRUTINY',
-  AppointmentLetterDrafted: 'HQ_SANCTION',
-  DirectorPersonnelSanctioned: 'HQ_SANCTION',
-  Appointed: 'HQ_SANCTION',
-  JobSerialLocked: 'HQ_SANCTION',
-  Rejected: 'HQ_SANCTION',
-  ExhaustedMonetary: 'HQ_SANCTION',
+  ScrutinyPassed: 'AREA_VERIFICATION',
+  MedicalScheduled: 'AREA_VERIFICATION',
+  MedicalPassed: 'AREA_VERIFICATION',
+  AppointmentLetterDrafted: 'HQ_SCREENING',
+  DirectorPersonnelSanctioned: 'HQ_SCREENING',
+  Appointed: 'HQ_SCREENING',
+  JobSerialLocked: 'HQ_SCREENING',
+  Rejected: 'HQ_SCREENING',
+  ExhaustedMonetary: 'HQ_SCREENING',
 };
 
 const PAYROLL_STAGE_MAP: Record<string, string> = {
@@ -334,47 +334,17 @@ export function mapRuleToStatutoryStage(
   }
 
   // Module 10: Employment Application
+  // Stage resolution is data-driven: each rule's input_schema.stage_code is the
+  // single source of truth. Pattern arrays are no longer used.
   if (stages.some(s => s.code === 'UNIT_VERIFICATION')) {
-    const stageHQ = stages.find(s => s.code === 'HQ_SANCTION') || stages[2] || stages[0];
-    const stageArea = stages.find(s => s.code === 'AREA_SCRUTINY') || stages[1] || stages[0];
     const stageUnit = stages.find(s => s.code === 'UNIT_VERIFICATION') || stages[0];
 
-    const matchesPattern = (target: string, pattern: string): boolean => {
-      if (pattern.endsWith('_')) {
-        return target.startsWith(pattern) || target.includes(pattern);
+    // Fallback: show_if may reference a stage code.
+    const showIfStr = JSON.stringify(rule.show_if || '').toUpperCase();
+    for (const st of stages) {
+      if (showIfStr.includes(st.code)) {
+        return st;
       }
-      const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`(^|_)${escaped}(_|$)`).test(target) || target === pattern;
-    };
-
-    // Stage 3: HQ_SANCTION
-    const hqPatterns = ['APPOINTMENT', 'SANCTION'];
-    if (hqPatterns.some(p => matchesPattern(code, p) || code.includes(p))) {
-      return stageHQ;
-    }
-
-    // Stage 2: AREA_SCRUTINY
-    // Exact check for FORM_XV / FORM_XVA — never use substring .includes('FORM_XV') because 'FORM_XVI'.includes('FORM_XV') is true.
-    const areaPatterns = [
-      'FORM_C', 'FORM_VIII', 'FORM_IX', 'FORM_X', 'FORM_XXIII',
-      'FORM_XVIII', 'FORM_XIX', 'FORM_XX', 'EMP_CL_004', 'EMP_CL_005', 'SCRUTINY'
-    ];
-    if (
-      code === 'FORM_XV' ||
-      code === 'FORM_XVA' ||
-      areaPatterns.some(p => matchesPattern(code, p))
-    ) {
-      return stageArea;
-    }
-
-    // Stage 1: UNIT_VERIFICATION
-    const unitPatterns = [
-      'FORM_V', 'FORM_VI', 'FORM_VII', 'FORM_B', 'FORM_XVI', 'EMP_CL_001', 'EMP_CL_002', 'EMP_CL_003',
-      'EMP_NOMINEE_', 'EMP_CIRCLE_OFFICER_', 'EMP_ENCUMBRANCE_', 'EMP_MOUZA_', 'EMP_CNT_',
-      'EMP_STATE_', 'EMP_REGISTERED_', 'EMP_SEC_9_', 'EMP_LAWYER_', 'POOL', 'PAN'
-    ];
-    if (unitPatterns.some(p => matchesPattern(code, p))) {
-      return stageUnit;
     }
 
     return stageUnit;

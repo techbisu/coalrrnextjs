@@ -1,12 +1,13 @@
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { ok, badRequest, notFound, serverError, readJson } from '../../../_lib'
+import { ok, badRequest, notFound, forbidden, serverError, readJson } from '../../../_lib'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { Audit } from '@/core/audit/services/AuditService'
 import { employmentRepository } from '@/infrastructure/di/modules/employment.di'
 import { MedicalBoardPatchSchema } from '@/shared/schemas/employment-application.schema'
+import { workflowFreezeService } from '@/core/workflow/services/WorkflowFreezeService'
 
 const MB = employmentConfig.medicalBoard
 const ALLOWED_STATES_FOR_EDIT = MB.editableStates
@@ -43,6 +44,14 @@ export async function PATCH(
     const app = await repo.findMedicalBoardApplication(id)
     if (!app) {
       return notFound('EMPLOYMENT_APPLICATION_NOT_FOUND: Application not found')
+    }
+
+    const freezeCheck = await workflowFreezeService.assertEntityUnfrozen(
+      CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+      app.application_id
+    )
+    if (freezeCheck.isFailure) {
+      return forbidden(freezeCheck.error)
     }
 
     const isEditableState = (ALLOWED_STATES_FOR_EDIT as readonly string[]).includes(app.state)

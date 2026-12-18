@@ -3,6 +3,8 @@ import { EventBus } from '@/core/notifications/EventBus'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
+import { PrismaWorkflowFreezeRepository } from '@/infrastructure/persistence/repositories/PrismaWorkflowFreezeRepository'
+import { WorkflowFreezeService } from '@/core/workflow/services/WorkflowFreezeService'
 import {
   GetProcessUseCase,
   GetAvailableRoutesUseCase,
@@ -12,6 +14,9 @@ import {
   GetInboxUseCase,
 } from '@/application/use-cases/workflow/spine'
 
+export const workflowFreezeRepository = new PrismaWorkflowFreezeRepository()
+export const workflowFreezeService = new WorkflowFreezeService(workflowFreezeRepository)
+
 // Universal Spine Engine Singletons (DEC-40)
 export const workflowSpineEngine = new WorkflowSpineEngine({
   prisma: db,
@@ -19,6 +24,7 @@ export const workflowSpineEngine = new WorkflowSpineEngine({
   guards: GUARDS,
   plugins: [...MODULE_PLUGINS],
   eventBus: EventBus as any,
+  freezeService: workflowFreezeService,
 })
 
 export const workflowFlowRegistry = FLOWS

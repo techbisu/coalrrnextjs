@@ -13,6 +13,14 @@ import type { TenantTransactionContext } from '@/core/database/ITransactionManag
 import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import { CLAIM_STATES } from '@/core/config/claims.config'
 import { db } from '@/lib/db'
+import {
+  WorkflowFreezeService,
+  workflowFreezeService,
+} from '@/core/workflow/services/WorkflowFreezeService'
+import {
+  resolveDocumentEntityType,
+  safeAssertEntityUnfrozen,
+} from '../utils/freezeGate'
 
 export interface SignDocumentRequest {
   instanceId: string
@@ -42,13 +50,20 @@ export interface SignDocumentResponse {
 }
 
 export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDocumentResponse> {
+  private readonly hasCustomFreezeService: boolean
+  private readonly freezeService: WorkflowFreezeService
+
   constructor(
     private readonly instanceRepository: IDocumentInstanceRepository,
     private readonly sigRequirementResolver: DocumentSignatureRequirementResolver,
     private readonly resolverRegistry: ResolverRegistry,
     private readonly jobDispatcher: JobDispatcherService,
-    private readonly claimRepository?: IClaimRepository
-  ) {}
+    private readonly claimRepository?: IClaimRepository,
+    freezeService?: WorkflowFreezeService
+  ) {
+    this.hasCustomFreezeService = Boolean(freezeService)
+    this.freezeService = freezeService ?? workflowFreezeService
+  }
 
   async execute(request: SignDocumentRequest): Promise<Result<SignDocumentResponse>> {
     try {
@@ -61,6 +76,25 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
       const instance = await this.instanceRepository.findById(instanceId)
       if (!instance) {
         return Fail('Document instance not found')
+      }
+
+      // 0. Generic workflow freeze gate before modifying signatures
+      const resolvedEntityType = resolveDocumentEntityType({
+        instance,
+        explicitEntityType: entityType,
+        explicitModuleCode: moduleCode,
+        fallbackEntityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      })
+      if (resolvedEntityType && instance.application_id) {
+        const freezeGate = await safeAssertEntityUnfrozen(
+          this.freezeService,
+          this.hasCustomFreezeService,
+          resolvedEntityType,
+          instance.application_id
+        )
+        if (freezeGate.isFailure) {
+          return Fail(freezeGate.error)
+        }
       }
 
       // 1. Resolve current workflow state and mode for the entity

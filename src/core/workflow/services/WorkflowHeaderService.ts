@@ -2,6 +2,7 @@ import 'server-only'
 import { db } from '@/lib/db'
 import { resolveCurrentState } from './resolveCurrentState'
 import type { EffectiveScope } from '@/core/authorization/services/UserScopeService'
+import type { FreezeStatusDTO } from '@/core/workflow/repositories/IWorkflowFreezeRepository'
 
 export interface HeaderActorContext {
   roles?: string[]
@@ -59,6 +60,7 @@ export interface WorkflowHeaderSummary {
     createdAtTs: number
     canRecallOrReforward: boolean
   } | null
+  freezeStatus?: FreezeStatusDTO | null
 }
 
 export class WorkflowHeaderService {
@@ -145,7 +147,7 @@ export class WorkflowHeaderService {
     }
 
     // 3. Resolve State metadata from FLOWS (DEC-40) using proc.flow_code first
-    const { FLOWS } = await import('@/core/workflow/spine/registry')
+    const { FLOWS, MODULE_PLUGINS } = await import('@/core/workflow/spine/registry')
 
     if (!flowCode && canonicalEntityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
       flowCode = 'EMPLOYMENT_APP'
@@ -170,16 +172,13 @@ export class WorkflowHeaderService {
       flowCode = flow.flowCode
     }
 
+    const plugin = MODULE_PLUGINS.find((p) => p.flowCode === (flow?.flowCode || flowCode))
     const stateDef = flow?.states[stateCode]
     const stateLabel = stateDef?.label || stateCode
 
     let canClaim: boolean | undefined = undefined
     if (actor) {
-      const [{ canActorClaimProcess }, { MODULE_PLUGINS }] = await Promise.all([
-        import('@/core/workflow/spine/claim-eligibility'),
-        import('@/core/workflow/spine/registry'),
-      ])
-      const plugin = MODULE_PLUGINS.find((p) => p.flowCode === (flow?.flowCode || flowCode))
+      const { canActorClaimProcess } = await import('@/core/workflow/spine/claim-eligibility')
       const eligibility = await canActorClaimProcess({
         flow,
         state: stateCode,
@@ -191,6 +190,27 @@ export class WorkflowHeaderService {
         tx: db,
       })
       canClaim = eligibility.allowed
+    }
+
+    let freezeStatus: FreezeStatusDTO | null = null
+    try {
+      const { workflowFreezeService } = await import('@/core/workflow/services/WorkflowFreezeService')
+      const resolvedEntityId = proc?.entity_id || entityId
+      const freezeWindow =
+        typeof plugin?.resolveFreezeWindow === 'function'
+          ? await plugin.resolveFreezeWindow(resolvedEntityId)
+          : null
+      freezeStatus = await workflowFreezeService.getFreezeStatus(
+        canonicalEntityType,
+        resolvedEntityId,
+        {
+          windowDays: freezeWindow?.windowDays,
+          expiresAtTsOverride: freezeWindow?.expiresAtTs,
+        }
+      )
+    } catch (freezeErr) {
+      console.warn('[WorkflowHeaderService] Error resolving freeze status:', freezeErr)
+      freezeStatus = null
     }
 
     // Determine canonical phase category
@@ -245,6 +265,7 @@ export class WorkflowHeaderService {
         previousAction: null,
         reviewOut: null,
         sla: { isOverdue: false },
+        freezeStatus,
       }
     }
 
@@ -357,6 +378,7 @@ export class WorkflowHeaderService {
       previousAction,
       reviewOut,
       sla: { isOverdue: false },
+      freezeStatus,
     }
   }
 }

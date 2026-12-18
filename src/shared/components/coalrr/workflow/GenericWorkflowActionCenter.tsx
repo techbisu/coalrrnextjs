@@ -89,8 +89,31 @@ export function GenericWorkflowActionCenter({
     staleTime: 10 * 1000,
   })
 
+  // 3. Fetch Available Spine Routes (hide unsupported actions such as REQUEST_REVIEW)
+  const { data: routeResponse } = useQuery<{
+    data?: { routes?: Array<{ action?: string | null }> }
+  } | null>({
+    queryKey: ['workflow-spine-route', entityType, entityId],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/workflow/spine/route?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`
+      )
+      if (!res.ok) return null
+      return res.json()
+    },
+    enabled: Boolean(entityType && entityId),
+    staleTime: 15 * 1000,
+  })
+
   const summary = headerResponse?.data
   const readiness = readinessResponse?.data
+  const freezeStatus = summary?.freezeStatus ?? null
+  const isFrozen = Boolean(freezeStatus?.isFrozen)
+  const supportsReview = Boolean(
+    (routeResponse?.data?.routes ?? []).some(
+      (r) => String(r?.action || '').toUpperCase() === 'REQUEST_REVIEW'
+    )
+  )
 
   const currentUserId = user?.id ? Number(user.id) : null
   const actorRoles = user?.roles || []
@@ -202,6 +225,34 @@ export function GenericWorkflowActionCenter({
         </CardHeader>
 
         <CardContent className="p-4 pt-2 space-y-3">
+          {/* Active Freeze Lock Notice */}
+          {isFrozen && (
+            <div
+              role="status"
+              data-testid="workflow-freeze-lock-alert"
+              className="rounded-lg border border-warning/40 bg-warning-soft text-warning-soft-foreground p-3 space-y-1 text-xs"
+            >
+              <div className="flex items-center gap-1.5 font-bold">
+                <Lock className="h-4 w-4 shrink-0" />
+                <span>{t('workflow_frozen_locked', 'Application Frozen — 21-Day Notice Active')}</span>
+              </div>
+              <p className="opacity-90 leading-relaxed">
+                {freezeStatus?.reason ||
+                  t(
+                    'workflow_frozen_desc',
+                    'Workflow routing, claiming, and edits are locked until the statutory freeze clears.'
+                  )}
+              </p>
+              {freezeStatus?.expiresAtTs !== null && freezeStatus?.expiresAtTs !== undefined && (
+                <p className="font-mono text-xs opacity-90">
+                  {freezeStatus.windowElapsed
+                    ? t('workflow_frozen_window_elapsed', 'Statutory window elapsed — pending clearance.')
+                    : `${Math.ceil((freezeStatus.remainingSeconds ?? 0) / 86400)} day(s) remaining`}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Readiness Gate Summary */}
           {failingGates.length > 0 && (
  <div className="rounded-lg border border-warning/40 bg-warning-soft p-2.5 space-y-1 text-xs">
@@ -254,7 +305,8 @@ export function GenericWorkflowActionCenter({
                     size="sm"
                     variant="outline"
                     onClick={() => setIsReExecuteDialogOpen(true)}
- className="w-full gap-1.5 border-info/40 text-info-soft-foreground hover:bg-info-soft text-xs font-semibold h-8"
+                    disabled={isFrozen}
+                    className="w-full gap-1.5 border-info/40 text-info-soft-foreground hover:bg-info-soft text-xs font-semibold h-8"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
                     <span>{t('recall_reforward_btn', 'Recall / Re-Forward Proposal')}</span>
@@ -293,7 +345,7 @@ export function GenericWorkflowActionCenter({
                       size="sm"
                       variant="brand"
                       onClick={() => claimMutation.mutate({ action: 'CLAIM' })}
-                      disabled={claimMutation.isPending || !summary?.processId}
+                      disabled={isFrozen || claimMutation.isPending || !summary?.processId}
                       className="w-full gap-1.5 text-xs font-semibold h-8.5 shadow-xs"
                     >
                       {claimMutation.isPending ? (
@@ -321,7 +373,7 @@ export function GenericWorkflowActionCenter({
                   variant="ghost"
                   size="sm"
                   onClick={() => claimMutation.mutate({ action: 'RELEASE' })}
-                  disabled={claimMutation.isPending}
+                  disabled={isFrozen || claimMutation.isPending}
                   className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive"
                 >
                   <UserX className="h-3 w-3 mr-1" />
@@ -335,6 +387,7 @@ export function GenericWorkflowActionCenter({
                   size="sm"
                   variant="brand"
                   onClick={() => handleOpenAction('FORWARD')}
+                  disabled={isFrozen}
                   className="gap-1.5 shadow-xs text-xs font-semibold h-8.5 w-full col-span-2"
                 >
                   <Send className="h-3.5 w-3.5" />
@@ -345,21 +398,28 @@ export function GenericWorkflowActionCenter({
                   variant="outline"
                   size="sm"
                   onClick={() => handleOpenAction('RETURN')}
- className="gap-1.5 border-warning/40 text-warning-soft-foreground hover:bg-warning-soft text-xs font-semibold h-8 w-full"
+                  disabled={isFrozen}
+                  className={cn(
+                    'gap-1.5 border-warning/40 text-warning-soft-foreground hover:bg-warning-soft text-xs font-semibold h-8 w-full',
+                    !supportsReview && 'col-span-2'
+                  )}
                 >
                   <Undo2 className="h-3.5 w-3.5" />
                   <span>{t('action_return', 'Return')}</span>
                 </Button>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleOpenAction('REQUEST_REVIEW')}
- className="gap-1.5 text-info-soft-foreground hover:bg-info-soft text-xs font-semibold h-8 w-full"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  <span>{t('action_request_review', 'Review')}</span>
-                </Button>
+                {supportsReview && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleOpenAction('REQUEST_REVIEW')}
+                    disabled={isFrozen}
+                    className="gap-1.5 text-info-soft-foreground hover:bg-info-soft text-xs font-semibold h-8 w-full"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>{t('action_request_review', 'Review')}</span>
+                  </Button>
+                )}
               </div>
             </div>
           )}

@@ -64,8 +64,12 @@ To align with Eastern Coalfields Limited (ECL) SOP and statutory mandates, the p
 14. **`FORM-XII`**: Quantum-Wise Land Offered Sheet (`AREA_VERIFICATION`).
 15. **`FORM-XVI`**: Five-Point Land Condition Certificate — Signed Copy Uploaded from M2 Land Acquisition (`DOCUMENT_UPLOAD`, `UNIT_VERIFICATION`).
 16. **`FORM-XIII`**: 18-Point Proforma Recommendation of Area Land Cell (`AREA_VERIFICATION`).
-17. **`FORM-XV`**: On-the-Spot Declaration by Area Verification Team — Uploaded Signed PDF Scan of the physical on-the-spot declaration signed by the Area team, landowner, nominee, and 2 neighbour witnesses (`DOCUMENT_UPLOAD`, `AREA_SCRUTINY` / `AREA_VERIFICATION`).
-18. **`FORM-XVA`**: On-the-Spot Declaration by Landowner — Uploaded Signed PDF Scan of the landowner's physical on-the-spot relationship declaration signed by the landowner, nominee, 4 Area officials, and 2 neighbour witnesses (`DOCUMENT_UPLOAD`, `AREA_SCRUTINY` / `AREA_VERIFICATION`).
+17. **`FORM-XV`**: On-the-Spot Declaration by Area Verification Team — Uploaded Signed PDF Scan of the physical on-the-spot declaration signed by the Area team, landowner, nominee, and 2 neighbour witnesses (`DOCUMENT_UPLOAD`, `AREA_VERIFICATION`).
+18. **`FORM-XVA`**: On-the-Spot Declaration by Landowner — Uploaded Signed PDF Scan of the landowner's physical on-the-spot relationship declaration signed by the landowner, nominee, 4 Area officials, and 2 neighbour witnesses (`DOCUMENT_UPLOAD`, `AREA_VERIFICATION`).
+29. **`ECL Website Publication (Form-III) copy`**: Copy of the ECL website publication (Form-III) attached during unit verification (`DOCUMENT_UPLOAD`, `UNIT_VERIFICATION`) — `EMP_ECL_WEBSITE_PUBLICATION_FORM_III`.
+30. **`ECL Mutated RoR`**: ECL mutated record of rights attached during unit verification (`DOCUMENT_UPLOAD`, `UNIT_VERIFICATION`) — `EMP_ECL_MUTATED_ROR`.
+
+> Note: The Apex Medical Fitness Certificate (`EMP_CL_005`) checklist item was removed; medical fitness is now handled solely by the `MEDICAL_FITNESS_CERTIFICATE` milestone + Medical Board panel.
 19. **`FORM-XXI`**: Certificate for Verification of Original Documents (`AREA_VERIFICATION`).
 20. **`FORM-XVII`**: Certificate for Compliance of Conditions (`AREA_VERIFICATION`).
 21. **`FORM-XVIII`**: Certificate for Government Patta Land Employment (Conditional: `has_patta_land = true`) (`AREA_VERIFICATION`).
@@ -313,10 +317,19 @@ useForm<FormVInput>({
 
 ## 7. Background Jobs & Temporal Reporting
 
-### 7.1 Publication Notice Sweep Job
+### 7.1 Publication Notice Sweep Job & 21-Day Workflow Freeze (Phase 20)
 - **Job Handler:** [`src/core/jobs/handlers/employmentPublicationSweep.job.ts`](../src/core/jobs/handlers/employmentPublicationSweep.job.ts)
 - **Service Registration:** `JobDispatcherService` (`Container.jobDispatcher`).
-- **Functionality:** Nightly cron sweeps `disbursement.workflow_freeze` records where `entity_type = 'employment_application'` or `freeze_type = 'EMPLOYMENT_FROZEN'`. If the 21-day window (`employmentConfig.publicationWindowDays`) has elapsed without dispute, it:
+- **Freeze Infrastructure:** [`IWorkflowFreezeRepository`](../src/core/workflow/repositories/IWorkflowFreezeRepository.ts) / [`PrismaWorkflowFreezeRepository`](../src/infrastructure/persistence/repositories/PrismaWorkflowFreezeRepository.ts) / [`WorkflowFreezeService`](../src/core/workflow/services/WorkflowFreezeService.ts) managing `disbursement.workflow_freeze` records without module hardcoding.
+- **Website Publication Transition (`HQ_SCREENING` → `WEBSITE_PUBLICATION`):**
+  1. `handleEmploymentTransition` (Spine) and `PublishEmploymentApplicationUseCase` both enforce `checklistComplete`, `screeningCommitteeCleared`, `boardSanctionsCleared`, and `gazettePublished` (closing the former publish bypass), create an active `EMPLOYMENT_FROZEN` record in `disbursement.workflow_freeze`, and set `publication_expires_ts = nowEpoch() + 21 * 86400`.
+  2. Automatically triggers `docx-engine` generation for `DOCUMENT_TEMPLATES.FORM_XIV` (`GenerateDocumentUseCase` / `RunLeasedDocumentGenerationUseCase` + `FormXIVResolver` with 20 DOCX tags including `VoterNo` + `PdfService`), storing `pdf_file_id` on `public.document_instance`.
+- **Freeze Lock Enforcement:** While `disbursement.workflow_freeze` is `ACTIVE`, `WorkflowSpineEngine` (`route`, `claim`, `releaseClaim`), `UpdateChecklistSubmissionUseCase`, `SaveDocumentFormUseCase`, `SignDocumentUseCase`, `GenerateDocumentInstanceUseCase`, `StartDocumentWorkspaceUseCase` (returns read-only passthrough for existing instances while rejecting new frozen workspaces), `POST/PATCH/DELETE /api/milestones/*`, `PATCH /api/employment/[id]/medical-board`, and `PATCH /api/employment/[id]` all fail closed with `ENTITY_FROZEN` (HTTP `403`). `GET /api/employment` and `GET /api/employment/[id]` expose `freezeStatus`, `publication_expires_ts`, `publication_data`, `form_xiv_pdf_file_id`, and `form_xiv_instance_id`.
+- **UI Countdown & Read-Only Mode:**
+  - [`PublicationFreezeCountdownBanner.tsx`](../src/shared/components/coalrr/employment/PublicationFreezeCountdownBanner.tsx) renders a live 1-second `DDd HHh MMm SSs` countdown, publication timestamps, **"Preview Form-XIV Workspace"** (opening [`DocumentWorkspaceModal.tsx`](../src/shared/components/coalrr/DocumentWorkspaceModal.tsx) in `readOnly` mode), and **"Download Website Publication PDF (Form-XIV)"** (reusing `GET /api/files/[fileId]/download?format=pdf` with workspace fallback).
+  - [`GenericWorkflowActionCenter.tsx`](../src/shared/components/coalrr/workflow/GenericWorkflowActionCenter.tsx) disables claim/route controls when frozen and hides unsupported `REQUEST_REVIEW` buttons; [`EmploymentView.tsx`](../src/shared/components/coalrr/views/EmploymentView.tsx) propagates `readOnly`/`readonly` to `DocumentWorkspaceModal`, `GenericChecklistWorkspace`, `ManualMilestonePanel`, and `MedicalBoardPanel`.
+- **Database Migration Note (DEC-1):** `db/migrations/M119_align_form_xiv_template_and_signatures.sql` requires manual DBA execution followed by `npx prisma db pull && npx prisma generate`.
+- **Sweep Functionality:** Nightly cron sweeps `disbursement.workflow_freeze` records where `entity_type = 'employment_application'` or `freeze_type = 'EMPLOYMENT_FROZEN'` using epoch seconds (`nowEpoch()`). If the 21-day window (`employmentConfig.publicationWindowDays`) has elapsed and no active dispute/grievance blocks clearance, it:
   1. Sets freeze status to `CLEARED` with statutory audit note.
   2. Updates `employment.application.publication_data` with `publication_cleared = true`.
   3. Writes audit trail entry via `Audit.logCustomAction()`.

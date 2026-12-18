@@ -1,6 +1,6 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { ok, serverError, badRequest } from '@/app/api/_lib'
+import { ok, serverError, badRequest, forbidden } from '@/app/api/_lib'
 import { signDocumentUseCase } from '@/infrastructure/di/Container'
 import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards'
 import { runWithRequestContext } from '@/core/context/RequestContext'
@@ -70,6 +70,10 @@ export async function POST(req: NextRequest) {
     )
 
     if (result.isFailure) {
+      const err = String(result.error || '')
+      if (err.includes('ENTITY_FROZEN')) {
+        return forbidden(err)
+      }
       return badRequest(result.error)
     }
 

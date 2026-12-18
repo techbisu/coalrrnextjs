@@ -5,6 +5,14 @@ import { IDocumentTemplateRepository } from '../../domain/IDocumentTemplateRepos
 import { ResolverRegistry } from '../ResolverRegistry'
 import { getTenantTransactionContext, runWithRequestContext } from '@/core/context/RequestContext'
 import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
+import {
+  WorkflowFreezeService,
+  workflowFreezeService,
+} from '@/core/workflow/services/WorkflowFreezeService'
+import {
+  resolveDocumentEntityType,
+  safeGetFreezeStatus,
+} from '../utils/freezeGate'
 
 export interface StartDocumentWorkspaceDTO {
   templateCode: string
@@ -12,16 +20,25 @@ export interface StartDocumentWorkspaceDTO {
   extraData?: Record<string, any>
   userId?: string
   contextId?: string
+  entityType?: string
+  moduleCode?: string
   tenantId?: string | null
   tenantContext?: TenantTransactionContext
 }
 
 export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWorkspaceDTO, any> {
+  private readonly hasCustomFreezeService: boolean
+  private readonly freezeService: WorkflowFreezeService
+
   constructor(
     private readonly instanceRepository: IDocumentInstanceRepository,
     private readonly templateRepository: IDocumentTemplateRepository,
-    private readonly resolverRegistry: ResolverRegistry
-  ) {}
+    private readonly resolverRegistry: ResolverRegistry,
+    freezeService?: WorkflowFreezeService
+  ) {
+    this.hasCustomFreezeService = Boolean(freezeService)
+    this.freezeService = freezeService ?? workflowFreezeService
+  }
 
   async execute(request: StartDocumentWorkspaceDTO): Promise<Result<any>> {
     try {
@@ -59,11 +76,86 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
     tenantContext: TenantTransactionContext
   ): Promise<Result<any>> {
     try {
-      const { templateCode, applicationId, extraData = {}, userId = 'system', contextId } = request
+      const { templateCode, applicationId, extraData = {}, userId = 'system', contextId, entityType, moduleCode } = request
       
-      // 1. Check for existing instance and refresh its resolver fields if draft
+      // 1. Check for existing instance and resolve entity/process freeze status
       const existingInstance = await this.instanceRepository.findLatestByTemplateAndApplication(templateCode, applicationId, contextId)
+
+      let cachedTemplate: any = existingInstance?.document_template ?? null
+      let resolvedEntityType = resolveDocumentEntityType({
+        instance: existingInstance,
+        template: cachedTemplate,
+        explicitEntityType: entityType,
+        explicitModuleCode: moduleCode,
+      })
+
+      if (!resolvedEntityType) {
+        cachedTemplate = await this.templateRepository.findByCode(templateCode).catch(() => null)
+        resolvedEntityType = resolveDocumentEntityType({
+          instance: existingInstance,
+          template: cachedTemplate,
+          explicitEntityType: entityType,
+          explicitModuleCode: moduleCode,
+        })
+      }
+
+      let processState: string | null = null
+      let processFlowCode: string | null = null
+      let processEntityType: string | null = null
+      const loadProcessMeta = async () => {
+        try {
+          const { db } = await import('@/lib/db')
+          const proc = await db.process?.findFirst?.({
+            where: {
+              OR: [
+                { entity_id: applicationId },
+                ...(contextId ? [{ entity_id: contextId }] : []),
+              ],
+            },
+            select: { state: true, flow_code: true, entity_type: true },
+          })
+          if (proc) {
+            processState = proc.state ?? null
+            processFlowCode = proc.flow_code ?? null
+            processEntityType = proc.entity_type ?? null
+          }
+        } catch {
+          // Non-blocking in decoupled test environments
+        }
+      }
+
+      if (!resolvedEntityType) {
+        await loadProcessMeta()
+        resolvedEntityType = resolveDocumentEntityType({
+          instance: existingInstance,
+          template: cachedTemplate,
+          explicitEntityType: entityType,
+          explicitModuleCode: moduleCode,
+          processEntityType,
+          processFlowCode,
+        })
+      }
+
+      const freezeStatus =
+        resolvedEntityType && applicationId
+          ? await safeGetFreezeStatus(
+              this.freezeService,
+              this.hasCustomFreezeService,
+              resolvedEntityType,
+              applicationId
+            )
+          : null
+
       if (existingInstance) {
+        // Read-only frozen passthrough (all statuses): return immediately without queuing regeneration
+        if (freezeStatus?.isFrozen) {
+          return Ok({
+            ...existingInstance,
+            isFrozen: true,
+            freezeReason: freezeStatus.reason,
+          })
+        }
+
         const hasActiveLease = Boolean(
           (existingInstance as any).generation_lease_token &&
           (existingInstance as any).generation_lease_expires_at &&
@@ -96,8 +188,12 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         return Ok(existingInstance)
       }
 
+      if (freezeStatus?.isFrozen) {
+        return Fail('ENTITY_FROZEN: Cannot initialize a new document workspace while entity is frozen')
+      }
+
       // 2. Validate template
-      const template = await this.templateRepository.findByCode(templateCode)
+      const template = cachedTemplate ?? await this.templateRepository.findByCode(templateCode)
       if (!template) {
         return Fail(`Template not found: ${templateCode}`)
       }
@@ -119,25 +215,8 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
       }))
 
       // 5. Read active workflow process to bind state and flow_code (C2)
-      let processState: string | null = null
-      let processFlowCode: string | null = null
-      try {
-        const { db } = await import('@/lib/db')
-        const proc = await db.process?.findFirst?.({
-          where: {
-            OR: [
-              { entity_id: applicationId },
-              ...(contextId ? [{ entity_id: contextId }] : []),
-            ],
-          },
-          select: { state: true, flow_code: true },
-        })
-        if (proc) {
-          processState = proc.state ?? null
-          processFlowCode = proc.flow_code ?? null
-        }
-      } catch {
-        // Non-blocking in decoupled test environments
+      if (!processFlowCode && !processState) {
+        await loadProcessMeta()
       }
 
       const generatedByNum = !isNaN(Number(userId)) ? Number(userId) : null

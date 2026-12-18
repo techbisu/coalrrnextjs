@@ -108,12 +108,9 @@ const EXPECTED_ECL_ROLES = [
 // Expected statutory generated document rules in migration 20261113000000
 const EXPECTED_STATUTORY_FORM_RULES: Record<string, string[]> = {
   [MODULE_CODES.EMPLOYMENT_APP]: [
-    'FORM_V',
-    'FORM_VI',
     'FORM_B',
     'FORM_C',
     'FORM_VIII',
-    'ATTESTATION_FORM',
   ],
   [MODULE_CODES.COMPENSATION_PAYROLL]: [
     'FORM_XI',

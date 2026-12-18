@@ -39,6 +39,10 @@ import {
   isForwardTransition,
   isReturnActionName,
 } from '@/shared/utils/workflow-action.utils'
+import {
+  WorkflowFreezeService,
+  workflowFreezeService,
+} from '@/core/workflow/services/WorkflowFreezeService'
 
 export interface WorkflowSpineEngineOptions {
   prisma?: any
@@ -47,6 +51,7 @@ export interface WorkflowSpineEngineOptions {
   guards?: Record<string, GuardFn>
   plugins?: WorkflowModulePlugin[]
   eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
+  freezeService?: WorkflowFreezeService
 }
 
 function mapProcessToDTO(row: any): ProcessDTO {
@@ -105,6 +110,8 @@ export class WorkflowSpineEngine {
   private flows: Record<string, FlowDefinition>
   private guards: Record<string, GuardFn>
   private eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
+  private freezeService: WorkflowFreezeService
+  private hasCustomFreezeService: boolean
 
   private plugins: Map<string, WorkflowModulePlugin> = new Map()
 
@@ -118,6 +125,8 @@ export class WorkflowSpineEngine {
     this.flows = options.flows ?? {}
     this.guards = options.guards ? { ...options.guards } : { ...GUARDS }
     this.eventBus = options.eventBus
+    this.hasCustomFreezeService = Boolean(options.freezeService)
+    this.freezeService = options.freezeService ?? workflowFreezeService
 
     if (options.plugins) {
       for (const plugin of options.plugins) {
@@ -405,6 +414,39 @@ export class WorkflowSpineEngine {
       return Fail(
         `NO_EDGE: No valid transition edge for action "${params.action}" from state "${proc.state}" to "${params.toState}" in flow "${proc.flow_code}"`
       )
+    }
+
+    const modulePlugin = this.plugins.get(proc.flow_code) || this.plugins.get(flow.flowCode)
+
+    if (
+      this.hasCustomFreezeService ||
+      typeof (txClient as any)?.workflow_freeze?.findMany === 'function'
+    ) {
+      const fw =
+        typeof modulePlugin?.resolveFreezeWindow === 'function'
+          ? await modulePlugin.resolveFreezeWindow(proc.entity_id, txClient)
+          : null
+      const allowWhenWindowElapsed = Boolean(
+        fw?.postExpiryAllowedActions?.some(
+          (allowedAction) => allowedAction.toUpperCase() === edge!.action.toUpperCase()
+        )
+      )
+      const freezeCheck = await this.freezeService.assertEntityUnfrozen(
+        proc.entity_type,
+        proc.entity_id,
+        {
+          tx: txClient,
+          action: params.action,
+          allowWhenWindowElapsed,
+          windowDays: fw?.windowDays,
+          expiresAtTsOverride: fw?.expiresAtTs,
+          blockReason: fw?.blockReason,
+          clearExpiredOnAllow: true,
+        }
+      )
+      if (freezeCheck.isFailure) {
+        return Fail(freezeCheck.error)
+      }
     }
 
     if (
@@ -716,7 +758,6 @@ export class WorkflowSpineEngine {
     }
 
     // 6. Query module plugin custom domain clearances (if registered)
-    const modulePlugin = this.plugins.get(proc.flow_code) || this.plugins.get(flow.flowCode)
     if (typeof modulePlugin?.getCustomTasks === 'function') {
       try {
         const customGuardContext: GuardContext = {
@@ -941,6 +982,27 @@ export class WorkflowSpineEngine {
     try {
       const client = await this.getSharedClient()
 
+      let procForFreeze: any = null
+      if (
+        this.hasCustomFreezeService ||
+        typeof client?.workflow_freeze?.findMany === 'function'
+      ) {
+        procForFreeze = await client.process.findUnique({
+          where: { id: processId },
+        })
+        if (!procForFreeze) {
+          return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
+        }
+        const freezeCheck = await this.freezeService.assertEntityUnfrozen(
+          procForFreeze.entity_type,
+          procForFreeze.entity_id,
+          { tx: client }
+        )
+        if (freezeCheck.isFailure) {
+          return Fail(freezeCheck.error)
+        }
+      }
+
       const enforceActorGuards =
         actorContext !== undefined &&
         (actorContext.actorRoles !== undefined ||
@@ -948,9 +1010,11 @@ export class WorkflowSpineEngine {
           actorContext.actorScope !== undefined)
 
       if (enforceActorGuards) {
-        const proc = await client.process.findUnique({
-          where: { id: processId },
-        })
+        const proc =
+          procForFreeze ??
+          (await client.process.findUnique({
+            where: { id: processId },
+          }))
         if (!proc) {
           return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
         }
@@ -1059,6 +1123,20 @@ export class WorkflowSpineEngine {
 
       if (!proc) {
         return Fail(`PROCESS_NOT_FOUND: Process with id "${processId}" not found`)
+      }
+
+      if (
+        this.hasCustomFreezeService ||
+        typeof client?.workflow_freeze?.findMany === 'function'
+      ) {
+        const freezeCheck = await this.freezeService.assertEntityUnfrozen(
+          proc.entity_type,
+          proc.entity_id,
+          { tx: client }
+        )
+        if (freezeCheck.isFailure) {
+          return Fail(freezeCheck.error)
+        }
       }
 
       if (proc.claimed_by === null) {

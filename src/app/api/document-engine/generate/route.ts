@@ -12,6 +12,8 @@ import { z } from 'zod'
 
 const GenerateDocumentSchema = z.object({
   instanceId: z.string().trim().min(1),
+  entityType: z.string().trim().optional(),
+  moduleCode: z.string().trim().optional(),
 })
 
 export async function POST(req: NextRequest) {
@@ -30,7 +32,7 @@ export async function POST(req: NextRequest) {
       return badRequest('Invalid request body: expected { instanceId: string }')
     }
 
-    const { instanceId } = parsed.data
+    const { instanceId, entityType, moduleCode } = parsed.data
 
     // Ownership & template allowlist check for citizen callers before queuing generation
     if (auth.user.is_citizen === true) {
@@ -67,12 +69,17 @@ export async function POST(req: NextRequest) {
           tenantId,
           tenantContext,
           userId,
+          entityType,
+          moduleCode,
         })
       }
     )
 
     if (result.isFailure) {
-      const err = result.error as string
+      const err = String(result.error || '')
+      if (err.includes('ENTITY_FROZEN')) {
+        return forbidden(err)
+      }
       if (err.includes('not found')) {
         return badRequest(err)
       }

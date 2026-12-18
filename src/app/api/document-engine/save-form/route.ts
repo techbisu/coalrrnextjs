@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { ok, serverError, badRequest } from '@/app/api/_lib'
+import { ok, serverError, badRequest, forbidden } from '@/app/api/_lib'
 import { saveDocumentFormUseCase } from '@/infrastructure/di/Container'
 
 export async function POST(req: NextRequest) {
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json()
-    const { instanceId, formData } = body
+    const { instanceId, formData, entityType, moduleCode } = body
 
     if (!instanceId || !formData) {
       return badRequest('instanceId and formData are required')
@@ -31,11 +31,16 @@ export async function POST(req: NextRequest) {
     const result = await saveDocumentFormUseCase.execute({
       instanceId,
       formData,
-      userId: auth.user.id
+      userId: auth.user.id,
+      entityType,
+      moduleCode,
     })
 
     if (result.isFailure) {
-      const err = result.error as string
+      const err = String(result.error || '')
+      if (err.includes('ENTITY_FROZEN')) {
+        return forbidden(err)
+      }
       if (err === 'DOCUMENT_IMMUTABLE' || err === 'FORM_ALREADY_SUBMITTED') {
         return NextResponse.json({ error: err }, { status: 409 })
       }

@@ -372,7 +372,7 @@ export interface EmploymentWorkflowStageMeta {
   readonly code: WorkflowStage;
   readonly order: number;
   readonly labelKey: string;
-  readonly stepGroup: 'UNIT_VERIFICATION' | 'AREA_SCRUTINY' | 'HQ_SANCTION';
+  readonly stepGroup: 'UNIT_VERIFICATION' | 'AREA_VERIFICATION' | 'HQ_SCREENING';
   readonly terminal: boolean;
   readonly colorToken: string;
 }
@@ -435,7 +435,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
     code: WORKFLOW_STAGE.AREA_VERIFICATION,
     order: 6,
     labelKey: 'employment.stage.area_verification',
-    stepGroup: 'AREA_SCRUTINY',
+    stepGroup: 'AREA_VERIFICATION',
     terminal: false,
     colorToken: 'bg-warning-soft text-warning-soft-foreground border-warning/30',
   },
@@ -443,7 +443,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
     code: WORKFLOW_STAGE.HQ_SCREENING,
     order: 7,
     labelKey: 'employment.stage.hq_screening',
-    stepGroup: 'HQ_SANCTION',
+    stepGroup: 'HQ_SCREENING',
     terminal: false,
     colorToken: 'bg-warning-soft text-warning-soft-foreground border-warning/30',
   },
@@ -451,7 +451,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
     code: WORKFLOW_STAGE.WEBSITE_PUBLICATION,
     order: 8,
     labelKey: 'employment.stage.website_publication',
-    stepGroup: 'HQ_SANCTION',
+    stepGroup: 'HQ_SCREENING',
     terminal: false,
     colorToken: 'bg-info-soft text-info-soft-foreground border-info/30',
   },
@@ -459,7 +459,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
     code: WORKFLOW_STAGE.APPOINTED,
     order: 9,
     labelKey: 'employment.stage.appointed',
-    stepGroup: 'HQ_SANCTION',
+    stepGroup: 'HQ_SCREENING',
     terminal: true,
     colorToken: 'bg-success-soft text-success-soft-foreground border-success/30',
   },
@@ -467,7 +467,7 @@ export const EMPLOYMENT_WORKFLOW_STAGE_META: Readonly<Record<string, EmploymentW
     code: WORKFLOW_STAGE.REJECTED,
     order: 10,
     labelKey: 'employment.stage.rejected',
-    stepGroup: 'HQ_SANCTION',
+    stepGroup: 'HQ_SCREENING',
     terminal: true,
     colorToken: 'bg-destructive-soft text-destructive-soft-foreground border-destructive/30',
   },

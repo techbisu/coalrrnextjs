@@ -171,13 +171,19 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       },
     },
 
-    // ── Form-XIV: Mutation & Title Entry Report ───────────────────────────
+    // ── Form-XIV: 21-Day Statutory Website Publication Synopsis ───────────
     {
       template_code: 'FORM_XIV',
-      template_name: 'Form-XIV: Revenue Mutation & Record Correction Report',
-      description: 'Certificate recording mutation of acquired land in ECL favoring records.',
+      template_name: 'Form-XIV: 21-Day Statutory Website Publication Synopsis',
+      description: 'Statutory synopsis of employment proposal published on official ECL website for 21-day public objection window.',
       storage_path: 'Form-XIV-Template.docx',
-      config: { category: 'MUTATION', module_code: 'LAND_SCHEDULE' },
+      config: {
+        category: 'PUBLICATION',
+        module_code: MODULE_CODES.EMPLOYMENT_APP,
+        output_format: 'PDF',
+        is_statutory: true,
+        version: '2.0',
+      },
     },
 
     // ── Form-XV: Legal Clearance Certificate ──────────────────────────────

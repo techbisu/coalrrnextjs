@@ -428,15 +428,10 @@ export const GUARDS: Record<string, GuardFn> = {
    * Verifies candidate fitness certification prior to appointment order drafting.
    */
   medicalPassed: async (ctx: GuardContext): Promise<GuardResult> => {
-    if (ctx.meta?.medicalPassed === false || ctx.meta?.medical_fitness === false) {
-      return {
-        passed: false,
-        reason: 'Candidate declared medically unfit by Medical Board',
-      }
-    }
     const { employmentGuards } = await import('@/modules/employment/workflow/employment.guards')
     return employmentGuards.medicalPassed(ctx)
   },
+
 
   /**
    * 9. pillarsConverged (DEC-33 / DEC-37)

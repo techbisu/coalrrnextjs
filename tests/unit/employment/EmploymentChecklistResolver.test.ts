@@ -230,3 +230,63 @@ describe('EmploymentChecklistResolver - Patta Land and Gender Evaluation', () =>
     expect(context.override_source).toBe('MANUAL_LAND_CELL_INSPECTION')
   })
 })
+
+describe('EmploymentChecklistResolver - acq_mode_id derivation', () => {
+  let resolver: EmploymentChecklistResolver
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    resolver = new EmploymentChecklistResolver()
+    vi.mocked(db.plot_schedule_land_type.findFirst).mockResolvedValue(null)
+  })
+
+  const appWith = (contributions: any[], project: any = {}) => ({
+    application_id: 'app-acq-1',
+    application_code: 'EMP/2026/ACQ',
+    proj_cd: 'PROJ-ACQ',
+    pool_id: 'pool-acq',
+    nominee_pan_hash: 'pan-acq',
+    nominee_name: 'Test Nominee',
+    nominee_gender: 'M',
+    nominee_category: 'ST',
+    state: 'HQ_SCREENING',
+    project: { approved_patta_area: 0, acq_proposal: [], ...project },
+    nominee_pool: { pooled_acreage: 2.0, status: 'THRESHOLD_MET', nominee_pool_contribution: contributions },
+  })
+
+  const contrib = (id: string, mode: number | null) => ({
+    id,
+    status: 'ACTIVE',
+    share_acres: 1.0,
+    share_register: { share_reg_id: `sr-${id}`, schedule_id: BigInt(200), acq_mode_id: mode },
+  })
+
+  it('derives acq_mode_id from contributions when all plot modes are equal', async () => {
+    vi.mocked(db.application.findUnique).mockResolvedValueOnce(
+      appWith([contrib('a', 1), contrib('b', 1)], { acq_proposal: [{ acq_mode_id: 99 }] }) as any
+    )
+    expect((await resolver.resolve('app-acq-1')).acq_mode_id).toBe(1)
+  })
+
+  it('falls back to project acq_proposal when plot modes are mixed', async () => {
+    vi.mocked(db.application.findUnique).mockResolvedValueOnce(
+      appWith([contrib('a', 1), contrib('b', 2)], { acq_proposal: [{ acq_mode_id: 5 }] }) as any
+    )
+    expect((await resolver.resolve('app-acq-1')).acq_mode_id).toBe(5)
+  })
+
+  it('falls back to project acq_proposal when no contribution has a mode', async () => {
+    vi.mocked(db.application.findUnique).mockResolvedValueOnce(
+      appWith([contrib('a', null)], { acq_proposal: [{ acq_mode_id: 7 }] }) as any
+    )
+    expect((await resolver.resolve('app-acq-1')).acq_mode_id).toBe(7)
+  })
+
+  it('returns null when neither contributions nor project provide a mode', async () => {
+    vi.mocked(db.application.findUnique).mockResolvedValueOnce(
+      appWith([], { acq_proposal: [] }) as any
+    )
+    expect((await resolver.resolve('app-acq-1')).acq_mode_id).toBeNull()
+  })
+})
+

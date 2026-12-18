@@ -421,6 +421,7 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       } as any)
       vi.spyOn(db.project, 'findUnique').mockResolvedValue({ projCd: 'PRJ01', totalEmpSanctioned: 50 } as any)
       vi.spyOn(db.workflow_freeze, 'findMany').mockResolvedValue([] as any)
+      vi.spyOn(db.grievance, 'findMany').mockResolvedValue([] as any)
       vi.spyOn(db.entitlement_ledger, 'findFirst').mockResolvedValue(null)
       vi.spyOn(db.entitlement_ledger, 'count').mockResolvedValue(0)
       vi.spyOn(db, '$queryRawUnsafe').mockResolvedValue([] as any) // Gate 8 unpossessed plots = 0
@@ -469,6 +470,7 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
       } as any)
       vi.spyOn(db.project, 'findUnique').mockResolvedValue({ projCd: 'PRJ01', totalEmpSanctioned: 50 } as any)
       vi.spyOn(db.workflow_freeze, 'findMany').mockResolvedValue([] as any)
+      vi.spyOn(db.grievance, 'findMany').mockResolvedValue([] as any)
       vi.spyOn(db.entitlement_ledger, 'findFirst').mockResolvedValue(null)
       vi.spyOn(db.entitlement_ledger, 'count').mockResolvedValue(0)
       vi.spyOn(db, '$queryRawUnsafe').mockResolvedValue([] as any)
@@ -522,7 +524,7 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
         meta: { medicalPassed: true },
       })
       expect(res.passed).toBe(false)
-      expect(res.reason).toContain('fitness clearance not recorded')
+      expect(res.reason).toContain('Offline milestone not cleared: MEDICAL_FITNESS_CERTIFICATE')
     })
 
     it('fails when screening_data indicates UNFIT or medical_fitness_verified === false', async () => {
@@ -591,7 +593,7 @@ describe('Phase A — M9 Employment Hardening Guards & BR-02 XOR', () => {
 
       const res = await employmentGuards.medicalPassed({ ...baseCtx, tx: mockTx })
       expect(res.passed).toBe(false)
-      expect(res.reason).toContain('MEDICAL_FITNESS_CERTIFICATE milestone required')
+      expect(res.reason).toContain('Offline milestone not cleared: MEDICAL_FITNESS_CERTIFICATE')
     })
 
     it('fails when nested medical_board.medical_status is UNFIT or DEFERRED even with a COMPLETED milestone', async () => {

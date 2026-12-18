@@ -44,6 +44,8 @@ interface DocumentWorkspaceModalProps {
   businessId: string;
   contextId?: string;
   extraData?: Record<string, any>;
+  readOnly?: boolean;
+  readOnlyReason?: string;
 }
 
 export function DocumentWorkspaceModal({
@@ -53,6 +55,8 @@ export function DocumentWorkspaceModal({
   businessId,
   contextId,
   extraData,
+  readOnly = false,
+  readOnlyReason,
 }: DocumentWorkspaceModalProps) {
   const queryClient = useQueryClient();
 
@@ -88,6 +92,11 @@ export function DocumentWorkspaceModal({
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [refreshKey, setRefreshKey] = useState<number>(Date.now());
+  const [workspaceFrozen, setWorkspaceFrozen] = useState(false);
+  const [workspaceFreezeReason, setWorkspaceFreezeReason] = useState<string | null>(null);
+
+  const isReadOnly = Boolean(readOnly || workspaceFrozen);
+  const effectiveReadOnlyReason = readOnlyReason || workspaceFreezeReason;
 
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollAbortRef = useRef<AbortController | null>(null);
@@ -119,6 +128,8 @@ export function DocumentWorkspaceModal({
       setIsFormCollapsed(false);
       setFormSubmittedAt(null);
       setInstanceStatus("DRAFT");
+      setWorkspaceFrozen(false);
+      setWorkspaceFreezeReason(null);
       setError(null);
     }
   }, [isOpen, clearScheduledPoll, invalidateParentCaches]);
@@ -157,6 +168,12 @@ export function DocumentWorkspaceModal({
             }
             if (data.instance.status) {
               setInstanceStatus(data.instance.status);
+            }
+            if (data.isFrozen !== undefined || data.instance.isFrozen !== undefined) {
+              setWorkspaceFrozen(Boolean(data.isFrozen || data.instance.isFrozen));
+              setWorkspaceFreezeReason(
+                data.freezeReason ?? data.instance.freezeReason ?? null,
+              );
             }
             const statusUpper = String(data.instance.status ?? "").toUpperCase();
             if (
@@ -202,6 +219,8 @@ export function DocumentWorkspaceModal({
     clearScheduledPoll();
     setLoading(true);
     setError(null);
+    setWorkspaceFrozen(false);
+    setWorkspaceFreezeReason(null);
 
     fetch("/api/document-engine/workspace", {
       method: "POST",
@@ -229,7 +248,13 @@ export function DocumentWorkspaceModal({
         const statusUpper = String(data.instance.status ?? "DRAFT").toUpperCase();
         const isQueuedOrGenerating =
           statusUpper === "QUEUED" || statusUpper === "GENERATING";
+        const isServerFrozen = Boolean(data.isFrozen || data.instance?.isFrozen);
+        const serverFreezeReason =
+          data.freezeReason ?? data.instance?.freezeReason ?? null;
+        const effectiveReadOnly = Boolean(readOnly || isServerFrozen);
 
+        setWorkspaceFrozen(isServerFrozen);
+        setWorkspaceFreezeReason(serverFreezeReason);
         setInstanceId(data.instance.id);
         setFileId(existingFileId);
         setFields(data.fields || []);
@@ -259,6 +284,7 @@ export function DocumentWorkspaceModal({
             1200,
           );
         } else if (
+          !effectiveReadOnly &&
           noFields &&
           !existingFileId &&
           statusUpper !== "GENERATED" &&
@@ -293,10 +319,10 @@ export function DocumentWorkspaceModal({
       controller.abort();
       clearScheduledPoll();
     };
-  }, [isOpen, templateCode, businessId, contextId, clearScheduledPoll, pollWorkspace]);
+  }, [isOpen, templateCode, businessId, contextId, readOnly, clearScheduledPoll, pollWorkspace]);
 
   const handleGenerate = async (idToUse = instanceId) => {
-    if (!idToUse) return;
+    if (!idToUse || isReadOnly) return;
     setIsGenerating(true);
     try {
       const res = await fetch("/api/document-engine/generate", {
@@ -329,7 +355,7 @@ export function DocumentWorkspaceModal({
   };
 
   const handleSignDocument = async (roleToSign: string) => {
-    if (!instanceId) return;
+    if (!instanceId || isReadOnly) return;
     const signText = signatureInput.trim() || userName || "Signed & Vetted";
     setIsSigning(true);
     try {
@@ -471,21 +497,23 @@ export function DocumentWorkspaceModal({
                     )}
                     <span>PDF</span>
                   </Button>
-                  <Button
-                    type="button"
-                    variant="brand"
-                    size="sm"
-                    onClick={() => handleGenerate()}
-                    disabled={isGenerating}
-                    className="h-8 px-2.5 sm:px-3 text-xs font-medium"
-                  >
-                    {isGenerating ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    ) : (
-                      <PenTool className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span>Regenerate</span>
-                  </Button>
+                  {!isReadOnly && (
+                    <Button
+                      type="button"
+                      variant="brand"
+                      size="sm"
+                      onClick={() => handleGenerate()}
+                      disabled={isGenerating}
+                      className="h-8 px-2.5 sm:px-3 text-xs font-medium"
+                    >
+                      {isGenerating ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <PenTool className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>Regenerate</span>
+                    </Button>
+                  )}
                 </div>
 
                 <Separator
@@ -527,6 +555,20 @@ export function DocumentWorkspaceModal({
             </Button>
           </div>
         </header>
+
+        {isReadOnly && (
+          <div
+            role="status"
+            data-testid="workspace-readonly-banner"
+            className="bg-warning-soft text-warning-soft-foreground border-b border-warning/30 px-3 sm:px-6 py-2 flex items-center gap-2 text-xs font-medium shrink-0 print:hidden"
+          >
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {effectiveReadOnlyReason ||
+                "Read-only preview — mutations are locked while the entity is frozen or finalized."}
+            </span>
+          </div>
+        )}
 
         {/* Body */}
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
@@ -576,24 +618,29 @@ export function DocumentWorkspaceModal({
                       No Document Generated Yet
                     </h3>
                     <p className="text-sm text-muted-foreground mb-5">
-                      {fields.length > 0
-                        ? "Please fill out the required information in the sidebar and click Generate when ready."
-                        : "Click the generate button below to create your document."}
+                      {isReadOnly
+                        ? effectiveReadOnlyReason ||
+                          "No document has been generated yet. Generation is disabled in read-only mode."
+                        : fields.length > 0
+                          ? "Please fill out the required information in the sidebar and click Generate when ready."
+                          : "Click the generate button below to create your document."}
                     </p>
-                    <Button
-                      type="button"
-                      variant="brand"
-                      onClick={() => handleGenerate()}
-                      disabled={isGenerating}
-                      className="shadow-xs"
-                    >
-                      {isGenerating ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : (
-                        <PenTool className="w-4 h-4 mr-2" />
-                      )}
-                      Generate Document
-                    </Button>
+                    {!isReadOnly && (
+                      <Button
+                        type="button"
+                        variant="brand"
+                        onClick={() => handleGenerate()}
+                        disabled={isGenerating}
+                        className="shadow-xs"
+                      >
+                        {isGenerating ? (
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        ) : (
+                          <PenTool className="w-4 h-4 mr-2" />
+                        )}
+                        Generate Document
+                      </Button>
+                    )}
                   </CardContent>
                 </Card>
               </div>
@@ -617,11 +664,14 @@ export function DocumentWorkspaceModal({
                 const isFormLocked =
                   Boolean(formSubmittedAt) ||
                   appliedSignatures.length > 0 ||
-                  String(instanceStatus).toUpperCase() === "SIGNED";
+                  String(instanceStatus).toUpperCase() === "SIGNED" ||
+                  isReadOnly;
                 const lockReason =
-                  appliedSignatures.length > 0 || String(instanceStatus).toUpperCase() === "SIGNED"
-                    ? "Document is digitally signed and immutable. Form fields are locked."
-                    : undefined;
+                  isReadOnly
+                    ? effectiveReadOnlyReason || "Document workspace is in read-only mode."
+                    : appliedSignatures.length > 0 || String(instanceStatus).toUpperCase() === "SIGNED"
+                      ? "Document is digitally signed and immutable. Form fields are locked."
+                      : undefined;
                 return (
                 <Card className="shadow-xs overflow-hidden border-border bg-card py-0 gap-0 transition-all duration-200">
                   <CardHeader
@@ -839,6 +889,13 @@ export function DocumentWorkspaceModal({
                                 <Badge className="bg-success-solid text-success-foreground hover:bg-success-solid text-xs gap-1 font-semibold shrink-0 shadow-2xs">
                                   <CheckCircle2 className="w-3 h-3" /> Signed
                                 </Badge>
+                              ) : isReadOnly ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs text-warning-soft-foreground border-warning/30 bg-warning-soft shrink-0 font-normal gap-1"
+                                >
+                                  <Lock className="w-3 h-3" /> Locked
+                                </Badge>
                               ) : !isUnlocked ? (
                                 <Badge
                                   variant="outline"
@@ -880,6 +937,14 @@ export function DocumentWorkspaceModal({
                                     ).toLocaleString("en-IN")}
                                   </span>
                                 </div>
+                              </div>
+                            ) : isReadOnly ? (
+                              <div className="p-2.5 rounded-lg bg-warning-soft border border-warning/30 text-xs text-warning-soft-foreground flex items-start gap-2">
+                                <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                <span>
+                                  {effectiveReadOnlyReason ||
+                                    "Signing is disabled in read-only mode."}
+                                </span>
                               </div>
                             ) : !isUnlocked ? (
                               <div className="p-2.5 rounded-lg bg-muted/60 border border-border text-xs text-muted-foreground italic flex items-start gap-2">

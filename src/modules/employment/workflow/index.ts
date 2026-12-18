@@ -13,14 +13,161 @@ import type {
   WorkflowActionDTO,
   GuardContext,
   WorkflowTaskCompleted,
+  FreezeWindowResolution,
 } from '@/core/workflow/spine/types'
 import { employmentFlow, EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
-import { employmentGuards } from './employment.guards'
+import { employmentGuards, findUnresolvedEmploymentGrievances } from './employment.guards'
+import { workflowFreezeService } from '@/core/workflow/services/WorkflowFreezeService'
+import { EventBus } from '@/core/notifications/EventBus'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { parseCrossCollieryCodes } from '@/shared/utils/proposal.utils'
 import { db } from '@/lib/db'
 
 export * from './employment.guards'
+
+export interface FormXivGenerationOutcome {
+  instanceId: string
+  pdfFileId: string | null
+}
+
+/**
+ * Lazily ensures a `FORM_XIV` document_instance is generated with a valid `pdf_file_id`
+ * via the reusable `docx-engine` (`RunLeasedDocumentGenerationUseCase` -> `FormXIVResolver`
+ * + `DocxGeneratorEngine` + PDF pipeline). Uses dynamic import of `document-engine.di`
+ * to prevent circular imports across `registry.ts -> employment/workflow -> document-engine.di`.
+ */
+export async function ensureFormXivGeneratedForApplication(
+  applicationId: string,
+  pubContext?: {
+    publication_data?: Record<string, unknown>
+    publication_expires_ts?: number
+    actorId?: string
+  }
+): Promise<FormXivGenerationOutcome | null> {
+  try {
+    const [docEngineDi, docConfig] = await Promise.all([
+      import('@/infrastructure/di/modules/document-engine.di'),
+      import('@/core/config/document-engine.config'),
+    ])
+
+    const {
+      documentInstanceRepository,
+      documentTemplateRepository,
+      resolverRegistry,
+      runLeasedDocumentGenerationUseCase,
+    } = docEngineDi
+    const { DOCUMENT_TEMPLATES, DOCUMENT_INSTANCE_GENERATION_STATUS } = docConfig
+
+    if (
+      !documentInstanceRepository ||
+      typeof documentInstanceRepository.findLatestByTemplateAndApplication !== 'function'
+    ) {
+      return null
+    }
+
+    const existing = await documentInstanceRepository.findLatestByTemplateAndApplication(
+      DOCUMENT_TEMPLATES.FORM_XIV,
+      applicationId
+    )
+
+    if (existing?.pdf_file_id) {
+      return {
+        instanceId: existing.document_instance_id,
+        pdfFileId: existing.pdf_file_id,
+      }
+    }
+
+    let instanceId = existing?.document_instance_id ?? ''
+
+    if (!existing) {
+      if (typeof documentInstanceRepository.create !== 'function') {
+        return null
+      }
+
+      const formDataPayload: Record<string, unknown> = {
+        ...(pubContext?.publication_data
+          ? { publication_data: pubContext.publication_data }
+          : {}),
+        ...(pubContext?.publication_expires_ts !== undefined
+          ? { publication_expires_ts: pubContext.publication_expires_ts }
+          : {}),
+      }
+
+      let resolvedFields: Record<string, unknown> = {}
+      let resolvedTables: Record<string, unknown> = {}
+      try {
+        const resolver = resolverRegistry?.getResolver?.(DOCUMENT_TEMPLATES.FORM_XIV)
+        if (resolver) {
+          const resolved = await resolver.resolve(applicationId, { form_data: formDataPayload })
+          resolvedFields = resolved?.fields ?? {}
+          resolvedTables = resolved?.tables ?? {}
+        }
+      } catch {
+        // Resolver fields will be re-resolved inside GenerateDocumentUseCase
+      }
+
+      let pendingSignatures: any[] = []
+      try {
+        const sigRules = await documentTemplateRepository?.findSignatureRules?.(
+          DOCUMENT_TEMPLATES.FORM_XIV
+        )
+        if (Array.isArray(sigRules)) {
+          pendingSignatures = sigRules.map((rule: any) => ({
+            id: rule.id,
+            sig_permission: rule.sig_permission || rule.role,
+            role: rule.sig_permission || rule.role,
+            placeholders: rule.placeholders,
+            is_required: rule.is_required,
+            display_order: rule.display_order,
+          }))
+        }
+      } catch {
+        // Non-blocking in unit mocks
+      }
+
+      const created = await documentInstanceRepository.create({
+        template_code: DOCUMENT_TEMPLATES.FORM_XIV,
+        application_id: applicationId,
+        status: DOCUMENT_INSTANCE_GENERATION_STATUS.QUEUED,
+        flow_code: MODULE_CODES.EMPLOYMENT_APP,
+        state: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
+        form_data: formDataPayload as any,
+        resolver_fields_json: resolvedFields as any,
+        resolver_tables_json: resolvedTables as any,
+        resolver_signatures_json: pendingSignatures as any,
+        signature_data_json: [],
+        review_data_json: [],
+        final_fields_json: {},
+        entry_by: pubContext?.actorId ?? 'system',
+        updt_by: pubContext?.actorId ?? 'system',
+      })
+      instanceId = created?.document_instance_id ?? ''
+    }
+
+    if (!instanceId || !runLeasedDocumentGenerationUseCase) {
+      return instanceId ? { instanceId, pdfFileId: null } : null
+    }
+
+    const genRes = await runLeasedDocumentGenerationUseCase.execute({
+      instanceId,
+      allowRegeneration: true,
+    })
+
+    let pdfFileId = genRes.isSuccess ? (genRes.value?.pdfFileId ?? null) : null
+    if (!pdfFileId && typeof documentInstanceRepository.findById === 'function') {
+      const refreshed = await documentInstanceRepository.findById(instanceId).catch(() => null)
+      pdfFileId = refreshed?.pdf_file_id ?? null
+    }
+
+    return { instanceId, pdfFileId }
+  } catch (err) {
+    console.warn(
+      '[EmploymentPlugin] Non-blocking Form-XIV auto-generation skip:',
+      err instanceof Error ? err.message : String(err)
+    )
+    return null
+  }
+}
 
 /**
  * Universal transition handler for Employment Entitlement (Module 6).
@@ -101,6 +248,153 @@ export async function handleEmploymentTransition(
           entry_by: actor,
         },
       })
+    }
+
+    return
+  }
+
+  // ── WEBSITE_PUBLICATION: idempotent 21-day freeze + FORM_XIV auto-gen + event ──
+  if (toState === EMPLOYMENT_STATES.WEBSITE_PUBLICATION) {
+    const windowDays = Number(
+      actionDTO.meta?.window_days || employmentConfig.publicationWindowDays
+    )
+    const startTs =
+      actionDTO.meta?.start_ts != null
+        ? BigInt(actionDTO.meta.start_ts as string | number | bigint)
+        : timestamp
+    const endTs =
+      actionDTO.meta?.end_ts != null
+        ? BigInt(actionDTO.meta.end_ts as string | number | bigint)
+        : startTs + BigInt(windowDays * 86400)
+
+    let freeze: { freeze_id: string } | null = null
+    if (typeof client?.workflow_freeze?.create === 'function') {
+      freeze = await workflowFreezeService.createOrGetActiveFreeze({
+        entityType: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        entityId: applicationId,
+        freezeType: employmentConfig.freezeType,
+        reason: '21-Day Statutory Website Publication Notice',
+        createdTs: startTs,
+        tx: client,
+      })
+    }
+
+    let existingPubData: Record<string, unknown> = {}
+    if (typeof client.application?.findUnique === 'function') {
+      const existingApp = await client.application.findUnique({
+        where: { application_id: applicationId },
+        select: { publication_data: true },
+      })
+      if (
+        existingApp?.publication_data &&
+        typeof existingApp.publication_data === 'object'
+      ) {
+        existingPubData = existingApp.publication_data as Record<string, unknown>
+      }
+    }
+
+    const nextPublicationData: Record<string, unknown> = {
+      ...existingPubData,
+      ...(freeze?.freeze_id ? { freeze_id: freeze.freeze_id } : {}),
+      freeze_type: employmentConfig.freezeType,
+      window_days: windowDays,
+      start_ts: Number(startTs),
+      end_ts: Number(endTs),
+      published_by: actor,
+      notice_type: '21_DAY_STATUTORY_WEBSITE_NOTICE',
+      published_at: new Date(Number(startTs) * 1000).toISOString(),
+    }
+
+    let formXivOutcome: FormXivGenerationOutcome | null = null
+    if (actionDTO.meta?.skipFormXivInTransition !== true) {
+      if (typeof actionDTO.meta?.ensureFormXivGenerated === 'function') {
+        const customRes = await actionDTO.meta.ensureFormXivGenerated(applicationId, {
+          publication_data: nextPublicationData,
+          publication_expires_ts: Number(endTs),
+          actorId: actor,
+        })
+        if (typeof customRes === 'string') {
+          formXivOutcome = { instanceId: '', pdfFileId: customRes }
+        } else if (customRes && typeof customRes === 'object') {
+          formXivOutcome = {
+            instanceId: String((customRes as any).instanceId || ''),
+            pdfFileId: (customRes as any).pdfFileId ?? null,
+          }
+        }
+      } else {
+        formXivOutcome = await ensureFormXivGeneratedForApplication(applicationId, {
+          publication_data: nextPublicationData,
+          publication_expires_ts: Number(endTs),
+          actorId: actor,
+        })
+      }
+    }
+
+    if (formXivOutcome?.pdfFileId) {
+      nextPublicationData.form_xiv_pdf_file_id = formXivOutcome.pdfFileId
+    }
+    if (formXivOutcome?.instanceId) {
+      nextPublicationData.form_xiv_instance_id = formXivOutcome.instanceId
+    }
+
+    if (client.application?.update) {
+      await client.application.update({
+        where: { application_id: applicationId },
+        data: {
+          state: toState,
+          publication_expires_ts: endTs,
+          publication_data: nextPublicationData,
+          updt_ts: timestamp,
+          updt_by: actor,
+        },
+      })
+    }
+
+    actionDTO.meta = {
+      ...(actionDTO.meta ?? {}),
+      ...(freeze?.freeze_id ? { freeze_id: freeze.freeze_id } : {}),
+      window_days: windowDays,
+      start_ts: Number(startTs),
+      end_ts: Number(endTs),
+      ...(formXivOutcome?.pdfFileId
+        ? { form_xiv_pdf_file_id: formXivOutcome.pdfFileId }
+        : {}),
+      ...(formXivOutcome?.instanceId
+        ? { form_xiv_instance_id: formXivOutcome.instanceId }
+        : {}),
+    }
+
+    if (!actionDTO.meta?.skipPublishEvent) {
+      try {
+        await EventBus.publish(
+          {
+            event_name: employmentConfig.eventTypes.PUBLISHED,
+            module: MODULE_CODES.EMPLOYMENT_APP,
+            entity_id: applicationId,
+            user_id: actor,
+            data: {
+              application_id: applicationId,
+              ...(freeze?.freeze_id ? { freeze_id: freeze.freeze_id } : {}),
+              window_days: windowDays,
+              start_ts: Number(startTs),
+              end_ts: Number(endTs),
+              published_by: actor,
+              notice_type: '21_DAY_STATUTORY_WEBSITE_NOTICE',
+              ...(formXivOutcome?.pdfFileId
+                ? { form_xiv_pdf_file_id: formXivOutcome.pdfFileId }
+                : {}),
+            },
+          },
+          client
+        )
+      } catch (err: any) {
+        if (
+          typeof err?.code === 'string' &&
+          (/^[0-9A-Z]{5}$/.test(err.code) || /^P\d{4}$/.test(err.code))
+        ) {
+          throw err
+        }
+      }
     }
 
     return
@@ -442,6 +736,54 @@ export async function resolveEmploymentEntityScope(
   }
 }
 
+/**
+ * Resolves the statutory 21-day publication freeze window, expiry timestamp,
+ * unresolved objection blocker, and post-expiry allowed action (`APPOINT`)
+ * for an employment application via `WorkflowModulePlugin.resolveFreezeWindow`.
+ */
+export async function resolveEmploymentFreezeWindow(
+  entityId: string,
+  tx?: unknown
+): Promise<FreezeWindowResolution | null> {
+  const client = (tx as any) || db
+  let app: any = null
+
+  if (typeof client.application?.findFirst === 'function') {
+    app = await client.application.findFirst({
+      where: {
+        OR: [{ application_id: entityId }, { application_code: entityId }],
+      },
+      select: {
+        application_id: true,
+        pool_id: true,
+        publication_expires_ts: true,
+      },
+    })
+  } else if (typeof client.application?.findUnique === 'function') {
+    app = await client.application.findUnique({
+      where: { application_id: entityId },
+      select: {
+        application_id: true,
+        pool_id: true,
+        publication_expires_ts: true,
+      },
+    })
+  }
+
+  const targetAppId = app?.application_id || entityId
+  const grievances = await findUnresolvedEmploymentGrievances(client, targetAppId, app)
+
+  return {
+    windowDays: employmentConfig.publicationWindowDays,
+    expiresAtTs: app?.publication_expires_ts ? Number(app.publication_expires_ts) : null,
+    blockReason:
+      grievances.count > 0
+        ? `${grievances.count} unresolved public objection grievance(s) blocking appointment`
+        : null,
+    postExpiryAllowedActions: ['APPOINT'],
+  }
+}
+
 export const employmentPlugin: WorkflowModulePlugin = {
   moduleCode: MODULE_CODES.EMPLOYMENT_APP,
   flowCode: 'EMPLOYMENT_APP',
@@ -450,4 +792,5 @@ export const employmentPlugin: WorkflowModulePlugin = {
   getCustomTasks: handleEmploymentCustomTasks,
   onTransition: handleEmploymentTransition,
   resolveEntityScope: resolveEmploymentEntityScope,
+  resolveFreezeWindow: resolveEmploymentFreezeWindow,
 }

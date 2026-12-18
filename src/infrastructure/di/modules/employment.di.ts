@@ -20,7 +20,7 @@ import { RevokeContributionUseCase } from '@/application/use-cases/employment/Re
 import { CheckApplicationGatesUseCase } from '@/application/use-cases/employment/CheckApplicationGatesUseCase'
 import { EmploymentLedgerTemporalService } from '@/modules/employment/services/EmploymentLedgerTemporalService'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
-import { FLOWS } from '@/core/workflow/spine/registry'
+import { workflowSpineEngine, workflowFreezeService } from './workflow.di'
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService'
 import { ITransactionManager } from '@/core/database/ITransactionManager'
 
@@ -52,11 +52,7 @@ const transactionManager =
 
 // ── Workflow Spine ──
 export const spine =
-  globalForEmploymentDI.spine ??
-  new WorkflowSpineEngine({
-    prisma: undefined,
-    flows: FLOWS as any,
-  })
+  globalForEmploymentDI.spine ?? workflowSpineEngine
 
 // ── Use Cases ──
 export const applyEmploymentUseCase =
@@ -66,7 +62,8 @@ export const applyEmploymentUseCase =
 export const publishEmploymentApplicationUseCase =
   globalForEmploymentDI.publishEmploymentApplicationUseCase ??
   new PublishEmploymentApplicationUseCase({
-    advanceWorkflowUseCase: undefined,
+    spine,
+    freezeService: workflowFreezeService,
     txManager: transactionManager,
   })
 

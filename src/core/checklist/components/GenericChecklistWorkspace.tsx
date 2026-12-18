@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react'
 import { SectionCard } from '@/shared/components/coalrr'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { updateChecklistSubmission } from '@/app/actions/checklist.actions'
-import { FileText, Loader2, AlertCircle } from 'lucide-react'
+import { FileText, Loader2, AlertCircle, Lock } from 'lucide-react'
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
 import { ChecklistHeaderProgress } from './ChecklistHeaderProgress'
 import { StageSectionCard } from './StageSectionCard'
@@ -203,6 +203,22 @@ export function GenericChecklistWorkspace({
     return (
       <SectionCard title={title} icon={FileText} description={description}>
         <div className="space-y-6">
+          {readonly && (
+            <div
+              role="status"
+              data-testid="checklist-readonly-banner"
+              className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft text-warning-soft-foreground p-3 text-xs font-medium"
+            >
+              <Lock className="h-4 w-4 shrink-0" />
+              <span>
+                {t(
+                  'checklist_ui.locked_readonly',
+                  'Checklist is locked in read-only mode while the record is frozen or finalized.'
+                )}
+              </span>
+            </div>
+          )}
+
           {/* Header Progress Banner */}
           <ChecklistHeaderProgress
             totalItems={totalItems}
@@ -257,6 +273,7 @@ export function GenericChecklistWorkspace({
           templateCode={selectedTemplate}
           businessId={checkableId}
           contextId={selectedContextId}
+          readOnly={readonly}
         />
       )}
     </SectionCard>

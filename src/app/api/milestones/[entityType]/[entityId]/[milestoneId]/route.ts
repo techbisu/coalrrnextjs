@@ -6,6 +6,7 @@ import { MILESTONE_ALLOWED_ROLES } from '@/core/config/milestone.config';
 import { normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 import { withRequestContext } from '@/app/api/_server';
 import { hasAnyRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards';
+import { workflowFreezeService } from '@/core/workflow/services/WorkflowFreezeService';
 
 export async function PATCH(
   request: NextRequest,
@@ -31,6 +32,11 @@ export async function PATCH(
       const validEntityTypes = new Set([canonicalType, entityType]);
       if (!existing || existing.entity_id !== entityId || !validEntityTypes.has(existing.entity_type)) {
         return NextResponse.json({ error: 'Not Found', message: 'Milestone not found' }, { status: 404 });
+      }
+
+      const freezeCheck = await workflowFreezeService.assertEntityUnfrozen(canonicalType, entityId);
+      if (freezeCheck.isFailure) {
+        return NextResponse.json({ error: 'Forbidden', message: freezeCheck.error }, { status: 403 });
       }
 
       const body = await request.json();
@@ -94,6 +100,11 @@ export async function DELETE(
       const validEntityTypes = new Set([canonicalType, entityType]);
       if (!existing || existing.entity_id !== entityId || !validEntityTypes.has(existing.entity_type)) {
         return NextResponse.json({ error: 'Not Found', message: 'Milestone not found' }, { status: 404 });
+      }
+
+      const freezeCheck = await workflowFreezeService.assertEntityUnfrozen(canonicalType, entityId);
+      if (freezeCheck.isFailure) {
+        return NextResponse.json({ error: 'Forbidden', message: freezeCheck.error }, { status: 403 });
       }
 
       const result = await manualMilestoneService.deleteMilestone(

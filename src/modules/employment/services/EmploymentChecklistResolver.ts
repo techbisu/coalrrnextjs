@@ -26,7 +26,7 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
     const app = await db.application.findUnique({
       where: { application_id: entityId },
       include: {
-        project: true,
+        project: { include: { acq_proposal: true } },
         nominee_pool: {
           include: {
             nominee_pool_contribution: {
@@ -55,6 +55,7 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
         current_state: proc?.state || 'DRAFT',
         // Legacy show_if compatibility key backed by public.process.state
         current_stage_cd: proc?.state || 'DRAFT',
+        acq_mode_id: null,
         has_patta_land: factContext.has_patta_land ?? false,
         pool_has_patta_land: factContext.pool_has_patta_land ?? false,
         ...factContext,
@@ -109,6 +110,18 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
     }
 
     const pool = app.nominee_pool
+    const contributionModes = (pool?.nominee_pool_contribution || [])
+      .map((c) => c?.share_register?.acq_mode_id)
+      .filter((v) => v !== null && v !== undefined)
+      .map((v) => Number(v))
+    const uniqueModes = new Set(contributionModes)
+    let acqModeId: number | null = null
+    if (contributionModes.length > 0 && uniqueModes.size === 1) {
+      acqModeId = contributionModes[0]
+    } else if (Array.isArray(app.project?.acq_proposal) && app.project.acq_proposal.length > 0) {
+      const fallback = app.project.acq_proposal[0]?.acq_mode_id
+      acqModeId = fallback !== null && fallback !== undefined ? Number(fallback) : null
+    }
     const pooledAcreage = Number(pool?.pooled_acreage || 0)
     const isFemale = app.nominee_gender === employmentConfig.genders.FEMALE
 
@@ -116,6 +129,7 @@ export class EmploymentChecklistResolver implements IChecklistContextResolver {
       application_id: app.application_id,
       application_code: app.application_code,
       proj_cd: app.proj_cd,
+      acq_mode_id: acqModeId,
       pool_id: app.pool_id,
       nominee_pan_hash: app.nominee_pan_hash,
       nominee_name: app.nominee_name,

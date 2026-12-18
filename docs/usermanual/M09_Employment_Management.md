@@ -305,8 +305,9 @@ Every internal staff stage (Unit, Area, and HQ L&RE) works through the **Workflo
 
 **Who acts:** Land Officer (L&RE) & General Manager (L&RE)
 
-1. **Generate & Sign Form-XIV Synopsis (Checklist Tab)**:
-   - During `WEBSITE_PUBLICATION`, open the **Checklist** tab and generate + digitally sign **Form-XIV: Synopsis / Gist of Employment Proposed Against Land**.
+1. **Preview & Download Form-XIV Synopsis (Statutory Documents / Countdown Banner)**:
+   - During `WEBSITE_PUBLICATION` (and `APPOINTED`), the workspace displays a live **21-day countdown banner** (`DDd HHh MMm SSs`) showing the publication start date, notice expiry date, **Preview Form-XIV Workspace** (opens the read-only Document Workspace preview), and **Download Website Publication PDF (Form-XIV)** (downloads the generated Form-XIV PDF directly).
+   - While the 21-day freeze is active, checklist uploads, milestones, medical board updates, and workflow routing buttons remain locked in read-only mode until the statutory window clears.
 2. **Monitor the 21-Day Notice Window**:
    - The provisional roll remains open for **21 calendar days** for any public or family objections.
    - If any objection is raised, resolve it before proceeding. Once 21 full days pass with no active objection hold, the system automatically clears the 21-day publication gate.

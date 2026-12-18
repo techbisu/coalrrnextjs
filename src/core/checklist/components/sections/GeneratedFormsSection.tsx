@@ -5,6 +5,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/sha
 import { Badge } from '@/shared/components/ui/badge'
 import { Sparkles, FileText } from 'lucide-react'
 import { GeneratedDocumentField } from '../fields/GeneratedDocumentField'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 interface GeneratedFormsSectionProps {
   items: any[];
@@ -26,6 +27,11 @@ export function GeneratedFormsSection({
   readonly = false
 }: GeneratedFormsSectionProps) {
   if (items.length === 0) return null;
+  const t = useAppTranslation('employment');
+  const translateTitle = (item: any) =>
+    item?.chkCode ? t(`${item.chkCode}.title`, item.title || item.label || item.chkCode) : (item?.title || item?.label || item?.chkCode);
+  const translateDesc = (item: any) =>
+    item?.chkCode ? t(`${item.chkCode}.description`, item.description || '') : (item?.description || '');
 
   // Use the authoritative `isSatisfied` field from the checklist DTO — single source of truth
   const completedCount = items.filter(item => item.isSatisfied === true).length;
@@ -60,8 +66,8 @@ export function GeneratedFormsSection({
             <GeneratedDocumentField
               key={item.virtualKey || item.ruleId}
               ruleId={item.ruleId}
-              title={item.title || item.label}
-              description={item.description}
+              title={translateTitle(item)}
+              description={translateDesc(item)}
               isMandatory={item.isMandatory}
               inputSchema={item.inputSchema}
               generatedDocInfo={item.generatedDocInfo}

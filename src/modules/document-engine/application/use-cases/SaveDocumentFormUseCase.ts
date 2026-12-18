@@ -3,11 +3,21 @@ import { Result, Ok, Fail } from '@/core/result/Result'
 import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepository'
 import { IDocumentTemplateRepository } from '../../domain/IDocumentTemplateRepository'
 import { buildDynamicFormSchema } from '@/shared/schemas/dynamic-form.schema'
+import {
+  WorkflowFreezeService,
+  workflowFreezeService,
+} from '@/core/workflow/services/WorkflowFreezeService'
+import {
+  resolveDocumentEntityType,
+  safeAssertEntityUnfrozen,
+} from '../utils/freezeGate'
 
 export interface SaveDocumentFormDTO {
   instanceId: string
   formData: Record<string, any>
   userId?: string
+  entityType?: string
+  moduleCode?: string
 }
 
 export interface SaveDocumentFormResult {
@@ -17,14 +27,21 @@ export interface SaveDocumentFormResult {
 }
 
 export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, SaveDocumentFormResult> {
+  private readonly hasCustomFreezeService: boolean
+  private readonly freezeService: WorkflowFreezeService
+
   constructor(
     private readonly instanceRepository: IDocumentInstanceRepository,
-    private readonly templateRepository: IDocumentTemplateRepository
-  ) {}
+    private readonly templateRepository: IDocumentTemplateRepository,
+    freezeService?: WorkflowFreezeService
+  ) {
+    this.hasCustomFreezeService = Boolean(freezeService)
+    this.freezeService = freezeService ?? workflowFreezeService
+  }
 
   async execute(request: SaveDocumentFormDTO): Promise<Result<SaveDocumentFormResult>> {
     try {
-      const { instanceId, formData, userId = 'system' } = request
+      const { instanceId, formData, userId = 'system', entityType, moduleCode } = request
 
       if (!instanceId || !formData) {
         return Fail('validation.required')
@@ -51,6 +68,26 @@ export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, Sa
 
       // 2. Fetch template with fields for runtime dynamic validation
       const template = await this.templateRepository.findByCode(instance.template_code)
+
+      // 2b. Generic workflow freeze gate (blocks form_data edits while parent entity is frozen)
+      const resolvedEntityType = resolveDocumentEntityType({
+        instance,
+        template,
+        explicitEntityType: entityType,
+        explicitModuleCode: moduleCode,
+      })
+      if (resolvedEntityType && instance.application_id) {
+        const freezeGate = await safeAssertEntityUnfrozen(
+          this.freezeService,
+          this.hasCustomFreezeService,
+          resolvedEntityType,
+          instance.application_id
+        )
+        if (freezeGate.isFailure) {
+          return Fail(freezeGate.error)
+        }
+      }
+
       let parsedData = formData
 
       if (template?.fields && template.fields.length > 0) {

@@ -6,7 +6,10 @@ import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
 import { nowEpoch } from '@/shared/utils/epoch'
 import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { PrismaEmploymentRepository } from '@/infrastructure/persistence/repositories/PrismaEmploymentRepository'
-import { hasFormAAttachmentForPool } from '@/modules/employment/workflow/employment.guards'
+import {
+  hasFormAAttachmentForPool,
+  findUnresolvedEmploymentGrievances,
+} from '@/modules/employment/workflow/employment.guards'
 import { db } from '@/lib/db'
 
 export interface GateResult {
@@ -243,20 +246,51 @@ export class CheckApplicationGatesUseCase implements IUseCase<CheckApplicationGa
         })
       } else {
         const isTimeCleared = pubExpiresTs ? nowTs >= pubExpiresTs : false
-        const gate4Passed = employmentFrozenFreezes.length === 0 && isTimeCleared
+        let unresolvedGrievancesCount = 0
+        let unresolvedGrievanceIds: string[] = []
+        if (isTimeCleared) {
+          const grievanceCheck = await findUnresolvedEmploymentGrievances(
+            client,
+            applicationId,
+            app
+          )
+          unresolvedGrievancesCount = grievanceCheck.count
+          unresolvedGrievanceIds = grievanceCheck.grievanceIds
+        }
+
+        const gate4Passed = isTimeCleared && unresolvedGrievancesCount === 0
+        const gate4Msg = !isTimeCleared
+          ? employmentFrozenFreezes.length > 0
+            ? `${employmentFrozenFreezes.length} active EMPLOYMENT_FROZEN freeze(s) still blocking appointment`
+            : 'Publication window has not yet completed'
+          : unresolvedGrievancesCount > 0
+            ? `${unresolvedGrievancesCount} unresolved public objection grievance(s) blocking appointment`
+            : employmentFrozenFreezes.length > 0
+              ? '21-day statutory notice window elapsed with zero unresolved objections (ready for appointment)'
+              : '21-day statutory public objection notice window completed and cleared'
+
         gates.push({
           gate_no: employmentConfig.gates.PUBLICATION_WINDOW_CLEARED,
           code: 'GATE_4_PUBLICATION_WINDOW',
           title: '21-Day Statutory Notice Window Cleared',
           status: gate4Passed ? 'PASSED' : 'FAILED',
-          message: gate4Passed
-            ? '21-day statutory public objection notice window completed and cleared'
-            : employmentFrozenFreezes.length > 0
-              ? `${employmentFrozenFreezes.length} active EMPLOYMENT_FROZEN freeze(s) still blocking appointment`
-              : 'Publication window has not yet completed',
-          details: { activeFreezesCount: employmentFrozenFreezes.length, pubExpiresTs, nowTs, isTimeCleared },
+          message: gate4Msg,
+          details: {
+            activeFreezesCount: employmentFrozenFreezes.length,
+            pubExpiresTs,
+            nowTs,
+            isTimeCleared,
+            unresolvedGrievancesCount,
+            unresolvedGrievanceIds,
+          },
         })
-        if (!gate4Passed) blockingReasons.push('Gate 4: 21-day publication window not cleared or active freeze exists')
+        if (!gate4Passed) {
+          blockingReasons.push(
+            unresolvedGrievancesCount > 0
+              ? `Gate 4: ${unresolvedGrievancesCount} unresolved grievance objection(s) blocking appointment`
+              : 'Gate 4: 21-day publication window not cleared or active freeze exists'
+          )
+        }
       }
 
       // ── Gate 5: Female Nominee Counselling ──

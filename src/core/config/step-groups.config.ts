@@ -55,8 +55,8 @@ export function getStatutoryStagesForModule(moduleCode: string, acqModeId?: numb
   if (moduleCode === MODULE_CODES.EMPLOYMENT_APP) {
     return [
       { code: 'UNIT_VERIFICATION', label: 'Unit Verification & Nominee Pooling', order: 1 },
-      { code: 'AREA_SCRUTINY', label: 'Area Scrutiny & Committee Clearances', order: 2 },
-      { code: 'HQ_SANCTION', label: 'Medical, Sanction & Appointment', order: 3 },
+      { code: 'AREA_VERIFICATION', label: 'Area Verification & Committee Clearances', order: 2 },
+      { code: 'HQ_SCREENING', label: 'HQ Screening, Sanction & Appointment', order: 3 },
     ]
   }
 

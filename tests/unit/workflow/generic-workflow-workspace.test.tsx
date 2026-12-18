@@ -222,7 +222,67 @@ describe('Universal Workflow UI/UX Component Suite (GenericWorkflowWorkspace)', 
 
       expect(screen.getByText('Forward to Next Stage')).toBeDefined()
       expect(screen.getByText('Return')).toBeDefined()
-      expect(screen.getByText('Review')).toBeDefined()
+      expect(screen.queryByText('Review')).toBeNull()
+    })
+
+    it('renders Review button only when spine routes include REQUEST_REVIEW', async () => {
+      global.fetch = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/header-summary')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              data: {
+                currentState: {
+                  stateCode: 'AreaVetting',
+                  label: 'Area Level Vetting',
+                  color: '',
+                },
+                holder: {
+                  desks: ['Area Land Office'],
+                  users: [{ id: 42, name: 'Alok Kumar', email: 'alok@coal.in' }],
+                  vacantCount: 0,
+                  sinceTs: Date.now() - 3600000,
+                },
+                sla: { isOverdue: false },
+              },
+            }),
+          })
+        }
+        if (url.includes('/spine/readiness')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ data: { isReady: true, gates: [] } }),
+          })
+        }
+        if (url.includes('/spine/route')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              data: {
+                routes: [
+                  { action: 'FORWARD', from: 'AreaVetting', to: 'HqSanction', allowed: true },
+                  { action: 'RETURN', from: 'AreaVetting', to: 'UnitSubmitted', allowed: true },
+                  { action: 'REQUEST_REVIEW', from: 'AreaVetting', to: 'AreaVetting', allowed: true },
+                ],
+              },
+            }),
+          })
+        }
+        return Promise.resolve({ ok: true, json: async () => ({}) })
+      })
+
+      const Wrapper = createWrapper()
+      render(
+        <GenericWorkflowActionCenter
+          entityType="acq_land_schedule"
+          entityId="prop-uuid-12"
+        />,
+        { wrapper: Wrapper }
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText('Review')).toBeDefined()
+      })
     })
   })
 

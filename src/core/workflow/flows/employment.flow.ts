@@ -159,7 +159,7 @@ export const employmentFlow: FlowDefinition = {
       to: EMPLOYMENT_STATES.HQ_SCREENING,
       requiredRoles: [TIER_PERMISSION_CODES.AREA_OFFICE, ROLE_NAMES.AREA_LAND_OFFICER, ROLE_NAMES.AREA_GENERAL_MANAGER, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['checklistComplete'],
-      requiredChecklistStage: 'AREA_SCRUTINY',
+      requiredChecklistStage: 'AREA_VERIFICATION',
       metadata: { label: 'Forward to HQ Screening', variant: 'primary' },
     },
     {
@@ -168,7 +168,7 @@ export const employmentFlow: FlowDefinition = {
       to: EMPLOYMENT_STATES.WEBSITE_PUBLICATION,
       requiredRoles: [TIER_PERMISSION_CODES.HQ_OFFICE, ROLE_NAMES.LAND_OFFICER_LRE, ROLE_NAMES.GM_LRE, ROLE_NAMES.SUPER_ADMINISTRATOR],
       guards: ['checklistComplete', 'screeningCommitteeCleared', 'boardSanctionsCleared', 'gazettePublished'],
-      requiredChecklistStage: 'HQ_SANCTION',
+      requiredChecklistStage: 'HQ_SCREENING',
       metadata: { label: 'Publish 21-Day Website Notice', variant: 'primary' },
     },
     {
