@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { randomUUID } from 'crypto'
+import { WORKFLOW_STAGE } from '@/core/config/workflow-stages'
 
 /**
  * Signature rules for statutory document templates, keyed by MODE-SCOPED PROCESS
@@ -421,14 +422,16 @@ export const DOCUMENT_TEMPLATE_SIGNATURES: DocumentTemplateSignatureSeed[] = [
     placeholders: { placeholder_key: 'ManagerSignature', label: 'Colliery Manager' }, is_required: true, display_order: 3 },
 
   // ════════════════════════════════════════════════════════════════════════════
-  // FORM_B — NOMINEE ENTITLEMENT & POSSESSION CERTIFICATE (Stage 1 -> 2)
+  // FORM_B — CERTIFICATE OF POSSESSION OF LAND (Stage 1 -> 2)
   // ════════════════════════════════════════════════════════════════════════════
-  { template_code: 'FORM_B', sig_permission: 'form_b.sign.surveyor', workflow_state: 'DRAFTING',
-    placeholders: { placeholder_key: 'SurveyorSignature', label: 'Unit Surveyor' }, is_required: true, display_order: 1 },
-  { template_code: 'FORM_B', sig_permission: 'form_b.sign.colliery_manager', workflow_state: 'UNIT_SUBMITTED',
-    placeholders: { placeholder_key: 'ManagerSignature', label: 'Colliery Manager' }, is_required: true, display_order: 2 },
-  { template_code: 'FORM_B', sig_permission: 'form_b.sign.project_agent', workflow_state: 'UNIT_SUBMITTED',
-    placeholders: { placeholder_key: 'AgentSignature', label: 'Project Agent' }, is_required: true, display_order: 3 },
+  { template_code: 'FORM_B', sig_permission: 'form_b.sign.land_clerk', workflow_state: WORKFLOW_STAGE.DRAFTING,
+    placeholders: { placeholder_key: 'LandClerkSignature', label: 'Land Clerk/Dealing Assistant' }, is_required: true, display_order: 1 },
+  { template_code: 'FORM_B', sig_permission: 'form_b.sign.surveyor', workflow_state: WORKFLOW_STAGE.DRAFTING,
+    placeholders: { placeholder_key: 'SurveyorSignature', label: 'Unit Surveyor' }, is_required: true, display_order: 2 },
+  { template_code: 'FORM_B', sig_permission: 'form_b.sign.colliery_manager', workflow_state: WORKFLOW_STAGE.UNIT_SUBMITTED,
+    placeholders: { placeholder_key: 'ManagerSignature', label: 'Colliery Manager' }, is_required: true, display_order: 3 },
+  { template_code: 'FORM_B', sig_permission: 'form_b.sign.project_agent', workflow_state: WORKFLOW_STAGE.UNIT_SUBMITTED,
+    placeholders: { placeholder_key: 'AgentSignature', label: 'Project Agent' }, is_required: true, display_order: 4 },
 
   // ════════════════════════════════════════════════════════════════════════════
   // FORM_C — SCREENING COMMITTEE RECOMMENDATION / RELATIONSHIP SCRUTINY (Stage 2 -> 3)

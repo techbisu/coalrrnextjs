@@ -251,6 +251,7 @@ export const CANONICAL_PERMS = [
   'form_a.sign.colliery_manager',
 
   // Form-B
+  'form_b.sign.land_clerk',
   'form_b.sign.surveyor',
   'form_b.sign.colliery_manager',
   'form_b.sign.project_agent',
@@ -509,6 +510,7 @@ export const adminPerms = [
         'form_xvii.sign.land_clerk',
         'form_xviii.sign.land_clerk',
         'form_a.sign.land_clerk',
+        'form_b.sign.land_clerk',
         // Employment forms (Unit Verification stage)
         'form_v.generate', 'form_vi.generate', 'form_b.generate', 'form_c.generate',
         'form_xvi.generate', 'form_vii.generate', 'nominated_indemnity_bond.generate',

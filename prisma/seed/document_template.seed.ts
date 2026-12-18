@@ -261,13 +261,13 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       config: { category: 'EMPLOYMENT', module_code: MODULE_CODES.EMPLOYMENT_APP },
     },
 
-    // ── Form-B: Nominee Entitlement Sheet ─────────────────────────────────
+    // ── Form-B: Certificate of Possession of Land ─────────────────────────
     {
       template_code: 'FORM_B',
-      template_name: 'Form-B: Nominee Entitlement & Affidavit',
-      description: 'Family tree and nominee entitlement determination form.',
+      template_name: 'Form-B: Certificate of Possession of Land',
+      description: 'Statutory Form-B Certificate of Possession of Land by Colliery / Unit (18 certification items and plot-wise possession schedule).',
       storage_path: 'Form-B-Template.docx',
-      config: { category: 'ENTITLEMENT', module_code: 'EMPLOYMENT_APP' },
+      config: { category: 'EMPLOYMENT', module_code: MODULE_CODES.EMPLOYMENT_APP },
     },
 
     // ── Form-C: Screening Committee Recommendation ─────────────────────────
@@ -524,6 +524,89 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       is_required: false,
       display_order: 4,
     },
+
+    // ── Form-B: Certificate of Possession Additional Info Fields ──────────
+    {
+      template_code: 'FORM_B',
+      field_key: 'PackageDealReference',
+      field_type: 'text',
+      label: 'form_b.field.package_deal_reference',
+      is_required: false,
+      display_order: 1,
+    },
+    {
+      template_code: 'FORM_B',
+      field_key: 'RelaxationReference',
+      field_type: 'text',
+      label: 'form_b.field.relaxation_reference',
+      is_required: false,
+      display_order: 2,
+    },
+    {
+      template_code: 'FORM_B',
+      field_key: 'ObjectionStatus',
+      field_type: 'text',
+      label: 'form_b.field.objection_status',
+      is_required: false,
+      display_order: 3,
+    },
+    {
+      template_code: 'FORM_B',
+      field_key: 'WorkingAreaStatus',
+      field_type: 'select',
+      label: 'form_b.field.working_area_status',
+      options: ['Yes', 'No'],
+      is_required: true,
+      display_order: 4,
+    },
+    {
+      template_code: 'FORM_B',
+      field_key: 'PreviousAcquisitionStatus',
+      field_type: 'text',
+      label: 'form_b.field.previous_acquisition_status',
+      is_required: true,
+      display_order: 5,
+    },
+    {
+      template_code: 'FORM_B',
+      field_key: 'ErstwhileManagementStatus',
+      field_type: 'text',
+      label: 'form_b.field.erstwhile_management_status',
+      is_required: true,
+      display_order: 6,
+    },
+    {
+      template_code: 'FORM_B',
+      field_key: 'NationalizationDamageStatus',
+      field_type: 'text',
+      label: 'form_b.field.nationalization_damage_status',
+      is_required: true,
+      display_order: 7,
+    },
+    {
+      template_code: 'FORM_B',
+      field_key: 'StateGovernmentLandStatus',
+      field_type: 'text',
+      label: 'form_b.field.state_government_land_status',
+      is_required: true,
+      display_order: 8,
+    },
+    {
+      template_code: 'FORM_B',
+      field_key: 'MutationStatus',
+      field_type: 'text',
+      label: 'form_b.field.mutation_status',
+      is_required: true,
+      display_order: 9,
+    },
+    {
+      template_code: 'FORM_B',
+      field_key: 'LandInventoryStatus',
+      field_type: 'text',
+      label: 'form_b.field.land_inventory_status',
+      is_required: true,
+      display_order: 10,
+    },
   ]
 
   for (const f of fields) {
@@ -567,5 +650,5 @@ export async function seedDocumentTemplate(db: PrismaClient) {
     }
   }
 
-  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, Form-XXII, and Form-A.`)
+  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, Form-XXII, Form-A, and Form-B.`)
 }
