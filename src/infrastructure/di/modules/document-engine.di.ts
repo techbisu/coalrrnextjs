@@ -37,6 +37,7 @@ export const documentQueryService = new PrismaDocumentQueryService()
 export const resolverRegistry = new ResolverRegistry(documentQueryService, storageProvider)
 export const formAResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_A)
 export const formBResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_B)
+export const formCResolver = resolverRegistry.getResolver(DOCUMENT_TEMPLATES.FORM_C)
 
 export const startDocumentWorkspaceUseCase = globalForDocEngineDI.startDocumentWorkspaceUseCase ?? new StartDocumentWorkspaceUseCase(
   documentInstanceRepository,
