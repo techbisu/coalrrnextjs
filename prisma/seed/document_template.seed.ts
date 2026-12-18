@@ -109,13 +109,13 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       config: { category: 'VALUATION', module_code: 'COMPENSATION_PAYROLL' },
     },
 
-    // ── Form-X: Solatium & Interest Computation ───────────────────────────
+    // ── Form-X: Prior Employments & Quota Certificate ─────────────────────
     {
       template_code: 'FORM_X',
-      template_name: 'Form-X: Solatium & Additional Compensation Sheet',
-      description: 'Computation schedule for statutory solatium (100%) and 12% additional interest.',
+      template_name: 'Form-X: Prior Employments & Quota Certificate',
+      description: 'Certificate of prior employments offered against approved land area and remaining employment quota (CIL R&R / ECL SOP).',
       storage_path: 'Form-X-Template.docx',
-      config: { category: 'COMPENSATION', module_code: 'COMPENSATION_PAYROLL' },
+      config: { category: 'EMPLOYMENT', module_code: MODULE_CODES.EMPLOYMENT_APP },
     },
 
     // ── Form-XI: Preliminary Compensation Award ───────────────────────────
@@ -821,6 +821,48 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       is_required: false,
       display_order: 11,
     },
+
+    // ── Form-X: Prior Employments & Quota Certificate Override Fields ─────
+    {
+      template_code: 'FORM_X',
+      field_key: 'ApprovalReference',
+      field_type: 'text',
+      label: 'form_x.field.approval_reference',
+      is_required: false,
+      display_order: 1,
+    },
+    {
+      template_code: 'FORM_X',
+      field_key: 'ApprovalDate',
+      field_type: 'date',
+      label: 'form_x.field.approval_date',
+      is_required: false,
+      display_order: 2,
+    },
+    {
+      template_code: 'FORM_X',
+      field_key: 'EmploymentsAlreadyOffered',
+      field_type: 'number',
+      label: 'form_x.field.employments_already_offered',
+      is_required: false,
+      display_order: 3,
+    },
+    {
+      template_code: 'FORM_X',
+      field_key: 'CurrentEmploymentSerialNo',
+      field_type: 'number',
+      label: 'form_x.field.current_employment_serial_no',
+      is_required: false,
+      display_order: 4,
+    },
+    {
+      template_code: 'FORM_X',
+      field_key: 'Remarks',
+      field_type: 'textarea',
+      label: 'form_x.field.remarks',
+      is_required: false,
+      display_order: 5,
+    },
   ]
 
   for (const f of fields) {
@@ -866,5 +908,5 @@ export async function seedDocumentTemplate(db: PrismaClient) {
     }
   }
 
-  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, Form-XXII, Form-A, Form-B, Form-C, and Form-D.`)
+  console.log(`✅ Seeded ${fields.length} dynamic document_template_field records for Form-XVI, Form-VII, Form-XXII, Form-A, Form-B, Form-C, Form-D, and Form-X.`)
 }

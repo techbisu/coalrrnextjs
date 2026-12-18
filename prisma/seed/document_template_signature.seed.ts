@@ -272,20 +272,22 @@ export const DOCUMENT_TEMPLATE_SIGNATURES: DocumentTemplateSignatureSeed[] = [
     placeholders: { placeholder_key: 'AreaGeneralManagerSignature', label: 'Area General Manager' }, is_required: true, display_order: 5 },
 
   // ════════════════════════════════════════════════════════════════════════════
-  // FORM_X — SOLATIUM & ADDITIONAL COMPENSATION SHEET (Stage 1 -> 2 -> 3)
+  // FORM_X — PRIOR EMPLOYMENTS & QUOTA CERTIFICATE (Stage 1 -> 2 -> 3)
   // ════════════════════════════════════════════════════════════════════════════
-  { template_code: 'FORM_X', sig_permission: 'form_x.sign.land_clerk', workflow_state: 'DRAFTING',
+  { template_code: 'FORM_X', sig_permission: 'form_x.sign.land_clerk', workflow_state: WORKFLOW_STAGE.DRAFTING,
     placeholders: { placeholder_key: 'LandClerkSignature', label: 'Land Clerk/Dealing Assistant' }, is_required: true, display_order: 1 },
-  { template_code: 'FORM_X', sig_permission: 'form_x.sign.surveyor', workflow_state: 'DRAFTING',
+  { template_code: 'FORM_X', sig_permission: 'form_x.sign.surveyor', workflow_state: WORKFLOW_STAGE.DRAFTING,
     placeholders: { placeholder_key: 'SurveyorSignature', label: 'Unit Surveyor' }, is_required: true, display_order: 2 },
-  { template_code: 'FORM_X', sig_permission: 'form_x.sign.colliery_manager', workflow_state: 'UNIT_SUBMITTED',
+  { template_code: 'FORM_X', sig_permission: 'form_x.sign.colliery_manager', workflow_state: WORKFLOW_STAGE.UNIT_SUBMITTED,
     placeholders: { placeholder_key: 'ManagerSignature', label: 'Colliery Manager' }, is_required: true, display_order: 3 },
-  { template_code: 'FORM_X', sig_permission: 'form_x.sign.project_agent', workflow_state: 'UNIT_SUBMITTED',
+  { template_code: 'FORM_X', sig_permission: 'form_x.sign.project_agent', workflow_state: WORKFLOW_STAGE.UNIT_SUBMITTED,
     placeholders: { placeholder_key: 'AgentSignature', label: 'Project Agent' }, is_required: true, display_order: 4 },
-  { template_code: 'FORM_X', sig_permission: 'form_x.sign.area_land_officer', workflow_state: 'AREA_VETTING',
+  { template_code: 'FORM_X', sig_permission: 'form_x.sign.area_land_officer', workflow_state: WORKFLOW_STAGE.AREA_VETTING,
     placeholders: { placeholder_key: 'AreaLandOfficerSignature', label: 'Area Land Dealing Officer' }, is_required: true, display_order: 5 },
-  { template_code: 'FORM_X', sig_permission: 'form_x.sign.area_personnel_manager', workflow_state: 'AREA_VETTING',
+  { template_code: 'FORM_X', sig_permission: 'form_x.sign.area_personnel_manager', workflow_state: WORKFLOW_STAGE.AREA_VETTING,
     placeholders: { placeholder_key: 'AreaPersonnelManagerSignature', label: 'Area Personnel Manager' }, is_required: true, display_order: 6 },
+  { template_code: 'FORM_X', sig_permission: 'form_x.sign.am_pcde', workflow_state: WORKFLOW_STAGE.AREA_VETTING,
+    placeholders: { placeholder_key: 'AMPCDESignature', label: 'AM (PCDE)' }, is_required: true, display_order: 7 },
 
   // ════════════════════════════════════════════════════════════════════════════
   // FORM_XI — PRELIMINARY LAND COMPENSATION AWARD STATEMENT (Stage 1 -> 2 -> 3)

@@ -182,6 +182,7 @@ export const CANONICAL_PERMS = [
   'form_x.sign.project_agent',
   'form_x.sign.area_land_officer',
   'form_x.sign.area_personnel_manager',
+  'form_x.sign.am_pcde',
 
   // Form-XI
   'form_xi.sign.surveyor',
@@ -634,6 +635,7 @@ export const adminPerms = [
         'form_ix.sign.area_land_officer',
         'form_x.sign.area_land_officer',
         'form_x.sign.area_personnel_manager',
+        'form_x.sign.am_pcde',
         'form_xi.sign.area_land_officer',
         'form_xii.sign.area_land_officer',
         'form_xii.sign.area_personnel_manager',

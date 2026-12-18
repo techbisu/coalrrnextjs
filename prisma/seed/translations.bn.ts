@@ -1220,6 +1220,11 @@ export const bengaliTranslations: Record<string, Record<string, string>> = {
     'form_c.field.genealogy_verified': "প্রার্থীর দাখিলকৃত বংশতালিকা কি উৎস থেকে যাচাই করা হয়েছে?",
     'form_c.field.relationship_verified': "ন্যূনতম একজন মনোনয়নকারী ও মনোনীত ব্যক্তির সম্পর্ক কি কোম্পানির নীতিমালা অনুযায়ী সঠিক?",
     'form_c.field.verified_nominator': "যাচাইকৃত মনোনয়নকারীর নাম",
+    'form_x.field.approval_reference': "অনুমোদনের সূত্র (বোর্ড সভার নম্বর / অনুমোদন পত্রের সূত্র)",
+    'form_x.field.approval_date': "অনুমোদনের তারিখ",
+    'form_x.field.employments_already_offered': "ইতিপূর্বে প্রদত্ত / প্রক্রিয়াধীন কর্মসংস্থানের সংখ্যা",
+    'form_x.field.current_employment_serial_no': "এই কর্মসংস্থান প্রস্তাবের ক্রমিক নম্বর",
+    'form_x.field.remarks': "মন্তব্য (যদি থাকে)",
   },
   employment_wizard: {
     back: "পূর্ববর্তী",
@@ -1399,6 +1404,13 @@ export const bengaliTranslations: Record<string, Record<string, string>> = {
     'field.other_payment_details': "অন্যান্য অর্থপ্রদান (বিবরণ উল্লেখ করুন)",
     'field.other_payment_amount': "অন্যান্য অর্থপ্রদানের পরিমাণ (টাকা)",
     'field.other_payment_date': "অন্যান্য অর্থপ্রদানের তারিখ",
+  },
+  form_x: {
+    'field.approval_reference': "অনুমোদনের সূত্র (বোর্ড সভার নম্বর / অনুমোদন পত্রের সূত্র)",
+    'field.approval_date': "অনুমোদনের তারিখ",
+    'field.employments_already_offered': "ইতিপূর্বে প্রদত্ত / প্রক্রিয়াধীন কর্মসংস্থানের সংখ্যা",
+    'field.current_employment_serial_no': "এই কর্মসংস্থান প্রস্তাবের ক্রমিক নম্বর",
+    'field.remarks': "মন্তব্য (যদি থাকে)",
   },
   form_i_claim: {
     'registry.all_projects': "সকল সক্রিয় প্রকল্প",
